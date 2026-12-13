@@ -93,6 +93,17 @@ func (q *Queries) ForgetOldReads(ctx context.Context) error {
 	return err
 }
 
+const forgetOldReadsEverywhere = `-- name: ForgetOldReadsEverywhere :one
+SELECT companion_forget_old_reads()::integer AS forgotten
+`
+
+func (q *Queries) ForgetOldReadsEverywhere(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, forgetOldReadsEverywhere)
+	var forgotten int32
+	err := row.Scan(&forgotten)
+	return forgotten, err
+}
+
 const keepOutline = `-- name: KeepOutline :exec
 INSERT INTO companion_read (tenant_id, day, read, companion_version, outline)
 VALUES (app_current_tenant(), current_date, $1, $2, $3::jsonb)
@@ -120,8 +131,8 @@ type OffActionsRow struct {
 	OffAt  time.Time
 }
 
-// Queries owned by the companion module, run inside a tenant-scoped transaction (but CompanionReadFailures:
-// the server's alerts, across every company). The actions turned off for the agency.
+// Queries owned by the companion module, run inside a tenant-scoped transaction (but CompanionReadFailures and
+// ForgetOldReadsEverywhere: the server's alerts and upkeep, across every company). The actions turned off for the agency.
 func (q *Queries) OffActions(ctx context.Context) ([]OffActionsRow, error) {
 	rows, err := q.db.Query(ctx, offActions)
 	if err != nil {

@@ -93,3 +93,11 @@ func (m *Module) AlertProblems(ctx context.Context) ([]alerts.Problem, error) {
 	}
 	return out, nil
 }
+
+// ForgetOldReads forgets the read counts over 30 days old at every company
+// (the worker's upkeep: also a company whose companions no longer report). It
+// returns how many rows went.
+func (m *Module) ForgetOldReads(ctx context.Context) (int, error) {
+	n, err := store.New(m.pool).ForgetOldReadsEverywhere(ctx)
+	return int(n), err
+}

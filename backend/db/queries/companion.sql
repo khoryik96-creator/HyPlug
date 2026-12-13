@@ -1,6 +1,6 @@
 -- name: OffActions :many
--- Queries owned by the companion module, run inside a tenant-scoped transaction (but CompanionReadFailures:
--- the server's alerts, across every company). The actions turned off for the agency.
+-- Queries owned by the companion module, run inside a tenant-scoped transaction (but CompanionReadFailures and
+-- ForgetOldReadsEverywhere: the server's alerts and upkeep, across every company). The actions turned off for the agency.
 SELECT action, off_at FROM companion_action_off ORDER BY action;
 
 -- name: TurnOff :execrows
@@ -51,3 +51,6 @@ SELECT g.read, g.companion_version, g.worked, g.failed, f.last_failed_at, f.outl
 SELECT f.read::text AS read, f.companion_version::text AS companion_version, f.worked::integer AS worked,
        f.failed::integer AS failed, f.agencies::integer AS agencies
   FROM companion_read_failures(sqlc.arg(since)::interval, sqlc.arg(at_least)::integer) AS f;
+
+-- name: ForgetOldReadsEverywhere :one
+SELECT companion_forget_old_reads()::integer AS forgotten;

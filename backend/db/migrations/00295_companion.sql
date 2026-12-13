@@ -3,7 +3,8 @@
 -- time, by read and companion version; the outline of a page a read last
 -- failed on: tag names, ids and classes, never text). The server's alerts read
 -- the failures across every company through companion_read_failures (counts
--- only, no company's data).
+-- only, no company's data), and the upkeep forgets days over 30 everywhere
+-- (companion_forget_old_reads).
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -53,7 +54,21 @@ $$;
 REVOKE ALL ON FUNCTION companion_read_failures(interval, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION companion_read_failures(interval, integer) TO hiringplug_app;
 
+-- For the worker's upkeep: days over 30 forgotten at every company, also one
+-- whose companions no longer tell HyPlug anything. Returns how many rows went.
+-- +goose StatementBegin
+CREATE FUNCTION companion_forget_old_reads()
+RETURNS integer
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH gone AS (DELETE FROM companion_read WHERE day < current_date - 30 RETURNING 1)
+  SELECT count(*)::integer FROM gone
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION companion_forget_old_reads() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION companion_forget_old_reads() TO hiringplug_app;
+
 -- +goose Down
+DROP FUNCTION IF EXISTS companion_forget_old_reads();
 DROP FUNCTION IF EXISTS companion_read_failures(interval, integer);
 DROP TABLE IF EXISTS companion_read;
 DROP TABLE IF EXISTS companion_action_off;

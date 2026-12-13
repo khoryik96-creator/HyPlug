@@ -207,3 +207,28 @@ func TestTheAlertEmailNamesTenFailingReadsAtMostThoseAtTheMostCompaniesFirst(t *
 	}
 	assert.Contains(t, keys, "companion-people_search-8.8.802", "the read failing at the most companies is named")
 }
+
+func TestCompanionReadCountsOverThirtyDaysOldAreForgottenAtEveryCompany(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	quiet := testutil.Current.NewTenant(t, api.RoleOwner) // its companions no longer tell HyPlug anything
+	for day, read := range map[int]string{31: "experience", 30: "profile"} {
+		_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO companion_read (tenant_id, day, read, companion_version, worked, failed)
+			VALUES ($1, current_date - $2::integer, $3, '1.21.0', 1, 1)`, quiet.ID, day, read)
+		require.NoError(t, err)
+	}
+	forgotten, err := a.modules.Companion.ForgetOldReads(ctx)
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, forgotten, 1)
+	var left []string
+	rows, err := testutil.Current.Admin.Query(ctx, `SELECT read FROM companion_read WHERE tenant_id = $1 ORDER BY read`, quiet.ID)
+	require.NoError(t, err)
+	for rows.Next() {
+		var read string
+		require.NoError(t, rows.Scan(&read))
+		left = append(left, read)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []string{"profile"}, left, "31 days old: forgotten; 30: kept")
+}

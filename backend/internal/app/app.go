@@ -254,6 +254,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	} else if n > 0 {
 		d.Logger.Info("documents left being read set right", "count", n)
 	}
+	// How the LinkedIn companion's reads went: days over 30 forgotten at every company.
+	if n, err := m.Companion.ForgetOldReads(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("old companion read counts not forgotten", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("old companion read counts forgotten", "count", n)
+	}
 	// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
 	if queued, err := m.Rates.Schedule(ctx); err != nil {
 		if ctx.Err() == nil {
