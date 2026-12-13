@@ -19,6 +19,15 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Machine learning: the CV reader learns, and the call outcome
+- Who: Claude (account A), session "HyPlug product review" (13 Dec)
+- Branch: claude/cv-reader-learns (1.194.0), claude/call-outcome (1.195.0)
+- Touches: the CV reader (ai parsing, documents module, a new AI job, hp commands, Settings > System line);
+  call notes (notes module, CallItems and the timeline, dictations call sorting, a new AI job).
+- Started: 13 Dec 2026    Last update: 13 Dec 2026
+- State: in progress
+- Next: finish both, review, merge main into each after the duplicate check and JobAdder archive, then merge.
+
 ### Product review: the owner's approved improvements
 - Who: Claude (account A), session "HyPlug product review" (13 Dec)
 - Branch: claude/duplicate-check, then claude/jobadder-archive (built on it)
