@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from .choice import Choice, first
 from .contacts import DEMONYMS, NATIONALITY_RE
 from .layout import Line
 from .vocab import WANTS
@@ -157,21 +158,35 @@ def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[
     return None
 
 
-def residence_country(
+def residence_choices(
     lines: list[Line], location: tuple[str, str] | None, phone: tuple[str, str] | None
-) -> tuple[str, str] | None:
-    """(code, quote) or None."""
+) -> list[Choice]:
+    """In order: the place in the address or location read; places on the
+    header's address-like lines; the phone number's country code (or a
+    Malaysian mobile's shape)."""
+    out: list[Choice] = []
     if location and (found := _place(location[1])):
-        return found
-    for line in lines[:12]:  # the CV's header, where people put their address
+        at = next((n for n, x in enumerate(lines) if location[1] in x.text), 0)
+        out.append(Choice(*found, at, 0, {"from_location": 1.0}))
+    for n, line in enumerate(lines[:12]):  # the CV's header, where people put their address
         if _address_like(line.text) and (found := _place(line.text)):
-            return found
+            out.append(Choice(*found, n, 1, {"labelled": float(bool(_LIVES.search(line.text)))}))
     if phone:
         number = phone[0].strip()  # as read: "(016)4282034" for a CV's "(+016)4282034"
         compact = number.replace(" ", "").replace("-", "")
-        for prefix in sorted(_CALLING, key=len, reverse=True):
-            if compact.startswith(prefix):
-                return _CALLING[prefix], number
-        if _MY_MOBILE.match(number):  # 012-345 6789: a Malaysian mobile
-            return "MY", number
-    return None
+        at = next((n for n, x in enumerate(lines) if phone[1] in x.text), 0)
+        code = next(
+            (_CALLING[p] for p in sorted(_CALLING, key=len, reverse=True) if compact.startswith(p)), None
+        )
+        if code is not None:
+            out.append(Choice(code, number, at, 2, {"from_phone": 1.0}))
+        elif _MY_MOBILE.match(number):  # 012-345 6789: a Malaysian mobile
+            out.append(Choice("MY", number, at, 2, {"from_phone": 1.0, "mobile_shape": 1.0}))
+    return out
+
+
+def residence_country(
+    lines: list[Line], location: tuple[str, str] | None, phone: tuple[str, str] | None
+) -> tuple[str, str] | None:
+    """(code, quote) or None: the first of residence_choices."""
+    return first(residence_choices(lines, location, phone))

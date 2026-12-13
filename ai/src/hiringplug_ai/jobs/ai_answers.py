@@ -50,6 +50,10 @@ class Answers:
             self.used[key] = done.text
         return done
 
+    def has(self, system: str, user: str, max_tokens: int) -> bool:
+        """Whether this question's answer is kept (asking it costs nothing)."""
+        return question_key(system, user, max_tokens) in self.kept
+
     def to_keep(self) -> list[AiAnswer] | None:
         """The answers this reading used, as Go keeps them (None: none)."""
         if not self.used:

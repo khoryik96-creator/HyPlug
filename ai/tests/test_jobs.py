@@ -192,7 +192,7 @@ def test_a_lost_lease_discards_the_result_without_recording_a_failure() -> None:
 
 
 def test_a_parser_crash_is_reported_as_a_failed_parse(monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken(text: str, file_name: str | None = None) -> None:
+    def broken(text: str, file_name: str | None = None, learned: object = None) -> None:
         raise ValueError("a rule broke on SITI AISYAH")  # an error's message may quote the CV
 
     monkeypatch.setattr(parse_job, "parse_cv", broken)

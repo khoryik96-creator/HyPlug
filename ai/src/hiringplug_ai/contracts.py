@@ -291,6 +291,10 @@ class JobKind(StrEnum):
     cv_render_studio = "cv.render_studio"
     cv_studio_formatted = "cv.studio_formatted"
     cv_studio_rendered = "cv.studio_rendered"
+    cv_reader_featured = "cv_reader.featured"
+    cv_reader_features = "cv_reader.features"
+    cv_reader_fit = "cv_reader.fit"
+    cv_reader_fitted = "cv_reader.fitted"
     dictation_sort = "dictation.sort"
     dictation_sorted = "dictation.sorted"
     dictation_transcribe = "dictation.transcribe"
@@ -3730,6 +3734,19 @@ class ParsedEducation(BaseModel):
     endYear: Annotated[int | None, Field(ge=1950, le=2100)]
 
 
+class CvReadingConfidence(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fullName: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    email: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    phone: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    location: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    nationality: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    residenceCountry: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    workPass: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+
+
 class TwoWayField(StrEnum):
     fullName = "fullName"
     email = "email"
@@ -3763,6 +3780,32 @@ class CvReadingCorrectionKind(StrEnum):
     unticked = "unticked"
     other_reading = "other_reading"
     read_wrong = "read_wrong"
+
+
+class CvReaderStatus(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[
+        str | None,
+        Field(description="The newest learned scorer (learned@3); null before the first training."),
+    ]
+    active: Annotated[
+        bool,
+        Field(
+            description="CVs are read with it: trained on enough corrections and better than the fixed scores on CVs held out."
+        ),
+    ]
+    corrections: Annotated[int, Field(description="Corrections it was trained on (every company's).", ge=0)]
+    minimum: Annotated[int, Field(description="Corrections it needs before it is used.", ge=0)]
+    trainedAt: Annotated[AwareDatetime | None, Field(...)]
+    aiChecksSaved: Annotated[
+        int,
+        Field(
+            description="This company's CVs whose name, email or phone the learned scorer was sure of, so the AI did not double-check them (one per detail, latest readings).",
+            ge=0,
+        ),
+    ]
 
 
 class CvReadingFieldCount(BaseModel):
@@ -3822,21 +3865,6 @@ class PdfStatus(StrEnum):
     queued = "queued"
     ready = "ready"
     failed = "failed"
-
-
-class DocumentRecheckCvJob(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    documentId: DocumentId
-    text: Annotated[
-        str,
-        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
-    ]
-    fileName: Annotated[str | None, Field(max_length=255)] = None
-    batchId: Annotated[
-        str, Field(description="The hp cv-recheck run, sent back unchanged.", pattern="^[A-Za-z0-9]{8,40}$")
-    ]
 
 
 class DocumentRenderPdfJob(BaseModel):
@@ -3901,6 +3929,125 @@ class AiAnswer(BaseModel):
     text: Annotated[
         str, Field(description="The AI's answer, as it came.", max_length=40000, pattern="^[^\\x00]*$")
     ]
+
+
+class CvReaderWeights(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    weights: Annotated[list[float], Field(max_length=64, min_length=1)]
+    bias: float
+    sureFrom: Annotated[
+        float,
+        Field(
+            description="A value this likely right or more is sure: the AI need not double-check it (2: never).",
+            ge=0.0,
+            le=2.0,
+        ),
+    ]
+
+
+class WorkPass(StrEnum):
+    rp_t = "rp_t"
+    spouse_visa = "spouse_visa"
+    permanent_resident = "permanent_resident"
+    none = "none"
+
+
+class CvReaderRight(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fullName: Annotated[str | None, Field(max_length=300)] = None
+    email: Annotated[str | None, Field(max_length=300)] = None
+    phone: Annotated[str | None, Field(max_length=300)] = None
+    location: Annotated[str | None, Field(max_length=300)] = None
+    nationality: Annotated[str | None, Field(pattern="^[A-Z]{2}$")] = None
+    residenceCountry: Annotated[str | None, Field(pattern="^[A-Z]{2}$")] = None
+    workPass: Annotated[
+        WorkPass | None,
+        Field(
+            description="From the work authorization a person set: the pass it rests on, or none (a citizen, or one who needs a visa)."
+        ),
+    ] = None
+
+
+class CvReaderRow(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    group: Annotated[int, Field(ge=0, le=10000000)]
+    label: Annotated[bool, Field(description="It is what the candidate holds now.")]
+    fixed: Annotated[bool, Field(description="The fixed rules' choice.")]
+    features: Annotated[list[float], Field(max_length=64, min_length=1)]
+
+
+class CvReaderRowsByField(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fullName: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+    email: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+    phone: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+    location: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+    nationality: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+    residenceCountry: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+    workPass: Annotated[list[CvReaderRow] | None, Field(max_length=500000)] = None
+
+
+class CvReaderFeaturedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: Annotated[str, Field(pattern="^[A-Za-z0-9]{8,40}$")]
+    batch: Annotated[int, Field(ge=0, le=100000)]
+    features: Annotated[str, Field(pattern="^features@[0-9]{1,6}$")]
+    rows: CvReaderRowsByField
+
+
+class CvReaderFitJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: Annotated[str, Field(pattern="^[A-Za-z0-9]{8,40}$")]
+    features: Annotated[str, Field(pattern="^features@[0-9]{1,6}$")]
+    rows: CvReaderRowsByField
+
+
+class CvReaderFieldFit(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    weights: Annotated[list[float], Field(max_length=64, min_length=1)]
+    bias: float
+    sureFrom: Annotated[float, Field(ge=0.0, le=2.0)]
+    examples: Annotated[int, Field(description="CVs it was trained on.", ge=0)]
+    heldOut: Annotated[int, Field(description="CVs held out to check it.", ge=0)]
+    learnedRight: Annotated[int, Field(description="Of them, read right with the weights.", ge=0)]
+    fixedRight: Annotated[int, Field(description="Of them, read right by the fixed rules.", ge=0)]
+    use: Annotated[bool, Field(description="At least as good as the fixed rules on the CVs held out.")]
+
+
+class CvReaderFitByField(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fullName: CvReaderFieldFit | None = None
+    email: CvReaderFieldFit | None = None
+    phone: CvReaderFieldFit | None = None
+    location: CvReaderFieldFit | None = None
+    nationality: CvReaderFieldFit | None = None
+    residenceCountry: CvReaderFieldFit | None = None
+    workPass: CvReaderFieldFit | None = None
+
+
+class CvReaderFittedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: Annotated[str, Field(pattern="^[A-Za-z0-9]{8,40}$")]
+    features: Annotated[str, Field(pattern="^features@[0-9]{1,6}$")]
+    fields: CvReaderFitByField
 
 
 class OutlookAddress(BaseModel):
@@ -11497,62 +11644,39 @@ class CvReadingCorrections(BaseModel):
         list[CvReadingCorrection],
         Field(description="The newest 200, each linking to its CV.", max_length=200),
     ]
+    learned: CvReaderStatus | None = None
 
 
-class DocumentParseCvJob(BaseModel):
+class CvReaderWeightsByField(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    documentId: DocumentId
-    text: Annotated[
-        str,
-        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
-    ]
-    fileName: Annotated[
-        str | None,
-        Field(
-            description="The file's name, a hint to the candidate's name (\"SITI AISYAH-SEEK-Profile.pdf\").",
-            max_length=255,
-        ),
-    ] = None
-    useAi: Annotated[
-        bool | None,
-        Field(
-            description="The AI may fill what the rules leave empty (Kano's way: when the rules find name, email, phone, current title and company, only the industry is asked for). Set when the AI is on and the company has allowance left.\n"
-        ),
-    ] = None
-    industries: Annotated[
-        list[Industry] | None,
-        Field(
-            description="The company's industry list (labels), sent with useAi: the AI names the newest employer's industry as one of them, and Go tags it when its own rules cannot tell from the employer's name.\n",
-            max_length=400,
-        ),
-    ] = None
-    aiText: Annotated[
-        str | None,
-        Field(
-            description="What the AI may read: the text with salary figures taken out (salary never goes to the AI). Sent with useAi; quotes still come from text.\n",
-            pattern="^[^\\x00]*$",
-        ),
-    ] = None
-    ai: Annotated[
-        AiAccess | None,
-        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
-    ] = None
-    runKey: Annotated[
-        str | None,
-        Field(
-            description="Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered.\n",
-            max_length=200,
-        ),
-    ] = None
-    aiAnswers: Annotated[
-        list[AiAnswer] | None,
-        Field(
-            description="The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI.\n",
-            max_length=20,
-        ),
-    ] = None
+    fullName: CvReaderWeights | None = None
+    email: CvReaderWeights | None = None
+    phone: CvReaderWeights | None = None
+    location: CvReaderWeights | None = None
+    nationality: CvReaderWeights | None = None
+    residenceCountry: CvReaderWeights | None = None
+    workPass: CvReaderWeights | None = None
+
+
+class CvReaderExample(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    group: Annotated[int, Field(description="Which CV of the run (a number, not an id).", ge=0, le=10000000)]
+    text: Annotated[str, Field(max_length=200000, pattern="^[^\\x00]*$")]
+    fileName: Annotated[str | None, Field(max_length=255)] = None
+    right: CvReaderRight
+
+
+class CvReaderFeaturesJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: Annotated[str, Field(pattern="^[A-Za-z0-9]{8,40}$")]
+    batch: Annotated[int, Field(ge=0, le=100000)]
+    examples: Annotated[list[CvReaderExample], Field(max_length=200)]
 
 
 class OutlookAddressList(BaseModel):
@@ -13466,6 +13590,13 @@ class ParsedProfile(BaseModel):
             max_length=3,
         ),
     ] = None
+    workPass: Annotated[
+        SourcedText | None,
+        Field(
+            description="The pass the CV says the candidate holds, the evidence for a work authorization: value rp_t, spouse_visa or permanent_resident, quote the words naming it. null when it names none of theirs (a pass in a duty, \"Processed Dependant's Pass renewals\", is not). Left out by readers before 1.194.0: the server then reads the CV's text for passes, as before.\n"
+        ),
+    ] = None
+    confidence: CvReadingConfidence | None = None
 
 
 class DocumentCvRecheckedJob(BaseModel):
@@ -13500,6 +13631,29 @@ class DocumentCvParsedJob(BaseModel):
             max_length=20,
         ),
     ] = None
+    aiChecksSaved: Annotated[
+        int | None,
+        Field(
+            description="Of the name, email and phone, how many the learned scorer was sure of, so the AI read the work history without double-checking them.",
+            ge=0,
+            le=3,
+        ),
+    ] = None
+
+
+class CvReaderModel(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[int, Field(ge=1, le=1000000)]
+    features: Annotated[
+        str,
+        Field(
+            description="The clues the weights are for; another list is not used.",
+            pattern="^features@[0-9]{1,6}$",
+        ),
+    ]
+    fields: CvReaderWeightsByField
 
 
 class EmailPreviewRequest(BaseModel):
@@ -13885,6 +14039,79 @@ class Document(BaseModel):
 
 class DocumentList(BaseModel):
     items: list[Document]
+
+
+class DocumentRecheckCvJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    text: Annotated[
+        str,
+        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
+    ]
+    fileName: Annotated[str | None, Field(max_length=255)] = None
+    batchId: Annotated[
+        str, Field(description="The hp cv-recheck run, sent back unchanged.", pattern="^[A-Za-z0-9]{8,40}$")
+    ]
+    learned: CvReaderModel | None = None
+
+
+class DocumentParseCvJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    text: Annotated[
+        str,
+        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
+    ]
+    fileName: Annotated[
+        str | None,
+        Field(
+            description="The file's name, a hint to the candidate's name (\"SITI AISYAH-SEEK-Profile.pdf\").",
+            max_length=255,
+        ),
+    ] = None
+    useAi: Annotated[
+        bool | None,
+        Field(
+            description="The AI may fill what the rules leave empty (Kano's way: when the rules find name, email, phone, current title and company, only the industry is asked for). Set when the AI is on and the company has allowance left.\n"
+        ),
+    ] = None
+    industries: Annotated[
+        list[Industry] | None,
+        Field(
+            description="The company's industry list (labels), sent with useAi: the AI names the newest employer's industry as one of them, and Go tags it when its own rules cannot tell from the employer's name.\n",
+            max_length=400,
+        ),
+    ] = None
+    aiText: Annotated[
+        str | None,
+        Field(
+            description="What the AI may read: the text with salary figures taken out (salary never goes to the AI). Sent with useAi; quotes still come from text.\n",
+            pattern="^[^\\x00]*$",
+        ),
+    ] = None
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+    runKey: Annotated[
+        str | None,
+        Field(
+            description="Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered.\n",
+            max_length=200,
+        ),
+    ] = None
+    aiAnswers: Annotated[
+        list[AiAnswer] | None,
+        Field(
+            description="The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI.\n",
+            max_length=20,
+        ),
+    ] = None
+    learned: CvReaderModel | None = None
 
 
 class JdFileList(BaseModel):

@@ -13,8 +13,10 @@ The best candidate shares words with the email address or LinkedIn link
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from ..cvstudio_blind_guard import ordinary_word
+from .choice import Choice, first
 from .contacts import DEMONYMS
 from .layout import Line, is_bullet, section_of
 from .residence import is_place_name
@@ -278,11 +280,14 @@ def _split_name(lines: list[Line], pos: int, hints: _Hints) -> list[str]:
     return [" ".join(words)] if backed or not other else []
 
 
-def name(
+def name_choices(
     lines: list[Line], email: str | None = None, linkedin: str | None = None, file_name: str | None = None
-) -> tuple[str, str] | None:
+) -> list[Choice]:
+    """Each line's name, best first by the fixed scores: 3 for each word the
+    email, LinkedIn link or file name backs, 2 under a "Name" label, 1 in
+    the first five lines; then the earliest."""
     hints = _Hints(email, linkedin, file_name, lines)
-    best: tuple[int, int, str, str] | None = None  # (score, -position, value, quote)
+    out: list[tuple[int, int, Choice]] = []  # (score, position, choice)
     labelled = next(
         (i for i, x in enumerate(lines[:60]) if re.match(r"^(?:full\s+)?name\s*[:：]?\s*$", x.text, re.I)),
         None,
@@ -290,18 +295,35 @@ def name(
     for pos, line in enumerate(lines[:40]):
         if line.heading or is_bullet(line.text):
             continue
-        for quote in _split_name(lines, pos, hints) + _shapes(line.text):
+        split = _split_name(lines, pos, hints)
+        for shape, quote in enumerate(split + _shapes(line.text)):
             value = _value(quote)
-            supported = bool(hints) and _overlap(value, hints) > 0
-            if not _plausible(value, supported):
+            overlap = _overlap(value, hints) if hints else 0
+            if not _plausible(value, overlap > 0):
                 continue
             # Inside skills or work history only with the email's or LinkedIn's backing
             # (a sidebar can put those sections above the name).
-            if line.section in ("skills", "experience", "education") and not supported:
+            if line.section in ("skills", "experience", "education") and not overlap:
                 continue
-            score = 3 * _overlap(value, hints) + (2 if labelled is not None and pos == labelled + 1 else 0)
-            score += 1 if pos < 5 else 0
-            if best is None or (score, -pos) > best[:2]:
-                best = (score, -pos, value, quote)
+            under_label = labelled is not None and pos == labelled + 1
+            score = 3 * overlap + (2 if under_label else 0) + (1 if pos < 5 else 0)
+            clues = {
+                "overlap": min(overlap, 3) / 3,
+                "under_label": float(under_label or bool(_LABEL.match(line.text))),
+                "two_lines": float(bool(split) and shape == 0),
+                "whole_line": float(quote.strip() == line.text.strip()),
+                "words": min(len(value.split()), 6) / 6,
+                "particle": float(any(w.lower() in _PARTICLES for w in value.split())),
+                "single": float(len(value.split()) == 1),
+                "caps": float(quote.isupper()),
+            }
+            out.append((score, pos, Choice(value, quote, pos, 0, clues)))
             break
-    return (best[2], best[3]) if best else None
+    out.sort(key=lambda x: (-x[0], x[1]))
+    return [replace(c, tier=i) for i, (_, _, c) in enumerate(out)]
+
+
+def name(
+    lines: list[Line], email: str | None = None, linkedin: str | None = None, file_name: str | None = None
+) -> tuple[str, str] | None:
+    return first(name_choices(lines, email, linkedin, file_name))
