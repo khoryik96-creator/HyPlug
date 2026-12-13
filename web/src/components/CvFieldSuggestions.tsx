@@ -16,14 +16,18 @@ const LABEL: Record<Field, string> = {
  * replaces a person's value): "CV says X · you set Y", with Keep mine and
  * Use the CV's. On the candidate's Details tab and in a CV's review.
  */
-export function CvFieldSuggestions({ candidate, canEdit }: { candidate: Candidate; canEdit: boolean }) {
+/** onAnswered: the candidate as an answer left them (Review details saves its ticked details on top of it). */
+export function CvFieldSuggestions({ candidate, canEdit, onAnswered }: { candidate: Candidate; canEdit: boolean; onAnswered?: (saved: Candidate) => void }) {
   const queryClient = useQueryClient();
   const answer = useMutation({
     mutationFn: async ({ field, choice }: { field: Field; choice: "keep" | "use" }) =>
       unwrap(await api.POST("/v1/candidates/{candidateId}/cv-suggestions/{field}", {
         params: { path: { candidateId: candidate.id, field } }, body: { choice },
       })),
-    onSuccess: (saved) => keepSaved(queryClient, candidateKey(saved.id), saved),
+    onSuccess: (saved) => {
+      onAnswered?.(saved);
+      return keepSaved(queryClient, candidateKey(saved.id), saved);
+    },
     // Answered elsewhere already (another tab, a colleague): show what is there now.
     onError: () => queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }),
   });

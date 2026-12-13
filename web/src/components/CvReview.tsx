@@ -49,7 +49,8 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
 }) {
   const queryClient = useQueryClient();
   // Captured when the review opens: a background refresh must not change what is offered.
-  const [opened] = useState(() => ({
+  // Only an answer to what the CV says, given here, moves the candidate on (their own change).
+  const [opened, setOpened] = useState(() => ({
     candidate, rows: suggestions(profile, candidate), skills: newSkills(profile, candidate, skillList), unlisted: unlistedSkills(profile, skillList),
   }));
   const [ticked, setTicked] = useState(() => new Set(opened.rows.filter((r) => r.checked).map((r) => r.key)));
@@ -132,7 +133,7 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
         </div>
       )}
       {/* Values a person set that a CV read since says otherwise: answered here too. */}
-      <CvFieldSuggestions candidate={candidate} canEdit />
+      <CvFieldSuggestions candidate={candidate} canEdit onAnswered={(saved) => { setOpened((o) => ({ ...o, candidate: saved })); }} />
       {opened.rows.length === 0 && opened.skills.length === 0 && <p className="muted">The profile already has everything this CV says.</p>}
       {/* A card per detail: a click anywhere on it ticks it. */}
       {opened.rows.map((r) => r.other ? (
