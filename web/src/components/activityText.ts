@@ -55,7 +55,10 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       // An edit in place (1.156.0): which parts, never the words; its date and kind stay, so the counts do too.
       const kind = typeof entry.changes.kind === "string" ? (NOTE_KIND as Record<string, string>)[entry.changes.kind] : undefined;
       const what = !kind || kind === "Note" ? "a note" : `${/^[AEIOU]/.test(kind) ? "an" : "a"} ${kind.toLowerCase()}`;
-      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined" };
+      // A day picked with /date while editing (1.184.1): the days, which are no words of the note.
+      const days = Array.isArray(entry.changes.reminders) ? entry.changes.reminders.filter((d): d is string => typeof d === "string") : [];
+      const reminders = days.length > 0 ? `${days.length === 1 ? "a reminder" : "reminders"} on ${days.map(formatDay).join(", ")}` : "reminders";
+      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined", reminders };
       const parts = Array.isArray(entry.changes.changed) ? entry.changes.changed.flatMap((c) => (typeof c === "string" && named[c] ? [named[c]] : [])) : [];
       return `edited ${what}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
     }

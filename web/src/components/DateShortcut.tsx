@@ -1,9 +1,10 @@
 // /date in a note (1.131.0): typing /date opens a small calendar under the
 // note; the day chosen is written in its place ("📅 12 Dec 2026") and, when
-// the note is added, reminds you that day in your bell. Escape or Cancel
-// leaves "/date" as typed. Days are the agency's (as the bell counts them),
-// and only roles that see tasks are offered it: a reminder is a task.
-import { type KeyboardEvent, type SyntheticEvent, useRef, useState } from "react";
+// the note is added (or, from 1.184.1, an edit of it saved), reminds you
+// that day in your bell. Escape or Cancel leaves "/date" as typed. Days are
+// the agency's (as the bell counts them), and only roles that see tasks are
+// offered it: a reminder is a task.
+import { type FocusEvent, type KeyboardEvent, type SyntheticEvent, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, unwrap } from "../api/client";
@@ -72,5 +73,21 @@ export function useDateShortcut({ value, onValue }: { value: string; onValue: (v
         {reminders.length > MAX_REMINDERS ? ` (at most ${String(MAX_REMINDERS)}: take some out)` : ""}.
       </p>
     ),
+  };
+}
+
+type BoxHandlers = {
+  onInput: (e: SyntheticEvent<HTMLTextAreaElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onFocus: (e: FocusEvent<HTMLTextAreaElement>) => void;
+};
+
+/** The note box's props when both the @ list and /date listen to it: Escape closes the calendar first. */
+export function listenBoth<P extends BoxHandlers>(tags: P, dates: BoxHandlers): P {
+  return {
+    ...tags,
+    onInput: (e: SyntheticEvent<HTMLTextAreaElement>) => { tags.onInput(e); dates.onInput(e); },
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { dates.onKeyDown(e); if (!e.defaultPrevented) tags.onKeyDown(e); },
+    onFocus: (e: FocusEvent<HTMLTextAreaElement>) => { tags.onFocus(e); dates.onFocus(e); },
   };
 }

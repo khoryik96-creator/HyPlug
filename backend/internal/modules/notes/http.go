@@ -109,6 +109,11 @@ func (h *HTTP) UpdateNote(ctx context.Context, req api.UpdateNoteRequestObject) 
 		ids := *b.Attendees
 		e.Attendees = &ids
 	}
+	if b.Reminders != nil {
+		for _, day := range *b.Reminders {
+			e.Reminders = append(e.Reminders, day.Time)
+		}
+	}
 	n, err := h.svc.Update(ctx, authz.MustFromContext(ctx), req.NoteId, e)
 	if err != nil {
 		return nil, err

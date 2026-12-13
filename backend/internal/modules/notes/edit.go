@@ -28,11 +28,18 @@ type edited struct {
 	tagged, untagged   []string       // by id
 	attendees          map[string]any // AttendeesChange (or the order only); nil when unchanged
 	attendeesFrom, now []string
+	reminded           []string // days it now reminds of too (YYYY-MM-DD)
 }
 
-func (e edited) any() bool {
+// changed reports whether the note itself changed: its words, who is tagged
+// or who joined (its version moves only then).
+func (e edited) changed() bool {
 	return e.body || len(e.tagged) > 0 || len(e.untagged) > 0 || e.attendees != nil
 }
+
+// any reports whether the edit did anything: the note changed, or it
+// reminds of more days.
+func (e edited) any() bool { return e.changed() || len(e.reminded) > 0 }
 
 // Update edits a note in place: its writer may, or anyone with notes:manage.
 func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Edit) (Note, error) {
@@ -49,7 +56,7 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Ed
 		if out, what, err = s.edit(ctx, tx, p, n, e); err != nil || !what.any() {
 			return err
 		}
-		changes := EditChanges(id, n.Kind, what.body, what.tagged, what.untagged, what.attendees)
+		changes := EditChanges(id, n.Kind, what.body, what.tagged, what.untagged, what.attendees, what.reminded)
 		return audit.Record(ctx, tx, audit.Entry{Action: "note.updated", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})
 	})
 	return out, err
@@ -100,7 +107,16 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 		body = EditedBody(n.Body, *e.Body)
 		e.Body = &body
 	}
-	if err := CheckEdit(n.Kind, e.Body, e.Mentions, e.Attendees).Err(); err != nil {
+	errs := CheckEdit(n.Kind, e.Body, e.Mentions, e.Attendees)
+	days, dayErrs, err := s.reminderDays(p, e.Reminders) // as when writing one
+	if err != nil {
+		return Note{}, edited{}, err
+	}
+	if err := append(errs, dayErrs...).Err(); err != nil {
+		return Note{}, edited{}, err
+	}
+	// /date (1.184.1): only the days it does not remind of yet, at most 5 in all.
+	if days, err = s.newReminderDays(ctx, tx, n.ID, days); err != nil {
 		return Note{}, edited{}, err
 	}
 	var what edited
@@ -134,7 +150,10 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 			}
 		}
 	}
-	if !what.any() {
+	if !what.changed() { // its words, tags and who joined as they were: reminders only, if any
+		if what.reminded, err = s.remindOf(ctx, tx, p, n, days); err != nil {
+			return Note{}, what, err
+		}
 		out, err := s.withNames(ctx, tx, n)
 		return out, what, err
 	}
@@ -177,7 +196,11 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 			return Note{}, what, err
 		}
 	}
-	out, err := s.withNames(ctx, tx, fromRow(row))
+	now := fromRow(row)
+	if what.reminded, err = s.remindOf(ctx, tx, p, now, days); err != nil { // titled with its words as edited
+		return Note{}, what, err
+	}
+	out, err := s.withNames(ctx, tx, now)
 	return out, what, err
 }
 

@@ -19,6 +19,7 @@ func useNoteReminders(m *Modules) {
 			UserID: r.UserID, Title: r.Title, DueOn: r.DueOn, NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID,
 		})
 	})
+	m.Notes.RemindedWith(m.Automations.NoteReminderDays) // an edit adds only the days it does not remind of yet (1.184.1)
 	m.Notes.RetitleWith(m.Automations.RetitleNote)
 	m.Notes.WhenDeleted(m.Automations.ForgetNote)
 }
