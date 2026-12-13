@@ -49,7 +49,8 @@ func (m *Module) WhenCVRead(ctx context.Context, tx pgx.Tx, tenantID, candidateI
 
 // autoScore queues a score for each application, as the app (not a person),
 // leaving out those it cannot score now: matching off, the allowance used,
-// already waiting, consent withdrawn, no CV text yet, no job text. Only a
+// already waiting, consent withdrawn, no CV text yet, no job text, or
+// scored already from the same job text and CV text (a CV read again). Only a
 // database failure is an error (it undoes what triggered it).
 func (s *Service) autoScore(ctx context.Context, tx pgx.Tx, tenantID string, apps []Application) error {
 	if len(apps) == 0 {
@@ -93,6 +94,12 @@ func (s *Service) autoScore(ctx context.Context, tx pgx.Tx, tenantID string, app
 		if cv == "" {
 			continue // scored once a CV has been read
 		}
+		if same, err := scoredFrom(ctx, q, a.ID, job, cv); err != nil || same {
+			if err != nil {
+				return err
+			}
+			continue // the same CV read again: its score stands, not paid for twice
+		}
 		if slots == 0 {
 			slots, err = s.allowanceSlots(ctx, tx, tenantID, "fit_score")
 			if err != nil {
@@ -108,6 +115,17 @@ func (s *Service) autoScore(ctx context.Context, tx pgx.Tx, tenantID string, app
 		}
 	}
 	return nil
+}
+
+// scoredFrom: the application's latest score was made from this very job
+// text and CV text (their fingerprints).
+func scoredFrom(ctx context.Context, q *store.Queries, applicationID, job, cv string) (bool, error) {
+	latest, err := q.LatestFingerprints(ctx, applicationID)
+	if err != nil || len(latest) == 0 {
+		return false, err
+	}
+	l := latest[0]
+	return l.Status == "done" && l.JobHash != nil && *l.JobHash == Hash(job) && l.CvHash != nil && *l.CvHash == Hash(cv), nil
 }
 
 // skipIfExpected turns the reasons not to score (an apperr: limit, no text,

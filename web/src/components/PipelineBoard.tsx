@@ -6,11 +6,10 @@ import { ApiError, type Application, type Permission, type Schemas } from "../ap
 import { completePipelineStage, usePipelinePages } from "./pipelinePages";
 import { applicationsKey } from "../api/keys";
 import { CLOSE_REASON, OPEN_STAGES, STAGE } from "../labels";
-import { BoardIcon, CloseIcon, FileIcon, IconButton, LinkIcon, MailIcon, MailManyIcon, StepsIcon } from "./ActionIcons";
+import { BoardIcon, CloseIcon, FileIcon, IconButton, LinkIcon, MailIcon, StepsIcon } from "./ActionIcons";
 import { MoveChosen, MoveMenu } from "./ApplicationCard";
 import { ClientEmail } from "./clientEmail/ClientEmail";
 import type { Shortlisted } from "./clientEmail/Shortlist";
-import { type Person, SeparateEmail } from "./SeparateEmail";
 import type { LinkCandidate } from "./shortlists/ClientLinkForm";
 import { ErrorMessage } from "./ErrorMessage";
 import { hashParam } from "../hashQuery";
@@ -78,7 +77,6 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
   // Candidates chosen (for one email to the client, a move…), in the board's order.
   const { picked, setPicked, setSelected, pick, pickRun } = usePicking();
   const [shortlist, setShortlist] = useState<Shortlisted[] | null>(null);
-  const [separately, setSeparately] = useState<Person[] | null>(null);
   const canEmail = permissions.includes("emails:send");
   const canFormat = permissions.includes("cvformats:create");
   const [formatting, setFormatting] = useState<BatchPerson[] | null>(null);
@@ -192,16 +190,13 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
           {matches.data && permissions.includes("matching:create") && <ScoreJobFit jobId={jobId} enabled={matches.data.enabled} chosen={chosenApps.filter((a) => a.stage !== "rejected" && a.stage !== "withdrawn").map((a) => a.id)} />}
         </div>
       </div>
-      {separately && <SeparateEmail people={separately} onClose={() => { setSeparately(null); setPicked([]); }} />}
       {formatting && <BatchFormat people={formatting} onClose={() => { setFormatting(null); setPicked([]); }} />}
-      {canPick && picked.length > 0 && !shortlist && !separately && !emailing && !formatting && (
+      {canPick && picked.length > 0 && !shortlist && !emailing && !formatting && (
         <div className="pick-bar" role="status">
           <span>{picked.length} chosen</span>
           {canEmail && <>
             <IconButton label={`Email client about ${String(picked.length)} candidate${picked.length === 1 ? "" : "s"}`} tip={picked.length > 10 ? "At most 10 candidates in one email to the client" : "Email the client about them"}
               icon={<MailIcon />} className="icon-outline" disabled={picked.length > 10} onClick={startShortlist} />
-            <IconButton label="Email each candidate separately" tip="Email each candidate separately" icon={<MailManyIcon />} className="icon-outline"
-              onClick={() => { setSeparately(chosenApps.map((a) => ({ candidateId: a.candidateId, name: a.candidateName }))); }} />
           </>}
           {onClientLink && (
             <IconButton label={`Client link for ${String(picked.length)}`} tip={picked.length > 20 ? "At most 20 candidates on one client link"

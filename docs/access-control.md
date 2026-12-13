@@ -305,6 +305,7 @@ details get their own permissions.
 | `documents:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `documents:create` | ✓ | ✓ | ✓ | ✓ | | |
 | `documents:delete` (formatted CVs only) | ✓ | ✓ | ✓ | ✓ | | |
+| `documents.corrections:read` (CV readings corrected, Settings › System) | ✓ | ✓ | | | | |
 | `companies:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `companies:create`, `companies:update` | ✓ | ✓ | ✓ | ✓ | | |
 | `contacts:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

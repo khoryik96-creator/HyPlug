@@ -1034,10 +1034,10 @@ UPDATE application SET
   category = $3,
   reason = $4,
   reason_note = $5,
-  stage_changed_at = now(),
+  stage_changed_at = coalesce($6::timestamptz, now()),
   version = version + 1,
   updated_at = now()
-WHERE id = $6 AND version = $7
+WHERE id = $7 AND version = $8
 RETURNING id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category
 `
 
@@ -1047,11 +1047,14 @@ type MoveApplicationParams struct {
 	Category        *string
 	Reason          *string
 	ReasonNote      *string
+	StageChangedAt  *time.Time
 	ID              string
 	ExpectedVersion int32
 }
 
 // Optimistic concurrency: no row returned = stale version (or not found).
+// stage_changed_at: now, or when it entered the stage it is put back at (a
+// client's answer taken back).
 func (q *Queries) MoveApplication(ctx context.Context, arg MoveApplicationParams) (Application, error) {
 	row := q.db.QueryRow(ctx, moveApplication,
 		arg.Stage,
@@ -1059,6 +1062,7 @@ func (q *Queries) MoveApplication(ctx context.Context, arg MoveApplicationParams
 		arg.Category,
 		arg.Reason,
 		arg.ReasonNote,
+		arg.StageChangedAt,
 		arg.ID,
 		arg.ExpectedVersion,
 	)

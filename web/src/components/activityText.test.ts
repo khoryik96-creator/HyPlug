@@ -26,10 +26,15 @@ group("client shortlist links in the timeline", () => {
     expect(describe(entry("client_shortlist.answered", { decision: "rejected", jobTitle: "Finance Manager", comment: null })))
       .toBe("rejected them for Finance Manager on the shortlist link");
     expect(describe(entry("client_shortlist.revoked", {}))).toBe("revoked a client link");
+    expect(describe(entry("client_shortlist.answered", { decision: "question", candidateName: "Siti Tan", comment: "Can she start in March?" })))
+      .toBe("asked about Siti Tan on the shortlist link: “Can she start in March?”");
+    expect(describe(entry("client_shortlist.answer_changed", { decision: "approved", candidateName: "Siti Tan" })))
+      .toBe("took back their approval of Siti Tan on the shortlist link (Change my answer)");
   });
 
   it("names the client as who opened and answered", () => {
     expect(actorOf({ ...entry("client_shortlist.opened", {}), actorName: "System" })).toBe("The client");
+    expect(actorOf({ ...entry("client_shortlist.answer_changed", {}), actorName: "System" })).toBe("The client");
     expect(actorOf({ ...entry("client_shortlist.created", {}), actorName: "Aina" })).toBe("Aina");
   });
 });

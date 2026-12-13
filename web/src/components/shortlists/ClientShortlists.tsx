@@ -13,15 +13,19 @@ import { ClientLinkForm, type LinkCandidate } from "./ClientLinkForm";
 type Link = Schemas["ClientShortlist"];
 
 const STATUS: Record<Schemas["ClientShortlistStatus"], string> = { open: "Open", expired: "Expired", revoked: "Revoked" };
+const ANSWER: Record<Schemas["ClientShortlistDecision"], string> = { approved: "✓ Approved", rejected: "✕ Rejected", question: "? Question" };
+const WAS: Record<Schemas["ClientShortlistDecision"], string> = { approved: "approved", rejected: "rejected", question: "a question" };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** How many of a link's candidates the client has answered, in words. */
 export function answeredText(l: Link): string {
   const yes = l.candidates.filter((c) => c.decision === "approved").length;
   const no = l.candidates.filter((c) => c.decision === "rejected").length;
-  if (yes + no === 0) return "No answers yet";
-  return [yes > 0 ? `${String(yes)} approved` : "", no > 0 ? `${String(no)} rejected` : "", yes + no < l.candidates.length ? `${String(l.candidates.length - yes - no)} waiting` : ""]
-    .filter(Boolean).join(", ");
+  const asked = l.candidates.filter((c) => c.decision === "question").length;
+  if (yes + no + asked === 0) return "No answers yet";
+  const waiting = l.candidates.length - yes - no - asked;
+  return [yes > 0 ? `${String(yes)} approved` : "", no > 0 ? `${String(no)} rejected` : "", asked > 0 ? `${String(asked)} with a question` : "",
+    waiting > 0 ? `${String(waiting)} waiting` : ""].filter(Boolean).join(", ");
 }
 
 export function ClientShortlists({ jobId, contactName, canEmail, start, onStarted }: {
@@ -88,12 +92,13 @@ function LinkCard({ link: l, jobId }: { link: Link; jobId: string }) {
       <ul className="client-link-people">
         {l.candidates.map((c) => (
           <li key={c.id} className={c.decision ?? "waiting"}>
-            <span className={`answer ${c.decision ?? "waiting"}`}>{c.decision === "approved" ? "✓ Approved" : c.decision === "rejected" ? "✕ Rejected" : "Waiting"}</span>
+            <span className={`answer ${c.decision ?? "waiting"}`}>{c.decision ? ANSWER[c.decision] : "Waiting"}</span>
             <a href={`#/candidates/${c.candidateId}`}>{c.candidateName}</a>
             {c.blind && <span className="muted small"> (blind: shown as {c.label})</span>}
             {c.note && <span className="client-link-note-text small">Note: {c.note}</span>}
             {c.noteHidden && <span className="client-link-note-text small">Note hidden: it includes the salary.</span>}
             {c.comment && <span className="client-comment">“{c.comment}”</span>}
+            {c.changedFrom && <span className="client-link-changed small">(changed their answer: was {WAS[c.changedFrom]})</span>}
           </li>
         ))}
       </ul>

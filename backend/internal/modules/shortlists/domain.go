@@ -34,11 +34,17 @@ const (
 	Revoked = "revoked"
 )
 
-// The client's answers.
+// The client's answers. A question moves no one, and can be followed by an
+// approval or a rejection.
 const (
 	Approved = "approved"
 	Rejected = "rejected"
+	Question = "question"
 )
+
+// ChangeWindow is how long after answering the client can still take the
+// answer back ("Change my answer"); after it, the answer stands.
+const ChangeWindow = 30 * time.Minute
 
 // Shortlist is a link as the recruiter sees it.
 type Shortlist struct {
@@ -60,6 +66,7 @@ type Candidate struct {
 	Blind                          bool
 	Note, Decision, Comment        *string
 	AnsweredAt                     *time.Time
+	ChangedFrom                    *string // the answer the client last took back
 	// NoteHasSalary: the note holds the candidate's salary; NoteHidden: it
 	// is left out (Note nil) for someone who may not see salaries.
 	NoteHasSalary, NoteHidden bool
@@ -138,17 +145,34 @@ func Status(expiresAt time.Time, revokedAt *time.Time, now time.Time) string {
 	return Open
 }
 
-// NormalizeAnswer checks the client's answer and tidies the comment.
+// NormalizeAnswer checks the client's answer and tidies the comment (with a
+// question, the question itself: needed).
 func NormalizeAnswer(decision string, comment *string) (*string, apperr.FieldErrors) {
 	var errs apperr.FieldErrors
-	if decision != Approved && decision != Rejected {
-		errs.Add("decision", "must be approved or rejected")
+	if decision != Approved && decision != Rejected && decision != Question {
+		errs.Add("decision", "must be approved, rejected or question")
 	}
 	comment = Tidy(comment)
-	if comment != nil && len([]rune(*comment)) > maxComment {
+	switch {
+	case comment != nil && len([]rune(*comment)) > maxComment:
 		errs.Add("comment", fmt.Sprintf("at most %d characters", maxComment))
+	case comment == nil && decision == Question:
+		errs.Add("comment", "type your question")
 	}
 	return comment, errs
+}
+
+// ChangeableUntil is until when an answer given at answeredAt can still be
+// taken back, seen at now; nil once it stands (or with no answer).
+func ChangeableUntil(answeredAt *time.Time, now time.Time) *time.Time {
+	if answeredAt == nil {
+		return nil
+	}
+	until := answeredAt.Add(ChangeWindow)
+	if !now.Before(until) {
+		return nil
+	}
+	return &until
 }
 
 // Label is the name the client sees: the reference with a blind CV, else the

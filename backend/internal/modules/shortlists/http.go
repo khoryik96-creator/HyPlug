@@ -68,6 +68,15 @@ func (h *HTTP) AnswerPublicClientShortlist(ctx context.Context, req api.AnswerPu
 	return api.AnswerPublicClientShortlist200JSONResponse(pageToAPI(p)), nil
 }
 
+// TakeBackPublicClientShortlistAnswer handles DELETE .../candidates/{shortlistCandidateId}/answer ("Change my answer").
+func (h *HTTP) TakeBackPublicClientShortlistAnswer(ctx context.Context, req api.TakeBackPublicClientShortlistAnswerRequestObject) (api.TakeBackPublicClientShortlistAnswerResponseObject, error) {
+	p, err := h.svc.TakeBack(ctx, req.ShortlistToken, req.ShortlistCandidateId, clientip.From(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return api.TakeBackPublicClientShortlistAnswer200JSONResponse(pageToAPI(p)), nil
+}
+
 // GetPublicClientShortlistCv handles GET .../candidates/{shortlistCandidateId}/cv.
 func (h *HTTP) GetPublicClientShortlistCv(ctx context.Context, req api.GetPublicClientShortlistCvRequestObject) (api.GetPublicClientShortlistCvResponseObject, error) {
 	f, err := h.svc.CV(ctx, req.ShortlistToken, req.ShortlistCandidateId, clientip.From(ctx))
@@ -92,7 +101,8 @@ func toAPI(s Shortlist) api.ClientShortlist {
 		out.Candidates[i] = api.ClientShortlistCandidate{
 			Id: x.ID, ApplicationId: x.ApplicationID, CandidateId: x.CandidateID, CandidateName: x.CandidateName, Label: x.Label,
 			Blind: x.Blind, DocumentId: x.DocumentID, Note: c.OrNull(x.Note), NoteHidden: x.NoteHidden, Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
-			Decision: c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
+			Decision:    c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
+			ChangedFrom: c.OrNull(c.Convert[api.ClientShortlistDecision](x.ChangedFrom)),
 		}
 	}
 	return out
@@ -101,6 +111,7 @@ func toAPI(s Shortlist) api.ClientShortlist {
 func pageToAPI(p Page) api.PublicClientShortlist {
 	out := api.PublicClientShortlist{
 		AgencyName: p.AgencyName, JobTitle: p.JobTitle, RecruiterName: c.OrNull(p.RecruiterName), Message: c.OrNull(p.Message),
+		RecruiterEmail: c.OrNull(p.RecruiterEmail), RecruiterPhone: c.OrNull(p.RecruiterPhone),
 		Status: api.ClientShortlistStatus(p.Status), ExpiresAt: p.ExpiresAt, Candidates: make([]api.PublicShortlistCandidate, len(p.Candidates)),
 	}
 	for i, x := range p.Candidates {
@@ -108,6 +119,7 @@ func pageToAPI(p Page) api.PublicClientShortlist {
 		out.Candidates[i] = api.PublicShortlistCandidate{
 			Id: x.ID, Label: x.Label, Blind: x.Blind, Note: c.OrNull(x.Note), CvFileName: c.OrNull(&name),
 			Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt), Decision: c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
+			ChangeableUntil: c.OrNull(x.ChangeableUntil),
 		}
 	}
 	return out

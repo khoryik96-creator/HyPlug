@@ -193,6 +193,126 @@ func (q *Queries) CandidatesWithMatchingCV(ctx context.Context, arg CandidatesWi
 	return items, nil
 }
 
+const correctedCVs = `-- name: CorrectedCVs :many
+SELECT d.id, d.extracted_text::text AS extracted_text, d.file_name FROM document d
+WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.binned_at IS NULL
+  AND EXISTS (SELECT 1 FROM cv_reading_correction r WHERE r.document_id = d.id)
+ORDER BY d.id
+LIMIT $1
+`
+
+type CorrectedCVsRow struct {
+	ID            string
+	ExtractedText string
+	FileName      string
+}
+
+// hp cv-recheck: the CVs corrected or flagged, with their text, to be read
+// again with the current rules. hp runs on the database owner's connection,
+// where row-level security does not apply: the re-check queries name the
+// company themselves.
+func (q *Queries) CorrectedCVs(ctx context.Context, maxRows int32) ([]CorrectedCVsRow, error) {
+	rows, err := q.db.Query(ctx, correctedCVs, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CorrectedCVsRow
+	for rows.Next() {
+		var i CorrectedCVsRow
+		if err := rows.Scan(&i.ID, &i.ExtractedText, &i.FileName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const correctionsByField = `-- name: CorrectionsByField :many
+SELECT coalesce(field, '') AS field, kind, count(*)::integer AS n FROM cv_reading_correction
+GROUP BY field, kind ORDER BY field, kind
+`
+
+type CorrectionsByFieldRow struct {
+	Field string
+	Kind  string
+	N     int32
+}
+
+// Counts for Settings › System: per field (flags are field-less).
+func (q *Queries) CorrectionsByField(ctx context.Context) ([]CorrectionsByFieldRow, error) {
+	rows, err := q.db.Query(ctx, correctionsByField)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CorrectionsByFieldRow
+	for rows.Next() {
+		var i CorrectionsByFieldRow
+		if err := rows.Scan(&i.Field, &i.Kind, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const correctionsByReader = `-- name: CorrectionsByReader :many
+SELECT reader, count(*) FILTER (WHERE kind <> 'read_wrong')::integer AS corrected,
+       count(*) FILTER (WHERE kind = 'read_wrong')::integer AS read_wrong,
+       count(DISTINCT document_id)::integer AS cvs
+FROM cv_reading_correction GROUP BY reader ORDER BY max(created_at) DESC LIMIT 50
+`
+
+type CorrectionsByReaderRow struct {
+	Reader    string
+	Corrected int32
+	ReadWrong int32
+	Cvs       int32
+}
+
+func (q *Queries) CorrectionsByReader(ctx context.Context) ([]CorrectionsByReaderRow, error) {
+	rows, err := q.db.Query(ctx, correctionsByReader)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CorrectionsByReaderRow
+	for rows.Next() {
+		var i CorrectionsByReaderRow
+		if err := rows.Scan(
+			&i.Reader,
+			&i.Corrected,
+			&i.ReadWrong,
+			&i.Cvs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countCorrections = `-- name: CountCorrections :one
+SELECT count(*)::integer AS n FROM cv_reading_correction
+`
+
+func (q *Queries) CountCorrections(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countCorrections)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
 const deleteFormattedDocument = `-- name: DeleteFormattedDocument :one
 DELETE FROM document WHERE id = $1 AND source = 'formatted'
 RETURNING storage_key, pdf_key
@@ -444,6 +564,43 @@ func (q *Queries) FailExtraction(ctx context.Context, arg FailExtractionParams) 
 	return i, err
 }
 
+const flagReadWrong = `-- name: FlagReadWrong :execrows
+INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, kind, reader, actor_id)
+VALUES (app_current_tenant(), $1, $2, 'read_wrong', $3, $4)
+ON CONFLICT (document_id) WHERE kind = 'read_wrong' DO NOTHING
+`
+
+type FlagReadWrongParams struct {
+	DocumentID  string
+	CandidateID string
+	Reader      string
+	ActorID     *string
+}
+
+// "This was read wrong": once per CV (flagged again, the first flag stays).
+func (q *Queries) FlagReadWrong(ctx context.Context, arg FlagReadWrongParams) (int64, error) {
+	result, err := q.db.Exec(ctx, flagReadWrong,
+		arg.DocumentID,
+		arg.CandidateID,
+		arg.Reader,
+		arg.ActorID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const forgetOldRechecks = `-- name: ForgetOldRechecks :exec
+DELETE FROM document_recheck WHERE tenant_id = app_current_tenant() AND created_at < now() - interval '30 days'
+`
+
+// A run's readings are kept 30 days, to be counted again (hp cv-recheck -batch).
+func (q *Queries) ForgetOldRechecks(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetOldRechecks)
+	return err
+}
+
 const formattedDocumentName = `-- name: FormattedDocumentName :one
 SELECT file_name FROM document WHERE id = $1 AND source = 'formatted' AND binned_at IS NULL
 `
@@ -492,6 +649,25 @@ func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) 
 		&i.ParseError,
 		&i.BinnedAt,
 	)
+	return i, err
+}
+
+const getReading = `-- name: GetReading :one
+SELECT text_sha256, reader, ai_answers FROM document_reading WHERE document_id = $1
+`
+
+type GetReadingRow struct {
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+}
+
+// What a CV's details were last read from: its text's fingerprint, the
+// reader, and the AI's answers for that text (reading it again replays them).
+func (q *Queries) GetReading(ctx context.Context, documentID string) (GetReadingRow, error) {
+	row := q.db.QueryRow(ctx, getReading, documentID)
+	var i GetReadingRow
+	err := row.Scan(&i.TextSha256, &i.Reader, &i.AiAnswers)
 	return i, err
 }
 
@@ -591,6 +767,17 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 	return i, err
 }
 
+const isReadWrong = `-- name: IsReadWrong :one
+SELECT EXISTS (SELECT 1 FROM cv_reading_correction WHERE document_id = $1 AND kind = 'read_wrong') AS read_wrong
+`
+
+func (q *Queries) IsReadWrong(ctx context.Context, documentID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isReadWrong, documentID)
+	var read_wrong bool
+	err := row.Scan(&read_wrong)
+	return read_wrong, err
+}
+
 const latestCvText = `-- name: LatestCvText :one
 SELECT extracted_text::text FROM document
 WHERE candidate_id = $1 AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
@@ -604,6 +791,56 @@ func (q *Queries) LatestCvText(ctx context.Context, candidateID string) (string,
 	var extracted_text string
 	err := row.Scan(&extracted_text)
 	return extracted_text, err
+}
+
+const listCorrections = `-- name: ListCorrections :many
+SELECT r.id, r.document_id, d.candidate_id, d.file_name, r.field, r.kind, r.reader, r.actor_id, r.created_at
+FROM cv_reading_correction r JOIN document d ON d.id = r.document_id
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT $1
+`
+
+type ListCorrectionsRow struct {
+	ID          string
+	DocumentID  string
+	CandidateID string
+	FileName    string
+	Field       *string
+	Kind        string
+	Reader      string
+	ActorID     *string
+	CreatedAt   time.Time
+}
+
+// The newest corrections, each with its CV (the candidate it is on now).
+func (q *Queries) ListCorrections(ctx context.Context, maxRows int32) ([]ListCorrectionsRow, error) {
+	rows, err := q.db.Query(ctx, listCorrections, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCorrectionsRow
+	for rows.Next() {
+		var i ListCorrectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DocumentID,
+			&i.CandidateID,
+			&i.FileName,
+			&i.Field,
+			&i.Kind,
+			&i.Reader,
+			&i.ActorID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDocumentTexts = `-- name: ListDocumentTexts :many
@@ -927,6 +1164,41 @@ func (q *Queries) NewestCVTexts(ctx context.Context, candidateIds []string) ([]N
 	return items, nil
 }
 
+const parsedCVsOf = `-- name: ParsedCVsOf :many
+SELECT id, parsed_profile, coalesce(parser, '') AS parser FROM document
+WHERE candidate_id = $1 AND source <> 'reference' AND source <> 'formatted' AND parsed_profile IS NOT NULL
+ORDER BY id DESC
+LIMIT 5
+`
+
+type ParsedCVsOfRow struct {
+	ID            string
+	ParsedProfile []byte
+	Parser        string
+}
+
+// A candidate's CVs read, newest first, with what each reading gave (the
+// values a person changes are checked against them, never stored).
+func (q *Queries) ParsedCVsOf(ctx context.Context, candidateID string) ([]ParsedCVsOfRow, error) {
+	rows, err := q.db.Query(ctx, parsedCVsOf, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ParsedCVsOfRow
+	for rows.Next() {
+		var i ParsedCVsOfRow
+		if err := rows.Scan(&i.ID, &i.ParsedProfile, &i.Parser); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const purgeBinnedDocument = `-- name: PurgeBinnedDocument :one
 DELETE FROM document WHERE id = $1 AND binned_at IS NOT NULL RETURNING storage_key,pdf_key
 `
@@ -1131,6 +1403,63 @@ func (q *Queries) ReadingStuck(ctx context.Context, arg ReadingStuckParams) ([]R
 	return items, nil
 }
 
+const recheckCount = `-- name: RecheckCount :one
+SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = $1 AND tenant_id = app_current_tenant()
+`
+
+func (q *Queries) RecheckCount(ctx context.Context, batchID string) (int32, error) {
+	row := q.db.QueryRow(ctx, recheckCount, batchID)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
+const recheckRows = `-- name: RecheckRows :many
+SELECT k.document_id, d.candidate_id, k.profile AS reread, k.reader, d.parsed_profile AS before,
+       coalesce((SELECT array_agg(coalesce(r.field, '') || ':' || r.kind ORDER BY r.created_at)
+                 FROM cv_reading_correction r WHERE r.document_id = k.document_id), '{}')::text[] AS corrections
+FROM document_recheck k JOIN document d ON d.id = k.document_id
+WHERE k.batch_id = $1 AND k.tenant_id = app_current_tenant()
+ORDER BY k.document_id
+`
+
+type RecheckRowsRow struct {
+	DocumentID  string
+	CandidateID string
+	Reread      []byte
+	Reader      *string
+	Before      []byte
+	Corrections []string
+}
+
+// What a batch read, beside each CV's reading before and its corrections.
+func (q *Queries) RecheckRows(ctx context.Context, batchID string) ([]RecheckRowsRow, error) {
+	rows, err := q.db.Query(ctx, recheckRows, batchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecheckRowsRow
+	for rows.Next() {
+		var i RecheckRowsRow
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.CandidateID,
+			&i.Reread,
+			&i.Reader,
+			&i.Before,
+			&i.Corrections,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordAIUse = `-- name: RecordAIUse :exec
 INSERT INTO document_ai_use (tenant_id, document_id, tokens) VALUES (app_current_tenant(), $1, $2)
 `
@@ -1142,6 +1471,34 @@ type RecordAIUseParams struct {
 
 func (q *Queries) RecordAIUse(ctx context.Context, arg RecordAIUseParams) error {
 	_, err := q.db.Exec(ctx, recordAIUse, arg.DocumentID, arg.Tokens)
+	return err
+}
+
+const recordCorrection = `-- name: RecordCorrection :exec
+INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, field, kind, reader, actor_id)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
+`
+
+type RecordCorrectionParams struct {
+	DocumentID  string
+	CandidateID string
+	Field       *string
+	Kind        string
+	Reader      string
+	ActorID     *string
+}
+
+// CV readings corrected (cv_reading_correction): the field, the CV, the
+// candidate, the reader that read it, who and when; never the values.
+func (q *Queries) RecordCorrection(ctx context.Context, arg RecordCorrectionParams) error {
+	_, err := q.db.Exec(ctx, recordCorrection,
+		arg.DocumentID,
+		arg.CandidateID,
+		arg.Field,
+		arg.Kind,
+		arg.Reader,
+		arg.ActorID,
+	)
 	return err
 }
 
@@ -1373,6 +1730,60 @@ func (q *Queries) SavePdf(ctx context.Context, arg SavePdfParams) (string, error
 	return id, err
 }
 
+const saveReading = `-- name: SaveReading :exec
+INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers)
+VALUES ($1, app_current_tenant(), $2, $3, coalesce($4::jsonb, '[]'::jsonb))
+ON CONFLICT (document_id) DO UPDATE
+SET reader = EXCLUDED.reader,
+    ai_answers = CASE WHEN $4::jsonb IS NOT NULL THEN EXCLUDED.ai_answers
+                      WHEN document_reading.text_sha256 = EXCLUDED.text_sha256 THEN document_reading.ai_answers
+                      ELSE '[]'::jsonb END,
+    text_sha256 = EXCLUDED.text_sha256,
+    updated_at = now()
+`
+
+type SaveReadingParams struct {
+	DocumentID string
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+}
+
+// A reading saved: the AI's answers are kept for the same text when this
+// reading asked it nothing new, and dropped once the text is another.
+func (q *Queries) SaveReading(ctx context.Context, arg SaveReadingParams) error {
+	_, err := q.db.Exec(ctx, saveReading,
+		arg.DocumentID,
+		arg.TextSha256,
+		arg.Reader,
+		arg.AiAnswers,
+	)
+	return err
+}
+
+const saveRecheck = `-- name: SaveRecheck :exec
+INSERT INTO document_recheck (batch_id, document_id, tenant_id, profile, reader)
+VALUES ($1, $2, app_current_tenant(), $3, $4)
+ON CONFLICT (batch_id, document_id) DO UPDATE SET profile = EXCLUDED.profile, reader = EXCLUDED.reader, created_at = now()
+`
+
+type SaveRecheckParams struct {
+	BatchID    string
+	DocumentID string
+	Profile    []byte
+	Reader     *string
+}
+
+func (q *Queries) SaveRecheck(ctx context.Context, arg SaveRecheckParams) error {
+	_, err := q.db.Exec(ctx, saveRecheck,
+		arg.BatchID,
+		arg.DocumentID,
+		arg.Profile,
+		arg.Reader,
+	)
+	return err
+}
+
 const searchCVs = `-- name: SearchCVs :many
 WITH t AS (
   SELECT ($2::real[])[u.i] AS weight, phraseto_tsquery('english', u.term) AS q
@@ -1450,6 +1861,18 @@ func (q *Queries) SearchCVs(ctx context.Context, arg SearchCVsParams) ([]SearchC
 		return nil, err
 	}
 	return items, nil
+}
+
+const unflagReadWrong = `-- name: UnflagReadWrong :execrows
+DELETE FROM cv_reading_correction WHERE document_id = $1 AND kind = 'read_wrong'
+`
+
+func (q *Queries) UnflagReadWrong(ctx context.Context, documentID string) (int64, error) {
+	result, err := q.db.Exec(ctx, unflagReadWrong, documentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const visibleReferenceFiles = `-- name: VisibleReferenceFiles :many

@@ -16,7 +16,9 @@ import (
 // counts what it dropped. Jobs and schools left with nothing are dropped.
 // One job's title (the current one's) may also be quoted from the file name (fileName,
 // read as words: see FileNameWords), for a CV whose jobs have no titles
-// ("Resume-Arjun_Example_Sybase_DB_Architect.pdf", 1.172.0).
+// ("Resume-Arjun_Example_Sybase_DB_Architect.pdf", 1.172.0). The name,
+// email and phone the rules and the AI read differently are settled by
+// twoWays (two_ways.go).
 func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile {
 	g := grounder{text: quote.Prepare(text)}
 	named := grounder{text: quote.Prepare(FileNameWords(fileName))}
@@ -63,6 +65,7 @@ func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile
 			out.Education = append(out.Education, e)
 		}
 	}
+	g.twoWays(p, &out) // name, email and phone read two ways (rules and AI): both checked
 	out.Dropped = g.dropped
 	return out
 }

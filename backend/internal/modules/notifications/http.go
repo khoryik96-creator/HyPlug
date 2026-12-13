@@ -20,6 +20,10 @@ func (h *HTTP) ListNotifications(ctx context.Context, _ api.ListNotificationsReq
 		MorningEmail: list.MorningEmail, MutedKinds: kindsAPI(list.Muted)}
 	for i, it := range list.Items {
 		out.Items[i] = api.Notification{Id: it.ID, Kind: api.NotificationKind(it.Kind), Title: it.Title, Detail: it.Detail, Href: it.Href, At: it.At, New: it.New}
+		if t := it.Tell; t != nil {
+			out.Items[i].Tell = &api.TellCandidate{CandidateId: t.CandidateID, CandidateName: t.CandidateName, ApplicationId: t.ApplicationID, JobId: t.JobID,
+				Subject: t.Subject, Message: t.Message}
+		}
 	}
 	return out, nil
 }

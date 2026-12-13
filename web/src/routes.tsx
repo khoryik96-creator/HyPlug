@@ -11,6 +11,7 @@ import { type ComponentType, lazy, type LazyExoticComponent, type ReactNode } fr
 import type { Me, Permission } from "./api/client";
 import { MyTwoStep } from "./components/TwoStep";
 import { ConnectMicrosoft } from "./components/ConnectMicrosoft";
+import { MyPhone } from "./components/MyPhone";
 import { NotificationSettings } from "./components/Notifications";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- React's own bound for lazy components
@@ -208,7 +209,7 @@ export const ROUTES: Route[] = [
   { section: "invoicing", path: /^#\/invoicing/, permission: "placements:read", menu: { in: "settings", label: "Invoicing", href: "#/invoicing" },
     render: (c) => <Invoicing canManage={can(c, "settings:manage")} /> },
   { section: "system", path: /^#\/system(?!\/)/, permission: "settings:manage", menu: { in: "settings", label: "System", href: "#/system" },
-    render: (c) => <System canSeeProblems={can(c, "problems:read")} /> },
+    render: (c) => <System canSeeCvCorrections={can(c, "documents.corrections:read")} canSeeProblems={can(c, "problems:read")} /> },
   // Settings › System › Problems: the errors people hit, for the helpers (1.185.0).
   { section: "problems", path: /^#\/system\/problems/, permission: "problems:read", menu: { in: "settings", label: "Problems", href: "#/system/problems" },
     render: () => <Problems /> },
@@ -220,7 +221,7 @@ export const ROUTES: Route[] = [
     render: () => <Bin /> },
   { section: "account", path: /^#\/account/, menu: { in: "settings", label: "Your account", href: "#/account" },
     render: (c) => <main><h2>Your account</h2>{can(c, "notifications:read") && <NotificationSettings permissions={c.permissions} />}{can(c, "calendars:use") && <p><a href="#/calendar">Outlook calendar</a></p>}{can(c, "scheduling:use") && <BookingHours />}
-      {can(c, "emails:send") && <EmailSignature canUploadBanners={can(c, "emails.templates:manage")} />}<ConnectMicrosoft me={c.me} /><ChangePassword hasPassword={c.me.hasPassword} /><MyTwoStep hasPassword={c.me.hasPassword} /></main> },
+      {can(c, "shortlists:share") && <MyPhone />}{can(c, "emails:send") && <EmailSignature canUploadBanners={can(c, "emails.templates:manage")} />}<ConnectMicrosoft me={c.me} /><ChangePassword hasPassword={c.me.hasPassword} /><MyTwoStep hasPassword={c.me.hasPassword} /></main> },
   { section: "my-dropdowns", path: /^#\/my-dropdowns/, menu: { in: "settings", label: "My dropdowns", href: "#/my-dropdowns" },
     render: () => <MyDropdowns /> },
   { section: "companion", path: /^#\/companion/, menu: { in: "settings", label: "LinkedIn companion", href: "#/companion" },

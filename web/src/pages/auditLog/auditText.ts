@@ -33,7 +33,7 @@ const VERB: Record<string, string> = {
 const TIMELINE = new Set([
   "candidate.screened", "candidate.compensation_updated", "job.salary_updated", "note.deleted", "note.updated", "candidate.merged",
   "candidate.merged_into", "candidate.filled_from_cv", "candidate.word_renamed", "email.shortlist_sent", "client_shortlist.created",
-  "client_shortlist.shared", "client_shortlist.opened", "client_shortlist.revoked", "client_shortlist.answered",
+  "client_shortlist.shared", "client_shortlist.opened", "client_shortlist.revoked", "client_shortlist.answered", "client_shortlist.answer_changed",
   "job.jd_uploaded", "job.jd_deleted", "job.jd_kept", "contact.employment_check_started", "contact.employment_checked",
 ]);
 
@@ -77,6 +77,11 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "match.scored": return "Scored a candidate's fit";
     case "auditlog.exported": return "Downloaded the audit log";
     case "candidate.updated_from_cv": return "Updated a candidate from their CV";
+    case "candidate.cv_value_kept": return "Kept a candidate's value over what their CV says";
+    case "candidate.cv_value_used": return "Used what a candidate's CV says in place of a value set by hand";
+    case "document.reading_corrected": return "Corrected what was read from a CV";
+    case "document.reading_feedback": return "Told what was read wrong from a CV";
+    case "document.recheck_queued": return "Asked for the corrected CVs to be read again (hp cv-recheck)";
     case "folder.items_added": return "Added to a folder";
     case "folder.items_removed": return "Removed from a folder";
     case "tenant.renamed": return "Renamed the company";

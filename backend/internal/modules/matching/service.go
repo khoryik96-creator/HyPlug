@@ -294,8 +294,8 @@ func (s *Service) cvText(ctx context.Context, tx pgx.Tx, p authz.Principal, cand
 // queue saves a match waiting for the AI, with what it is sent, and queues
 // the question for the AI worker.
 func (s *Service) queue(ctx context.Context, tx pgx.Tx, p authz.Principal, ai *api.AiAccess, a Application, job, cv string) (Match, error) {
-	hash := Hash(job)
-	row, err := store.New(tx).InsertMatch(ctx, store.InsertMatchParams{ApplicationID: a.ID, JobID: a.JobID, SentJob: &job, SentCv: &cv, JobHash: &hash})
+	hash, cvHash := Hash(job), Hash(cv)
+	row, err := store.New(tx).InsertMatch(ctx, store.InsertMatchParams{ApplicationID: a.ID, JobID: a.JobID, SentJob: &job, SentCv: &cv, JobHash: &hash, CvHash: &cvHash})
 	if err != nil {
 		return Match{}, err
 	}

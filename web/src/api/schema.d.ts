@@ -847,6 +847,29 @@ export interface paths {
         patch: operations["updateCandidate"];
         trace?: never;
     };
+    "/v1/candidates/{candidateId}/cv-suggestions/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidateId: components["parameters"]["CandidateIdPath"];
+                field: components["schemas"]["CvSuggestionField"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the profile's value, or use what the CV says
+         * @description A CV read since a person set this field says something else (`cvSuggestions`). `keep` keeps the person's value (what the CV said is not suggested again while a CV says the same); `use` puts the CV's in its place (the field is then the CV's: a newer CV may bring it up to date). Either way the suggestion is answered. 404 when there is no suggestion for the field (answered already).
+         */
+        post: operations["answerCvSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/{candidateId}/history": {
         parameters: {
             query?: never;
@@ -2410,6 +2433,48 @@ export interface paths {
          * @description For each file (its name and SHA-256, worked out before uploading): a CV with exactly the same content (sameContent: skip it), and CVs with the same file name (sameName: ask). With candidateId, only that candidate's; without, any candidate's you may see.
          */
         post: operations["findDocumentMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/reading-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell what was wrong with a CV's reading
+         * @description Sent by Review details when a recruiter uses the ticked details (the details ticked for them that they unticked), and by "This was read wrong". Each is kept with the CV, the candidate, the reader that read it, who and when (never the values), for Settings › System's "CV readings corrected" and hp cv-recheck. A CV whose details were never read is DOCUMENT_HAS_NO_TEXT. Returns the document.
+         */
+        post: operations["recordCvReadingFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cv-reading-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The CV readings recruiters corrected
+         * @description Settings › System, for owners and admins: how often each detail a CV reading gave was corrected on the profile, unticked in Review details or read the other way, per field and per reader version, and the newest 200, each with its CV. Values are never kept.
+         */
+        get: operations["listCvReadingCorrections"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3989,6 +4054,24 @@ export interface paths {
          * @description An invitation activates the account; a reset signs out every other session. Not for anyone but owners while the company requires Microsoft (they accept an invitation with Microsoft). Never with a reconnect link (410).
          */
         post: operations["useAuthLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your phone number, which clients see on the shortlist links you send (null until you give one) */
+        get: operations["getMyPhone"];
+        /** Change your phone number (null or blank removes it) */
+        put: operations["putMyPhone"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7501,9 +7584,16 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The client approves or rejects a candidate (once), with an optional comment */
+        /**
+         * The client approves or rejects a candidate, with an optional comment, or asks a question about them first
+         * @description A question (decision "question", its words in `comment`) does not move the candidate; the client can approve or reject them later. An approval or rejection is final once 30 minutes have passed.
+         */
         post: operations["answerPublicClientShortlist"];
-        delete?: never;
+        /**
+         * "Change my answer": within 30 minutes of answering, the client takes the answer back
+         * @description The candidate goes back to the stage they were at before the answer moved them (unless someone moved them since), and the client can answer again. The recruiter's bell says the answer was changed. With no answer to take back, the page is returned as it is.
+         */
+        delete: operations["takeBackPublicClientShortlistAnswer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7536,11 +7626,11 @@ export interface components {
         /** @enum {string} */
         Role: "owner" | "admin" | "recruiter" | "sourcer" | "hiring_manager" | "viewer";
         /** @enum {string} */
-        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
+        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -8489,6 +8579,28 @@ export interface components {
             kind: "interview" | "booking";
             sourceId: string;
         };
+        /**
+         * @description A profile field a CV keeps up to date.
+         * @enum {string}
+         */
+        CvSuggestionField: "currentTitle" | "currentCompany" | "industry" | "location" | "phone";
+        /** @description What a CV says against a value a person set (a CV never replaces a person's value): shown as "CV says X · you set Y" until someone keeps theirs or uses the CV's. */
+        CvSuggestion: {
+            field: components["schemas"]["CvSuggestionField"];
+            /** @description What the CV says (a phone in international format). */
+            value: string;
+            /** @description The CV it was read from. */
+            documentId: string;
+            /** Format: date-time */
+            suggestedAt: string;
+        };
+        CvSuggestionAnswer: {
+            /**
+             * @description keep: the person's value stays; use: the CV's value replaces it.
+             * @enum {string}
+             */
+            choice: "keep" | "use";
+        };
         WorkAuthorizationSuggestion: {
             status: components["schemas"]["WorkAuthorizationStatus"];
             basis: components["schemas"]["WorkAuthorizationBasis"] | null;
@@ -8631,6 +8743,8 @@ export interface components {
              * @description When the status was last set (the page shows "Not looking since 3 Nov, 5 days"); null without a status.
              */
             availabilitySince: string | null;
+            /** @description What a CV read since says against values a person set (a CV fills empty fields and keeps what a CV set up to date, never a person's value): answered with POST .../cv-suggestions/{field}. Left out where not worked out (lists). */
+            cvSuggestions?: components["schemas"]["CvSuggestion"][];
             /** @description Suggested from their CV while no work authorization is set (shown striped until confirmed); null otherwise. */
             workAuthorizationSuggestion?: components["schemas"]["WorkAuthorizationSuggestion"] | null;
             workAuthorization: components["schemas"]["WorkAuthorization"] | null;
@@ -10609,6 +10723,8 @@ export interface components {
             readingJob?: "waiting" | "running" | "held" | null;
             /** @description A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first. */
             readOutdated?: boolean;
+            /** @description A recruiter flagged this CV's reading as wrong ("This was read wrong"). Only included when fetching a single document. */
+            readWrong?: boolean;
             /** @description Only included when fetching a single document. */
             parsedProfile?: components["schemas"]["ParsedProfile"] | null;
             /** Format: date-time */
@@ -10662,6 +10778,69 @@ export interface components {
             education: components["schemas"]["ParsedEducation"][];
             /** @description How many values were dropped because their quote was not found in the CV. */
             dropped: number;
+            /** @description The name, email or phone the rules and the AI read differently (the AI is asked for them whenever it reads a CV, in the same question as the work history). The field's value is the rules' reading; other is the AI's. Both quote the CV (checked again here); when only one does, that one is the field's value and nothing is listed. Review details shows the field amber, "Read two ways: check", with both. */
+            readTwoWays?: components["schemas"]["TwoWayReading"][];
+        };
+        TwoWayReading: {
+            field: components["schemas"]["TwoWayField"];
+            /** @description The AI's reading (the field's value is the rules'). */
+            other: components["schemas"]["SourcedText"];
+        };
+        /** @enum {string} */
+        TwoWayField: "fullName" | "email" | "phone";
+        /**
+         * @description A detail Review details offers from a CV.
+         * @enum {string}
+         */
+        CvReadField: "name" | "email" | "phone" | "linkedinUrl" | "location" | "nationality" | "residenceCountry" | "industry" | "noticePeriod" | "currentTitle" | "currentCompany";
+        /** @description What a recruiter told about a CV's reading in Review details: the details ticked for them that they unticked, and "This was read wrong" (readWrong true flags it, false takes the flag off). Recorded with the CV, its reader, who and when; never the values. Picking the AI's reading of a field read two ways needs no feedback: the profile's change says so. */
+        CvReadingFeedback: {
+            unticked?: components["schemas"]["CvReadField"][];
+            readWrong?: boolean;
+        };
+        /**
+         * @description corrected: a value a CV reading gave, changed by a person on the profile; other_reading: the AI's reading of a field read two ways put on the profile; unticked: a detail Review details ticked, unticked; read_wrong: the whole reading flagged.
+         * @enum {string}
+         */
+        CvReadingCorrectionKind: "corrected" | "unticked" | "other_reading" | "read_wrong";
+        CvReadingCorrections: {
+            /** @description Every correction and flag kept. */
+            total: number;
+            byField: components["schemas"]["CvReadingFieldCount"][];
+            /** @description Per reader version (e.g. rules@16+ai-history), the newest first. */
+            byReader: components["schemas"]["CvReadingReaderCount"][];
+            /** @description The newest 200, each linking to its CV. */
+            items: components["schemas"]["CvReadingCorrection"][];
+        };
+        CvReadingFieldCount: {
+            field: components["schemas"]["CvReadField"];
+            corrected: number;
+            unticked: number;
+            otherReading: number;
+        };
+        CvReadingReaderCount: {
+            reader: string;
+            /** @description Fields corrected, unticked or read the other way. */
+            corrected: number;
+            /** @description CVs flagged as read wrong. */
+            readWrong: number;
+            /** @description CVs with any of them. */
+            cvs: number;
+        };
+        CvReadingCorrection: {
+            id: string;
+            documentId: components["schemas"]["DocumentId"];
+            candidateId: components["schemas"]["CandidateId"];
+            /** @description null when the candidate is in the Bin. */
+            candidateName: string | null;
+            fileName: string;
+            /** @description null for a CV flagged as read wrong. */
+            field: components["schemas"]["CvReadField"] | null;
+            kind: components["schemas"]["CvReadingCorrectionKind"];
+            reader: string;
+            byName: string | null;
+            /** Format: date-time */
+            at: string;
         };
         DocumentExtractTextJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -10676,6 +10855,20 @@ export interface components {
         ExtractionStatus: "extracted" | "needs_ocr" | "failed";
         /** @enum {string} */
         PdfStatus: "queued" | "ready" | "failed";
+        DocumentRecheckCvJob: {
+            documentId: components["schemas"]["DocumentId"];
+            /** @description The document's saved text, so quotes match it exactly. */
+            text: string;
+            fileName?: string;
+            /** @description The hp cv-recheck run, sent back unchanged. */
+            batchId: string;
+        };
+        DocumentCvRecheckedJob: {
+            documentId: components["schemas"]["DocumentId"];
+            batchId: string;
+            /** @description What the current rules read; null when they could not read it. */
+            profile: components["schemas"]["ParsedProfile"] | null;
+        };
         DocumentRenderPdfJob: {
             documentId: components["schemas"]["DocumentId"];
             /** @description A short-lived link to the .docx. */
@@ -10715,6 +10908,8 @@ export interface components {
             ai?: components["schemas"]["AiAccess"];
             /** @description Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered. */
             runKey?: string;
+            /** @description The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI. */
+            aiAnswers?: components["schemas"]["AiAnswer"][];
         };
         DocumentCvParsedJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -10724,6 +10919,15 @@ export interface components {
             aiTokens?: number;
             /** @description The parse job's runKey, unchanged. */
             runKey?: string;
+            /** @description Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it. */
+            aiAnswers?: components["schemas"]["AiAnswer"][];
+        };
+        /** @description One question to the AI about a CV's text and its answer. */
+        AiAnswer: {
+            /** @description The question's fingerprint (SHA-256 of what was asked, word for word). */
+            key: string;
+            /** @description The AI's answer, as it came. */
+            text: string;
         };
         OutlookAddressList: {
             items: components["schemas"]["OutlookAddress"][];
@@ -11521,6 +11725,13 @@ export interface components {
             id: components["schemas"]["UserId"];
             name: string;
             role: components["schemas"]["Role"];
+        };
+        MyPhone: {
+            /**
+             * @description With the country code; digits, spaces, +, -, ( and ) only. Null when none.
+             * @example +60 12 345 6789
+             */
+            phone: string | null;
         };
         /** @description Saving sends only the settings it changes; one left out keeps its value. */
         Preferences: {
@@ -14041,7 +14252,7 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
          * @enum {string}
          */
         NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published" | "security";
@@ -14060,6 +14271,18 @@ export interface components {
              */
             at: string;
             new: boolean;
+            tell?: components["schemas"]["TellCandidate"];
+        };
+        /** @description On a client's approval or rejection (client_answer): telling the candidate, with a short message filled in to start the email or WhatsApp from. Left out for a question, an answer taken back, and a candidate who withdrew consent (who is never contacted). */
+        TellCandidate: {
+            candidateId: components["schemas"]["CandidateId"];
+            candidateName: string;
+            applicationId: components["schemas"]["ApplicationId"];
+            jobId: components["schemas"]["JobOrderId"];
+            /** @description The email's subject. */
+            subject: string;
+            /** @description The message, plain text (the email adds your signature). */
+            message: string;
         };
         NotificationList: {
             /**
@@ -15795,8 +16018,11 @@ export interface components {
          * @enum {string}
          */
         ClientShortlistStatus: "open" | "expired" | "revoked";
-        /** @enum {string} */
-        ClientShortlistDecision: "approved" | "rejected";
+        /**
+         * @description approved, rejected, or question (the client asked about the candidate first; the comment is the question).
+         * @enum {string}
+         */
+        ClientShortlistDecision: "approved" | "rejected" | "question";
         ClientShortlistInput: {
             candidates: components["schemas"]["ClientShortlistPick"][];
             /**
@@ -15863,12 +16089,15 @@ export interface components {
             comment: string | null;
             /** Format: date-time */
             answeredAt: string | null;
+            /** @description The answer the client last took back ("Change my answer"); null when they never changed one. */
+            changedFrom: components["schemas"]["ClientShortlistDecision"] | null;
         };
         ClientShortlistList: {
             items: components["schemas"]["ClientShortlist"][];
         };
         ClientShortlistAnswer: {
             decision: components["schemas"]["ClientShortlistDecision"];
+            /** @description Optional with approved or rejected; the question itself with question. */
             comment?: string;
         };
         /** @description What the client sees; nothing else about the candidates. */
@@ -15876,6 +16105,10 @@ export interface components {
             agencyName: string;
             jobTitle: string;
             recruiterName: string | null;
+            /** @description Who made the link, to reach them; null once they left the team. */
+            recruiterEmail: string | null;
+            /** @description Their phone (Settings > Your account); null when they have not given one, or left. */
+            recruiterPhone: string | null;
             message: string | null;
             status: components["schemas"]["ClientShortlistStatus"];
             /** Format: date-time */
@@ -15893,6 +16126,11 @@ export interface components {
             comment: string | null;
             /** Format: date-time */
             answeredAt: string | null;
+            /**
+             * Format: date-time
+             * @description Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer.
+             */
+            changeableUntil: string | null;
         };
     };
     responses: {
@@ -17891,6 +18129,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    answerCvSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidateId: components["parameters"]["CandidateIdPath"];
+                field: components["schemas"]["CvSuggestionField"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvSuggestionAnswer"];
+            };
+        };
+        responses: {
+            /** @description The candidate as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidate"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     replaceCandidateHistory: {
@@ -20755,6 +21024,59 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordCvReadingFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvReadingFeedback"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCvReadingCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvReadingCorrections"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };
@@ -24010,6 +24332,53 @@ export interface operations {
             403: components["responses"]["MicrosoftRequired"];
             410: components["responses"]["LinkNotValid"];
             429: components["responses"]["TooManyAttempts"];
+        };
+    };
+    getMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPhone"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    putMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyPhone"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPhone"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
         };
     };
     getMyPreferences: {
@@ -30425,6 +30794,48 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
             /** @description The link is closed (SHORTLIST_CLOSED) or the candidate was answered already (SHORTLIST_ALREADY_ANSWERED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many tries from this address (SHORTLIST_TOO_MANY_TRIES). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    takeBackPublicClientShortlistAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shortlistToken: components["parameters"]["ClientShortlistTokenPath"];
+                shortlistCandidateId: components["parameters"]["ClientShortlistCandidateIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicClientShortlist"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The link is closed (SHORTLIST_CLOSED) or the 30 minutes are over (SHORTLIST_ANSWER_FINAL). */
             409: {
                 headers: {
                     [name: string]: unknown;

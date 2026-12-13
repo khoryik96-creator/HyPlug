@@ -234,6 +234,8 @@ func NewModules(d Deps) *Modules {
 	m.Candidates.UseIndustries(m.Industries)
 	m.Companies.UseIndustries(companyIndustries{m.Industries})
 	m.Documents.UseIndustryRecognition(m.Industries.EnrichParsed)
+	m.Documents.NameUsersWith(m.Identity)             // who corrected a CV reading (Settings › System)
+	m.Candidates.RecordCVCorrectionsWith(m.Documents) // a person correcting what a CV read (1.183.0)
 	m.Documents.UseIndustryLabels(m.Industries.Labels)
 	m.Settings.UseIndustries(m.Industries)
 	m.Automations = automations.New(d.Pool, automations.Deps{

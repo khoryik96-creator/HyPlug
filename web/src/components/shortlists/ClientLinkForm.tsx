@@ -83,7 +83,8 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
       </div>
       <p className="muted small">
         The client sees only these candidates, each with the CV you choose (a blind CV shows a reference instead of the name), never their email
-        or phone, nor their salary unless you add it to your note. They approve or reject each one; approved candidates move to Interview, rejected ones to Rejected (client said no).
+        or phone, nor their salary unless you add it to your note. They approve or reject each one, or ask you a question first; approved candidates move to Interview, rejected ones
+        to Rejected (client said no). They can change an answer for 30 minutes. The page shows them your name, email and phone (set your phone under Your account).
       </p>
       {people.length === 0 && <p className="warning">Choose candidates on the pipeline first.</p>}
       <table className="client-link-table">

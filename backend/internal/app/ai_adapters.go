@@ -39,6 +39,11 @@ type cvReadingAI struct {
 	ai *aiproviders.Module
 }
 
+// Access is whether the company has the AI on, and which (nil: the server's own).
+func (a cvReadingAI) Access(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, error) {
+	return a.ai.Access(ctx, tx)
+}
+
 func (a cvReadingAI) Allowed(ctx context.Context, tx pgx.Tx, tenantID, feature string) (*api.AiAccess, bool, error) {
 	access, on, err := a.ai.Access(ctx, tx)
 	if err != nil || !on {
