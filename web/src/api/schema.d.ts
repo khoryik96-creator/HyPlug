@@ -9263,10 +9263,10 @@ export interface components {
             why?: components["schemas"]["MeaningWhy"] | null;
         };
         /**
-         * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
+         * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. updated_desc is the most recently updated first (the Updated column), updated_asc the longest untouched first. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
          * @enum {string}
          */
-        CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc";
+        CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc" | "updated_desc" | "updated_asc";
         CandidateSearchPage: {
             /** @description With a sort other than newest, pass as offset for the next page. */
             nextOffset?: number | null;

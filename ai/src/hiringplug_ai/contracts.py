@@ -1867,6 +1867,8 @@ class CandidateSort(StrEnum):
     current_salary_desc = "current_salary_desc"
     expected_salary_asc = "expected_salary_asc"
     expected_salary_desc = "expected_salary_desc"
+    updated_desc = "updated_desc"
+    updated_asc = "updated_asc"
 
 
 class CandidatePage(BaseModel):

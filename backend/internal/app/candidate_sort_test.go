@@ -86,7 +86,7 @@ func TestCandidateListSorts(t *testing.T) {
 	assert.Equal(t, []string{"Mei", "Zara"}, rest)
 	assert.Nil(t, more)
 
-	for _, sort := range []string{"name", "name_desc", "notice", "notice_desc", "current_salary_asc", "current_salary_desc", "expected_salary_asc", "expected_salary_desc"} {
+	for _, sort := range []string{"name", "name_desc", "notice", "notice_desc", "current_salary_asc", "current_salary_desc", "expected_salary_asc", "expected_salary_desc", "updated_desc", "updated_asc"} {
 		path := "/v1/candidates?sort=" + sort
 		want, _ := names(path, token)
 		var paged []string
@@ -122,4 +122,57 @@ func TestCandidateListSorts(t *testing.T) {
 		got = append(got, h.Candidate.FullName)
 	}
 	assert.Equal(t, []string{"Aina", "Zara", "Badrul"}, got)
+}
+
+// The Updated column sorts both ways: the most recently updated first, or the
+// longest untouched first, across pages and in the advanced search, for any
+// role (it says nothing about salaries).
+func TestCandidateListSortsByUpdated(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleSourcer)
+	token := tenant.Users[api.RoleOwner].Token
+	aina := a.createCandidate(token, map[string]any{"firstName": "Aina", "location": "Kuala Lumpur"})
+	a.createCandidate(token, map[string]any{"firstName": "Badrul", "location": "Kuala Lumpur"})
+	a.createCandidate(token, map[string]any{"firstName": "Chen", "location": "Kuala Lumpur"})
+	// Aina was added first but changed last.
+	r := a.request(http.MethodPatch, "/v1/candidates/"+aina.Id, token, map[string]any{"version": aina.Version, "currentCompany": "Maju Foods Bhd"})
+	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+
+	names := func(path, who string) ([]string, string) {
+		r := a.request(http.MethodGet, path, who, nil)
+		require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+		var page api.CandidatePage
+		r.JSON(&page)
+		out := []string{}
+		for _, c := range page.Items {
+			out = append(out, c.FullName)
+		}
+		cursor, _ := page.NextCursor.Get()
+		return out, cursor
+	}
+	got, _ := names("/v1/candidates?sort=updated_desc", token)
+	assert.Equal(t, []string{"Aina", "Chen", "Badrul"}, got, "the most recently updated first")
+	got, _ = names("/v1/candidates?sort=updated_asc", token)
+	assert.Equal(t, []string{"Badrul", "Chen", "Aina"}, got, "the longest untouched first")
+	got, _ = names("/v1/candidates?sort=updated_desc", tenant.Users[api.RoleSourcer].Token)
+	assert.Equal(t, []string{"Aina", "Chen", "Badrul"}, got, "a role without salary access sorts by date too")
+
+	// Pages continue in the same order.
+	first, cursor := names("/v1/candidates?sort=updated_desc&limit=2", token)
+	assert.Equal(t, []string{"Aina", "Chen"}, first)
+	require.NotEmpty(t, cursor)
+	rest, _ := names("/v1/candidates?sort=updated_desc&limit=2&cursor="+cursor, token)
+	assert.Equal(t, []string{"Badrul"}, rest)
+
+	// The advanced search sorts by it too.
+	r = a.request(http.MethodPost, "/v1/candidates/search", token, map[string]any{"sort": "updated_asc", "location": "Kuala Lumpur"})
+	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+	var found api.CandidateSearchPage
+	r.JSON(&found)
+	got = nil
+	for _, h := range found.Items {
+		got = append(got, h.Candidate.FullName)
+	}
+	assert.Equal(t, []string{"Badrul", "Chen", "Aina"}, got)
 }

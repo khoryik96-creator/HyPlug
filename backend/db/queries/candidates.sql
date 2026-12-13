@@ -359,7 +359,9 @@ WHERE r.id = v.id AND r.industry IS DISTINCT FROM v.industry;
 -- Keep its filters in step with ListCandidates.
 -- name: ListCandidatesSorted :many
 WITH anchor AS MATERIALIZED (
-  SELECT app_candidate_order_key(@sort::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) AS key
+  SELECT CASE WHEN @sort::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN @sort::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key(@sort::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = sqlc.narg(cursor)::text
 )
@@ -370,7 +372,9 @@ SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_pho
 FROM candidate c
 -- Salaries only for roles that may see them (row-level security); for others the sort is newest first.
 LEFT JOIN candidate_compensation cc ON cc.candidate_id = c.id
-CROSS JOIN LATERAL (SELECT app_candidate_order_key(@sort::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) AS key) ordered
+CROSS JOIN LATERAL (SELECT CASE WHEN @sort::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN @sort::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key(@sort::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
 WHERE (sqlc.narg(query)::text IS NULL
        OR CASE WHEN sqlc.arg(similar_names)::boolean
             THEN app_normalize_text(sqlc.narg(query)::text) <% c.name_text
@@ -398,7 +402,9 @@ LIMIT @row_limit OFFSET CASE WHEN EXISTS (SELECT 1 FROM anchor) THEN 0 ELSE @row
 -- Keep its filters in step with SearchCandidates (a test runs both).
 -- name: SearchCandidatesSorted :many
 WITH anchor AS MATERIALIZED (
-  SELECT app_candidate_order_key(@sort::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) AS key
+  SELECT CASE WHEN @sort::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN @sort::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key(@sort::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = sqlc.narg(cursor)::text
 )
@@ -417,7 +423,9 @@ LEFT JOIN candidate_compensation cc ON cc.candidate_id = c.id
 LEFT JOIN app_cv_candidate_matches(
   CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NULL THEN sqlc.narg(ts)::text ELSE sqlc.narg(prefilter)::text END
 ) cv ON cv.candidate_id = c.id
-CROSS JOIN LATERAL (SELECT app_candidate_order_key(@sort::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) AS key) ordered
+CROSS JOIN LATERAL (SELECT CASE WHEN @sort::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN @sort::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key(@sort::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
 WHERE (sqlc.narg(query)::text IS NULL
        OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
        OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]))

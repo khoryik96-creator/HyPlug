@@ -725,7 +725,9 @@ func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) 
 
 const listCandidatesSorted = `-- name: ListCandidatesSorted :many
 WITH anchor AS MATERIALIZED (
-  SELECT app_candidate_order_key($1::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) AS key
+  SELECT CASE WHEN $1::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN $1::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key($1::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = $10::text
 )
@@ -735,7 +737,9 @@ SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_pho
        c.nationality, c.residence_country, c.source, c.industry
 FROM candidate c
 LEFT JOIN candidate_compensation cc ON cc.candidate_id = c.id
-CROSS JOIN LATERAL (SELECT app_candidate_order_key($1::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) AS key) ordered
+CROSS JOIN LATERAL (SELECT CASE WHEN $1::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN $1::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key($1::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
 WHERE ($2::text IS NULL
        OR CASE WHEN $3::boolean
             THEN app_normalize_text($2::text) <% c.name_text
@@ -1401,7 +1405,9 @@ func (q *Queries) SearchCandidates(ctx context.Context, arg SearchCandidatesPara
 
 const searchCandidatesSorted = `-- name: SearchCandidatesSorted :many
 WITH anchor AS MATERIALIZED (
-  SELECT app_candidate_order_key($4::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) AS key
+  SELECT CASE WHEN $4::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM a.updated_at) * CASE WHEN $4::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key($4::text, a.name_text, a.notice_period_value, a.notice_period_unit, ac.current_currency, ac.current_amount, ac.current_period, ac.expected_currency, ac.expected_min, ac.expected_period) END AS key
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = $27::text
 )
@@ -1419,7 +1425,9 @@ LEFT JOIN candidate_compensation cc ON cc.candidate_id = c.id
 LEFT JOIN app_cv_candidate_matches(
   CASE WHEN $1::jsonb IS NULL THEN $2::text ELSE $3::text END
 ) cv ON cv.candidate_id = c.id
-CROSS JOIN LATERAL (SELECT app_candidate_order_key($4::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) AS key) ordered
+CROSS JOIN LATERAL (SELECT CASE WHEN $4::text IN ('updated_asc', 'updated_desc') -- the Updated column: by date, then id
+    THEN jsonb_build_array(extract(epoch FROM c.updated_at) * CASE WHEN $4::text = 'updated_desc' THEN -1 ELSE 1 END)
+    ELSE app_candidate_order_key($4::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) END AS key) ordered
 WHERE ($5::text IS NULL
        OR c.search_text LIKE ALL (app_search_patterns($5::text))
        OR c.phone = ANY ($6::text[]) OR c.alt_phone = ANY ($6::text[]))
