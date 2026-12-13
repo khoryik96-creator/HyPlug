@@ -23,7 +23,7 @@ func TestCVRecheckPrintsCountsAndDocumentIDsOnly(t *testing.T) {
 			{Field: "currentTitle", Corrected: 1, NowMatch: 0, Changed: 0},
 		},
 		ReadWrong: 1, WrongNowNew: 1,
-		StillOff:  map[string][]string{"currentTitle": {"doc_a"}},
+		StillOff: map[string][]string{"currentTitle": {"doc_a"}},
 	}))
 	got := out.String()
 	for _, want := range []string{
