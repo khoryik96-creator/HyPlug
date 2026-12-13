@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
-import { ApplicationOffers, OfferItem, OffersToApprove } from "./Offers";
+import { ApplicationOffers, OfferItem } from "./Offers";
 
 afterEach(() => {
   cleanup();
@@ -28,11 +28,10 @@ const manage = ["offers:read", "offers:manage", "offers.salary:read", "offers.sa
 describe("offers", () => {
   it("asks for the salaries only where it shows them (each such list is counted as a salary shown)", async () => {
     const get = reads([offer({ status: "pending_approval", requestedBy: "usr_rec" })]);
-    renderWithClient(<><ApplicationOffers applicationId="appl_1" stage="offer" permissions={[...manage]} /><OffersToApprove permissions={["offers:read", "offers:approve", "offers.salary:read"]} /></>);
-    await waitFor(() => { expect(screen.getAllByText(/MYR 9,000.00 a month/)).toHaveLength(2); });
+    renderWithClient(<ApplicationOffers applicationId="appl_1" stage="offer" permissions={[...manage]} />);
+    await waitFor(() => { expect(screen.getAllByText(/MYR 9,000.00 a month/)).toHaveLength(1); });
     const queries = get.mock.calls.map((c) => c as unknown[]).filter((c) => c[0] === "/v1/offers").map((c) => c[1]);
     expect(queries).toContainEqual({ params: { query: { applicationId: "appl_1", includeSalary: true } } });
-    expect(queries).toContainEqual({ params: { query: { status: "pending_approval", includeSalary: true } } });
     // Back to the window: not read again (each read with salaries is counted as shown).
     const before = get.mock.calls.filter((c) => c[0] === "/v1/offers").length;
     focusManager.setFocused(false);

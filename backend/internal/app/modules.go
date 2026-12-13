@@ -55,6 +55,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/scheduling"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	// scaffold:imports
@@ -103,6 +104,7 @@ type Modules struct {
 	Rates         *rates.Module
 	Problems      *problems.Module
 	Companion     *companion.Module
+	Today         *today.Module
 	// scaffold:fields
 }
 
@@ -287,6 +289,7 @@ func NewModules(d Deps) *Modules {
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
 	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
 	m.Companion = companion.New(d.Pool)
+	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
@@ -356,6 +359,7 @@ type (
 	ratesHTTP         = rates.HTTP
 	problemsHTTP      = problems.HTTP
 	companionHTTP     = companion.HTTP
+	todayHTTP         = today.HTTP
 	// scaffold:aliases
 )
 
@@ -404,6 +408,7 @@ type Server struct {
 	*ratesHTTP
 	*problemsHTTP
 	*companionHTTP
+	*todayHTTP
 	// scaffold:embeds
 }
 
@@ -453,6 +458,7 @@ func (m *Modules) Server() *Server {
 		ratesHTTP:         m.Rates.HTTP,
 		problemsHTTP:      m.Problems.HTTP,
 		companionHTTP:     m.Companion.HTTP,
+		todayHTTP:         m.Today.HTTP,
 		// scaffold:server-fields
 	}
 }

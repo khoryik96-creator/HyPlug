@@ -7729,6 +7729,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your Today list, best first (at most 30), with how many there are in all and in each filter */
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/today/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+         * @description A lead follow-up's row keeps its own Sent, Later and Stop (the lead's endpoints, with refs.leadVersion): it cannot be marked here.
+         */
+        post: operations["markToday"];
+        /** Undo a mark (the row comes back; a task ticked off from here is open again) */
+        delete: operations["unmarkToday"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7736,7 +7774,7 @@ export interface components {
         /** @enum {string} */
         Role: "owner" | "admin" | "recruiter" | "sourcer" | "hiring_manager" | "viewer";
         /** @enum {string} */
-        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
+        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
@@ -12019,10 +12057,10 @@ export interface components {
         /** @description Words of a Settings list, in the order you chose them. */
         FavouriteWords: string[];
         /**
-         * @description A block of the dashboard that can be moved.
+         * @description A block of the dashboard that can be moved. today (1.191.0) replaced needsYou, tasks, offersToApprove, interviews and leadFollowUps: a saved order that names them reads without them.
          * @enum {string}
          */
-        DashboardBlock: "numbers" | "needsYou" | "import" | "tasks" | "offersToApprove" | "interviews" | "activity" | "openJobs" | "leadFollowUps";
+        DashboardBlock: "numbers" | "today" | "import" | "activity" | "openJobs";
         /**
          * @description A column the candidate list can show.
          * @enum {string}
@@ -16413,6 +16451,131 @@ export interface components {
              * @description Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer.
              */
             changeableUntil: string | null;
+        };
+        /** @description A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names. */
+        TodayKey: string;
+        /**
+         * @description offer_ends: an offer sent that lapses today, tomorrow or in 2 days, any you may see, as Needs you today listed them (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for an OK, per automation and job (automations:approve); lead_follow_up: a lead's follow-up due today, as on Leads › Today (leads:read); waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own and the 50 newest open jobs (the dashboard's, as Needs you today looked at them) (pipeline:read; on your own jobs those at Submitted are no_feedback).
+         * @enum {string}
+         */
+        TodayKind: "offer_ends" | "client_answer" | "new_applicant" | "interview" | "offer_approval" | "client_quiet" | "no_feedback" | "interview_quiet" | "mention" | "task" | "feedback_due" | "automation_approval" | "lead_follow_up" | "waiting";
+        /** @enum {string} */
+        TodayCategory: "candidates" | "clients" | "approvals" | "tasks";
+        /**
+         * @description The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks). On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+         * @enum {string}
+         */
+        TodayChoice: "done" | "later" | "stop" | "not_a_fit";
+        /**
+         * @description send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer, from the email composer or WhatsApp with the row's draft (a candidate who withdrew consent gets no draft and the button opens them instead). call: the person's numbers to copy (the page copies them; nothing dials). done: nothing to open (a task with no record), the button marks the row done.
+         * @enum {string}
+         */
+        TodayActionKind: "open" | "call" | "screen" | "review" | "reply" | "tell" | "send_chaser" | "give_feedback" | "send_follow_up" | "done";
+        TodayAction: {
+            kind: components["schemas"]["TodayActionKind"];
+            /** @description The button, e.g. "Screen", "Call Nurul", "Send chaser". */
+            label: string;
+            /** @description Where it opens in the app, e.g. #/candidates/cand_... */
+            href: string;
+        };
+        TodayText: {
+            text: string;
+            /** @description The names and the time that matter, shown in bold. */
+            strong: boolean;
+        };
+        /** @description A chaser to the client, or (client_answer) the message telling the candidate, drafted from a plain template (no AI), to read, change and send from the email composer (or WhatsApp, to the candidate). */
+        TodayDraft: {
+            /** @description The client's contact it is for (when known and you may read contacts). */
+            contactId?: string;
+            contactName?: string;
+            /** @description The contact's email address, when they have one. */
+            to?: string;
+            subject: string;
+            body: string;
+        };
+        /** @description The records a row is about (only those that apply). */
+        TodayRefs: {
+            candidateId?: string;
+            applicationId?: string;
+            /** @description new_applicant: the version, for Not a fit. */
+            applicationVersion?: number;
+            jobId?: string;
+            companyId?: string;
+            contactId?: string;
+            linkId?: string;
+            taskId?: string;
+            interviewId?: string;
+            offerId?: string;
+            noteId?: string;
+            leadId?: string;
+            /** @description lead_follow_up: the lead's version, for its own Sent, Later and Stop. */
+            leadVersion?: number;
+            automationId?: string;
+        };
+        TodayItem: {
+            key: components["schemas"]["TodayKey"];
+            kind: components["schemas"]["TodayKind"];
+            category: components["schemas"]["TodayCategory"];
+            /** @description The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at). */
+            label: string;
+            title: components["schemas"]["TodayText"][];
+            /** @description The line under it, e.g. "2 hours ago, from the careers page". */
+            why: string;
+            /**
+             * Format: date-time
+             * @description When it happened or is due (an interview: when it starts).
+             */
+            at: string;
+            /**
+             * Format: date
+             * @description A task's day, or the day an offer lapses.
+             */
+            due?: string;
+            action: components["schemas"]["TodayAction"];
+            choices: components["schemas"]["TodayChoice"][];
+            refs: components["schemas"]["TodayRefs"];
+            draft?: components["schemas"]["TodayDraft"];
+        };
+        TodayCounts: {
+            all: number;
+            candidates: number;
+            clients: number;
+            approvals: number;
+            tasks: number;
+        };
+        TodayList: {
+            items: components["schemas"]["TodayItem"][];
+            /** @description How many rows there are (in the filter asked for); at most 30 are listed. */
+            total: number;
+            counts: components["schemas"]["TodayCounts"];
+            /** @description Rows you marked done today (agency time). */
+            doneToday: number;
+            /** @description Done today plus the rows still on the list. */
+            totalToday: number;
+            /** @description Rows you put off today until tomorrow or later. */
+            putOff: number;
+            /** Format: date-time */
+            asOf: string;
+        };
+        TodayMarkCreate: {
+            key: components["schemas"]["TodayKey"];
+            /** @enum {string} */
+            mark: "done" | "later" | "stop";
+            /**
+             * @description For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out.
+             * @enum {string}
+             */
+            later?: "later_today" | "tomorrow" | "next_week";
+        };
+        TodayMark: {
+            key: components["schemas"]["TodayKey"];
+            /** @enum {string} */
+            mark: "done" | "later" | "stop";
+            /**
+             * Format: date-time
+             * @description later: hidden until then.
+             */
+            until?: string;
         };
     };
     responses: {
@@ -31334,6 +31497,84 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getToday: {
+        parameters: {
+            query?: {
+                /** @description Only the rows of one filter (the counts stay those of the whole list). */
+                category?: components["schemas"]["TodayCategory"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    markToday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodayMarkCreate"];
+            };
+        };
+        responses: {
+            /** @description Marked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMark"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unmarkToday: {
+        parameters: {
+            query: {
+                key: components["schemas"]["TodayKey"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone (or there was nothing to undo) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

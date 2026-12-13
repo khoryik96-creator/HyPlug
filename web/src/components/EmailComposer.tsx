@@ -47,6 +47,8 @@ type Props = {
   template?: string;
   /** A message to start with instead (plain text, e.g. telling a candidate the client's answer). */
   start?: { subject: string; body: string };
+  /** Called once it is sent (before onDone), e.g. to put a Today row off. */
+  onSent?: () => void;
   canManageTemplates: boolean;
   /** The sender may save the email as a new template (emails.templates:create). */
   canCreateTemplates?: boolean;
@@ -65,7 +67,7 @@ type Props = {
  * send. Placeholders without a value stay in brackets, and sending waits
  * until they are filled in.
  */
-export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, start, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
+export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, start, onSent, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
   const queryClient = useQueryClient();
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const [about, setAbout] = useState(applicationId ?? "");
@@ -196,6 +198,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     },
     onSuccess: async () => {
       forgetEmail(keptKey); // sent: nothing to keep
+      onSent?.();
       await queryClient.invalidateQueries({ queryKey: contactId ? contactEmailsKey(contactId) : candidateEmailsKey(candidateId ?? "") });
       for(const p of packages.people) void queryClient.invalidateQueries({queryKey:candidateEmailsKey(p.candidateId)});
       onDone();

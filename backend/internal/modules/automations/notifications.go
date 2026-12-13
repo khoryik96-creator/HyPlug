@@ -34,8 +34,9 @@ func (m *Module) DueTasks(ctx context.Context, tx pgx.Tx, userID string, day tim
 	return out, nil
 }
 
-// OpenTasks returns a user's open tasks, soonest due first, in the caller's
-// transaction (the assistant's Catch me up: those on a record, 1.189.0).
+// OpenTasks returns a user's open tasks, soonest due first (at most 200, any
+// day), in the caller's transaction: the assistant's Catch me up (those on a
+// record, 1.189.0) and the dashboard's Today list (1.191.0).
 func (m *Module) OpenTasks(ctx context.Context, tx pgx.Tx, userID string) ([]DueTask, error) {
 	rows, err := store.New(tx).ListTasks(ctx, userID)
 	if err != nil {

@@ -3,34 +3,44 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
-import { arrange, type Block, DashboardBlocks, moved } from "./DashboardBlocks";
+import { arrange, type Block, type BlockId, DashboardBlocks, moved } from "./DashboardBlocks";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const blocks: Block[] = [
   { id: "numbers", label: "the numbers", node: <p>Numbers</p> },
-  { id: "needsYou", label: "Needs you today", node: <p>Needs</p> },
+  { id: "import", label: "Import profiles", node: <p>Needs</p> },
   { id: "openJobs", label: "Open jobs", node: <p>Jobs</p> },
 ];
 const texts = () => [...document.querySelectorAll(".dash-block p")].map((p) => p.textContent);
 
 describe("arranging the dashboard", () => {
   it("keeps a saved order, and puts blocks it does not name after it", () => {
-    expect(arrange(blocks, null).map((b) => b.id)).toEqual(["numbers", "needsYou", "openJobs"]);
-    expect(arrange(blocks, ["openJobs", "tasks"]).map((b) => b.id)).toEqual(["openJobs", "numbers", "needsYou"]); // tasks: not shown here
-    expect(moved(["numbers", "needsYou", "openJobs"], "openJobs", 0)).toEqual(["openJobs", "numbers", "needsYou"]);
-    expect(moved(["numbers", "needsYou", "openJobs"], "numbers", 9)).toEqual(["needsYou", "openJobs", "numbers"]);
+    expect(arrange(blocks, null).map((b) => b.id)).toEqual(["numbers", "import", "openJobs"]);
+    expect(arrange(blocks, ["openJobs", "activity"]).map((b) => b.id)).toEqual(["openJobs", "numbers", "import"]); // activity: not shown here
+    expect(moved(["numbers", "import", "openJobs"], "openJobs", 0)).toEqual(["openJobs", "numbers", "import"]);
+    expect(moved(["numbers", "import", "openJobs"], "numbers", 9)).toEqual(["import", "openJobs", "numbers"]);
+  });
+
+  it("puts the Today list first in an order saved before it, which may still name the five blocks it replaced (1.191.0)", () => {
+    const today: Block = { id: "today", label: "Today", lead: true, node: <p>Today</p> };
+    const withToday = [blocks[0], today, ...blocks.slice(1)].filter((b): b is Block => !!b);
+    expect(arrange(withToday, null).map((b) => b.id), "by default under the numbers").toEqual(["numbers", "today", "import", "openJobs"]);
+    const before = ["openJobs", "needsYou", "numbers", "tasks", "import"] as unknown as BlockId[]; // as saved before 1.191.0
+    expect(arrange(withToday, before).map((b) => b.id)).toEqual(["today", "openJobs", "numbers", "import"]);
+    expect(arrange(withToday, ["openJobs", "numbers", "import", "today"]).map((b) => b.id), "once moved, it stays where it was put")
+      .toEqual(["openJobs", "numbers", "import", "today"]);
   });
 
   it("shows the saved order, moves a block with its handle and saves the new order", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ candidateColumns: null, dashboardBlocks: ["needsYou", "numbers", "openJobs"] }));
-    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ candidateColumns: null, dashboardBlocks: ["needsYou", "openJobs", "numbers"] }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ candidateColumns: null, dashboardBlocks: ["import", "numbers", "openJobs"] }));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ candidateColumns: null, dashboardBlocks: ["import", "openJobs", "numbers"] }));
     renderWithClient(<DashboardBlocks blocks={blocks} />);
     await waitFor(() => { expect(texts()).toEqual(["Needs", "Numbers", "Jobs"]); });
     fireEvent.keyDown(screen.getByRole("button", { name: "Move the numbers (arrow keys)" }), { key: "ArrowDown" });
     await waitFor(() => { expect(texts()).toEqual(["Needs", "Jobs", "Numbers"]); }); // before the server answers
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
-    expect(sentBody(put)).toEqual({ dashboardBlocks: ["needsYou", "openJobs", "numbers"] }); // only the order: the columns stay
+    expect(sentBody(put)).toEqual({ dashboardBlocks: ["import", "openJobs", "numbers"] }); // only the order: the columns stay
     fireEvent.click(screen.getByRole("button", { name: "Reset order" }));
     await waitFor(() => { expect(((put.mock.calls as unknown[][]).at(-1)?.[1] as { body: unknown }).body).toEqual({ dashboardBlocks: null }); });
   });
@@ -45,7 +55,7 @@ describe("arranging the dashboard", () => {
     fireEvent.dragStart(handle, { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: "" } });
     fireEvent.dragOver(target);
     fireEvent.drop(target);
-    await waitFor(() => { expect(sentBody(put)).toEqual({ dashboardBlocks: ["openJobs", "numbers", "needsYou"] }); });
+    await waitFor(() => { expect(sentBody(put)).toEqual({ dashboardBlocks: ["openJobs", "numbers", "import"] }); });
   });
 });
 

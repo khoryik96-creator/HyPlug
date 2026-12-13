@@ -11,14 +11,16 @@ import { preferencesKey } from "./candidateColumns";
 import { useDragAutoScroll } from "./useDragAutoScroll";
 
 export type BlockId = Schemas["DashboardBlock"];
-export interface Block { id: BlockId; label: string; node: ReactNode }
+/** lead: in an order saved before the block was there, it comes first (Today, 1.191.0), not after. */
+export interface Block { id: BlockId; label: string; node: ReactNode; lead?: boolean }
 
-/** The blocks in a saved order; blocks it does not name keep their default place after it. */
+/** The blocks in a saved order; blocks it does not name keep their default place after it (a lead block: first). */
 export function arrange(blocks: Block[], saved: BlockId[] | null | undefined): Block[] {
   if (!saved) return blocks;
   const byId = new Map(blocks.map((b) => [b.id, b]));
   const placed = saved.flatMap((id) => byId.get(id) ?? []);
-  return [...placed, ...blocks.filter((b) => !saved.includes(b.id))];
+  const unnamed = blocks.filter((b) => !saved.includes(b.id));
+  return [...unnamed.filter((b) => b.lead), ...placed, ...unnamed.filter((b) => !b.lead)];
 }
 
 /** order with the block moved to index to. */

@@ -2001,8 +2001,9 @@ the ad you are viewing, and AI-suggested titles.
   event). Interviewers give feedback (strong yes / yes / no / strong no, and
   comments) once the interview has taken place, and see their colleagues'
   feedback only after giving their own, so the first opinion does not steer
-  the rest; recruiters see it all. The dashboard shows "My upcoming
-  interviews" (two weeks) and "Feedback to give"; "Email candidate" writes
+  the rest; recruiters see it all. The dashboard's Today list shows your
+  interviews (today, and the next two weeks after the rest) and the feedback
+  you owe (1.191.0); "Email candidate" writes
   the invitation. The interviewers get an email reminder the day before (when,
   how, where, who else, and a link to the candidate), with the time in the
   company's time zone (`HP_TIME_ZONE`); a moved interview is reminded of at
@@ -2426,7 +2427,8 @@ Then the offer is marked sent, and accepted or declined; any offer not yet
 answered can be withdrawn, and a declined or withdrawn one can be followed by a
 new one (one open offer per application). The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
-in the audit log). Approvers see **Offers to approve** on their dashboard.
+in the audit log). Approvers see the offers waiting for them in their
+dashboard's Today list (1.191.0; no salary there).
 
 ## Placements and fees ✅
 
@@ -2550,8 +2552,8 @@ Each automation either **sends on its own** or **asks first**: its emails then
 wait under **To approve** until a recruiter sends or skips them (sent from the
 approver's mailbox). New automations start from the company's default, set on
 the same page. Emails go out from the recruiter's mailbox (the job's owner, or
-the placement's recruiter); tasks go to them too and show on their
-**Dashboard** under **Your tasks**, ticked off there.
+the placement's recruiter); tasks go to them too and show in their
+**Dashboard**'s Today list, ticked off there (**Done**).
 
 An automation runs at most once per application, interview or placement. When
 it is due it checks again that it still applies: a candidate no longer at that
@@ -2690,7 +2692,7 @@ Cancel leaves "/date" as typed. Under the note: "🔔 Reminds you on 12 Dec
 in it (at most 5; a day already past is only words) becomes a task of yours
 due that day (`reminders` on `POST /v1/notes`): in the bell on the day ("Due
 today · Siti Aminah", opening the note on the record's *Notes & activity*, as
-a mention does), under **Your tasks** on the Dashboard with the same link,
+a mention does), in the Dashboard's Today list with the same link,
 ticked off there. A reminder is a task: only roles that see tasks
 (`automations.tasks:read`) are offered /date (the server refuses reminders
 from others), and turning off *Your tasks and note reminders* in Settings ›
@@ -3452,7 +3454,62 @@ accents), or add it. Excel files (.xlsx) directly: later.
 
 ✅ The home page: open jobs with candidates per stage, totals, candidates
 moved this week, placements in the last 30 days, and who has waited more than
-14 days in one stage.
+14 days in one stage. Since 1.191.0 its **Today** list (below) stands in
+for Needs you today, Your tasks, Offers to approve, Lead follow-ups and My
+upcoming interviews; the number tiles, Your activity, Import profiles, Get
+HyPlug ready and the Open jobs table stay as they were.
+
+✅ **Today list** (1.191.0; `today` module, `GET /v1/today`): one list of
+what needs you today, best first, at most 30 rows with how many there are in
+all and in each filter (**Candidates**, **Clients**, **Approvals**,
+**Tasks**). Nothing is copied: each row is worked out from what the other
+modules keep, through their public functions, and shows only what you may
+see. In order:
+
+- an offer that lapses within 2 days, any you may see, as Needs you today
+  listed them (**Call**);
+- a client's answer on a shortlist link (approved or rejected, with their
+  comment) until the candidate is moved or an interview is arranged
+  (**Tell**);
+- new applicants of the last 3 days from the careers page or a job board
+  (**Screen**, or **Not a fit**, which closes the application);
+- your interviews today (and the next 14 days, ranked last);
+- offers waiting for your approval (no salary shown);
+- **nothing happened** rows, each with a plain chaser draft to change and
+  send from the composer (nothing is sent by itself): a shortlist link the
+  client opened 3 or more days ago and has not answered; a job whose
+  candidates have been at Submitted 7 or more days (one row per job, naming
+  no candidate); an interview that ended 2 or more days ago with no feedback
+  while the candidate is still at Interview;
+- feedback you owe, mentions of you in a note (who and where, never the
+  note's words), your tasks and reminders (a task that starts with "call",
+  "ring" or "phone", or a note's reminder that does, says **Call back**), emails waiting for an OK (one row
+  per automation and job), lead follow-ups that are due (with their own
+  Done, Later and Stop, as on Leads › Today) and jobs where someone has
+  waited over 7 days (how many and at which stage), on your open jobs and
+  the 50 newest open jobs, as Needs you today looked at them (on your own
+  jobs, Submitted is its chaser row above).
+
+Each row says why it is there, has one main action and offers some of
+**Done** (hidden for good; a task row ticks the task off, and undoing it
+opens it again, as does opening the task again on its own page), **Later** (later today, tomorrow at 8am, the default, or
+next Monday at 8am; the row comes back then), **Stop** (a chaser only) and
+**Not a fit** (a new applicant). Marks are each person's own
+(`today_mark`, row-level security on the user) and in the audit log by the
+row's key only. The list also counts done today, how many today in all and
+put off until tomorrow. No salary, fee or note text is ever in a row.
+
+On the dashboard it sits under the number tiles (first, for someone whose
+saved order of blocks came before it): **Today** with its count, the
+filters with theirs, each row's coloured tag, what and why, a dashed hint
+when a draft is ready, its main button and the small ones, and beside it
+**Done today** (done of all today, with a bar) and how many are put off
+until tomorrow. **Call** shows the person's numbers and copies the first
+(nothing dials); **Tell** and **Send chaser** open the usual email
+composer (or WhatsApp, for Tell) with the draft in it, where consent and
+do-not-contact apply: nothing is sent until you send it there, then the row
+is done (Tell) or put off until tomorrow (a chaser). Done, Later and Stop
+leave the row at once, with **Undo**. On a phone it is one column.
 
 ✅ **Search** for candidates, jobs, companies and contacts, with results
 as you type: one box in the top bar for all four (1.123.0; the dashboard's

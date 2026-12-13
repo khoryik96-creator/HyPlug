@@ -137,34 +137,3 @@ function FeedbackForm({ interview, current, onSaved }: { interview: Interview; c
     </form>
   );
 }
-
-/** The dashboard's interview lists: what is coming up, and feedback still owed. */
-export function MyInterviews({ permissions }: { permissions: Permission[] }) {
-  const [from] = useState(() => new Date());
-  const upcoming = useQuery({
-    queryKey: [...interviewsKey, "upcoming"],
-    queryFn: async () => unwrap(await api.GET("/v1/interviews", {
-      params: { query: { mine: true, from: from.toISOString(), to: new Date(from.getTime() + 14 * 86_400_000).toISOString() } },
-    })).items,
-  });
-  const due = useQuery({
-    queryKey: [...interviewsKey, "feedback-due"],
-    queryFn: async () => unwrap(await api.GET("/v1/interviews", { params: { query: { feedbackDue: true } } })).items,
-  });
-  return (
-    <>
-      <section className="panel" aria-label="My upcoming interviews">
-        <h3>My upcoming interviews</h3>
-        <ErrorMessage error={upcoming.error} />
-        {upcoming.data?.length === 0 && <p className="muted">None in the next two weeks.</p>}
-        {upcoming.data?.filter((iv) => iv.status === "scheduled").map((iv) => <InterviewItem key={iv.id} interview={iv} permissions={permissions} showCandidate />)}
-      </section>
-      {(due.data?.length ?? 0) > 0 && (
-        <section className="panel" aria-label="Feedback to give">
-          <h3>Feedback to give</h3>
-          {due.data?.map((iv) => <InterviewItem key={iv.id} interview={iv} permissions={permissions} showCandidate />)}
-        </section>
-      )}
-    </>
-  );
-}

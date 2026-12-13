@@ -354,3 +354,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/companion/internal/store
+  - <<: *module
+    queries: db/queries/today.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/today/internal/store

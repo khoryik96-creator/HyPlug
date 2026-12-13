@@ -215,7 +215,8 @@ by email to one of the company's contacts (a `mailto:` link) or copied (for
 LinkedIn); **Sent** (`POST /v1/job-leads/{id}/nudges`, `leads:manage`) sets
 the status to follow-up, counts it, and sets the next four days on (none
 after the third); **In 2 days** and **Stop** change the follow-up day. The
-dashboard's **Lead follow-ups** block lists them in short, opening Today.
+dashboard's Today list has a row for each (1.191.0), with the same Sent,
+In 2 days and Stop.
 
 ## Deleting a lead (1.181.0)
 
