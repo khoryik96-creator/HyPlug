@@ -446,6 +446,24 @@ Each detail is a card (1.104.0): a click anywhere on it ticks or unticks it,
 **Select all** and **Unselect all** tick everything or nothing, the count of
 ticked details shows at the top, skills not in the company's IT skills list
 fold away, and the buttons sit at the bottom.
+**Read two ways: check** ✅ (1.183.0): when the AI reads a CV it is asked for
+the name, email and phone too, in the same question as the work history (no
+extra AI call), and its reading is compared with the rules'. The same reading
+written another way (a name in another case or order, a phone with or without
++60) is one reading. Where they differ and both are copied from the CV, the
+detail's card is amber, "Read two ways: check", with both readings ("read by
+the rules", "read by the AI") to pick from; picking one ticks it. Where only
+one is in the CV, that one is the value. Each correction of a CV's reading is
+kept to improve the CV reader ✅ (1.183.0): a value a CV reading gave that
+someone changes on the profile, the other reading of a detail read two ways
+used, a detail ticked for them that they unticked before **Use ticked
+details**, and **This was read wrong** (beside Read this CV again; **Undo**
+takes the flag off), for those who may read CVs again. Only the detail, the
+CV, the candidate, the reader version, who and when are kept, never the values
+(the CV is on the server already) and never salary; audited as
+`document.reading_corrected` and `document.reading_feedback` with field names
+only. Owners and admins see them in Settings › System, **CV readings
+corrected**.
 Design:
 [ai-worker.md](ai-worker.md#cv-parsing-grounded-in-the-source).
 
@@ -3626,6 +3644,22 @@ are kept for 30 seconds (the page asks every 10). **Forget this worker**
 takes a stopped one removed for good off the list, so it stops alerting
 (audited). "Not seen" is a worker that never reported: not running on this
 server, or from before 1.52.0.
+**CV readings corrected** ✅ (1.183.0; owners and admins, permission
+`documents.corrections:read`) counts the corrections of CV readings per
+detail (changed on the profile, unticked in Review details, the other reading
+used) and per reader version (details corrected, CVs flagged as read wrong,
+CVs), and lists the newest (20, then **Show all**, up to 200), each linking to
+its CV on the candidate's CV & files tab. On the server, **`hp cv-recheck`**
+(`... run --rm backup /app/hp cv-recheck [-company tnt_...] [-wait 10m]`)
+reads those CVs again with the current rules (the AI worker's rules, never the
+AI: nothing is paid, and nothing on the CVs or candidates changes) and prints,
+per field, how many were corrected, how many readings now match what the
+recruiter set and how many changed from the reading before, how many CVs
+flagged as read wrong read differently now, and the ids of the CVs still not
+read as the recruiter set them: a new rules version is checked on real CVs
+without them leaving the server. Counts and document ids only, never values.
+The AI worker must be running; what it has not read when `-wait` runs out is
+counted later with `hp cv-recheck -batch ID`.
 
 **Backups** (the owner of the agency that runs the server; permission
 `settings.backups:manage`) turns the nightly backup on or off, makes one now

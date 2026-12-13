@@ -122,6 +122,32 @@ own employer-name rules cannot tell and the pick names that employer and is
 on the list. Then the older fill (`cv_ai.py`) asks for name, email, phone or
 location when they are still missing.
 
+**The name, email and phone read two ways** (`jobs/cv_contacts.py`,
+1.183.0): the work-history question also asks for the candidate's own full
+name, email and phone (never a referee's, never an IC or passport number), so
+the AI double-checks them in the same call, every time it is on. Each must be
+copied from the CV. Where the rules found nothing, the AI's reading fills the
+field; where the two say the same (a name in another order or case, a phone
+with or without its country code) the rules' stands; where they differ, the
+rules' reading stays the value and the AI's goes beside it in `readTwoWays`
+(the parser gets `+ai-contacts`). Go grounds both again
+(`documents/two_ways.go`, with `platform/quote`): when only one quotes the CV
+that one is the value; when both do, Review details shows the field amber,
+"Read two ways: check", with both readings.
+
+**Corrections, and the rules checked on them** (1.183.0): each correction of a
+CV reading (a value changed on the profile, the other reading used, a detail
+unticked in Review details, "This was read wrong") is kept in
+`cv_reading_correction` with the field, the CV, the candidate, the reader
+version, who and when, never the values. `hp cv-recheck` queues
+`document.recheck_cv` (ai queue, low priority) for each of those CVs with its
+saved text and a batch id; the worker reads it with the current rules only
+(`jobs/recheck_cv.py`, never the AI) and sends `document.cv_rechecked`, which Go
+grounds as a reading and keeps in `document_recheck`, leaving the CV's own
+reading alone. The command then compares, in memory, each corrected field's
+reading now with the candidate's value (what the recruiter set) and with the
+reading before, and prints counts and document ids only.
+
 **The same text is never paid for twice** (`jobs/ai_answers.py`, 1.183.0):
 the result carries every AI answer the reading used (`aiAnswers`, each known
 by the SHA-256 of its question, word for word), and Go keeps them with the
