@@ -3,6 +3,8 @@
 // on this page, answers window messages; this is the page's side.
 import { useEffect, useState } from "react";
 
+import { reportCompanionFailure } from "./problems";
+
 const APP = "hiringplug-app";
 const COMPANION = "hiringplug-companion";
 
@@ -20,6 +22,9 @@ const fromCompanion = (e: MessageEvent): Reply | null => {
  */
 export interface CompanionState { ready: boolean | null; version: string | null; store?: boolean; twice?: boolean }
 
+/** The companion's version, once it said it is ready (for the Problems list). */
+let companionVersion: string | null = null;
+
 const installedKinds = () => (document.documentElement.dataset.hyplugCompanions ?? "").split(" ");
 
 /** Whether the companion is installed and connected to this HyPlug (null while asking). */
@@ -29,6 +34,7 @@ export function useCompanion(): CompanionState {
     const listen = (e: MessageEvent) => {
       const m = fromCompanion(e);
       if (m?.type !== "ready") return;
+      companionVersion = m.version ?? null;
       const kinds = installedKinds();
       setState({ ready: true, version: m.version ?? null, store: m.store === true || kinds.includes("store"),
         twice: kinds.includes("store") && kinds.includes("folder") });
@@ -41,19 +47,24 @@ export function useCompanion(): CompanionState {
   return state;
 }
 
-/** Asks the companion to do something; rejects with its reason. */
+/**
+ * Asks the companion to do something; rejects with its reason. A read that
+ * failed (not read, not loaded, stopped, no answer) goes to the Problems
+ * list: its action and the companion's version, never what it said.
+ */
 export function companionCall<T>(action: string, args: Record<string, unknown>, timeoutMs = 120_000): Promise<T> {
   const id = crypto.randomUUID();
   return new Promise<T>((resolve, reject) => {
+    const fail = (message: string) => { reportCompanionFailure(action, message, companionVersion); reject(new Error(message)); };
     const done = () => { window.removeEventListener("message", listen); clearTimeout(timer); };
     const listen = (e: MessageEvent) => {
       const m = fromCompanion(e);
       if (m?.type !== "reply" || m.id !== id) return;
       done();
-      if (m.error) reject(new Error(m.error));
+      if (m.error) fail(m.error);
       else resolve(m.result as T);
     };
-    const timer = setTimeout(() => { done(); reject(new Error("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.")); }, timeoutMs);
+    const timer = setTimeout(() => { done(); fail("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again."); }, timeoutMs);
     window.addEventListener("message", listen);
     window.postMessage({ source: APP, type: "call", id, action, args }, window.location.origin);
   });

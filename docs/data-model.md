@@ -18,6 +18,7 @@ tenant ─┬─ app_user (role)
 |---|---|
 | `tenant` | name, careers page address (`careers_slug`: unique, made from the name when the company is created; an owner or admin changes it in Settings, 1.181.0) |
 | `tenant_former_slug` | the careers page addresses a company had (1.181.0): they still find its page (it moves to the address now) and Microsoft sign-in links, and no other company may take one, nor be given one at sign-up; at most 5 are kept (1.182.1) |
+| `problem`, `problem_person` | errors people hit in the app (1.185.0, Settings › System › Problems): one row per problem (kind, cleaned message, page or API route, version, where in the code or the latest request's ID, how many times, first and last seen; `signature` is the problem without its version, `fingerprint` with it), and who hit it (user IDs only, for how many people). Deleted 30 days after last seen (`problem_prune`, the worker's upkeep); `problem_new_since` counts the new ones for the alert email |
 | `email_reaction` | reactions to emails made in HyPlug (1.182.0): by the email's Message-ID, who (their name then) and which of Outlook's six; each person adds and takes back only their own |
 | `app_user` | email, name, role, team, active |
 | `field_option` | a company's dropdown options: list (candidate_source, notice_period, industry, work_type, work_arrangement), key, label, hidden, position; `field_list_saved` marks a list as saved (no rows = the built-in options) |

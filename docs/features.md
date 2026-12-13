@@ -3605,6 +3605,31 @@ takes a stopped one removed for good off the list, so it stops alerting
 (audited). "Not seen" is a worker that never reported: not running on this
 server, or from before 1.52.0.
 
+**Problems** (1.185.0; owners and admins, permission `problems:read`; a link
+on System opens it) lists the errors people hit in HyPlug, so they reach the
+helpers without anyone writing them up: a page that could not be shown, an
+error or a background task nothing handled in the web app, a LinkedIn
+companion read that failed (its action and version only, never what the page
+said) and the server's own errors (500s of signed-in requests, with the
+latest request's ID to find in the logs while they last). Each is grouped by
+kind, message (without numbers or record IDs), page and version, with how
+many times, how many people, and when it was first and last seen. **New
+since 1.185.0** (the version the server runs) comes first: a problem first
+seen on this version and never on an earlier one, and how many people hit
+them; **Seen before** lists the rest. **Copy for the helper** copies all of it
+as plain text to paste in a message. Everything is cleaned before it is kept:
+no emails, phone numbers, dates, long numbers, amounts of money, salary
+figures, query strings, record IDs, tokens or request bodies. A crash loop
+cannot flood it: one person's reports count at most 10 a minute and 300 a day,
+each person adds at most 25 new problems a day, a company keeps at most 500,
+and the web app sends the same problem at most once a minute and 20 per page
+load. A problem not seen for 30 days is deleted (audited, as each new one is).
+The server's alert email adds a line such as "New since 1.185.0: 3 problems,
+11 people" when there are new problems. Answers the server gave on purpose
+(a refused save, a missing record), a dropped connection, a page an update
+took away and errors on pages used without signing in (careers, shortlist
+and booking links) are not listed.
+
 **Backups** (the owner of the agency that runs the server; permission
 `settings.backups:manage`) turns the nightly backup on or off, makes one now
 (the backup service, which checks in every 30 seconds, makes it within a

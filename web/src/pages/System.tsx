@@ -1,6 +1,6 @@
 // Settings > System: the company's background jobs (what is waiting, what
 // failed for good, with Try again), the server's last backup and, for the
-// agency that runs the server, its checks.
+// agency that runs the server, its checks; a link to Problems (1.185.0).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -103,7 +103,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
 };
 const label = (kind: string) => (JOB_LABELS as Record<string, string | undefined>)[kind] ?? kind;
 
-export function System() {
+export function System({ canSeeProblems = false }: { canSeeProblems?: boolean }) {
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: systemKey,
@@ -118,6 +118,7 @@ export function System() {
   return (
     <main className="system">
       <h2>System</h2>
+      {canSeeProblems && <p className="muted">Errors people hit in HyPlug are listed in <a href="#/system/problems">Problems</a>, for the helpers.</p>}
       <ErrorMessage error={status.error ?? retry.error} />
       {st && (
         <>

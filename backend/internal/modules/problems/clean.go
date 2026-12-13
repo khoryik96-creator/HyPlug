@@ -30,7 +30,10 @@ var (
 	phoneRe = regexp.MustCompile(`\+?\d[\d\s().\-]{6,}\d`)
 	longRe  = regexp.MustCompile(`\d{5,}`)
 	spaceRe = regexp.MustCompile(`[ \t\r\f\v]+`)
-	groupRe = regexp.MustCompile(`\d+`)
+	// Where in a script a stack frame is (CandidateDetail-1a2b.js:41:2210):
+	// a line and column, no person's figures; kept for the helper.
+	positionRe = regexp.MustCompile(`\.(?:m?js|jsx|tsx?|go|py)(?::\d{1,7}){1,2}\b`)
+	groupRe    = regexp.MustCompile(`\d+`)
 )
 
 // Redact cleans one text: no email, phone number (8 digits or more), date,
@@ -46,6 +49,7 @@ func Redact(text string, max int, lines bool) string {
 	text = pgValueRe.ReplaceAllString(text, `$1"[value removed]"`)
 	text = linkRe.ReplaceAllStringFunc(text, cleanLink)
 	text = queryRe.ReplaceAllString(text, "")
+	text, positions := keepPositions(text)
 	text = emailRe.ReplaceAllString(text, "[email removed]")
 	text = idRe.ReplaceAllString(text, "${1}_[id]")
 	text = uuidRe.ReplaceAllString(text, "[id]")
@@ -66,8 +70,30 @@ func Redact(text string, max int, lines bool) string {
 	text = redact.WithoutMoney(text) // salary lines, currencies, k, thousands commas
 	text = longRe.ReplaceAllString(text, "[number removed]")
 	text = redact.WithoutAmounts(text) // four figures that are no year, amounts in words
+	for i, p := range positions {
+		text = strings.Replace(text, placeholder(i), p, 1)
+	}
 	return squeeze(text, max, lines)
 }
+
+// keepPositions puts a placeholder (no figures in it, so nothing below takes
+// it out) where each script position is, and returns them in order (26 at
+// most; more are cleaned as any text).
+func keepPositions(text string) (string, []string) {
+	var kept []string
+	text = positionRe.ReplaceAllStringFunc(text, func(m string) string {
+		if len(kept) == 26 {
+			return m
+		}
+		kept = append(kept, m)
+		return placeholder(len(kept) - 1)
+	})
+	return text, kept
+}
+
+const placeholderLetters = "abcdefghijklmnopqrstuvwxyz"
+
+func placeholder(i int) string { return "\x00pos" + placeholderLetters[i:i+1] + "\x00" }
 
 // cleanLink keeps a link's scheme, host and path, the path's tokens taken out.
 func cleanLink(link string) string {
@@ -81,7 +107,7 @@ func cleanLink(link string) string {
 			segments[i] = "[token]"
 		}
 	}
-	return u.Scheme + "://" + u.Host + strings.Join(segments, "/")
+	return u.Scheme + "://" + u.Hostname() + strings.Join(segments, "/") // no port, no query
 }
 
 // routeID says a path's part names a record or carries a secret: an ID, a

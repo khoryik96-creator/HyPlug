@@ -79,7 +79,7 @@ func Clean(s Sighting, c *Companion) Sighting {
 		if !actionRe.MatchString(action) {
 			action = "a read"
 		}
-		if !plainRe.MatchString(version) {
+		if !plainRe.MatchString(version) || version == "0" { // the app sends "0" when it does not know
 			version = "(version unknown)"
 		}
 		what, ok := companionFailures[c.Failure]

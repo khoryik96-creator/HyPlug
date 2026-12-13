@@ -25,12 +25,21 @@ func TestRedactTakesOutWhatNamesAPersonOrShowsMoney(t *testing.T) {
 		"candidate cand_01hzx3k4m5n6p7q8r9s0t1v2w3 not found":                           "candidate cand_[id] not found",
 		`invalid input syntax for type integer: "Farid Hassan"`:                         `invalid input syntax for type integer: "[value removed]"`,
 		"link https://hyplug.example/s/Zx9q2Lm4Np8Rt6Vw3Ky7Ab5Cd1Ef0Gh/cv":              "link https://hyplug.example/s/[token]/cv",
-		"key Zq8vR2mT6yW1xK4nB7cD9fG3hJ5lP0sAuE used":                             "key [token removed] used",
+		"key Zq8vR2mT6yW1xK4nB7cD9fG3hJ5lP0sAuE used":                                   "key [token removed] used",
 		"Cannot read properties of null (reading 'name')":                               "Cannot read properties of null (reading 'name')",
 		"worked 2019-2021 then 2021 2023":                                               "worked 2019-2021 then 2021 2023",
 	} {
 		assert.Equal(t, want, Redact(in, maxMessage, false), in)
 	}
+}
+
+// Where in a script a stack frame is stays (a line and a column), and a
+// link keeps no port.
+func TestRedactKeepsWhereInTheCode(t *testing.T) {
+	in := "at moveCard (http://localhost:15943/assets/JobDetail-Ck2rT8vW.js:88:14501)\nat x (https://app.example/assets/a.js?v=12345:3:4)"
+	assert.Equal(t, "at moveCard (http://localhost/assets/JobDetail-Ck2rT8vW.js:88:14501)\nat x (https://app.example/assets/a.js)", Redact(in, maxDetail, true))
+	assert.Equal(t, "call [phone removed] from a.js:1:2", Redact("call 60123456789 from a.js:1:2", maxDetail, false))
+	assert.Equal(t, "at x.js:[phone removed]", Redact("at x.js:60123456789", maxDetail, false), "no position is a phone")
 }
 
 func TestRedactSqueezesAndCuts(t *testing.T) {
@@ -98,6 +107,8 @@ func TestCleanKeepsWhatIsAllowed(t *testing.T) {
 	assert.Equal(t, "#/contacts/:id", c.Route)
 	c = Clean(Sighting{Kind: KindCompanion}, &Companion{Action: "<b>", Version: "x", Failure: "?"})
 	assert.Equal(t, "LinkedIn companion (version unknown): a read failed", c.Message)
+	c = Clean(Sighting{Kind: KindCompanion}, &Companion{Action: "readProfile", Version: "0", Failure: "no_answer"})
+	assert.Equal(t, "LinkedIn companion (version unknown): readProfile the companion did not answer", c.Message, `the app sends "0" when it does not know the version`)
 
 	// A server error keeps its request's ID (the server's own), to find in the logs.
 	srv := Clean(ServerSighting("GET", "/v1/documents/{documentId}/file", "/v1/documents/doc_x/file", "req_8f3k2m9q4r7t1v6w0x5y2z8a3b",
