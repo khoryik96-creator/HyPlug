@@ -29,6 +29,8 @@ func TestAReminderIsTitledByTheNotesFirstLine(t *testing.T) {
 	assert.Equal(t, "Reminder: Chase references", ReminderTitle("📅 1 Jan 2027 Chase   references", false))
 	assert.Equal(t, "Reminder", ReminderTitle("📅 1 Jan 2027", false), "only a day")
 	assert.Equal(t, "Reminder: a sensitive note", ReminderTitle("Salary RM 9,000", true))
+	assert.Equal(t, "Reminder: RFL: wants regional scope", ReminderTitle("Call on 8 Dec 2026 by Hafiz\n\nRFL: wants regional scope 📅 20 Dec 2026", false),
+		"a call logged later: its \"Call on … by …\" header is not what it says")
 	long := ReminderTitle(strings.Repeat("word ", 40), false)
 	assert.LessOrEqual(t, len([]rune(long)), len("Reminder: ")+121)
 	assert.Contains(t, long, "…")

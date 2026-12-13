@@ -6,8 +6,10 @@ package app_test
 // and a day taken out of its words keeps its reminder.
 
 import (
+	"context"
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -117,6 +119,105 @@ func TestARoleThatSeesNoTasksSetsNoRemindersWhenEditing(t *testing.T) {
 	assert.Contains(t, string(res.Body), "automations.tasks:read")
 	assert.Equal(t, "Ping", a.notesOn(sourcer, "candidate", c.Id)[0].Body, "the edit is refused whole")
 	a.mustEdit(sourcer, n, map[string]any{"body": "Ping again"}) // without one, as before
+}
+
+// A screening call logged later starts "Call on … by …": a day picked when
+// editing it is titled by what it says, not by that header.
+func TestAReminderSetWhenEditingACallLoggedLaterIsTitledByWhatItSays(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
+	recruiter, colleague := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleAdmin]
+	c := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	today := time.Now().In(a.deps.Config.TimeZone)
+	res := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/screening-calls", recruiter.Token, map[string]any{"version": c.Version,
+		"notes": "RFL: wants regional scope", "calledOn": today.AddDate(0, 0, -2).Format(time.DateOnly), "calledBy": colleague.ID})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	n := a.notesOn(recruiter.Token, "candidate", c.Id)[0]
+	require.Regexp(t, `^Call on .+ by .+\n\n`, n.Body)
+	day := today.AddDate(0, 0, 4)
+	n = a.mustEdit(recruiter.Token, n, map[string]any{"body": "RFL: wants regional scope 📅 " + day.Format("2 Jan 2006"), "reminders": []string{day.Format(time.DateOnly)}})
+	got := a.remindersOf(recruiter.Token, n.Id)
+	require.Contains(t, got, day.Format(time.DateOnly))
+	assert.Equal(t, "Reminder: RFL: wants regional scope", got[day.Format(time.DateOnly)].Title)
+}
+
+// Saves at the same moment (two tabs, or the API) take turns: a day is set
+// once, and a note never reminds of more than 5.
+func TestEditsAddingRemindersAtOnceTakeTurns(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Farid", "lastName": "Hassan"})
+	today := time.Now().In(a.deps.Config.TimeZone)
+	day := func(d int) string { return today.AddDate(0, 0, d).Format(time.DateOnly) }
+	all := func(n api.Note, days func(i int) []string, times int) []int {
+		statuses := make([]int, times)
+		var wg sync.WaitGroup
+		for i := range statuses {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				statuses[i] = a.editNote(recruiter, n.Id, map[string]any{"version": n.Version, "reminders": days(i)}).Status
+			}()
+		}
+		wg.Wait()
+		return statuses
+	}
+
+	same := a.mustNote(recruiter, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "body": "Call back"})
+	for _, s := range all(same, func(int) []string { return []string{day(2)} }, 8) {
+		assert.Equal(t, http.StatusOK, s)
+	}
+	assert.Len(t, a.remindersOf(recruiter, same.Id), 1, "a day set once, however many save it at once")
+
+	many := a.mustNote(recruiter, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "body": "Chase references"})
+	saved := 0
+	for _, s := range all(many, func(i int) []string { return []string{day(i + 1)} }, 8) {
+		if s == http.StatusOK {
+			saved++
+		} else {
+			assert.Equal(t, http.StatusBadRequest, s)
+		}
+	}
+	assert.Equal(t, 5, saved, "five get through, the others are told it has too many")
+	assert.Len(t, a.remindersOf(recruiter, many.Id), 5, "never more than 5")
+}
+
+// A note deleted while an edit adding a reminder waits its turn: the edit
+// finds it gone, and no reminder is left without its note.
+func TestAReminderIsNotSetOnANoteDeletedMeanwhile(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	n := a.mustNote(recruiter, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "body": "Call back"})
+	other, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = other.Rollback(context.Background()) }()
+	var pid int
+	require.NoError(t, other.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid))
+	_, err = other.Exec(ctx, `DELETE FROM note WHERE id = $1`, n.Id)
+	require.NoError(t, err)
+
+	tomorrow := time.Now().In(a.deps.Config.TimeZone).AddDate(0, 0, 1).Format(time.DateOnly)
+	done := make(chan int, 1)
+	go func() {
+		done <- a.editNote(recruiter, n.Id, map[string]any{"version": n.Version, "reminders": []string{tomorrow}}).Status
+	}()
+	require.Eventually(t, func() bool {
+		var waiting int
+		_ = testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid))`, pid).Scan(&waiting)
+		return waiting > 0
+	}, 10*time.Second, 10*time.Millisecond, "the edit waits for the note")
+	require.NoError(t, other.Commit(ctx))
+	assert.Equal(t, http.StatusNotFound, <-done)
+	var left int
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM recruiter_task WHERE note_id = $1`, n.Id).Scan(&left))
+	assert.Zero(t, left, "no reminder without its note")
 }
 
 func daysOf(m map[string]api.Task) []string {

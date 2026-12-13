@@ -74,10 +74,11 @@ function useFocusFirst(form: RefObject<HTMLFormElement | null>) {
   }, [form]);
 }
 
-function Buttons({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {
+/** Save waits while saving or while something must be taken out first; Cancel only while saving (it always leaves). */
+function Buttons({ busy, blocked = false, onCancel }: { busy: boolean; blocked?: boolean; onCancel: () => void }) {
   return (
     <div className="row full note-edit-actions">
-      <button type="submit" disabled={busy}>Save</button>
+      <button type="submit" disabled={busy || blocked}>Save</button>
       <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>
       <span className="muted small">Its date and kind stay as logged: the dashboard&apos;s counts do not change.</span>
     </div>
@@ -121,7 +122,7 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
         {dates.panel}
         {dates.said}
       </div>
-      <Buttons busy={save.isPending || tooMany} onCancel={onDone} />
+      <Buttons busy={save.isPending} blocked={tooMany} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
   );
@@ -170,7 +171,7 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       {dates.said && <div className="full">{dates.said}</div>}
       {tags.tagged.length > 0 && <p className="muted small full mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. Anyone newly tagged is told in their bell once it is saved.</p>}
       {tags.cannotReadIt.length > 0 && <p className="warning small full" role="alert">{tags.cannotReadIt.map((t) => t.name).join(", ")} cannot read sensitive notes: take the tag out.</p>}
-      <Buttons busy={save.isPending || blocked} onCancel={onDone} />
+      <Buttons busy={save.isPending} blocked={blocked} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
   );

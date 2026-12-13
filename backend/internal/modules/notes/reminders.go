@@ -11,8 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // reminderDays checks the days p asked to be reminded of a note on (as
@@ -32,13 +34,23 @@ func (s *Service) reminderDays(p authz.Principal, asked []time.Time) ([]time.Tim
 
 // newReminderDays is the days of an edit's (through reminderDays) the note
 // does not remind of yet: a day it reminds of, anyone's, done or not, is
-// never set twice. At most MaxReminders in all.
+// never set twice. At most MaxReminders in all. Edits adding reminders take
+// turns on the note (its row locked till the edit is saved), so two saved at
+// once never set a day twice nor go past the limit together; one deleted
+// meanwhile is not found (no reminder is left without its note).
 func (s *Service) newReminderDays(ctx context.Context, tx pgx.Tx, noteID string, days []time.Time) ([]time.Time, error) {
 	if len(days) == 0 {
 		return nil, nil
 	}
 	if s.reminded == nil {
 		return nil, apperr.New(api.ErrorCodeINTERNAL, "reminders are not available")
+	}
+	_, err := store.New(tx).LockNote(ctx, noteID)
+	if database.IsNoRows(err) {
+		return nil, apperr.NotFound("note")
+	}
+	if err != nil {
+		return nil, err
 	}
 	set, err := s.reminded(ctx, tx, noteID)
 	if err != nil {

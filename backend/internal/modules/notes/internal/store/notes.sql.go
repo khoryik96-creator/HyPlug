@@ -358,6 +358,20 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 	return items, nil
 }
 
+const lockNote = `-- name: LockNote :one
+SELECT id FROM note WHERE id = $1 FOR UPDATE
+`
+
+// Edits adding reminders (/date, 1.184.1) take turns on the note, so a day
+// is set once and a note never reminds of more than 5, however many save it
+// at the same moment; none when it was deleted meanwhile.
+func (q *Queries) LockNote(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockNote, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const mentionsOf = `-- name: MentionsOf :many
 SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive,
   coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at

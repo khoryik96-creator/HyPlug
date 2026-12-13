@@ -89,6 +89,32 @@ describe("/date when editing a note", () => {
       .toEqual({ version: 1, body: `Call back soon ${dateMark(soon)} (met on 📅 1 Jan 2020)`, reminders: [soon] });
   });
 
+  it("leaves with Cancel while too many days block Save (in a note and a call's Other notes)", async () => {
+    const six = [1, 2, 3, 4, 5, 6].map((d) => dateMark(localDay(d))).join(" ");
+    const note = noteOf({ body: "Call back" });
+    const call = noteOf({ id: "note_01call", kind: "update_call", body: "Next steps: Call back on Monday\n\nAsked about Penang", createdAt: "2026-12-01T09:00:00Z" });
+    for (const [n, open] of [[note, "Edit the note"], [call, "Edit the update call"]] as const) {
+      serve([n]);
+      const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(n));
+      renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+      const reader = await openEditor();
+      const form = await within(reader).findByRole("form", { name: open });
+      const box = within(form).getAllByRole<HTMLTextAreaElement>("textbox").at(-1);
+      if (!box) throw new Error("no box");
+      await waitFor(() => { expect(box.placeholder).toContain("/date"); });
+      type(box, `Call back ${six}`);
+      expect((await within(form).findByRole("alert")).textContent).toContain("(at most 5: take some out)");
+      expect(within(form).getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+      const cancel = within(form).getByRole<HTMLButtonElement>("button", { name: "Cancel" });
+      expect(cancel.disabled, "Cancel always leaves").toBe(false);
+      fireEvent.click(cancel);
+      await waitFor(() => { expect(within(reader).queryByRole("form", { name: open })).toBeNull(); });
+      expect(patch).not.toHaveBeenCalled();
+      cleanup();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("works in a call's Other notes box", async () => {
     const call = noteOf({ kind: "update_call", body: "Next steps: Call back on Monday\n\nAsked about Penang" });
     serve([call]);

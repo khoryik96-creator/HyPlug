@@ -2567,7 +2567,11 @@ done or not, so a day is never reminded twice, and a note reminds of at most
 5 days in all (those set before included). Taking a "📅" day out of the
 words does **not** delete its reminder (tick it off under Your tasks);
 deleting the note still deletes them all. The record's Activity (`note.updated`)
-lists the days added, never the note's words.
+lists the days added, never the note's words. A call logged later is titled
+by what it says, not its "Call on … by …" line. Saves at the same moment take
+turns on the note, so a day is still set once and the limit holds; a note
+deleted meanwhile is not found, leaving no reminder behind. Cancel always
+leaves the editor, even while too many days keep Save off.
 
 ✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
 development call** (briefcase icon) and an **Update call** (phone icon), each

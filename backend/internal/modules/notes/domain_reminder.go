@@ -81,12 +81,14 @@ func sameDay(a, b time.Time) bool {
 var dateMark = regexp.MustCompile(`📅\s*\d{1,2}\s+\p{L}{3,9}\s+\d{4}`)
 
 // ReminderTitle is a reminder's title: the note's first line without its
-// days, cut short; a sensitive note's words are not shown.
+// days, cut short; a sensitive note's words are not shown. A call logged
+// later's "Call on … by …" line is its header, not what it says: the line
+// after it is taken (/date in the editor, 1.184.1).
 func ReminderTitle(body string, sensitive bool) string {
 	if sensitive {
 		return "Reminder: a sensitive note"
 	}
-	for _, line := range strings.Split(dateMark.ReplaceAllString(body, ""), "\n") {
+	for _, line := range strings.Split(dateMark.ReplaceAllString(heldLine.ReplaceAllString(body, ""), ""), "\n") {
 		line = strings.Join(strings.Fields(line), " ")
 		line = strings.TrimRight(strings.TrimSpace(line), ",;:-–")
 		if line == "" {

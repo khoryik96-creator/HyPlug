@@ -16,6 +16,12 @@ SELECT app_hidden_sensitive_notes(@subject_type::text, @subject_id::text)::integ
 -- name: GetNote :one
 SELECT * FROM note WHERE id = @id;
 
+-- Edits adding reminders (/date, 1.184.1) take turns on the note, so a day
+-- is set once and a note never reminds of more than 5, however many save it
+-- at the same moment; none when it was deleted meanwhile.
+-- name: LockNote :one
+SELECT id FROM note WHERE id = @id FOR UPDATE;
+
 -- An edit in place (1.156.0): what was written, by whom and when; never its
 -- kind, created_at, writer or record (the dashboard's counts stay). Only from
 -- the version read: none updated means someone else saved first.
