@@ -136,9 +136,8 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
               </div>
             )}
             {found?.length === 0 && dismissed.length === 0 && meaning?.status !== "reading" && <p className="muted">No one matches yet.</p>}
-            {tab === "strong" && canAdd && (
-              <AddAllFits jobId={jobId} candidateIds={rows.map((s) => s.candidateId)} onAdded={refresh} />
-            )}
+            {/* Kept while on another tab: once added, the fits leave the list, and the line says how it went. */}
+            {canAdd && <AddAllFits jobId={jobId} candidateIds={tab === "strong" ? rows.map((s) => s.candidateId) : []} onAdded={refresh} />}
             <ul className="pc-list scroll-box" role={shown.length > 1 ? "tabpanel" : undefined}
               aria-label={shown.length > 1 ? TABS.find((t) => t.key === tab)?.label : undefined}>
               {tab === "dismissed"

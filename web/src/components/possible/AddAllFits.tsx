@@ -1,6 +1,7 @@
 // "Add all 4 fits" over the possible candidates the AI scope check said fit
 // (1.188.0): they go on the job at its first stage, in one click; anyone on it
-// already is skipped, and the line says so.
+// already is skipped, and the line says so. With no fits (another tab, or
+// after adding them) only that line shows.
 import { useState } from "react";
 
 import { type AddedToJob, addedText, useAddManyToJob } from "../addToJob";
