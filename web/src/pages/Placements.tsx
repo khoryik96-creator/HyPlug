@@ -13,6 +13,7 @@ import {
   DEFAULT_VIEW, filtered, forCard, GUARANTEE_LABEL, guarantee, KPIS, loadView, onCard, type Range, rangeDates, saveView, SORTS, type View,
 } from "../components/placementDashboard";
 import { invoiceBadge, localDay } from "../components/placementTimeline";
+import { archiveHref } from "../components/jobadder/jobadder";
 import { PLACEMENT_JOB_TYPE, PLACEMENT_STATUS, REPLACEMENT, formatDay, formatMoney } from "../labels";
 
 /** Days from today to a date (YYYY-MM-DD); negative once it has passed. */
@@ -27,11 +28,18 @@ export function daysUntil(day: string, today = new Date()): number {
  * never saving it over with none.
  */
 function PlacementEditor({ p, permissions, onDone }: { p: Schemas["Placement"]; permissions: Permission[]; onDone: () => void }) {
-  const full = useApplicationPlacement(p.applicationId, true);
+  const full = useApplicationPlacement(p.applicationId ?? "", p.applicationId !== null);
   const placement = full.data?.find((x) => x.id === p.id);
+  if (p.applicationId === null) return <p className="muted" role="status">This placement came from JobAdder: it is kept as it was there.</p>;
   if (full.error) return <ErrorMessage error={full.error} />;
   if (!placement) return <p className="muted" role="status">{full.data ? "This placement is no longer there." : "Loading…"}</p>;
   return <PlacementForm applicationId={p.applicationId} placement={placement} permissions={permissions} onDone={onDone} />;
+}
+
+/** Where a placement's person is: their candidate, else their JobAdder record. */
+function personHref(p: Schemas["Placement"]): string | null {
+  if (p.candidateId) return `#/candidates/${p.candidateId}`;
+  return p.jobadderPersonId ? archiveHref(p.jobadderPersonId) : null;
 }
 
 const RANGES: [Range, string][] = [["this_year", "This year"], ["last_year", "Last year"], ["all", "All time"], ["custom", "Custom"]];
@@ -208,10 +216,12 @@ function PlacementRow({ p, permissions, today, seesFees, onEdit }: {
   const change = permissions.includes("placements:manage")
     ? (close: () => void) => <button type="button" onClick={() => { close(); onEdit(); }}>Change</button>
     : undefined;
+  const href = personHref(p);
   return (
     <tr>
       <td>
-        <a href={`#/candidates/${p.candidateId}`}>{p.candidateName}</a>
+        {href ? <a href={href}>{p.candidateName}</a> : p.candidateName}
+        {p.importedFrom && <div className="muted small"><span className="pill">From JobAdder</span>{p.sourceStatus && ` ${p.sourceStatus}`}</div>}
         {p.replacement !== "none" && <div className="muted small">{REPLACEMENT[p.replacement]}</div>}
       </td>
       <td><a href={`#/jobs/${p.jobId}`}>{p.jobTitle}</a><div className="muted small">{[p.companyName, PLACEMENT_JOB_TYPE[p.jobType], p.poNumber].filter(Boolean).join(" · ")}</div></td>
@@ -227,7 +237,7 @@ function PlacementRow({ p, permissions, today, seesFees, onEdit }: {
         {p.invoicing.deliveryStatus === "queued" && <div className="muted small">Email queued</div>}
       </td>
       <td className="small">{p.recruiterName ?? <span className="muted">—</span>}</td>
-      <td className="actions"><PlacementInvoice p={p} permissions={permissions} variant="menu" extra={change} /></td>
+      <td className="actions">{!p.importedFrom && <PlacementInvoice p={p} permissions={permissions} variant="menu" extra={change} />}</td>
     </tr>
   );
 }

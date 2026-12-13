@@ -310,7 +310,3 @@ WHERE p.status = 'active' AND m.fee_amount IS NOT NULL AND p.imported_from IS NO
   AND (sqlc.narg(start_from)::date IS NULL OR p.start_date >= sqlc.narg(start_from))
   AND (sqlc.narg(start_to)::date IS NULL OR p.start_date <= sqlc.narg(start_to))
 GROUP BY m.fee_currency;
-
--- An archive person's placements in JobAdder (their page).
--- name: PlacementsOfArchivePerson :many
-SELECT * FROM placement WHERE jobadder_person_id = @jobadder_person_id::text ORDER BY start_date DESC, id DESC;

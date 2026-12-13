@@ -16,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements/internal/store"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
 // Archive names the JobAdder archive's people (jobadder module): who an
@@ -98,20 +97,6 @@ func (m *Module) ImportPlacement(ctx context.Context, tx pgx.Tx, id string, in I
 		money = &Money{Salary: in.Salary, FeeAmount: in.FeeAmount, FeePercent: in.FeePercent, FeeCurrency: in.FeeCurrency}
 	}
 	return id, putMoney(ctx, q, id, money)
-}
-
-// ArchivePlacements are an archive person's placements in JobAdder, as the
-// user may see them (their page).
-func (m *Module) ArchivePlacements(ctx context.Context, tx pgx.Tx, p authz.Principal, personID string) ([]View, error) {
-	rows, err := store.New(tx).PlacementsOfArchivePerson(ctx, personID)
-	if err != nil || len(rows) == 0 {
-		return []View{}, err
-	}
-	views, err := m.service.views(ctx, tx, p, rows)
-	if err == nil {
-		withoutSalaries(views) // the fee only: the archive page shows no salary
-	}
-	return views, err
 }
 
 // appID is a placement's application ("" for an imported one: none).

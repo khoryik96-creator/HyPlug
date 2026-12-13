@@ -47,6 +47,22 @@ describe("placements", () => {
     expect(screen.queryByText("⋯"), "nothing to do: no menu").toBeNull();
   });
 
+  it("shows a placement from JobAdder read-only, its person's record linked, never to chase", async () => {
+    const fromJobAdder = placement({ id: "plc_2", applicationId: null, candidateId: null, candidateName: "Aina Rahman", jobadderPersonId: "jap_7",
+      importedFrom: "jobadder", sourceStatus: "Approved", startDate: "2022-05-02", guaranteeEndsOn: "2022-07-31", invoiceNumber: null, invoicedOn: null,
+      invoicing: { ...placement().invoicing, dueOn: "2022-06-01", sentAt: null } });
+    reads({ items: [fromJobAdder], total: 1, today: "2026-12-10", feeTotals: [] });
+    renderWithClient(<Placements permissions={["placements:read", "placements:manage", "placements.fees:read"]} />);
+    const row = await screen.findByRole("row", { name: /Aina Rahman/ });
+    expect(within(row).getByRole("link", { name: "Aina Rahman" }).getAttribute("href")).toBe("#/jobadder/jap_7");
+    expect(row.textContent).toContain("From JobAdder Approved");
+    expect(row.textContent).toContain("Invoiced in JobAdder");
+    expect(row.textContent).not.toContain("Overdue");
+    expect(screen.queryByText("⋯"), "nothing to change or invoice here").toBeNull();
+    const overdue = screen.getByRole("button", { name: /Overdue/ });
+    expect(overdue.querySelector("strong")?.textContent, "not counted as overdue").toBe("0");
+  });
+
   it("opens a placement's form from its menu", async () => {
     reads({ items: [placement({ poNumber: "PO-1", endDate: "2027-05-31", jobType: "contract" })], total: 1, today: "2026-12-10", feeTotals: [] });
     renderWithClient(<Placements permissions={["placements:read", "placements:manage", "placements.fees:read"]} />);

@@ -1125,60 +1125,6 @@ func (q *Queries) PlacementOfApplication(ctx context.Context, applicationID stri
 	return i, err
 }
 
-const placementsOfArchivePerson = `-- name: PlacementsOfArchivePerson :many
-SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id FROM placement WHERE jobadder_person_id = $1::text ORDER BY start_date DESC, id DESC
-`
-
-// An archive person's placements in JobAdder (their page).
-func (q *Queries) PlacementsOfArchivePerson(ctx context.Context, jobadderPersonID string) ([]Placement, error) {
-	rows, err := q.db.Query(ctx, placementsOfArchivePerson, jobadderPersonID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Placement
-	for rows.Next() {
-		var i Placement
-		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.Version,
-			&i.ApplicationID,
-			&i.RecruiterID,
-			&i.StartDate,
-			&i.GuaranteeDays,
-			&i.Status,
-			&i.LeftOn,
-			&i.StatusNote,
-			&i.InvoiceStatus,
-			&i.InvoiceNumber,
-			&i.InvoicedOn,
-			&i.PaidOn,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Replacement,
-			&i.JobTitle,
-			&i.CompanyName,
-			&i.JobType,
-			&i.PoNumber,
-			&i.EndDate,
-			&i.JobOrderID,
-			&i.ImportedFrom,
-			&i.SourceStatus,
-			&i.CandidateName,
-			&i.JobadderPersonID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const placementsToInvoice = `-- name: PlacementsToInvoice :many
 SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id

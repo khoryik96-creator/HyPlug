@@ -39,7 +39,7 @@ func TestMergingKeepsThePlacementOnASharedJob(t *testing.T) {
 	list := a.placements(token, "")
 	require.Len(t, list.Items, 1, "the placement is still there")
 	assert.Equal(t, placement.Id, list.Items[0].Id)
-	assert.Equal(t, keep.Id, list.Items[0].CandidateId, "now the kept candidate's")
+	assert.Equal(t, keep.Id, list.Items[0].CandidateId.MustGet(), "now the kept candidate's")
 	assert.Len(t, *list.FeeTotals, 1, "and still billed")
 	apps := a.request(http.MethodGet, "/v1/candidates/"+keep.Id+"/applications", token, nil).Map()["items"].([]any)
 	require.Len(t, apps, 1, "on the job once")

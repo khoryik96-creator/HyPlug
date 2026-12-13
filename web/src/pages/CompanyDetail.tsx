@@ -91,7 +91,7 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
       )}
       <div className="row spread">
         {/* Not while the form is open: the change would make its save stale. */}
-        <span className="row muted"><Owner what="company" ownerId={c.ownerId} ownerName={c.ownerName} canChange={canEdit && !editing}
+        <span className="row muted">{c.importedFrom && <span className="pill" title="Made by the JobAdder import">From JobAdder</span>}<Owner what="company" ownerId={c.ownerId} ownerName={c.ownerName} canChange={canEdit && !editing}
           save={async (ownerId) => {
             const saved = unwrap(await api.PUT("/v1/companies/{companyId}/owner", { params: { path: { companyId: c.id } }, body: { ownerId } }));
             await keepSaved(queryClient, companyKey(id), saved);
