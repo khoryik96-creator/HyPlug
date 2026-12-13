@@ -52,6 +52,40 @@ describe("AI candidate search from a job (1.188.0)", () => {
     expect(screen.queryByRole("button", { name: /Add/ }), "not for those who may not add to jobs").toBeNull();
   });
 
+  it("adds a shortlist's people to the job its search was started from, never to a job chosen since", async () => {
+    const earlier = { ...search, id: "tsr_01jbz6w0m0k8q9x2r3s4t5v6w0", jd: "Plant Accountant", createdAt: "2026-11-20T00:00:00Z" };
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { path?: { searchId?: string; jobId?: string } } }) => {
+      if (path === "/v1/talent-searches") return Promise.resolve(ok({ items: [search, earlier] }));
+      if (path === "/v1/talent-searches/{searchId}") return Promise.resolve(ok(init?.params?.path?.searchId === earlier.id ? earlier : search));
+      if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+      if (path === "/v1/jobs") return Promise.resolve(ok({ items: [job, other], nextCursor: null }));
+      if (path === "/v1/jobs/{jobId}") {
+        const used = init?.params?.path?.jobId === other.id ? other : job;
+        return Promise.resolve(ok({ ...used, description: `${used.title} for a food maker.` }));
+      }
+      return Promise.resolve(ok({ tags: [], skills: [], industries: [], specializations: [], certifications: [] }));
+    }) as never);
+    vi.spyOn(api, "POST").mockResolvedValue(ok(search));
+    renderWithClient(<AiSearch canSeeSalary={false} canReadJd={false} canUseJob canAddToJob />);
+    fireEvent.change(screen.getByPlaceholderText("Type an open job's title"), { target: { value: "finance" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Finance Manager/ }));
+    const jd = screen.getByPlaceholderText<HTMLTextAreaElement>(/Responsibilities, requirements/);
+    await waitFor(() => { expect(jd.value).toContain("Finance Manager for a food maker."); });
+    fireEvent.click(screen.getByRole("button", { name: "Find candidates" }));
+    expect(await screen.findByRole("button", { name: "Add Farid Hassan to Finance Manager" })).toBeTruthy();
+    // Another job chosen for the next search: this shortlist was ranked for Finance Manager, and still adds to it.
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.change(screen.getByPlaceholderText("Type an open job's title"), { target: { value: "plant" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Plant Accountant/ }));
+    await waitFor(() => { expect(jd.value).toContain("Plant Accountant for a food maker."); });
+    expect(screen.getByRole("button", { name: "Add Farid Hassan to Finance Manager" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Farid Hassan to Plant Accountant" })).toBeNull();
+    // An earlier search: which job it was for is not known, so Add asks.
+    fireEvent.change(screen.getByRole("combobox", { name: "Earlier searches" }), { target: { value: earlier.id } });
+    expect(await screen.findByRole("button", { name: "Add Farid Hassan to a job" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Farid Hassan to Plant Accountant" })).toBeNull();
+  });
+
   it("asks which job when none is used, and says when the person is on it already", async () => {
     serve();
     const post = vi.spyOn(api, "POST").mockResolvedValue(failure("APPLICATION_EXISTS", "The candidate is already on this job.", {}, 409));

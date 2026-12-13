@@ -25,18 +25,25 @@ export function AiSearch({ canSeeSalary, canReadJd, canUseJob = false, canAddToJ
   canAddToJob?: boolean;
 }) {
   const [jd, setJd] = useState("");
-  const [job, setJob] = useState<Picked | null>(null); // the job used: its description filled the search, and Add puts people on it
+  const [job, setJob] = useState<Picked | null>(null); // the job used: its description fills the search
+  // The job each search made here was started from: its results' Add puts people on that job. An earlier
+  // search, or one started without a job, asks which job (never the job chosen since, ranked for another JD).
+  const [searchJobs, setSearchJobs] = useState<Readonly<Record<string, Picked>>>({});
   const [draft, setDraft] = useState<SearchState>(EMPTY);
   const [strict, setStrict] = useState(false);
   const [rank, setRank] = useState(15);
   const [shownId, setShownId] = useState<string | null>(null);
   const history = useQuery({ queryKey: ["talent-searches"], queryFn: async () => unwrap(await api.GET("/v1/talent-searches")).items });
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (used: Picked | null) => {
       const search = toBody(draft, "", []); // its page size does not matter here
-      return unwrap(await api.POST("/v1/talent-searches", { body: { jd: jd.trim() || undefined, search, strict, rank } }));
+      return { used, s: unwrap(await api.POST("/v1/talent-searches", { body: { jd: jd.trim() || undefined, search, strict, rank } })) };
     },
-    onSuccess: (s) => { setShownId(s.id); void history.refetch(); },
+    onSuccess: ({ used, s }) => {
+      setShownId(s.id);
+      if (used) setSearchJobs((m) => ({ ...m, [s.id]: used }));
+      void history.refetch();
+    },
   });
   const shown = useQuery({
     queryKey: ["talent-search", shownId],
@@ -57,7 +64,7 @@ export function AiSearch({ canSeeSalary, canReadJd, canUseJob = false, canAddToJ
         <a className="doc-btn" href="#/candidates">← Candidates</a>
       </div>
       <div className="ai-layout">
-        <form className="panel ai-form" aria-label="What you need" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
+        <form className="panel ai-form" aria-label="What you need" onSubmit={(e) => { e.preventDefault(); start.mutate(job); }}>
           <h3>What you need</h3>
           {canUseJob && <UseAJob job={job} onJob={(j, text) => { setJob(j); if (text) setJd(text); }} />}
           {canReadJd && <JdDrop readText="Check it, then find candidates." onRead={(d) => { setJd([d.title, d.description].filter(Boolean).join("\n\n")); }} />}
@@ -102,7 +109,7 @@ export function AiSearch({ canSeeSalary, canReadJd, canUseJob = false, canAddToJ
           </div>
           <ErrorMessage error={shown.error} />
           {!shown.data && <p className="muted">Your shortlist shows here: each candidate&apos;s fit, why, and what to ask about.</p>}
-          {shown.data && <Shortlist s={shown.data} job={job} canAdd={canAddToJob} onUseBoolean={(b) => { setDraft((d) => ({ ...d, boolean: b })); }} />}
+          {shown.data && <Shortlist s={shown.data} job={searchJobs[shown.data.id] ?? null} canAdd={canAddToJob} onUseBoolean={(b) => { setDraft((d) => ({ ...d, boolean: b })); }} />}
         </section>
       </div>
     </main>

@@ -337,8 +337,10 @@ allowance, and one with no answer after 30 minutes shows as failed.
 **From a job** (1.188.0): **Use a job** (for those who may read jobs) picks
 an open job and fills the job description with its title and description, so
 its JD is not pasted again; each result then has **Add**, which puts that
-person on the job used (or asks which open job when none is), and says
-"Added to <job>" or, when they are on it already, "Already on <job>".
+person on the job the search was started from (or asks which open job for an
+earlier search, or one started without a job: never a job chosen since, for
+another JD), and says "Added to <job>" or, when they are on it already,
+"Already on <job>".
 **Rank the next** (1.91.0): under a finished shortlist, "Rank the next 10, 15
 or 20" sends the next candidates the search finds (searched again, in the same
 order, leaving out everyone ranked or being ranked) to the AI as a new round.

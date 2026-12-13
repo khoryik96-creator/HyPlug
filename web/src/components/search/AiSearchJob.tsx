@@ -1,6 +1,7 @@
 // AI candidate search from a job (1.188.0): "Use a job" fills the search from
 // an open job's description (no pasting its JD again), and each result's Add
-// puts that person on the job used, or asks which job when none is.
+// puts that person on the job the search was started from, or asks which job
+// when there is none (an earlier search, or one started without a job).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
@@ -25,7 +26,7 @@ export function UseAJob({ job, onJob }: { job: Picked | null; onJob: (job: Picke
   });
   return (
     <div className="power-search-field">
-      <span className="power-search-label">Use a job <span className="muted small">its description fills the search, and Add puts people on it</span></span>
+      <span className="power-search-label">Use a job <span className="muted small">its description fills the search, and Add puts those found on it</span></span>
       <SearchPicker value={job} queryKey={jobsKey} placeholder="Type an open job's title" noMatch="No open job matches." search={searchOpenJobs}
         onChange={(p) => { read.reset(); if (p) read.mutate(p); else onJob(null); }} />
       {read.isPending && <span className="muted small" role="status">Reading the job…</span>}
@@ -35,7 +36,7 @@ export function UseAJob({ job, onJob }: { job: Picked | null; onJob: (job: Picke
   );
 }
 
-/** Add on a result: puts the person on the job used, or asks which job when none is. */
+/** Add on a result: puts the person on the job the search was started from, or asks which job when there is none. */
 export function AddResult({ candidateId, name, job }: { candidateId: string; name: string; job: Picked | null }) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
