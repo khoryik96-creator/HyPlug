@@ -11561,10 +11561,10 @@ export interface components {
         /** @description Words of a Settings list, in the order you chose them. */
         FavouriteWords: string[];
         /**
-         * @description A block of the dashboard that can be moved.
+         * @description A block of the dashboard that can be moved. today (1.191.0) replaced needsYou, tasks, offersToApprove, interviews and leadFollowUps: a saved order that names them reads without them.
          * @enum {string}
          */
-        DashboardBlock: "numbers" | "needsYou" | "import" | "tasks" | "offersToApprove" | "interviews" | "activity" | "openJobs" | "leadFollowUps";
+        DashboardBlock: "numbers" | "today" | "import" | "activity" | "openJobs";
         /**
          * @description A column the candidate list can show.
          * @enum {string}
@@ -15866,7 +15866,7 @@ export interface components {
          */
         TodayChoice: "done" | "later" | "stop" | "not_a_fit";
         /**
-         * @description send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer. done: nothing to open (a task with no record), the button marks the row done.
+         * @description send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer, from the email composer or WhatsApp with the row's draft (a candidate who withdrew consent gets no draft and the button opens them instead). call: the person's numbers to copy (the page copies them; nothing dials). done: nothing to open (a task with no record), the button marks the row done.
          * @enum {string}
          */
         TodayActionKind: "open" | "call" | "screen" | "review" | "reply" | "tell" | "send_chaser" | "give_feedback" | "send_follow_up" | "done";
@@ -15882,7 +15882,7 @@ export interface components {
             /** @description The names and the time that matter, shown in bold. */
             strong: boolean;
         };
-        /** @description A chaser drafted from a plain template (no AI), to read, change and send from the email composer. */
+        /** @description A chaser to the client, or (client_answer) the message telling the candidate, drafted from a plain template (no AI), to read, change and send from the email composer (or WhatsApp, to the candidate). */
         TodayDraft: {
             /** @description The client's contact it is for (when known and you may read contacts). */
             contactId?: string;

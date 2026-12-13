@@ -57,11 +57,11 @@ func TestEachPersonArrangesTheirOwnDashboard(t *testing.T) {
 
 	// Columns first; then the dashboard's order, sent on its own, keeps them.
 	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"candidateColumns": []string{"status", "email"}}).Status)
-	order := []string{"openJobs", "needsYou", "numbers"}
+	order := []string{"openJobs", "today", "numbers"}
 	res := a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"dashboardBlocks": order})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	got := prefs(me)
-	assert.Equal(t, []api.DashboardBlock{"openJobs", "needsYou", "numbers"}, got.DashboardBlocks.MustGet())
+	assert.Equal(t, []api.DashboardBlock{"openJobs", "today", "numbers"}, got.DashboardBlocks.MustGet())
 	assert.Equal(t, []api.CandidateColumn{"status", "email"}, got.CandidateColumns.MustGet(), "left out: kept")
 	assert.True(t, prefs(other).DashboardBlocks.IsNull(), "someone else's dashboard is theirs")
 

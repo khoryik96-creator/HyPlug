@@ -4650,14 +4650,10 @@ class FavouriteWords(RootModel[list[FavouriteWord]]):
 
 class DashboardBlock(StrEnum):
     numbers = "numbers"
-    needsYou = "needsYou"
+    today = "today"
     import_ = "import"
-    tasks = "tasks"
-    offersToApprove = "offersToApprove"
-    interviews = "interviews"
     activity = "activity"
     openJobs = "openJobs"
-    leadFollowUps = "leadFollowUps"
 
 
 class CandidateColumn(StrEnum):

@@ -114,6 +114,19 @@ func TestClientAnswersOnlyUntilActedOn(t *testing.T) {
 	assert.Equal(t, "Tell Farid", rows[0].Action.Label)
 	assert.Equal(t, `1 hour ago · "Can he start in January?"`, rows[0].Why)
 	assert.Equal(t, "Maju Foods approved Farid Hassan for Finance Manager on the shortlist link", text(rows[0].Title))
+	require.NotNil(t, rows[0].Draft, "Tell Farid: a message drafted to start from")
+	assert.Equal(t, "Good news about the Finance Manager role", rows[0].Draft.Subject)
+	assert.True(t, strings.HasPrefix(rows[0].Draft.Body, "Hi Farid,\n\nGood news: Maju Foods would like to meet you"), rows[0].Draft.Body)
+
+	in.Answers[0].Approved = false
+	assert.Equal(t, "An update on the Finance Manager role", answerRows(in, now, kl)[0].Draft.Subject, "turned down: told kindly")
+
+	in.Apps["appl_1"] = Application{ID: "appl_1", CandidateID: "cand_1", CandidateName: "Farid Hassan", FirstName: "Farid", StageChangedAt: answered}
+	in.NoContact = map[string]bool{"cand_1": true}
+	rows = answerRows(in, now, kl)
+	assert.Nil(t, rows[0].Draft, "who withdrew consent is not told")
+	assert.Equal(t, Action{Kind: "open", Label: "Open", Href: "#/candidates/cand_1"}, rows[0].Action)
+	assert.Contains(t, rows[0].Why, "Not to be contacted")
 }
 
 func text(parts []Text) string {
@@ -204,6 +217,7 @@ func TestTasksAndTheirButtons(t *testing.T) {
 	assert.Equal(t, "Reminder", rows[2].Label)
 	assert.Equal(t, "#/contacts/cont_1?tab=activity&note=note_1", rows[2].Action.Href)
 	assert.Equal(t, "Overdue, due Wed 9 Dec", rows[2].Why)
+	assert.Equal(t, "cont_1", rows[2].Refs.ContactID, "the record it is on: whose numbers a Call back copies")
 	assert.Equal(t, []string{Done, Later}, rows[0].Choices)
 
 	in.May.TickTasks = false

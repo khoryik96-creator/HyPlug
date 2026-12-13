@@ -17993,8 +17993,10 @@ components:
       items: {type: string, minLength: 1, maxLength: 200}
     DashboardBlock:
       type: string
-      description: A block of the dashboard that can be moved.
-      enum: [numbers, needsYou, import, tasks, offersToApprove, interviews, activity, openJobs, leadFollowUps]
+      description: >
+        A block of the dashboard that can be moved. today (1.191.0) replaced needsYou, tasks, offersToApprove, interviews and leadFollowUps: a saved order that names them reads without them.
+
+      enum: [numbers, today, import, activity, openJobs]
     CandidateColumn:
       type: string
       description: A column the candidate list can show.
@@ -23277,7 +23279,7 @@ components:
       type: string
       enum: [open, call, screen, review, reply, tell, send_chaser, give_feedback, send_follow_up, done]
       description: >
-        send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer. done: nothing to open (a task with no record), the button marks the row done.
+        send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer, from the email composer or WhatsApp with the row's draft (a candidate who withdrew consent gets no draft and the button opens them instead). call: the person's numbers to copy (the page copies them; nothing dials). done: nothing to open (a task with no record), the button marks the row done.
 
     TodayAction:
       type: object
@@ -23295,7 +23297,9 @@ components:
     TodayDraft:
       type: object
       required: [subject, body]
-      description: A chaser drafted from a plain template (no AI), to read, change and send from the email composer.
+      description: >
+        A chaser to the client, or (client_answer) the message telling the candidate, drafted from a plain template (no AI), to read, change and send from the email composer (or WhatsApp, to the candidate).
+
       properties:
         contactId: {type: string, description: The client's contact it is for (when known and you may read contacts).}
         contactName: {type: string}

@@ -68,6 +68,12 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 		assert.Contains(t, d.Subject, "Finance Manager")
 	}
 	assert.NotContains(t, todayItem(t, l, api.TodayKindNoFeedback).Draft.Body, "Daniel", "a candidate is not named to the client from Submitted")
+	// Tell Farid: a message drafted to start the email or WhatsApp from.
+	answer := todayItem(t, l, api.TodayKindClientAnswer)
+	require.NotNil(t, answer.Draft)
+	assert.Equal(t, api.TodayActionKindTell, answer.Action.Kind)
+	assert.Equal(t, "Good news about the Finance Manager role", answer.Draft.Subject)
+	assert.True(t, strings.HasPrefix(answer.Draft.Body, "Hi Farid,\n\nGood news: Maju Foods Bhd would like to meet you"), answer.Draft.Body)
 	follow := todayItem(t, l, api.TodayKindLeadFollowUp)
 	assert.Equal(t, s.leadID, *follow.Refs.LeadId)
 	assert.NotNil(t, follow.Refs.LeadVersion, "its own Sent, Later and Stop need the lead's version")
@@ -83,6 +89,13 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 		assert.Empty(t, a.today(s.viewer.Token, "").Items, "a viewer owns no job, approves nothing, has no tasks")
 		other := testutil.Current.NewTenant(t, api.RoleOwner)
 		assert.Empty(t, a.today(other.Users[api.RoleOwner].Token, "").Items, "companies never see each other's")
+	})
+
+	t.Run("who withdrew consent is not told", func(t *testing.T) {
+		a.setConsent(s.rec.Token, s.apps["Farid"].CandidateId, map[string]any{"expectedVersion": 0, "status": "withdrawn", "method": "email", "day": klDay(t, 0)}, http.StatusOK)
+		answer := todayItem(t, a.today(s.rec.Token, ""), api.TodayKindClientAnswer)
+		assert.Nil(t, answer.Draft)
+		assert.Equal(t, api.TodayActionKindOpen, answer.Action.Kind)
 	})
 
 	t.Run("never a salary or a note's words", func(t *testing.T) {
@@ -206,4 +219,24 @@ func TestTodayListsAtMostThirty(t *testing.T) {
 	assert.Equal(t, 35, l.Total)
 	assert.Equal(t, 35, l.Counts.Tasks)
 	assert.Equal(t, "Overdue, due "+time.Now().In(kualaLumpur(t)).AddDate(0, 0, -35).Format("Mon 2 Jan"), l.Items[0].Why, "the longest overdue first")
+}
+
+// The dashboard's Today block replaced five (1.191.0): an order saved before
+// it reads without them, and they can no longer be saved.
+func TestDashboardOrderSavedBeforeTodayReadsWithoutTheRetiredBlocks(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter]
+	todaySQL(t, `INSERT INTO user_preference (tenant_id, user_id, dashboard_blocks)
+		VALUES ($1, $2, ARRAY['openJobs', 'needsYou', 'tasks', 'numbers', 'offersToApprove', 'leadFollowUps', 'interviews', 'import'])`, tenant.ID, rec.ID)
+	var p api.Preferences
+	res := a.request(http.MethodGet, "/v1/me/preferences", rec.Token, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&p)
+	assert.Equal(t, []api.DashboardBlock{api.DashboardBlockOpenJobs, api.DashboardBlockNumbers, api.DashboardBlockImport}, p.DashboardBlocks.MustGet(),
+		"the rest keep their order; the page puts Today first, as the order does not name it")
+	assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPut, "/v1/me/preferences", rec.Token, map[string]any{"dashboardBlocks": []string{"needsYou"}}).Status)
+	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/me/preferences", rec.Token,
+		map[string]any{"dashboardBlocks": []string{"today", "openJobs", "numbers", "import"}}).Status)
 }

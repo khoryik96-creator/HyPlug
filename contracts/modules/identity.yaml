@@ -1365,8 +1365,10 @@ components:
       items: { type: string, minLength: 1, maxLength: 200 }
     DashboardBlock:
       type: string
-      description: A block of the dashboard that can be moved.
-      enum: [numbers, needsYou, import, tasks, offersToApprove, interviews, activity, openJobs, leadFollowUps]
+      description: >
+        A block of the dashboard that can be moved. today (1.191.0) replaced needsYou, tasks, offersToApprove,
+        interviews and leadFollowUps: a saved order that names them reads without them.
+      enum: [numbers, today, import, activity, openJobs]
     CandidateColumn:
       type: string
       description: A column the candidate list can show.

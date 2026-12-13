@@ -24,6 +24,20 @@ func recordHref(subjectType, subjectID, noteID string) string {
 	return href
 }
 
+// about adds the record a note is on (a candidate, contact, company or job).
+func (r *Refs) about(subjectType, subjectID string) {
+	switch subjectType {
+	case "candidate":
+		r.CandidateID = subjectID
+	case "contact":
+		r.ContactID = subjectID
+	case "company":
+		r.CompanyID = subjectID
+	case "job":
+		r.JobID = subjectID
+	}
+}
+
 func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	var out []Item
 	for _, m := range in.Mentions {
@@ -40,16 +54,7 @@ func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 			title = []Text{plain("You tagged yourself in a note on "), strong(m.SubjectName)}
 		}
 		refs := Refs{NoteID: m.NoteID}
-		switch m.SubjectType {
-		case "candidate":
-			refs.CandidateID = m.SubjectID
-		case "contact":
-			refs.ContactID = m.SubjectID
-		case "company":
-			refs.CompanyID = m.SubjectID
-		case "job":
-			refs.JobID = m.SubjectID
-		}
+		refs.about(m.SubjectType, m.SubjectID)
 		out = append(out, Item{
 			Key: KindMention + ":" + m.NoteID, Kind: KindMention, Category: cat, Label: "You were mentioned",
 			Title: title, Why: Ago(m.At, now, loc), At: m.At,
@@ -101,6 +106,7 @@ func taskRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if t.SubjectName != "" {
 			title = append(title, plain(" · "), strong(t.SubjectName))
 			href = recordHref(t.SubjectType, t.SubjectID, t.NoteID)
+			refs.about(t.SubjectType, t.SubjectID) // whose numbers a Call back copies
 		}
 		action := Action{Kind: kind, Label: map[string]string{"open": "Open", "call": "Call"}[kind], Href: href}
 		if href == "" { // nothing to open: the main button ticks it off

@@ -56,6 +56,8 @@ type Sources interface {
 	FeedbackDue(ctx context.Context, tx pgx.Tx, userID string) ([]Interview, error)
 	// QuietInterviews is the user's interviews that ended in [after, before) with no feedback.
 	QuietInterviews(ctx context.Context, tx pgx.Tx, userID string, after, before time.Time) ([]Interview, error)
+	// DoNotContact reports whether a candidate withdrew consent to be contacted (never told an answer).
+	DoNotContact(ctx context.Context, tx pgx.Tx, candidateID string) (bool, error)
 	// LastArranged is when an interview was last arranged on each application (none: left out).
 	LastArranged(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]time.Time, error)
 	// QuietLinks is the links the user sent that the client opened before then and has not answered.

@@ -16,6 +16,7 @@ type Inputs struct {
 	Lapsing, ToApprove                       []Offer
 	Answers                                  []Answer
 	Arranged                                 map[string]time.Time // application -> an interview last arranged
+	NoContact                                map[string]bool      // candidates who withdrew consent: not told the client's answer
 	Applicants, Submitted                    []Sitting
 	Waiting                                  []JobWaiting
 	Interviews, FeedbackDue, QuietInterviews []Interview
@@ -127,14 +128,40 @@ func answerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if c := clip(ans.Comment, 140); c != "" {
 			why += ` · "` + c + `"`
 		}
+		// Telling the candidate, with a message drafted; never one who withdrew consent.
+		action, draft := Action{Kind: "tell", Label: "Tell " + a.FirstName, Href: candidateHref(a.CandidateID)}, tellDraft(a, ans.Approved)
+		if in.NoContact[a.CandidateID] {
+			action, draft = Action{Kind: "open", Label: "Open", Href: candidateHref(a.CandidateID)}, nil
+			why += " · Not to be contacted"
+		}
 		out = append(out, Item{
 			Key: KindClientAnswer + ":" + ans.ID, Kind: KindClientAnswer, Category: CatClients, Label: "Client answered",
 			Title: []Text{strong(who), plain(verb), strong(a.CandidateName), plain(" for " + a.JobTitle + " on the shortlist link")},
-			Why:   why, At: ans.At, Action: Action{Kind: "tell", Label: "Tell " + a.FirstName, Href: candidateHref(a.CandidateID)},
-			Choices: []string{Done, Later}, Refs: appRefs(a),
+			Why:   why, At: ans.At, Action: action, Choices: []string{Done, Later}, Refs: appRefs(a), Draft: draft,
 		})
 	}
 	return out
+}
+
+// tellDraft is a short message telling the candidate the client's answer
+// (to meet them, or kindly not), as the bell's Tell words it, from a plain
+// template; the email adds the recruiter's signature.
+func tellDraft(a Application, approved bool) *Draft {
+	first, client := firstName(a.CandidateName), a.Company
+	if first == "" {
+		first = "there"
+	}
+	if client == "" {
+		client = "the client"
+	}
+	if approved {
+		return &Draft{Subject: "Good news about the " + a.JobTitle + " role", Body: "Hi " + first + ",\n\nGood news: " + client +
+			" would like to meet you for the " + a.JobTitle + " role. I will be in touch shortly to arrange the interview. " +
+			"Could you let me know the days and times that suit you?"}
+	}
+	return &Draft{Subject: "An update on the " + a.JobTitle + " role", Body: "Hi " + first + ",\n\nThank you for your interest in the " +
+		a.JobTitle + " role, and for your time. The client has decided not to take your application further this time. " +
+		"I know this is not the news you hoped for. I will keep you in mind for other roles that suit you."}
 }
 
 var channels = map[string]string{

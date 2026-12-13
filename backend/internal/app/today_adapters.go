@@ -113,6 +113,10 @@ func (a todaySources) QuietInterviews(ctx context.Context, tx pgx.Tx, userID str
 	return out, err
 }
 
+func (a todaySources) DoNotContact(ctx context.Context, tx pgx.Tx, candidateID string) (bool, error) {
+	return a.m.Privacy.DoNotContact(ctx, tx, candidateID)
+}
+
 func (a todaySources) LastArranged(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]time.Time, error) {
 	return a.m.Interviews.LastArranged(ctx, tx, applicationIDs)
 }

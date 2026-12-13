@@ -56,6 +56,9 @@ func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now 
 		if in.Arranged, err = s.src.LastArranged(ctx, tx, answered); err != nil {
 			return in, err
 		}
+		if in.NoContact, err = s.noContact(ctx, tx, in); err != nil {
+			return in, err
+		}
 	}
 	for _, iv := range in.QuietInterviews {
 		if a, ok := in.Apps[iv.ApplicationID]; ok {
@@ -77,6 +80,26 @@ func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now 
 	}
 	in.Contacts, err = s.src.Contacts(ctx, tx, contacts.list)
 	return in, err
+}
+
+// noContact is which of the answered candidates withdrew consent.
+func (s *Service) noContact(ctx context.Context, tx pgx.Tx, in Inputs) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, ans := range in.Answers {
+		a, ok := in.Apps[ans.ApplicationID]
+		if !ok {
+			continue
+		}
+		if _, seen := out[a.CandidateID]; seen {
+			continue
+		}
+		no, err := s.src.DoNotContact(ctx, tx, a.CandidateID)
+		if err != nil {
+			return nil, err
+		}
+		out[a.CandidateID] = no
+	}
+	return out, nil
 }
 
 // gatherPipeline reads offers, the client's answers and links, and the
