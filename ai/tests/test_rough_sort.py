@@ -19,6 +19,7 @@ from hiringplug_ai.meaning.rough_sort import (
     LONGEST,
     anchors,
     assign,
+    cues,
     nearest,
     readable,
     rough_sort,
@@ -88,6 +89,28 @@ def test_each_sentence_goes_to_the_nearest_section_or_other() -> None:
     assert [k for k, _ in near] == [0, 1, 0]
     assert near[2][1] < 0.25
     assert assign(["a.", "b.", "c."], near) == [0, 1, -1], "near none: other"
+
+
+def test_a_sentence_naming_a_salary_or_the_notice_is_nudged_towards_that_field() -> None:
+    said = [
+        "Expects around ⟨1⟩ a month.",
+        "Drawing ⟨1⟩ basic now.",
+        "Her notice period is one month.",
+        "Expects to be promoted soon.",  # a salary's words without a number: not nudged
+        "Has a cat.",
+    ]
+    nudge = cues(said, SCREENING)
+    keys = [k.key for k in SCREENING]
+    assert nudge[0].tolist() == pytest.approx([0.15 if k == "expected_salary" else 0 for k in keys])
+    assert nudge[1, keys.index("current_salary")] == pytest.approx(0.15)
+    assert nudge[2, keys.index("notice_period")] == pytest.approx(0.15)
+    assert not nudge[3].any()
+    assert not nudge[4].any()
+    # Near a month's notice by meaning, a little nearer the expected salary: the nudge settles it.
+    sentence = np.array([[1, 0]], dtype=np.float32)
+    anchor = np.array([[0.46, 0.89], [0.43, 0.9]], dtype=np.float32)
+    assert nearest(sentence, anchor, owners=[0, 1])[0][0] == 0
+    assert nearest(sentence, anchor, owners=[0, 1], nudge=np.array([[0, 0.15]], dtype=np.float32))[0][0] == 1
 
 
 def test_a_short_answer_follows_its_question() -> None:
@@ -233,6 +256,16 @@ def test_the_meaning_model_sorts_a_screening_call_roughly(model: meaning_model.M
     assert "hoping for around ⟨3⟩" in got.sections["expected_salary"]
     assert "One month." in got.sections["notice_period"]
     assert "thank you, bye" in got.other, "small talk answers no section"
+    # Said without a question before it: a salary per month is no notice period.
+    told = rough_sort(
+        "She is leaving because the company is restructuring. Her notice period is one month. "
+        "Expects around ⟨1⟩ a month. Currently drawing ⟨2⟩ basic.",
+        SCREENING,
+        model.embed,
+    )
+    assert told.sections["expected_salary"] == "Expects around ⟨1⟩ a month."
+    assert told.sections["current_salary"] == "Currently drawing ⟨2⟩ basic."
+    assert told.sections["notice_period"] == "Her notice period is one month."
 
 
 def test_the_meaning_model_sorts_a_business_development_call_roughly(

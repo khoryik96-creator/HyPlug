@@ -112,6 +112,24 @@ describe("a call's outcome, in one tap (1.195.0)", () => {
     expect(screen.queryByRole("button", { name: /^Suggested/ })).toBeNull();
   });
 
+  it("drops the suggestion once the call is saved and the form cleared, and reads the next call afresh", async () => {
+    mockGets(["automations.tasks:read"], { id: "cos_1", status: "done", outcome: "call_back" });
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/notes/outcome-suggestions" ? { id: "cos_1", status: "reading" } : {},
+    ))) as never);
+    renderWithClient(<NoteForm subjectType="candidate" subjectId="cand_1" canSensitive={false} canSpeak={false} />);
+    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "call" } });
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Driving, asked me to ring back tomorrow" } });
+    await screen.findByRole("button", { name: "Suggested: Call back" }, { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" })); // saved as written, the suggestion not taken
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Note").value).toBe(""); });
+    expect(screen.queryByRole("button", { name: /^Suggested/ }), "gone with the words").toBeNull();
+    const asked = () => post.mock.calls.filter((c) => c[0] === "/v1/notes/outcome-suggestions").length;
+    expect(asked()).toBe(1);
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Rang again, he can talk now" } });
+    await waitFor(() => { expect(asked(), "the next call is read, though no more words than the last").toBe(2); }, { timeout: 4000 });
+  });
+
   it("shows nothing when the server has nothing to suggest", async () => {
     mockGets();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ status: "none" }));

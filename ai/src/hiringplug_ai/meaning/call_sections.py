@@ -77,3 +77,26 @@ SAID: dict[str, tuple[str, ...]] = {
     "rehire": ("Would you hire her again?", "I would definitely rehire him."),
 }
 SAID["np"] = SAID["notice_period"]
+
+# Words that say which of a screening call's own fields a sentence is about,
+# where meaning alone mixes them up ("Expects around ⟨1⟩ a month" reads near
+# a month's notice; "Currently drawing ⟨1⟩ basic" near an expected salary).
+# A sentence with one of them is nudged towards that field (rough_sort.CUE);
+# a salary's words count only in a sentence with a number in it.
+CUES: dict[str, tuple[str, ...]] = {
+    "current_salary": ("current salary", "drawing", "drawn", "earning", "earns", "earn", "basic", "paid"),
+    "expected_salary": (
+        "expect",
+        "expects",
+        "expecting",
+        "expected",
+        "expectation",
+        "asking",
+        "hoping",
+        "hopes",
+    ),
+    "notice_period": ("notice",),
+    "np": ("notice",),
+}
+# The fields whose words count only with a number said.
+WITH_A_NUMBER = frozenset({"current_salary", "expected_salary"})

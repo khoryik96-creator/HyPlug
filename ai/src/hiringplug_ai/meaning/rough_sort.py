@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..contracts import DictationSection
-from .call_sections import SAID
+from .call_sections import CUES, SAID, WITH_A_NUMBER
 
 # A sentence is put in a section only when it is at least this near in
 # meaning (a cosine); below, it goes to "other".
@@ -24,12 +24,17 @@ NEAR_ENOUGH = 0.25
 # A sentence this short ("Yes.", "One month.") is an answer: it goes where
 # the question before it went.
 ANSWER_WORDS = 3
+# How much nearer a sentence is to a screening call field it names in words
+# (call_sections.CUES): enough to settle a near tie between salary and notice,
+# not to pull a sentence from a section it is clearly about.
+CUE = 0.15
 # Longer stretches (a speech model that wrote no full stops) are read in
 # pieces of about this many characters, cut between words.
 LONGEST = 300
 
 _ENDS = re.compile(r"(?<=[.!?。！？])\s+|(?<=[。！？])|\n+")
 _PLACEHOLDER = re.compile(r"⟨\d+⟩")
+_WORDS = re.compile(r"[^\w]+")
 
 
 @dataclass(frozen=True)
@@ -76,16 +81,44 @@ def readable(sentence: str) -> str:
     return _PLACEHOLDER.sub("a number", sentence)
 
 
+def cues(said: Sequence[str], sections: Sequence[DictationSection]) -> np.ndarray:
+    """How much each sentence is nudged towards each section: CUE for a
+    screening call field it names in words (call_sections.CUES; a salary's
+    only with a number in the sentence), else nothing."""
+    out = np.zeros((len(said), len(sections)), dtype=np.float32)
+    for k, sentence in enumerate(said):
+        words = f" {_WORDS.sub(' ', sentence.lower())} "
+        numbered = bool(_PLACEHOLDER.search(sentence))
+        for i, section in enumerate(sections):
+            if section.key in WITH_A_NUMBER and not numbered:
+                continue
+            if any(f" {cue} " in words for cue in CUES.get(section.key, ())):
+                out[k, i] = CUE
+    return out
+
+
 def nearest(
-    sentence_vectors: np.ndarray, anchor_vectors: np.ndarray, owners: Sequence[int]
+    sentence_vectors: np.ndarray,
+    anchor_vectors: np.ndarray,
+    owners: Sequence[int],
+    nudge: np.ndarray | None = None,
 ) -> list[tuple[int, float]]:
-    """Each sentence's nearest section (the owner of its nearest anchor) and
-    how near (a cosine: the vectors are unit length)."""
+    """Each sentence's nearest section (the owner of its nearest anchor, with
+    the sentence's nudge towards it, cues) and how near (a cosine: the vectors
+    are unit length)."""
     if len(sentence_vectors) == 0 or len(anchor_vectors) == 0:
         return [(-1, 0.0)] * len(sentence_vectors)
     near = sentence_vectors @ anchor_vectors.T
-    best = near.argmax(axis=1)
-    return [(owners[int(i)], float(near[k, i])) for k, i in enumerate(best)]
+    count = max(owners) + 1
+    per = np.full((len(sentence_vectors), count), -1.0, dtype=np.float32)
+    for i in range(count):
+        mine = [j for j, owner in enumerate(owners) if owner == i]
+        if mine:
+            per[:, i] = near[:, mine].max(axis=1)
+    if nudge is not None:
+        per[:, : nudge.shape[1]] += nudge
+    best = per.argmax(axis=1)
+    return [(int(i), float(per[k, i])) for k, i in enumerate(best)]
 
 
 def assign(said: Sequence[str], near: Sequence[tuple[int, float]]) -> list[int]:
@@ -116,7 +149,7 @@ def rough_sort(
             read.append(anchor)
             owners.append(i)
     vectors = embed(read + [readable(s) for s in said])
-    places = assign(said, nearest(vectors[len(read) :], vectors[: len(read)], owners))
+    places = assign(said, nearest(vectors[len(read) :], vectors[: len(read)], owners, cues(said, sections)))
     boxes: dict[str, list[str]] = {}
     other: list[str] = []
     for sentence, place in zip(said, places, strict=True):

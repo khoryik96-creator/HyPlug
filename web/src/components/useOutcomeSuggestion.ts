@@ -26,7 +26,16 @@ export function useOutcomeSuggestion(kind: Schemas["NoteKind"] | null, text: str
   const asked = useRef<number | null>(null); // the words in the note when last read
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   const ask = kind !== null && words >= MIN_WORDS ? text.trim() : "";
+  // Emptied (a call saved and the form cleared, or the words taken out): the
+  // suggestion goes with them, and the next call is read afresh.
+  const empty = words < MIN_WORDS;
+  const [wasEmpty, setWasEmpty] = useState(empty);
+  if (empty !== wasEmpty) {
+    setWasEmpty(empty);
+    if (empty) setGot(null);
+  }
   useEffect(() => {
+    if (empty) asked.current = null;
     if (!ask || kind === null) return;
     if (asked.current !== null && Math.abs(words - asked.current) < AGAIN_AFTER_WORDS) return;
     let live = true;
@@ -42,6 +51,6 @@ export function useOutcomeSuggestion(kind: Schemas["NoteKind"] | null, text: str
       })().catch(() => { /* only a help: nothing shown */ });
     }, SUGGEST_AFTER_MS);
     return () => { live = false; clearTimeout(timer); };
-  }, [kind, ask, words]);
-  return kind !== null ? got : null;
+  }, [kind, ask, words, empty]);
+  return kind !== null && !empty ? got : null;
 }
