@@ -732,7 +732,7 @@ export interface paths {
         put?: never;
         /**
          * Add a candidate
-         * @description Salary details are set separately with PUT /v1/candidates/{candidateId}/compensation.
+         * @description Salary details are set separately with PUT /v1/candidates/{candidateId}/compensation. The one duplicate check every way in uses (1.192.0): someone with the email (either of a candidate's two, any case) or the LinkedIn profile of a candidate already here, or their phone number and a name that agrees (order, case, bin/binti, a/l and initials aside), is that candidate: refused (409) naming them, or, with joinExisting (a spreadsheet import), joined: their empty fields are filled (nothing they have is changed) and 200 says so. The same phone with another name adds the candidate, and the pair is put on the list to review.
          */
         post: operations["createCandidate"];
         delete?: never;
@@ -4438,7 +4438,7 @@ export interface paths {
         put?: never;
         /**
          * Add one file (PDF, .docx or .doc) to an import
-         * @description A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate).
+         * @description A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate). senderName with senderPhone or senderEmail (a WhatsApp chat's name and number, an email's sender, 1.192.0): when that name agrees with the CV's, the number or address is the candidate's too - the duplicate check uses it, and it fills an empty phone or email (nothing they have is changed). It is kept only until the file is read.
          */
         post: operations["addCvImportFile"];
         delete?: never;
@@ -7579,7 +7579,7 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
@@ -8753,6 +8753,21 @@ export interface components {
             tags?: string[];
             skills?: string[];
             certifications?: string[];
+            /**
+             * @description Someone already in HyPlug (the same email, LinkedIn profile, or phone and name) is joined instead of refused: their empty fields are filled from this, nothing they have is changed (a spreadsheet import). One you may not see is still refused, unnamed.
+             * @default false
+             */
+            joinExisting: boolean;
+        };
+        CandidateJoined: {
+            candidate: components["schemas"]["Candidate"];
+            /**
+             * @description What showed they are the same person (phone - the same number and a name that agrees).
+             * @enum {string}
+             */
+            joinedBy: "email" | "linkedin" | "phone";
+            /** @description The empty fields filled (their names in the API, e.g. phone). */
+            filled: string[];
         };
         CandidateUpdate: {
             /** @description The version you loaded. */
@@ -12078,7 +12093,7 @@ export interface components {
         /** @example cvf_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CvImportItemId: string;
         /**
-         * @description reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
+         * @description reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate already here (the same email, LinkedIn profile, or phone and name); unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
          * @enum {string}
          */
         CvImportItemStatus: "reading" | "created" | "added" | "unread" | "failed" | "duplicate";
@@ -17820,6 +17835,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Already in HyPlug (joinExisting) - joined to them, their empty fields filled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateJoined"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {
@@ -24955,6 +24979,12 @@ export interface operations {
                     file: string;
                     /** @description The LinkedIn profile the file was saved from (linkedin.com/in/…). */
                     linkedinUrl?: string;
+                    /** @description Who sent the file - a WhatsApp chat's name, an email sender's name. */
+                    senderName?: string;
+                    /** @description The WhatsApp chat's number (any common format). */
+                    senderPhone?: string;
+                    /** @description The email sender's address. */
+                    senderEmail?: string;
                 };
             };
         };

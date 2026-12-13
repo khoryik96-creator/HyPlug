@@ -34,6 +34,12 @@ x-module:
     CANDIDATE_DUPLICATE_EMAIL:
       status: 409
       description: "Another candidate already has this email (one candidate per email). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them."
+    CANDIDATE_DUPLICATE_LINKEDIN:
+      status: 409
+      description: "Another candidate already has this LinkedIn profile (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them."
+    CANDIDATE_DUPLICATE_PHONE:
+      status: 409
+      description: "Another candidate with the same name already has this phone number (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them."
   jobs: {}
 
 paths:
@@ -170,7 +176,16 @@ paths:
       operationId: createCandidate
       tags: [candidates]
       summary: Add a candidate
-      description: Salary details are set separately with PUT /v1/candidates/{candidateId}/compensation.
+      description: >
+        Salary details are set separately with PUT /v1/candidates/{candidateId}/compensation.
+        The one duplicate check every way in uses (1.192.0): someone with the
+        email (either of a candidate's two, any case) or the LinkedIn profile
+        of a candidate already here, or their phone number and a name that
+        agrees (order, case, bin/binti, a/l and initials aside), is that
+        candidate: refused (409) naming them, or, with joinExisting (a
+        spreadsheet import), joined: their empty fields are filled (nothing
+        they have is changed) and 200 says so. The same phone with another
+        name adds the candidate, and the pair is put on the list to review.
       x-permission: candidates:create
       requestBody:
         required: true
@@ -178,6 +193,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CandidateCreate' }
       responses:
+        '200':
+          description: Already in HyPlug (joinExisting) - joined to them, their empty fields filled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CandidateJoined' }
         '201':
           description: Created
           content:
@@ -939,6 +959,28 @@ components:
           type: array
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 100 }
+        joinExisting:
+          type: boolean
+          default: false
+          description: >
+            Someone already in HyPlug (the same email, LinkedIn profile, or
+            phone and name) is joined instead of refused: their empty fields
+            are filled from this, nothing they have is changed (a spreadsheet
+            import). One you may not see is still refused, unnamed.
+
+    CandidateJoined:
+      type: object
+      required: [candidate, joinedBy, filled]
+      properties:
+        candidate: { $ref: '#/components/schemas/Candidate' }
+        joinedBy:
+          type: string
+          enum: [email, linkedin, phone]
+          description: What showed they are the same person (phone - the same number and a name that agrees).
+        filled:
+          type: array
+          description: The empty fields filled (their names in the API, e.g. phone).
+          items: { type: string }
 
     CandidateUpdate:
       type: object

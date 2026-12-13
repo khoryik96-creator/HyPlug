@@ -143,3 +143,49 @@ func TestTheSalaryFollowsTheLatestCall(t *testing.T) {
 	assert.True(t, SalaryFollows(d(9), &latest))
 	assert.False(t, SalaryFollows(d(7), &latest), "an earlier call logged late")
 }
+
+// The name rule of the one duplicate check (1.192.0): the same phone number
+// joins someone already here only when the names agree.
+func TestSameName(t *testing.T) {
+	agree := [][2]string{
+		{"Tan Mei Ling", "mei ling TAN"},                 // order and case
+		{"Muhammad Farid bin Hassan", "Farid Hassan"},    // bin, and a first part left out
+		{"Nurul Huda binti Ismail", "Nurul Huda Ismail"}, // binti
+		{"Siti Aminah bt. Ahmad", "Siti Aminah Ahmad"},   // bt.
+		{"Ahmad b. Ali", "Ahmad Ali"},                    // b.
+		{"Ravi a/l Kumar", "Ravi Kumar"},                 // a/l
+		{"Priya A / P Subramaniam", "Priya Subramaniam"}, // a/p, spaced
+		{"Arjun s/o Rajan", "Arjun Rajan"},               // s/o
+		{"M. Farid Hassan", "Muhammad Farid Hassan"},     // an initial
+		{"Farid H.", "Farid Hassan"},                     // an initial last
+		{"Mohd Farid", "Muhammad Farid"},                 // Mohd
+		{"Encik Farid Hassan", "Farid Hassan"},           // a title
+		{"Dato' Dr. Mei Tan", "Mei Tan"},                 // titles
+		{"José Ramos", "Jose Ramos"},                     // accents
+		{"Nurulhuda Ismail", "Nurul Huda Ismail"},        // one word or two
+		{"Meiling Tan", "Tan Mei Ling"},                  // one word or two, another order
+		{"Mei", "Tan Mei Ling"},                          // a chat saved under a first name
+		{"Tan Mei Ling (Melissa)", "Melissa Tan"},        // a name in brackets
+		{"Jessica Anak Jimbun", "Jessica Jimbun"},        // anak
+		{"  farid   hassan ", "FARID HASSAN"},            // spaces
+	}
+	for _, c := range agree {
+		assert.True(t, SameName(c[0], c[1]), "%q and %q", c[0], c[1])
+		assert.True(t, SameName(c[1], c[0]), "%q and %q (the other way)", c[1], c[0])
+	}
+	differ := [][2]string{
+		{"Ahmad Faizal", "Ahmad Fauzi"},  // another name
+		{"Farid Hassan", "Nurul Huda"},   // nothing alike
+		{"Mei Tan", "Ling Tan"},          // the same surname only
+		{"Muhammad Ali", "Muhammad Abu"}, // the same common first part only
+		{"Siti", "Siti Aminah"},          // a common first part alone
+		{"M. F.", "Muhammad Farid"},      // initials alone
+		{"", "Farid Hassan"},             // no name
+		{"CV from +60 12-345 6789", "Farid Hassan"},
+		{"Farid Hassan", "Farida Hassan"}, // a letter more is another person
+	}
+	for _, c := range differ {
+		assert.False(t, SameName(c[0], c[1]), "%q and %q", c[0], c[1])
+		assert.False(t, SameName(c[1], c[0]), "%q and %q (the other way)", c[1], c[0])
+	}
+}

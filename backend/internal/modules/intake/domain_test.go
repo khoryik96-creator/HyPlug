@@ -22,3 +22,11 @@ func TestSameProfileNamesOnlyWhoTheUserMaySee(t *testing.T) {
 	assert.NotContains(t, SameProfile(""), "Siti")
 	assert.Len(t, []rune(clip(strings.Repeat("é", 600))), 500)
 }
+
+func TestCleanSenderKeepsWhatCanBeTheirs(t *testing.T) {
+	assert.Equal(t, Sender{Name: "Farid Hassan", Phone: "+60 12-345 6789", Email: "farid@example.com"},
+		CleanSender("  Farid   Hassan ", " +60 12-345 6789 ", " Farid@Example.COM "))
+	assert.Equal(t, Sender{}, CleanSender("", "", "not an address"), "an address without an @ is left out")
+	assert.Equal(t, "", CleanSender(strings.Repeat("a", 201), "", "").Name, "longer than a name can be")
+	assert.Equal(t, "", CleanSender("", strings.Repeat("1", 41), "").Phone, "longer than a number can be")
+}

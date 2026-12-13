@@ -146,6 +146,8 @@ class ErrorCode(StrEnum):
     CALENDAR_EVENT_READ_ONLY = "CALENDAR_EVENT_READ_ONLY"
     CALENDAR_NOT_CONNECTED = "CALENDAR_NOT_CONNECTED"
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
+    CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
+    CANDIDATE_DUPLICATE_PHONE = "CANDIDATE_DUPLICATE_PHONE"
     CAREERS_ADDRESS_TAKEN = "CAREERS_ADDRESS_TAKEN"
     CAREERS_TOO_MANY_APPLICATIONS = "CAREERS_TOO_MANY_APPLICATIONS"
     CATEGORY_IN_USE = "CATEGORY_IN_USE"
@@ -1698,6 +1700,12 @@ class Skill(RootModel[str]):
 
 class Certification(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class JoinedBy(StrEnum):
+    email = "email"
+    linkedin = "linkedin"
+    phone = "phone"
 
 
 class CandidateSummary(BaseModel):
@@ -10010,6 +10018,25 @@ class CandidateCreate(BaseModel):
     ] = None
     skills: Annotated[list[Skill] | None, Field(max_length=100)] = None
     certifications: Annotated[list[Certification] | None, Field(max_length=50)] = None
+    joinExisting: Annotated[
+        bool,
+        Field(
+            description="Someone already in HyPlug (the same email, LinkedIn profile, or phone and name) is joined instead of refused: their empty fields are filled from this, nothing they have is changed (a spreadsheet import). One you may not see is still refused, unnamed.\n"
+        ),
+    ] = False
+
+
+class CandidateJoined(BaseModel):
+    candidate: Candidate
+    joinedBy: Annotated[
+        JoinedBy,
+        Field(
+            description="What showed they are the same person (phone - the same number and a name that agrees)."
+        ),
+    ]
+    filled: Annotated[
+        list[str], Field(description="The empty fields filled (their names in the API, e.g. phone).")
+    ]
 
 
 class CandidateUpdate(BaseModel):

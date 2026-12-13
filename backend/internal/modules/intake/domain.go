@@ -1,12 +1,17 @@
 package intake
 
-import "github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
+import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
+)
 
 // Statuses of an imported file.
 const (
 	Reading = "reading" // being read
 	Created = "created" // a new candidate, filled in from the file
-	Added   = "added"   // the file went to the candidate who already has its email
+	Added   = "added"   // the file went to the candidate already here (the one duplicate check)
 	Unread  = "unread"  // a new candidate named after the file; its details could not be read
 	Failed  = "failed"  // not a CV file
 	// Duplicate: exactly a CV already in HyPlug; skipped, no candidate made.
@@ -51,4 +56,38 @@ func clip(msg string) string {
 		return string(r[:500])
 	}
 	return msg
+}
+
+// orNil is s, or nil when empty.
+func orNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// CleanSender is who sent a file as the form gave it, tidied: spaces
+// trimmed and squeezed, the address in lower case. A part longer than one
+// can be (a name of 200 characters, a number of 40, an address of 320), or an
+// address without an @, is left out: it only helps find who they are.
+func CleanSender(name, phone, email string) Sender {
+	keep := func(v string, most int) string {
+		v = strings.Join(strings.Fields(v), " ")
+		if utf8.RuneCountInString(v) > most {
+			return ""
+		}
+		return v
+	}
+	out := Sender{Name: keep(name, 200), Phone: keep(phone, 40), Email: strings.ToLower(keep(email, 320))}
+	if !strings.Contains(out.Email, "@") || strings.Contains(out.Email, " ") {
+		out.Email = ""
+	}
+	return out
 }

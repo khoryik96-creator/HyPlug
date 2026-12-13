@@ -128,9 +128,12 @@ func (h *HTTP) CreateCandidate(ctx context.Context, req api.CreateCandidateReque
 		Location:           valueOrNil(b.Location),
 		Source:             convertPtr[string](valueOrNil(b.Source)),
 	}
-	view, err := h.svc.Create(ctx, authz.MustFromContext(ctx), in)
+	view, joined, err := h.svc.Create(ctx, authz.MustFromContext(ctx), in, deref(b.JoinExisting))
 	if err != nil {
 		return nil, err
+	}
+	if joined != nil { // already in HyPlug: joined to them (a spreadsheet's row)
+		return api.CreateCandidate200JSONResponse{Candidate: candidateToAPI(joined.View), JoinedBy: api.CandidateJoinedJoinedBy(joined.By), Filled: joined.Filled}, nil
 	}
 	return api.CreateCandidate201JSONResponse(candidateToAPI(view)), nil
 }

@@ -466,6 +466,16 @@ type CandidateConsent struct {
 	UpdatedAt   time.Time
 }
 
+type CandidateDuplicateReview struct {
+	ID          string
+	TenantID    string
+	CandidateID string
+	OtherID     string
+	Reason      string
+	Via         string
+	CreatedAt   time.Time
+}
+
 type CandidateEducation struct {
 	TenantID      string
 	CandidateID   string
@@ -803,6 +813,9 @@ type CvImportItem struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Merged      bool
+	SenderName  *string
+	SenderPhone *string
+	SenderEmail *string
 }
 
 type CvReadingCorrection struct {

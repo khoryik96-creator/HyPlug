@@ -11,7 +11,8 @@ import (
 )
 
 const finishItem = `-- name: FinishItem :exec
-UPDATE cv_import_item SET status = $1, candidate_id = $2, error = $3, updated_at = now()
+UPDATE cv_import_item SET status = $1, candidate_id = $2, error = $3, updated_at = now(),
+       sender_name = NULL, sender_phone = NULL, sender_email = NULL
 WHERE id = $4
 `
 
@@ -22,6 +23,7 @@ type FinishItemParams struct {
 	ID          string
 }
 
+// Read: who sent it is no longer kept (1.192.0).
 func (q *Queries) FinishItem(ctx context.Context, arg FinishItemParams) error {
 	_, err := q.db.Exec(ctx, finishItem,
 		arg.Status,
@@ -70,9 +72,10 @@ func (q *Queries) InsertImport(ctx context.Context, source string) (CvImport, er
 }
 
 const insertItem = `-- name: InsertItem :one
-INSERT INTO cv_import_item (tenant_id, import_id, file_name, document_id, candidate_id, status, error)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
-RETURNING id, tenant_id, import_id, file_name, document_id, candidate_id, status, error, created_at, updated_at, merged
+INSERT INTO cv_import_item (tenant_id, import_id, file_name, document_id, candidate_id, status, error, sender_name, sender_phone, sender_email)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
+        $7, $8, $9)
+RETURNING id, tenant_id, import_id, file_name, document_id, candidate_id, status, error, created_at, updated_at, merged, sender_name, sender_phone, sender_email
 `
 
 type InsertItemParams struct {
@@ -82,8 +85,12 @@ type InsertItemParams struct {
 	CandidateID *string
 	Status      string
 	Error       *string
+	SenderName  *string
+	SenderPhone *string
+	SenderEmail *string
 }
 
+// sender_*: who sent the file (a WhatsApp chat, an email), kept until it is read.
 func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (CvImportItem, error) {
 	row := q.db.QueryRow(ctx, insertItem,
 		arg.ImportID,
@@ -92,6 +99,9 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (CvImpor
 		arg.CandidateID,
 		arg.Status,
 		arg.Error,
+		arg.SenderName,
+		arg.SenderPhone,
+		arg.SenderEmail,
 	)
 	var i CvImportItem
 	err := row.Scan(
@@ -106,6 +116,9 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (CvImpor
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Merged,
+		&i.SenderName,
+		&i.SenderPhone,
+		&i.SenderEmail,
 	)
 	return i, err
 }
@@ -142,7 +155,7 @@ func (q *Queries) ListImports(ctx context.Context) ([]CvImport, error) {
 }
 
 const listItems = `-- name: ListItems :many
-SELECT id, tenant_id, import_id, file_name, document_id, candidate_id, status, error, created_at, updated_at, merged FROM cv_import_item WHERE import_id = ANY($1::text[]) ORDER BY created_at, id
+SELECT id, tenant_id, import_id, file_name, document_id, candidate_id, status, error, created_at, updated_at, merged, sender_name, sender_phone, sender_email FROM cv_import_item WHERE import_id = ANY($1::text[]) ORDER BY created_at, id
 `
 
 func (q *Queries) ListItems(ctx context.Context, importIds []string) ([]CvImportItem, error) {
@@ -166,6 +179,9 @@ func (q *Queries) ListItems(ctx context.Context, importIds []string) ([]CvImport
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Merged,
+			&i.SenderName,
+			&i.SenderPhone,
+			&i.SenderEmail,
 		); err != nil {
 			return nil, err
 		}
@@ -243,7 +259,7 @@ func (q *Queries) ReadSinceBy(ctx context.Context, arg ReadSinceByParams) ([]Rea
 }
 
 const readingItemByDocument = `-- name: ReadingItemByDocument :one
-SELECT id, tenant_id, import_id, file_name, document_id, candidate_id, status, error, created_at, updated_at, merged FROM cv_import_item WHERE document_id = $1 AND status = 'reading'
+SELECT id, tenant_id, import_id, file_name, document_id, candidate_id, status, error, created_at, updated_at, merged, sender_name, sender_phone, sender_email FROM cv_import_item WHERE document_id = $1 AND status = 'reading'
 `
 
 // The import file a document came from, while it is being read.
@@ -262,6 +278,9 @@ func (q *Queries) ReadingItemByDocument(ctx context.Context, documentID *string)
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Merged,
+		&i.SenderName,
+		&i.SenderPhone,
+		&i.SenderEmail,
 	)
 	return i, err
 }

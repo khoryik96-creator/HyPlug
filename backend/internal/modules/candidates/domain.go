@@ -6,10 +6,13 @@ package candidates
 import (
 	"fmt"
 	"net/mail"
-	"strconv"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/classification"
@@ -89,32 +92,6 @@ type View struct {
 	// CVSuggestions is what a CV says against values a person set (nil
 	// where not worked out).
 	CVSuggestions []CVSuggestion
-}
-
-// Compensation holds salary details. Amounts are exact decimal strings.
-type Compensation struct {
-	SalaryNotes *string
-	Version     int
-	Current     *SalaryAmount
-	Expected    *SalaryRange
-	UpdatedAt   time.Time
-}
-
-// SalaryAmount is one figure, e.g. 8500.00 MYR per month.
-type SalaryAmount struct {
-	Description *string
-	Amount      string
-	Currency    string
-	Period      string // hour | day | month | year
-}
-
-// SalaryRange is an expected salary: Min alone, or Min to Max.
-type SalaryRange struct {
-	Description *string
-	Min         string
-	Max         *string
-	Currency    string
-	Period      string
 }
 
 // Change is one field of a partial update. Set is false when the client did
@@ -282,50 +259,6 @@ func FullName(p Profile) string {
 	return strings.TrimSpace(p.FirstName + " " + p.LastName)
 }
 
-// ValidateCompensation checks salary details beyond what the contract's
-// schemas check: an expected range must not run backwards.
-func ValidateCompensation(current *SalaryAmount, expected *SalaryRange) apperr.FieldErrors {
-	var errs apperr.FieldErrors
-	if current != nil {
-		if _, ok := Cents(current.Amount); !ok {
-			errs.Add("currentSalary.amount", "must be an amount like 8500 or 8500.50")
-		}
-	}
-	if expected != nil {
-		lo, okMin := Cents(expected.Min)
-		if !okMin {
-			errs.Add("expectedSalary.min", "must be an amount like 8500 or 8500.50")
-		}
-		if expected.Max != nil {
-			hi, okMax := Cents(*expected.Max)
-			switch {
-			case !okMax:
-				errs.Add("expectedSalary.max", "must be an amount like 9000 or 9000.50")
-			case okMin && hi < lo:
-				errs.Add("expectedSalary.max", "must not be less than min")
-			}
-		}
-	}
-	return errs
-}
-
-// Cents converts a decimal string like "8500.5" to 850050 without floating
-// point. It accepts up to 12 digits and 2 decimal places.
-func Cents(s string) (int64, bool) {
-	whole, frac, hasFrac := strings.Cut(s, ".")
-	if whole == "" || len(whole) > 12 || (hasFrac && (frac == "" || len(frac) > 2)) {
-		return 0, false
-	}
-	for len(frac) < 2 {
-		frac += "0"
-	}
-	n, err := strconv.ParseInt(whole+frac, 10, 64)
-	if err != nil || n < 0 || strings.ContainsAny(whole+frac, "+-") {
-		return 0, false
-	}
-	return n, true
-}
-
 // squeeze trims and collapses runs of whitespace to one space.
 func squeeze(s string) string {
 	return strings.Join(strings.Fields(s), " ")
@@ -387,78 +320,6 @@ func CleanLabels(labels []string) []string {
 	return out
 }
 
-// Job is one entry of a candidate's work history.
-type Job struct {
-	Title, Company     *string
-	StartDate, EndDate *string // YYYY-MM or YYYY
-	Current            bool
-	Description        *string
-}
-
-// Qualification is one entry of a candidate's education.
-type Qualification struct {
-	Qualification, Institution *string
-	EndYear                    *int
-}
-
-// History is a candidate's work history and education, newest first.
-type History struct {
-	Work      []Job
-	Education []Qualification
-}
-
-// NormalizeHistory tidies text and checks each entry: a job needs a title or
-// a company, dates in order, and no end date while current; a qualification
-// needs a name or an institution.
-func NormalizeHistory(h History) (History, apperr.FieldErrors) {
-	var errs apperr.FieldErrors
-	out := History{Work: make([]Job, len(h.Work)), Education: make([]Qualification, len(h.Education))}
-	for i, j := range h.Work {
-		at := "experience[" + strconv.Itoa(i) + "]"
-		j.Title, j.Company, j.Description = trimmedOrNil(j.Title), trimmedOrNil(j.Company), linesOrNil(j.Description)
-		j.StartDate, j.EndDate = trimmedOrNil(j.StartDate), trimmedOrNil(j.EndDate)
-		if j.Title == nil && j.Company == nil {
-			errs.Add(at+".title", "enter a job title or a company")
-		}
-		for field, d := range map[string]*string{"startDate": j.StartDate, "endDate": j.EndDate} {
-			if d != nil && !validYearMonth(*d) {
-				errs.Add(at+"."+field, "use YYYY-MM or YYYY")
-			}
-		}
-		if j.Current && j.EndDate != nil {
-			errs.Add(at+".endDate", "leave the end date empty for a current job")
-		}
-		if j.StartDate != nil && j.EndDate != nil && (*j.EndDate)[:4] < (*j.StartDate)[:4] ||
-			j.StartDate != nil && j.EndDate != nil && len(*j.StartDate) == 7 && len(*j.EndDate) == 7 && *j.EndDate < *j.StartDate {
-			errs.Add(at+".endDate", "is before the start date")
-		}
-		out.Work[i] = j
-	}
-	for i, q := range h.Education {
-		q.Qualification, q.Institution = trimmedOrNil(q.Qualification), trimmedOrNil(q.Institution)
-		if q.Qualification == nil && q.Institution == nil {
-			errs.Add("education["+strconv.Itoa(i)+"].qualification", "enter a qualification or an institution")
-		}
-		out.Education[i] = q
-	}
-	return out, errs
-}
-
-func validYearMonth(s string) bool {
-	if len(s) != 4 && len(s) != 7 {
-		return false
-	}
-	year, err := strconv.Atoi(s[:4])
-	if err != nil || year < 1950 || year > 2100 {
-		return false
-	}
-	if len(s) == 4 {
-		return true
-	}
-	month, err := strconv.Atoi(s[5:])
-	return err == nil && s[4] == '-' && month >= 1 && month <= 12
-}
-
 // normalEmail is an email trimmed and lower case (nil when empty); one that
 // is not an address is said for field.
 func normalEmail(v *string, field string, errs *apperr.FieldErrors) *string {
@@ -471,4 +332,141 @@ func normalEmail(v *string, field string, errs *apperr.FieldErrors) *string {
 		errs.Add(field, "is not a valid email address")
 	}
 	return &email
+}
+
+// SameName reports whether two names are one person's as people write them
+// (the one duplicate check: the same phone joins only when the names agree,
+// 1.192.0). Order, case and accents aside; without bin, binti, bt, b., a/l,
+// a/p, s/o, d/o, anak and a title before the name (Encik, Dr, Haji); Mohd
+// for Muhammad; an initial for a name ("M. Farid" is "Muhammad Farid"); a
+// name written as one word or two ("Nurulhuda", "Nurul Huda"). Every word of
+// the shorter name must be one of the longer's (a chat saved as "Mei" is Tan
+// Mei Ling), and one of them a whole name that is more than a common first
+// part (Muhammad, Nur, Siti alone are too many people). An empty name agrees
+// with none.
+func SameName(a, b string) bool {
+	x, y := nameWords(a), nameWords(b)
+	if len(x) == 0 || len(y) == 0 {
+		return false
+	}
+	if strings.Join(x, "") == strings.Join(y, "") && len(strings.Join(x, "")) > 1 && hasStrongWord(x) {
+		return true
+	}
+	x, y = joinSplitWords(x, y), joinSplitWords(y, x)
+	if len(x) > len(y) {
+		x, y = y, x
+	}
+	used := make([]bool, len(y))
+	matched := make([]bool, len(x))
+	strong := false
+	// Whole words first, then initials against what is left.
+	for i, w := range x {
+		for j, v := range y {
+			if !used[j] && w == v {
+				used[j], matched[i] = true, true
+				strong = strong || (len([]rune(w)) > 1 && !commonFirstPart[w])
+				break
+			}
+		}
+	}
+	for i, w := range x {
+		for j, v := range y {
+			if !matched[i] && !used[j] && initialOf(w, v) {
+				used[j], matched[i] = true, true
+				break
+			}
+		}
+		if !matched[i] {
+			return false
+		}
+	}
+	return strong
+}
+
+// nameWords are a name's words for SameName: folded to lower case without
+// accents or punctuation, with connectors and leading titles left out, and
+// Muhammad's short forms as Muhammad.
+func nameWords(name string) []string {
+	name = sonOf.ReplaceAllString(strings.ToLower(name), " ")
+	var b strings.Builder
+	for _, r := range norm.NFKD.String(name) {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+		case unicode.IsLetter(r):
+			b.WriteRune(r)
+		case r == '\'' || r == '’': // Dato' and O'Neil: one word
+		default:
+			b.WriteByte(' ')
+		}
+	}
+	var out []string
+	for i, w := range strings.Fields(b.String()) {
+		switch {
+		case len(out) == 0 && nameTitles[w]:
+		case nameConnectors[w], w == "b" && i > 0:
+		default:
+			if same, ok := nameForms[w]; ok {
+				w = same
+			}
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// sonOf is "son of" and "daughter of" as Malaysian Indian names write it
+// (a/l, a/p, s/o, d/o), with or without spaces around the slash.
+var sonOf = regexp.MustCompile(`(^|[^\p{L}])(a|s|d)\s*/\s*(l|p|o)([^\p{L}]|$)`)
+
+var (
+	nameConnectors = map[string]bool{"bin": true, "binti": true, "binte": true, "bte": true, "bt": true, "bn": true, "ibn": true, "anak": true, "ak": true}
+	nameTitles     = map[string]bool{
+		"dr": true, "mr": true, "mrs": true, "ms": true, "miss": true, "mdm": true, "madam": true, "encik": true, "en": true, "puan": true,
+		"pn": true, "cik": true, "tuan": true, "hj": true, "haji": true, "hjh": true, "hajah": true, "hajjah": true, "dato": true,
+		"datuk": true, "datin": true, "ir": true, "prof": true, "sir": true,
+	}
+	nameForms = map[string]string{
+		"mohd": "muhammad", "muhd": "muhammad", "md": "muhammad", "mhd": "muhammad", "mohamad": "muhammad", "mohammad": "muhammad",
+		"mohamed": "muhammad", "mohammed": "muhammad", "muhamad": "muhammad", "muhammed": "muhammad", "abd": "abdul", "noor": "nur", "nor": "nur",
+	}
+	// commonFirstPart: names so many people start with that agreeing on one alone says little.
+	commonFirstPart = map[string]bool{
+		"muhammad": true, "nur": true, "nurul": true, "siti": true, "abdul": true, "wan": true, "nik": true, "che": true,
+		"syed": true, "sharifah": true, "tengku": true, "raja": true, "megat": true, "puteri": true,
+	}
+)
+
+// hasStrongWord: a whole word more than a common first part.
+func hasStrongWord(words []string) bool {
+	for _, w := range words {
+		if len([]rune(w)) > 1 && !commonFirstPart[w] {
+			return true
+		}
+	}
+	return false
+}
+
+// initialOf: one of the two is an initial and the other starts with it.
+func initialOf(a, b string) bool {
+	ra, rb := []rune(a), []rune(b)
+	return (len(ra) == 1 && ra[0] == rb[0]) || (len(rb) == 1 && rb[0] == ra[0])
+}
+
+// joinSplitWords is words with two neighbours that other writes as one word
+// put together ("mei", "ling" against "meiling").
+func joinSplitWords(words, other []string) []string {
+	in := map[string]bool{}
+	for _, w := range other {
+		in[w] = true
+	}
+	out := make([]string, 0, len(words))
+	for i := 0; i < len(words); i++ {
+		if i+1 < len(words) && in[words[i]+words[i+1]] && !in[words[i]] {
+			out = append(out, words[i]+words[i+1])
+			i++
+			continue
+		}
+		out = append(out, words[i])
+	}
+	return out
 }
