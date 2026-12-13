@@ -36,7 +36,7 @@ export function TellActions({ tell, onTell }: { tell: Tell; onTell: (via: Tellin
 /** The window, over the page (the bell has closed). */
 export function TellCandidate({ telling: { tell, via }, onClose }: { telling: Telling; onClose: () => void }) {
   return createPortal(via === "whatsapp"
-    ? <WhatsAppDialog subject={{ kind: "candidate", id: tell.candidateId, name: tell.candidateName }} start={tell.message} onClose={onClose} />
+    ? <WhatsAppDialog subject={{ kind: "candidate", id: tell.candidateId, name: tell.candidateName }} start={tell.message} applicationId={tell.applicationId} onClose={onClose} />
     : <TellByEmail tell={tell} onClose={onClose} />, document.body);
 }
 

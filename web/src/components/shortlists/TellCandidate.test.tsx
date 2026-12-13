@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../../api/client";
-import { ok, RECRUITER, renderWithClient, testMe } from "../../test-utils";
+import { ok, RECRUITER, renderWithClient, sentBody, testMe } from "../../test-utils";
 import { NotificationBell } from "../Notifications";
 
 beforeAll(() => {
@@ -29,11 +29,12 @@ function serve(permissions: Permission[]) {
     path === "/v1/notifications" ? { unseen: 1, morningEmail: false, mutedKinds: [], asOf: "2026-11-22T02:00:00Z", items: [approved, question] }
       : path === "/v1/me" ? testMe(permissions)
         : path === "/v1/candidates/{candidateId}" ? { id: "cand_1", email: "farid@mail.test" }
+          : path === "/v1/candidates/{candidateId}/applications" ? { items: [{ id: "app_1", jobId: "job_1", jobTitle: "Finance Manager", companyName: "Maju Foods Bhd" }] }
           : { items: [], fields: [] },
   ))) as never);
   const nothing = { data: undefined, error: undefined, response: new Response(null, { status: 204 }) };
   const draft = { text: "", fields: [], numbers: [{ label: "Mobile", number: "+60 12 345 6789", chatNumber: "60123456789" }], missing: [] };
-  vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/whatsapp-drafts" ? ok(draft) : nothing)) as never);
+  return vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/whatsapp-drafts" ? ok(draft) : nothing)) as never);
 }
 
 async function openBell() {
@@ -61,13 +62,16 @@ it("offers to tell the candidate of a client's answer, in their email composer w
   expect(menu.closest("details")?.open, "the bell closed").toBe(false);
 });
 
-it("opens WhatsApp with the same message", async () => {
-  serve([...RECRUITER, "emails:send", "notes:create"]);
+it("opens WhatsApp with the same message, for the job the client answered about", async () => {
+  const post = serve([...RECRUITER, "emails:send", "notes:create", "pipeline:read"]);
   const { item } = await openBell();
   fireEvent.click(await within(item).findByRole("button", { name: "Tell Farid Hassan on WhatsApp" }));
   const dialog = await screen.findByRole("dialog", { name: "WhatsApp Farid Hassan" });
   expect(within(dialog).getByRole<HTMLTextAreaElement>("textbox", { name: "Message" }).value)
     .toBe("Hi Farid,\n\nGood news: Maju Foods Bhd would like to meet you.");
+  const drafted = post.mock.calls.findIndex((call) => (call as unknown[])[0] === "/v1/whatsapp-drafts");
+  expect(sentBody(post, drafted), "fields filled for that job").toMatchObject({ candidateId: "cand_1", applicationId: "app_1" });
+  await waitFor(() => { expect(within(dialog).getByRole<HTMLSelectElement>("combobox", { name: "Job" }).value).toBe("app_1"); });
 });
 
 it("offers nothing to someone who may not send", async () => {

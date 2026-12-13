@@ -28,13 +28,15 @@ function PhoneForm({ saved, onSaved }: { saved: string | null; onSaved: (phone: 
     onSuccess: onSaved,
   });
   return (
-    <form className="row" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+    <form className="my-phone-form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <label className="field">Phone number, with the country code
         <input type="tel" maxLength={40} value={phone} placeholder="+60 12 345 6789" autoComplete="tel"
           onChange={(e) => { setPhone(e.target.value); save.reset(); }} />
       </label>
-      <button type="submit" className="primary" disabled={save.isPending || phone.trim() === (saved ?? "")}>Save phone</button>
-      {save.isSuccess && <span className="muted small" role="status">Saved.</span>}
+      <div className="row">
+        <button type="submit" className="primary" disabled={save.isPending || phone.trim() === (saved ?? "")}>Save phone</button>
+        {save.isSuccess && <span className="muted small" role="status">Saved.</span>}
+      </div>
       <ErrorMessage error={save.error} />
     </form>
   );
