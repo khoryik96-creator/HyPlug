@@ -38,7 +38,9 @@ export const endThen = (canKeep: boolean) => (canKeep ? "End the call above: it 
 export const NOTHING_HEARD = "Nothing was heard on the call: check that its sound was shared, and the microphone.";
 
 export type CallSection = Schemas["DictationSection"];
-export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: string };
+export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: string; rough?: boolean };
+/** Sorted without the AI (1.195.0): it is off, has used its limit or failed. */
+export const ROUGH = "Roughly sorted without the AI (it is off or has used its limit): each sentence, as said, is in the box nearest in meaning. Check each box.";
 type Kind = Schemas["DictationNotesKind"];
 
 const ASK_EVERY_MS = 1000;
@@ -66,7 +68,7 @@ async function sortedCall(text: string, sections: CallSection[], kind: Kind, gon
     await wait(ASK_EVERY_MS);
     if (gone()) return null;
     const s = unwrap(await api.GET("/v1/dictations/sorts/{sortId}", { params: { path: { sortId: started.id } } }));
-    if (s.status === "done") return { sections: s.sections, other: s.other ?? "" };
+    if (s.status === "done") return { sections: s.sections, other: s.other ?? "", rough: s.rough === true };
     if (s.status === "failed") throw new Error(s.error ?? "The notes could not be sorted: they stay as spoken.");
   }
   throw new Error(kind === "call"
@@ -101,6 +103,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   onWaits?: (w: CallWaits | null) => void;
 }) {
   const [sorting, setSorting] = useState(false);
+  const [rough, setRough] = useState(false); // the last sort was rough, without the AI (1.195.0)
   const [part, setPart] = useState<string | null>(null); // a long text sorted in parts: which one ("part 2 of 3")
   const [problem, setProblem] = useState<string | null>(null);
   const [callSorted, setCallSorted] = useState<number | null>(null); // the sorted call's minutes, to say so
@@ -131,6 +134,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     sortingNow.current = true;
     setSorting(true);
     setProblem(null);
+    setRough(false);
     const parts = partsOf(all, PART_LIMITS[kind]);
     let done = 0;
     try {
@@ -139,6 +143,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
         const got = await sortedCall(part, sections, kind, () => gone.current);
         if (!got || gone.current) break;
         onSorted(got);
+        if (got.rough) setRough(true);
         // Sorted: it now reads in its sections. Only what was sent leaves the
         // box: words spoken or typed meanwhile stay, to sort next.
         const now = latest.current;
@@ -242,6 +247,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
           <CheckIcon /> {callSorted}-min call sorted into the boxes. Check, then save.
         </p>
       )}
+      {rough && !sorting && <p className="call-waiting" role="status">{ROUGH}</p>}
       {callWaiting && !sorting && (
         <p className="call-waiting" role="status">
           {minutesOf(callToSort)}-min call is in the call notes. Type in the boxes below as you like, then sort it into them.

@@ -5,7 +5,8 @@
 // reference note written as text, or with @ tags, too). /date picks a day to
 // be reminded of it, as when writing one (1.184.1): Save sends the days in
 // it from today on, and the server adds only those it does not remind of
-// yet (a day taken out of the words keeps its reminder). Save and Cancel.
+// yet (a day taken out of the words keeps its reminder). A call's outcome
+// is changed or taken off with a tap (1.195.0). Save and Cancel.
 // Its kind, date and sensitive mark stay as logged, so the dashboard's counts
 // do not move. Never the new-call draft of the call pages: that is kept for
 // a call not saved yet, and editing neither reads nor writes it.
@@ -17,6 +18,7 @@ import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
+import { useCallOutcome } from "./CallOutcome";
 import { listenBoth, useDateShortcut } from "./DateShortcut";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
@@ -67,6 +69,15 @@ function withReminders(change: Change, reminders: string[]): Change {
   return reminders.length > 0 ? { ...change, reminders } : change;
 }
 
+/** A call's outcome as edited (1.195.0): changed, taken off (null) or as it was (left out); Call back's day with /date's. */
+function withOutcome(change: Change, note: Note, ended: { outcome: Schemas["CallOutcome"] | null; reminders: string[] }, dates: string[]): Change {
+  const outcome = ended.outcome !== (note.outcome ?? null) ? { outcome: ended.outcome } : {};
+  return withReminders({ ...change, ...outcome }, [...new Set([...dates, ...ended.reminders])]);
+}
+
+/** Nothing to save: the note, its outcome and its reminders as they were. */
+const unchanged = (change: Change) => Object.keys(change).length === 0;
+
 /** Keyboard and screen-reader users land in the editor when it opens (the Edit button they pressed is gone). */
 function useFocusFirst(form: RefObject<HTMLFormElement | null>) {
   useEffect(() => {
@@ -98,7 +109,8 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
   const body = callNote(items, answers, other);
   const sameJoined = attendees.length === was.length && attendees.every((id, i) => id === was[i]);
   const dates = useDateShortcut({ value: other, onValue: setOther });
-  const tooMany = dates.reminders.length > MAX_REMINDERS;
+  const ended = useCallOutcome({ kind: note.kind, text: body, initial: note.outcome ?? null });
+  const tooMany = new Set([...dates.reminders, ...ended.reminders]).size > MAX_REMINDERS;
   const form = useRef<HTMLFormElement>(null);
   useFocusFirst(form);
   return (
@@ -108,8 +120,9 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
       const change: Change = {};
       if (body !== callNote(items, start.answers, start.other)) change.body = body;
       if (joinable && !sameJoined) change.attendees = attendees;
-      if (change.body === undefined && change.attendees === undefined) onDone(); // nothing changed
-      else save.mutate(withReminders(change, dates.reminders));
+      const send = withOutcome(change, note, ended, change.body === undefined ? [] : dates.reminders);
+      if (unchanged(send)) onDone(); // nothing changed
+      else save.mutate(send);
     }}>
       {start.held && <p className="muted small full">{heldText(start.held)} (stays as logged)</p>}
       {joinable && <AttendeePicker subjectType={note.subjectType} subjectId={note.subjectId} value={attendees} onChange={setAttendees}
@@ -122,6 +135,7 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
         {dates.panel}
         {dates.said}
       </div>
+      {ended.picker}
       <Buttons busy={save.isPending} blocked={tooMany} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
@@ -145,7 +159,8 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
   const was = note.mentions.map((m) => m.id);
   const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
   const dates = useDateShortcut({ value: text, onValue: setText });
-  const blocked = tags.cannotReadIt.length > 0 || dates.reminders.length > MAX_REMINDERS;
+  const ended = useCallOutcome({ kind: note.kind, text, initial: note.outcome ?? null });
+  const blocked = tags.cannotReadIt.length > 0 || new Set([...dates.reminders, ...ended.reminders]).size > MAX_REMINDERS;
   const form = useRef<HTMLFormElement>(null);
   useFocusFirst(form);
   return (
@@ -155,8 +170,9 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       const change: Change = {};
       if (text.trim() !== opened.trim()) change.body = text;
       if (!sameTags) change.mentions = ids;
-      if (change.body === undefined && change.mentions === undefined) onDone();
-      else save.mutate(withReminders(change, dates.reminders));
+      const send = withOutcome(change, note, ended, change.body === undefined && change.mentions === undefined ? [] : dates.reminders);
+      if (unchanged(send)) onDone();
+      else save.mutate(send);
     }}>
       {held && <p className="muted small full">{heldText(held)} (stays as logged)</p>}
       <div className="full mention-box">
@@ -171,6 +187,7 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       {dates.said && <div className="full">{dates.said}</div>}
       {tags.tagged.length > 0 && <p className="muted small full mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. Anyone newly tagged is told in their bell once it is saved.</p>}
       {tags.cannotReadIt.length > 0 && <p className="warning small full" role="alert">{tags.cannotReadIt.map((t) => t.name).join(", ")} cannot read sensitive notes: take the tag out.</p>}
+      {ended.picker}
       <Buttons busy={save.isPending} blocked={blocked} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>

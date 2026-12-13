@@ -15,6 +15,7 @@ import { CALL_TEXT_LIMIT, NOTHING_HEARD } from "./dictation/CallTranscript";
 import { useHoldPage } from "./keptPages";
 import { useMentionPicker } from "./MentionPicker";
 import { listenBoth, useDateShortcut } from "./DateShortcut";
+import { useCallOutcome } from "./CallOutcome";
 import { notificationsKey } from "./Notifications";
 import { MAX_REMINDERS } from "./noteDates";
 
@@ -73,19 +74,22 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   const busy = spoken.tidying || recording;
   const tags = useMentionPicker({ subjectType, subjectId, value: body, onValue: setBody, sensitive });
   const dates = useDateShortcut({ value: body, onValue: setBody });
-  const blocked = tags.cannotReadIt.length > 0 || dates.reminders.length > MAX_REMINDERS; // a sensitive note tagging someone who may not read it
+  const ended = useCallOutcome({ kind, text: body }); // a call's or screening's outcome, in one tap (1.195.0)
+  const reminders = [...new Set([...dates.reminders, ...ended.reminders])]; // /date's days and Call back's
+  const blocked = tags.cannotReadIt.length > 0 || reminders.length > MAX_REMINDERS; // a sensitive note tagging someone who may not read it
   const boxProps = listenBoth(tags.boxProps, dates.boxProps); // both the @ list and /date listen to the note's box
   const save = useMutation({
     mutationFn: async ({ reminders }: { reminders?: string[] }) => {
       const mentions = tags.tagged.map((t) => t.id);
-      return unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body, sensitive, ...(mentions.length > 0 && { mentions }),
-        ...(reminders && { reminders }) } }));
+      return unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body: body.trim() ? body : ended.label, sensitive,
+        ...(mentions.length > 0 && { mentions }), ...(reminders && { reminders }), ...(ended.outcome && { outcome: ended.outcome }) } }));
     },
     onSuccess: (_note, sent) => {
       setBody("");
       setSensitive(false);
       setRecorded(false);
       spoken.reset();
+      ended.reset();
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       if (sent.reminders?.length) { // its reminders: in your tasks, and today's in the bell
         void queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -95,7 +99,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   });
   const errors = fieldErrors(save.error);
   return (
-    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy && !blocked) save.mutate(dates.reminders.length > 0 ? { reminders: dates.reminders } : {}); }}>
+    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if ((body.trim() || ended.outcome) && !busy && !blocked) save.mutate(reminders.length > 0 ? { reminders } : {}); }}>
       <Field label="Kind">
         <select value={kind} disabled={busy} onChange={(e) => {
           const k = e.target.value as Schemas["NoteKind"];
@@ -110,7 +114,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
         <div className="mention-box">
           <Field label="Note" error={errors.body}>
-            <DictationTextarea required rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
+            <DictationTextarea required={!ended.outcome} rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
               placeholder={dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"} {...boxProps}
               dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
           </Field>
@@ -118,7 +122,9 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
           {dates.panel}
         </div>
         {dates.said}
+        {ended.picker}
         {errors.reminders && <p className="error small" role="alert">{errors.reminders}</p>}
+        {errors.outcome && <p className="error small" role="alert">{errors.outcome}</p>}
         {tags.tagged.length > 0 && (
           <p className="muted small mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. They are told in their bell once the note is added.</p>
         )}

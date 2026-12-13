@@ -12,6 +12,7 @@ import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./di
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
 import { attendeesOf, callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
+import { useCallOutcome } from "./CallOutcome";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
@@ -74,7 +75,10 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
     if (saveNext.current && busy === null) { saveNext.current = false; form.current?.requestSubmit(); }
   });
   // What was spoken and not sorted yet is kept with the other notes.
-  const body = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n")) || (call?.keep ? keptLine : "");
+  const written = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n")) || (call?.keep ? keptLine : "");
+  // How it ended, in one tap (a contact's or candidate's update call, a business development call; 1.195.0).
+  const ended = useCallOutcome({ kind, text: written });
+  const body = written || ended.label; // only an outcome tapped: its name is the note
   const sorted = (got: SortedCall) => {
     const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
     setAnswers((a) => {
@@ -87,7 +91,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/notes", {
       body: { subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}),
-        ...(joinable && attendees.length > 0 ? { attendees } : {}) },
+        ...(joinable && attendees.length > 0 ? { attendees } : {}),
+        ...(ended.outcome ? { outcome: ended.outcome } : {}), ...(ended.reminders.length > 0 ? { reminders: ended.reminders } : {}) },
     })),
     onSuccess: async () => {
       forget(); // saved: not brought back
@@ -96,6 +101,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       await queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       await queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
       if (joinable) await queryClient.invalidateQueries({ queryKey: ["reports"] }); // the dashboards of who joined
+      if (ended.reminders.length > 0) await queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Call back's reminder
       window.location.hash = `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}?tab=activity`;
     },
   });
@@ -121,6 +127,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {permissions.includes("notes.sensitive:read") && (
         <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
       )}
+      {ended.picker}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" disabled={save.isPending || ending || (busy === END_FIRST ? false : !body || busy !== null)}>{saveLabel}</button>

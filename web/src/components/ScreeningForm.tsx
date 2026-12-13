@@ -13,6 +13,7 @@ import { ChoiceButtons } from "./ChoiceButtons";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
+import { useCallOutcome } from "./CallOutcome";
 import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
@@ -45,6 +46,8 @@ interface CallDraft {
   sensitive: boolean;
   salaryShown: boolean;
   transcript: string; // the whole recorded call, kept as its own sensitive note ("" for none)
+  outcome?: Schemas["CallOutcome"] | null; // how it ended, on its note (1.195.0)
+  reminders?: string[]; // Call back's day
 }
 /** The request: the profile fields asked, the work status and salary when they changed, and the notes. */
 export function screeningBody(
@@ -120,6 +123,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     setSalary(next.salary);
   };
 
+  // What was spoken and not sorted yet is kept with the other notes.
+  const noteText = callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n"));
+  const ended = useCallOutcome({ kind: "screening", text: noteText }); // how it ended, in one tap (1.195.0)
   const save = useMutation({
     mutationFn: async (draft: CallDraft) => {
       const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
@@ -127,6 +133,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       const send = async (d: CallDraft) => {
         const body = screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability);
         if (d.transcript) body.transcript = d.transcript;
+        if (d.outcome) body.outcome = d.outcome;
+        if (d.reminders?.length) body.reminders = d.reminders;
         return { res: unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body })), draft: d };
       };
       try {
@@ -157,6 +165,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       setCall(null);
       setAnswers({});
       setSensitive(false); // each note is marked on its own
+      ended.reset();
+      if (draft.reminders?.length) void queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Call back's reminder
       const sent = !!screeningBody(draft.base, draft.profile, draft.salary, "", false, draft.salaryShown).compensation;
       const parts = [res.noteId ? "the notes" : "", res.transcriptNoteId ? "the full call (a sensitive note)" : ""].filter(Boolean);
       setSaved(`Call of ${formatDay(res.call.calledOn)} saved to ${res.candidate.fullName}'s profile${parts.length > 0 ? `, with ${parts.join(" and ")}` : ""}.`
@@ -207,9 +217,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       e.preventDefault();
       if (busy === END_FIRST) { setEnding(true); return; } // the call ends first, then saves (1.126.0)
       if (busy) return; // the call's words are not notes until it has ended and been sorted
-      // What was spoken and not sorted yet is kept with the other notes.
-      save.mutate({ base, profile, availability: status, salary, notes: callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n")), sensitive, salaryShown,
-        transcript: call?.keep ? call.text : "" });
+      const outcome = canNote ? ended.outcome : null; // only an outcome tapped: its name is the note
+      save.mutate({ base, profile, availability: status, salary, notes: noteText || (outcome ? ended.label : ""), sensitive, salaryShown,
+        transcript: call?.keep ? call.text : "", outcome, reminders: outcome ? ended.reminders : [] });
     }}>
       <h3 className="full">Screening call</h3>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
@@ -228,6 +238,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
           {permissions.includes("notes.sensitive:read") && (
             <label className="row"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
           )}
+          {ended.picker}
         </div>
       )}
       <NoticeButtons form={profile} onChange={change} label="Notice period" error={errors["noticePeriod.value"] ?? errors["noticePeriod.unit"]} />

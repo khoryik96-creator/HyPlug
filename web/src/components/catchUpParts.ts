@@ -1,5 +1,5 @@
 import type { Schemas } from "../api/client";
-import { formatDay, formatWhen, NOTE_KIND, STAGE } from "../labels";
+import { CALL_OUTCOME, formatDay, formatWhen, NOTE_KIND, STAGE } from "../labels";
 
 type CatchUp = Schemas["AssistantCatchUp"];
 type OnJob = { candidateName: string; jobTitle: string; companyName: string };
@@ -28,7 +28,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 export function plainParts(c: CatchUp, about: "candidate" | "job", sees: Sees = { notes: true, pipeline: true }, now = Date.now()): string[][] {
   const who = (o: OnJob) => (about === "candidate" ? `${o.jobTitle} at ${o.companyName}` : `${o.candidateName}, ${o.jobTitle}`);
   const stand = c.moves.map((m) => `${who(m)}: ${STAGE[m.toStage]} since ${day(m.at)}`);
-  if (c.lastContact) stand.push(`Last contact: ${NOTE_KIND[c.lastContact.kind]}, ${day(c.lastContact.at)}`);
+  const ended = c.lastContact?.outcome ? ` (${CALL_OUTCOME[c.lastContact.outcome]})` : ""; // how the call ended (1.195.0)
+  if (c.lastContact) stand.push(`Last contact: ${NOTE_KIND[c.lastContact.kind]}${ended}, ${day(c.lastContact.at)}`);
   const verdict = { approved: "approved", rejected: "turned down", question: "asked a question about" } as const;
   for (const a of c.clientAnswers) stand.push(`The client ${verdict[a.decision]} ${who(a)}, ${day(a.at)}`);
 

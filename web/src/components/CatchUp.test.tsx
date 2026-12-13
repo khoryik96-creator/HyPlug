@@ -129,6 +129,11 @@ describe("Catch me up's parts without the AI", () => {
     expect(plainParts(quiet, "candidate", ALL, NOW)[0]?.[0]).toBe("Finance Manager at Maju Foods Bhd: Offer since 5 Dec 2026");
   });
 
+  it("says how the last call ended (1.195.0)", () => {
+    const called = plain({ moves: [], clientAnswers: [], lastContact: { kind: "call", outcome: "call_back", at: "2026-12-11T02:00:00Z" } });
+    expect(plainParts(called, "candidate", ALL, NOW)[0]).toContain("Last contact: Call (Call back), 11 Dec 2026");
+  });
+
   it("never calls no note or call a risk to one who may not read notes", () => {
     const empty = plain({ moves: [], lastContact: null, nextInterview: null, tasks: [], readText: "nothing" });
     const [stand, , risks] = plainParts(empty, "job", { notes: false, pipeline: true }, NOW);

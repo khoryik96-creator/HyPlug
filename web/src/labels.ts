@@ -210,6 +210,16 @@ export const NOTE_KIND: Record<Schemas["NoteKind"], string> = {
   client_meeting: "Client meeting",
 };
 
+/** How a call ended (1.195.0), in the order offered. */
+export const CALL_OUTCOME: Record<Schemas["CallOutcome"], string> = {
+  interested: "Interested",
+  not_now: "Not now",
+  not_interested: "Not interested",
+  call_back: "Call back",
+  no_answer: "No answer",
+  voicemail: "Voicemail",
+};
+
 /** The values of a label map, in its order: the options of a select. */
 export function keysOf<K extends string>(labels: Record<K, unknown>): K[] {
   return Object.keys(labels) as K[];

@@ -83,5 +83,9 @@ describe("an edited note", () => {
       .toBe("edited a note (what was written, a reminder on 20 Dec 2026)");
     expect(sentence({ ...entry, changes: { kind: "general", changed: ["reminders"], reminders: ["2026-12-20", "2027-01-04"] } }))
       .toBe("edited a note (reminders on 20 Dec 2026, 4 Jan 2027)");
+    expect(sentence({ ...entry, changes: { kind: "call", changed: ["outcome"], outcome: { from: "call_back", to: "interested" } } }), "a call's outcome (1.195.0)")
+      .toBe("edited a call (how it ended: Call back to Interested)");
+    expect(sentence({ ...entry, changes: { kind: "call", changed: ["outcome"], outcome: { from: "no_answer", to: null } } }))
+      .toBe("edited a call (how it ended: No answer to none)");
   });
 });
