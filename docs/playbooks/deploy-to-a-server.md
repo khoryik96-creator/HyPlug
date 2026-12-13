@@ -358,6 +358,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml ru
 It learns by itself each week; `hp call-outcomes learn` learns again now (the
 AI worker must be running; it waits up to `-wait`, 10 minutes). Counts only,
 never a call's words.
+
 **The CV reader learns from the corrections** (1.194.0) by itself once a week,
 once the server has 200 of them. To train it now (after a large import of
 corrected CVs, say) and see how each field did, run:

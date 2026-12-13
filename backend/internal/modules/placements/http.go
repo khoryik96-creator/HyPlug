@@ -49,7 +49,7 @@ func (h *HTTP) GetCompanyBilling(ctx context.Context, req api.GetCompanyBillingR
 func feeTotalsToAPI(totals []FeeTotal) []api.FeeTotal {
 	list := make([]api.FeeTotal, len(totals))
 	for i, t := range totals {
-		list[i] = api.FeeTotal{Currency: t.Currency, Total: t.Total, NotInvoiced: t.NotInvoiced, Invoiced: t.Invoiced, Paid: t.Paid}
+		list[i] = api.FeeTotal{Currency: t.Currency, Total: t.Total, NotInvoiced: t.NotInvoiced, Invoiced: t.Invoiced, Paid: t.Paid, InJobAdder: nonEmpty(t.InJobAdder)}
 	}
 	return list
 }
@@ -139,8 +139,8 @@ func moneyIn(m api.PlacementMoneyInput) *Money {
 func toAPI(v View) api.Placement {
 	d := v.Details
 	out := api.Placement{
-		Id: v.ID, Version: v.Version, ApplicationId: v.ApplicationID,
-		CandidateId: v.App.CandidateID, CandidateName: v.App.CandidateName, JobId: v.App.JobID, JobTitle: v.App.JobTitle, CompanyId: v.App.CompanyID, CompanyName: v.App.CompanyName,
+		Id: v.ID, Version: v.Version, ApplicationId: c.OrNull(nonEmpty(v.ApplicationID)),
+		CandidateId: c.OrNull(nonEmpty(v.App.CandidateID)), CandidateName: v.App.CandidateName, JobId: v.App.JobID, JobTitle: v.App.JobTitle, CompanyId: v.App.CompanyID, CompanyName: v.App.CompanyName,
 		JobType: api.PlacementJobType(d.JobType), PoNumber: c.OrNull(d.PONumber), EndDate: dateOf(d.EndDate),
 		RecruiterId: c.OrNull(d.RecruiterID), RecruiterName: c.OrNull(v.RecruiterName),
 		StartDate: openapi_types.Date{Time: d.StartDate}, GuaranteeDays: d.GuaranteeDays, GuaranteeEndsOn: openapi_types.Date{Time: d.GuaranteeEnds()},
@@ -150,6 +150,10 @@ func toAPI(v View) api.Placement {
 		InvoicedOn: dateOf(d.InvoicedOn), PaidOn: dateOf(d.PaidOn),
 		Invoicing:        invoicingToAPI(v.Invoicing),
 		RestrictedFields: []api.PlacementRestrictedField{}, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+	}
+	if im := v.Imported; im != nil {
+		out.ImportedFrom = nullable.NewNullableWithValue(api.PlacementImportedFrom(im.From))
+		out.SourceStatus, out.JobadderPersonId = c.OrNull(im.SourceStatus), c.OrNull(im.PersonID)
 	}
 	switch {
 	case v.MoneyHidden:
@@ -170,4 +174,12 @@ func toAPI(v View) api.Placement {
 		out.Money = nullable.NewNullableWithValue(m)
 	}
 	return out
+}
+
+// nonEmpty is nil for "" (an imported placement's missing application or candidate).
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

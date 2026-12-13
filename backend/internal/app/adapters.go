@@ -10,6 +10,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/careers"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/interviews"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/offers"
@@ -87,8 +88,9 @@ func (a interviewApplications) ReachInterview(ctx context.Context, tx pgx.Tx, id
 // placementApplications gives the placements module the pipeline's
 // applications, with the job's client and hiring contact, in its own type.
 type placementApplications struct {
-	pipeline *pipeline.Module
-	jobs     *jobs.Module
+	pipeline  *pipeline.Module
+	jobs      *jobs.Module
+	companies *companies.Module
 }
 
 func (a placementApplications) PlacedOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error) {
@@ -101,6 +103,29 @@ func (a placementApplications) PlacedOfCompany(ctx context.Context, tx pgx.Tx, c
 
 func (a placementApplications) PlacedOnJob(ctx context.Context, tx pgx.Tx, jobID string) ([]string, error) {
 	return a.pipeline.PlacedOnJobs(ctx, tx, []string{jobID})
+}
+
+func (a placementApplications) JobsOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error) {
+	return a.jobs.IDsOfCompany(ctx, tx, companyID)
+}
+
+func (a placementApplications) OnJobs(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]placements.Application, error) {
+	briefs, err := a.jobs.Briefs(ctx, tx, jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	companyIDs := make([]string, 0, len(briefs))
+	for _, b := range briefs {
+		companyIDs = append(companyIDs, b.CompanyID)
+	}
+	names, err := a.companies.Names(ctx, tx, companyIDs)
+	out := make(map[string]placements.Application, len(briefs))
+	for id, b := range briefs {
+		out[id] = placements.Application{
+			JobID: id, JobTitle: b.Title, CompanyID: b.CompanyID, CompanyName: names[b.CompanyID], ContactID: b.ContactID, WorkType: b.WorkType,
+		}
+	}
+	return out, err
 }
 
 func (a placementApplications) JobExists(ctx context.Context, tx pgx.Tx, jobID string) (bool, error) {

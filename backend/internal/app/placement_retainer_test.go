@@ -98,7 +98,7 @@ func TestJobRetainer(t *testing.T) {
 	assert.Equal(t, p.Id, retainer(recruiter, nil, http.StatusOK).PlacementId.MustGet())
 	assert.True(t, place().Money.MustGet().Retainer.IsNull(), "only the first placement on the job")
 	assert.Equal(t, []api.PlacementRestrictedField{api.PlacementRestrictedFieldMoney},
-		a.placements(manager, "?applicationId="+p.ApplicationId).Items[0].RestrictedFields)
+		a.placements(manager, "?applicationId="+p.ApplicationId.MustGet()).Items[0].RestrictedFields)
 
 	t.Run("its invoice is for the balance", func(t *testing.T) {
 		res := a.request(http.MethodGet, "/v1/placements/"+p.Id+"/invoice/file?format=docx", recruiter, nil)
@@ -118,14 +118,14 @@ func TestJobRetainer(t *testing.T) {
 		a.request(http.MethodGet, "/v1/companies/"+company.Id+"/billing", recruiter, nil).JSON(&billing)
 		assert.Equal(t, want, billing.AllTime)
 		assert.Equal(t, []api.FeeTotal{{Currency: "MYR", Total: "45000.00", NotInvoiced: "30000.00", Invoiced: "0.00", Paid: "15000.00"}},
-			*a.placements(recruiter, "?applicationId="+p.ApplicationId).FeeTotals, "only the matching placement")
+			*a.placements(recruiter, "?applicationId="+p.ApplicationId.MustGet()).FeeTotals, "only the matching placement")
 	})
 
 	t.Run("a retainer covering the whole fee leaves nothing to invoice", func(t *testing.T) {
 		r = retainer(recruiter, map[string]any{"version": r.Version, "currency": "MYR", "stages": []any{
 			map[string]any{"label": "All of it", "amount": "50000", "dueKind": "on_date", "dueOn": "2026-12-01"},
 		}}, http.StatusOK)
-		off := a.placements(recruiter, "?applicationId="+p.ApplicationId).Items[0].Money.MustGet().Retainer.MustGet()
+		off := a.placements(recruiter, "?applicationId="+p.ApplicationId.MustGet()).Items[0].Money.MustGet().Retainer.MustGet()
 		assert.Equal(t, "0.00", off.Balance.MustGet(), "never below nothing")
 		res := a.request(http.MethodGet, "/v1/placements/"+p.Id+"/invoice/file?format=pdf", recruiter, nil)
 		assert.Equal(t, http.StatusUnprocessableEntity, res.Status)
@@ -135,6 +135,6 @@ func TestJobRetainer(t *testing.T) {
 	t.Run("cleared", func(t *testing.T) {
 		r = retainer(recruiter, map[string]any{"version": r.Version, "stages": []any{}}, http.StatusOK)
 		assert.Equal(t, 0, r.Version)
-		assert.True(t, a.placements(recruiter, "?applicationId="+p.ApplicationId).Items[0].Money.MustGet().Retainer.IsNull())
+		assert.True(t, a.placements(recruiter, "?applicationId="+p.ApplicationId.MustGet()).Items[0].Money.MustGet().Retainer.IsNull())
 	})
 }

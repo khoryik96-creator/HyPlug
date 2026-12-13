@@ -57,7 +57,7 @@ func (q *Queries) ApplicationsFeeTotals(ctx context.Context, arg ApplicationsFee
 }
 
 const applicationsWithPlacements = `-- name: ApplicationsWithPlacements :many
-SELECT application_id FROM placement WHERE application_id = ANY($1::text[])
+SELECT application_id::text AS application_id FROM placement WHERE application_id = ANY($1::text[])
 `
 
 // Which of these applications have a placement (merging candidates keeps them).
@@ -83,8 +83,8 @@ func (q *Queries) ApplicationsWithPlacements(ctx context.Context, ids []string) 
 
 const backOutPlacement = `-- name: BackOutPlacement :one
 UPDATE placement SET status = 'backed_out', version = version + 1, updated_at = now()
-WHERE application_id = $1 AND status = 'active'
-RETURNING id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date
+WHERE application_id = $1::text AND status = 'active'
+RETURNING id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id
 `
 
 // The candidate was moved out of placed: an active placement is backed out
@@ -116,6 +116,11 @@ func (q *Queries) BackOutPlacement(ctx context.Context, applicationID string) (P
 		&i.JobType,
 		&i.PoNumber,
 		&i.EndDate,
+		&i.JobOrderID,
+		&i.ImportedFrom,
+		&i.SourceStatus,
+		&i.CandidateName,
+		&i.JobadderPersonID,
 	)
 	return i, err
 }
@@ -134,7 +139,7 @@ const countPlacements = `-- name: CountPlacements :one
 SELECT count(*) FROM placement
 WHERE ($1::text IS NULL OR application_id = $1)
   AND ($2::text IS NULL OR status = $2)
-  AND ($3::text IS NULL OR invoice_status = $3)
+  AND ($3::text IS NULL OR (CASE WHEN imported_from IS NULL THEN invoice_status ELSE 'invoiced' END) = $3)
   AND ($4::date IS NULL OR start_date >= $4)
   AND ($5::date IS NULL OR start_date <= $5)
 `
@@ -197,10 +202,10 @@ func (q *Queries) DeleteRetainerStages(ctx context.Context, jobOrderID string) e
 }
 
 const exportPlacements = `-- name: ExportPlacements :many
-SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date FROM placement
+SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id FROM placement
 WHERE ($1::text[] IS NULL OR id = ANY($1::text[]))
   AND ($2::text IS NULL OR status = $2)
-  AND ($3::text IS NULL OR invoice_status = $3)
+  AND ($3::text IS NULL OR (CASE WHEN imported_from IS NULL THEN invoice_status ELSE 'invoiced' END) = $3)
   AND ($4::date IS NULL OR start_date >= $4)
   AND ($5::date IS NULL OR start_date <= $5)
 ORDER BY start_date DESC, id DESC
@@ -256,6 +261,11 @@ func (q *Queries) ExportPlacements(ctx context.Context, arg ExportPlacementsPara
 			&i.JobType,
 			&i.PoNumber,
 			&i.EndDate,
+			&i.JobOrderID,
+			&i.ImportedFrom,
+			&i.SourceStatus,
+			&i.CandidateName,
+			&i.JobadderPersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -347,7 +357,7 @@ func (q *Queries) GetInvoiceSettings(ctx context.Context) (GetInvoiceSettingsRow
 }
 
 const getPlacement = `-- name: GetPlacement :one
-SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date FROM placement WHERE id = $1
+SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id FROM placement WHERE id = $1
 `
 
 func (q *Queries) GetPlacement(ctx context.Context, id string) (Placement, error) {
@@ -377,8 +387,119 @@ func (q *Queries) GetPlacement(ctx context.Context, id string) (Placement, error
 		&i.JobType,
 		&i.PoNumber,
 		&i.EndDate,
+		&i.JobOrderID,
+		&i.ImportedFrom,
+		&i.SourceStatus,
+		&i.CandidateName,
+		&i.JobadderPersonID,
 	)
 	return i, err
+}
+
+const importedFeeTotals = `-- name: ImportedFeeTotals :many
+SELECT m.fee_currency::text AS currency, 'jobadder'::text AS invoice_status, sum(m.fee_amount)::text AS total
+FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
+WHERE p.status = 'active' AND m.fee_amount IS NOT NULL AND p.imported_from IS NOT NULL
+  AND p.job_order_id = ANY($1::text[])
+  AND ($2::date IS NULL OR p.start_date >= $2)
+  AND ($3::date IS NULL OR p.start_date <= $3)
+GROUP BY m.fee_currency
+`
+
+type ImportedFeeTotalsParams struct {
+	JobIds    []string
+	StartFrom *time.Time
+	StartTo   *time.Time
+}
+
+type ImportedFeeTotalsRow struct {
+	Currency      string
+	InvoiceStatus string
+	Total         string
+}
+
+// A client's billing: the fees of the imported placements on its jobs
+// that stood, per currency, from a day on (or all): added up on their own
+// ('jobadder'), as they were invoiced and chased there.
+func (q *Queries) ImportedFeeTotals(ctx context.Context, arg ImportedFeeTotalsParams) ([]ImportedFeeTotalsRow, error) {
+	rows, err := q.db.Query(ctx, importedFeeTotals, arg.JobIds, arg.StartFrom, arg.StartTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ImportedFeeTotalsRow
+	for rows.Next() {
+		var i ImportedFeeTotalsRow
+		if err := rows.Scan(&i.Currency, &i.InvoiceStatus, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const importedPlacementsOnJobs = `-- name: ImportedPlacementsOnJobs :one
+SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_order_id = ANY($1::text[])
+`
+
+// The placements imported from JobAdder on some jobs (they have no
+// application): the Bin keeps a company whose jobs have one.
+func (q *Queries) ImportedPlacementsOnJobs(ctx context.Context, jobIds []string) (int32, error) {
+	row := q.db.QueryRow(ctx, importedPlacementsOnJobs, jobIds)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const insertImportedPlacement = `-- name: InsertImportedPlacement :one
+INSERT INTO placement (tenant_id, job_order_id, jobadder_person_id, candidate_name, imported_from, source_status, status,
+  start_date, end_date, guarantee_days, job_title, company_name, job_type, created_by, created_at)
+VALUES (app_current_tenant(), $1::text, $2, $3, 'jobadder', $4,
+  $5, $6, $7, $8, $9, $10, $11,
+  app_current_user(), coalesce($12::timestamptz, now()))
+RETURNING id
+`
+
+type InsertImportedPlacementParams struct {
+	JobOrderID       string
+	JobadderPersonID *string
+	CandidateName    *string
+	SourceStatus     *string
+	Status           string
+	StartDate        time.Time
+	EndDate          *time.Time
+	GuaranteeDays    int32
+	JobTitle         *string
+	CompanyName      *string
+	JobType          string
+	CreatedAt        *time.Time
+}
+
+// Imported from JobAdder (1.196.0): a placement on a job, its person only
+// in the archive (or brought in since), as JobAdder had it. Never invoiced
+// or changed in HyPlug: its invoice was JobAdder's, so lists and totals
+// count it as invoiced (there), never as one to chase here.
+func (q *Queries) InsertImportedPlacement(ctx context.Context, arg InsertImportedPlacementParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertImportedPlacement,
+		arg.JobOrderID,
+		arg.JobadderPersonID,
+		arg.CandidateName,
+		arg.SourceStatus,
+		arg.Status,
+		arg.StartDate,
+		arg.EndDate,
+		arg.GuaranteeDays,
+		arg.JobTitle,
+		arg.CompanyName,
+		arg.JobType,
+		arg.CreatedAt,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertInvoiceSettings = `-- name: InsertInvoiceSettings :exec
@@ -423,9 +544,9 @@ func (q *Queries) InsertInvoiceSettings(ctx context.Context, arg InsertInvoiceSe
 const insertPlacement = `-- name: InsertPlacement :one
 
 INSERT INTO placement (tenant_id, application_id, recruiter_id, start_date, guarantee_days, job_title, company_name, job_type, po_number, end_date, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4,
+VALUES (app_current_tenant(), $1::text, $2, $3, $4,
   $5, $6, $7, $8, $9, app_current_user())
-RETURNING id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date
+RETURNING id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id
 `
 
 type InsertPlacementParams struct {
@@ -478,6 +599,11 @@ func (q *Queries) InsertPlacement(ctx context.Context, arg InsertPlacementParams
 		&i.JobType,
 		&i.PoNumber,
 		&i.EndDate,
+		&i.JobOrderID,
+		&i.ImportedFrom,
+		&i.SourceStatus,
+		&i.CandidateName,
+		&i.JobadderPersonID,
 	)
 	return i, err
 }
@@ -597,7 +723,7 @@ func (q *Queries) InvoiceNumberUsed(ctx context.Context, invoiceNumber *string) 
 const listAwaitingInvoices = `-- name: ListAwaitingInvoices :many
 SELECT p.id, p.start_date
 FROM placement_invoice i JOIN placement p ON p.id = i.placement_id
-WHERE i.auto_send AND i.sent_at IS NULL AND p.status = 'active' AND p.invoice_status = 'not_invoiced'
+WHERE i.auto_send AND i.sent_at IS NULL AND p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL
 `
 
 type ListAwaitingInvoicesRow struct {
@@ -669,10 +795,10 @@ func (q *Queries) ListPlacementInvoicing(ctx context.Context, placementIds []str
 }
 
 const listPlacements = `-- name: ListPlacements :many
-SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date FROM placement
+SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id FROM placement
 WHERE ($1::text IS NULL OR application_id = $1)
   AND ($2::text IS NULL OR status = $2)
-  AND ($3::text IS NULL OR invoice_status = $3)
+  AND ($3::text IS NULL OR (CASE WHEN imported_from IS NULL THEN invoice_status ELSE 'invoiced' END) = $3)
   AND ($4::date IS NULL OR start_date >= $4)
   AND ($5::date IS NULL OR start_date <= $5)
 ORDER BY start_date DESC, id DESC
@@ -726,6 +852,11 @@ func (q *Queries) ListPlacements(ctx context.Context, arg ListPlacementsParams) 
 			&i.JobType,
 			&i.PoNumber,
 			&i.EndDate,
+			&i.JobOrderID,
+			&i.ImportedFrom,
+			&i.SourceStatus,
+			&i.CandidateName,
+			&i.JobadderPersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -820,7 +951,7 @@ func (q *Queries) MoveInvoicesToContact(ctx context.Context, arg MoveInvoicesToC
 }
 
 const placementFacts = `-- name: PlacementFacts :many
-SELECT p.id, p.application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
+SELECT p.id, coalesce(p.application_id, '')::text AS application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.start_date >= $1 AND p.start_date <= $2
 ORDER BY p.start_date, p.id
@@ -845,6 +976,7 @@ type PlacementFactsRow struct {
 
 // Placements starting in a period, with their fee when the user may see it
 // (row-level security leaves the money out otherwise) (reports).
+// Imported ones (1.196.0) count too; they have no application (”).
 func (q *Queries) PlacementFacts(ctx context.Context, arg PlacementFactsParams) ([]PlacementFactsRow, error) {
 	rows, err := q.db.Query(ctx, placementFacts, arg.FromDay, arg.ToDay)
 	if err != nil {
@@ -875,15 +1007,15 @@ func (q *Queries) PlacementFacts(ctx context.Context, arg PlacementFactsParams) 
 }
 
 const placementFeeTotals = `-- name: PlacementFeeTotals :many
-SELECT m.fee_currency::text AS currency, p.invoice_status, sum(m.fee_amount)::text AS total
+SELECT m.fee_currency::text AS currency, (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'jobadder' END)::text AS invoice_status, sum(m.fee_amount)::text AS total
 FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND m.fee_amount IS NOT NULL
   AND ($1::text IS NULL OR p.application_id = $1)
-  AND ($2::text IS NULL OR p.invoice_status = $2)
+  AND ($2::text IS NULL OR (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'invoiced' END) = $2)
   AND ($3::text IS NULL OR p.status = $3)
   AND ($4::date IS NULL OR p.start_date >= $4)
   AND ($5::date IS NULL OR p.start_date <= $5)
-GROUP BY m.fee_currency, p.invoice_status
+GROUP BY 1, 2
 `
 
 type PlacementFeeTotalsParams struct {
@@ -902,7 +1034,9 @@ type PlacementFeeTotalsRow struct {
 
 // The fees of every placement the list's filters match (not only the 500
 // listed) that stood, per currency and invoice status. Visible only with
-// placements.fees:read (row-level security on placement_money).
+// placements.fees:read (row-level security on placement_money). One
+// imported from JobAdder matches the invoiced filter but is added up on its
+// own ('jobadder'): invoiced and chased there, neither owed nor paid here.
 func (q *Queries) PlacementFeeTotals(ctx context.Context, arg PlacementFeeTotalsParams) ([]PlacementFeeTotalsRow, error) {
 	rows, err := q.db.Query(ctx, placementFeeTotals,
 		arg.ApplicationID,
@@ -966,7 +1100,7 @@ func (q *Queries) PlacementMoney(ctx context.Context, ids []string) ([]Placement
 }
 
 const placementOfApplication = `-- name: PlacementOfApplication :one
-SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date FROM placement WHERE application_id = $1
+SELECT id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id FROM placement WHERE application_id = $1::text
 `
 
 // An application's placement (there is at most one).
@@ -997,14 +1131,19 @@ func (q *Queries) PlacementOfApplication(ctx context.Context, applicationID stri
 		&i.JobType,
 		&i.PoNumber,
 		&i.EndDate,
+		&i.JobOrderID,
+		&i.ImportedFrom,
+		&i.SourceStatus,
+		&i.CandidateName,
+		&i.JobadderPersonID,
 	)
 	return i, err
 }
 
 const placementsToInvoice = `-- name: PlacementsToInvoice :many
-SELECT p.id, p.application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
+SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
-WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced'
+WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL
 ORDER BY p.start_date, p.id
 LIMIT 5000
 `
@@ -1019,7 +1158,8 @@ type PlacementsToInvoiceRow struct {
 }
 
 // Placements that stand and are not yet invoiced, with their fee (none
-// without placements.fees:read): the revenue forecast.
+// without placements.fees:read): the revenue forecast. Not those imported
+// from JobAdder: their invoicing stayed there.
 func (q *Queries) PlacementsToInvoice(ctx context.Context) ([]PlacementsToInvoiceRow, error) {
 	rows, err := q.db.Query(ctx, placementsToInvoice)
 	if err != nil {
@@ -1152,8 +1292,8 @@ func (q *Queries) QueueInvoiceDelivery(ctx context.Context, arg QueueInvoiceDeli
 }
 
 const recordedBetween = `-- name: RecordedBetween :many
-SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at, application_id, start_date FROM placement
-WHERE status IN ('active', 'fell_through') AND created_at >= $1 AND created_at < $2
+SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at, coalesce(application_id, '')::text AS application_id, start_date FROM placement
+WHERE status IN ('active', 'fell_through') AND created_at >= $1 AND created_at < $2 AND imported_from IS NULL
 LIMIT 50000
 `
 
@@ -1171,7 +1311,8 @@ type RecordedBetweenRow struct {
 
 // Placements recorded in a period that still stand or fell through later
 // (not cancelled or backed out), and who they are credited to: the
-// recruiter, else who recorded them (reports: each user's activity).
+// recruiter, else who recorded them (reports: each user's activity). Not
+// those imported from JobAdder: no one here recorded them.
 func (q *Queries) RecordedBetween(ctx context.Context, arg RecordedBetweenParams) ([]RecordedBetweenRow, error) {
 	rows, err := q.db.Query(ctx, recordedBetween, arg.FromTime, arg.ToTime)
 	if err != nil {
@@ -1349,6 +1490,51 @@ func (q *Queries) TakeInvoiceNumber(ctx context.Context) (TakeInvoiceNumberRow, 
 	return i, err
 }
 
+const updateImportedPlacement = `-- name: UpdateImportedPlacement :execrows
+UPDATE placement SET job_order_id = $1::text, jobadder_person_id = $2, candidate_name = $3,
+  source_status = $4, status = $5, start_date = $6, end_date = $7,
+  guarantee_days = $8, job_title = $9, company_name = $10, job_type = $11,
+  version = version + 1, updated_at = now()
+WHERE id = $12 AND imported_from IS NOT NULL
+`
+
+type UpdateImportedPlacementParams struct {
+	JobOrderID       string
+	JobadderPersonID *string
+	CandidateName    *string
+	SourceStatus     *string
+	Status           string
+	StartDate        time.Time
+	EndDate          *time.Time
+	GuaranteeDays    int32
+	JobTitle         *string
+	CompanyName      *string
+	JobType          string
+	ID               string
+}
+
+// A newer extraction of an imported placement.
+func (q *Queries) UpdateImportedPlacement(ctx context.Context, arg UpdateImportedPlacementParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateImportedPlacement,
+		arg.JobOrderID,
+		arg.JobadderPersonID,
+		arg.CandidateName,
+		arg.SourceStatus,
+		arg.Status,
+		arg.StartDate,
+		arg.EndDate,
+		arg.GuaranteeDays,
+		arg.JobTitle,
+		arg.CompanyName,
+		arg.JobType,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateInvoiceSettings = `-- name: UpdateInvoiceSettings :execrows
 UPDATE invoice_settings
 SET issuer = $1, bank_details = $2, number_prefix = $3, next_number = $4, tax_label = $5,
@@ -1402,7 +1588,7 @@ UPDATE placement SET recruiter_id = $1, start_date = $2, guarantee_days = $3,
   po_number = $15, end_date = $16,
   version = version + 1, updated_at = now()
 WHERE id = $17 AND version = $18
-RETURNING id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date
+RETURNING id, tenant_id, version, application_id, recruiter_id, start_date, guarantee_days, status, left_on, status_note, invoice_status, invoice_number, invoiced_on, paid_on, created_by, created_at, updated_at, replacement, job_title, company_name, job_type, po_number, end_date, job_order_id, imported_from, source_status, candidate_name, jobadder_person_id
 `
 
 type UpdatePlacementParams struct {
@@ -1473,6 +1659,11 @@ func (q *Queries) UpdatePlacement(ctx context.Context, arg UpdatePlacementParams
 		&i.JobType,
 		&i.PoNumber,
 		&i.EndDate,
+		&i.JobOrderID,
+		&i.ImportedFrom,
+		&i.SourceStatus,
+		&i.CandidateName,
+		&i.JobadderPersonID,
 	)
 	return i, err
 }

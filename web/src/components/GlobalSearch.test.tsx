@@ -23,6 +23,7 @@ function serve() {
       return Promise.resolve(ok({ items: [{ id: "cont_1", fullName: "Ben Tan", title: "HR Director", companyName: "Contoh Berhad", email: null, mobile: "+60123456789", phone: null }], nextCursor: null }));
     }
     if (path === "/v1/companies") return Promise.resolve(ok({ items: [], nextCursor: null }));
+    if (path === "/v1/jobadder/people") return Promise.resolve(ok({ items: [], more: false }));
     if (path === "/v1/jobs") return Promise.resolve(ok({ items: [{ id: "jo_1", title: "Finance Manager", companyName: "Contoh Berhad", location: "KL", status: "open" }], nextCursor: null }));
     return Promise.resolve(ok({}));
   }) as never);
@@ -295,4 +296,23 @@ describe("the search for everything", () => {
 it("list pages read the search from the address (See all)", () => {
   expect(hashParam("q", "#/candidates?q=edran%20lenovo")).toBe("edran lenovo");
   expect(hashParam("q", "#/candidates")).toBe("");
+});
+
+describe("people kept from JobAdder (1.196.0)", () => {
+  it("are found too, badged with when they were last active, and open on their archive page", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobadder/people"
+      ? { more: false, items: [{ id: "jap_1", jobadderId: "7", fullName: "Aina Rahman", email: "aina@example.test", phone: null,
+        currentTitle: "Finance Manager", currentEmployer: "Contoh Foods", lastActiveAt: "2024-03-05T10:00:00Z" }] }
+      : path === "/v1/candidates/find" ? { skipped: 0, searches: [{ text: "aina", error: null, note: null, more: false, similar: [], items: [] }] }
+        : { items: [], nextCursor: null }))) as never);
+    renderWithClient(<GlobalSearch permissions={["candidates:read"]} />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "aina" } });
+    const group = await screen.findByRole("region", { name: "From JobAdder" });
+    const row = within(group).getByRole("option", { name: /Aina Rahman/ });
+    expect(row.textContent).toContain("From JobAdder · last active 2024");
+    expect(row.textContent).toContain("Finance Manager · Contoh Foods · aina@example.test");
+    fireEvent.click(row);
+    expect(window.location.hash).toBe("#/jobadder/jap_1");
+  });
 });

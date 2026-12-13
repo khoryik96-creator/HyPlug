@@ -110,6 +110,7 @@ func toAPI(co Company) api.Company {
 		RegistrationNumber: c.OrNull(d.RegistrationNumber), About: c.OrNull(d.About),
 		CreatedAt: co.CreatedAt, UpdatedAt: co.UpdatedAt, IndustryPending: &co.IndustryPending,
 		OwnerId: c.OrNull(co.OwnerID), OwnerName: c.OrNull(co.OwnerName),
+		ImportedFrom: c.OrNull(c.Convert[api.CompanyImportedFrom](co.ImportedFrom)),
 	}
 }
 

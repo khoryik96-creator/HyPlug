@@ -19,6 +19,7 @@ const REASON: Record<Schemas["CandidateDuplicateReason"], string> = {
 /** How the newer one came in, when the duplicate check put the pair here to review. */
 const VIA: Record<string, string> = {
   cv_import: "from a CV import", careers: "from an application", add_candidate: "with Add candidate", spreadsheet: "from a spreadsheet",
+  jobadder: "from the JobAdder archive",
 };
 
 const phoneKey = (v: string) => v.replace(/\D/g, "").slice(-9);

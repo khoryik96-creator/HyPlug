@@ -970,6 +970,11 @@ components:
       type: object
       required: [id, version, companyId, companyName, firstName, lastName, fullName, title, email, emailCheck, phone, mobile, linkedinUrl, status, role, notes, employment, linkedinCheck, mailboxCheck, createdAt, updatedAt, ownerId, ownerName]
       properties:
+        importedFrom:
+          type: string
+          enum: [jobadder]
+          nullable: true
+          description: "Made by hp jobadder-import from a JobAdder contact no contact here matched (1.196.0)."
         ownerId:
           description: The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it.
           nullable: true

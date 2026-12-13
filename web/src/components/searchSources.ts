@@ -1,16 +1,18 @@
 // What the search for everything in the top bar (GlobalSearch) looks in:
 // candidates by Kano's /find rules (several searches split on commas; each a
 // name, an email or a whole phone number, optionally "name - company");
-// companies; contacts; jobs by title, location or client. For people, names
-// alike are offered too (for typos). The dashboard had a box for each until
-// the top bar's took over (1.129.0).
+// companies; contacts; jobs by title, location or client; people kept in the
+// JobAdder archive (1.196.0), badged. For people, names alike are offered too
+// (for typos). The dashboard had a box for each until the top bar's took over
+// (1.129.0).
 import { useEffect, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { candidatesKey, companiesKey, contactsKey, jobsKey } from "../api/keys";
+import { candidatesKey, companiesKey, contactsKey, jobadderKey, jobsKey } from "../api/keys";
+import { archiveBadge, archiveHref, findArchive } from "./jobadder/jobadder";
 
 /** One result: where it opens, its name and a line about it. */
-export type Hit = { id: string; href: string; name: string; detail: string; status?: Schemas["JobStatus"] };
+export type Hit = { id: string; href: string; name: string; detail: string; status?: Schemas["JobStatus"]; /** Where it is from, beside the name. */ badge?: string };
 /** What one search found; a box with several searches shows a block for each, titled. */
 export type Block = { title?: string; error?: string; note?: string; hits: Hit[]; similar: Hit[]; more: boolean };
 export type Found = { blocks: Block[]; skipped: number };
@@ -59,10 +61,17 @@ async function findJobs(q: string): Promise<Found> {
   return one(page.items.map((j) => ({ id: j.id, href: `#/jobs/${j.id}`, name: j.title, detail: line(j.companyName, j.location), status: j.status })));
 }
 
+async function findArchived(q: string): Promise<Found> {
+  const page = await findArchive(q, SHOWN);
+  return one(page.items.map((p) => ({ id: p.id, href: archiveHref(p.id), name: p.fullName, badge: archiveBadge(p.lastActiveAt),
+    detail: line(line(p.currentTitle, p.currentEmployer), p.email ?? p.phone) })));
+}
+
 export type Box = { label: string; list: string; key: readonly unknown[]; find: (q: string) => Promise<Found>; hint: string; tip?: string };
 
 export const BOXES: { permission: Permission; box: Box }[] = [
   { permission: "candidates:read", box: { label: "Candidates", list: "#/candidates", key: candidatesKey, find: findCandidates, hint: "Name, email or phone", tip: "Several at once: separate them with commas" } },
+  { permission: "candidates:read", box: { label: "From JobAdder", list: "#/candidates", key: jobadderKey, find: findArchived, hint: "Name, email or phone" } },
   { permission: "jobs:read", box: { label: "Jobs", list: "#/jobs", key: jobsKey, find: findJobs, hint: "Title, location or client" } },
   { permission: "companies:read", box: { label: "Companies", list: "#/companies", key: companiesKey, find: findCompanies, hint: "Name or phone" } },
   { permission: "contacts:read", box: { label: "Contacts", list: "#/contacts", key: contactsKey, find: findContacts, hint: "Name, email or phone" } },

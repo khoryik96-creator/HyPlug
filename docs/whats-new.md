@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.0
+- Your JobAdder history can be brought in: people as a read-only archive (under candidate search, From JobAdder · last active and the year, with Bring into HyPlug to add or join them), and their companies, contacts, jobs and placements with fees, marked From JobAdder.
+- Reports and a client's all-time billing include JobAdder placements; on Placements they are read-only and show Invoiced in JobAdder. Salaries and fees from JobAdder show only to roles that see them.
+
 ## 1.195.0
 - Calls end in one tap: Interested, Not now, Not interested, Call back, No answer or Voicemail, shown on the timeline (optional). Call back offers a day to be reminded. Once HyPlug has learned from enough calls it suggests one: tap it to choose it.
 - With the AI off or its limit used, call notes said aloud are still sorted into the boxes, roughly and free: each sentence as said, in the box nearest in meaning. Check each box before saving.

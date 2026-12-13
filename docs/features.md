@@ -474,6 +474,59 @@ at once, the same way. Merging, undoing, "Not the same person"
 and the purge are audited with ids only. A Lead finder run and salary views
 moved by a merge stay with the candidate kept.
 
+**From JobAdder: the archive** ✅ (1.196.0, part 1 of 2; see
+[the JobAdder migration](jobadder-migration.md)): an agency's JobAdder
+history, imported once by whoever runs the server (`hp jobadder-import`), is
+kept read-only beside the candidates, exactly as MigratorX extracted it:
+nothing cleaned, renamed, merged or worked out, and no AI. It is seen only
+by those who see every candidate (candidate scope All: the archive has no
+owners). A person from it shows **under the candidate search's results** (a "From JobAdder" box, up to
+10, the most recently active first) and **in the top search** (its own "From
+JobAdder" box), with the badge **From JobAdder · last active <year>** (the
+year of their record's last change in JobAdder). Their page (`#/jobadder/…`,
+`candidates:read`) shows their record field by field with JobAdder's own
+names, their **Salary** (only for roles with `candidates.compensation:read`;
+"Hidden: your role does not see salaries" otherwise), their notes (with
+`notes:read`, as written, with who wrote them, when and their files) and their
+files (with `documents:read`, each checked for viruses when imported), and
+the whole record as extracted. **Bring into HyPlug** (`candidates:create`)
+runs the one duplicate check: the candidate already here (the same email or
+LinkedIn, or phone with a name that agrees) is joined, only their empty
+fields filled (a role that may not change candidates is refused, naming
+them); otherwise a new candidate is made (a phone
+with another name puts the two on Possible duplicates). Their notes come over
+as notes (the first line says "From JobAdder", what kind, who and the day
+written; dated the day they are brought in) and their résumés as CVs while
+the profile has room (other files stay on the archive page; JobAdder's pay is
+not copied); the archive page then says "Brought into
+HyPlug on …" with a link, and the candidate's history says who brought them
+in. A person is brought in once. JobAdder's dates never send an email or start
+an automation, a reminder or an invoice. Audited with ids, counts and field
+names only.
+
+**From JobAdder: clients, jobs, placements and invoices** ✅ (1.196.0, part 2
+of 2). The same import brings JobAdder's companies and contacts, found among
+HyPlug's by the duplicate rules' exact keys only (a company's website address,
+else its name in any case or accents; a contact's email, else the same name at
+the same company; never a lookalike) and left as they are, else made and marked
+**From JobAdder** on their page. Its jobs are made on their company and contact
+with JobAdder's status kept as written ("From JobAdder · Closed - Filled" on the
+job's page) beside HyPlug's reading of it (open, closed or filled). Its
+placements appear on **Placements** with a **From JobAdder** tag and JobAdder's
+status: on their job, about the person in the archive (their link opens the
+archive page, or the candidate once brought in), with the salary and fee as
+JobAdder recorded them (only what HyPlug can hold exactly as written; a fee is
+never worked out from a percentage), behind `placements.fees:read` like any
+other. They are read-only (no Change, no invoice), their invoice is shown as
+**Invoiced in JobAdder** (never Not invoiced or Overdue here; the fee strip
+adds their fees up apart, under Invoiced in JobAdder, in Billed but neither
+owed nor paid here), and their guarantee counts on the guarantee cards. The reports (placements per recruiter:
+"no one" for these) and a client's **all time** billing count them; the
+activity reports do not (no one here recorded them). JobAdder's invoices are
+kept in the archive, behind the same fee permission. Nothing imported sends an
+email, starts an automation, a reminder or a guarantee alert, or calls a
+webhook.
+
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
 extracted text and any extraction warnings; files can be downloaded under their

@@ -1,5 +1,5 @@
 // One search box in the top bar for everything (1.123.0): candidates,
-// contacts, companies and jobs at once, by the dashboard's own rules
+// people kept from JobAdder (badged), contacts, companies and jobs at once, by the dashboard's own rules
 // (searchSources.ts: a name, an email or a whole phone number in any way it
 // is written, "name - company", several at once split by commas; names alike
 // for typos). Results show grouped as you type, each group with its full
@@ -155,7 +155,8 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
                     <a key={r.key} id={`global-search-${r.key}`} role="option" aria-selected={r.key === active} href={r.href}
                       className={`global-search-row${r.key === active ? " active" : ""}`}
                       onMouseEnter={() => { setActive(r.key); }} onClick={(e) => { e.preventDefault(); go(r.href); }}>
-                      <span className="global-search-name">{r.name}{r.status && <span className={`badge ${r.status}`}>{JOB_STATUS[r.status]}</span>}</span>
+                      <span className="global-search-name">{r.name}{r.status && <span className={`badge ${r.status}`}>{JOB_STATUS[r.status]}</span>}
+                        {r.badge && <span className="badge jobadder">{r.badge}</span>}</span>
                       <span className="muted small">{r.alike ? `Name alike · ${r.detail}` : r.detail}</span>
                     </a>
                   ))}

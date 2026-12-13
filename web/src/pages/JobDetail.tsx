@@ -98,6 +98,8 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
           <div className="job-meta">
             <span title="Client"><BuildingIcon /><a href={`#/companies/${j.companyId}`}>{j.companyName}</a></span>
             {j.contactId && <span title="Contact"><PersonIcon /><a href={`#/contacts/${j.contactId}`}>{j.contactName}</a></span>}
+            {j.importedFrom && <span className="pill" title="Imported from JobAdder: its status there, as written">
+              From JobAdder{j.sourceStatus ? ` · ${j.sourceStatus}` : ""}</span>}
             <Owner chip what="job" ownerId={j.ownerId} ownerName={j.ownerName} canChange={permissions.includes("jobs:update")}
               save={async (ownerId) => {
                 unwrap(await api.PUT("/v1/jobs/{jobId}/owner", { params: { path: { jobId: j.id } }, body: { ownerId } }));

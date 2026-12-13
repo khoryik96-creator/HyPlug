@@ -56,7 +56,7 @@ func TestPlacementSheet(t *testing.T) {
 		assert.Equal(t, "Finance Lead", p.JobTitle)
 		assert.Equal(t, "Maju Foods (M) Sdn Bhd", p.CompanyName)
 		assert.Equal(t, api.PlacementJobTypePermanent, p.JobType)
-		assert.Equal(t, "Finance Lead", a.placements(token, "?applicationId="+p.ApplicationId).Items[0].JobTitle, "and in the list")
+		assert.Equal(t, "Finance Lead", a.placements(token, "?applicationId="+p.ApplicationId.MustGet()).Items[0].JobTitle, "and in the list")
 
 		p = a.placement(http.MethodPatch, path, token, map[string]any{"version": p.Version, "jobTitle": "", "poNumber": nil, "endDate": nil}, http.StatusOK)
 		assert.Equal(t, "Finance Manager", p.JobTitle, "cleared: the job's title again")

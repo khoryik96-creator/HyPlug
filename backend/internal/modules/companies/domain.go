@@ -44,6 +44,7 @@ type Company struct {
 	IndustryPending bool
 	OwnerID         *string // the user it belongs to; nil for nobody
 	OwnerName       *string // nil without an owner, or for a user who is gone
+	ImportedFrom    *string // jobadder: made by hp jobadder-import (1.196.0)
 }
 
 // IndustryPickWait is how long a company counts as waiting for the AI's

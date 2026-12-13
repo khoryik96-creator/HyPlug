@@ -2,7 +2,7 @@
 
 -- name: InsertPlacement :one
 INSERT INTO placement (tenant_id, application_id, recruiter_id, start_date, guarantee_days, job_title, company_name, job_type, po_number, end_date, created_by)
-VALUES (app_current_tenant(), @application_id, sqlc.narg(recruiter_id), @start_date, @guarantee_days,
+VALUES (app_current_tenant(), @application_id::text, sqlc.narg(recruiter_id), @start_date, @guarantee_days,
   sqlc.narg(job_title), sqlc.narg(company_name), @job_type, sqlc.narg(po_number), sqlc.narg(end_date), app_current_user())
 RETURNING *;
 
@@ -11,24 +11,24 @@ SELECT * FROM placement WHERE id = @id;
 
 -- Which of these applications have a placement (merging candidates keeps them).
 -- name: ApplicationsWithPlacements :many
-SELECT application_id FROM placement WHERE application_id = ANY(@ids::text[]);
+SELECT application_id::text AS application_id FROM placement WHERE application_id = ANY(@ids::text[]);
 
 -- An application's placement (there is at most one).
 -- name: PlacementOfApplication :one
-SELECT * FROM placement WHERE application_id = @application_id;
+SELECT * FROM placement WHERE application_id = @application_id::text;
 
 -- The candidate was moved out of placed: an active placement is backed out
 -- (its sheet stays, its fee no longer counts). No row: none stood.
 -- name: BackOutPlacement :one
 UPDATE placement SET status = 'backed_out', version = version + 1, updated_at = now()
-WHERE application_id = @application_id AND status = 'active'
+WHERE application_id = @application_id::text AND status = 'active'
 RETURNING *;
 
 -- name: ListPlacements :many
 SELECT * FROM placement
 WHERE (sqlc.narg(application_id)::text IS NULL OR application_id = sqlc.narg(application_id))
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
-  AND (sqlc.narg(invoice_status)::text IS NULL OR invoice_status = sqlc.narg(invoice_status))
+  AND (sqlc.narg(invoice_status)::text IS NULL OR (CASE WHEN imported_from IS NULL THEN invoice_status ELSE 'invoiced' END) = sqlc.narg(invoice_status))
   AND (sqlc.narg(start_from)::date IS NULL OR start_date >= sqlc.narg(start_from))
   AND (sqlc.narg(start_to)::date IS NULL OR start_date <= sqlc.narg(start_to))
 ORDER BY start_date DESC, id DESC
@@ -39,23 +39,25 @@ LIMIT 500;
 SELECT count(*) FROM placement
 WHERE (sqlc.narg(application_id)::text IS NULL OR application_id = sqlc.narg(application_id))
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
-  AND (sqlc.narg(invoice_status)::text IS NULL OR invoice_status = sqlc.narg(invoice_status))
+  AND (sqlc.narg(invoice_status)::text IS NULL OR (CASE WHEN imported_from IS NULL THEN invoice_status ELSE 'invoiced' END) = sqlc.narg(invoice_status))
   AND (sqlc.narg(start_from)::date IS NULL OR start_date >= sqlc.narg(start_from))
   AND (sqlc.narg(start_to)::date IS NULL OR start_date <= sqlc.narg(start_to));
 
 -- The fees of every placement the list's filters match (not only the 500
 -- listed) that stood, per currency and invoice status. Visible only with
--- placements.fees:read (row-level security on placement_money).
+-- placements.fees:read (row-level security on placement_money). One
+-- imported from JobAdder matches the invoiced filter but is added up on its
+-- own ('jobadder'): invoiced and chased there, neither owed nor paid here.
 -- name: PlacementFeeTotals :many
-SELECT m.fee_currency::text AS currency, p.invoice_status, sum(m.fee_amount)::text AS total
+SELECT m.fee_currency::text AS currency, (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'jobadder' END)::text AS invoice_status, sum(m.fee_amount)::text AS total
 FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND m.fee_amount IS NOT NULL
   AND (sqlc.narg(application_id)::text IS NULL OR p.application_id = sqlc.narg(application_id))
-  AND (sqlc.narg(invoice_status)::text IS NULL OR p.invoice_status = sqlc.narg(invoice_status))
+  AND (sqlc.narg(invoice_status)::text IS NULL OR (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'invoiced' END) = sqlc.narg(invoice_status))
   AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status))
   AND (sqlc.narg(start_from)::date IS NULL OR p.start_date >= sqlc.narg(start_from))
   AND (sqlc.narg(start_to)::date IS NULL OR p.start_date <= sqlc.narg(start_to))
-GROUP BY m.fee_currency, p.invoice_status;
+GROUP BY 1, 2;
 
 -- A client's billing: the fees of the placements on some applications (its
 -- jobs') that stood, per currency and invoice status, from a day on (or all).
@@ -101,7 +103,8 @@ DELETE FROM placement_money WHERE placement_id = @placement_id;
 -- Placements starting in a period, with their fee when the user may see it
 -- (row-level security leaves the money out otherwise) (reports).
 -- name: PlacementFacts :many
-SELECT p.id, p.application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
+-- Imported ones (1.196.0) count too; they have no application ('').
+SELECT p.id, coalesce(p.application_id, '')::text AS application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.start_date >= @from_day AND p.start_date <= @to_day
 ORDER BY p.start_date, p.id
@@ -188,7 +191,7 @@ WHERE placement_id = @placement_id AND scheduled_for IS DISTINCT FROM @scheduled
 -- name: ListAwaitingInvoices :many
 SELECT p.id, p.start_date
 FROM placement_invoice i JOIN placement p ON p.id = i.placement_id
-WHERE i.auto_send AND i.sent_at IS NULL AND p.status = 'active' AND p.invoice_status = 'not_invoiced';
+WHERE i.auto_send AND i.sent_at IS NULL AND p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL;
 
 -- The job queued for the invoice email is running: nothing is queued now.
 -- name: ClearInvoiceSchedule :exec
@@ -253,7 +256,7 @@ UPDATE placement_invoice SET contact_id = @to_id WHERE contact_id = @from_id;
 SELECT * FROM placement
 WHERE (sqlc.narg(ids)::text[] IS NULL OR id = ANY(sqlc.narg(ids)::text[]))
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
-  AND (sqlc.narg(invoice_status)::text IS NULL OR invoice_status = sqlc.narg(invoice_status))
+  AND (sqlc.narg(invoice_status)::text IS NULL OR (CASE WHEN imported_from IS NULL THEN invoice_status ELSE 'invoiced' END) = sqlc.narg(invoice_status))
   AND (sqlc.narg(start_from)::date IS NULL OR start_date >= sqlc.narg(start_from))
   AND (sqlc.narg(start_to)::date IS NULL OR start_date <= sqlc.narg(start_to))
 ORDER BY start_date DESC, id DESC
@@ -261,17 +264,56 @@ LIMIT 10001;
 
 -- Placements recorded in a period that still stand or fell through later
 -- (not cancelled or backed out), and who they are credited to: the
--- recruiter, else who recorded them (reports: each user's activity).
+-- recruiter, else who recorded them (reports: each user's activity). Not
+-- those imported from JobAdder: no one here recorded them.
 -- name: RecordedBetween :many
-SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at, application_id, start_date FROM placement
-WHERE status IN ('active', 'fell_through') AND created_at >= @from_time AND created_at < @to_time
+SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at, coalesce(application_id, '')::text AS application_id, start_date FROM placement
+WHERE status IN ('active', 'fell_through') AND created_at >= @from_time AND created_at < @to_time AND imported_from IS NULL
 LIMIT 50000;
 
 -- Placements that stand and are not yet invoiced, with their fee (none
--- without placements.fees:read): the revenue forecast.
+-- without placements.fees:read): the revenue forecast. Not those imported
+-- from JobAdder: their invoicing stayed there.
 -- name: PlacementsToInvoice :many
-SELECT p.id, p.application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
+SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
-WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced'
+WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL
 ORDER BY p.start_date, p.id
 LIMIT 5000;
+
+-- Imported from JobAdder (1.196.0): a placement on a job, its person only
+-- in the archive (or brought in since), as JobAdder had it. Never invoiced
+-- or changed in HyPlug: its invoice was JobAdder's, so lists and totals
+-- count it as invoiced (there), never as one to chase here.
+-- name: InsertImportedPlacement :one
+INSERT INTO placement (tenant_id, job_order_id, jobadder_person_id, candidate_name, imported_from, source_status, status,
+  start_date, end_date, guarantee_days, job_title, company_name, job_type, created_by, created_at)
+VALUES (app_current_tenant(), @job_order_id::text, sqlc.narg(jobadder_person_id), sqlc.narg(candidate_name), 'jobadder', sqlc.narg(source_status),
+  @status, @start_date, sqlc.narg(end_date), @guarantee_days, sqlc.narg(job_title), sqlc.narg(company_name), @job_type,
+  app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
+RETURNING id;
+
+-- A newer extraction of an imported placement.
+-- name: UpdateImportedPlacement :execrows
+UPDATE placement SET job_order_id = @job_order_id::text, jobadder_person_id = sqlc.narg(jobadder_person_id), candidate_name = sqlc.narg(candidate_name),
+  source_status = sqlc.narg(source_status), status = @status, start_date = @start_date, end_date = sqlc.narg(end_date),
+  guarantee_days = @guarantee_days, job_title = sqlc.narg(job_title), company_name = sqlc.narg(company_name), job_type = @job_type,
+  version = version + 1, updated_at = now()
+WHERE id = @id AND imported_from IS NOT NULL;
+
+-- A client's billing: the fees of the imported placements on its jobs
+-- that stood, per currency, from a day on (or all): added up on their own
+-- ('jobadder'), as they were invoiced and chased there.
+-- name: ImportedFeeTotals :many
+SELECT m.fee_currency::text AS currency, 'jobadder'::text AS invoice_status, sum(m.fee_amount)::text AS total
+FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
+WHERE p.status = 'active' AND m.fee_amount IS NOT NULL AND p.imported_from IS NOT NULL
+  AND p.job_order_id = ANY(@job_ids::text[])
+  AND (sqlc.narg(start_from)::date IS NULL OR p.start_date >= sqlc.narg(start_from))
+  AND (sqlc.narg(start_to)::date IS NULL OR p.start_date <= sqlc.narg(start_to))
+GROUP BY m.fee_currency;
+
+-- The placements imported from JobAdder on some jobs (they have no
+-- application): the Bin keeps a company whose jobs have one.
+-- name: ImportedPlacementsOnJobs :one
+SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_order_id = ANY(@job_ids::text[]);

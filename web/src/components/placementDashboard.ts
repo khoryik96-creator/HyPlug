@@ -43,7 +43,8 @@ export function guarantee(p: Placement, today: string): { state: GuaranteeState;
 export const stood = (p: Placement) => p.status !== "cancelled" && p.status !== "backed_out";
 
 /** The invoice was sent and its due day has passed without payment (of a placement that stands). */
-export const overdue = (p: Placement, today: string) => stood(p) && p.invoiceStatus === "invoiced" && p.invoicing.dueOn < today;
+/** Invoiced and past its due date: never one from JobAdder (its invoice was chased there). */
+export const overdue = (p: Placement, today: string) => stood(p) && !p.importedFrom && p.invoiceStatus === "invoiced" && p.invoicing.dueOn < today;
 
 export type Kpi = "all" | "starting" | "in_guarantee" | "ending_soon" | "not_invoiced" | "overdue" | "replacement";
 export const KPIS: { key: Kpi; label: string; hint: string }[] = [

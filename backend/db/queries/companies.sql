@@ -337,3 +337,28 @@ SELECT id, name, created_at FROM company
  WHERE created_by = @user_id AND made_from = 'lead' AND created_at >= @since
  ORDER BY created_at DESC, id DESC
  LIMIT 50;
+
+-- Imported from JobAdder (1.196.0): the company already here by the
+-- duplicate rules' exact keys only, its website's address (site_key) or its
+-- name (any case or accents), never a lookalike; binned ones too (they hold
+-- the name). The website first, then the name; the oldest of several.
+-- name: MatchImportedCompany :one
+SELECT id, (site_key IS NOT DISTINCT FROM app_site_key(sqlc.narg(website)::text) AND sqlc.narg(website)::text IS NOT NULL)::boolean AS by_website
+FROM company
+WHERE (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text))
+   OR name_key = app_normalize_text(@name::text)
+ORDER BY (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)) DESC, id
+LIMIT 1;
+
+-- Matching sees binned companies too, for the rest of the transaction.
+-- name: ShowBinnedCompaniesForImport :exec
+SELECT set_config('app.show_binned', 'on', true);
+
+-- name: HideBinnedCompaniesAfterImport :exec
+SELECT set_config('app.show_binned', '', true);
+
+-- name: InsertImportedCompany :one
+INSERT INTO company (tenant_id, name, type, website, phone, imported_from, created_by, created_at)
+VALUES (app_current_tenant(), @name, 'client', sqlc.narg(website), sqlc.narg(phone), 'jobadder', app_current_user(),
+  coalesce(sqlc.narg(created_at)::timestamptz, now()))
+RETURNING id;

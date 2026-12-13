@@ -111,6 +111,17 @@ func TestTotals(t *testing.T) {
 	}, totals, "fallen-through placements do not count")
 }
 
+func TestTotalsKeepJobAdderFeesApart(t *testing.T) {
+	totals := Totals([]FeeLine{
+		{Status: Active, InvoiceStatus: Invoiced, Amount: "1000.00", Currency: "MYR"},
+		{Status: Active, InvoiceStatus: InJobAdder, Amount: "21600", Currency: "MYR"},
+		{Status: Active, InvoiceStatus: InJobAdder, Amount: "9800.50", Currency: "MYR"},
+	})
+	assert.Equal(t, []FeeTotal{
+		{Currency: "MYR", Total: "32400.50", NotInvoiced: "0.00", Invoiced: "1000.00", Paid: "0.00", InJobAdder: "31400.50"},
+	}, totals, "fees invoiced in JobAdder are billed, but neither owed nor paid here")
+}
+
 func TestReplacementOwedAfterAFallThrough(t *testing.T) {
 	today := day("2026-11-03")
 	d, _, _ := Normalize(Details{StartDate: day("2026-12-01"), GuaranteeDays: 90, Status: FellThrough, LeftOn: ptr(day("2027-01-15"))}, today)

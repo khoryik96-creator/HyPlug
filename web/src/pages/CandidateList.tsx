@@ -6,6 +6,7 @@ import { candidatesKey } from "../api/keys";
 import { ExportButton } from "../components/ExportButton";
 import { downloadExport } from "../api/files";
 import { CvImports } from "../components/CvImports";
+import { FromJobAdder } from "../components/jobadder/FromJobAdder";
 import { CV_TYPES } from "../components/DropZone";
 import { DropHint, usePageDrop } from "../components/PageDrop";
 import { BooleanSearchBox, ListSearchError, looksBoolean } from "../components/search/BooleanSearchBox";
@@ -289,6 +290,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         </table>
       </PinnedScroll>}
       {openAs === "profile" && more}
+      {plainQ.trim() && !folder && <FromJobAdder q={plainQ} />}
       </WithFolders>
     </main>
   );
@@ -298,12 +300,8 @@ type Hit = Schemas["CandidateSearchHit"];
 
 // The chosen order is kept on this device (a convenience only).
 const SORT_KEY = "hiringplug.candidates.sort";
-function readSort(): CandidateSort {
-  try { return (window.localStorage.getItem(SORT_KEY) ?? "newest") as CandidateSort; } catch { return "newest"; }
-}
-function keepSort(v: CandidateSort) {
-  try { window.localStorage.setItem(SORT_KEY, v); } catch { /* only a convenience */ }
-}
+function readSort(): CandidateSort { try { return (window.localStorage.getItem(SORT_KEY) ?? "newest") as CandidateSort; } catch { return "newest"; } }
+function keepSort(v: CandidateSort) { try { window.localStorage.setItem(SORT_KEY, v); } catch { /* only a convenience */ } }
 
 const FunnelIcon = () => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M2 3h12l-4.6 5.6v4.2l-2.8 1.4V8.6z" /></svg>

@@ -725,6 +725,7 @@ type Company struct {
 	TouchedAt           time.Time
 	OwnerID             *string
 	MadeFrom            *string
+	ImportedFrom        *string
 }
 
 type CompanyBenefit struct {
@@ -815,6 +816,7 @@ type Contact struct {
 	NameWords         []string
 	TouchedAt         time.Time
 	OwnerID           *string
+	ImportedFrom      *string
 }
 
 type ContactEmploymentCheck struct {
@@ -1707,6 +1709,8 @@ type JobOrder struct {
 	Country         *string
 	IntakeDate      pgtype.Date
 	BinnedAt        *time.Time
+	ImportedFrom    *string
+	SourceStatus    *string
 }
 
 type JobOrderSalary struct {
@@ -1769,6 +1773,124 @@ type JobStagePlan struct {
 	Customized bool
 	UpdatedBy  string
 	UpdatedAt  time.Time
+}
+
+type JobadderFile struct {
+	ID          string
+	TenantID    string
+	SourceKey   string
+	PersonID    *string
+	NoteID      *string
+	FileName    string
+	ContentType string
+	SizeBytes   int64
+	Sha256      string
+	StorageKey  string
+	Meta        *string
+	ImportID    string
+	ImportedAt  time.Time
+}
+
+type JobadderImport struct {
+	ID         string
+	TenantID   string
+	Snapshot   string
+	Source     string
+	Demo       bool
+	Counts     []byte
+	StartedAt  time.Time
+	FinishedAt *time.Time
+}
+
+type JobadderInvoice struct {
+	ID            string
+	TenantID      string
+	JobadderID    string
+	JobJobadderID string
+	JobOrderID    *string
+	Record        string
+	RecordSha256  string
+	InvoiceNumber *string
+	InvoicedOn    pgtype.Date
+	Amount        *string
+	Currency      *string
+	Status        *string
+	ImportID      string
+	ImportedAt    time.Time
+}
+
+type JobadderNote struct {
+	ID           string
+	TenantID     string
+	JobadderID   string
+	Record       string
+	RecordSha256 string
+	Kind         *string
+	Subject      *string
+	Body         *string
+	Author       *string
+	NotedAt      *time.Time
+	ImportID     string
+	ImportedAt   time.Time
+}
+
+type JobadderNotePerson struct {
+	TenantID string
+	NoteID   string
+	PersonID string
+}
+
+type JobadderPerson struct {
+	ID              string
+	TenantID        string
+	JobadderID      string
+	Record          string
+	RecordSha256    string
+	FirstName       string
+	LastName        string
+	Email           *string
+	Phone           *string
+	Mobile          *string
+	CurrentTitle    *string
+	CurrentEmployer *string
+	LastActiveAt    *time.Time
+	SearchText      *string
+	PhoneDigits     *string
+	CandidateID     *string
+	BroughtBy       *string
+	BroughtAt       *time.Time
+	ErasedAt        *time.Time
+	ImportID        string
+	ImportedAt      time.Time
+}
+
+type JobadderPersonCompensation struct {
+	PersonID string
+	TenantID string
+	Fields   string
+	Original string
+}
+
+type JobadderRecord struct {
+	ID            string
+	TenantID      string
+	Entity        string
+	JobadderID    string
+	Record        string
+	RecordSha256  string
+	TargetID      *string
+	TargetVersion *int32
+	MatchedBy     *string
+	LeftOut       *string
+	ImportID      string
+	ImportedAt    time.Time
+}
+
+type JobadderRecordPay struct {
+	RecordID string
+	TenantID string
+	Fields   string
+	Original string
 }
 
 type LeadFollow struct {
@@ -2161,29 +2283,34 @@ type OutlookBusy struct {
 }
 
 type Placement struct {
-	ID            string
-	TenantID      string
-	Version       int32
-	ApplicationID string
-	RecruiterID   *string
-	StartDate     pgtype.Date
-	GuaranteeDays int32
-	Status        string
-	LeftOn        pgtype.Date
-	StatusNote    *string
-	InvoiceStatus string
-	InvoiceNumber *string
-	InvoicedOn    pgtype.Date
-	PaidOn        pgtype.Date
-	CreatedBy     string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Replacement   string
-	JobTitle      *string
-	CompanyName   *string
-	JobType       string
-	PoNumber      *string
-	EndDate       pgtype.Date
+	ID               string
+	TenantID         string
+	Version          int32
+	ApplicationID    *string
+	RecruiterID      *string
+	StartDate        pgtype.Date
+	GuaranteeDays    int32
+	Status           string
+	LeftOn           pgtype.Date
+	StatusNote       *string
+	InvoiceStatus    string
+	InvoiceNumber    *string
+	InvoicedOn       pgtype.Date
+	PaidOn           pgtype.Date
+	CreatedBy        string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	Replacement      string
+	JobTitle         *string
+	CompanyName      *string
+	JobType          string
+	PoNumber         *string
+	EndDate          pgtype.Date
+	JobOrderID       *string
+	ImportedFrom     *string
+	SourceStatus     *string
+	CandidateName    *string
+	JobadderPersonID *string
 }
 
 type PlacementInvoice struct {

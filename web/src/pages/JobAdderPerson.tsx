@@ -1,0 +1,119 @@
+// A person kept in the JobAdder archive (1.196.0), read-only: their record
+// exactly as it was extracted (every field, in its order), their pay only
+// for roles that see salaries, their notes and files, and Bring into HyPlug.
+// Once brought in, the page links to the candidate they are.
+import { useMutation, useQuery } from "@tanstack/react-query";
+
+import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { downloadFrom } from "../api/files";
+import { jobadderPersonKey } from "../api/keys";
+import { ErrorMessage } from "../components/ErrorMessage";
+import { BringIn } from "../components/jobadder/BringIn";
+import { archiveBadge, fieldPath } from "../components/jobadder/jobadder";
+import { useTabName } from "../components/openRecords";
+import { fileSize } from "./Backups";
+import "../components/jobadder/archive.css";
+
+type Person = Schemas["JobadderPerson"];
+type File = Schemas["JobadderFile"];
+
+const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function Fields({ fields }: { fields: Schemas["JobadderField"][] }) {
+  return (
+    <dl className="archive-fields">
+      {fields.map((f, i) => <div key={i} style={{ display: "contents" }}><dt>{fieldPath(f.path) || "(the record)"}</dt><dd>{f.value || "—"}</dd></div>)}
+    </dl>
+  );
+}
+
+function Files({ personId, files }: { personId: string; files: File[] }) {
+  const download = useMutation({ mutationFn: (f: File) => downloadFrom(`/v1/jobadder/people/${personId}/files/${f.id}`, f.fileName, f.contentType) });
+  return (
+    <>
+      <ul className="archive-files">
+        {files.map((f) => (
+          <li key={f.id}>
+            <button type="button" className="link" onClick={() => { download.mutate(f); }}>{f.fileName}</button>
+            {f.kind && <span className="badge">{f.kind}</span>}
+            <span className="muted small">{fileSize(f.sizeBytes)}</span>
+          </li>
+        ))}
+      </ul>
+      {download.error && <ErrorMessage error={download.error} />}
+    </>
+  );
+}
+
+function Notes({ person }: { person: Person }) {
+  if (person.notesRestricted) return <p className="muted">Hidden: your role does not read notes.</p>;
+  if (person.notes.length === 0) return <p className="muted">No notes in their record.</p>;
+  return (
+    <>
+      {person.notes.map((n) => {
+        const files = person.files.filter((f) => f.noteId === n.id);
+        return (
+          <article key={n.id} className="archive-note">
+            <div className="muted small">{[n.kind, n.author, n.notedAt && day(n.notedAt)].filter(Boolean).join(" · ")}</div>
+            {n.subject && <strong>{n.subject}</strong>}
+            <p className="archive-note-body">{n.body ?? ""}</p>
+            {files.length > 0 && <Files personId={person.id} files={files} />}
+          </article>
+        );
+      })}
+    </>
+  );
+}
+
+export function JobAdderPerson({ id, permissions }: { id: string; permissions: Permission[] }) {
+  const person = useQuery({
+    queryKey: jobadderPersonKey(id),
+    queryFn: async () => unwrap(await api.GET("/v1/jobadder/people/{personId}", { params: { path: { personId: id } } })),
+  });
+  useTabName(`#/jobadder/${id}`, person.data?.fullName);
+  const p = person.data;
+  if (!p) return person.error ? <main className="roomy"><a href="#/candidates">← Candidates</a><ErrorMessage error={person.error} /></main> : <p className="muted">Loading…</p>;
+  const own = p.files.filter((f) => !f.noteId);
+  const work = [p.currentTitle, p.currentEmployer].filter(Boolean).join(" · ");
+  const contact = [p.email, p.phone].filter(Boolean).join(" · ");
+  return (
+    <main className="roomy">
+      <a href="#/candidates">← Candidates</a>
+      <header className="archive-head">
+        <h1>{p.fullName} <span className="badge jobadder">{archiveBadge(p.lastActiveAt)}</span></h1>
+        {work && <div>{work}</div>}
+        {contact && <div className="muted">{contact}</div>}
+      </header>
+      {p.candidateId ? (
+        <p className="panel" role="status">
+          Brought into HyPlug{p.broughtAt ? ` on ${day(p.broughtAt)}` : ""}. <a href={`#/candidates/${p.candidateId}`}>Open {p.fullName} in HyPlug</a>
+        </p>
+      ) : permissions.includes("candidates:create") && <BringIn personId={p.id} name={p.fullName} />}
+      <p className="panel archive-readonly small">
+        Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {day(p.importedAt)}): nothing here can be changed.
+      </p>
+      <section className="panel" aria-label="Their record">
+        <h3>Their record</h3>
+        <Fields fields={p.fields} />
+      </section>
+      <section className="panel" aria-label="Salary">
+        <h3>Salary</h3>
+        {p.compensationRestricted ? <p className="muted">Hidden: your role does not see salaries.</p>
+          : p.compensation ? <Fields fields={p.compensation} /> : <p className="muted">None in their record.</p>}
+      </section>
+      <section className="panel" aria-label="Notes">
+        <h3>Notes{p.notes.length > 0 ? ` (${String(p.notes.length)})` : ""}</h3>
+        <Notes person={p} />
+      </section>
+      <section className="panel" aria-label="Files">
+        <h3>Files</h3>
+        {p.filesRestricted ? <p className="muted">Hidden: your role does not open CVs and files.</p>
+          : own.length > 0 ? <Files personId={p.id} files={own} /> : <p className="muted">No files of their own.</p>}
+      </section>
+      <details className="panel">
+        <summary>The record as extracted</summary>
+        <pre className="archive-record">{p.record}</pre>
+      </details>
+    </main>
+  );
+}

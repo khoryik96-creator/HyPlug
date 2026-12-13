@@ -1,0 +1,55 @@
+// Bring into HyPlug (1.196.0), on an archive person's page: through the one
+// duplicate check, they become a candidate, or join the candidate they
+// already are (only empty fields are filled; nothing they have is changed),
+// with their notes as notes and their résumés as CVs. Their record stays
+// here, read-only, linked to the candidate.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api, type Schemas, unwrap } from "../../api/client";
+import { candidatesKey, jobadderKey } from "../../api/keys";
+import { fieldName } from "../activityText";
+import { ErrorMessage } from "../ErrorMessage";
+
+const BY: Record<string, string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
+const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+
+/** What bringing them in did, in words. */
+export function broughtText(b: Schemas["JobadderBrought"]): string {
+  const how = b.joined
+    ? `They were in HyPlug already (the same ${BY[b.by ?? ""] ?? "details"}): joined to that candidate${b.filled.length > 0 ? `, filling in ${b.filled.map(fieldName).join(", ")}` : ", nothing they have changed"}.`
+    : "Added as a new candidate.";
+  const kept = [count(b.notesAdded, "note", "notes"), count(b.filesAdded, "CV", "CVs")].join(" and ");
+  const left = b.filesLeft > 0 ? ` ${count(b.filesLeft, "file stays", "files stay")} on this page.` : "";
+  return `${how} ${kept} brought in.${left}`;
+}
+
+export function BringIn({ personId, name }: { personId: string; name: string }) {
+  const client = useQueryClient();
+  const bring = useMutation({
+    mutationFn: async () => unwrap(await api.POST("/v1/jobadder/people/{personId}/bring", { params: { path: { personId } } })),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: jobadderKey });
+      await client.invalidateQueries({ queryKey: candidatesKey });
+    },
+    // Someone else brought them in meanwhile: the page shows who they are now.
+    onError: () => client.invalidateQueries({ queryKey: jobadderKey }),
+  });
+  if (bring.data) {
+    return (
+      <p role="status" className="panel">
+        {broughtText(bring.data)} <a href={`#/candidates/${bring.data.candidateId}`}>Open {name} in HyPlug</a>
+      </p>
+    );
+  }
+  return (
+    <div className="panel archive-bring">
+      <div className="row spread">
+        <span className="muted small">Makes them a candidate, or joins the candidate they already are (only empty fields are filled), with their notes and CVs.</span>
+        <button type="button" className="primary" disabled={bring.isPending} onClick={() => { bring.mutate(); }}>
+          {bring.isPending ? "Bringing in…" : "Bring into HyPlug"}
+        </button>
+      </div>
+      {bring.error && <ErrorMessage error={bring.error} />}
+    </div>
+  );
+}

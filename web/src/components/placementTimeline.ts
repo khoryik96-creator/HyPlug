@@ -32,6 +32,7 @@ export type InvoiceBadge = { state: "paid" | "due" | "overdue" | "none"; label: 
 
 /** Where the invoice stands, as a pill and a line under it. */
 export function invoiceBadge(p: Placement, today: string): InvoiceBadge {
+  if (p.importedFrom) return { state: "none", label: "Invoiced in JobAdder", note: "not invoiced or chased here" };
   const due = `due ${formatDay(p.invoicing.dueOn)}`;
   if ((p.status === "cancelled" || p.status === "backed_out") && p.invoiceStatus === "not_invoiced") return { state: "none", label: "No invoice", note: "" };
   // Invoiced, then the candidate or client pulled out: nothing is owed now.

@@ -361,7 +361,7 @@ func duplicateName(existingID string) error {
 
 func fromRow(r store.Company) Company {
 	return Company{
-		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OwnerID: r.OwnerID,
+		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OwnerID: r.OwnerID, ImportedFrom: r.ImportedFrom,
 		Details: Details{
 			Name: r.Name, Type: r.Type, Category: r.Category, Website: r.Website, LinkedinURL: r.LinkedinUrl, Industry: r.Industry, Size: r.Size,
 			Phone: r.Phone, Address: r.Address, City: r.City, Country: r.Country,

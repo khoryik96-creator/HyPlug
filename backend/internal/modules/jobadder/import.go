@@ -1,0 +1,353 @@
+package jobadder
+
+// hp jobadder-import: MigratorX's export into the archive, exactly as
+// extracted. The export is checked first (every part, every object's
+// SHA-256), its indexes staged in the database, then the people, their
+// notes and their files are written in batches, each batch one transaction
+// of the company (as the system) with an audit entry naming the rows (ids
+// only). A dry run checks and reads the same, and writes nothing.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/export"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+)
+
+// ImportOptions is one run of the importer.
+type ImportOptions struct {
+	Tenant   string   // the company (tnt_...)
+	DryRun   bool     // check and count, write nothing
+	Manifest string   // the manifest ZIP
+	Parts    []string // the object part ZIPs (any order)
+	Progress io.Writer
+}
+
+// ImportCounts is what a run did (or, dry, would do): numbers and ids only.
+type ImportCounts struct {
+	People struct {
+		Added, Updated, Unchanged int
+		Kept                      int // brought into HyPlug since: left as they were
+		Erased                    int // deleted for good in HyPlug since: left out
+		NoProfile                 int // only referred to in the export: no profile to keep
+		WithPay                   int // with fields that hold pay (kept in their own table)
+	}
+	Notes struct {
+		Added, Updated, Unchanged int
+		NotAboutPeople            int // about no one in the archive (a company's, a job's): not kept yet
+	}
+	Files struct {
+		Added, Unchanged int
+		NoOwner          int      // of no one (or no note) in the archive
+		NotKept          []string // too large, or a virus found: where JobAdder served them
+	}
+	Objects int // objects checked
+
+	// Part 2: JobAdder's companies and contacts (found in HyPlug by the
+	// duplicate rules' exact keys, else made), jobs, placements and invoices.
+	Companies struct {
+		Added, Matched, Unchanged int
+	}
+	Contacts struct {
+		Added, Matched, Unchanged int
+		NoCompany                 int // their company not in HyPlug: kept in the archive only
+	}
+	Jobs struct {
+		Added, Updated, Unchanged int
+		Kept                      int // changed in HyPlug since: left as they are
+		NoCompany                 int // kept in the archive only
+	}
+	Placements struct {
+		Added, Updated, Unchanged int
+		NoJob, NoStartDate        int // kept in the archive only
+		FeesUnread                int // a salary or fee given that HyPlug cannot hold as written: none recorded for it
+	}
+	Invoices struct {
+		Added, Updated, Unchanged int
+		NoJob                     int // of a job not in HyPlug (kept, on no job)
+		AmountsUnread             int // not added to the totals (not an amount as written)
+	}
+	// Years are the export's jobs (by when made), placements (by start) and
+	// invoices (by date) per year, with the fees and invoiced amounts: only
+	// the command prints them; they are never logged, kept or audited.
+	Years map[int]*Year
+}
+
+// Year is a year's count, and its fees and invoiced amounts per currency
+// (cancelled placements not counted).
+type Year struct {
+	Jobs, Placements, Invoices int
+	Fees, Invoiced             map[string]*big.Rat
+}
+
+// year is the tally of a day's year (0: no day given).
+func (c *ImportCounts) year(t *time.Time) *Year {
+	y := 0
+	if t != nil {
+		y = t.Year()
+	}
+	if c.Years == nil {
+		c.Years = map[int]*Year{}
+	}
+	if c.Years[y] == nil {
+		c.Years[y] = &Year{Fees: map[string]*big.Rat{}, Invoiced: map[string]*big.Rat{}}
+	}
+	return c.Years[y]
+}
+
+// add adds an amount (exact, as written) to a currency's total.
+func add(totals map[string]*big.Rat, cur, amount string) {
+	v, ok := new(big.Rat).SetString(amount)
+	if !ok {
+		return
+	}
+	if totals[cur] == nil {
+		totals[cur] = new(big.Rat)
+	}
+	totals[cur].Add(totals[cur], v)
+}
+
+// maxRecordBytes bounds a saved JSON response read whole (MigratorX indexes
+// none larger than 32 MiB).
+const maxRecordBytes = 32 << 20
+
+// maxFileBytes bounds a file kept in the file store (read whole to be
+// checked for viruses).
+const maxFileBytes = 256 << 20
+
+// batchSize is how many records a write transaction takes.
+const batchSize = 200
+
+// importer is one run.
+type importer struct {
+	s       *Service
+	opts    ImportOptions
+	who     authz.Principal
+	stage   *stage
+	objects *export.Objects
+	run     string // the jobadder_import row ("" on a dry run)
+	counts  ImportCounts
+	cache   blobCache
+	dry     pgx.Tx // a dry run's one transaction (rolled back at the end)
+}
+
+// Import runs the importer.
+func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
+	if opts.Progress == nil {
+		opts.Progress = io.Discard
+	}
+	m, err := export.OpenManifest(opts.Manifest)
+	if err != nil {
+		return ImportCounts{}, err
+	}
+	defer func() { _ = m.Close() }()
+	im := &importer{s: s, opts: opts, who: authz.System(opts.Tenant)}
+	if err := im.checkCompany(ctx); err != nil {
+		return ImportCounts{}, err
+	}
+	im.stage, err = openStage(ctx, s.pool)
+	if err != nil {
+		return ImportCounts{}, err
+	}
+	defer im.stage.close(ctx)
+	im.say("Reading the export's indexes (%s)…", opts.Manifest)
+	if err := im.stage.load(ctx, m); err != nil {
+		return ImportCounts{}, err
+	}
+	im.say("Checking %d object parts (every file's SHA-256)…", len(m.Parts))
+	paths, err := im.verify(ctx, m)
+	if err != nil {
+		return ImportCounts{}, err
+	}
+	if err := im.stage.index(ctx); err != nil {
+		return ImportCounts{}, err
+	}
+	if n, err := im.stage.missing(ctx); err != nil {
+		return ImportCounts{}, err
+	} else if n > 0 {
+		return ImportCounts{}, fmt.Errorf("%w: the indexes point at %d objects no part holds", export.ErrIntegrity, n)
+	}
+	im.objects = export.NewObjects(paths)
+	defer func() { _ = im.objects.Close() }()
+	if opts.DryRun { // one transaction, rolled back: later steps see what earlier ones would write
+		err := database.InTx(ctx, s.pool, im.who, func(tx pgx.Tx) error {
+			im.dry = tx
+			if err := im.start(ctx, m); err != nil {
+				return err
+			}
+			if err := im.steps(ctx); err != nil {
+				return err
+			}
+			return errDry
+		})
+		im.dry, im.run = nil, ""
+		if !errors.Is(err, errDry) {
+			return im.counts, err
+		}
+		return im.counts, nil
+	}
+	if err := im.start(ctx, m); err != nil {
+		return ImportCounts{}, err
+	}
+	if err := im.steps(ctx); err != nil {
+		return im.counts, err
+	}
+	if err := im.finish(ctx); err != nil {
+		return im.counts, err
+	}
+	return im.counts, nil
+}
+
+// steps writes the archive's people, notes and files, then the companies,
+// contacts, jobs, placements and invoices.
+func (im *importer) steps(ctx context.Context) error {
+	for _, step := range []struct {
+		what string
+		run  func(context.Context) error
+	}{{"people", im.people}, {"notes", im.notes}, {"files", im.files}, {"companies", im.companies}, {"contacts", im.contacts},
+		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices}} {
+		im.say("Importing %s…", step.what)
+		if err := step.run(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (im *importer) say(format string, args ...any) {
+	_, _ = fmt.Fprintf(im.opts.Progress, format+"\n", args...)
+}
+
+// checkCompany refuses a company that is not on the server.
+func (im *importer) checkCompany(ctx context.Context) error {
+	if im.opts.Tenant == "" {
+		return errors.New("-company is required (the company's tnt_ id)")
+	}
+	var exists bool
+	err := database.InTx(ctx, im.s.pool, im.who, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM tenant WHERE id = app_current_tenant())`).Scan(&exists)
+	})
+	if err == nil && !exists {
+		err = fmt.Errorf("no company %s", im.opts.Tenant)
+	}
+	return err
+}
+
+// verify checks every part and stages where each object is.
+func (im *importer) verify(ctx context.Context, m *export.Manifest) ([]string, error) {
+	var rows [][]any
+	flush := func() error {
+		if len(rows) == 0 {
+			return nil
+		}
+		err := im.stage.objects(ctx, rows)
+		rows = rows[:0]
+		return err
+	}
+	paths, err := export.VerifyParts(m, im.opts.Parts, func(part int, o export.Object) error {
+		im.counts.Objects++
+		rows = append(rows, []any{o.ID, part, o.SHA256, o.Bytes})
+		if len(rows) >= 1000 {
+			return flush()
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return paths, flush()
+}
+
+// start records the run.
+func (im *importer) start(ctx context.Context, m *export.Manifest) error {
+	return im.write(ctx, func(tx pgx.Tx) error {
+		id, err := store.New(tx).StartJobadderImport(ctx, store.StartJobadderImportParams{
+			Snapshot: cut(m.Snapshot, 200), Source: cut(m.Report.Summary.Source, 200), Demo: m.Demo,
+		})
+		im.run = id
+		return err
+	})
+}
+
+// finish records what the run did (numbers only) and audits it.
+func (im *importer) finish(ctx context.Context) error {
+	summary := im.summary()
+	raw, err := json.Marshal(summary)
+	if err != nil {
+		return err
+	}
+	return database.InTx(ctx, im.s.pool, im.who, func(tx pgx.Tx) error {
+		if err := store.New(tx).FinishJobadderImport(ctx, store.FinishJobadderImportParams{ID: im.run, Counts: raw}); err != nil {
+			return err
+		}
+		return im.s.audit(ctx, tx, "jobadder.import_finished", "jobadder_import", im.run, summary)
+	})
+}
+
+// summary is the run's counts as kept and audited (numbers only).
+func (im *importer) summary() map[string]any {
+	c := im.counts
+	return map[string]any{
+		"people": map[string]int{"added": c.People.Added, "updated": c.People.Updated, "unchanged": c.People.Unchanged,
+			"kept": c.People.Kept, "erased": c.People.Erased, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
+		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
+			"notAboutPeople": c.Notes.NotAboutPeople},
+		"files":     map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
+		"objects":   c.Objects,
+		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged},
+		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,
+			"noCompany": c.Contacts.NoCompany},
+		"jobs": map[string]int{"added": c.Jobs.Added, "updated": c.Jobs.Updated, "unchanged": c.Jobs.Unchanged, "kept": c.Jobs.Kept,
+			"noCompany": c.Jobs.NoCompany},
+		"placements": map[string]int{"added": c.Placements.Added, "updated": c.Placements.Updated, "unchanged": c.Placements.Unchanged,
+			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "feesUnread": c.Placements.FeesUnread},
+		"invoices": map[string]int{"added": c.Invoices.Added, "updated": c.Invoices.Updated, "unchanged": c.Invoices.Unchanged,
+			"noJob": c.Invoices.NoJob},
+	}
+}
+
+// write runs f in one transaction of the company, unless the run is dry
+// (then f runs inside the dry run's one transaction, rolled back at the
+// end: it writes nothing that stays).
+func (im *importer) write(ctx context.Context, f func(tx pgx.Tx) error) error {
+	if im.dry == nil {
+		return database.InTx(ctx, im.s.pool, im.who, f)
+	}
+	return pgx.BeginFunc(ctx, im.dry, f) // a savepoint
+}
+
+var errDry = errors.New("dry run: rolled back")
+
+// blobCache keeps the last few saved responses read (a page of 100
+// candidates is one response).
+type blobCache struct {
+	ids  []string
+	data [][]byte
+}
+
+func (im *importer) blob(id string, part int, sha string, size int64) ([]byte, error) {
+	for i, cached := range im.cache.ids {
+		if cached == id {
+			return im.cache.data[i], nil
+		}
+	}
+	data, err := im.objects.Read(part, id, sha, size, maxRecordBytes)
+	if err != nil {
+		return nil, err
+	}
+	if len(im.cache.ids) >= 4 {
+		im.cache.ids, im.cache.data = im.cache.ids[1:], im.cache.data[1:]
+	}
+	im.cache.ids, im.cache.data = append(im.cache.ids, id), append(im.cache.data, data)
+	return data, nil
+}

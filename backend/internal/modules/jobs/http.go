@@ -138,6 +138,7 @@ func toAPI(v View) api.JobOrder {
 		Country: c.OrNull(d.Country), IntakeDate: openapi_types.Date{Time: d.IntakeDate},
 		RestrictedFields: []api.JobRestrictedField{}, OwnerId: c.OrNull(v.OwnerID), OwnerName: c.OrNull(v.OwnerName),
 		CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+		ImportedFrom: c.OrNull(c.Convert[api.JobOrderImportedFrom](v.ImportedFrom)), SourceStatus: c.OrNull(v.SourceStatus),
 	}
 	if v.SalaryRestricted {
 		out.RestrictedFields = append(out.RestrictedFields, api.JobRestrictedFieldSalary)

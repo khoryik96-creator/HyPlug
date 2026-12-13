@@ -55,9 +55,12 @@ func (s *Service) sentInvoiceOpened(ctx context.Context, tx pgx.Tx, row store.Pl
 	if err != nil || m == nil || m.Salary == nil || m.FeePercent == nil {
 		return err
 	}
-	apps, err := s.applications.Briefs(ctx, tx, []string{row.ApplicationID})
+	if row.ApplicationID == nil {
+		return nil // imported: no candidate here to count it for
+	}
+	apps, err := s.applications.Briefs(ctx, tx, []string{*row.ApplicationID})
 	if err != nil {
 		return err
 	}
-	return salaryview.In(ctx, tx, s.salaryViews, salaryview.Placement, apps[row.ApplicationID].CandidateID)
+	return salaryview.In(ctx, tx, s.salaryViews, salaryview.Placement, apps[*row.ApplicationID].CandidateID)
 }

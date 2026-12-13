@@ -1,0 +1,168 @@
+package jobadder
+
+// Bring into HyPlug: an archive person becomes a live candidate through the
+// one duplicate check (joined if they are here already: only empty fields
+// filled), with their notes as notes and their résumés as CVs, in one
+// transaction; the archive row then points at the candidate. Their pay
+// stays on the archive (it is never copied), as do files HyPlug does not
+// take as CVs and files of their notes. Nothing brought in fires an email,
+// an automation, a reminder or an invoice: its dates are only written into
+// the notes' text.
+
+import (
+	"context"
+	"io"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+)
+
+// Outcome is what bringing someone in did.
+type Outcome struct {
+	Brought
+	NotesAdded, FilesAdded, FilesLeft int
+}
+
+// Bring brings an archive person into HyPlug.
+func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outcome, error) {
+	var out Outcome
+	var undo []func()
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, err := q.LockJobadderPerson(ctx, id)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("JobAdder record")
+		}
+		if err != nil {
+			return err
+		}
+		if row.CandidateID != nil {
+			return apperr.New(api.ErrorCodeJOBADDERALREADYBROUGHT, "This person was brought into HyPlug already.").
+				WithDetail("candidateId", *row.CandidateID)
+		}
+		out.Brought, err = s.deps.Candidates.BringIn(ctx, tx, p, incomingOf(ReadPerson([]byte(row.Record)), row.JobadderID))
+		if err != nil {
+			return err
+		}
+		// All of their notes and files, whatever the reader may see of the archive.
+		var notes []store.JobadderPersonNotesRow
+		var files []store.JobadderPersonFilesRow
+		if err := database.AsSystem(ctx, tx, p.TenantID, func() error {
+			if notes, err = q.JobadderPersonNotes(ctx, id); err != nil {
+				return err
+			}
+			files, err = q.JobadderPersonFiles(ctx, id)
+			return err
+		}); err != nil {
+			return err
+		}
+		if out.NotesAdded, err = s.bringNotes(ctx, tx, p, out.CandidateID, notes, files); err != nil {
+			return err
+		}
+		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, out.CandidateID, files, &undo); err != nil {
+			return err
+		}
+		if err := q.SetJobadderPersonBrought(ctx, store.SetJobadderPersonBroughtParams{ID: id, CandidateID: &out.CandidateID, BroughtBy: &p.UserID}); err != nil {
+			return err
+		}
+		return s.audit(ctx, tx, "jobadder.brought_in", "jobadder_person", id, map[string]any{
+			"candidateId": out.CandidateID, "joined": out.Joined, "by": out.By, "filled": out.Filled,
+			"notesAdded": out.NotesAdded, "filesAdded": out.FilesAdded, "filesLeft": out.FilesLeft,
+		})
+	})
+	if err != nil {
+		for _, u := range undo {
+			u()
+		}
+		return Outcome{}, err
+	}
+	return out, nil
+}
+
+// incomingOf is an archive person as the candidates module takes them (a
+// name always: the record's, else its JobAdder id).
+func incomingOf(person Person, jobadderID string) Incoming {
+	in := Incoming{FirstName: person.FirstName, LastName: person.LastName, Email: person.Email,
+		Phone: person.Mobile, AltPhone: person.Phone, LinkedinURL: person.LinkedinURL,
+		CurrentTitle: person.Title, CurrentCompany: person.Employer, Location: person.Place}
+	if in.Phone == nil {
+		in.Phone, in.AltPhone = person.Phone, nil
+	}
+	if in.FirstName == "" && in.LastName == "" {
+		in.FirstName = person.FullName(jobadderID)
+	}
+	return in
+}
+
+// bringNotes writes each archive note as the candidate's notes (one, or
+// several when its text is longer than a note holds).
+func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string,
+	notes []store.JobadderPersonNotesRow, files []store.JobadderPersonFilesRow) (int, error) {
+	attached := map[string]int{}
+	for _, f := range files {
+		if f.NoteID != nil {
+			attached[*f.NoteID]++
+		}
+	}
+	added := 0
+	for i := len(notes) - 1; i >= 0; i-- { // oldest first, as they were written
+		n := notes[i]
+		for _, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
+			if _, err := s.deps.Notes.AddNote(ctx, tx, p, "candidate", candidateID, "general", body, false, "", nil); err != nil {
+				return 0, err
+			}
+		}
+		added++
+	}
+	return added, nil
+}
+
+// bringFiles keeps the person's résumés as the candidate's CVs; the rest
+// (and any the profile has no room for) stay on the archive page.
+func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string,
+	files []store.JobadderPersonFilesRow, undo *[]func()) (added, left int, err error) {
+	for _, f := range files {
+		if f.NoteID != nil {
+			continue // a note's: stays with the note, on the archive page
+		}
+		var meta []byte
+		if f.Meta != nil {
+			meta = []byte(*f.Meta)
+		}
+		if !TakenAsCV(FileKind(meta)) {
+			left++
+			continue
+		}
+		data, err := s.readFile(f.StorageKey)
+		if err != nil {
+			return 0, 0, err
+		}
+		ok, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data)
+		if u != nil {
+			*undo = append(*undo, u)
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		if ok {
+			added++
+		} else {
+			left++
+		}
+	}
+	return added, left, nil
+}
+
+func (s *Service) readFile(key string) ([]byte, error) {
+	f, err := s.files.Open(key)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+}

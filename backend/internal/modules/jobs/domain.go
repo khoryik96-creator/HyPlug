@@ -52,6 +52,9 @@ type JobOrder struct {
 	OwnerName   *string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// Imported from JobAdder (1.196.0): ImportedFrom "jobadder", and its
+	// status there as written (Details.Status is HyPlug's reading of it).
+	ImportedFrom, SourceStatus *string
 }
 
 // View is a job as a user may see it: the salary only with permission.

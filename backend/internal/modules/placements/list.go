@@ -69,7 +69,7 @@ func (s *Service) List(ctx context.Context, p authz.Principal, f Filter) (Listed
 			return err
 		}
 		moved, err := s.retainerLines(ctx, tx, func(r store.Placement) bool {
-			return (f.ApplicationID == nil || r.ApplicationID == *f.ApplicationID) && (f.Status == nil || r.Status == *f.Status) &&
+			return (f.ApplicationID == nil || appID(r) == *f.ApplicationID) && (f.Status == nil || r.Status == *f.Status) &&
 				(f.InvoiceStatus == nil || r.InvoiceStatus == *f.InvoiceStatus) && inPeriod(r.StartDate, f.StartFrom, f.StartTo)
 		})
 		totals = feeTotals(len(sums), func(i int) (string, string, string) { return sums[i].Currency, sums[i].InvoiceStatus, sums[i].Total }, moved...)

@@ -34,7 +34,7 @@ export function actorOf(entry: ActivityEntry): string {
 }
 
 /** The one duplicate check's ways in and reasons (candidate.joined), in words. */
-const JOINED_VIA: Record<string, string> = { cv_import: "a CV import", careers: "an application", spreadsheet: "a spreadsheet row", add_candidate: "Add candidate" };
+const JOINED_VIA: Record<string, string> = { cv_import: "a CV import", careers: "an application", spreadsheet: "a spreadsheet row", add_candidate: "Add candidate", jobadder: "their JobAdder record" };
 const JOINED_BY: Record<string, string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
 
 /** What happened, in words; null for entries the timeline shows another way (notes). */
@@ -147,6 +147,8 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       const via = JOINED_VIA[String(entry.changes.via)] ?? "someone coming in";
       return `added ${via} to this candidate (the same ${JOINED_BY[String(entry.changes.by)] ?? "details"})${filled.length > 0 ? `, filling in ${filled.join(", ")}` : ""}`;
     }
+    case "candidate.created": // brought in from the JobAdder archive (1.196.0), else as any record
+      return entry.changes.via === "jobadder" ? "brought this candidate into HyPlug from their JobAdder record" : "added this record";
     case "candidate.duplicate_flagged":
       return "put this candidate on the list of possible duplicates to review: another candidate has the same phone number and another name";
     case "candidate.contact_filled": {

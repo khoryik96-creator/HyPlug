@@ -65,6 +65,125 @@ The bundled `extraction_routes.json` is a snapshot of the
 [public v2 specification](https://api.jobadder.com/v2/openapi.json), not evidence
 of live account access. Tests and screenshots use synthetic data only.
 
+## Implemented: the archive in HyPlug (1.196.0, part 1 of 2)
+
+HyPlug reads MigratorX's export itself (the `jobadder` module; its reader,
+`internal/export`, is written from MigratorX's documented format, with no
+MigratorX code copied):
+
+```
+hp jobadder-import -company tnt_... [-dry-run] manifest.zip part-1.zip part-2.zip ...
+```
+
+- **Integrity first.** Every part the manifest lists must be given once and
+  no other; each part must hold exactly the objects its list says; every
+  object's length and SHA-256 are checked before anything is written, and
+  again as it is read. An export that fails is refused, naming the parts or
+  objects, and nothing is written.
+- **Streaming.** ZIP members are read as streams into temporary tables on
+  one connection, then written in batches of 200 (files 20) through
+  `database.InTx` as the company, one audit entry a batch (ids and counts).
+  Memory stays flat whatever the account's size.
+- **Exactly as extracted.** Each JobAdder candidate's profile (their own
+  record, else their row in a list) is kept byte for byte in `jobadder_person`,
+  with the fields HyPlug searches by read from it; their notes in
+  `jobadder_note` (linked to the people they are about) and their files and
+  note attachments in `jobadder_file`, each checked for viruses as it is
+  stored (one with a virus, or over 256 MB, is not kept and is named).
+  Nothing is cleaned, renamed, merged or worked out, and no AI runs.
+- **Pay apart.** Salary and rate fields are taken out of the stored record
+  into `jobadder_person_compensation` (with the original record), under the
+  same database rule as candidates' salaries: only roles with
+  `candidates.compensation:read` read it, and the AI's database role has no
+  grant on any archive table.
+- **Idempotent.** People, notes and files are keyed by JobAdder's ids within
+  the company: a second run adds what is new, changes what changed and leaves
+  the rest; a person already brought into HyPlug keeps their archive row as
+  it was. `-dry-run` checks everything and prints the same counts, writing
+  nothing.
+
+Archive people are found by candidate search and the top search ("From
+JobAdder · last active <year>"); their read-only page offers **Bring into
+HyPlug**, which runs the one duplicate check (join, filling only empty fields,
+or create), copies their notes and résumés and links the archive row to the
+candidate. Imported dates never send an email or start an automation,
+reminder or invoice (see [features](features.md#3-candidates)).
+
+The link follows the candidate: merged into another, their archive row (and
+the placements about it) moves to the one kept, and back if the merge is
+undone. Deleted for good from the Bin, their archive row is emptied for good
+too (`erased_at`: record, pay, notes only about them and their files gone,
+the file contents removed from storage), so they are not found or brought in
+again and a later run leaves them out ("deleted for good in HyPlug"); a
+placement about them keeps the name JobAdder gave.
+
+## Implemented: clients, jobs, placements and invoices (1.196.0, part 2 of 2)
+
+The same command, after the people, notes and files, reads JobAdder's
+companies, contacts, jobs, placements and jobs' invoices (each record at its
+best: its own request, else its item in its own listing, else in another's),
+keeps each as extracted in `jobadder_record` (pay fields apart in
+`jobadder_record_pay`, as a person's) and writes the HyPlug records it is,
+through each module's own import function in the batch's transaction:
+
+- **Companies and contacts** are found among HyPlug's by the duplicate rules'
+  exact keys only: a company by its website's address (its key, as the
+  company search's), else its name in any case or accents; a contact by their
+  email in any case, else the same name words at the same company. Never a
+  lookalike, never merged. One found is left exactly as it is; otherwise one is
+  made from the record, marked `imported_from = jobadder` (a website kept only
+  when written with `http(s)://`; an email marked not checked yet, no mail
+  server asked). A company JobAdder only names inside a contact or job is made
+  from that name. Either way it is found or made once: later runs keep the
+  newer extraction in the archive and leave the HyPlug record alone. A contact
+  of no company stays in the archive.
+- **Jobs** are made on their company and contact with JobAdder's status kept
+  as written (`source_status`) beside HyPlug's reading of it: filled when it
+  says filled or placed, closed when it says closed, cancelled, lost and the
+  like, open when it says open or active, else by its "active" flag (closed
+  when there is none). A newer extraction changes a job only if no one has
+  changed it in HyPlug since (its version is the one the import left). A job
+  of no company stays in the archive.
+- **Placements** are made on their job, about their archive person (the live
+  candidate once brought in; the name JobAdder gave when the export has no
+  profile), with their start and end, guarantee (its days, or its end day less
+  the start; at most 365), permanent or contract, standing or cancelled (and
+  JobAdder's status as written). Their salary (`rate`, `ratePer`, `currency`)
+  and fee (`fee.amount`, `fee.percent`, `fee.currency`, or `feeAmount` beside
+  them; a fee with no currency is in the salary's) go to `placement_money`
+  only as HyPlug can hold them exactly as written: an amount with at most two
+  decimals, a three-letter currency, a percentage only beside its amount and
+  a salary. Nothing is worked out; one that cannot be kept stays in the
+  archive and is counted ("a salary or fee HyPlug cannot hold as written").
+  A placement of no job, or with no start date, stays in the archive.
+- **Invoices.** HyPlug has no invoices of its own (a placement carries its
+  invoice's number, date and status), so each of a job's JobAdder invoices is
+  kept in `jobadder_invoice` with its number, date, amount and currency as
+  written, on its job, behind `placements.fees:read`.
+- **Nothing fires.** The importer audits as `jobadder.*` (ids and counts only),
+  which no webhook or automation listens for; it queues nothing. Imported
+  placements are read-only in HyPlug (no change, no invoice, no invoice
+  email), never in the forecast's "to invoice" or the invoice sweep, never
+  overdue; their invoice counts as JobAdder's (Invoiced in JobAdder): the fee
+  totals (`inJobAdder`) add their fees up apart, in what was billed but not
+  in what is owed or paid. Their job title and company come from the job
+  when JobAdder's placement gave only its id.
+- **Counted.** The reports (placements and fees per recruiter, "no one" for
+  these) and a client's all-time billing include imported placements; the
+  activity reports (what users did) do not.
+- **Kept.** A client whose jobs have imported placements cannot go to the
+  Bin (deleting it for good would delete its jobs and their placements),
+  just as one with placements made in HyPlug.
+- **Practice run.** `-dry-run` runs the whole import in one transaction rolled
+  back at the end (so its counts are the run's) and prints, besides the
+  counts, every year's jobs (by when made), placements (by start) and
+  invoices (by date), with the fees of the placements not cancelled and the
+  amounts invoiced per currency, to set beside JobAdder's own reports. Fees
+  appear only in this output, never in a log or the audit trail.
+
+Recruiters are not matched to HyPlug users yet (imported placements credit no
+one); applications and the reconciliation report below are not built.
+
 ## Remaining projection, import and reconciliation
 
 ```mermaid
@@ -86,8 +205,9 @@ purged records cannot be inferred from note counts or public API availability.
 A provider export must be reconciled against source IDs and attachment versions.
 There is no automatic delta snapshot: use a new pass with overlap and a final
 freeze/export at cutover; offset pagination can drift while JobAdder changes.
-Destination projection, schema-specific backup adapters, HyPlug import and
-final reconciliation remain separate implementation stages.
+Destination projection beyond candidates, schema-specific backup adapters,
+the import of the rest of the account and final reconciliation remain
+separate implementation stages.
 
 ### 2. Preview the destination without changing source values
 

@@ -36,6 +36,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/integrations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/interviewprep"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/interviews"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/market"
@@ -102,6 +103,7 @@ type Modules struct {
 	Problems      *problems.Module
 	Companion     *companion.Module
 	Today         *today.Module
+	Jobadder      *jobadder.Module
 	// scaffold:fields
 }
 
@@ -169,7 +171,7 @@ func NewModules(d Deps) *Modules {
 	m.Identity.UseMicrosoft(identity.MicrosoftSettings{Apps: identityMicrosoftApps{m.Emails}, Secret: d.Config.AuthJWTSecret})
 	m.Interviews = interviews.New(d.Pool, interviewApplications{m.Pipeline}, m.Identity, interviewMailer{m.Identity, m.Emails},
 		interviews.Settings{TimeZone: d.Config.TimeZone, PublicURL: d.Config.PublicURL})
-	m.Placements = placements.New(d.Pool, placementApplications{m.Pipeline, m.Jobs}, m.Identity, placements.Invoicing{
+	m.Placements = placements.New(d.Pool, placementApplications{m.Pipeline, m.Jobs, m.Companies}, m.Identity, placements.Invoicing{
 		Terms: placementTerms{m.Companies}, Contacts: placementContacts{m.Contacts}, Mailer: placementMailer{m.Emails},
 		Tenants: m.Identity, TimeZone: d.Config.TimeZone,
 	})
@@ -287,9 +289,14 @@ func NewModules(d Deps) *Modules {
 	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
 	m.Companion = companion.New(d.Pool)
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
+	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
+		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
+		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs}, Placements: jobadderPlacements{m.Placements},
+	})
+	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	// scaffold:constructors
-	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
-	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
+	// A merged duplicate's CVs, jobs, notes, emails, consent, requests, salary views and JobAdder archive rows follow it.
+	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads, m.Jobadder)
 	// A merged duplicate company's contacts, jobs, notes and the rest follow it;
 	// a merged contact's emails, jobs, invoices and notes follow them.
 	m.Companies.MoveRecordsWith(m.Contacts, m.Jobs, m.Notes, m.Folders, m.Leads, m.Automations, m.Industries)
@@ -358,6 +365,7 @@ type (
 	problemsHTTP      = problems.HTTP
 	companionHTTP     = companion.HTTP
 	todayHTTP         = today.HTTP
+	jobadderHTTP      = jobadder.HTTP
 	// scaffold:aliases
 )
 
@@ -407,6 +415,7 @@ type Server struct {
 	*problemsHTTP
 	*companionHTTP
 	*todayHTTP
+	*jobadderHTTP
 	// scaffold:embeds
 }
 
@@ -457,6 +466,7 @@ func (m *Modules) Server() *Server {
 		problemsHTTP:      m.Problems.HTTP,
 		companionHTTP:     m.Companion.HTTP,
 		todayHTTP:         m.Today.HTTP,
+		jobadderHTTP:      m.Jobadder.HTTP,
 		// scaffold:server-fields
 	}
 }

@@ -25,11 +25,11 @@ func (m *Module) MayDeliverInvoice(ctx context.Context, tx pgx.Tx, emailID strin
 	if err != nil {
 		return false, err
 	}
-	apps, err := m.service.applications.Briefs(ctx, tx, []string{row.ApplicationID})
+	apps, err := m.service.applications.Briefs(ctx, tx, []string{appID(row)})
 	if err != nil {
 		return false, err
 	}
-	if inv.DeliveryCompany == nil || *inv.DeliveryCompany != apps[row.ApplicationID].CompanyID {
+	if inv.DeliveryCompany == nil || *inv.DeliveryCompany != apps[appID(row)].CompanyID {
 		return false, nil
 	}
 	return m.service.inv.Contacts.LockInvoiceRecipient(ctx, tx, *inv.ContactID, *inv.DeliveryCompany, *inv.DeliveryTo)

@@ -772,6 +772,11 @@ components:
       type: object
       required: [id, version, name, type, category, website, linkedinUrl, industry, size, phone, address, city, country, registrationNumber, about, createdAt, updatedAt, ownerId, ownerName]
       properties:
+        importedFrom:
+          type: string
+          enum: [jobadder]
+          nullable: true
+          description: "Made by hp jobadder-import from a JobAdder company no company here matched (1.196.0)."
         ownerId:
           description: The user the company belongs to; null for nobody. Anyone may see it; who may edit the company may change it.
           nullable: true

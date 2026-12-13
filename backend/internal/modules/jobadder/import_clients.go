@@ -1,0 +1,197 @@
+package jobadder
+
+// Part 2's companies and contacts: each is the HyPlug company or contact it
+// already is by the duplicate rules' exact keys (a company's website or
+// name, a contact's email or their name at the company; never a
+// lookalike), left as it is, else one made from it, marked as from
+// JobAdder. Either way it is found or made once: a later run keeps the
+// newer extraction in the archive and leaves the HyPlug record alone.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+)
+
+var (
+	companiesQuery = recordsQuery("companies", routeCompany, routeCompanies)
+	contactsQuery  = recordsQuery("contacts", routeContact, routeContacts, routeCompanyContacts)
+)
+
+func (im *importer) companies(ctx context.Context) error {
+	return im.eachRecord(ctx, "companies", companiesQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
+		q := store.New(tx)
+		var added, matched []string
+		for _, r := range batch {
+			if r.unchanged() {
+				im.counts.Companies.Unchanged++
+				continue
+			}
+			out := outcome{}
+			if r.old != nil && r.old.TargetID != nil { // found or made by an earlier run: left as it is
+				out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
+				im.counts.Companies.Unchanged++
+			} else {
+				c := ReadCompany(r.raw)
+				id, by, err := im.company(ctx, tx, c, r.jobadderID)
+				if err != nil {
+					return err
+				}
+				out.target, out.matchedBy = &id, by
+				if by == "" {
+					added = append(added, id)
+				} else {
+					matched = append(matched, id)
+				}
+			}
+			if _, err := im.keep(ctx, q, "companies", r, out); err != nil {
+				return err
+			}
+		}
+		return im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{"added": added, "matched": matched})
+	})
+}
+
+// company finds or makes the company (and counts it).
+func (im *importer) company(ctx context.Context, tx pgx.Tx, c Company, jobadderID string) (string, string, error) {
+	name := "JobAdder company " + jobadderID // a company must have a name
+	if c.Name != nil {
+		name = cut(*c.Name, 200)
+	}
+	id, by, err := im.s.deps.Clients.Company(ctx, tx, CompanyIn{Name: name, Website: c.Website, Phone: c.Phone, CreatedAt: c.CreatedAt})
+	if err != nil {
+		return "", "", fmt.Errorf("company %s: %w", jobadderID, err)
+	}
+	if by == "" {
+		im.counts.Companies.Added++
+	} else {
+		im.counts.Companies.Matched++
+	}
+	return id, by, nil
+}
+
+// companyOf is the HyPlug company of a reference (a contact's, a job's):
+// the one its record was, else (JobAdder gave no record of it) the one its
+// name finds or makes, kept as its record.
+func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ref Ref, known map[string]string) (string, error) {
+	if ref.ID == "" {
+		return "", nil
+	}
+	if id, ok := known[ref.ID]; ok {
+		return id, nil
+	}
+	rows, err := q.JobadderRecordsByJobadderIDs(ctx, store.JobadderRecordsByJobadderIDsParams{Entity: "companies", JobadderIds: []string{ref.ID}})
+	if err != nil {
+		return "", err
+	}
+	r := rec{jobadderID: ref.ID, raw: ref.Raw, kept: ref.Raw, sha: sha256Hex(ref.Raw)}
+	if len(rows) > 0 {
+		if rows[0].TargetID != nil {
+			known[ref.ID] = *rows[0].TargetID
+			return *rows[0].TargetID, nil
+		}
+		r.old = &rows[0]
+	}
+	if ref.Name == nil {
+		return "", nil
+	}
+	id, by, err := im.company(ctx, tx, Company{Name: ref.Name}, ref.ID)
+	if err != nil {
+		return "", err
+	}
+	if _, err := im.keep(ctx, q, "companies", r, outcome{target: &id, matchedBy: by}); err != nil {
+		return "", err
+	}
+	known[ref.ID] = id
+	how := "added"
+	if by != "" {
+		how = "matched"
+	}
+	return id, im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{how: {id}})
+}
+
+func (im *importer) contacts(ctx context.Context) error {
+	return im.eachRecord(ctx, "contacts", contactsQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
+		q := store.New(tx)
+		known := map[string]string{}
+		var added, matched []string
+		c := &im.counts.Contacts
+		for _, r := range batch {
+			if r.unchanged() {
+				c.Unchanged++
+				continue
+			}
+			out := outcome{}
+			switch {
+			case r.old != nil && r.old.TargetID != nil:
+				out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
+				c.Unchanged++
+			default:
+				ct := ReadContact(r.raw)
+				companyID, err := im.companyOf(ctx, tx, q, ct.Company, known)
+				if err != nil {
+					return err
+				}
+				id, by := "", ""
+				if companyID != "" {
+					id, by, err = im.contact(ctx, tx, companyID, ct, r.jobadderID)
+					if err != nil {
+						return err
+					}
+				}
+				switch {
+				case id == "":
+					out.leftOut = "no_company"
+					c.NoCompany++
+				case by == "":
+					out.target = &id
+					added = append(added, id)
+					c.Added++
+				default:
+					out.target, out.matchedBy = &id, by
+					matched = append(matched, id)
+					c.Matched++
+				}
+			}
+			if _, err := im.keep(ctx, q, "contacts", r, out); err != nil {
+				return err
+			}
+		}
+		return im.audited(ctx, tx, "jobadder.contacts_imported", map[string][]string{"added": added, "matched": matched})
+	})
+}
+
+// contact finds or makes the contact at their company ("" when the company
+// is no longer in HyPlug).
+func (im *importer) contact(ctx context.Context, tx pgx.Tx, companyID string, ct Contact, jobadderID string) (string, string, error) {
+	first, last := ct.FirstName, ct.LastName
+	if first == "" && last == "" {
+		first = "JobAdder contact " + jobadderID // a contact must have a name
+	}
+	in := ContactIn{CompanyID: companyID, FirstName: first, LastName: last, Title: ct.Title, Email: ct.Email, Phone: ct.Phone,
+		Mobile: ct.Mobile, CreatedAt: ct.CreatedAt}
+	var id, by string
+	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error { // a company merged or deleted since: left out, not the run
+		var err error
+		id, by, err = im.s.deps.Clients.Contact(ctx, sp, in)
+		return err
+	})
+	if isGone(err) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("contact %s: %w", jobadderID, err)
+	}
+	return id, by, nil
+}
+
+// isGone reports a write refused because a record it names is gone.
+func isGone(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23503"
+}

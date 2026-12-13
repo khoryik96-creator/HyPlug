@@ -106,6 +106,11 @@ type Applications interface {
 	PlacedOnJob(ctx context.Context, tx pgx.Tx, jobID string) ([]string, error)
 	// JobExists reports whether the job exists (for its retainer).
 	JobExists(ctx context.Context, tx pgx.Tx, jobID string) (bool, error)
+	// JobsOfCompany are a company's jobs, and OnJobs what some jobs give an
+	// application (job, title, company, its name, contact and work type):
+	// placements imported from JobAdder are on jobs, 1.196.0.
+	JobsOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error)
+	OnJobs(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]Application, error)
 	Place(ctx context.Context, tx pgx.Tx, id string) error
 	// Unplace moves a placed application back to offer (its placement was
 	// backed out on the sheet).
@@ -156,12 +161,15 @@ func (m *Module) Brief(ctx context.Context, tx pgx.Tx, id string) (Brief, bool, 
 	if err != nil {
 		return Brief{}, false, err
 	}
+	if row.ImportedFrom != nil {
+		return Brief{}, false, nil // imported from JobAdder: no automation runs for it (1.196.0)
+	}
 	inv, err := m.service.invoicingViews(ctx, tx, row.TenantID, []store.Placement{row})
 	if err != nil {
 		return Brief{}, false, err
 	}
 	d := detailsOf(row)
-	return Brief{ApplicationID: row.ApplicationID, Status: row.Status, StartDate: row.StartDate, GuaranteeEnds: d.GuaranteeEnds(),
+	return Brief{ApplicationID: appID(row), Status: row.Status, StartDate: row.StartDate, GuaranteeEnds: d.GuaranteeEnds(),
 		DueOn: inv[row.ID].DueOn, Paid: row.InvoiceStatus == Paid, RecruiterID: row.RecruiterID}, true, nil
 }
 

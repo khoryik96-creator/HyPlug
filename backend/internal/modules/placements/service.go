@@ -26,14 +26,16 @@ type Service struct {
 	now          func() time.Time    // tests may fix "today"
 	salaryViews  salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	candidates   Candidates          // told when a candidate is placed (FollowPlacementsWith)
+	archive      Archive             // names imported placements' people (ShowArchiveWith)
 }
 
 // View is a placement as a user may see it.
 type View struct {
 	ID            string
 	Version       int
-	ApplicationID string
+	ApplicationID string // "" for one imported from JobAdder (Imported)
 	App           Application
+	Imported      *Imported
 	Details       Details
 	RecruiterName *string
 	Money         *Money // nil: none recorded, or hidden (MoneyHidden)
@@ -172,6 +174,9 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, vers
 		if int(row.Version) != version {
 			return apperr.StaleVersion("placement").WithDetail("currentVersion", row.Version)
 		}
+		if row.ImportedFrom != nil {
+			return errImported()
+		}
 		before := detailsOf(row)
 		after, errs, problem := Normalize(patch.Apply(before), s.today())
 		if err := errs.Err(); err != nil {
@@ -187,7 +192,7 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, vers
 		}
 		// The board follows the sheet: backed out moves the candidate back to
 		// Offer; active again places them (a withdrawn one is reopened first).
-		if err := s.followOnBoard(ctx, tx, row.ApplicationID, before.Status, after.Status); err != nil {
+		if err := s.followOnBoard(ctx, tx, appID(row), before.Status, after.Status); err != nil {
 			return err
 		}
 		updated, err := q.UpdatePlacement(ctx, store.UpdatePlacementParams{
@@ -244,7 +249,11 @@ func (s *Service) CompanyBilling(ctx context.Context, p authz.Principal, company
 	out := Billing{Year: year, ThisYear: []FeeTotal{}, AllTime: []FeeTotal{}}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		ids, err := s.applications.PlacedOfCompany(ctx, tx, companyID)
-		if err != nil || len(ids) == 0 {
+		if err != nil {
+			return err
+		}
+		jobIDs, err := s.applications.JobsOfCompany(ctx, tx, companyID) // imported placements (1.196.0) are on its jobs
+		if err != nil || len(ids)+len(jobIDs) == 0 {
 			return err
 		}
 		q := store.New(tx)
@@ -262,11 +271,16 @@ func (s *Service) CompanyBilling(ctx context.Context, p authz.Principal, company
 				onCompany[id] = true
 			}
 			moved, err := s.retainerLines(ctx, tx, func(r store.Placement) bool {
-				return onCompany[r.ApplicationID] && inPeriod(r.StartDate, period.from, period.to)
+				return onCompany[appID(r)] && inPeriod(r.StartDate, period.from, period.to)
 			})
 			if err != nil {
 				return err
 			}
+			imported, err := importedFeeLines(ctx, q, jobIDs, period.from, period.to)
+			if err != nil {
+				return err
+			}
+			moved = append(moved, imported...)
 			*period.into = feeTotals(len(sums), func(i int) (string, string, string) { return sums[i].Currency, sums[i].InvoiceStatus, sums[i].Total }, moved...)
 		}
 		return nil
@@ -370,14 +384,21 @@ func (s *Service) changed(ctx context.Context, tx pgx.Tx, p authz.Principal, row
 // views adds the application, the recruiter's name and (when the user may
 // see them) the salary and fee.
 func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows []store.Placement) ([]View, error) {
-	appIDs, userIDs, ids := make([]string, len(rows)), []string{}, make([]string, len(rows))
+	appIDs, userIDs, ids := make([]string, 0, len(rows)), []string{}, make([]string, len(rows))
 	for i, r := range rows {
-		appIDs[i], ids[i] = r.ApplicationID, r.ID
+		ids[i] = r.ID
+		if r.ApplicationID != nil {
+			appIDs = append(appIDs, *r.ApplicationID)
+		}
 		if r.RecruiterID != nil {
 			userIDs = append(userIDs, *r.RecruiterID)
 		}
 	}
 	apps, err := s.applications.Briefs(ctx, tx, appIDs)
+	if err != nil {
+		return nil, err
+	}
+	imported, personGone, err := s.importedApps(ctx, tx, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -420,8 +441,15 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 	out := make([]View, len(rows))
 	for i, r := range rows {
 		d := detailsOf(r)
+		app, ok := apps[appID(r)]
+		if !ok {
+			app = imported[r.ID]
+		}
+		if r.ImportedFrom != nil {
+			d.InvoiceStatus = Invoiced // invoiced in JobAdder: never one to chase here
+		}
 		v := View{
-			ID: r.ID, Version: int(r.Version), ApplicationID: r.ApplicationID, App: OnSheet(apps[r.ApplicationID], d.Sheet), Details: d,
+			ID: r.ID, Version: int(r.Version), ApplicationID: appID(r), App: OnSheet(app, d.Sheet), Details: d, Imported: importedOf(r, personGone[r.ID]),
 			Money: money[r.ID], MoneyHidden: !seeMoney, Invoicing: invoicing[r.ID], CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		}
 		if rv, ok := retainers[r.ID]; ok {
