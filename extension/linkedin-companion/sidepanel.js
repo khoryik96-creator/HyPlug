@@ -122,7 +122,9 @@
     });
     clearTimeout(timer);
     const origin = tabs.length ? new URL(tabs[0].url).origin : origins[0] || '';
-    return {origin, connected: origins.length > 0, open: tabs.length > 0, signedIn: ready};
+    // The companion actions an owner or admin turned off for the agency (pagelocations.js, 1.187.0; asked again hourly).
+    const off = await globalThis.hyplugPageLocations?.offNow().catch(() => []) ?? [];
+    return {origin, connected: origins.length > 0, open: tabs.length > 0, signedIn: ready, off};
   }
 
   /**

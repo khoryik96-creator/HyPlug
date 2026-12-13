@@ -211,3 +211,22 @@ func TestAlertsNeverWaitForeverAfterARestore(t *testing.T) {
 	assert.Len(t, check("2", time.Hour), 1, "this server's own backup: never silenced")
 	assert.Len(t, check("1", 73*time.Hour), 1, "nobody settled it in 72 hours: emailed")
 }
+
+func TestAModulesCheckAddsItsProblems(t *testing.T) {
+	ctx := context.Background()
+	companion := func(context.Context) ([]alerts.Problem, error) {
+		return []alerts.Problem{{Key: "companion-job_ad-1.21.0", Text: "The LinkedIn companion 1.21.0's job ad read failed 9 times"}}, nil
+	}
+	checks := alerts.Checks{DB: testutil.Current.App, More: []func(context.Context) ([]alerts.Problem, error){companion}}
+	ps, err := checks.Problems(ctx)
+	require.NoError(t, err)
+	var keys []string
+	for _, p := range ps {
+		keys = append(keys, p.Key)
+	}
+	assert.Contains(t, keys, "companion-job_ad-1.21.0")
+
+	checks.More = append(checks.More, func(context.Context) ([]alerts.Problem, error) { return nil, assert.AnError })
+	_, err = checks.Problems(ctx)
+	assert.ErrorIs(t, err, assert.AnError, "a check that cannot run is not taken as no problem")
+}

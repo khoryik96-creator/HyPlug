@@ -590,6 +590,24 @@ type ClientShortlistCandidate struct {
 	NoteHasSalary bool
 }
 
+type CompanionActionOff struct {
+	TenantID string
+	Action   string
+	OffBy    string
+	OffAt    time.Time
+}
+
+type CompanionRead struct {
+	TenantID         string
+	Day              time.Time
+	Read             string
+	CompanionVersion string
+	Worked           int32
+	Failed           int32
+	LastFailedAt     *time.Time
+	Outline          []byte
+}
+
 type Company struct {
 	ID                  string
 	TenantID            string

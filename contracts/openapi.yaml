@@ -2970,6 +2970,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/companion/page-locations:
+    get:
+      operationId: getCompanionPageLocations
+      tags: [companion]
+      summary: Where things are on LinkedIn's pages (the server's file), and the companion actions turned off for the agency
+      x-permission: companion:use
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionPageLocations'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/actions:
+    get:
+      operationId: listCompanionActions
+      tags: [companion]
+      summary: The companion's actions (on or off for the agency) and how its reads went lately
+      x-permission: companion.actions:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionActions'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/actions/{action}:
+    put:
+      operationId: setCompanionAction
+      tags: [companion]
+      summary: Turn a companion action off (or on again) for everyone in the agency
+      x-permission: companion.actions:manage
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/CompanionAction'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanionActionSet'}
+      responses:
+        '200':
+          description: The actions as they are now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionActions'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/reads:
+    post:
+      operationId: reportCompanionReads
+      tags: [companion]
+      summary: How the companion's LinkedIn reads went since it last told HyPlug (counts only; a failed page's outline)
+      x-permission: companion:use
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanionReadReport'}
+      responses:
+        '204': {description: Counted}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/contacts/export:
     get:
       operationId: exportContacts
@@ -11830,6 +11899,8 @@ components:
         - companies:merge
         - companies:read
         - companies:update
+        - companion.actions:manage
+        - companion:use
         - contacts.apollo:use
         - contacts.role:update
         - contacts:create
@@ -14925,6 +14996,107 @@ components:
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
+    CompanionAction:
+      type: string
+      enum: [connect, add_to_hyplug, whatsapp_import, linkedin_messages, save_job_ad]
+      description: >
+        connect = Connect + note; add_to_hyplug = Add to HyPlug (a LinkedIn profile as a candidate); whatsapp_import = Import CV and Create job on WhatsApp Web; linkedin_messages = Import CV and Create job in LinkedIn messages; save_job_ad = Save this job ad.
+
+    CompanionPageLocations:
+      type: object
+      required: [version, find, off]
+      properties:
+        version: {type: integer, minimum: 1, description: "The file's version: the companion uses it only over an older table of its own."}
+        find:
+          type: object
+          description: Each place on LinkedIn's pages, its CSS selectors in the order they are tried.
+          additionalProperties:
+            type: array
+            items: {type: string, maxLength: 300}
+            maxItems: 12
+        off:
+          type: array
+          description: The actions an owner or admin turned off for the agency.
+          items: {$ref: '#/components/schemas/CompanionAction'}
+    CompanionActionSet:
+      type: object
+      additionalProperties: false
+      required: [off]
+      properties:
+        off: {type: boolean, description: "true: turned off for everyone in the agency; false: on again."}
+    CompanionActionState:
+      type: object
+      required: [action, off]
+      properties:
+        action: {$ref: '#/components/schemas/CompanionAction'}
+        off: {type: boolean}
+        offAt: {type: string, format: date-time, nullable: true, description: When it was turned off (null while on).}
+    CompanionReadCount:
+      type: object
+      required: [read, companionVersion, worked, failed]
+      properties:
+        read: {type: string, description: "What was read: profile, experience, company_about, people_search, job_search, job_ad…"}
+        companionVersion: {type: string}
+        worked: {type: integer}
+        failed: {type: integer}
+        lastFailedAt: {type: string, format: date-time, nullable: true}
+        outline:
+          type: array
+          nullable: true
+          description: The page's outline when it last failed (no text), to see what LinkedIn changed.
+          items: {$ref: '#/components/schemas/CompanionOutlineNode'}
+    CompanionActions:
+      type: object
+      required: [actions, reads, pageLocationsVersion]
+      properties:
+        actions:
+          type: array
+          items: {$ref: '#/components/schemas/CompanionActionState'}
+        reads:
+          type: array
+          description: The last 7 days, by read and companion version, the most failed first.
+          items: {$ref: '#/components/schemas/CompanionReadCount'}
+        pageLocationsVersion: {type: integer, description: The version of the page locations this server serves.}
+    CompanionOutlineNode:
+      type: object
+      additionalProperties: false
+      required: [tag, depth]
+      properties:
+        tag: {type: string, pattern: '^[a-z][a-z0-9-]{0,30}$'}
+        id: {type: string, pattern: '^[A-Za-z_-][A-Za-z0-9_-]{0,63}$'}
+        classes:
+          type: array
+          maxItems: 8
+          items: {type: string, pattern: '^[A-Za-z_-][A-Za-z0-9_-]{0,63}$'}
+        depth: {type: integer, minimum: 0, maximum: 14}
+    CompanionReadReport:
+      type: object
+      additionalProperties: false
+      required: [companionVersion, reads]
+      properties:
+        companionVersion: {type: string, pattern: '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$'}
+        reads:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [read, worked, failed]
+            properties:
+              read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+              worked: {type: integer, minimum: 0, maximum: 100000}
+              failed: {type: integer, minimum: 0, maximum: 100000}
+        outline:
+          type: object
+          additionalProperties: false
+          required: [read, nodes]
+          description: The outline of the last page a read failed on.
+          properties:
+            read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+            nodes:
+              type: array
+              maxItems: 300
+              items: {$ref: '#/components/schemas/CompanionOutlineNode'}
     ApolloConnection:
       type: object
       required: [state]
@@ -23579,6 +23751,16 @@ x-permissions:
     description: Edit companies.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
+  companion.actions:manage:
+    module: companion
+    description: Turn the companion's actions off or on for everyone in the agency, and see how its reads went.
+    sensitive: false
+    roles: [owner, admin]
+  companion:use:
+    module: companion
+    description: Use the LinkedIn companion with HyPlug (its page locations, which actions are on, telling HyPlug how its reads went).
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   contacts.apollo:use:
     module: contacts
     description: Connect a personal Apollo account and confirm work-email lookups in Find HR.
@@ -24477,6 +24659,8 @@ x-modules:
     description: Expense claims. A consultant uploads receipts (photos or PDFs); the Python AI worker reads each one (OCR) and fills in the receipt's date, total, currency, merchant and type (e.g. Grab fare, food, drinks), which stay editable. They add the purpose and claim type, and may tag the client or candidate it was for (an existing company, contact or candidate), and submit; approvers approve or reject and mark claims paid. Receipt and claim types are Settings dropdowns (claim_receipt_type, claim_type).
   - name: companies
     description: Companies you recruit for or want to win as clients, and their details.
+  - name: companion
+    description: 'What HyPlug keeps for its LinkedIn companion (1.187.0). Page locations: where things are on LinkedIn''s pages, a file shipped with the server (pagelocations.json), so when LinkedIn changes a page, updating the server fixes every companion with no new companion and no Chrome Web Store review; the companion uses it only when it is newer than its own. Off switches: owners and admins may turn a companion action off for everyone in the agency (Connect + note, Add to HyPlug, Import CV on WhatsApp Web, LinkedIn messages, Save this job ad); the companion then says it was turned off. How the companion''s reads went: counts only, by read and companion version, a day at a time (kept 30 days), and on a failure the page''s outline (tag names, ids and classes, how deep: never text, names or links); the server''s alert email says when a read keeps failing. The companion holds no sign-in: HyPlug''s open tab asks with its own.'
   - name: contacts
     description: People at companies, each with a checked email address.
   - name: cvformats

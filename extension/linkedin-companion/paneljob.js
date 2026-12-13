@@ -6,10 +6,12 @@
 // once. The ad saved is the one the panel shows: switching jobs in the search
 // moves the panel to the new ad (the result shown is each ad's own). The
 // result names the ad HyPlug saved ("Saved to Leads: Finance Manager · Maju
-// Foods Bhd"), so the recruiter sees which one it was.
+// Foods Bhd"), so the recruiter sees which one it was. An owner or admin may
+// turn it off for the agency (1.187.0): the button is then disabled, with
+// "Turned off by your HyPlug admin for now."
 (() => {
   const $ = id => document.getElementById(id);
-  const view = {tab: null, signedIn: false, saving: '', outcomes: new Map()}; // outcomes: by the ad's address
+  const view = {tab: null, signedIn: false, off: false, saving: '', outcomes: new Map()}; // outcomes: by the ad's address
   const ask = (action, args) => globalThis.hyplugPanel.ask(action, args);
   const number = url => url.split('/').pop();
 
@@ -22,10 +24,10 @@
     $('job-title').textContent = tab.title || `LinkedIn job ${number(tab.url)}`;
     $('job-url').textContent = tab.title ? tab.url.replace(/^https:\/\/www\./, '') : 'The job shown in this LinkedIn tab';
     const busy = view.saving === tab.url;
-    $('save-job').disabled = !view.signedIn || !!view.saving;
+    $('save-job').disabled = !view.signedIn || !!view.saving || view.off;
     $('save-job').hidden = !!here && !here.error && !here.noText; // saved without its text (not drawn yet): it can be saved again
     $('job-progress').textContent = busy ? 'Reading the ad and saving it to HyPlug…' : '';
-    $('job-hint').textContent = !view.signedIn ? 'Open HyPlug in a tab, signed in, to save it.' : view.saving && !busy ? 'Saving another ad…'
+    $('job-hint').textContent = view.off ? 'Turned off by your HyPlug admin for now.' : !view.signedIn ? 'Open HyPlug in a tab, signed in, to save it.' : view.saving && !busy ? 'Saving another ad…'
       : here?.noText ? "The ad's text had not loaded on LinkedIn: once it shows, save it again to keep its text." : '';
     $('job-error').textContent = here?.error || '';
     const done = !!here && !here.error;
@@ -64,6 +66,7 @@
   function update(tab, app) {
     view.tab = tab?.kind === 'job' ? {url: tab.url, title: tab.title || ''} : null;
     view.signedIn = !!app?.signedIn;
+    view.off = Array.isArray(app?.off) && app.off.includes('save_job_ad');
     render();
   }
 

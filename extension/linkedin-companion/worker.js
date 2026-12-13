@@ -138,14 +138,26 @@ chrome.tabs.onRemoved.addListener(tabId => {
   void ready.then(async () => { if (owned.delete(tabId) || viewed.delete(tabId)) await persist(); });
 });
 
-async function inject(tabId, func, args, message) {
+// A script that could not be run in the tab (LinkedIn redrawing or moving the page meanwhile): read again (withTab).
+function redrawnError(message) { const e = safeError(message); e.redrawn = true; return e; }
+
+/**
+ * Puts a LinkedIn reader into a tab once per page (it stays until the page changes), after FIND (linkedinfind.js,
+ * where things are on the page; 1.187.0), gives it the page locations to use (HyPlug's newer ones, pagelocations.js),
+ * then runs the read.
+ */
+async function injectReader(tabId, file, present, func, args, message) {
   try {
-    // The reader once per page (it stays until the page changes), then the read.
-    const [present] = await chrome.scripting.executeScript({target: {tabId}, func: () => !!globalThis.SourcerReader});
-    if (!present?.result) await chrome.scripting.executeScript({target: {tabId}, files: ['reader.js']});
+    const [there] = await chrome.scripting.executeScript({target: {tabId}, func: present});
+    if (!there?.result) await chrome.scripting.executeScript({target: {tabId}, files: ['linkedinfind.js', file]});
+    await globalThis.hyplugPageLocations.give(tabId, !there?.result);
     const [read] = await chrome.scripting.executeScript({target: {tabId}, func, args});
     return read?.result;
-  } catch { throw safeError(message); }
+  } catch { throw redrawnError(message); }
+}
+
+async function inject(tabId, func, args, message) {
+  return injectReader(tabId, 'reader.js', () => !!globalThis.SourcerReader && !!globalThis.HyplugFind, func, args, message);
 }
 
 // Puts a tab we opened in the asking HyPlug tab's group (or a new
@@ -168,30 +180,47 @@ async function group(tabId, sourceId) {
 
 // Opens url in a background tab of ours and polls read until it answers;
 // timedOut names what never finished (read's last answer).
+// timedOut names what never finished (read's last answer). A read LinkedIn cut short by redrawing the page (the
+// script could not run, or the page was not what it read a moment before) is read again, twice at most (1.187.0).
+// Each read is counted for HyPlug, worked or failed (pagelocations.js; op.read names it, else its page).
+const REDRAWS = 2;
 async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did not finish loading. Check again.', maxReads = 40) {
   await ready;
   const source = op.source;
   const tab = await chrome.tabs.create({url, active: false, ...(source ? {windowId: source.windowId, openerTabId: source.id} : {})});
   owned.set(tab.id, url); await persist();
   if (source) await group(tab.id, source.id);
-  let scrolls = 0, reads = 0, last;
+  const pages = globalThis.hyplugPageLocations, kind = op.read || pages.readOf(url);
+  let scrolls = 0, reads = 0, redraws = 0, last, failed = false;
   try {
     for (let attempt = 0; attempt < maxReads + 60; attempt++) {
       if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
       const now = await ownedTab(tab.id);
       if (now.status === 'complete') {
-        const value = await read(tab.id);
+        let value;
+        try { value = await read(tab.id); } catch (e) {
+          if (!e?.redrawn || op.cancelled) throw e;
+          if (redraws++ < REDRAWS) { await pause(300); continue; }
+          failed = true; throw e;
+        }
         last = value;
         if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
         if (typeof value?.blocked === 'string') throw safeError(value.blocked.slice(0, 200));
-        if (value?.failed) throw safeError('LinkedIn needs you to sign in, or the profile or company could not be confirmed.');
-        if (value && !value.loading) return value;
+        if (value?.failed) {
+          if (redraws++ < REDRAWS) { await pause(300); continue; }
+          failed = true; throw safeError('LinkedIn needs you to sign in, or the profile or company could not be confirmed.');
+        }
+        if (value && !value.loading) { void pages.note(kind, true); return value; }
         if (++reads >= maxReads) break;
         if (prepare && scrolls < 8 && !viewed.has(tab.id)) { scrolls++; await prepare(tab.id); }
       }
       await pause(500);
     }
+    failed = true;
     throw safeError(timedOut(last));
+  } catch (e) {
+    if (failed && !op.cancelled) await pages.note(kind, false, await pages.outlineOf(tab.id)).catch(() => undefined);
+    throw e;
   } finally {
     await closeOwned(tab.id, url); await persist();
   }
@@ -200,11 +229,10 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
 // The roles shown as current at other companies (roles.js); none if unreadable.
 async function currentRoles(tabId, url, leftCompany) {
   try {
-    const [present] = await chrome.scripting.executeScript({target: {tabId}, func: () => !!globalThis.HiringplugRoles});
-    if (!present?.result) await chrome.scripting.executeScript({target: {tabId}, files: ['roles.js']});
-    const [read] = await chrome.scripting.executeScript({target: {tabId}, func: (u, c) => {
+    const result = await injectReader(tabId, 'roles.js', () => !!globalThis.HiringplugRoles && !!globalThis.HyplugFind, (u, c) => {
       try { return globalThis.HiringplugRoles.readCurrentRoles(u, c); } catch { return []; }
-    }, args: [url, leftCompany]});
+    }, [url, leftCompany], '');
+    const read = {result};
     const text = (v, n) => typeof v === 'string' && v.length <= n;
     return (Array.isArray(read?.result) ? read.result : []).filter(r => r && companyRe.test(r.company_url) && text(r.company_name, 200) && r.company_name &&
       text(r.title, 200) && typeof r.since === 'string' && /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/.test(r.since)).slice(0, 3)
@@ -327,12 +355,7 @@ async function employment(op, args) {
 
 // HyPlug's company reader (company.js) once per page, then the read.
 async function injectCompany(tabId, func, args, message) {
-  try {
-    const [present] = await chrome.scripting.executeScript({target: {tabId}, func: () => !!globalThis.HiringplugCompany});
-    if (!present?.result) await chrome.scripting.executeScript({target: {tabId}, files: ['company.js']});
-    const [read] = await chrome.scripting.executeScript({target: {tabId}, func, args});
-    return read?.result;
-  } catch { throw safeError(message); }
+  return injectReader(tabId, 'company.js', () => !!globalThis.HiringplugCompany && !!globalThis.HyplugFind, func, args, message);
 }
 
 // A company's own LinkedIn page, as https://www.linkedin.com/company/<slug>/ (or '').
@@ -455,7 +478,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 // A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut; a file from WhatsApp Web,
 // whose scripts are registered again with this version's files after an update (whatsappsetup.js); the side panel,
 // and its Add to HyPlug (sidepanelimport.js, 1.15.0).
-importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js', 'sidepanelimport.js');
+importScripts('linkedinfind.js', 'pagelocations.js', 'profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js', 'sidepanelimport.js');
 // LinkedIn jobs for Job leads: a job search read page by page, and Save this job ad in the side panel (1.17.0).
 importScripts('jobsearch.js', 'sidepaneljob.js', 'sideowl.js', 'linkedinmessagesimport.js');
 chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));

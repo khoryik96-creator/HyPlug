@@ -34,7 +34,7 @@ test("after an update, 1.16.0's remembered panel tab (hyplugPanelTab) is dropped
 test('tells its panel the connected HyPlug and the LinkedIn profile in front', async () => {
   const b = browser({hyplug: signedIn});
   assert.deepEqual((await state(b)).result, {
-    version: '1.0.0', hyplug: {origin: app, connected: true, open: true, signedIn: true}, tab: {kind: 'other'},
+    version: '1.0.0', hyplug: {origin: app, connected: true, open: true, signedIn: true, off: []}, tab: {kind: 'other'},
   });
   front(b, profile + '/?miniProfileUrn=x', '(3) Mary-Jane Tan - Talent Lead - Maju Logistik | LinkedIn');
   assert.deepEqual((await state(b)).result.tab, {kind: 'profile', url: profile, name: 'Mary-Jane Tan'});
@@ -56,10 +56,10 @@ test("a profile's name comes from its tab title; LinkedIn alone (still loading) 
 test('a HyPlug that is open but signed out (no answer) or not open is said so, without waiting long', async () => {
   const silent = browser({hyplug: () => new Promise(() => {})}); // a bridge whose page never answers
   const started = Date.now();
-  assert.deepEqual((await state(silent)).result.hyplug, {origin: app, connected: true, open: true, signedIn: false});
+  assert.deepEqual((await state(silent)).result.hyplug, {origin: app, connected: true, open: true, signedIn: false, off: []});
   assert.ok(Date.now() - started < 3000, 'answered within the short wait');
   const none = browser({origins: []});
-  assert.deepEqual((await state(none)).result.hyplug, {origin: '', connected: false, open: false, signedIn: false});
+  assert.deepEqual((await state(none)).result.hyplug, {origin: '', connected: false, open: false, signedIn: false, off: []});
 });
 
 test('signed in as soon as one HyPlug tab says so, though another HyPlug tab never answers', async () => {

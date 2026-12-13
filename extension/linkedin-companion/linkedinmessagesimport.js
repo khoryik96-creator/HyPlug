@@ -51,7 +51,10 @@
   }
 
   async function handle(message) {
-    if (message?.action === 'linkedinMessageImport') return importFile(message);
+    if (message?.action === 'linkedinMessageImport') { // unless turned off by a HyPlug owner or admin (1.187.0)
+      if (await globalThis.hyplugPageLocations.off('linkedin_messages')) return {error: globalThis.hyplugPageLocations.OFF};
+      return importFile(message);
+    }
     return null; // another of LinkedIn's messages, for the worker's own handle
   }
 

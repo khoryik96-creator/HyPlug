@@ -214,8 +214,10 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 	go upkeep(ctx, d, m)
 	// Says every half minute that it runs, and which version (Settings › System).
 	go heartbeat.Run(ctx, d.Pool, heartbeat.Worker, buildinfo.Version(), logger)
-	// Tells HP_ALERT_EMAIL when the server needs someone (failed backups, a full disk...).
-	go (&alerts.Watcher{Checks: alerts.Checks{DB: d.Pool, FilesDir: cfg.FilesDir, Version: buildinfo.Version()}, Mail: d.Mail, To: cfg.AlertEmails,
+	// Tells HP_ALERT_EMAIL when the server needs someone (failed backups, a full
+	// disk, a LinkedIn companion read that keeps failing...).
+	go (&alerts.Watcher{Checks: alerts.Checks{DB: d.Pool, FilesDir: cfg.FilesDir, Version: buildinfo.Version(),
+		More: []func(context.Context) ([]alerts.Problem, error){m.Companion.AlertProblems}}, Mail: d.Mail, To: cfg.AlertEmails,
 		Server: cfg.PublicURL, Log: logger.With("part", "alerts")}).Run(ctx)
 	return w.Run(ctx)
 }

@@ -21,7 +21,7 @@ test('after an update, every tab already open on LinkedIn, WhatsApp Web and the 
   ]});
   await b.installed('update');
   assert.deepEqual(plain(b.calls.injected), [
-    {tabId: 20, files: ['linkedinmessages.js'], world: 'ISOLATED'}, // the manifest's page script
+    {tabId: 20, files: ['linkedinfind.js', 'linkedinmessages.js'], world: 'ISOLATED'}, // the manifest's page script
     {tabId: 21, files: ['whatsappkeep.js'], world: 'MAIN'}, // WhatsApp's, as whatsappsetup.js registers them
     {tabId: 21, files: ['photospdf.js', 'whatsapp.js'], world: 'ISOLATED'},
     {tabId: 1, files: ['bridge.js'], world: 'ISOLATED'}, // both HyPlug tabs: the side panel, Owl and HyPlug's calls go through it

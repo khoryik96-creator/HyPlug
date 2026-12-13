@@ -13,7 +13,7 @@ import {app} from './browser.mjs';
 
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const whatsapp = read('whatsapp.js'), photos = read('photospdf.js'), linkedin = read('linkedinmessages.js');
+const whatsapp = read('whatsapp.js'), photos = read('photospdf.js'), linkedin = read('linkedinfind.js') + '\n;\n' + read('linkedinmessages.js'); // as the manifest puts them in
 const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
 /** A connection to the companion; cut() is Chrome cutting it off (an update or reload). */

@@ -69,7 +69,10 @@
 
   async function handle(message, sender) {
     if (message?.action === 'whatsappCatchDownload') return catchDownload(sender.tab.id);
-    if (message?.action === 'whatsappImport') return importFile(message);
+    if (message?.action === 'whatsappImport') { // unless turned off by a HyPlug owner or admin (1.187.0)
+      if (await globalThis.hyplugPageLocations.off('whatsapp_import')) return {error: globalThis.hyplugPageLocations.OFF};
+      return importFile(message);
+    }
     return {error: 'The companion does not know this action. Update it.'};
   }
 

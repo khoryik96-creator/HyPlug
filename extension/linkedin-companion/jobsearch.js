@@ -153,7 +153,29 @@
   }
 
   /** The page's reader, run with values; its own errors come back as a kind (no page text). */
+  // LinkedIn redrawing the list mid-read (the script could not run, or the page broke under it) is read again,
+  // twice at most (1.187.0); each read is counted for HyPlug, worked or failed (pagelocations.js).
   async function run(tabId, method, values) {
+    const pages = globalThis.hyplugPageLocations;
+    for (let tries = 0; ; tries++) {
+      let out;
+      try { out = await runOnce(tabId, method, values); } catch (e) {
+        if (e?.redrawn && tries < 2) { await pause(300); continue; }
+        if (e?.redrawn) await pages.note('job_search', false, await pages.outlineOf(tabId));
+        throw e;
+      }
+      if (out === LAYOUT && tries < 2) { await pause(300); continue; }
+      if (out === LAYOUT) {
+        await pages.note('job_search', false, await pages.outlineOf(tabId));
+        throw safeError(READ_FAILED);
+      }
+      if (out !== REFRESH) void pages.note('job_search', true);
+      return out;
+    }
+  }
+  const LAYOUT = Symbol('layout'); // the read broke under a page not as expected
+
+  async function runOnce(tabId, method, values) {
     const out = await inject(tabId, (name, args) => { // worker.js: the reader once, then this
       try { return {value: globalThis.SourcerReader[name](...args)}; } catch (e) {
         const m = String(e?.message || '');
@@ -166,6 +188,7 @@
     if (out?.failed === 'access') { await unbind(); throw safeError(ACCESS); }
     if (out?.failed === 'changed') { await unbind(); throw safeError(changed('on the page')); }
     if (out?.failed === 'refresh') return REFRESH;
+    if (out?.failed === 'layout') return LAYOUT;
     if (!out || out.failed) throw safeError(READ_FAILED);
     return out.value;
   }
@@ -322,22 +345,32 @@
 
   /** Reads the job ad shown in tab tabId (its own page, or beside a search), polling while LinkedIn draws it. */
   async function readAd(tabId, url, stillShown) {
+    const pages = globalThis.hyplugPageLocations;
+    let redraws = 0;
     for (let poll = 0; poll < READ_POLLS; poll++) {
       if (!(await stillShown())) throw safeError('The LinkedIn tab moved to another job. Nothing was saved; try again.');
-      const out = await inject(tabId, expected => {
-        try { return {value: globalThis.SourcerReader.readJobPick(expected)}; } catch (e) {
-          const m = String(e?.message || '');
-          return /sign in|verification|restrict|unusual activity/i.test(m) ? {failed: 'access'} : {loading: true};
-        }
-      }, [url], 'The LinkedIn job ad could not be read. Refresh it and try again.');
+      let out;
+      try {
+        out = await inject(tabId, expected => {
+          try { return {value: globalThis.SourcerReader.readJobPick(expected)}; } catch (e) {
+            const m = String(e?.message || '');
+            return /sign in|verification|restrict|unusual activity/i.test(m) ? {failed: 'access'} : {loading: true};
+          }
+        }, [url], 'The LinkedIn job ad could not be read. Refresh it and try again.');
+      } catch (e) { // LinkedIn redrew the ad as it was read: read again, twice at most (1.187.0)
+        if (!e?.redrawn || redraws++ >= 2) { await pages.note('job_ad', false, await pages.outlineOf(tabId)); throw e; }
+        await pause(350);
+        continue;
+      }
       if (out?.failed) throw safeError(ACCESS);
       const read = out?.value ? ad(out.value, url) : null;
       // Only the results card (reader.js readJobPick: the ad beside it not drawn yet): its summary is never the ad's text.
       const card = out?.value?.from_card === true;
-      if (read && !card && (read.description || poll >= 8)) return read; // the text can draw after the title
+      if (read && !card && (read.description || poll >= 8)) { void pages.note('job_ad', true); return read; } // the text can draw after the title
       if (read && card && poll === READ_POLLS - 1) return {...read, description: '', truncated: false, from_card: true};
       await pause(350);
     }
+    await pages.note('job_ad', false, await pages.outlineOf(tabId));
     throw safeError('LinkedIn did not finish showing this job ad. Wait for it to load, then try again.');
   }
 

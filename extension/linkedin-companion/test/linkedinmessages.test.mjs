@@ -11,7 +11,7 @@ import {app, browser, plain} from './browser.mjs';
 
 const LI = 'https://www.linkedin.com';
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const source = readFileSync(new URL('../linkedinmessages.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../linkedinmessages.js', import.meta.url), 'utf8');
 const FILE = LI + '/dms/prv/vid/v2/D5606AQ_abc/messaging-attachmentFile/0/1734000000000?m=AQ';
 
 // ---- The worker's side.

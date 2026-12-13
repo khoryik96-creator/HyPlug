@@ -10,6 +10,9 @@
  * network.
  */
 (() => {
+  // Where things are on LinkedIn's pages: FIND (linkedinfind.js, put in before this; 1.187.0).
+  const css = key => globalThis.HyplugFind.css(key);
+  const one = (scope, key) => globalThis.HyplugFind.one(scope, key);
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -29,7 +32,7 @@
   // the read, with the reason. It is never worked around.
   const restrictionNotice = /unusual activity|temporarily restricted|security verification|too many requests|you(?:.ve| have) reached[^.!?]{0,120}\b(?:(?:search|commercial)[^.!?]{0,120}\blimit|limit[^.!?]{0,120}\b(?:search|commercial))/i;
   function challengeShown() {
-    const nodes = [...document.querySelectorAll('iframe[src*="captcha" i], [data-test-id="captcha-internal"], #captcha-internal')];
+    const nodes = [...document.querySelectorAll(css('access.captcha'))];
     return nodes.some(node => {
       const src = String(node.getAttribute('src') || ''), frame = node.tagName === 'IFRAME';
       if (frame && /[?&]size=invisible(?:&|$)/i.test(src)) return false;
@@ -116,11 +119,10 @@
   function readSearch(expectedName) {
     if (location.origin !== 'https://www.linkedin.com') return {failed: true};
     const main = document.querySelector('main');
-    const primary = main?.querySelector('[aria-label="Primary content"]');
+    const primary = one(main, 'company.primary');
     const scope = primary || main;
     // Any list counts only inside the results region (the side rail is outside it), as the people search reads.
-    const selector = '[componentkey^="SearchResults_"] [role="listitem"], li.reusable-search__result-container, .entity-result' +
-      (primary ? ', [role="list"] > [role="listitem"], [role="list"] > * > [role="listitem"]' : '');
+    const selector = css('company.card') + (primary ? ', ' + css('company.cardNested') : '');
     const cards = scope ? [...scope.querySelectorAll(selector)].filter(n => visible(n) && !n.parentElement?.closest(selector)) : [];
     const problem = issue(!cards.length);
     if (problem) return {blocked: problem};
@@ -142,7 +144,7 @@
     if (!cards.length) {
       const all = /\/all\/?$/.test(location.pathname), wanted = compact(expectedName).toLowerCase();
       for (const a of scope.querySelectorAll('a[href*="/company/"]')) {
-        if (!visible(a) || a.closest('aside, .scaffold-layout__aside, nav, header')) continue;
+        if (!visible(a) || a.closest(css('company.notResults'))) continue;
         const url = companyURL(a.href);
         const name = compact(String(a.innerText || '').split('\n').find(l => compact(l)) || a.getAttribute('aria-label')).slice(0, 200);
         if (!url || !name || seen.has(url.toLowerCase())) continue;
@@ -156,12 +158,12 @@
       if (companies.length) return {companies, empty: false};
     }
     for (const card of cards) {
-      const legacy = card.querySelector('.entity-result__title-text a[href]');
+      const legacy = one(card, 'company.cardName');
       const paragraphs = [...card.querySelectorAll('p')].filter(visible);
       const link = legacy || paragraphs[0]?.querySelector('a[href]') || paragraphs[0]?.closest('a[href]');
       const url = companyURL(link?.href || '');
       const name = compact(legacy ? text(legacy) : text(paragraphs[0])).slice(0, 200);
-      const subtitle = compact(legacy ? text(card.querySelector('.entity-result__primary-subtitle')) : text(paragraphs[1])).slice(0, 300);
+      const subtitle = compact(legacy ? text(one(card, 'company.cardSubtitle')) : text(paragraphs[1])).slice(0, 300);
       if (!url || !name || seen.has(url.toLowerCase())) continue;
       seen.add(url.toLowerCase());
       companies.push({url, name, subtitle});

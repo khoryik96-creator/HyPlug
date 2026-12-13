@@ -41,6 +41,7 @@
   }
 
   async function save(windowId, shown) {
+    await globalThis.hyplugPageLocations.refuseIfOff('save_job_ad'); // turned off by a HyPlug owner or admin (1.187.0)
     if (windowId === undefined) throw safeError('The companion could not tell which window this is. Undock, then Dock again.');
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
     const url = globalThis.hyplugJobs.jobURL(tab?.url || '');
