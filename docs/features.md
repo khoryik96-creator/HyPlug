@@ -33,7 +33,9 @@ the CV staying in view while the review scrolls; **Read this CV again** is at
 the review's foot, and reads the file's text afresh too (with the reader as it
 is now: a table of jobs read row by row, a name in a Word file's header), the
 old text kept should the file not read. A CV read by an older reader is read
-again by itself when its review is opened (1.40.3). When the details cannot be read, the bar says so with
+again by itself when its review is opened (1.40.3); one the AI helped read
+is not older for that (1.183.0: before, a CV read with the AI was read again
+each time its review was first opened). When the details cannot be read, the bar says so with
 where the reader broke (its error type and line, never CV text), until
 dismissed; asking again clears it. A reading that fails for good (1.47.0:
 the reader gave up, the file is gone) says so within seconds of the worker
@@ -409,7 +411,22 @@ name is kept), new skills are added, and its work history and education are
 taken when they are at least as long as the profile's (keeping the
 descriptions written on the same jobs). A CV older than the
 profile's work history (an old CV found later) only fills empty fields, and
-reading an older CV again changes nothing. While the AI reads it, the
+reading an older CV again changes nothing. **A person's value is never
+undone** ✅ (1.183.0): a current title, company, industry, location, phone or
+name that a person set (on the profile, a screening call, or by ticking it in
+Review details) is never changed by a CV, read again by a newer reader or
+not; a CV still fills empty fields and keeps what a CV set up to date. What a
+CV says instead is shown on the candidate's Details and at the top of the
+CV's review, "CV says Finance Manager · you set Head of Finance", with **Keep
+mine** (the CV's value is not offered again while a CV says the same) and
+**Use the CV's** (the field is the CV's again: a newer CV keeps it up to
+date); changing the field by hand answers it too. A value a person set on a
+duplicate stays theirs once it is merged into the candidate kept. Who set each field is kept
+per candidate (`candidate_field_source`); values set before 1.183.0 count as
+the CV's unless the audit log shows a person changed them last and the value
+is still theirs. The CV's update audits only the field names it suggested
+(`suggested`); the answers are audited as `candidate.cv_value_kept` and
+`candidate.cv_value_used`. While the AI reads it, the
 profile waits to be edited (Edit profile, the quick edits, the card and the
 owner; a note says so) and is shown filled in, whichever tab is open, as soon
 as it is done (1.176.1: before, only the CV & files tab read it again, so an
@@ -432,6 +449,24 @@ Each detail is a card (1.104.0): a click anywhere on it ticks or unticks it,
 **Select all** and **Unselect all** tick everything or nothing, the count of
 ticked details shows at the top, skills not in the company's IT skills list
 fold away, and the buttons sit at the bottom.
+**Read two ways: check** ✅ (1.183.0): when the AI reads a CV it is asked for
+the name, email and phone too, in the same question as the work history (no
+extra AI call), and its reading is compared with the rules'. The same reading
+written another way (a name in another case or order, a phone with or without
++60) is one reading. Where they differ and both are copied from the CV, the
+detail's card is amber, "Read two ways: check", with both readings ("read by
+the rules", "read by the AI") to pick from; picking one ticks it. Where only
+one is in the CV, that one is the value. Each correction of a CV's reading is
+kept to improve the CV reader ✅ (1.183.0): a value a CV reading gave that
+someone changes on the profile, the other reading of a detail read two ways
+used, a detail ticked for them that they unticked before **Use ticked
+details**, and **This was read wrong** (beside Read this CV again; **Undo**
+takes the flag off), for those who may read CVs again. Only the detail, the
+CV, the candidate, the reader version, who and when are kept, never the values
+(the CV is on the server already) and never salary; audited as
+`document.reading_corrected` and `document.reading_feedback` with field names
+only. Owners and admins see them in Settings › System, **CV readings
+corrected**.
 Design:
 [ai-worker.md](ai-worker.md#cv-parsing-grounded-in-the-source).
 
@@ -746,7 +781,15 @@ Built in 1.44.0.
   its input and output tokens. The ledger is append-only: deleting the record
   (Bin purge, a JD file deleted, answers forgotten) leaves the use counted. A
   result delivered twice counts once (each run has its own key); a new run of
-  the same record (a CV read again, a fit score refreshed) counts again. A use
+  the same record (a CV read again, a fit score refreshed) counts again. The
+  same CV text is never paid for twice (1.183.0): each CV's reading keeps its
+  text's fingerprint (SHA-256), the reader that read it and the AI's answers
+  (`document_reading`); reading the same text again gives the answers back to
+  the AI worker, which answers a question asked word for word again from them
+  (no tokens) and asks the AI only what is new (with allowance left; with
+  none, the answers kept still serve). A fit score keeps its CV text's
+  fingerprint as it keeps the job's, so the same CV read again is not scored
+  again while its last score was made from the same job text. A use
   counts in the month the AI did the work (agency time, `HP_TIME_ZONE`).
 - **The limit.** Each company has one monthly limit for every AI feature
   together: in tokens (`HP_AI_MONTHLY_TOKENS` is the default for a company that
@@ -3606,6 +3649,22 @@ are kept for 30 seconds (the page asks every 10). **Forget this worker**
 takes a stopped one removed for good off the list, so it stops alerting
 (audited). "Not seen" is a worker that never reported: not running on this
 server, or from before 1.52.0.
+**CV readings corrected** ✅ (1.183.0; owners and admins, permission
+`documents.corrections:read`) counts the corrections of CV readings per
+detail (changed on the profile, unticked in Review details, the other reading
+used) and per reader version (details corrected, CVs flagged as read wrong,
+CVs), and lists the newest (20, then **Show all**, up to 200), each linking to
+its CV on the candidate's CV & files tab. On the server, **`hp cv-recheck`**
+(`... run --rm backup /app/hp cv-recheck [-company tnt_...] [-wait 10m]`)
+reads those CVs again with the current rules (the AI worker's rules, never the
+AI: nothing is paid, and nothing on the CVs or candidates changes) and prints,
+per field, how many were corrected, how many readings now match what the
+recruiter set and how many changed from the reading before, how many CVs
+flagged as read wrong read differently now, and the ids of the CVs still not
+read as the recruiter set them: a new rules version is checked on real CVs
+without them leaving the server. Counts and document ids only, never values.
+The AI worker must be running; what it has not read when `-wait` runs out is
+counted later with `hp cv-recheck -batch ID`.
 
 **Backups** (the owner of the agency that runs the server; permission
 `settings.backups:manage`) turns the nightly backup on or off, makes one now

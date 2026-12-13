@@ -18,6 +18,11 @@ describe("audit log sentences", () => {
     expect(said("email.queued", { salary: true })).toBe("Sent an email with salary");
     expect(said("candidate.word_renamed", { list: "certification", from: "CISCO", to: "Cisco CCNA" }))
       .toBe("Renamed the certification CISCO to Cisco CCNA (in Settings, for every candidate who had it)");
+    expect(said("candidate.cv_value_kept", { field: "currentTitle", documentId: "doc_1" })).toBe("Kept a candidate's value over what their CV says");
+    expect(said("candidate.cv_value_used")).toBe("Used what a candidate's CV says in place of a value set by hand");
+    expect(said("document.reading_corrected", { candidateId: "can_1", fields: ["phone"] })).toBe("Corrected what was read from a CV");
+    expect(said("document.reading_feedback", { unticked: ["email"], reader: "rules@16" })).toBe("Told what was read wrong from a CV");
+    expect(said("document.recheck_queued", { cvs: 2, batch: "B1", by: "hp cv-recheck" })).toBe("Asked for the corrected CVs to be read again (hp cv-recheck)");
   });
 
   it("builds a sentence from any other action, and never breaks", () => {

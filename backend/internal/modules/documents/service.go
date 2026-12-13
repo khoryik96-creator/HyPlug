@@ -39,6 +39,7 @@ type Service struct {
 	ai             AIAllowance         // nil: the AI never fills in CV readings
 	salaryCVs      SalaryCVs           // formatted CVs made with the salary (CheckSalaryCVsWith)
 	salaryViews    salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
+	users          UserNames           // who corrected a CV reading (NameUsersWith)
 	// stuckFailed are the documents the upkeep could not set right lately (ReconcileReading).
 	stuckMu     sync.Mutex
 	stuckFailed map[string]time.Time
@@ -49,6 +50,10 @@ type Service struct {
 // records each AI run's tokens in the company's AI use (aiusage).
 type AIAllowance interface {
 	Allowed(ctx context.Context, tx pgx.Tx, tenantID, feature string) (*api.AiAccess, bool, error)
+	// Access says whether the company has the AI on (whatever allowance is
+	// left), and which: the AI's answers kept for a CV's text are given back
+	// to its reading again while it is on.
+	Access(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, error)
 	RecordAI(ctx context.Context, tx pgx.Tx, tenantID, feature, sourceID, runKey string, userID *string, input, output int64) error
 }
 
@@ -261,6 +266,11 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Docume
 		doc = fromRow(row)
 		doc.ExtractedText = row.ExtractedText
 		doc.ParsedProfile = row.ParsedProfile
+		wrong, err := store.New(tx).IsReadWrong(ctx, id)
+		if err != nil {
+			return err
+		}
+		doc.ReadWrong = &wrong
 		one := []Document{doc}
 		err = readingJobs(ctx, tx, one)
 		doc = one[0]
@@ -349,7 +359,7 @@ func fromRow(r store.Document) Document {
 		Extractor: r.Extractor, ErrorMessage: r.ErrorMessage, Warnings: r.ExtractionWarnings,
 		ParseStatus: r.ParseStatus, ParseError: r.ParseError, PdfStatus: r.PdfStatus, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		ReadOutdated: r.Source != "formatted" && r.ParseStatus != nil && *r.ParseStatus == string(api.DocumentParseStatusParsed) &&
-			(r.Parser == nil || *r.Parser != CVReader),
+			ReadByOlderRules(r.Parser),
 	}
 	if d.Warnings == nil {
 		d.Warnings = []string{}

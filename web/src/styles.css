@@ -1975,6 +1975,20 @@ td > .doc-btn { white-space: nowrap; }
 .cv-detail-value { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; overflow-wrap: anywhere; }
 .cv-detail-value > .muted { flex: none; max-width: 45%; text-align: right; }
 .cv-detail-quote { display: block; }
+/* A detail the rules and the AI read differently (1.183.0): amber until checked, both readings to choose from. */
+.cv-detail.two-ways { border-color: #fcd34d; background: #fffbeb; box-shadow: inset 3px 0 0 #f59e0b; cursor: default; container-type: inline-size; }
+/* Narrow (a phone, a slim review column): the two readings take the width, "Now" under them. */
+@container (max-width: 440px) {
+  .cv-detail.two-ways .cv-detail-value { flex-direction: column; gap: 0.3rem; }
+  .cv-detail.two-ways .cv-detail-value > .muted { max-width: none; text-align: left; }
+}
+.cv-detail.two-ways.on { border-color: #f59e0b; }
+.cv-detail.two-ways .cv-detail-head { cursor: pointer; flex-wrap: wrap; }
+.two-ways-tag { font-size: 0.75rem; font-weight: 600; color: #92400e; background: #fef3c7; border-radius: 999px; padding: 0.05rem 0.5rem; }
+.two-ways-choices { display: grid; gap: 0.3rem; }
+.two-ways-choice { display: flex; align-items: baseline; gap: 0.45rem; cursor: pointer; }
+.two-ways-choice input { margin: 0; flex: none; }
+.read-wrong-on { color: #92400e; align-self: center; }
 .cv-review-skills { border: 0; padding: 0; margin: 0.25rem 0 0; }
 .cv-review-skills legend { font-weight: 600; padding: 0; margin-bottom: 0.35rem; }
 .cv-review-skills .chip { cursor: pointer; }
@@ -2079,3 +2093,11 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 /* CV and files: how many of the 8 files a profile keeps (1.161.0). */
 .docs-count { font-weight: 500; margin-inline-start: 0.35rem; }
 .docs-count.full { color: #b45309; font-weight: 650; }
+/* Settings › System: CV readings corrected (1.183.0): the two count tables, one under the other. */
+.cv-corrections-counts { display: grid; gap: 1rem; }
+.cv-corrections-counts td:first-child { white-space: nowrap; }
+.cv-corrections-counts td:first-child code { white-space: normal; }
+@media (max-width: 600px) { .cv-corrections-counts :is(th, td) { padding: 0.55rem 0.6rem; } }
+.cv-corrections-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.cv-corrections-list li { display: grid; gap: 0.1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.cv-corrections-list li:last-child { border-bottom: 0; }

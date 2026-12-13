@@ -105,6 +105,10 @@ func (m *Module) FillFromCV(ctx context.Context, tx pgx.Tx, id string, cv FromCV
 	if err != nil {
 		return "", err
 	}
+	// A person may have set some while it was read ("Edit anyway"): theirs stay.
+	if _, err := guardFromCV(ctx, q, id, "", before, &normal, cv.Profile); err != nil {
+		return "", err
+	}
 	if _, err := q.UpdateCandidate(ctx, updateParams(id, int(row.Version), normal)); err != nil {
 		return "", err
 	}

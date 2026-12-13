@@ -165,7 +165,19 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 		api.JobKindDocumentTextExtracted: m.service.saveExtraction,
 		api.JobKindDocumentCvParsed:      m.service.saveParse,
 		api.JobKindDocumentPdfRendered:   m.service.savePdf,
+		api.JobKindDocumentCvRechecked:   m.service.saveRecheck,
 	}
+}
+
+// NameUsersWith names who corrected a CV reading (identity; called by internal/app).
+func (m *Module) NameUsersWith(u UserNames) { m.service.users = u }
+
+// PersonChanged records, in the caller's transaction, the values a person
+// (actorID) changed on a candidate that a CV reading of theirs gave: before
+// and after are the candidate's values by CV read field (CVReadFields),
+// compared and never kept ("CV readings corrected").
+func (m *Module) PersonChanged(ctx context.Context, tx pgx.Tx, actorID, candidateID string, before, after map[string]string) error {
+	return m.service.personChanged(ctx, tx, actorID, candidateID, before, after)
 }
 
 // UseIndustryLabels gives the AI the company's industry list, to name the

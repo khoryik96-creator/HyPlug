@@ -178,21 +178,28 @@ func (s *Service) mergeRows(ctx context.Context, tx pgx.Tx, keepRow, dupRow stor
 	if err := q.MoveEducationIfNone(ctx, store.MoveEducationIfNoneParams{FromID: dupID, ToID: keepID}); err != nil {
 		return keepRow, err
 	}
-	before := fromRow(keepRow).Profile
-	after, filled := FillFrom(before, fromRow(dupRow).Profile)
+	before, dup := fromRow(keepRow).Profile, fromRow(dupRow).Profile
+	after, filled := FillFrom(before, dup)
+	// Who set the duplicate's values, read before it goes (its rows go with it).
+	dupSources, err := loadSources(ctx, q, dupID)
+	if err != nil {
+		return keepRow, err
+	}
 	// The duplicate goes first: its email may be moving to the kept candidate.
 	if _, err := q.DeleteCandidate(ctx, dupID); err != nil {
 		return keepRow, err
 	}
 	var row store.Candidate
 	if len(filled) > 0 {
-		var err error
 		if row, err = q.UpdateCandidate(ctx, updateParams(keepID, version, after)); err != nil {
 			return keepRow, err
 		}
 		s.used.learnAny(after) // the duplicate's tags and skills are suggested at once
+		// A value a person set on the duplicate is theirs on the kept candidate too.
+		if err := keepMergedPersons(ctx, q, keepID, dupSources, dup, before, after); err != nil {
+			return keepRow, err
+		}
 	} else {
-		var err error
 		row, err = q.TouchCandidate(ctx, store.TouchCandidateParams{ID: keepID, ExpectedVersion: int32(version)}) //nolint:gosec // checked record version
 		if err != nil {
 			return keepRow, err

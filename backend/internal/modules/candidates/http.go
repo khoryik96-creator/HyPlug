@@ -178,6 +178,26 @@ func (h *HTTP) UpdateCandidate(ctx context.Context, req api.UpdateCandidateReque
 	return api.UpdateCandidate200JSONResponse(candidateToAPI(view)), nil
 }
 
+// AnswerCvSuggestion handles POST /v1/candidates/{candidateId}/cv-suggestions/{field}.
+func (h *HTTP) AnswerCvSuggestion(ctx context.Context, req api.AnswerCvSuggestionRequestObject) (api.AnswerCvSuggestionResponseObject, error) {
+	view, err := h.svc.AnswerCVSuggestion(ctx, authz.MustFromContext(ctx), req.CandidateId, string(req.Field), req.Body.Choice == api.CvSuggestionAnswerChoiceUse)
+	if err != nil {
+		return nil, err
+	}
+	return api.AnswerCvSuggestion200JSONResponse(candidateToAPI(view)), nil
+}
+
+func suggestionsToAPI(list []CVSuggestion) *[]api.CvSuggestion {
+	if list == nil {
+		return nil
+	}
+	out := make([]api.CvSuggestion, 0, len(list))
+	for _, s := range list {
+		out = append(out, api.CvSuggestion{Field: api.CvSuggestionField(s.Field), Value: s.Value, DocumentId: s.DocumentID, SuggestedAt: s.SuggestedAt})
+	}
+	return &out
+}
+
 // PutCandidateCompensation handles PUT /v1/candidates/{candidateId}/compensation.
 func (h *HTTP) PutCandidateCompensation(ctx context.Context, req api.PutCandidateCompensationRequestObject) (api.PutCandidateCompensationResponseObject, error) {
 	current, expected := salaryFromAPI(*req.Body)
@@ -236,6 +256,7 @@ func candidateToAPI(v View) api.Candidate {
 		UpdatedAt:          v.UpdatedAt,
 	}
 	out.Experience, out.Education = historyToAPI(v.History)
+	out.CvSuggestions = suggestionsToAPI(v.CVSuggestions)
 	if wa := p.WorkAuthorization; wa != nil {
 		out.WorkAuthorization = nullable.NewNullableWithValue(api.WorkAuthorization{
 			Status: api.WorkAuthorizationStatus(wa.Status),
