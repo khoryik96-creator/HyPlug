@@ -1705,6 +1705,9 @@ a.dupe-same { align-self: flex-start; }
 .merge-row { padding: 0.7rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .merge-what { flex: 1 1 16rem; min-width: 0; }
 .undo-merge .error { margin-top: 0.35rem; }
+/* On Merged candidates, a refusal reads under the row, full width, not squeezing the names. */
+.merge-row .undo-merge { display: contents; }
+.merge-row .undo-merge .error { flex-basis: 100%; margin-top: 0; }
 .activity-change-action { margin-top: 0.3rem; }
 @media (max-width: 640px) { .dupe-sides { grid-template-columns: 1fr; } }
 
