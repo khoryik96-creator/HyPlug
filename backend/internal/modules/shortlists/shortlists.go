@@ -2,10 +2,13 @@
 // job's candidates, each with one of their formatted CVs (blind, or with the
 // name), and gets a link for the client, who needs no account: the public
 // page shows only those candidates and CVs (never salary, email or phone),
-// and the client approves or rejects each one with an optional comment.
-// The answer moves the application (approved: interview; rejected: closed as
-// client rejected, the comment as the note) and is on the job's and the
-// candidate's activity.
+// and the client approves or rejects each one with an optional comment, or
+// asks a question about them first. The answer moves the application
+// (approved: interview; rejected: closed as client rejected, the comment as
+// the note; a question: not at all) and is on the job's and the candidate's
+// activity. For 30 minutes the client can take an answer back ("Change my
+// answer"): the application goes back where it was. The page shows the link
+// maker's name, email and phone so the client can reach them.
 //
 // Only a hash of each link's secret token is kept. Links expire and can be
 // revoked; a candidate who withdraws consent drops off every link.
@@ -16,6 +19,7 @@
 //	domain.go       the rules, as pure functions on plain values (unit tested)
 //	service.go      use cases for signed-in users: one transaction each
 //	public.go       the client's page (no sign-in)
+//	answers.go      the client's answers on it, and taking one back
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/shortlists.sql); private to this module
 package shortlists
@@ -45,6 +49,20 @@ type Application struct {
 	JobID, CandidateID, CandidateName, Stage string
 }
 
+// Move is what an answer did to an application: the stage it is at
+// afterwards ("" when it is gone) and, when the answer moved it, the stage
+// and the job's own stage (step) it left (From "" when it did not move).
+type Move struct {
+	Stage, From string
+	FromStep    *string
+}
+
+// Recruiter is how the client reaches whoever made the link (identity module).
+type Recruiter struct {
+	Name, Email string
+	Phone       string // "" when they gave none
+}
+
 // ClientCV is a CV that may go to a client (cvformats module).
 type ClientCV struct {
 	Blind     bool
@@ -72,10 +90,13 @@ type Deps struct {
 	Applications interface {
 		Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
 		// Approved moves an application the client approved (to interview),
-		// Rejected one they rejected; each returns the stage it is at
-		// afterwards ("" when it is gone).
-		Approved(ctx context.Context, tx pgx.Tx, id string) (string, error)
-		Rejected(ctx context.Context, tx pgx.Tx, id, comment string) (string, error)
+		// Rejected one they rejected; each says where it moved it.
+		Approved(ctx context.Context, tx pgx.Tx, id string) (Move, error)
+		Rejected(ctx context.Context, tx pgx.Tx, id, comment string) (Move, error)
+		// TakenBack puts an application back where an answer moved it from,
+		// while it is still where the answer put it; it returns the stage it
+		// is at afterwards ("" when it is gone).
+		TakenBack(ctx context.Context, tx pgx.Tx, id string, m Move) (string, error)
 	}
 	Candidates interface {
 		Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
@@ -96,6 +117,9 @@ type Deps struct {
 	Users interface {
 		UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 		TenantName(ctx context.Context, tx pgx.Tx, tenantID string) (string, error)
+		// Contact is a user's name, email and phone; ok false when they are
+		// not active (they left the team).
+		Contact(ctx context.Context, tx pgx.Tx, id string) (r Recruiter, ok bool, err error)
 	}
 	// Mailer queues the email to the hiring contact (emails module).
 	Mailer interface {
@@ -142,12 +166,20 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 	return store.New(tx).MoveShortlistCandidates(ctx, store.MoveShortlistCandidatesParams{FromID: fromID, ToID: toID})
 }
 
-// Answer is a client's answer on a link: the candidate approved or rejected.
+// Answer is a client's answer on a link about a candidate.
 type Answer struct {
-	ID, ApplicationID, JobID string
-	Approved                 bool
-	Comment                  string // the client's, "" when none
-	At                       time.Time
+	ID, ApplicationID, CandidateID, JobID string
+	// Decision is approved, rejected or question; "" when the client took
+	// it back since (and has not answered again).
+	Decision string
+	// ChangedFrom is the answer the client last took back ("" none).
+	ChangedFrom string
+	Comment     string    // the client's (the question itself), "" when none
+	At          time.Time // the answer, or taking it back
+}
+
+func answerOf(id, applicationID, candidateID, jobID, decision, changedFrom, comment string, at time.Time) Answer {
+	return Answer{ID: id, ApplicationID: applicationID, CandidateID: candidateID, JobID: jobID, Decision: decision, ChangedFrom: changedFrom, Comment: comment, At: at}
 }
 
 // AnswersBy is the client's answers since then on the links a user sent,
@@ -156,7 +188,7 @@ func (m *Module) AnswersBy(ctx context.Context, tx pgx.Tx, userID string, since 
 	rows, err := store.New(tx).AnswersOnLinksBy(ctx, store.AnswersOnLinksByParams{UserID: userID, Since: &since})
 	out := make([]Answer, len(rows))
 	for i, r := range rows {
-		out[i] = Answer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Decision == "approved", Comment: r.Comment, At: r.AnsweredAt}
+		out[i] = answerOf(r.ID, r.ApplicationID, r.CandidateID, r.JobID, r.Decision, r.ChangedFrom, r.Comment, r.AnsweredAt)
 	}
 	return out, err
 }
@@ -171,7 +203,7 @@ func (m *Module) AnswersOnJobsBy(ctx context.Context, tx pgx.Tx, jobIDs []string
 	rows, err := store.New(tx).AnswersOnJobLinks(ctx, store.AnswersOnJobLinksParams{JobIds: jobIDs, UserID: userID, Since: &since})
 	out := map[string][]Answer{}
 	for _, r := range rows {
-		out[r.CreatedBy] = append(out[r.CreatedBy], Answer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Decision == "approved", Comment: r.Comment, At: r.AnsweredAt})
+		out[r.CreatedBy] = append(out[r.CreatedBy], answerOf(r.ID, r.ApplicationID, r.CandidateID, r.JobID, r.Decision, r.ChangedFrom, r.Comment, r.AnsweredAt))
 	}
 	return out, err
 }

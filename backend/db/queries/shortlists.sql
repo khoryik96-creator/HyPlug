@@ -31,9 +31,20 @@ SELECT * FROM client_shortlist_candidate WHERE shortlist_id = ANY (@shortlist_id
 -- name: LockShortlistCandidate :one
 SELECT * FROM client_shortlist_candidate WHERE id = @id AND shortlist_id = @shortlist_id FOR UPDATE;
 
+-- A first answer, or one after a question. stage_before/step_before/stage_after:
+-- where the answer moved the application (NULL: it did not move).
 -- name: AnswerShortlistCandidate :one
-UPDATE client_shortlist_candidate SET decision = @decision, comment = sqlc.narg(comment), answered_at = now()
-WHERE id = @id AND decision IS NULL
+UPDATE client_shortlist_candidate SET decision = @decision, comment = sqlc.narg(comment), answered_at = now(),
+  stage_before = sqlc.narg(stage_before), step_before = sqlc.narg(step_before), stage_after = sqlc.narg(stage_after)
+WHERE id = @id AND (decision IS NULL OR decision = 'question')
+RETURNING *;
+
+-- "Change my answer": the answer is taken back (the client may answer again);
+-- which one, and when, is kept for the recruiter's bell.
+-- name: TakeBackShortlistAnswer :one
+UPDATE client_shortlist_candidate SET changed_from = decision, changed_at = now(),
+  decision = NULL, comment = NULL, answered_at = NULL, stage_before = NULL, step_before = NULL, stage_after = NULL
+WHERE id = @id AND decision IS NOT NULL
 RETURNING *;
 
 -- Marks a visit; the first one sets opened_at. Returns whether it was the first.
@@ -59,17 +70,20 @@ SELECT DISTINCT application_id::text FROM client_shortlist_candidate WHERE appli
 -- name: MoveShortlistCandidates :exec
 UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id;
 
--- The client's answers on links a user sent, since a moment (their bell).
+-- The client's answers on links a user sent, since a moment (their bell): the
+-- decision (empty when taken back since), and the one taken back last (empty: none).
 -- name: AnswersOnLinksBy :many
-SELECT c.id, c.application_id, s.job_id, c.decision::text AS decision, coalesce(c.comment, '')::text AS comment, c.answered_at::timestamptz AS answered_at
+SELECT c.id, c.application_id, c.candidate_id, s.job_id, coalesce(c.decision, '')::text AS decision, coalesce(c.comment, '')::text AS comment,
+  coalesce(c.changed_from, '')::text AS changed_from, greatest(c.answered_at, c.changed_at)::timestamptz AS answered_at
 FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
-WHERE s.created_by = @user_id AND c.answered_at >= @since
-ORDER BY c.answered_at DESC LIMIT 100;
+WHERE s.created_by = @user_id AND greatest(c.answered_at, c.changed_at) >= @since
+ORDER BY greatest(c.answered_at, c.changed_at) DESC LIMIT 100;
 
 -- The client's answers since then on links about some jobs made by others
 -- (those whose maker is no longer on the team: the job's owner hears instead).
 -- name: AnswersOnJobLinks :many
-SELECT c.id, c.application_id, s.job_id, s.created_by, c.decision::text AS decision, coalesce(c.comment, '')::text AS comment, c.answered_at::timestamptz AS answered_at
+SELECT c.id, c.application_id, c.candidate_id, s.job_id, s.created_by, coalesce(c.decision, '')::text AS decision, coalesce(c.comment, '')::text AS comment,
+  coalesce(c.changed_from, '')::text AS changed_from, greatest(c.answered_at, c.changed_at)::timestamptz AS answered_at
 FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
-WHERE s.job_id = ANY (@job_ids::text[]) AND s.created_by <> @user_id AND c.answered_at >= @since
-ORDER BY c.answered_at DESC LIMIT 100;
+WHERE s.job_id = ANY (@job_ids::text[]) AND s.created_by <> @user_id AND greatest(c.answered_at, c.changed_at) >= @since
+ORDER BY greatest(c.answered_at, c.changed_at) DESC LIMIT 100;

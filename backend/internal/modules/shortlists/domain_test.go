@@ -44,6 +44,22 @@ func TestNormalizeAnswer(t *testing.T) {
 	assert.Equal(t, "Let's meet.", *c)
 	_, errs = NormalizeAnswer("maybe", ptr(strings.Repeat("x", 2001)))
 	assert.Len(t, errs, 2)
+	c, errs = NormalizeAnswer(Question, ptr(" Can she start in March? "))
+	assert.Empty(t, errs)
+	assert.Equal(t, "Can she start in March?", *c)
+	_, errs = NormalizeAnswer(Question, ptr("  "))
+	require.Len(t, errs, 1, "a question needs its words")
+	assert.Equal(t, "comment", errs[0].Field)
+}
+
+// For 30 minutes the client can take an answer back; then it stands.
+func TestChangeableUntil(t *testing.T) {
+	at := time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)
+	until := ChangeableUntil(&at, at.Add(29*time.Minute))
+	require.NotNil(t, until)
+	assert.Equal(t, at.Add(30*time.Minute), *until)
+	assert.Nil(t, ChangeableUntil(&at, at.Add(30*time.Minute)), "30 minutes on: it stands")
+	assert.Nil(t, ChangeableUntil(nil, at), "no answer, nothing to change")
 }
 
 func TestLabelAndFileName(t *testing.T) {

@@ -66,13 +66,14 @@ func (q *Queries) ActiveOwners(ctx context.Context) (int64, error) {
 }
 
 const activeUserEmails = `-- name: ActiveUserEmails :many
-SELECT id, name, email FROM app_user WHERE active AND id = ANY($1::text[])
+SELECT id, name, email, phone FROM app_user WHERE active AND id = ANY($1::text[])
 `
 
 type ActiveUserEmailsRow struct {
 	ID    string
 	Name  string
 	Email string
+	Phone *string
 }
 
 // Active users' names and addresses (to email interviewers).
@@ -85,7 +86,12 @@ func (q *Queries) ActiveUserEmails(ctx context.Context, ids []string) ([]ActiveU
 	var items []ActiveUserEmailsRow
 	for rows.Next() {
 		var i ActiveUserEmailsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Email); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.Phone,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1219,6 +1225,18 @@ func (q *Queries) MyMicrosoft(ctx context.Context, userID string) (MyMicrosoftRo
 	return i, err
 }
 
+const myPhone = `-- name: MyPhone :one
+SELECT phone FROM app_user WHERE id = app_current_user()
+`
+
+// The signed-in person's own phone number (clients see it on their shortlist links).
+func (q *Queries) MyPhone(ctx context.Context) (*string, error) {
+	row := q.db.QueryRow(ctx, myPhone)
+	var phone *string
+	err := row.Scan(&phone)
+	return phone, err
+}
+
 const namedRoleMemberCount = `-- name: NamedRoleMemberCount :one
 SELECT count(*)::integer FROM app_user WHERE named_role_id = $1
 `
@@ -1574,6 +1592,17 @@ func (q *Queries) SetMicrosoftSettings(ctx context.Context, arg SetMicrosoftSett
 		&i.MicrosoftConnectsOutlook,
 	)
 	return i, err
+}
+
+const setMyPhone = `-- name: SetMyPhone :one
+UPDATE app_user SET phone = $1 WHERE id = app_current_user() RETURNING phone
+`
+
+func (q *Queries) SetMyPhone(ctx context.Context, phone *string) (*string, error) {
+	row := q.db.QueryRow(ctx, setMyPhone, phone)
+	var phone_2 *string
+	err := row.Scan(&phone_2)
+	return phone_2, err
 }
 
 const setPassword = `-- name: SetPassword :exec

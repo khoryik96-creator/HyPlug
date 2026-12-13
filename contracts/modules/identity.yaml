@@ -748,6 +748,38 @@ paths:
         '410': { $ref: '#/components/responses/LinkNotValid' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
 
+  /v1/me/phone:
+    get:
+      operationId: getMyPhone
+      tags: [identity]
+      summary: Your phone number, which clients see on the shortlist links you send (null until you give one)
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPhone' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    put:
+      operationId: putMyPhone
+      tags: [identity]
+      summary: Change your phone number (null or blank removes it)
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyPhone' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPhone' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
   /v1/me/preferences:
     get:
       operationId: getMyPreferences
@@ -1301,6 +1333,17 @@ components:
         id: { $ref: '#/components/schemas/UserId' }
         name: { type: string }
         role: { $ref: '#/components/schemas/Role' }
+    MyPhone:
+      type: object
+      additionalProperties: false
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          nullable: true
+          maxLength: 40
+          example: +60 12 345 6789
+          description: With the country code; digits, spaces, +, -, ( and ) only. Null when none.
     Preferences:
       type: object
       additionalProperties: false

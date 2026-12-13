@@ -128,6 +128,7 @@ type AppUser struct {
 	MicrosoftSessionsAfter *time.Time
 	MicrosoftConnectOnly   bool
 	NamedRoleID            *string
+	Phone                  *string
 }
 
 type Application struct {
@@ -588,6 +589,11 @@ type ClientShortlistCandidate struct {
 	Comment       *string
 	AnsweredAt    *time.Time
 	NoteHasSalary bool
+	StageBefore   *string
+	StepBefore    *string
+	StageAfter    *string
+	ChangedAt     *time.Time
+	ChangedFrom   *string
 }
 
 type Company struct {

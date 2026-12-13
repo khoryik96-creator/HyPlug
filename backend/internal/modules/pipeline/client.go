@@ -1,7 +1,8 @@
 package pipeline
 
 // The client's answer on a shortlist link moves the application: approved
-// goes on to interview, rejected closes it (client rejected).
+// goes on to interview, rejected closes it (client rejected). An answer the
+// client takes back within its 30 minutes puts it back where it was.
 
 import (
 	"context"
@@ -36,48 +37,57 @@ func ClientApprovedStep(steps []Step, custom bool) (step *string, ok bool) {
 	return nil, false
 }
 
+// ClientMove is what a client's answer did to an application: the stage it
+// is at afterwards ("" when it is gone) and, when the answer moved it, the
+// stage and the job's own stage (step) it was at before (From "" when it did
+// not move).
+type ClientMove struct {
+	Stage, From string
+	FromStep    *string
+}
+
 // ClientApproved moves an application the client approved to interview, in
 // the caller's transaction, when it is at an earlier stage (applied,
-// screening, submitted). It returns the stage it is at afterwards; an
-// application that is gone returns "" and no error.
-func (m *Module) ClientApproved(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+// screening, submitted). An application that is gone returns Stage "" and no
+// error.
+func (m *Module) ClientApproved(ctx context.Context, tx pgx.Tx, id string) (ClientMove, error) {
 	q := store.New(tx)
 	row, err := q.GetApplication(ctx, id)
 	if database.IsNoRows(err) {
-		return "", nil
+		return ClientMove{}, nil
 	}
 	if err != nil {
-		return "", err
+		return ClientMove{}, err
 	}
 	if row.Stage != Applied && row.Stage != Screening && row.Stage != Submitted {
-		return row.Stage, nil
+		return ClientMove{Stage: row.Stage}, nil
 	}
 	js, err := m.service.jobStages(ctx, tx, row.JobOrderID)
 	if err != nil {
-		return "", err
+		return ClientMove{}, err
 	}
 	step, ok := ClientApprovedStep(js.Steps, js.Source != FromStandard)
 	if !ok {
-		return row.Stage, nil
+		return ClientMove{Stage: row.Stage}, nil
 	}
-	return Interview, m.clientMove(ctx, tx, row, Interview, step, nil, nil)
+	return ClientMove{Stage: Interview, From: row.Stage, FromStep: row.Step}, m.clientMove(ctx, tx, row, Interview, step, nil, nil)
 }
 
 // ClientRejectedWith closes an application the client rejected, in the
 // caller's transaction: rejected, reason client rejected, their comment as
-// the note. A placed or closed application stays as it is. It returns the
-// stage it is at afterwards; an application that is gone returns "".
-func (m *Module) ClientRejectedWith(ctx context.Context, tx pgx.Tx, id, comment string) (string, error) {
+// the note. A placed or closed application stays as it is. An application
+// that is gone returns Stage "".
+func (m *Module) ClientRejectedWith(ctx context.Context, tx pgx.Tx, id, comment string) (ClientMove, error) {
 	q := store.New(tx)
 	row, err := q.GetApplication(ctx, id)
 	if database.IsNoRows(err) {
-		return "", nil
+		return ClientMove{}, nil
 	}
 	if err != nil {
-		return "", err
+		return ClientMove{}, err
 	}
 	if row.Stage == Placed || IsClosed(row.Stage) {
-		return row.Stage, nil
+		return ClientMove{Stage: row.Stage}, nil
 	}
 	reason := ClientRejected
 	var note *string
@@ -87,7 +97,57 @@ func (m *Module) ClientRejectedWith(ctx context.Context, tx pgx.Tx, id, comment 
 		}
 		note = &c
 	}
-	return Rejected, m.clientMove(ctx, tx, row, Rejected, nil, &reason, note)
+	return ClientMove{Stage: Rejected, From: row.Stage, FromStep: row.Step}, m.clientMove(ctx, tx, row, Rejected, nil, &reason, note)
+}
+
+// ClientAnswerTakenBack puts an application back where it was before a
+// client's answer moved it (mv), in the caller's transaction, when the client
+// takes the answer back: only while it is still at the stage the answer put
+// it, so a move someone made since is kept. A job's own stage (step) no
+// longer on the job becomes the first of its kind. It returns the stage the
+// application is at afterwards ("" when it is gone).
+func (m *Module) ClientAnswerTakenBack(ctx context.Context, tx pgx.Tx, id string, mv ClientMove) (string, error) {
+	q := store.New(tx)
+	row, err := q.GetApplication(ctx, id)
+	if database.IsNoRows(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if mv.From == "" || row.Stage != mv.Stage || mv.From == mv.Stage {
+		return row.Stage, nil
+	}
+	step := mv.FromStep
+	if step != nil {
+		js, err := m.service.jobStages(ctx, tx, row.JobOrderID)
+		if err != nil {
+			return "", err
+		}
+		if step = StepStill(js.Steps, mv.From, *step); js.Source == FromStandard {
+			step = nil // the standard stages have no steps
+		}
+	}
+	return mv.From, m.clientMove(ctx, tx, row, mv.From, step, nil, nil)
+}
+
+// StepStill is a job's own stage (step) of the given kind (stage): key when
+// the job still has it, else the first of that kind, else nil.
+func StepStill(steps []Step, stage, key string) *string {
+	var first *string
+	for _, st := range steps {
+		if st.Stage != stage {
+			continue
+		}
+		if st.Key == key {
+			return &key
+		}
+		if first == nil {
+			k := st.Key
+			first = &k
+		}
+	}
+	return first
 }
 
 func (m *Module) clientMove(ctx context.Context, tx pgx.Tx, row store.Application, to string, step, reason, note *string) error {

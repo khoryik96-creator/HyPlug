@@ -226,6 +226,7 @@ class ErrorCode(StrEnum):
     SESSION_NOT_RENEWABLE = "SESSION_NOT_RENEWABLE"
     SETTINGS_RENAME_NOT_CONFIRMED = "SETTINGS_RENAME_NOT_CONFIRMED"
     SHORTLIST_ALREADY_ANSWERED = "SHORTLIST_ALREADY_ANSWERED"
+    SHORTLIST_ANSWER_FINAL = "SHORTLIST_ANSWER_FINAL"
     SHORTLIST_CLOSED = "SHORTLIST_CLOSED"
     SHORTLIST_CV_NOT_SHAREABLE = "SHORTLIST_CV_NOT_SHAREABLE"
     SHORTLIST_DO_NOT_CONTACT = "SHORTLIST_DO_NOT_CONTACT"
@@ -4628,6 +4629,20 @@ class UserSummary(BaseModel):
     role: Role
 
 
+class MyPhone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    phone: Annotated[
+        str | None,
+        Field(
+            description="With the country code; digits, spaces, +, -, ( and ) only. Null when none.",
+            examples=["+60 12 345 6789"],
+            max_length=40,
+        ),
+    ]
+
+
 class IndustryItem1(RootModel[str]):
     root: Annotated[str, Field(max_length=64, min_length=1)]
 
@@ -7808,31 +7823,6 @@ class NotificationKind(StrEnum):
     security = "security"
 
 
-class Notification(BaseModel):
-    id: Annotated[
-        str, Field(description="The kind and record it is about, e.g. task:tsk_..., stable while it shows.")
-    ]
-    kind: NotificationKind
-    title: str
-    detail: Annotated[str, Field(description="The job and company, the due day, or the time.")]
-    href: Annotated[str, Field(description="Where it opens in the app, e.g. #/candidates/cand_...")]
-    at: Annotated[
-        AwareDatetime,
-        Field(description="When it became a notification (it is new if after you last looked)."),
-    ]
-    new: bool
-
-
-class NotificationList(BaseModel):
-    asOf: Annotated[
-        AwareDatetime, Field(description="When the list was worked out; send it back to mark it seen.")
-    ]
-    items: Annotated[list[Notification], Field(max_length=100)]
-    unseen: Annotated[int, Field(description="How many items are new since you last looked.", ge=0)]
-    morningEmail: bool
-    mutedKinds: list[NotificationKind]
-
-
 class NotificationsSeen(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -9614,6 +9604,7 @@ class ClientShortlistStatus(StrEnum):
 class ClientShortlistDecision(StrEnum):
     approved = "approved"
     rejected = "rejected"
+    question = "question"
 
 
 class ClientShortlistPick(BaseModel):
@@ -9656,6 +9647,12 @@ class ClientShortlistCandidate(BaseModel):
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+    changedFrom: Annotated[
+        ClientShortlistDecision | None,
+        Field(
+            description='The answer the client last took back ("Change my answer"); null when they never changed one.'
+        ),
+    ]
 
 
 class ClientShortlistAnswer(BaseModel):
@@ -9663,7 +9660,13 @@ class ClientShortlistAnswer(BaseModel):
         extra="forbid",
     )
     decision: ClientShortlistDecision
-    comment: Annotated[str | None, Field(max_length=2000)] = None
+    comment: Annotated[
+        str | None,
+        Field(
+            description="Optional with approved or rejected; the question itself with question.",
+            max_length=2000,
+        ),
+    ] = None
 
 
 class PublicShortlistCandidate(BaseModel):
@@ -9677,6 +9680,12 @@ class PublicShortlistCandidate(BaseModel):
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+    changeableUntil: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer."
+        ),
+    ]
 
 
 class AiProviderEntry(BaseModel):
@@ -11999,6 +12008,15 @@ class NoteList(BaseModel):
     ]
 
 
+class TellCandidate(BaseModel):
+    candidateId: CandidateId
+    candidateName: str
+    applicationId: ApplicationId
+    jobId: JobOrderId
+    subject: Annotated[str, Field(description="The email's subject.")]
+    message: Annotated[str, Field(description="The message, plain text (the email adds your signature).")]
+
+
 class Offer(BaseModel):
     id: OfferId
     version: int
@@ -12574,6 +12592,15 @@ class PublicClientShortlist(BaseModel):
     agencyName: str
     jobTitle: str
     recruiterName: Annotated[str | None, Field(...)]
+    recruiterEmail: Annotated[
+        str | None, Field(description="Who made the link, to reach them; null once they left the team.")
+    ]
+    recruiterPhone: Annotated[
+        str | None,
+        Field(
+            description="Their phone (Settings > Your account); null when they have not given one, or left."
+        ),
+    ]
     message: Annotated[str | None, Field(...)]
     status: ClientShortlistStatus
     expiresAt: AwareDatetime
@@ -13031,6 +13058,32 @@ class MatchSuggestionList(BaseModel):
             description="The job has no description or ad text to search with yet, so there are no suggestions (items is empty)."
         ),
     ]
+
+
+class Notification(BaseModel):
+    id: Annotated[
+        str, Field(description="The kind and record it is about, e.g. task:tsk_..., stable while it shows.")
+    ]
+    kind: NotificationKind
+    title: str
+    detail: Annotated[str, Field(description="The job and company, the due day, or the time.")]
+    href: Annotated[str, Field(description="Where it opens in the app, e.g. #/candidates/cand_...")]
+    at: Annotated[
+        AwareDatetime,
+        Field(description="When it became a notification (it is new if after you last looked)."),
+    ]
+    new: bool
+    tell: TellCandidate | None = None
+
+
+class NotificationList(BaseModel):
+    asOf: Annotated[
+        AwareDatetime, Field(description="When the list was worked out; send it back to mark it seen.")
+    ]
+    items: Annotated[list[Notification], Field(max_length=100)]
+    unseen: Annotated[int, Field(description="How many items are new since you last looked.", ge=0)]
+    morningEmail: bool
+    mutedKinds: list[NotificationKind]
 
 
 class Report(BaseModel):

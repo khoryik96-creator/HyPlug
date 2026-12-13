@@ -231,16 +231,21 @@ func (m *Module) TenantName(ctx context.Context, tx pgx.Tx, tenantID string) (st
 	return t.Name, err
 }
 
-// Contact is an active user's name and email address.
-type Contact struct{ Name, Email string }
+// Contact is an active user's name, email address and phone ("" when they
+// gave none: Settings > Your account).
+type Contact struct{ Name, Email, Phone string }
 
-// ActiveContacts returns the names and addresses of those of the given users
-// who are active (to email interviewers), in the caller's transaction.
+// ActiveContacts returns the names, addresses and phones of those of the
+// given users who are active (to email interviewers, or for a client to
+// reach a recruiter), in the caller's transaction.
 func (m *Module) ActiveContacts(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Contact, error) {
 	rows, err := store.New(tx).ActiveUserEmails(ctx, ids)
 	out := make(map[string]Contact, len(rows))
 	for _, r := range rows {
 		out[r.ID] = Contact{Name: r.Name, Email: r.Email}
+		if r.Phone != nil {
+			out[r.ID] = Contact{Name: r.Name, Email: r.Email, Phone: *r.Phone}
+		}
 	}
 	return out, err
 }
