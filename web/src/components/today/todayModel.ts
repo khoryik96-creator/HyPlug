@@ -23,18 +23,17 @@ const TONE: Record<Schemas["TodayKind"], string> = {
 };
 export const tone = (it: TodayItem) => TONE[it.kind];
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const dayName = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
-
-/** The tag: an interview's says when ("Interview 2:30 pm", "Interview tomorrow", "Interview Mon 21 Dec"). */
-export function tag(it: TodayItem, now: number): string {
+/**
+ * The tag: an interview's says when, in the agency's time zone as the line
+ * under it does ("Interview 2:30 pm", "Interview tomorrow", "Interview Mon 21 Dec").
+ */
+export function tag(it: TodayItem, now: number, timeZone?: string): string {
   if (it.kind !== "interview") return it.label;
   const at = new Date(it.at);
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const days = Math.floor((at.getTime() - start.getTime()) / 86_400_000);
-  if (days <= 0) return `${it.label} ${clock.format(at)}`;
-  return `${it.label} ${days === 1 ? "tomorrow" : dayName.format(at)}`;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }); // 2026-12-13
+  const days = Math.round((Date.parse(day.format(at)) - Date.parse(day.format(new Date(now)))) / 86_400_000);
+  if (days <= 0) return `${it.label} ${new Intl.DateTimeFormat(undefined, { timeZone, hour: "numeric", minute: "2-digit" }).format(at)}`;
+  return `${it.label} ${days === 1 ? "tomorrow" : new Intl.DateTimeFormat(undefined, { timeZone, weekday: "short", day: "numeric", month: "short" }).format(at)}`;
 }
 
 /** The dashed hint under a row with a draft ready. */
@@ -56,8 +55,12 @@ function opening(body: string): string {
   return [greeting, lines[1] ?? ""].join(" ").trim();
 }
 
+/** At most n letters, ending on a whole word. */
 function clip(s: string, n: number): string {
-  return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > n / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 export type Gone = "done" | "later" | "stop" | "closed";

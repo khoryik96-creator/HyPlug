@@ -18,8 +18,8 @@ const LATER: { label: string; when: LaterWhen }[] = [
   { label: "Later today", when: "later_today" }, { label: "Tomorrow", when: "tomorrow" }, { label: "Next week", when: "next_week" },
 ];
 
-export function TodayRow({ it, now, may, busy, onChoose, onCompose }: {
-  it: TodayItem; now: number; may: May; busy: boolean;
+export function TodayRow({ it, now, zone, may, busy, onChoose, onCompose }: {
+  it: TodayItem; now: number; zone?: string; may: May; busy: boolean;
   onChoose: (c: Choice) => void; onCompose: (c: Composing) => void;
 }) {
   const [calling, setCalling] = useState(false);
@@ -30,7 +30,7 @@ export function TodayRow({ it, now, may, busy, onChoose, onCompose }: {
   const callee = it.action.kind === "call" ? whose(it) : null;
   return (
     <li className="td-row" aria-label={named}>
-      <span className={`td-kind k-${tone(it)}`}>{tag(it, now)}</span>
+      <span className={`td-kind k-${tone(it)}`}>{tag(it, now, zone)}</span>
       <div className="td-what">
         <div>{it.title.map((t, i) => (t.strong ? <b key={i}>{t.text}</b> : <span key={i}>{t.text}</span>))}</div>
         <div className="td-why">{it.why}</div>

@@ -3,9 +3,10 @@
 // and My upcoming interviews. Filters by kind, a row's buttons beside it,
 // and how much of today is done. Chasers are drafts: nothing is sent until
 // the person sends it from the email composer.
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import type { Permission } from "../../api/client";
+import { api, type Permission, unwrap } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
 import { type Composing, TodayCompose } from "./TodayCompose";
 import { FILTERS, type Filter, type TodayItem, updated } from "./todayModel";
@@ -21,6 +22,7 @@ export function TodayList({ permissions }: { permissions: Permission[] }) {
   const { choose, undo } = useTodayChoices();
   const [last, setLast] = useState<Choice | null>(null);
   const [composing, setComposing] = useState<Composing | null>(null);
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000 });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { // "updated 5 minutes ago" keeps true
     const t = setInterval(() => { setNow(Date.now()); }, 60_000);
@@ -60,7 +62,7 @@ export function TodayList({ permissions }: { permissions: Permission[] }) {
         )}
         <ul className="td-rows">
           {l.items.map((it) => (
-            <TodayRow key={it.key} it={it} now={now} may={may} busy={choose.isPending} onChoose={pick} onCompose={setComposing} />
+            <TodayRow key={it.key} it={it} now={now} zone={me.data?.timeZone} may={may} busy={choose.isPending} onChoose={pick} onCompose={setComposing} />
           ))}
         </ul>
         {l.total > l.items.length && <p className="muted small">The first {l.items.length} of {l.total} are shown: the rest come up as these are done.</p>}
