@@ -153,8 +153,16 @@
     }
   }
 
-  /** Tells HyPlug how the reads went since it was last told (counts only); kept to tell again when it does not take them. */
-  async function tell(page) {
+  let telling = Promise.resolve();
+  /**
+   * Tells HyPlug how the reads went since it was last told (counts only); kept to tell again when it does not take them.
+   * One at a time: a second (a failure while HyPlug is asked again) waits, so the same counts never reach it twice.
+   */
+  function tell(page) {
+    telling = telling.then(() => tellNow(page)).catch(() => undefined);
+    return telling;
+  }
+  async function tellNow(page) {
     const names = Object.keys(counts.reads).filter(n => counts.reads[n].worked || counts.reads[n].failed).slice(0, 40);
     if (!names.length) return;
     const outline = counts.outline;

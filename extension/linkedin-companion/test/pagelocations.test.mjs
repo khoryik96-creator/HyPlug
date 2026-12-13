@@ -187,3 +187,17 @@ test('a HyPlug that does not answer for its page locations (older than 1.187.0) 
   const took = Date.now() - started;
   assert.ok(took >= 1500 && took < 3000, `the click waited ${took} ms`);
 });
+
+test('counts told twice at once (a failure while HyPlug is asked again) reach HyPlug once', async () => {
+  const told = [];
+  const b = browser({hyplug: (tabId, ask) => (ask.step === 'pageLocations' ? {version: 1, find: {}, off: []}
+    : ask.step === 'companionReads' ? new Promise(resolve => { setTimeout(() => { told.push(plain(ask.report)); resolve({ok: true}); }, 30); }) : undefined)});
+  await settle(20);
+  const pages = b.context.hyplugPageLocations;
+  pages.saved().at = 0; // over an hour old: asked again, and told
+  await Promise.all([pages.note('profile', false), pages.refresh()]);
+  await settle(120);
+  const failed = told.flatMap(r => r.reads).filter(r => r.read === 'profile').reduce((n, r) => n + r.failed, 0);
+  assert.equal(failed, 1, 'the one failure counted once');
+  assert.deepEqual(plain(pages.counts().reads), {});
+});
