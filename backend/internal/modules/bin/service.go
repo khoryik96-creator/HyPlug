@@ -61,7 +61,7 @@ func (s *Service) linked(ctx context.Context, tx pgx.Tx, kind, id string) (label
 
 // placed counts the placements that keep a record out of the Bin: those on
 // its applications, and those with none on the jobs that would go with it
-// (imported from JobAdder, 1.193.0: deleting the jobs would delete them).
+// (imported from JobAdder, 1.196.0: deleting the jobs would delete them).
 func (s *Service) placed(ctx context.Context, tx pgx.Tx, tenantID string, apps []Application, jobs []string) (int, error) {
 	n, err := s.deps.Pipeline.Placed(ctx, tx, appIDs(apps))
 	if err != nil || len(jobs) == 0 {

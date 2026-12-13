@@ -1,6 +1,6 @@
 package app_test
 
-// JobAdder's records follow what happens in HyPlug (1.193.0): a client with
+// JobAdder's records follow what happens in HyPlug (1.196.0): a client with
 // JobAdder placements stays out of the Bin (deleting its jobs would delete
 // them), a candidate brought in and then deleted for good takes the
 // archive's record of them along (a later import does not bring them back),

@@ -770,7 +770,7 @@ type JobadderRecordsByJobadderIDsRow struct {
 	LeftOut       *string
 }
 
-// Part 2 (1.193.0): companies, contacts, jobs and placements as extracted,
+// Part 2 (1.196.0): companies, contacts, jobs and placements as extracted,
 // and the HyPlug records they are.
 func (q *Queries) JobadderRecordsByJobadderIDs(ctx context.Context, arg JobadderRecordsByJobadderIDsParams) ([]JobadderRecordsByJobadderIDsRow, error) {
 	rows, err := q.db.Query(ctx, jobadderRecordsByJobadderIDs, arg.Entity, arg.JobadderIds)
@@ -1063,7 +1063,7 @@ type StartJobadderImportParams struct {
 	Demo     bool
 }
 
-// Queries owned by the jobadder module (the JobAdder archive, 1.193.0). Run
+// Queries owned by the jobadder module (the JobAdder archive, 1.196.0). Run
 // inside a tenant-scoped transaction.
 // One run of hp jobadder-import.
 func (q *Queries) StartJobadderImport(ctx context.Context, arg StartJobadderImportParams) (string, error) {

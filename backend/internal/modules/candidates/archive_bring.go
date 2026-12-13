@@ -1,6 +1,6 @@
 package candidates
 
-// Bring into HyPlug (1.193.0): someone kept in an archive of the system an
+// Bring into HyPlug (1.196.0): someone kept in an archive of the system an
 // agency moved from (JobAdder's) becomes a live candidate through the one
 // duplicate check. Someone already here whom the user may see and change is
 // joined (only their empty fields are filled, as a spreadsheet's row joins);

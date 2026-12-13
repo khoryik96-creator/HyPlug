@@ -9,7 +9,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
-// ImportJobAdder runs hp jobadder-import (1.193.0) with the server's
+// ImportJobAdder runs hp jobadder-import (1.196.0) with the server's
 // settings: its database (as the app's role, so every row is the company's
 // under row-level security) and its file store (each file checked for
 // viruses when HP_CLAMAV_ADDR is set, as uploads are).

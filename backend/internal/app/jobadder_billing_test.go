@@ -1,6 +1,6 @@
 package app_test
 
-// What JobAdder's placements change in HyPlug once imported (1.193.0):
+// What JobAdder's placements change in HyPlug once imported (1.196.0):
 // nothing fires for them, a dry run gives the totals per year to set beside
 // JobAdder's reports and writes nothing, and the reports and a client's
 // all-time billing count them.

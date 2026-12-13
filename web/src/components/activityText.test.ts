@@ -75,7 +75,7 @@ group("the one duplicate check in the timeline (1.192.0)", () => {
   });
 });
 
-group("the JobAdder archive in the timeline (1.193.0)", () => {
+group("the JobAdder archive in the timeline (1.196.0)", () => {
   it("says a candidate was brought in from JobAdder, or joined from their JobAdder record", () => {
     expect(describe(entry("candidate.created", { via: "jobadder" }))).toBe("brought this candidate into HyPlug from their JobAdder record");
     expect(describe(entry("candidate.created", {}))).toBe("added this record");

@@ -1864,6 +1864,8 @@ class CandidateSort(StrEnum):
     current_salary_desc = "current_salary_desc"
     expected_salary_asc = "expected_salary_asc"
     expected_salary_desc = "expected_salary_desc"
+    updated_desc = "updated_desc"
+    updated_asc = "updated_asc"
 
 
 class CandidatePage(BaseModel):
@@ -6530,7 +6532,7 @@ class JobOrder(BaseModel):
     importedFrom: Annotated[
         ImportedFrom | None,
         Field(
-            description="Imported from JobAdder by hp jobadder-import (1.193.0); status is HyPlug's reading of sourceStatus."
+            description="Imported from JobAdder by hp jobadder-import (1.196.0); status is HyPlug's reading of sourceStatus."
         ),
     ] = None
     sourceStatus: Annotated[
@@ -11103,7 +11105,7 @@ class Company(BaseModel):
     importedFrom: Annotated[
         ImportedFrom | None,
         Field(
-            description="Made by hp jobadder-import from a JobAdder company no company here matched (1.193.0)."
+            description="Made by hp jobadder-import from a JobAdder company no company here matched (1.196.0)."
         ),
     ] = None
     ownerId: Annotated[
@@ -13054,7 +13056,7 @@ class Placement(BaseModel):
     importedFrom: Annotated[
         ImportedFrom | None,
         Field(
-            description="Imported from JobAdder by hp jobadder-import (1.193.0): kept as it was there, never changed or invoiced here, and nothing fires for it."
+            description="Imported from JobAdder by hp jobadder-import (1.196.0): kept as it was there, never changed or invoiced here, and nothing fires for it."
         ),
     ] = None
     sourceStatus: Annotated[
@@ -13636,7 +13638,7 @@ class Contact(BaseModel):
     importedFrom: Annotated[
         ImportedFrom | None,
         Field(
-            description="Made by hp jobadder-import from a JobAdder contact no contact here matched (1.193.0)."
+            description="Made by hp jobadder-import from a JobAdder contact no contact here matched (1.196.0)."
         ),
     ] = None
     ownerId: Annotated[

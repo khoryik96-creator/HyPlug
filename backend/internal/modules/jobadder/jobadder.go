@@ -1,4 +1,4 @@
-// Package jobadder is the JobAdder archive (1.193.0): an agency's history in
+// Package jobadder is the JobAdder archive (1.196.0): an agency's history in
 // JobAdder, brought in exactly as MigratorX extracted it (hp
 // jobadder-import), kept read-only, found in candidate search and brought
 // into HyPlug a person at a time ("Bring into HyPlug", through the one

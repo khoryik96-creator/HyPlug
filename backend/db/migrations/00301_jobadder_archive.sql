@@ -1,4 +1,4 @@
--- jobadder module (1.193.0): JobAdder's history as a read-only archive,
+-- jobadder module (1.196.0): JobAdder's history as a read-only archive,
 -- brought in exactly as MigratorX extracted it (hp jobadder-import): nothing
 -- is cleaned, renamed, merged or worked out on the way in. A person's fields
 -- are kept as the JSON text JobAdder sent, byte for byte, with the fields
@@ -186,7 +186,7 @@ ALTER TABLE candidate_duplicate_review DROP CONSTRAINT IF EXISTS candidate_dupli
 ALTER TABLE candidate_duplicate_review ADD CONSTRAINT candidate_duplicate_review_via_check
   CHECK (via IN ('cv_import', 'careers', 'add_candidate', 'spreadsheet', 'jobadder'));
 
--- Part 2: the rest of the account (1.193.0). JobAdder's companies and
+-- Part 2: the rest of the account (1.196.0). JobAdder's companies and
 -- contacts are matched to HyPlug's by the duplicate rules' exact keys (a
 -- company's website or name, a contact's email or name at the company;
 -- never a lookalike), else made, marked as from JobAdder. Its jobs and

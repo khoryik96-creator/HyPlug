@@ -333,7 +333,7 @@ WHERE a.status = 'published' AND a.published_at > @since::timestamptz
   AND (a.published_by = @user_id::text OR j.owner_id = @user_id::text)
 ORDER BY a.published_at DESC LIMIT 50;
 
--- Imported from JobAdder (1.193.0): a job as JobAdder had it, its status
+-- Imported from JobAdder (1.196.0): a job as JobAdder had it, its status
 -- there kept as written (status is HyPlug's reading of it). No owner: its
 -- JobAdder users are not HyPlug's.
 -- name: InsertImportedJob :one

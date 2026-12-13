@@ -1,4 +1,4 @@
-// Under a candidate search (1.193.0): people kept in the JobAdder archive
+// Under a candidate search (1.196.0): people kept in the JobAdder archive
 // whose name, email or phone matches, each badged with when they were last
 // active there, opening on their archive page (Bring into HyPlug is there).
 // Shown only when some match; nothing is said for none.

@@ -1,6 +1,6 @@
 package app_test
 
-// hp jobadder-import (1.193.0): MigratorX's export (a synthetic one, made
+// hp jobadder-import (1.196.0): MigratorX's export (a synthetic one, made
 // up) kept in the company's archive exactly as extracted, idempotent by
 // JobAdder ids, a dry run writing nothing, and an export that fails its
 // integrity check refused whole.

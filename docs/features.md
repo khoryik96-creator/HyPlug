@@ -474,7 +474,7 @@ at once, the same way. Merging, undoing, "Not the same person"
 and the purge are audited with ids only. A Lead finder run and salary views
 moved by a merge stay with the candidate kept.
 
-**From JobAdder: the archive** ✅ (1.193.0, part 1 of 2; see
+**From JobAdder: the archive** ✅ (1.196.0, part 1 of 2; see
 [the JobAdder migration](jobadder-migration.md)): an agency's JobAdder
 history, imported once by whoever runs the server (`hp jobadder-import`), is
 kept read-only beside the candidates, exactly as MigratorX extracted it:
@@ -504,7 +504,7 @@ in. A person is brought in once. JobAdder's dates never send an email or start
 an automation, a reminder or an invoice. Audited with ids, counts and field
 names only.
 
-**From JobAdder: clients, jobs, placements and invoices** ✅ (1.193.0, part 2
+**From JobAdder: clients, jobs, placements and invoices** ✅ (1.196.0, part 2
 of 2). The same import brings JobAdder's companies and contacts, found among
 HyPlug's by the duplicate rules' exact keys only (a company's website address,
 else its name in any case or accents; a contact's email, else the same name at

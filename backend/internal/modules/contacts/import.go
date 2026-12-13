@@ -1,6 +1,6 @@
 package contacts
 
-// hp jobadder-import's contacts (1.193.0): a JobAdder contact is the
+// hp jobadder-import's contacts (1.196.0): a JobAdder contact is the
 // contact already here by the duplicate rules' exact keys only (the same
 // email in any case, else the same name words at the same company; never a
 // lookalike), else a new contact at their company, marked as from JobAdder.

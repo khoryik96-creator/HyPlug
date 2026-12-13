@@ -90,7 +90,7 @@ table.sized th { overflow: hidden; white-space: normal; overflow-wrap: anywhere;
 
 /* Columns moved by dragging their heading (components/useColumnMove.tsx). */
 th.movable { cursor: grab; user-select: none; }
-th.movable .sort-header { cursor: inherit; }
+th.movable .sort-header { cursor: pointer; } /* the heading drags; its label sorts on a click */
 th.movable.moving { opacity: 0.45; }
 th.movable.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 th.movable.drop-after { box-shadow: inset -3px 0 0 var(--accent); }

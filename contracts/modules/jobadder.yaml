@@ -1,9 +1,9 @@
-# Module contract: jobadder (the JobAdder archive, 1.193.0).
+# Module contract: jobadder (the JobAdder archive, 1.196.0).
 # See contracts/README.md for the format.
 x-module:
   name: jobadder
   description: >
-    JobAdder's history as a read-only archive (1.193.0). hp jobadder-import,
+    JobAdder's history as a read-only archive (1.196.0). hp jobadder-import,
     on the server, reads MigratorX's export (its manifest ZIP and object
     parts, checked the way MigratorX checks them) and keeps each candidate
     exactly as extracted: their fields as JobAdder sent them, their notes,

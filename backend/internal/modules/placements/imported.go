@@ -1,6 +1,6 @@
 package placements
 
-// Placements imported from JobAdder (1.193.0): hp jobadder-import writes
+// Placements imported from JobAdder (1.196.0): hp jobadder-import writes
 // them as JobAdder had them, on an imported job, with their salary and fee
 // in placement_money like any other (so reports and a client's billing
 // count them). Their person may be only in the JobAdder archive, so they

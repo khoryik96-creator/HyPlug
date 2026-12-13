@@ -308,7 +308,7 @@ results together with its candidates' values (candidates module) and counts,
 per field, how many now match what the recruiter set; values stay in memory.
 
 `hp jobadder-import -company tnt_... [-dry-run] manifest.zip parts...`
-(1.193.0) brings an agency's JobAdder history in as a read-only archive (the
+(1.196.0) brings an agency's JobAdder history in as a read-only archive (the
 `jobadder` module; [the JobAdder migration](jobadder-migration.md)). It checks
 the whole export (every part, every object's length and SHA-256) before
 writing, streams it through temporary tables on one connection and writes in

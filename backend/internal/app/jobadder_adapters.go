@@ -1,6 +1,6 @@
 package app
 
-// The JobAdder archive's view of other modules (1.193.0): Bring into HyPlug
+// The JobAdder archive's view of other modules (1.196.0): Bring into HyPlug
 // goes through the candidates module's one duplicate check, and keeps an
 // archive person's résumés as CVs through the documents module; the import
 // finds or makes companies and contacts, and makes jobs and placements,

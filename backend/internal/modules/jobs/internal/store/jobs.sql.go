@@ -592,7 +592,7 @@ type InsertImportedJobRow struct {
 	Version int32
 }
 
-// Imported from JobAdder (1.193.0): a job as JobAdder had it, its status
+// Imported from JobAdder (1.196.0): a job as JobAdder had it, its status
 // there kept as written (status is HyPlug's reading of it). No owner: its
 // JobAdder users are not HyPlug's.
 func (q *Queries) InsertImportedJob(ctx context.Context, arg InsertImportedJobParams) (InsertImportedJobRow, error) {

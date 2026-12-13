@@ -1285,7 +1285,7 @@ type MatchImportedContactRow struct {
 	ByEmail bool
 }
 
-// Imported from JobAdder (1.193.0): the contact already here by the
+// Imported from JobAdder (1.196.0): the contact already here by the
 // duplicate rules' exact keys only: the same email (any case), else the
 // same name words (two or more) at the same company; binned ones too. The
 // email first; the oldest of several.

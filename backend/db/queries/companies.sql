@@ -338,7 +338,7 @@ SELECT id, name, created_at FROM company
  ORDER BY created_at DESC, id DESC
  LIMIT 50;
 
--- Imported from JobAdder (1.193.0): the company already here by the
+-- Imported from JobAdder (1.196.0): the company already here by the
 -- duplicate rules' exact keys only, its website's address (site_key) or its
 -- name (any case or accents), never a lookalike; binned ones too (they hold
 -- the name). The website first, then the name; the oldest of several.

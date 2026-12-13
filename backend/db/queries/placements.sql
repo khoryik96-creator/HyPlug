@@ -103,7 +103,7 @@ DELETE FROM placement_money WHERE placement_id = @placement_id;
 -- Placements starting in a period, with their fee when the user may see it
 -- (row-level security leaves the money out otherwise) (reports).
 -- name: PlacementFacts :many
--- Imported ones (1.193.0) count too; they have no application ('').
+-- Imported ones (1.196.0) count too; they have no application ('').
 SELECT p.id, coalesce(p.application_id, '')::text AS application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.start_date >= @from_day AND p.start_date <= @to_day
@@ -281,7 +281,7 @@ WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_f
 ORDER BY p.start_date, p.id
 LIMIT 5000;
 
--- Imported from JobAdder (1.193.0): a placement on a job, its person only
+-- Imported from JobAdder (1.196.0): a placement on a job, its person only
 -- in the archive (or brought in since), as JobAdder had it. Never invoiced
 -- or changed in HyPlug: its invoice was JobAdder's, so lists and totals
 -- count it as invoiced (there), never as one to chase here.

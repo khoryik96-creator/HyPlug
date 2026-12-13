@@ -65,7 +65,7 @@ The bundled `extraction_routes.json` is a snapshot of the
 [public v2 specification](https://api.jobadder.com/v2/openapi.json), not evidence
 of live account access. Tests and screenshots use synthetic data only.
 
-## Implemented: the archive in HyPlug (1.193.0, part 1 of 2)
+## Implemented: the archive in HyPlug (1.196.0, part 1 of 2)
 
 HyPlug reads MigratorX's export itself (the `jobadder` module; its reader,
 `internal/export`, is written from MigratorX's documented format, with no
@@ -117,7 +117,7 @@ the file contents removed from storage), so they are not found or brought in
 again and a later run leaves them out ("deleted for good in HyPlug"); a
 placement about them keeps the name JobAdder gave.
 
-## Implemented: clients, jobs, placements and invoices (1.193.0, part 2 of 2)
+## Implemented: clients, jobs, placements and invoices (1.196.0, part 2 of 2)
 
 The same command, after the people, notes and files, reads JobAdder's
 companies, contacts, jobs, placements and jobs' invoices (each record at its

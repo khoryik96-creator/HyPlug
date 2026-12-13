@@ -1,4 +1,4 @@
-// Bring into HyPlug (1.193.0), on an archive person's page: through the one
+// Bring into HyPlug (1.196.0), on an archive person's page: through the one
 // duplicate check, they become a candidate, or join the candidate they
 // already are (only empty fields are filled; nothing they have is changed),
 // with their notes as notes and their résumés as CVs. Their record stays

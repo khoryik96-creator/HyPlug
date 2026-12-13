@@ -1,6 +1,6 @@
 package app_test
 
-// The JobAdder archive in HyPlug (1.193.0): archive people found in
+// The JobAdder archive in HyPlug (1.196.0): archive people found in
 // candidate search with when they were last active, their pay hidden
 // without candidates.compensation:read (and from the AI worker's role
 // altogether), and Bring into HyPlug through the one duplicate check,

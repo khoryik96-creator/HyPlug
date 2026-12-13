@@ -974,7 +974,7 @@ components:
           type: string
           enum: [jobadder]
           nullable: true
-          description: "Made by hp jobadder-import from a JobAdder contact no contact here matched (1.193.0)."
+          description: "Made by hp jobadder-import from a JobAdder contact no contact here matched (1.196.0)."
         ownerId:
           description: The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it.
           nullable: true

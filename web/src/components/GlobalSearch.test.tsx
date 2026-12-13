@@ -298,7 +298,7 @@ it("list pages read the search from the address (See all)", () => {
   expect(hashParam("q", "#/candidates")).toBe("");
 });
 
-describe("people kept from JobAdder (1.193.0)", () => {
+describe("people kept from JobAdder (1.196.0)", () => {
   it("are found too, badged with when they were last active, and open on their archive page", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobadder/people"
       ? { more: false, items: [{ id: "jap_1", jobadderId: "7", fullName: "Aina Rahman", email: "aina@example.test", phone: null,

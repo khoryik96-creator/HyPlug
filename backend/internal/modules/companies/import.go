@@ -1,6 +1,6 @@
 package companies
 
-// hp jobadder-import's companies (1.193.0): a JobAdder company is the
+// hp jobadder-import's companies (1.196.0): a JobAdder company is the
 // company already here by the duplicate rules' exact keys only (its
 // website's address, else its name in any case or accents; never a
 // lookalike), else a new company marked as from JobAdder. The importer runs

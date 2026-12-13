@@ -87,7 +87,7 @@ type Pipeline interface {
 	ApplicationsOf(ctx context.Context, tx pgx.Tx, candidateIDs, jobIDs []string) ([]Application, error)
 	Placed(ctx context.Context, tx pgx.Tx, applicationIDs []string) (int, error)
 	// PlacedOnJobs counts the placements on these jobs that have no
-	// application (imported from JobAdder, 1.193.0), whatever the user may
+	// application (imported from JobAdder, 1.196.0), whatever the user may
 	// see: a company whose jobs have one is kept too.
 	PlacedOnJobs(ctx context.Context, tx pgx.Tx, tenantID string, jobIDs []string) (int, error)
 	SetBinned(ctx context.Context, tx pgx.Tx, ids []string, binned bool) error

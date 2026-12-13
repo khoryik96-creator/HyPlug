@@ -1,4 +1,4 @@
-// A person kept in the JobAdder archive (1.193.0), read-only: their record
+// A person kept in the JobAdder archive (1.196.0), read-only: their record
 // exactly as it was extracted (every field, in its order), their pay only
 // for roles that see salaries, their notes and files, and Bring into HyPlug.
 // Once brought in, the page links to the candidate they are.

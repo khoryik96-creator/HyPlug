@@ -1,4 +1,4 @@
-// The JobAdder archive (1.193.0): an agency's history in JobAdder, kept as
+// The JobAdder archive (1.196.0): an agency's history in JobAdder, kept as
 // it was extracted, found beside candidates and opened read-only. These are
 // the words and links every place that lists an archive person shares.
 import { api, type Schemas, unwrap } from "../../api/client";

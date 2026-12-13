@@ -2,7 +2,7 @@
 // candidates by Kano's /find rules (several searches split on commas; each a
 // name, an email or a whole phone number, optionally "name - company");
 // companies; contacts; jobs by title, location or client; people kept in the
-// JobAdder archive (1.193.0), badged. For people, names alike are offered too
+// JobAdder archive (1.196.0), badged. For people, names alike are offered too
 // (for typos). The dashboard had a box for each until the top bar's took over
 // (1.129.0).
 import { useEffect, useState } from "react";

@@ -478,7 +478,7 @@ type InsertImportedPlacementParams struct {
 	CreatedAt        *time.Time
 }
 
-// Imported from JobAdder (1.193.0): a placement on a job, its person only
+// Imported from JobAdder (1.196.0): a placement on a job, its person only
 // in the archive (or brought in since), as JobAdder had it. Never invoiced
 // or changed in HyPlug: its invoice was JobAdder's, so lists and totals
 // count it as invoiced (there), never as one to chase here.
@@ -976,7 +976,7 @@ type PlacementFactsRow struct {
 
 // Placements starting in a period, with their fee when the user may see it
 // (row-level security leaves the money out otherwise) (reports).
-// Imported ones (1.193.0) count too; they have no application (”).
+// Imported ones (1.196.0) count too; they have no application (”).
 func (q *Queries) PlacementFacts(ctx context.Context, arg PlacementFactsParams) ([]PlacementFactsRow, error) {
 	rows, err := q.db.Query(ctx, placementFacts, arg.FromDay, arg.ToDay)
 	if err != nil {

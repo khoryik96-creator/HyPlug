@@ -252,7 +252,7 @@ func (s *Service) CompanyBilling(ctx context.Context, p authz.Principal, company
 		if err != nil {
 			return err
 		}
-		jobIDs, err := s.applications.JobsOfCompany(ctx, tx, companyID) // imported placements (1.193.0) are on its jobs
+		jobIDs, err := s.applications.JobsOfCompany(ctx, tx, companyID) // imported placements (1.196.0) are on its jobs
 		if err != nil || len(ids)+len(jobIDs) == 0 {
 			return err
 		}

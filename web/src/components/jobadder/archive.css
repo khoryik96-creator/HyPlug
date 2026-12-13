@@ -1,4 +1,4 @@
-/* The JobAdder archive (1.193.0): its people beside candidates, and their read-only page. */
+/* The JobAdder archive (1.196.0): its people beside candidates, and their read-only page. */
 .from-jobadder ul { list-style: none; margin: 0; padding: 0; }
 .from-jobadder li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
 .from-jobadder li:first-child { border-top: none; }

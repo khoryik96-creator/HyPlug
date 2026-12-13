@@ -108,7 +108,7 @@ type Applications interface {
 	JobExists(ctx context.Context, tx pgx.Tx, jobID string) (bool, error)
 	// JobsOfCompany are a company's jobs, and OnJobs what some jobs give an
 	// application (job, title, company, its name, contact and work type):
-	// placements imported from JobAdder are on jobs, 1.193.0.
+	// placements imported from JobAdder are on jobs, 1.196.0.
 	JobsOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error)
 	OnJobs(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]Application, error)
 	Place(ctx context.Context, tx pgx.Tx, id string) error
@@ -162,7 +162,7 @@ func (m *Module) Brief(ctx context.Context, tx pgx.Tx, id string) (Brief, bool, 
 		return Brief{}, false, err
 	}
 	if row.ImportedFrom != nil {
-		return Brief{}, false, nil // imported from JobAdder: no automation runs for it (1.193.0)
+		return Brief{}, false, nil // imported from JobAdder: no automation runs for it (1.196.0)
 	}
 	inv, err := m.service.invoicingViews(ctx, tx, row.TenantID, []store.Placement{row})
 	if err != nil {

@@ -9347,10 +9347,10 @@ export interface components {
             why?: components["schemas"]["MeaningWhy"] | null;
         };
         /**
-         * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
+         * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. updated_desc is the most recently updated first (the Updated column), updated_asc the longest untouched first. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
          * @enum {string}
          */
-        CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc";
+        CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc" | "updated_desc" | "updated_asc";
         CandidateSearchPage: {
             /** @description With a sort other than newest, pass as offset for the next page. */
             nextOffset?: number | null;
@@ -9994,7 +9994,7 @@ export interface components {
         CompanySize: "micro" | "small" | "medium" | "large" | "enterprise";
         Company: {
             /**
-             * @description Made by hp jobadder-import from a JobAdder company no company here matched (1.193.0).
+             * @description Made by hp jobadder-import from a JobAdder company no company here matched (1.196.0).
              * @enum {string|null}
              */
             importedFrom?: "jobadder" | null;
@@ -10463,7 +10463,7 @@ export interface components {
         };
         Contact: {
             /**
-             * @description Made by hp jobadder-import from a JobAdder contact no contact here matched (1.193.0).
+             * @description Made by hp jobadder-import from a JobAdder contact no contact here matched (1.196.0).
              * @enum {string|null}
              */
             importedFrom?: "jobadder" | null;
@@ -13525,7 +13525,7 @@ export interface components {
         };
         JobOrder: {
             /**
-             * @description Imported from JobAdder by hp jobadder-import (1.193.0); status is HyPlug's reading of sourceStatus.
+             * @description Imported from JobAdder by hp jobadder-import (1.196.0); status is HyPlug's reading of sourceStatus.
              * @enum {string|null}
              */
             importedFrom?: "jobadder" | null;
@@ -15542,7 +15542,7 @@ export interface components {
             candidateId: components["schemas"]["CandidateId"] | null;
             candidateName: string;
             /**
-             * @description Imported from JobAdder by hp jobadder-import (1.193.0): kept as it was there, never changed or invoiced here, and nothing fires for it.
+             * @description Imported from JobAdder by hp jobadder-import (1.196.0): kept as it was there, never changed or invoiced here, and nothing fires for it.
              * @enum {string|null}
              */
             importedFrom?: "jobadder" | null;

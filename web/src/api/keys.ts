@@ -3,7 +3,7 @@
 // from updating after a save; using these avoids that.
 export const candidateKey = (id: string) => ["candidate", id] as const;
 export const candidatesKey = ["candidates"] as const;
-/** The JobAdder archive (1.193.0): its searches, and a person's page. */
+/** The JobAdder archive (1.196.0): its searches, and a person's page. */
 export const jobadderKey = ["jobadder"] as const;
 export const jobadderPersonKey = (id: string) => ["jobadder", "person", id] as const;
 export const claimsKey = ["claims"] as const;

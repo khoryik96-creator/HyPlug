@@ -1,4 +1,4 @@
--- Queries owned by the jobadder module (the JobAdder archive, 1.193.0). Run
+-- Queries owned by the jobadder module (the JobAdder archive, 1.196.0). Run
 -- inside a tenant-scoped transaction.
 
 -- One run of hp jobadder-import.
@@ -124,7 +124,7 @@ WHERE f.id = @id
 SELECT (SELECT count(*) FROM jobadder_person)::bigint AS people,
        (SELECT count(*) FROM jobadder_person WHERE candidate_id IS NOT NULL)::bigint AS brought;
 
--- Part 2 (1.193.0): companies, contacts, jobs and placements as extracted,
+-- Part 2 (1.196.0): companies, contacts, jobs and placements as extracted,
 -- and the HyPlug records they are.
 -- name: JobadderRecordsByJobadderIDs :many
 SELECT id, jobadder_id, record_sha256, target_id, target_version, matched_by, left_out FROM jobadder_record

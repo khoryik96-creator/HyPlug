@@ -1105,7 +1105,7 @@ components:
           type: string
           enum: [jobadder]
           nullable: true
-          description: "Imported from JobAdder by hp jobadder-import (1.193.0); status is HyPlug's reading of sourceStatus."
+          description: "Imported from JobAdder by hp jobadder-import (1.196.0); status is HyPlug's reading of sourceStatus."
         sourceStatus: { type: string, nullable: true, description: "An imported job's status in JobAdder, as written there." }
         ownerId:
           description: The recruiter the job belongs to (who added it, unless changed).

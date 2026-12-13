@@ -2,7 +2,7 @@ package main
 
 // hp jobadder-import -company tnt_... [-dry-run] manifest.zip part.zip...
 //
-// Brings an agency's JobAdder history into its archive (1.193.0) from
+// Brings an agency's JobAdder history into its archive (1.196.0) from
 // MigratorX's export: the manifest ZIP and every object part ZIP, in any
 // order. The export is checked first as MigratorX checks it (every part
 // there once, every object's size and SHA-256); a part missing, a stranger

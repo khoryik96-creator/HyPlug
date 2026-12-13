@@ -1,6 +1,6 @@
 package jobs
 
-// hp jobadder-import's jobs (1.193.0): a JobAdder job becomes a job here,
+// hp jobadder-import's jobs (1.196.0): a JobAdder job becomes a job here,
 // its JobAdder status kept as written (Status is HyPlug's reading of it:
 // open, closed or filled), on its company and contact. The importer runs
 // this in its own transaction and audits it; nothing is queued (no ad, no

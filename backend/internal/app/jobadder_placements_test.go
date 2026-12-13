@@ -1,6 +1,6 @@
 package app_test
 
-// hp jobadder-import's second part (1.193.0): JobAdder's companies and
+// hp jobadder-import's second part (1.196.0): JobAdder's companies and
 // contacts (found by the duplicate rules' exact keys, else made), jobs,
 // placements with their fees and invoices, from a made-up export. Imported
 // once (a second run changes nothing), fees behind the fee permission,

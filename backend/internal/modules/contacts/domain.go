@@ -45,7 +45,7 @@ type Contact struct {
 	Linkedin     *LinkedinCheck    // the latest answered LinkedIn check; nil before the first
 	OwnerID      *string           // the user it belongs to; nil for nobody
 	OwnerName    *string           // nil without an owner, or for a user who is gone
-	ImportedFrom *string           // jobadder: made by hp jobadder-import (1.193.0)
+	ImportedFrom *string           // jobadder: made by hp jobadder-import (1.196.0)
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
