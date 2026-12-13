@@ -148,6 +148,41 @@ reading alone. The command then compares, in memory, each corrected field's
 reading now with the candidate's value (what the recruiter set) and with the
 reading before, and prints counts and document ids only.
 
+**Learning from the corrections** (`learned/`, 1.194.0): the rules give, for
+the name, email, phone, location, nationality, country of residence and the
+pass a work authorization rests on, every value they find in the CV in their
+own order (`parsing/choice.py`, `parsing/pick.py`; the first is the reading
+without learned weights, as before). `cv_reader.features` (ai queue, low)
+brings a batch of 50 corrected CVs (text without salary figures) with the
+values their candidates hold now; the worker reads each with the rules alone
+and sends back, per field, one row of numbers for each value
+(`learned/features.py`: where it is, the section, the label before it, its
+shape, the rules' order; never the words, a test checks two CVs alike but for
+the person give the same numbers), whether the candidate holds it and
+whether the rules chose it (`cv_reader.featured`, core). Go keeps each
+batch's numbers (`cv_reader_batch`) and, with every batch in, queues
+`cv_reader.fit` with all of them; the worker fits a logistic regression per
+field in numpy (`learned/train.py`: Newton's method with a small L2 penalty;
+one CV in five held out by its number, the same each time), compares it with
+the rules on the held-out CVs, works out how likely a pick must be to be
+right 98 times in 100 (`sureFrom`), and sends the weights back
+(`cv_reader.fitted`); Go keeps them in `cv_reader_model`. Each
+`document.parse_cv` and `document.recheck_cv` then brings the newest weights
+in use (`learned`); the reader takes the likeliest value by them
+(`learned/model.py`), its `confidence` per field goes with the reading, the
+parser says `+learned@N`, and a pass is given only when more likely the
+candidate's than not. Weights for another list of clues (`features@N`) are
+not used. With learned weights, the name, email and phone the reader is
+sure of (confidence at or above `sureFrom`) are left out of the work-history
+question (`cv_contacts.asking_only`; asked for all three the question is word
+for word as before, so a kept answer still serves), and `aiChecksSaved`
+says how many. Memory, measured on made-up CVs: the weights are about 0.5 to
+4 KB in each job and about 2 KB once loaded, no change to the worker's
+memory while reading (99 MB loaded, the same after 400 CVs) and 0.06 ms more
+a CV; a training run of 5000 CVs (25,000 rows, 5 MB of numbers) takes about
+13 s to read and 0.2 s to fit, and raises the worker's memory by about 60 MB
+while the fit job runs.
+
 **The same text is never paid for twice** (`jobs/ai_answers.py`, 1.183.0):
 the result carries every AI answer the reading used (`aiAnswers`, each known
 by the SHA-256 of its question, word for word), and Go keeps them with the

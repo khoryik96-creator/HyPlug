@@ -347,6 +347,20 @@ recruiter set and how many changed. Counts and document ids only. The AI
 worker must be running; `-company tnt_...` checks one company, and what was
 not read within `-wait` (10 minutes) is counted later with `-batch ID`.
 
+**The CV reader learns from the corrections** (1.194.0) by itself once a week,
+once the server has 200 of them. To train it now (after a large import of
+corrected CVs, say) and see how each field did, run:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp cv-learn
+```
+
+It prints whether CV readings use what it learned (trained on at least
+`-min` corrections, 200, and better than the fixed rules on the CVs held
+out) and, per field, how many held-out CVs each read right. `hp cv-accuracy`
+prints, per field, how often readings say what candidates hold now, and how
+often the AI's other reading was the one kept. Counts only, never values.
+
 ### Security fixes
 
 - **HyPlug and the images it runs on:** press **Update the server** (or run

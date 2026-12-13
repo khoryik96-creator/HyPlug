@@ -3884,6 +3884,34 @@ read as the recruiter set them: a new rules version is checked on real CVs
 without them leaving the server. Counts and document ids only, never values.
 The AI worker must be running; what it has not read when `-wait` runs out is
 counted later with `hp cv-recheck -batch ID`.
+**The CV reader learns from these corrections** ✅ (1.194.0; the owner: "yes
+all companies"): once a week (the background worker's upkeep, once the
+server has 200 corrections in all) and whenever **`hp cv-learn [-min 200]
+[-wait 10m]`** is run, the corrected CVs of every company on the server (each
+company's newest, 5000 at most in a run), with the values their candidates
+hold now, are read by the AI worker's rules and turned into numbers: for each
+name, email, phone, location, nationality, country of residence and work pass
+(an RP-T, a spouse or dependant's pass, permanent residency) the rules found,
+where it sits and how it is written, never the words. Candidates who withdrew
+consent and anything in the Bin are left out, and salary lines are taken out
+before the text leaves the database. A small scorer is fitted on four CVs in
+five and checked on the fifth; its weights (numbers only, a few KB) are kept
+once for the whole server. Every CV reading then brings them, and the reader
+picks among the values the rules quote from the CV (never another, and never
+a nationality the CV does not state), its name saying so
+(`rules@16+learned@3`; a new version reads no CV again by itself). They are
+used only when trained on at least 200 corrections and better than the fixed
+rules on the CVs held out; otherwise readings keep to the rules. A pass named
+in a duty ("Processed Dependant's Pass renewals") is learned to be none of
+the candidate's, and the work authorization suggested from a CV follows the
+reader's pass. Where the scorer is sure of the name, email or phone, the
+paid AI does not double-check them (the work history is still read by the
+AI), and a line beside **CV readings corrected** says whether CVs are read
+with what it learned and how many AI double-checks it saved this company.
+**`hp cv-accuracy [-company tnt_...]`** counts, over the CVs a person
+reviewed, per field how often the reading says what the candidate holds now,
+and of the fields read two ways how often the AI's reading was the one kept,
+with the same per reader version: counts and percentages only.
 
 **Problems** (1.185.0; owners and admins, permission `problems:read`; a link
 on System opens it) lists the errors people hit in HyPlug, so they reach the

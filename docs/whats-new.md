@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.194.0
+- The CV reader learns from the corrections people make, in every company on this server: it picks the candidate's own name, email, phone, location, nationality, country of residence and work pass more often, always among what the CV says.
+- Check: Settings › System, under CV readings corrected, says whether CVs are read with what it learned and how many AI double-checks it saved.
+
 ## 1.191.0
 - One Today list on the dashboard, best first, in place of Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews. Each row has a button to act on it, and Done or Later. The Open jobs table stays.
 - /date now works when you edit a saved note, as when you write one: pick the day and Save sets the reminder.
