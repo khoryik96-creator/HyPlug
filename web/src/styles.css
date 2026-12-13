@@ -1694,7 +1694,7 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .dupe-side { border: 1px solid #e6e3ef; border-radius: 10px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .dupe-side .doc-btn { align-self: flex-start; margin-top: 0.35rem; }
 .dupe-name { font-weight: 700; }
-.dupe-fields { margin: 0.3rem 0 0; display: grid; gap: 0.15rem; font-size: 0.85rem; }
+.dupe-fields { margin: 0.3rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; font-size: 0.85rem; }
 .dupe-fields > div { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 0.5rem; }
 .dupe-fields dt { color: #6b6783; }
 .dupe-fields dd { margin: 0; overflow-wrap: anywhere; }

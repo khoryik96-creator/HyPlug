@@ -25,6 +25,7 @@
 .activity-change { display: flex; align-items: baseline; gap: 10px; padding: 7px 12px 7px 21px; color: #6b6783; font-size: 0.85rem; }
 .activity-change-text { flex: 1; }
 .activity-dot { width: 7px; height: 7px; border-radius: 50%; background: #b3afc6; flex: none; align-self: center; margin-right: 10px; }
+.activity-change:has(.activity-change-action) .activity-dot { align-self: flex-start; margin-top: 0.5em; } /* a line with Undo merge (1.192.0): the dot by its first line */
 .activity-empty { padding: 12px; }
 
 .activity-icon { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: var(--k, #64748b); }

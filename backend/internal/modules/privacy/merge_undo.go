@@ -101,10 +101,12 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 	}
 	if mv.KeptAfter != nil {
 		row, err := q.GetConsent(ctx, toID)
-		if err != nil && !database.IsNoRows(err) {
+		switch {
+		case database.IsNoRows(err):
+			return "the consent of the candidate kept was recorded again", nil
+		case err != nil:
 			return "", err
-		}
-		if err != nil || row.Version != *mv.KeptAfter {
+		case row.Version != *mv.KeptAfter:
 			return "the consent of the candidate kept was recorded again", nil
 		}
 		if _, err := q.TakeConsent(ctx, toID); err != nil {
