@@ -12,10 +12,11 @@ Reproduce bugs at the lowest relevant layer and run focused tests while editing.
 Check changed screens in the real app and inspect their screenshots. Rebuild
 binaries after source or embedded migration changes before using them.
 
-Finish editing and review, stop the dev API, workers and web server to avoid
-queue and memory contention, then run `task verify` before pushing. Keep its log
-and exit status. Repeat full verification after changes or failures that warrant
-it; do not repeat a successful suite on an unchanged tree.
+Finish editing and the review of the whole branch (below), stop the dev API,
+workers and web server to avoid queue and memory contention, then run `task
+verify` before pushing. Keep its log and exit status. Repeat full
+verification after changes or failures that warrant it; do not repeat a
+successful suite on an unchanged tree.
 
 `task lint:shell` checks the CI scripts with ShellCheck. `task test:ci` runs their
 tests from `.github/scripts/tests` using Python 3's standard library, without
@@ -29,6 +30,29 @@ when requested, then check main CI.
 End-to-end tests run alongside the language checks because they build their own
 services. This reduces waiting but can spend CI minutes on end-to-end tests
 even when another job fails. Every job must still pass before merging.
+
+## Review before merge
+
+Each feature reaches `main` as one finished version (AGENTS.md rule 14), so
+the review happens on the branch, not after the merge:
+
+1. `git fetch`, rebase on the newest `origin/main` and, if `main` moved, raise
+   `VERSION` above it (and the What's new heading with it).
+2. Run a code review of the whole branch diff, `git diff origin/main...HEAD`,
+   on your own copy (in Claude Code: `/code-review` with the branch as its
+   target; otherwise a careful read of the diff against AGENTS.md).
+3. Fix every finding on the branch, each bug with a test that fails without
+   the fix, and run the focused tests again. A finding left alone is named,
+   with why, in the PR or the hand-over.
+4. Write the version's entry at the top of `docs/whats-new.md`: a heading with
+   the version number, then one or two lines starting with "- ", what changed
+   for recruiters and, if useful, what to check, in the words HyPlug's screens
+   use (no code, file or internal names; at most 300 characters a line). The
+   app lists it after the update; `web/whatsNew.test.ts` fails while VERSION
+   has none, and the build stops on an entry written in another form.
+5. Then `task verify`, push, and ask for the merge. The version's roadmap row
+   says what was built; the review's fixes are part of that version, not a row
+   of their own.
 
 ## Slow CI and document tools
 
