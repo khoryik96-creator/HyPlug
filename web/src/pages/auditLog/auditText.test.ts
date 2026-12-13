@@ -18,6 +18,10 @@ describe("audit log sentences", () => {
     expect(said("email.queued", { salary: true })).toBe("Sent an email with salary");
     expect(said("candidate.word_renamed", { list: "certification", from: "CISCO", to: "Cisco CCNA" }))
       .toBe("Renamed the certification CISCO to Cisco CCNA (in Settings, for every candidate who had it)");
+    expect(said("today.marked", { mark: "done" })).toBe("Marked a row of the Today list done");
+    expect(said("today.marked", { mark: "later", until: "2026-12-14T00:00:00Z" })).toBe("Put off a row of the Today list");
+    expect(said("today.marked", { mark: "stop" })).toBe("Stopped a chaser on the Today list");
+    expect(said("today.unmarked", { mark: "done" })).toBe("Undid a mark on the Today list");
   });
 
   it("builds a sentence from any other action, and never breaks", () => {

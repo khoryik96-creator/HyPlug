@@ -3295,7 +3295,7 @@ see. In order:
   while the candidate is still at Interview;
 - feedback you owe, mentions of you in a note (who and where, never the
   note's words), your tasks and reminders (a task that starts with "call",
-  "ring" or "phone" says **Call back**), emails waiting for an OK (one row
+  "ring" or "phone", or a note's reminder that does, says **Call back**), emails waiting for an OK (one row
   per automation and job), lead follow-ups that are due (with their own
   Done, Later and Stop, as on Leads › Today) and jobs where someone has
   waited over 7 days (how many and at which stage), on your open jobs and

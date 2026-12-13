@@ -65,7 +65,9 @@ func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	return out
 }
 
-var callBack = regexp.MustCompile(`(?i)^\s*(call|ring|phone)\b`)
+// callBack: a task, or a note's reminder ("Reminder: Call back about the
+// offer"), that starts with call, ring or phone.
+var callBack = regexp.MustCompile(`(?i)^\s*(reminder:\s*)?(call|ring|phone)\b`)
 
 // dueWords says when a task is due: "Overdue, due Wed 9 Dec", "Due today", "Due Mon 21 Dec".
 func dueWords(due, today time.Time) string {
