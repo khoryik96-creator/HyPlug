@@ -161,7 +161,7 @@ func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) 
 		q := store.New(tx)
 		for _, c := range reads {
 			if err := q.CountReads(ctx, store.CountReadsParams{Read: c.Read, CompanionVersion: r.CompanionVersion,
-				Worked: int32(min(c.Worked, 1_000_000)), Failed: int32(min(c.Failed, 1_000_000))}); err != nil {
+				Worked: int32(min(c.Worked, 1_000_000)), Failed: int32(min(c.Failed, 1_000_000))}); err != nil { //nolint:gosec // capped (and never below 0: MergeReads)
 				return err
 			}
 		}
