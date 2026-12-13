@@ -44,6 +44,17 @@ describe("a CV from a WhatsApp chat", () => {
     expect([file.name, await file.text()]).toEqual(["Siti_Aminah_CV.pdf", PDF]);
   });
 
+  it("sends the chat's name and number, so HyPlug can find them by it and fill an empty phone (1.192.0)", async () => {
+    const { sent } = serve(["intake:create"], [{ status: "created", candidateId: "cand_1", candidateName: "Siti Aminah" }]);
+    await answerImport(new QueryClient(), ask(), fast);
+    const form = sent.mock.calls[0]?.[1]?.body as FormData;
+    expect([form.get("senderName"), form.get("senderPhone"), form.get("senderEmail")]).toEqual(["Siti Aminah", "+60123456789", null]);
+    vi.restoreAllMocks();
+    const linkedin = serve(["intake:create"], [{ status: "created", candidateId: "cand_1" }]);
+    await answerImport(new QueryClient(), { ...ask(), from: "linkedin-message", chat: { name: "Siti Aminah", number: "" } }, fast);
+    expect((linkedin.sent.mock.calls[0]?.[1]?.body as FormData).get("senderName"), "a name alone says nothing to check").toBeNull();
+  });
+
   it("names the candidate already in HyPlug that the CV joined", async () => {
     serve(["intake:create"], [{ status: "duplicate", candidateId: "cand_9", candidateName: "Farid Hassan" }]);
     expect(await answerImport(new QueryClient(), ask(), fast)).toMatchObject({ status: "duplicate", candidateName: "Farid Hassan" });

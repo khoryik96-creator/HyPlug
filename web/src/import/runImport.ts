@@ -1,6 +1,7 @@
 // Sends imported rows to the API, a few at a time, through the same endpoints
 // as the forms (so every check applies), and reports each row's outcome.
-import { api, ApiError, unwrap } from "../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../api/client";
+import { fieldName } from "../components/activityText";
 import { fieldErrors } from "../components/forms";
 import { candidateBody, companyBody, contactBody, type ImportKind, rowValues } from "./mapping";
 
@@ -33,8 +34,17 @@ function outcome(error: unknown, kind: ImportKind): Pick<RowResult, "status" | "
   return { status: "failed", message: error instanceof Error ? error.message : "Something went wrong." };
 }
 
+const SAME: Record<Schemas["CandidateJoined"]["joinedBy"], string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
+
+/** A row that was someone already in HyPlug (the one duplicate check, 1.192.0): what showed it, and what it added to them. */
+export function joinedMessage(joined: Schemas["CandidateJoined"]): string {
+  const added = joined.filled.map(fieldName);
+  return `Already in HyPlug (the same ${SAME[joined.joinedBy]}): ${added.length > 0 ? `added their ${added.join(", ")}` : "nothing new to add"}. Nothing they had was changed.`;
+}
+
 /**
- * Imports rows (without the header). For contacts, companies are found by
+ * Imports rows (without the header). A candidate already in HyPlug is joined:
+ * their empty fields are filled from the row, nothing they have is changed. For contacts, companies are found by
  * name, or added first when createCompanies is set.
  */
 export async function runImport(
@@ -73,7 +83,8 @@ export async function runImport(
     const label = v.name ?? v.fullName ?? ([v.firstName, v.lastName].filter(Boolean).join(" ") || `Line ${String(line)}`);
     try {
       if (kind === "candidates") {
-        const c = unwrap(await api.POST("/v1/candidates", { body: candidateBody(v) }));
+        const c = unwrap(await api.POST("/v1/candidates", { body: { ...candidateBody(v), joinExisting: true } }));
+        if ("candidate" in c) return { line, label, status: "exists", message: joinedMessage(c), link: `#/candidates/${c.candidate.id}` };
         return { line, label, status: "added", message: "", link: `#/candidates/${c.id}` };
       }
       if (kind === "companies") {

@@ -74,6 +74,17 @@ describe("running an import", () => {
     expect(sentBody(post)).toMatchObject({ firstName: "Siti", email: "siti@example.com", phone: null });
   });
 
+  it("joins a candidate already in HyPlug, saying what showed it and what the row added (1.192.0)", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValueOnce(ok({
+      candidate: { id: "cand_9" }, joinedBy: "phone", filled: ["phone", "linkedinUrl"],
+    })).mockResolvedValueOnce(ok({ candidate: { id: "cand_8" }, joinedBy: "email", filled: [] }));
+    const results = await runImport("candidates", [["Farid Hassan", "012-345 6789"], ["Mei Tan", "mei@example.com"]], ["fullName", "phone"], { createCompanies: false }, vi.fn());
+    expect(sentBody(post)).toMatchObject({ firstName: "Farid", joinExisting: true });
+    expect(results[0]).toMatchObject({ status: "exists", link: "#/candidates/cand_9",
+      message: "Already in HyPlug (the same phone and name): added their phone, LinkedIn. Nothing they had was changed." });
+    expect(results[1]?.message).toBe("Already in HyPlug (the same email): nothing new to add. Nothing they had was changed.");
+  });
+
   it("finds contacts' companies by name, adding missing ones once", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [{ id: "comp_a", name: "Nestlé Malaysia" }], nextCursor: null }));
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) =>

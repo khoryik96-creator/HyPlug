@@ -25,6 +25,14 @@ describe("audit log sentences", () => {
     expect(said("document.recheck_queued", { cvs: 2, batch: "B1", by: "hp cv-recheck" })).toBe("Asked for the corrected CVs to be read again (hp cv-recheck)");
   });
 
+  it("words the one duplicate check's entries (1.192.0)", () => {
+    expect(said("candidate.joined", { by: "phone", via: "careers" })).toBe("Added an application to this candidate (the same phone and name)");
+    expect(said("candidate.duplicate_flagged", { otherId: "cand_1", reason: "same_phone", via: "cv_import" }))
+      .toBe("Put this candidate on the list of possible duplicates to review: another candidate has the same phone number and another name");
+    expect(said("candidate.contact_filled", { filled: ["phone", "email"], from: "sender" }))
+      .toBe("Filled in the empty phone and email from who sent the CV (a WhatsApp chat or an email)");
+  });
+
   it("builds a sentence from any other action, and never breaks", () => {
     expect(said("candidate.updated")).toBe("Changed a candidate");
     expect(said("job.created")).toBe("Added a job");

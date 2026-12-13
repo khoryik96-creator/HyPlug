@@ -91,7 +91,8 @@ tenant ─┬─ app_user (role)
 | `folder_share` | a folder and someone of the agency it is shared with (they see it and add or remove records; only the owner renames, deletes or shares it) |
 | `folder_item` | a folder and a record in it (candidate, contact or company id, checked by its kind), who put it there and when; a candidate merge moves the duplicate's places to the one kept; row-level security: a candidate's row only for those whose scope sees them |
 | `cv_import` | an import of CVs or LinkedIn PDFs: source given to the new candidates, who started it (only they see it) |
-| `cv_import_item` | one file of an import: file name, status (reading/created/added/unread/failed), candidate, document, error |
+| `cv_import_item` | one file of an import: file name, status (reading/created/added/unread/failed), candidate, document, error; who sent it (00300, 1.192.0: a WhatsApp chat's name and number, an Outlook sender's name and address), kept only until the file is read, to fill the candidate's empty phone or email when the names agree |
+| `candidate_duplicate_review` | possible duplicates to review (00300, 1.192.0): a candidate made with the same phone as another (`other_id`) whose name does not agree, the reason (`same_phone`) and the way they came in (CV import, careers, Add candidate, spreadsheet); one row per pair, deleted with either candidate; a restrictive `candidate_scope` policy shows a pair only to those who see both. The phone lookup (`app_candidates_with_phone`, security definer) looks past the candidate scope and returns only ids and names, as `app_candidate_with_email` does |
 | `candidate_work` | candidate, position (0 = newest), title, company, start/end (YYYY-MM or YYYY), current, description; a title or company required |
 | `candidate_education` | candidate, position, qualification, institution, year finished |
 | `candidate_compensation` | current amount/currency/period, expected min/max/currency/period, `version` |

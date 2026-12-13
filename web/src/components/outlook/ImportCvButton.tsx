@@ -8,7 +8,7 @@ import { useRef } from "react";
 import type { Schemas } from "../../api/client";
 import { AlertIcon, CheckIcon, PersonPlusIcon } from "../ActionIcons";
 import { useFieldSettings } from "../useFieldSettings";
-import { type CvImportView, emailSource, freshlyDone, importOutlookCv, stateOf, useCvImports, useGreenClock } from "./outlookCvImports";
+import { type CvImportView, emailSource, freshlyDone, importOutlookCv, type Sender, stateOf, useCvImports, useGreenClock } from "./outlookCvImports";
 
 /** What became of an import, in a line: the candidate to open, or why it failed. */
 export function CvImportOutcome({ view }: { view: CvImportView }) {
@@ -29,7 +29,8 @@ export function CvImportOutcome({ view }: { view: CvImportView }) {
 
 const CAPTION = { importing: "Importing…", done: "Uploaded", failed: "Failed" } as const;
 
-export function ImportCvButton({ userId, messageId, file }: { userId: string; messageId: string; file: Schemas["OutlookAttachment"] }) {
+/** sender: who sent the email (1.192.0); their address is the candidate's when the names agree. */
+export function ImportCvButton({ userId, messageId, file, sender }: { userId: string; messageId: string; file: Schemas["OutlookAttachment"]; sender?: Sender }) {
   const client = useQueryClient();
   const fs = useFieldSettings();
   const view = useCvImports(userId).find((v) => v.messageId === messageId && v.attachmentId === file.id);
@@ -37,7 +38,7 @@ export function ImportCvButton({ userId, messageId, file }: { userId: string; me
   const panel = useRef<HTMLDetailsElement>(null);
   const start = () => {
     panel.current?.removeAttribute("open");
-    void importOutlookCv(client, { userId, messageId, attachmentId: file.id, fileName: file.fileName, source: emailSource(fs.options("candidate_source", null)) });
+    void importOutlookCv(client, { userId, messageId, attachmentId: file.id, fileName: file.fileName, source: emailSource(fs.options("candidate_source", null)), sender });
   };
   if (!view) {
     return <button type="button" className="icon-action outlook-import" aria-label={`Import ${file.fileName} as a candidate`} data-tip="Import CV" onClick={start}>

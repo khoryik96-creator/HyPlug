@@ -48,3 +48,18 @@ it("keeps the tick on an attachment made long ago, without the green outline", a
   expect(old.querySelector("svg"), "still ticked").not.toBeNull();
   expect(screen.getByLabelText("Uploaded: New.pdf").className, "just made: green").toContain("done");
 });
+
+it("sends who sent the email with its CV, so HyPlug can fill an empty email when the names agree (1.192.0)", async () => {
+  const me = testMe(["intake:create"]);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : { lists: [] }))) as never);
+  vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "cvi_1" }));
+  const sent = vi.spyOn(globalThis, "fetch").mockImplementation(((url: string) => Promise.resolve(url.startsWith("/v1/outlook/")
+    ? new Response("%PDF-1.7 Lim's CV", { status: 200 })
+    : new Response(JSON.stringify({ id: "cvf_1", fileName: "Lim.pdf", status: "reading", candidateId: null, candidateName: null, error: null, updatedAt: "2026-12-13T08:00:00Z" }), { status: 201 }))) as never);
+  renderWithClient(<ImportCvButton userId={me.user.id} messageId="omg_1" file={{ id: "att_1", fileName: "Lim.pdf", sizeBytes: 4000, downloadable: true, savable: true }}
+    sender={{ name: "Lim Wei Jie", email: "weijie.lim@example.com" }} />);
+  (await screen.findByLabelText("Import Lim.pdf as a candidate")).click();
+  await vi.waitFor(() => { expect(sent).toHaveBeenCalledTimes(2); });
+  const form = sent.mock.calls[1]?.[1]?.body as FormData;
+  expect([form.get("senderName"), form.get("senderEmail"), form.get("senderPhone")]).toEqual(["Lim Wei Jie", "weijie.lim@example.com", null]);
+});
