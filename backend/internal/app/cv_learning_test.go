@@ -189,6 +189,10 @@ func TestTheCVReaderLearnsFromEveryCompanysCorrections(t *testing.T) {
 	for _, never := range []string{"Aiman", "AIMAN", "aiman", "Bella", "Chong", "2111", "Kuala", "Maju"} {
 		assert.NotContains(t, fields, never)
 	}
+	var audited int
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'document.cv_reader_learned' AND entity_id = $1`,
+		"learned@"+strconv.Itoa(state.Version)).Scan(&audited))
+	assert.Equal(t, 1, audited, "kept in the audit log")
 	var batchesLeft int
 	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM cv_reader_batch WHERE run_id = $1`, queued.Run).Scan(&batchesLeft))
 	assert.Zero(t, batchesLeft, "a run's numbers go once its weights are kept")

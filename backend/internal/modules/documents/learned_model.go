@@ -17,6 +17,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
@@ -77,7 +78,12 @@ func (s *Service) saveLearned(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 	}
 	logx.From(ctx).Info("the CV reader learned from corrections", "version", version, "active", active,
 		"examples", run.Examples, "corrections", run.Corrections)
-	return q.ForgetOldModels(ctx)
+	if err := q.ForgetOldModels(ctx); err != nil {
+		return err
+	}
+	// In the audit log of the company whose queue the fit came back in: numbers only.
+	return audit.Record(ctx, tx, audit.Entry{Action: "document.cv_reader_learned", EntityType: "cv_reader_model", EntityID: learnedName(int(version)),
+		Changes: map[string]any{"run": run.ID, "active": active, "examples": run.Examples, "corrections": run.Corrections}})
 }
 
 // learnedForReading is the learned scorer a CV reading brings (tx's): the
