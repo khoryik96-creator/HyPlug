@@ -79,5 +79,9 @@ describe("an edited note", () => {
     expect(sentence(entry)).toBe("edited an update call (what was written, who joined)");
     expect(sentence({ ...entry, changes: { kind: "general", changed: ["mentions"] } })).toBe("edited a note (who is tagged)");
     expect(sentence({ ...entry, changes: { kind: "internal_interview", changed: ["body"] } })).toBe("edited an internal interview (what was written)");
+    expect(sentence({ ...entry, changes: { kind: "general", changed: ["body", "reminders"], reminders: ["2026-12-20"] } }), "/date while editing (1.184.1)")
+      .toBe("edited a note (what was written, a reminder on 20 Dec 2026)");
+    expect(sentence({ ...entry, changes: { kind: "general", changed: ["reminders"], reminders: ["2026-12-20", "2027-01-04"] } }))
+      .toBe("edited a note (reminders on 20 Dec 2026, 4 Jan 2027)");
   });
 });
