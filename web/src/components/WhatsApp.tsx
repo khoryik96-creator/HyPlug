@@ -70,7 +70,8 @@ function Dialog({ title, onClose, onEscape = onClose, children }: { title: strin
   );
 }
 
-export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose: () => void }) {
+/** start: a message to begin with instead of a blank one (e.g. telling a candidate the client's answer). */
+export function WhatsAppDialog({ subject, start, onClose }: { subject: Subject; start?: string; onClose: () => void }) {
   const cache = useQueryClient();
   const canPipeline = useCan("pipeline:read");
   const canCreate = useCan("emails.templates:create");
@@ -84,7 +85,7 @@ export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose
   const openedFrom = useRef<"save" | "templates" | null>(null);
   const [templateId, setTemplateId] = useState("");
   const [applicationId, setApplicationId] = useState("");
-  const [edited, setEdited] = useState<string | null>(null);
+  const [edited, setEdited] = useState<string | null>(start ?? null);
   const [numberIndex, setNumberIndex] = useState(0);
   const templates = useWhatsAppTemplates();
   const jobs = useQuery({

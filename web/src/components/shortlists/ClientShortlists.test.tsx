@@ -16,7 +16,7 @@ const JOB = "jo_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const doc = (id: string, fileName: string, source: Document["source"], createdAt: string) => ({ id, fileName, source, createdAt }) as Document;
 const person = (n: string, over: Partial<Schemas["ClientShortlistCandidate"]> = {}): Schemas["ClientShortlistCandidate"] => ({
   id: `cslc_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, applicationId: `appl_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, candidateId: `cand_01jbz6w0m0k8q9x2r3s4t5v6w${n}`,
-  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, ...over,
+  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, changedFrom: null, ...over,
 });
 const link = (over: Partial<Schemas["ClientShortlist"]> = {}): Schemas["ClientShortlist"] => ({
   id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w7", jobId: JOB, status: "open", message: null, expiresAt: "2026-12-06T02:00:00Z", revokedAt: null,
@@ -36,6 +36,21 @@ describe("client links", () => {
     expect(answeredText(link())).toBe("No answers yet");
     expect(answeredText(link({ candidates: [person("1", { decision: "approved" }), person("2", { decision: "rejected" }), person("3")] })))
       .toBe("1 approved, 1 rejected, 1 waiting");
+    expect(answeredText(link({ candidates: [person("1", { decision: "question" }), person("2")] }))).toBe("1 with a question, 1 waiting");
+  });
+
+  it("shows a client's question, and an answer they changed", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [link({ candidates: [
+      person("1", { decision: "question", comment: "Can she start in March?" }),
+      person("2", { decision: "rejected", changedFrom: "approved" }),
+      person("3", { changedFrom: "question" }),
+    ] })] }));
+    renderWithClient(<ClientShortlists jobId={JOB} contactName="Aisyah Rahman" canEmail />);
+    const card = await screen.findByRole("article", { name: "Link of 22 Nov 2026" });
+    expect(within(card).getByText("? Question")).toBeTruthy();
+    expect(within(card).getByText("“Can she start in March?”")).toBeTruthy();
+    expect(within(card).getByText("(changed their answer: was approved)")).toBeTruthy();
+    expect(within(card).getByText("(changed their answer: was a question)")).toBeTruthy();
   });
 
   it("shows whether the client opened each link and their answers", async () => {

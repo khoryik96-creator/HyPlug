@@ -1630,6 +1630,11 @@ dialog.hr-apollo-dialog { width: min(29rem, calc(100% - 2rem)); max-height: calc
 .whatsapp-button.icon-action:disabled { color: #9ca3af; background: #f3f4f6; box-shadow: none; cursor: not-allowed; }
 dialog.whatsapp-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
 .whatsapp-dialog::backdrop { background: rgb(24 17 40 / 40%); }
+/* Tell a candidate the client's answer (from the bell): the email composer in a window. */
+dialog.tell-dialog { width: min(52rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
+.tell-dialog::backdrop { background: rgb(24 17 40 / 40%); }
+.tell-dialog h3 { margin: 0; }
+.bell-tell { display: flex; gap: .5rem; align-items: baseline; padding: .15rem .6rem .35rem 1rem; }
 .whatsapp-dialog h3 { margin: 0; }
 .whatsapp-dialog textarea { width: 100%; font: inherit; }
 button.whatsapp-send { background: #128c4b; border-color: #128c4b; color: #fff; }

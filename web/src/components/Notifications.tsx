@@ -3,7 +3,8 @@
 // CVs you had formatted (green the moment one is ready) and, for those who
 // may see the company's AI use, this month's use reaching its warning level
 // or its limit, with how many are new since you last opened it; and the CVs
-// you import from Outlook (CvImportsInBell). Open, it is marked as the one
+// you import from Outlook (CvImportsInBell); a client's answer on a shortlist
+// link offers to tell the candidate (TellCandidate). Open, it is marked as the one
 // clicked, and it closes by itself after 30 seconds. And their settings in
 // Settings › Your account: which kinds you get, and the morning email.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { CvImportList, cvImportsSaid, useCvImportCounts } from "./outlook/CvImportsInBell";
 import { markCvImportsSeen } from "./outlook/outlookCvImports";
 import { SaveError } from "./SaveError";
+import { TellActions, TellCandidate, type Telling } from "./shortlists/TellCandidate";
 import { useTopbarPanel } from "./topbarPanel";
 
 type Kind = Schemas["NotificationKind"];
@@ -72,6 +74,7 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
   const menu = useRef<HTMLDetailsElement>(null);
   // What was new when it was opened stays marked while it is open.
   const [shown, setShown] = useState<List | null>(null);
+  const [telling, setTelling] = useState<Telling | null>(null);
   const seen = useMutation({
     // Up to the list shown (asOf): what came after it stays new. A refresh
     // already on its way would bring the old count back: it is cancelled.
@@ -138,12 +141,17 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
                   <span className="bell-title">{it.title}</span>
                   <span className="bell-detail muted">{it.detail}</span>
                 </a>
+                {it.tell && <TellActions tell={it.tell} onTell={(via) => {
+                  if (menu.current) menu.current.open = false;
+                  if (it.tell) setTelling({ tell: it.tell, via });
+                }} />}
               </li>
             ))}
           </ul>
         )}
         </>}
       </div>
+      {telling && <TellCandidate telling={telling} onClose={() => { setTelling(null); }} />}
     </details>
   );
 }
