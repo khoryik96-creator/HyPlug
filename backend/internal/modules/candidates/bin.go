@@ -84,6 +84,14 @@ func (m *Module) Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string,
 	return store.New(tx).BinnedCandidates(ctx, ids)
 }
 
+// MergedAway returns the duplicates merged into candidate id (and into
+// those, and so on) still kept hidden for an undo (1.192.0): when id is
+// deleted for good, the Bin deletes them too, so nothing of the person stays
+// behind for the rest of the 30 days.
+func (m *Module) MergedAway(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
+	return store.New(tx).MergedAway(ctx, id)
+}
+
 // Purge deletes a binned candidate for good (with their salary, history,
 // emails and consent; CVs, jobs and notes are removed by their modules first).
 func (m *Module) Purge(ctx context.Context, tx pgx.Tx, id string) error {

@@ -292,3 +292,43 @@ func TestUndoingAMergeAfterAFolderOrEmailThatHeldBothWasDeleted(t *testing.T) {
 	a.request(http.MethodGet, "/v1/candidates?folder="+kept.Id, rec.Token, nil).JSON(&inFolder)
 	assert.ElementsMatch(t, []string{keep.Id, dup.Id}, candidateIDs(inFolder.Items), "both in the folder still there")
 }
+
+// A candidate deleted for good (the Bin) takes the duplicates merged into
+// them, still kept hidden for an undo, with them, and those merged into
+// those: nothing of the person stays behind for the rest of the 30 days.
+func TestACandidateDeletedForGoodTakesTheDuplicatesMergedIntoThem(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	keep := a.createCandidate(admin, map[string]any{"firstName": "Nurul", "lastName": "Huda", "phone": "+60 13-222 4444"})
+	first := a.createCandidate(admin, map[string]any{"firstName": "Nurul", "lastName": "Huda", "email": "nurul.huda@example.com"})
+	second := a.createCandidate(admin, map[string]any{"firstName": "Nurul", "lastName": "Hudaa", "email": "nurul.h@example.com", "location": "Ipoh"})
+	salary := func(id string, amount string) {
+		res := a.request(http.MethodPut, "/v1/candidates/"+id+"/compensation", admin, map[string]any{
+			"expectedVersion": 0, "currentSalary": map[string]any{"amount": amount, "currency": "MYR", "period": "month"}, "expectedSalary": nil,
+		})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	salary(keep.Id, "7000")
+	salary(first.Id, "6500") // stays with the duplicate: the candidate kept has one
+	merge := func(keepID, dupID string) {
+		var c api.Candidate
+		a.request(http.MethodGet, "/v1/candidates/"+keepID, admin, nil).JSON(&c)
+		res := a.request(http.MethodPost, "/v1/candidates/"+keepID+"/merge", admin, map[string]any{"duplicateId": dupID, "version": c.Version})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	merge(first.Id, second.Id)
+	merge(keep.Id, first.Id)
+	require.Equal(t, http.StatusCreated, a.bin(admin, map[string]any{"kind": "candidate", "id": keep.Id}).Status)
+
+	purgeNow(t, a, tenant.ID)
+	var left, merges, salaries int
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM candidate WHERE id = ANY($1)`, []string{keep.Id, first.Id, second.Id}).Scan(&left))
+	assert.Zero(t, left, "the candidate and both duplicates merged in are deleted for good")
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM candidate_merge WHERE tenant_id = $1`, tenant.ID).Scan(&merges))
+	assert.Zero(t, merges)
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM candidate_compensation WHERE candidate_id = ANY($1)`, []string{keep.Id, first.Id}).Scan(&salaries))
+	assert.Zero(t, salaries, "no salary of theirs stays")
+}

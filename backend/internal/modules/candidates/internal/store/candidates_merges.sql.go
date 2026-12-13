@@ -164,6 +164,38 @@ func (q *Queries) LockMerge(ctx context.Context, id string) (CandidateMerge, err
 	return i, err
 }
 
+const mergedAway = `-- name: MergedAway :many
+WITH RECURSIVE away AS (
+  SELECT m.duplicate_id FROM candidate_merge m WHERE m.kept_id = $1::text
+  UNION
+  SELECT m.duplicate_id FROM candidate_merge m JOIN away a ON m.kept_id = a.duplicate_id
+)
+SELECT duplicate_id::text FROM away
+`
+
+// The duplicates merged into a candidate, and into those, and so on, still
+// kept hidden for an undo: they go with the candidate when the candidate is
+// deleted for good (the Bin), so nothing of the person stays behind.
+func (q *Queries) MergedAway(ctx context.Context, keptID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, mergedAway, keptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var duplicate_id string
+		if err := rows.Scan(&duplicate_id); err != nil {
+			return nil, err
+		}
+		items = append(items, duplicate_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mergesExpired = `-- name: MergesExpired :many
 SELECT tenant_id::text AS tenant_id, id::text AS id FROM candidate_merges_expired($1::integer)
 `

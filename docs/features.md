@@ -468,7 +468,9 @@ changed since (a note or CV that moved was deleted, a filled-in field was
 changed, the kept candidate went to the Bin, another candidate was given the
 duplicate's email) the undo is refused, saying what changed, and nothing
 changes. After 30 days the hourly upkeep deletes the duplicate for good; what
-moved stays with the candidate kept. Merging, undoing, "Not the same person"
+moved stays with the candidate kept. A candidate kept who is deleted for good
+from the Bin takes the duplicates merged into them (and into those) with them
+at once, the same way. Merging, undoing, "Not the same person"
 and the purge are audited with ids only. A Lead finder run and salary views
 moved by a merge stay with the candidate kept.
 
@@ -2273,7 +2275,8 @@ the ad you are viewing, and AI-suggested titles.
   applications, or naming their email or phone, are erased (who did what,
   and when, is kept; not by name, 1.140.2: someone with the same name keeps
   their history), and the webhook deliveries that named
-  them are deleted. While a record is in the Bin its email or name is free; if
+  them are deleted; so are the duplicates merged into them in the 30 days a
+  merge can be undone (1.192.0). While a record is in the Bin its email or name is free; if
   another record takes it, restoring says so.
 - **Copy** ✅: one click copies a candidate's email or phone number, and
   on a contact's card their email, mobile or office phone (1.108.0); it

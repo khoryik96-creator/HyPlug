@@ -76,3 +76,14 @@ UPDATE candidate_compensation SET candidate_id = @to_id WHERE candidate_id = @fr
 -- Fields an undo empties again: who set them is forgotten.
 -- name: ForgetFieldSources :exec
 DELETE FROM candidate_field_source WHERE candidate_id = @candidate_id AND field = ANY(@fields::text[]);
+
+-- The duplicates merged into a candidate, and into those, and so on, still
+-- kept hidden for an undo: they go with the candidate when the candidate is
+-- deleted for good (the Bin), so nothing of the person stays behind.
+-- name: MergedAway :many
+WITH RECURSIVE away AS (
+  SELECT m.duplicate_id FROM candidate_merge m WHERE m.kept_id = @kept_id::text
+  UNION
+  SELECT m.duplicate_id FROM candidate_merge m JOIN away a ON m.kept_id = a.duplicate_id
+)
+SELECT duplicate_id::text FROM away;

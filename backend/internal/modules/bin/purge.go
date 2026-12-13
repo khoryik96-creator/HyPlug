@@ -97,29 +97,18 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 	case "document":
 		return d.Files.PurgeDocument(ctx, tx, e.RecordID)
 	case "candidate":
-		// First, while they and their applications are still there: nothing
-		// personal of theirs stays in the audit log or the webhook records.
-		erased, err := d.AuditLog.EraseCandidateTrail(ctx, tx, e.RecordID)
+		// The duplicates merged into them and still kept hidden for an undo
+		// (1.192.0) are the same person: they go first, the same way.
+		away, err := d.Candidates.MergedAway(ctx, tx, e.RecordID)
 		if err != nil {
 			return nil, err
 		}
-		if err := d.Webhooks.ForgetDeliveries(ctx, tx, erased); err != nil {
-			return nil, err
+		for _, id := range append(away, e.RecordID) {
+			if err := keep(s.purgeCandidate(ctx, tx, id)); err != nil {
+				return keys, err
+			}
 		}
-		apps, err := d.Pipeline.ApplicationsOf(ctx, tx, []string{e.RecordID}, nil)
-		if err == nil {
-			err = d.Pipeline.Purge(ctx, tx, appIDs(apps))
-		}
-		if err == nil {
-			err = d.Files.DeleteNotes(ctx, tx, "candidate", []string{e.RecordID})
-		}
-		if err == nil {
-			err = keep(d.Files.PurgeCandidate(ctx, tx, e.RecordID))
-		}
-		if err == nil {
-			err = d.Candidates.Purge(ctx, tx, e.RecordID)
-		}
-		return keys, err
+		return keys, nil
 	case "contact":
 		return keys, s.purgeContacts(ctx, tx, []string{e.RecordID})
 	}
@@ -142,6 +131,36 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 	}
 	if err == nil {
 		err = keep(d.Companies.Purge(ctx, tx, e.RecordID))
+	}
+	return keys, err
+}
+
+// purgeCandidate deletes a binned candidate for good with what is theirs,
+// returning the stored files to remove.
+func (s *Service) purgeCandidate(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
+	d := s.deps
+	// First, while they and their applications are still there: nothing
+	// personal of theirs stays in the audit log or the webhook records.
+	erased, err := d.AuditLog.EraseCandidateTrail(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.Webhooks.ForgetDeliveries(ctx, tx, erased); err != nil {
+		return nil, err
+	}
+	apps, err := d.Pipeline.ApplicationsOf(ctx, tx, []string{id}, nil)
+	if err == nil {
+		err = d.Pipeline.Purge(ctx, tx, appIDs(apps))
+	}
+	if err == nil {
+		err = d.Files.DeleteNotes(ctx, tx, "candidate", []string{id})
+	}
+	var keys []string
+	if err == nil {
+		keys, err = d.Files.PurgeCandidate(ctx, tx, id)
+	}
+	if err == nil {
+		err = d.Candidates.Purge(ctx, tx, id)
 	}
 	return keys, err
 }
