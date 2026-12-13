@@ -129,7 +129,7 @@ test('a redirect away from LinkedIn is not followed into HyPlug', async () => {
 });
 
 test('LinkedIn tabs open before an install or update get the buttons too', async () => {
-  const b = browser({fast: true, open: [{id: 30, url: LI + '/messaging/thread/2-abc/'}]});
+  const b = browser({fast: true, justLoaded: true, open: [{id: 30, url: LI + '/messaging/thread/2-abc/'}]});
   await b.installed('update');
   assert.deepEqual(b.calls.injected.filter(o => o.files.includes('linkedinmessages.js')).map(o => o.tabId), [30], 'only the LinkedIn tab');
 });

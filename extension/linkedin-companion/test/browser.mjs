@@ -29,14 +29,16 @@ export const plain = value => (value === undefined ? value : JSON.parse(JSON.str
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
   hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {},
-  open = []} = {}) {
+  open = [], justLoaded = false} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   // open: other tabs already open when the worker starts (after an install, update or reload).
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}],
     ...open.map(t => [t.id, {status: 'complete', active: false, windowId: 7, groupId: -1, ...t}])]);
   const groups = new Map();
   let nextGroup = 100;
-  const store = {local: {hiringplugOrigins: origins, ...stored}, session: plain(session)}; // session: what a stopped worker left (a restart)
+  // session: what a stopped worker left (a restart). A companion already running has put its page scripts into the open
+  // tabs (opentabs.js); justLoaded: just installed, updated or reloaded, so Chrome emptied it and they are put in now.
+  const store = {local: {hiringplugOrigins: origins, ...stored}, session: plain({...(justLoaded ? {} : {hyplugOpenTabsDone: true}), ...session})};
   let nextId = 10;
   const area = name => ({
     get: async key => ({[key]: store[name][key]}),
