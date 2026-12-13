@@ -14,6 +14,7 @@
 //	hp jobs list|release|cancel        the jobs a restore held, every company's: list them, let them run (-yes), or cancel them
 //	hp paid-ai on|off [-reason TEXT]   turn the server's paid AI back on, or pause it (every company)
 //	hp cv-recheck [-company tnt_...] [-wait 10m] [-batch ID]  read the CVs recruiters corrected again with the current rules; counts per field, no values
+//	hp call-outcomes [learn] [-wait 10m]  how the call outcome model stands; learn: learn it again now from every company's calls
 //
 // Flags go before or after the names (hp restore NAME -yes works too); -h
 // prints a command's usage.
@@ -62,7 +63,7 @@ func exitCode(err error, w io.Writer) int {
 	}
 }
 
-const commands = "migrate|bootstrap|dev-setup|tenant|user|token|password-link|backup|restore|fetch|repair-files|jobs|paid-ai|cv-recheck"
+const commands = "migrate|bootstrap|dev-setup|tenant|user|token|password-link|backup|restore|fetch|repair-files|jobs|paid-ai|cv-recheck|call-outcomes"
 
 func usage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "usage: hp <"+commands+"> [flags] (hp <command> -h for its flags)")
@@ -114,6 +115,8 @@ func run(ctx context.Context, cmd string, args []string) error {
 		return runPaidAI(ctx, args)
 	case "cv-recheck":
 		return runCVRecheck(ctx, args)
+	case "call-outcomes":
+		return runCallOutcomes(ctx, args)
 	case "-h", "-help", "--help", "help":
 		usage(os.Stdout)
 		return flag.ErrHelp

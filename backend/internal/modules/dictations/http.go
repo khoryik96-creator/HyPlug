@@ -100,6 +100,9 @@ func (h *HTTP) SortDictatedNotes(ctx context.Context, r api.SortDictatedNotesReq
 	sections := make([]Section, len(r.Body.Sections))
 	for i, s := range r.Body.Sections {
 		sections[i] = Section{Key: s.Key, Label: strings.TrimSpace(s.Label)}
+		if s.Description != nil {
+			sections[i].Description = strings.Join(strings.Fields(*s.Description), " ")
+		}
 	}
 	kind := ""
 	if r.Body.Kind != nil {

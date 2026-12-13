@@ -107,6 +107,15 @@ func (q *Queries) DeleteNote(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteOldOutcomeSuggestions = `-- name: DeleteOldOutcomeSuggestions :exec
+DELETE FROM call_outcome_suggestion WHERE created_at < now() - interval '1 hour'
+`
+
+func (q *Queries) DeleteOldOutcomeSuggestions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldOutcomeSuggestions)
+	return err
+}
+
 const deleteSubjectNotes = `-- name: DeleteSubjectNotes :exec
 DELETE FROM note WHERE subject_type = $1 AND subject_id = ANY($2::text[])
 `
@@ -123,24 +132,27 @@ func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotes
 }
 
 const editNote = `-- name: EditNote :one
-UPDATE note SET body = $1, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $2
-WHERE id = $3 AND version = $4
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
+UPDATE note SET body = $1, outcome = $2, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $3
+WHERE id = $4 AND version = $5
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome
 `
 
 type EditNoteParams struct {
 	Body         string
+	Outcome      *string
 	EditedByName *string
 	ID           string
 	Version      int32
 }
 
-// An edit in place (1.156.0): what was written, by whom and when; never its
-// kind, created_at, writer or record (the dashboard's counts stay). Only from
-// the version read: none updated means someone else saved first.
+// An edit in place (1.156.0): what was written, how a call ended (1.195.0),
+// by whom and when; never its kind, created_at, writer or record (the
+// dashboard's counts stay). Only from the version read: none updated means
+// someone else saved first.
 func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error) {
 	row := q.db.QueryRow(ctx, editNote,
 		arg.Body,
+		arg.Outcome,
 		arg.EditedByName,
 		arg.ID,
 		arg.Version,
@@ -161,12 +173,28 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 		&i.EditedAt,
 		&i.EditedBy,
 		&i.EditedByName,
+		&i.Outcome,
 	)
 	return i, err
 }
 
+const finishOutcomeSuggestion = `-- name: FinishOutcomeSuggestion :exec
+UPDATE call_outcome_suggestion SET status = $1, outcome = $2, finished_at = now() WHERE id = $3
+`
+
+type FinishOutcomeSuggestionParams struct {
+	Status  string
+	Outcome *string
+	ID      string
+}
+
+func (q *Queries) FinishOutcomeSuggestion(ctx context.Context, arg FinishOutcomeSuggestionParams) error {
+	_, err := q.db.Exec(ctx, finishOutcomeSuggestion, arg.Status, arg.Outcome, arg.ID)
+	return err
+}
+
 const getNote = `-- name: GetNote :one
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name FROM note WHERE id = $1
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome FROM note WHERE id = $1
 `
 
 func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
@@ -187,6 +215,7 @@ func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
 		&i.EditedAt,
 		&i.EditedBy,
 		&i.EditedByName,
+		&i.Outcome,
 	)
 	return i, err
 }
@@ -250,9 +279,9 @@ func (q *Queries) InsertMentions(ctx context.Context, arg InsertMentionsParams) 
 
 const insertNote = `-- name: InsertNote :one
 
-INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user(), $6)
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
+INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user(), $6, $7)
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome
 `
 
 type InsertNoteParams struct {
@@ -262,6 +291,7 @@ type InsertNoteParams struct {
 	Body        string
 	Sensitive   bool
 	AuthorName  string
+	Outcome     *string
 }
 
 // Queries owned by the notes module. Run inside a tenant-scoped transaction:
@@ -275,6 +305,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		arg.Body,
 		arg.Sensitive,
 		arg.AuthorName,
+		arg.Outcome,
 	)
 	var i Note
 	err := row.Scan(
@@ -292,6 +323,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		&i.EditedAt,
 		&i.EditedBy,
 		&i.EditedByName,
+		&i.Outcome,
 	)
 	return i, err
 }
@@ -314,8 +346,21 @@ func (q *Queries) InsertNoteFile(ctx context.Context, arg InsertNoteFileParams) 
 	return err
 }
 
+const insertOutcomeSuggestion = `-- name: InsertOutcomeSuggestion :one
+INSERT INTO call_outcome_suggestion (tenant_id, created_by) VALUES (app_current_tenant(), app_current_user()) RETURNING id
+`
+
+// An outcome suggested while a call is saved (call_outcome_suggestion,
+// 00303): for whoever asked, an hour.
+func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, insertOutcomeSuggestion)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listNotes = `-- name: ListNotes :many
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `
 
 type ListNotesParams struct {
@@ -347,6 +392,7 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 			&i.EditedAt,
 			&i.EditedBy,
 			&i.EditedByName,
+			&i.Outcome,
 		); err != nil {
 			return nil, err
 		}
@@ -370,6 +416,25 @@ func (q *Queries) LockNote(ctx context.Context, id string) (string, error) {
 	var id_2 string
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockOutcomeSuggestion = `-- name: LockOutcomeSuggestion :one
+SELECT id, tenant_id, created_by, status, outcome, created_at, finished_at FROM call_outcome_suggestion WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOutcomeSuggestion(ctx context.Context, id string) (CallOutcomeSuggestion, error) {
+	row := q.db.QueryRow(ctx, lockOutcomeSuggestion, id)
+	var i CallOutcomeSuggestion
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Outcome,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }
 
 const mentionsOf = `-- name: MentionsOf :many
@@ -446,6 +511,25 @@ type MoveSubjectNotesParams struct {
 func (q *Queries) MoveSubjectNotes(ctx context.Context, arg MoveSubjectNotesParams) error {
 	_, err := q.db.Exec(ctx, moveSubjectNotes, arg.SubjectType, arg.FromID, arg.ToID)
 	return err
+}
+
+const myOutcomeSuggestion = `-- name: MyOutcomeSuggestion :one
+SELECT id, tenant_id, created_by, status, outcome, created_at, finished_at FROM call_outcome_suggestion WHERE id = $1 AND created_by = app_current_user()
+`
+
+func (q *Queries) MyOutcomeSuggestion(ctx context.Context, id string) (CallOutcomeSuggestion, error) {
+	row := q.db.QueryRow(ctx, myOutcomeSuggestion, id)
+	var i CallOutcomeSuggestion
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Outcome,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }
 
 const noteAttendees = `-- name: NoteAttendees :many
@@ -540,8 +624,135 @@ func (q *Queries) NoteMentions(ctx context.Context, noteIds []string) ([]NoteMen
 	return items, nil
 }
 
+const outcomeExamples = `-- name: OutcomeExamples :many
+SELECT id, subject_type, subject_id, outcome::text AS outcome, body, created_at FROM note
+WHERE outcome IS NOT NULL AND NOT sensitive AND kind IN ('screening', 'call', 'update_call', 'bd_call')
+  AND subject_type IN ('candidate', 'contact')
+ORDER BY created_at DESC, id DESC
+LIMIT $1::integer
+`
+
+type OutcomeExamplesRow struct {
+	ID          string
+	SubjectType string
+	SubjectID   string
+	Outcome     string
+	Body        string
+	CreatedAt   time.Time
+}
+
+// Call outcomes (1.195.0) learned from: a company's calls with a candidate
+// or a client's contact saved with an outcome, newest first. Never a
+// sensitive note (nor so a whole call as recorded, always sensitive); the
+// Go side leaves out records in the Bin and candidates who withdrew consent.
+func (q *Queries) OutcomeExamples(ctx context.Context, maxRows int32) ([]OutcomeExamplesRow, error) {
+	rows, err := q.db.Query(ctx, outcomeExamples, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OutcomeExamplesRow
+	for rows.Next() {
+		var i OutcomeExamplesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.Outcome,
+			&i.Body,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const outcomeGatherDue = `-- name: OutcomeGatherDue :one
+SELECT due::timestamptz FROM (SELECT call_outcome_gather_due($1::text) AS due) d WHERE due IS NOT NULL
+`
+
+// When the next gather is due; no row when one is already queued (other
+// than the running job asking).
+func (q *Queries) OutcomeGatherDue(ctx context.Context, running *string) (time.Time, error) {
+	row := q.db.QueryRow(ctx, outcomeGatherDue, running)
+	var due time.Time
+	err := row.Scan(&due)
+	return due, err
+}
+
+const outcomeGathered = `-- name: OutcomeGathered :exec
+SELECT call_outcome_gathered($1::integer, $2::boolean)
+`
+
+type OutcomeGatheredParams struct {
+	Examples int32
+	Enough   bool
+}
+
+func (q *Queries) OutcomeGathered(ctx context.Context, arg OutcomeGatheredParams) error {
+	_, err := q.db.Exec(ctx, outcomeGathered, arg.Examples, arg.Enough)
+	return err
+}
+
+const outcomeModel = `-- name: OutcomeModel :one
+SELECT id, examples, gathered_at, model, labels, weights, bias, learned, held_out, accuracy, baseline, active, trained_at FROM call_outcome_model
+`
+
+// The outcome model learned (call_outcome_model, 00303: the whole server's,
+// written only through its functions); no row before the first gather.
+func (q *Queries) OutcomeModel(ctx context.Context) (CallOutcomeModel, error) {
+	row := q.db.QueryRow(ctx, outcomeModel)
+	var i CallOutcomeModel
+	err := row.Scan(
+		&i.ID,
+		&i.Examples,
+		&i.GatheredAt,
+		&i.Model,
+		&i.Labels,
+		&i.Weights,
+		&i.Bias,
+		&i.Learned,
+		&i.HeldOut,
+		&i.Accuracy,
+		&i.Baseline,
+		&i.Active,
+		&i.TrainedAt,
+	)
+	return i, err
+}
+
+const outcomeTenants = `-- name: OutcomeTenants :many
+SELECT t::text AS id FROM call_outcome_tenants() t
+`
+
+// Every company on the server, by id (the first made first).
+func (q *Queries) OutcomeTenants(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, outcomeTenants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recentPlainNotes = `-- name: RecentPlainNotes :many
-SELECT id, kind, body, created_at FROM note
+SELECT id, kind, body, created_at, outcome FROM note
 WHERE subject_type = $1 AND subject_id = $2 AND NOT sensitive AND kind <> 'transcript'
   AND created_at >= $3
 ORDER BY created_at DESC, id DESC
@@ -560,6 +771,7 @@ type RecentPlainNotesRow struct {
 	Kind      string
 	Body      string
 	CreatedAt time.Time
+	Outcome   *string
 }
 
 // A record's notes since a moment that are not sensitive (never a call's
@@ -583,6 +795,7 @@ func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesPara
 			&i.Kind,
 			&i.Body,
 			&i.CreatedAt,
+			&i.Outcome,
 		); err != nil {
 			return nil, err
 		}
@@ -592,4 +805,36 @@ func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveOutcomeModel = `-- name: SaveOutcomeModel :exec
+SELECT call_outcome_model_save($1::text, $2::text[], $3::real[], $4::real[],
+  $5::integer, $6::integer, $7::real, $8::real, $9::boolean)
+`
+
+type SaveOutcomeModelParams struct {
+	Model    *string
+	Labels   []string
+	Weights  []float32
+	Bias     []float32
+	Learned  int32
+	HeldOut  int32
+	Accuracy *float32
+	Baseline *float32
+	Active   bool
+}
+
+func (q *Queries) SaveOutcomeModel(ctx context.Context, arg SaveOutcomeModelParams) error {
+	_, err := q.db.Exec(ctx, saveOutcomeModel,
+		arg.Model,
+		arg.Labels,
+		arg.Weights,
+		arg.Bias,
+		arg.Learned,
+		arg.HeldOut,
+		arg.Accuracy,
+		arg.Baseline,
+		arg.Active,
+	)
+	return err
 }

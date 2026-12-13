@@ -1201,6 +1201,18 @@ components:
           description: The candidate's version you loaded.
         notes: { type: string, maxLength: 10000, description: What was said; empty for no note. }
         sensitive: { type: boolean, description: Make the note sensitive (needs notes.sensitive:read). Defaults to false. }
+        outcome:
+          allOf: [{ $ref: '#/components/schemas/CallOutcome' }]
+          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes).
+        reminders:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          description: >
+            Days to be reminded of the call (Call back's day, or /date): each
+            becomes a task of yours due that day, as a note's reminders do
+            (needs automations.tasks:read; only with notes).
+          items: { type: string, format: date }
         transcript:
           type: string
           maxLength: 100000

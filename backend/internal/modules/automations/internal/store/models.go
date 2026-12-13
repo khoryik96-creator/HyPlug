@@ -397,6 +397,32 @@ type CalendarOauthState struct {
 	ExpiresAt      time.Time
 }
 
+type CallOutcomeModel struct {
+	ID         bool
+	Examples   int32
+	GatheredAt time.Time
+	Model      *string
+	Labels     []string
+	Weights    []float32
+	Bias       []float32
+	Learned    int32
+	HeldOut    int32
+	Accuracy   *float32
+	Baseline   *float32
+	Active     bool
+	TrainedAt  *time.Time
+}
+
+type CallOutcomeSuggestion struct {
+	ID         string
+	TenantID   string
+	CreatedBy  string
+	Status     string
+	Outcome    *string
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type Candidate struct {
 	ID                     string
 	TenantID               string
@@ -1959,6 +1985,7 @@ type Note struct {
 	EditedAt     *time.Time
 	EditedBy     *string
 	EditedByName *string
+	Outcome      *string
 }
 
 type NoteAttendee struct {

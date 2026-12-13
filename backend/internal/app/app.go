@@ -230,7 +230,8 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // doing it at once is harmless): deletes finished and dead jobs after
 // jobqueue.KeepFinished, and problems people hit not seen for 30 days, ends the reading of documents left "being read"
 // with no job to finish it (a crash, a restore), and queues the exchange
-// rates' fetch when none is waiting (none stored yet, or one given up).
+// rates' fetch and the weekly gather of calls with an outcome when none is
+// waiting (none done yet, or one given up).
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -280,6 +281,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if queued {
 		d.Logger.Info("exchange rates fetch queued")
+	}
+	// The outcome model learns from the calls saved with an outcome once a week: one gather waiting for the whole server.
+	if queued, err := m.Notes.ScheduleOutcomeGather(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("call outcomes gather not queued", "error", err)
+		}
+	} else if queued {
+		d.Logger.Info("call outcomes gather queued")
 	}
 }
 

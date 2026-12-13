@@ -84,9 +84,20 @@ var dateMark = regexp.MustCompile(`📅\s*\d{1,2}\s+\p{L}{3,9}\s+\d{4}`)
 // days, cut short; a sensitive note's words are not shown. A call logged
 // later's "Call on … by …" line is its header, not what it says: the line
 // after it is taken (/date in the editor, 1.184.1).
-func ReminderTitle(body string, sensitive bool) string {
+func ReminderTitle(body string, sensitive bool) string { return reminderTitle("Reminder", body, sensitive) }
+
+// ReminderTitleOf is ReminderTitle for a note with an outcome: a call back's
+// reminder says so ("Call back: RFL: wants regional scope", 1.195.0).
+func ReminderTitleOf(body string, sensitive bool, outcome string) string {
+	if outcome == OutcomeCallBack {
+		return reminderTitle(callBackTitle, body, sensitive)
+	}
+	return ReminderTitle(body, sensitive)
+}
+
+func reminderTitle(start, body string, sensitive bool) string {
 	if sensitive {
-		return "Reminder: a sensitive note"
+		return start + ": a sensitive note"
 	}
 	for _, line := range strings.Split(dateMark.ReplaceAllString(heldLine.ReplaceAllString(body, ""), ""), "\n") {
 		line = strings.Join(strings.Fields(line), " ")
@@ -97,7 +108,7 @@ func ReminderTitle(body string, sensitive bool) string {
 		if utf8.RuneCountInString(line) > reminderTitleLen {
 			line = strings.TrimSpace(string([]rune(line)[:reminderTitleLen])) + "…"
 		}
-		return "Reminder: " + line
+		return start + ": " + line
 	}
-	return "Reminder"
+	return start
 }

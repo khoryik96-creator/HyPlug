@@ -29,12 +29,14 @@ type edited struct {
 	attendees          map[string]any // AttendeesChange (or the order only); nil when unchanged
 	attendeesFrom, now []string
 	reminded           []string // days it now reminds of too (YYYY-MM-DD)
+	outcome            bool     // how the call ended changed (from the note's to outcomeTo)
+	outcomeTo          string
 }
 
 // changed reports whether the note itself changed: its words, who is tagged
 // or who joined (its version moves only then).
 func (e edited) changed() bool {
-	return e.body || len(e.tagged) > 0 || len(e.untagged) > 0 || e.attendees != nil
+	return e.body || len(e.tagged) > 0 || len(e.untagged) > 0 || e.attendees != nil || e.outcome
 }
 
 // any reports whether the edit did anything: the note changed, or it
@@ -57,6 +59,9 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Ed
 			return err
 		}
 		changes := EditChanges(id, n.Kind, what.body, what.tagged, what.untagged, what.attendees, what.reminded)
+		if what.outcome {
+			changes = WithOutcomeChange(changes, n.Outcome, what.outcomeTo)
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "note.updated", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})
 	})
 	return out, err
@@ -108,6 +113,11 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 		e.Body = &body
 	}
 	errs := CheckEdit(n.Kind, e.Body, e.Mentions, e.Attendees)
+	outcome := n.Outcome
+	if e.Outcome != nil {
+		outcome = *e.Outcome
+		errs = append(errs, CheckOutcome(n.Kind, outcome)...)
+	}
 	days, dayErrs, err := s.reminderDays(p, e.Reminders) // as when writing one
 	if err != nil {
 		return Note{}, edited{}, err
@@ -121,6 +131,7 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 	}
 	var what edited
 	what.body = body != n.Body
+	what.outcome, what.outcomeTo = outcome != n.Outcome, outcome
 	var wasTagged []string
 	if e.Mentions != nil {
 		rows, err := q.NoteMentions(ctx, []string{n.ID})
@@ -162,15 +173,16 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 		editor = p.Email
 	}
 	// From the version read only: someone else's edit saved meanwhile is refused, not overwritten.
-	row, err := q.EditNote(ctx, store.EditNoteParams{ID: n.ID, Version: n.Version, Body: body, EditedByName: &editor})
+	row, err := q.EditNote(ctx, store.EditNoteParams{ID: n.ID, Version: n.Version, Body: body, Outcome: optional(outcome), EditedByName: &editor})
 	if database.IsNoRows(err) {
 		return Note{}, what, apperr.StaleVersion("note")
 	}
 	if err != nil {
 		return Note{}, what, err
 	}
-	// Its reminders (/date) take the first line as edited: never the words the writer took out.
-	if title := ReminderTitle(body, n.Sensitive); what.body && s.retitle != nil && title != ReminderTitle(n.Body, n.Sensitive) {
+	// Its reminders (/date) take the first line as edited: never the words the writer took out; a call back's say so.
+	if title := ReminderTitleOf(body, n.Sensitive, outcome); (what.body || what.outcome) && s.retitle != nil &&
+		title != ReminderTitleOf(n.Body, n.Sensitive, n.Outcome) {
 		if err := s.retitle(ctx, tx, n.ID, title); err != nil {
 			return Note{}, what, err
 		}

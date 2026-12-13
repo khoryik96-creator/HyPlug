@@ -28,6 +28,8 @@ type Service struct {
 	reminded Reminded
 	retitle  Retitle
 	files    ReferenceFiles // where a reference check's file is kept (1.158.0)
+	// learnable says which records' calls the outcome model may learn from (1.195.0).
+	learnable Learnable
 }
 
 // Create writes a note on an existing record, and with it the whole call it
@@ -85,6 +87,7 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	}
 	row, err := store.New(tx).InsertNote(ctx, store.InsertNoteParams{
 		SubjectType: d.SubjectType, SubjectID: d.SubjectID, Kind: d.Kind, Body: d.Body, Sensitive: d.Sensitive, AuthorName: author,
+		Outcome: optional(d.Outcome),
 	})
 	if err != nil {
 		return Note{}, err
@@ -107,6 +110,9 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	}
 	// The note's text is not copied into the audit log (it may be sensitive).
 	changes := map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive}
+	if d.Outcome != "" { // how the call ended: the outcome only
+		changes["outcome"] = d.Outcome
+	}
 	if len(reminded) > 0 {
 		changes["reminders"] = reminded
 	}
@@ -250,10 +256,25 @@ func fromRow(r store.Note) Note {
 	n := Note{
 		ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Body: r.Body,
 		Sensitive: r.Sensitive, AuthorID: r.AuthorID, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt,
-		Version: r.Version, EditedAt: r.EditedAt,
+		Version: r.Version, EditedAt: r.EditedAt, Outcome: deref(r.Outcome),
 	}
 	if r.EditedBy != nil && r.EditedByName != nil {
 		n.EditedBy = &Mention{UserID: *r.EditedBy, Name: *r.EditedByName}
 	}
 	return n
+}
+
+// optional is a text kept as null when empty.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

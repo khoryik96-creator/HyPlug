@@ -23,7 +23,8 @@ import (
 
 // Notes is what screening calls need from the notes module.
 type Notes interface {
-	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool) (string, error)
+	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
+		outcome string, reminders []time.Time) (string, error)
 }
 
 // WriteNotesWith sets the notes module (called by internal/app: notes
@@ -46,6 +47,8 @@ type Screening struct {
 	Notes      string
 	Sensitive  bool
 	Transcript string // the whole call as recorded: its own sensitive note
+	Outcome    string      // how the call ended, on its note ("" for none; 1.195.0)
+	Reminders  []time.Time // days to be reminded of it, on its note (Call back's day, /date)
 	Patch      ProfilePatch
 	Source     *string
 	Salary     *SalaryInput
@@ -116,6 +119,16 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 			return ScreeningResult{}, err
 		}
 	}
+	if notes == "" && (in.Outcome != "" || len(in.Reminders) > 0) { // kept on the call's note
+		var errs apperr.FieldErrors
+		if in.Outcome != "" {
+			errs.Add("outcome", "is kept on the call's note: write the notes too")
+		}
+		if len(in.Reminders) > 0 {
+			errs.Add("reminders", "remind you of the call's note: write the notes too")
+		}
+		return ScreeningResult{}, errs.Err()
+	}
 	calledOn, calledBy := s.today(), p.UserID
 	if in.CalledOn != nil {
 		calledOn = *in.CalledOn
@@ -182,14 +195,14 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 			header = "Call on " + calledOn.Format("2 Jan 2006") + " by " + byName + "\n\n"
 		}
 		if notes != "" {
-			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "screening", header+notes, in.Sensitive)
+			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "screening", header+notes, in.Sensitive, in.Outcome, in.Reminders)
 			if err != nil {
 				return err
 			}
 			out.NoteID = &noteID
 		}
 		if transcript != "" { // the whole call, beside its notes (sensitive: salary talk is in it)
-			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "transcript", header+transcript, true)
+			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "transcript", header+transcript, true, "", nil)
 			if err != nil {
 				return err
 			}
@@ -215,7 +228,8 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "candidate.screened", EntityType: "candidate", EntityID: id,
 			Changes: map[string]any{"salary": out.SalaryApplied, "salarySentButOlder": in.Salary != nil && !out.SalaryApplied,
-				"note": out.NoteID != nil, "transcript": out.TranscriptNoteID != nil, "calledOn": calledOn.Format(time.DateOnly), "calledBy": calledBy},
+				"note": out.NoteID != nil, "transcript": out.TranscriptNoteID != nil, "calledOn": calledOn.Format(time.DateOnly), "calledBy": calledBy,
+				"outcome": in.Outcome != ""},
 		})
 	})
 	return out, err
@@ -307,6 +321,14 @@ func (h *HTTP) RecordScreeningCall(ctx context.Context, req api.RecordScreeningC
 	if b.CalledOn != nil {
 		d := b.CalledOn.Time
 		in.CalledOn = &d
+	}
+	if b.Outcome != nil {
+		in.Outcome = string(*b.Outcome)
+	}
+	if b.Reminders != nil {
+		for _, day := range *b.Reminders {
+			in.Reminders = append(in.Reminders, day.Time)
+		}
 	}
 	res, err := h.svc.RecordScreening(ctx, authz.MustFromContext(ctx), req.CandidateId, in)
 	if err != nil {

@@ -2455,7 +2455,7 @@ export interface paths {
         put?: never;
         /**
          * Sort a call's notes (what was said, in any order) into its sections with the AI
-         * @description The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
+         * @description The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or the provider fails, a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
          */
         post: operations["sortDictatedNotes"];
         delete?: never;
@@ -6161,6 +6161,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notes/outcome-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest how a call ended, from what its note says
+         * @description Once the server has learned from enough calls saved with an outcome (200 across its companies), the note's words (salary, money and numbers taken out) are read by the meaning model on this server and weighed by what was learned: ask for the suggestion until it is done or none. Below that, for a kind of note without an outcome, or with no model learned, it is none at once. A suggestion is only shown: the call is saved with an outcome only when its writer taps one. Nothing is kept of the words.
+         */
+        post: operations["suggestCallOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/outcome-suggestions/{suggestionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of your outcome suggestions (for an hour) */
+        get: operations["getCallOutcomeSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes/{noteId}": {
         parameters: {
             query?: never;
@@ -6182,7 +6219,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a saved note in place (your own, or any with notes:manage)
-         * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
+         * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
          */
         patch: operations["updateNote"];
         trace?: never;
@@ -7778,7 +7815,7 @@ export interface components {
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -8242,6 +8279,8 @@ export interface components {
             kind: components["schemas"]["NoteKind"];
             /** Format: date-time */
             at: string;
+            /** @description How that call ended, when its writer tapped an outcome (absent otherwise). */
+            outcome?: components["schemas"]["CallOutcome"];
         };
         AssistantCatchUpInterview: {
             title: string;
@@ -9209,6 +9248,10 @@ export interface components {
             notes?: string;
             /** @description Make the note sensitive (needs notes.sensitive:read). Defaults to false. */
             sensitive?: boolean;
+            /** @description How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes). */
+            outcome?: components["schemas"]["CallOutcome"];
+            /** @description Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes). */
+            reminders?: string[];
             /** @description The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create, notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
             nationality?: components["schemas"]["CountryCode"] | null;
@@ -10886,6 +10929,8 @@ export interface components {
             key: string;
             /** @description What the section is about, as the person sees it (RFL, Expected salary). */
             label: string;
+            /** @description A short description of what goes in it (its hint in Settings, when it has one): a rough sort reads it with the label. */
+            description?: string;
         };
         /**
          * @description notes: the speaker's own notes, kept in their words (at most 20,000 characters). call: a recorded call, both sides: each section gets short notes of what was said about it, without the small talk or the questions (at most 100,000 characters). note: a note said aloud, or a call recorded into a note on any record, written as short notes, one point a line, in "other" (no sections; at most 100,000 characters).
@@ -10901,6 +10946,7 @@ export interface components {
         };
         DictationSortedText: {
             key: string;
+            /** @description In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000). */
             text: string;
         };
         /** @enum {string} */
@@ -10914,6 +10960,8 @@ export interface components {
             other: string | null;
             /** @description Why it could not be sorted (failed only). */
             error: string | null;
+            /** @description Sorted roughly, without the AI (each sentence as said, in the section nearest in meaning): to check. */
+            rough?: boolean;
         };
         DictationSortJob: {
             sortId: components["schemas"]["DictationSortId"];
@@ -10923,6 +10971,8 @@ export interface components {
             sections: components["schemas"]["DictationSection"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
+            /** @description Sort roughly, by meaning, without asking the AI (it is off or its limit is used). */
+            rough?: boolean;
         };
         DictationSortedJob: {
             sortId: components["schemas"]["DictationSortId"];
@@ -10932,6 +10982,8 @@ export interface components {
             model: string | null;
             inputTokens: number;
             outputTokens: number;
+            /** @description Sorted roughly by meaning, without the AI (none of the AI's allowance used, unless its failed answer was paid for). */
+            rough?: boolean;
         };
         DocumentMatchRequest: {
             candidateId?: components["schemas"]["CandidateId"];
@@ -14483,7 +14535,14 @@ export interface components {
             editedBy?: components["schemas"]["NoteMention"];
             /** @description The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes. */
             file?: components["schemas"]["NoteFile"];
+            /** @description How the call ended, as its writer tapped it (absent when none was chosen). */
+            outcome?: components["schemas"]["CallOutcome"];
         };
+        /**
+         * @description How a call ended, in one tap: interested; not_now (not now, maybe later); not_interested; call_back (they asked to be called back); no_answer; voicemail (a message left). Only on calls with a candidate or a client's contact: a screening call, a call, an update call or a business development call (never a reference check, a client meeting or an internal interview).
+         * @enum {string}
+         */
+        CallOutcome: "interested" | "not_now" | "not_interested" | "call_back" | "no_answer" | "voicemail";
         NoteFile: {
             documentId: components["schemas"]["DocumentId"];
             fileName: string;
@@ -14504,6 +14563,8 @@ export interface components {
             mentions?: components["schemas"]["UserId"][];
             /** @description Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged). */
             attendees?: components["schemas"]["NoteAttendees"];
+            /** @description How the call ended now (only on the kinds of call that take one, else 400 on outcome); null takes it off; absent: unchanged. The record's Activity says it changed, from what to what (the outcome only, never the note's words). */
+            outcome?: components["schemas"]["CallOutcome"] | null;
             /** @description Days to be reminded of the note (/date in it), as when writing one: each a day the note does not remind of yet becomes a task of yours due that day (a day it already reminds of, done or not, is left as it is). Needs automations.tasks:read. Not before yesterday, nor more than 5 years and a day ahead (time zones); a note reminds of at most 5 days in all. Taking a day out of the words does not take its reminder away; deleting the note does. */
             reminders?: string[];
         };
@@ -14541,6 +14602,80 @@ export interface components {
             /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them. */
             reminders?: string[];
             attendees?: components["schemas"]["NoteAttendees"];
+            /** @description How the call ended (optional; one tap): only on a screening call, a call, an update call or a business development call (else 400 on outcome). The record's Activity holds the outcome, never the note's words. */
+            outcome?: components["schemas"]["CallOutcome"];
+        };
+        CallOutcomeSuggestionId: string;
+        /**
+         * @description reading: being read; done: an outcome is suggested; none: nothing to suggest (no outcome model learned yet, too few calls with an outcome on the server, not sure enough, or the meaning model is not installed).
+         * @enum {string}
+         */
+        CallOutcomeSuggestionStatus: "reading" | "done" | "none";
+        CallOutcomeSuggestionRequest: {
+            kind: components["schemas"]["NoteKind"];
+            /** @description The call's note as written so far. */
+            text: string;
+        };
+        CallOutcomeSuggestion: {
+            /** @description Ask for it until it is done or none (absent when none at once). */
+            id?: components["schemas"]["CallOutcomeSuggestionId"];
+            status: components["schemas"]["CallOutcomeSuggestionStatus"];
+            /** @description The outcome suggested (done only). Never saved by itself. */
+            outcome?: components["schemas"]["CallOutcome"];
+        };
+        CallOutcomeSuggestJob: {
+            suggestionId: components["schemas"]["CallOutcomeSuggestionId"];
+            /** @description The note's words, salary, money and numbers taken out (the meaning model reads about 200 words). */
+            text: string;
+        };
+        CallOutcomeSuggestedJob: {
+            suggestionId: components["schemas"]["CallOutcomeSuggestionId"];
+            /** @description The meaning model that read it (its vectors are only weighed by a model learned from the same). */
+            model: string;
+            /** @description The meaning model is not installed on the AI worker. */
+            unavailable: boolean;
+            /** @description The note's meaning (absent when unavailable). */
+            vector?: components["schemas"]["MeaningVector"];
+        };
+        CallOutcomeGatherJob: {
+            /**
+             * Format: date-time
+             * @description When it was due.
+             */
+            runAt: string;
+        };
+        CallOutcomeExample: {
+            /** @description A call's note, salary, money and numbers taken out. */
+            text: string;
+            outcome: components["schemas"]["CallOutcome"];
+        };
+        CallOutcomeTrainJob: {
+            /** @description This gather's id (told back with the model learned). */
+            batch: string;
+            examples: components["schemas"]["CallOutcomeExample"][];
+            /** @description The fewest calls a model is learned from. */
+            minimum: number;
+        };
+        CallOutcomeTrainedJob: {
+            /** @description The gather it was learned from. */
+            batch: string;
+            /** @description The meaning model the calls were read with. */
+            model: string;
+            /** @description The outcomes learned, in the order of weights and bias. */
+            labels: components["schemas"]["CallOutcome"][];
+            /** @description Per outcome, a weight for each of the meaning model's 384 numbers. */
+            weights: components["schemas"]["MeaningVector"][];
+            bias: number[];
+            /** @description The calls learned from. */
+            examples: number;
+            /** @description The calls held out to check it. */
+            heldOut: number;
+            /** @description The share of the calls held out it got right. */
+            accuracy: number;
+            /** @description The share always naming the most common outcome would get right. */
+            baseline: number;
+            /** @description The meaning model is not installed on the AI worker (nothing learned). */
+            unavailable: boolean;
         };
         /** @enum {string} */
         ActivityEntityType: "candidate" | "job" | "company" | "contact" | "application";
@@ -21461,7 +21596,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The AI is off or its limit is used (DICTATION_SORT_AI_OFF). */
+            /** @description A note (kind note) needs the AI, which is off or has used its limit (DICTATION_SORT_AI_OFF). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28814,6 +28949,58 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    suggestCallOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallOutcomeSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK (reading, or none at once) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallOutcomeSuggestion"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCallOutcomeSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestionId: components["schemas"]["CallOutcomeSuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallOutcomeSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     deleteNote: {

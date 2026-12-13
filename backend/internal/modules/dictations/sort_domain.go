@@ -49,14 +49,16 @@ func Unmask(text string, amounts []string, used map[int]bool) (string, bool) {
 
 // Section is one of the sections notes are sorted into.
 type Section struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"` // what goes in it (its hint in Settings): a rough sort reads it
 }
 
 // Sorted is what the notes say about each section, and what answers none.
 type Sorted struct {
 	Sections []SortedText `json:"sections"`
 	Other    string       `json:"other"`
+	Rough    bool         `json:"rough,omitempty"` // sorted by meaning, without the AI: to check (1.195.0)
 }
 
 // SortedText is a section's part of the notes.

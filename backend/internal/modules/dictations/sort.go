@@ -39,6 +39,10 @@ const (
 // kind is notes (the person's own, kept in their words), call (a recorded
 // call, both sides: short notes per section) or note (a note said aloud, or
 // a call recorded into a note on any record: short notes, no sections).
+// With the AI off or its limit used, a call's notes are sorted roughly
+// instead (1.195.0): each sentence, as said, into the section nearest in
+// meaning, by the meaning model on the server (no AI provider, no allowance);
+// a note, which has no sections, still needs the AI.
 func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sections []Section, kind string) (api.DictationSort, error) {
 	text = strings.TrimSpace(text)
 	if kind == "" {
@@ -47,17 +51,26 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 	if bad := sortProblems(text, sections, kind); bad.Err() != nil {
 		return api.DictationSort{}, bad.Err()
 	}
-	if s.ai == nil {
+	note := kind == string(api.DictationNotesKindNote)
+	if s.ai == nil && note {
 		return api.DictationSort{}, aiOff()
 	}
 	var out api.DictationSort
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		access, on, err := s.ai.Allowed(ctx, tx, p.TenantID, Feature)
-		if err != nil {
-			return err
+		var access *api.AiAccess
+		on := false
+		if s.ai != nil {
+			var err error
+			if access, on, err = s.ai.Allowed(ctx, tx, p.TenantID, Feature); err != nil {
+				return err
+			}
 		}
-		if !on {
+		if !on && note {
 			return aiOff()
+		}
+		rough := !on // sorted by meaning on the server, never by a provider
+		if rough {
+			access = nil
 		}
 		q := store.New(tx)
 		if err := q.DeleteOldSorts(ctx); err != nil {
@@ -85,8 +98,15 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 		jobKind := api.DictationNotesKind(kind)
 		// A note has no sections: an empty list, never null.
 		job := api.DictationSortJob{SortId: id, Text: masked, Ai: access, Kind: &jobKind, Sections: make([]api.DictationSection, 0, len(sections))}
+		if rough {
+			job.Rough = &rough
+		}
 		for _, sec := range sections {
-			job.Sections = append(job.Sections, api.DictationSection{Key: sec.Key, Label: sec.Label})
+			js := api.DictationSection{Key: sec.Key, Label: sec.Label}
+			if sec.Description != "" {
+				js.Description = &sec.Description
+			}
+			job.Sections = append(job.Sections, js)
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindDictationSort, job); err != nil {
 			return err
@@ -95,8 +115,11 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 		out.Other.SetNull()
 		out.Error.SetNull()
 		// Who asked, what and how many sections; never the notes.
-		return audit.Record(ctx, tx, audit.Entry{Action: "dictation.sort_asked", EntityType: "dictation_sort", EntityID: id,
-			Changes: map[string]any{"sections": len(sections), "kind": kind}})
+		changes := map[string]any{"sections": len(sections), "kind": kind}
+		if rough {
+			changes["rough"] = true
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "dictation.sort_asked", EntityType: "dictation_sort", EntityID: id, Changes: changes})
 	})
 	return out, err
 }
@@ -169,6 +192,9 @@ func sortToAPI(r store.DictationSort) (api.DictationSort, error) {
 			out.Sections = append(out.Sections, api.DictationSortedText{Key: t.Key, Text: t.Text})
 		}
 		out.Other.Set(got.Other)
+		if got.Rough {
+			out.Rough = &got.Rough
+		}
 	}
 	return out, nil
 }
@@ -195,7 +221,9 @@ func (s *Service) saveSorted(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		ID: in.SortId, Status: "failed",
 		InputTokens: int32(min(max(in.InputTokens, 0), 1<<30)), OutputTokens: int32(min(max(in.OutputTokens, 0), 1<<30)), //nolint:gosec // capped
 	}
-	if s.ai != nil {
+	rough := in.Rough != nil && *in.Rough
+	// A rough sort asks no provider: nothing is counted, unless the AI's failed answer before it was paid for.
+	if s.ai != nil && (!rough || params.InputTokens+params.OutputTokens > 0) {
 		if err := s.ai.RecordAI(ctx, tx, job.TenantID, Feature, in.SortId, "", &row.CreatedBy,
 			int64(params.InputTokens), int64(params.OutputTokens)); err != nil {
 			return err
@@ -215,8 +243,9 @@ func (s *Service) saveSorted(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		if v := gotString(in.Other); v != nil {
 			other = *v
 		}
-		// The person's own notes come back whole; a call's or a note's short notes may leave numbers out.
-		sorted, problem := Restore(asked, got, other, row.Amounts, row.Kind == string(api.DictationNotesKindNotes))
+		// The person's own notes come back whole, as a rough sort does; a call's or a note's short notes may leave numbers out.
+		sorted, problem := Restore(asked, got, other, row.Amounts, row.Kind == string(api.DictationNotesKindNotes) || rough)
+		sorted.Rough = rough
 		if problem != "" {
 			why = &problem
 		} else {
