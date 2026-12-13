@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.192.1
+- On the candidates list, a column heading such as Current salary, Expected salary or Notice period shows a hand over its name: click it to sort, click again to flip. Drag the heading around its name to move the column.
+- The Updated column sorts too: the most recently updated first, then the longest untouched first.
+
 ## 1.191.0
 - One Today list on the dashboard, best first, in place of Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews. Each row has a button to act on it, and Done or Later. The Open jobs table stays.
 - /date now works when you edit a saved note, as when you write one: pick the day and Save sets the reminder.
