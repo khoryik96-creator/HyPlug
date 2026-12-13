@@ -72,7 +72,7 @@ func (a *testApp) catchUpRecord(token, tenantID, interviewer string) catchUpReco
 		a.mustNote(token, body)
 	}
 	note(map[string]any{"kind": "call", "body": "Called Siti Tan on +60 12-345 6789 (siti.home@mail.test). Keen on the finance role.\n" +
-		"Expected salary: RM 8,765. IC 900101-14-5678. Wants lapan ribu."})
+		"Her IC is 900101-14-5678; another agency offered her lapan ribu.\nExpected salary: RM 8,765."})
 	note(map[string]any{"body": "Prefers a hybrid arrangement", "reminders": []string{day}})
 	note(map[string]any{"body": "Secret: leaving over a pay dispute, package 7,431", "sensitive": true})
 
