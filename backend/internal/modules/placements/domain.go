@@ -27,6 +27,10 @@ const (
 	NotInvoiced = "not_invoiced"
 	Invoiced    = "invoiced"
 	Paid        = "paid"
+
+	// InJobAdder is not an invoice status: the fee totals add up placements
+	// imported from JobAdder under it, as they were invoiced and chased there.
+	InJobAdder = "jobadder"
 )
 
 // DefaultGuaranteeDays is the guarantee period when none is given.
@@ -218,16 +222,17 @@ type FeeLine struct {
 	Amount, Currency      string
 }
 
-// FeeTotal is the fees in one currency, by invoice status.
+// FeeTotal is the fees in one currency, by invoice status. InJobAdder is
+// empty when no fee came from JobAdder.
 type FeeTotal struct {
-	Currency                           string
-	Total, NotInvoiced, Invoiced, Paid string
+	Currency                                       string
+	Total, NotInvoiced, Invoiced, Paid, InJobAdder string
 }
 
 // Totals adds up the fees of placements that stand (not fallen through or
 // cancelled), per currency, sorted by currency.
 func Totals(lines []FeeLine) []FeeTotal {
-	type sums struct{ total, notInvoiced, invoiced, paid big.Rat }
+	type sums struct{ total, notInvoiced, invoiced, paid, jobadder big.Rat }
 	by := map[string]*sums{}
 	for _, l := range lines {
 		amount, ok := new(big.Rat).SetString(l.Amount)
@@ -245,16 +250,22 @@ func Totals(lines []FeeLine) []FeeTotal {
 			s.paid.Add(&s.paid, amount)
 		case Invoiced:
 			s.invoiced.Add(&s.invoiced, amount)
+		case InJobAdder:
+			s.jobadder.Add(&s.jobadder, amount)
 		default:
 			s.notInvoiced.Add(&s.notInvoiced, amount)
 		}
 	}
 	out := make([]FeeTotal, 0, len(by))
 	for currency, s := range by {
-		out = append(out, FeeTotal{
+		t := FeeTotal{
 			Currency: currency, Total: s.total.FloatString(2),
 			NotInvoiced: s.notInvoiced.FloatString(2), Invoiced: s.invoiced.FloatString(2), Paid: s.paid.FloatString(2),
-		})
+		}
+		if s.jobadder.Sign() != 0 {
+			t.InJobAdder = s.jobadder.FloatString(2)
+		}
+		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Currency < out[j].Currency })
 	return out

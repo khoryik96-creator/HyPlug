@@ -120,9 +120,26 @@ func TestJobAdderPlacementsCountInReportsAndAClientsBilling(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	res.JSON(&billing)
 	require.Len(t, billing.AllTime, 1)
-	assert.Equal(t, api.FeeTotal{Currency: "MYR", Total: "18765.43", Invoiced: "18765.43", NotInvoiced: "0.00", Paid: "0.00"}, billing.AllTime[0],
-		"all time: the fee placed in JobAdder, invoiced there")
+	inJobAdder := "18765.43"
+	assert.Equal(t, api.FeeTotal{Currency: "MYR", Total: "18765.43", Invoiced: "0.00", NotInvoiced: "0.00", Paid: "0.00", InJobAdder: &inJobAdder}, billing.AllTime[0],
+		"all time: the fee placed in JobAdder, invoiced there (neither owed nor paid here)")
 	assert.Empty(t, billing.ThisYear, "it started in 2022")
+
+	var list api.PlacementList
+	res = a.request(http.MethodGet, "/v1/placements?invoiceStatus=invoiced", owner, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&list)
+	require.Len(t, list.Items, 3, "they match the invoiced filter (the cancelled one too)")
+	for _, p := range list.Items {
+		if p.CandidateName == "Rizal Hamid" {
+			assert.Equal(t, "Warehouse Supervisor", p.JobTitle, "JobAdder gave only the job's id: its title from the job")
+			assert.Equal(t, "Tiga Bintang Trading", p.CompanyName, "and the company's name")
+		}
+	}
+	require.NotNil(t, list.FeeTotals)
+	both := "23765.43"
+	assert.Equal(t, []api.FeeTotal{{Currency: "MYR", Total: "23765.43", Invoiced: "0.00", NotInvoiced: "0.00", Paid: "0.00", InJobAdder: &both}}, *list.FeeTotals,
+		"the dashboard's fees: billed, but not owed (invoiced and chased in JobAdder)")
 
 	r := a.report(owner, "?from=2022-01-01&to=2023-12-31")
 	var nobody *api.RecruiterRow

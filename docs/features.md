@@ -518,8 +518,9 @@ archive page, or the candidate once brought in), with the salary and fee as
 JobAdder recorded them (only what HyPlug can hold exactly as written; a fee is
 never worked out from a percentage), behind `placements.fees:read` like any
 other. They are read-only (no Change, no invoice), their invoice is shown as
-**Invoiced in JobAdder** (never Not invoiced or Overdue here), and their
-guarantee counts on the guarantee cards. The reports (placements per recruiter:
+**Invoiced in JobAdder** (never Not invoiced or Overdue here; the fee strip
+adds their fees up apart, under Invoiced in JobAdder, in Billed but neither
+owed nor paid here), and their guarantee counts on the guarantee cards. The reports (placements per recruiter:
 "no one" for these) and a client's **all time** billing count them; the
 activity reports do not (no one here recorded them). JobAdder's invoices are
 kept in the archive, behind the same fee permission. Nothing imported sends an

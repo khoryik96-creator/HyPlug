@@ -397,7 +397,7 @@ func (q *Queries) GetPlacement(ctx context.Context, id string) (Placement, error
 }
 
 const importedFeeTotals = `-- name: ImportedFeeTotals :many
-SELECT m.fee_currency::text AS currency, 'invoiced'::text AS invoice_status, sum(m.fee_amount)::text AS total
+SELECT m.fee_currency::text AS currency, 'jobadder'::text AS invoice_status, sum(m.fee_amount)::text AS total
 FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND m.fee_amount IS NOT NULL AND p.imported_from IS NOT NULL
   AND p.job_order_id = ANY($1::text[])
@@ -419,7 +419,8 @@ type ImportedFeeTotalsRow struct {
 }
 
 // A client's billing: the fees of the imported placements on its jobs
-// that stood, per currency, from a day on (or all): invoiced (in JobAdder).
+// that stood, per currency, from a day on (or all): added up on their own
+// ('jobadder'), as they were invoiced and chased there.
 func (q *Queries) ImportedFeeTotals(ctx context.Context, arg ImportedFeeTotalsParams) ([]ImportedFeeTotalsRow, error) {
 	rows, err := q.db.Query(ctx, importedFeeTotals, arg.JobIds, arg.StartFrom, arg.StartTo)
 	if err != nil {
@@ -993,7 +994,7 @@ func (q *Queries) PlacementFacts(ctx context.Context, arg PlacementFactsParams) 
 }
 
 const placementFeeTotals = `-- name: PlacementFeeTotals :many
-SELECT m.fee_currency::text AS currency, (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'invoiced' END)::text AS invoice_status, sum(m.fee_amount)::text AS total
+SELECT m.fee_currency::text AS currency, (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'jobadder' END)::text AS invoice_status, sum(m.fee_amount)::text AS total
 FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND m.fee_amount IS NOT NULL
   AND ($1::text IS NULL OR p.application_id = $1)
@@ -1021,7 +1022,8 @@ type PlacementFeeTotalsRow struct {
 // The fees of every placement the list's filters match (not only the 500
 // listed) that stood, per currency and invoice status. Visible only with
 // placements.fees:read (row-level security on placement_money). One
-// imported from JobAdder counts as invoiced (there).
+// imported from JobAdder matches the invoiced filter but is added up on its
+// own ('jobadder'): invoiced and chased there, neither owed nor paid here.
 func (q *Queries) PlacementFeeTotals(ctx context.Context, arg PlacementFeeTotalsParams) ([]PlacementFeeTotalsRow, error) {
 	rows, err := q.db.Query(ctx, placementFeeTotals,
 		arg.ApplicationID,

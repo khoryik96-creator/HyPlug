@@ -15610,6 +15610,8 @@ export interface components {
             /** @description Invoiced and not yet paid. */
             invoiced: components["schemas"]["DecimalAmount"];
             paid: components["schemas"]["DecimalAmount"];
+            /** @description Fees of placements imported from JobAdder: invoiced and chased there, so neither owed nor paid here (in total, not in invoiced). Left out when there are none. */
+            inJobAdder?: components["schemas"]["DecimalAmount"];
         };
         PlacementList: {
             /** @description Newest start date first, at most 500; total says how many match. */

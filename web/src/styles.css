@@ -779,6 +779,7 @@ fieldset.invoicing .check { display: block; }
 .placement-figure-label { font-size: 0.78rem; color: var(--muted); }
 .placement-figure strong { font-weight: 600; }
 .pill { display: inline-block; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); }
+.pill.one-line { white-space: nowrap; }
 .pill.paid { background: #e3f5ec; border-color: transparent; color: #067647; }
 .pill.due { background: #fdf1dc; border-color: transparent; color: #9a5b00; }
 .pill.overdue { background: #fde7e4; border-color: transparent; color: #b42318; }
@@ -1164,6 +1165,8 @@ body.dock-right { padding-right: var(--dock-w, 420px); }
 /* A fee that no longer counts (backed out, did not start, fell through): shown, crossed out. */
 .fee-void { text-decoration: line-through; color: var(--muted, #6b7280); font-weight: 400; }
 @media (max-width: 760px) { .billing-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .billing-row > div:nth-child(3) { border-left: 0; } }
+.billing-row.with-jobadder { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 760px) { .billing-row.with-jobadder { grid-template-columns: repeat(2, minmax(0, 1fr)); } .billing-row.with-jobadder > div:nth-child(5) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); } }
 .choice-pill { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.8rem; min-height: 34px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; color: var(--text); cursor: pointer; }
 .choice-pill[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 

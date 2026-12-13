@@ -34,7 +34,7 @@ const answers: Record<string, unknown> = {
 
 describe("company pages", () => {
   it("says a company was made by the JobAdder import", async () => {
-    const imported = { ...answers, "/v1/companies/{companyId}": { ...company, importedFrom: "jobadder" } };
+    const imported: Record<string, unknown> = { ...answers, "/v1/companies/{companyId}": { ...company, importedFrom: "jobadder" } };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(imported[path] ?? { items: [], nextCursor: null }))) as never);
     renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
     expect((await screen.findByText("From JobAdder")).getAttribute("title")).toBe("Made by the JobAdder import");

@@ -190,16 +190,22 @@ function Filters({ view, change, recruiters, companies }: {
   );
 }
 
-/** The fees of every placement that stood in these dates, per currency. */
+/** The fees of every placement that stood in these dates, per currency;
+ *  those from JobAdder apart (invoiced and chased there). */
 function Billing({ totals }: { totals: Schemas["FeeTotal"][] }) {
   return (
     <section className="billing-strip" aria-label="Fees">
       {totals.map((t) => (
-        <div key={t.currency} className="billing-row">
+        <div key={t.currency} className={t.inJobAdder ? "billing-row with-jobadder" : "billing-row"}>
           <div><span className="label">Billed</span><strong>{formatMoney(t.total, t.currency)}</strong></div>
           <div><span className="label">Paid</span><strong>{formatMoney(t.paid, t.currency)}</strong></div>
           <div><span className="label">Invoiced, unpaid</span><strong>{formatMoney(t.invoiced, t.currency)}</strong></div>
           <div><span className="label">Not invoiced</span><strong>{formatMoney(t.notInvoiced, t.currency)}</strong></div>
+          {t.inJobAdder && (
+            <div title="Placements brought in from JobAdder: invoiced and chased there, so neither owed nor paid here">
+              <span className="label">Invoiced in JobAdder</span><strong>{formatMoney(t.inJobAdder, t.currency)}</strong>
+            </div>
+          )}
         </div>
       ))}
     </section>
@@ -221,7 +227,7 @@ function PlacementRow({ p, permissions, today, seesFees, onEdit }: {
     <tr>
       <td>
         {href ? <a href={href}>{p.candidateName}</a> : p.candidateName}
-        {p.importedFrom && <div className="muted small"><span className="pill">From JobAdder</span>{p.sourceStatus && ` ${p.sourceStatus}`}</div>}
+        {p.importedFrom && <div className="muted small"><span className="pill one-line">From JobAdder</span>{p.sourceStatus && ` ${p.sourceStatus}`}</div>}
         {p.replacement !== "none" && <div className="muted small">{REPLACEMENT[p.replacement]}</div>}
       </td>
       <td><a href={`#/jobs/${p.jobId}`}>{p.jobTitle}</a><div className="muted small">{[p.companyName, PLACEMENT_JOB_TYPE[p.jobType], p.poNumber].filter(Boolean).join(" · ")}</div></td>

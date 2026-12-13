@@ -8878,6 +8878,12 @@ class FeeTotal(BaseModel):
     notInvoiced: DecimalAmount
     invoiced: Annotated[DecimalAmount, Field(description="Invoiced and not yet paid.")]
     paid: DecimalAmount
+    inJobAdder: Annotated[
+        DecimalAmount | None,
+        Field(
+            description="Fees of placements imported from JobAdder: invoiced and chased there, so neither owed nor paid here (in total, not in invoiced). Left out when there are none."
+        ),
+    ] = None
 
 
 class PlacementMoneyInput(BaseModel):

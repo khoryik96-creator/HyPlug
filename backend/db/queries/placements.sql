@@ -46,9 +46,10 @@ WHERE (sqlc.narg(application_id)::text IS NULL OR application_id = sqlc.narg(app
 -- The fees of every placement the list's filters match (not only the 500
 -- listed) that stood, per currency and invoice status. Visible only with
 -- placements.fees:read (row-level security on placement_money). One
--- imported from JobAdder counts as invoiced (there).
+-- imported from JobAdder matches the invoiced filter but is added up on its
+-- own ('jobadder'): invoiced and chased there, neither owed nor paid here.
 -- name: PlacementFeeTotals :many
-SELECT m.fee_currency::text AS currency, (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'invoiced' END)::text AS invoice_status, sum(m.fee_amount)::text AS total
+SELECT m.fee_currency::text AS currency, (CASE WHEN p.imported_from IS NULL THEN p.invoice_status ELSE 'jobadder' END)::text AS invoice_status, sum(m.fee_amount)::text AS total
 FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND m.fee_amount IS NOT NULL
   AND (sqlc.narg(application_id)::text IS NULL OR p.application_id = sqlc.narg(application_id))
@@ -301,9 +302,10 @@ UPDATE placement SET job_order_id = @job_order_id::text, jobadder_person_id = sq
 WHERE id = @id AND imported_from IS NOT NULL;
 
 -- A client's billing: the fees of the imported placements on its jobs
--- that stood, per currency, from a day on (or all): invoiced (in JobAdder).
+-- that stood, per currency, from a day on (or all): added up on their own
+-- ('jobadder'), as they were invoiced and chased there.
 -- name: ImportedFeeTotals :many
-SELECT m.fee_currency::text AS currency, 'invoiced'::text AS invoice_status, sum(m.fee_amount)::text AS total
+SELECT m.fee_currency::text AS currency, 'jobadder'::text AS invoice_status, sum(m.fee_amount)::text AS total
 FROM placement p JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND m.fee_amount IS NOT NULL AND p.imported_from IS NOT NULL
   AND p.job_order_id = ANY(@job_ids::text[])

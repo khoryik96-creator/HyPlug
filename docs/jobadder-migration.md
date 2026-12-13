@@ -156,7 +156,10 @@ through each module's own import function in the batch's transaction:
   which no webhook or automation listens for; it queues nothing. Imported
   placements are read-only in HyPlug (no change, no invoice, no invoice
   email), never in the forecast's "to invoice" or the invoice sweep, never
-  overdue; their invoice counts as JobAdder's (Invoiced in JobAdder).
+  overdue; their invoice counts as JobAdder's (Invoiced in JobAdder): the fee
+  totals (`inJobAdder`) add their fees up apart, in what was billed but not
+  in what is owed or paid. Their job title and company come from the job
+  when JobAdder's placement gave only its id.
 - **Counted.** The reports (placements and fees per recruiter, "no one" for
   these) and a client's all-time billing include imported placements; the
   activity reports (what users did) do not.

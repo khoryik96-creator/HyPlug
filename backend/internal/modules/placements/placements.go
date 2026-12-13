@@ -106,10 +106,11 @@ type Applications interface {
 	PlacedOnJob(ctx context.Context, tx pgx.Tx, jobID string) ([]string, error)
 	// JobExists reports whether the job exists (for its retainer).
 	JobExists(ctx context.Context, tx pgx.Tx, jobID string) (bool, error)
-	// JobsOfCompany are a company's jobs, and JobCompanies some jobs'
-	// companies (placements imported from JobAdder are on jobs, 1.193.0).
+	// JobsOfCompany are a company's jobs, and OnJobs what some jobs give an
+	// application (job, title, company, its name, contact and work type):
+	// placements imported from JobAdder are on jobs, 1.193.0.
 	JobsOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error)
-	JobCompanies(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]string, error)
+	OnJobs(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]Application, error)
 	Place(ctx context.Context, tx pgx.Tx, id string) error
 	// Unplace moves a placed application back to offer (its placement was
 	// backed out on the sheet).

@@ -49,7 +49,7 @@ func (h *HTTP) GetCompanyBilling(ctx context.Context, req api.GetCompanyBillingR
 func feeTotalsToAPI(totals []FeeTotal) []api.FeeTotal {
 	list := make([]api.FeeTotal, len(totals))
 	for i, t := range totals {
-		list[i] = api.FeeTotal{Currency: t.Currency, Total: t.Total, NotInvoiced: t.NotInvoiced, Invoiced: t.Invoiced, Paid: t.Paid}
+		list[i] = api.FeeTotal{Currency: t.Currency, Total: t.Total, NotInvoiced: t.NotInvoiced, Invoiced: t.Invoiced, Paid: t.Paid, InJobAdder: nonEmpty(t.InJobAdder)}
 	}
 	return list
 }

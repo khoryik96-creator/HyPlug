@@ -120,8 +120,9 @@ func errImported() error {
 }
 
 // importedApps is what the views show of imported placements' jobs and
-// people: the job from the jobs module, the person from the archive (the
-// live candidate once brought in), else the name JobAdder gave.
+// people: the job (its title and company, when JobAdder's sheet left them
+// out) from the jobs module, the person from the archive (the live
+// candidate once brought in), else the name JobAdder gave.
 func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Placement) (map[string]Application, error) {
 	jobIDs, people := []string{}, []string{}
 	for _, r := range rows {
@@ -137,7 +138,7 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 	if len(jobIDs) == 0 {
 		return out, nil
 	}
-	companies, err := s.applications.JobCompanies(ctx, tx, jobIDs)
+	jobs, err := s.applications.OnJobs(ctx, tx, jobIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +152,8 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 		if r.ImportedFrom == nil || r.JobOrderID == nil {
 			continue
 		}
-		a := Application{Stage: "placed", JobID: *r.JobOrderID, CompanyID: companies[*r.JobOrderID]}
+		a := jobs[*r.JobOrderID]
+		a.Stage, a.JobID = "placed", *r.JobOrderID
 		if r.CandidateName != nil {
 			a.CandidateName = *r.CandidateName
 		}

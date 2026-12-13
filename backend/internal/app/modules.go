@@ -171,7 +171,7 @@ func NewModules(d Deps) *Modules {
 	m.Identity.UseMicrosoft(identity.MicrosoftSettings{Apps: identityMicrosoftApps{m.Emails}, Secret: d.Config.AuthJWTSecret})
 	m.Interviews = interviews.New(d.Pool, interviewApplications{m.Pipeline}, m.Identity, interviewMailer{m.Identity, m.Emails},
 		interviews.Settings{TimeZone: d.Config.TimeZone, PublicURL: d.Config.PublicURL})
-	m.Placements = placements.New(d.Pool, placementApplications{m.Pipeline, m.Jobs}, m.Identity, placements.Invoicing{
+	m.Placements = placements.New(d.Pool, placementApplications{m.Pipeline, m.Jobs, m.Companies}, m.Identity, placements.Invoicing{
 		Terms: placementTerms{m.Companies}, Contacts: placementContacts{m.Contacts}, Mailer: placementMailer{m.Emails},
 		Tenants: m.Identity, TimeZone: d.Config.TimeZone,
 	})

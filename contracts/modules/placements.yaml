@@ -701,6 +701,7 @@ components:
         notInvoiced: { $ref: '#/components/schemas/DecimalAmount' }
         invoiced: { $ref: '#/components/schemas/DecimalAmount', description: Invoiced and not yet paid. }
         paid: { $ref: '#/components/schemas/DecimalAmount' }
+        inJobAdder: { $ref: '#/components/schemas/DecimalAmount', description: "Fees of placements imported from JobAdder: invoiced and chased there, so neither owed nor paid here (in total, not in invoiced). Left out when there are none." }
     PlacementList:
       type: object
       required: [items, total, today]

@@ -51,9 +51,13 @@ describe("placements", () => {
     const fromJobAdder = placement({ id: "plc_2", applicationId: null, candidateId: null, candidateName: "Aina Rahman", jobadderPersonId: "jap_7",
       importedFrom: "jobadder", sourceStatus: "Approved", startDate: "2022-05-02", guaranteeEndsOn: "2022-07-31", invoiceNumber: null, invoicedOn: null,
       invoicing: { ...placement().invoicing, dueOn: "2022-06-01", sentAt: null } });
-    reads({ items: [fromJobAdder], total: 1, today: "2026-12-10", feeTotals: [] });
+    reads({ items: [fromJobAdder], total: 1, today: "2026-12-10",
+      feeTotals: [{ currency: "MYR", total: "20400.00", notInvoiced: "0.00", invoiced: "0.00", paid: "0.00", inJobAdder: "20400.00" }] });
     renderWithClient(<Placements permissions={["placements:read", "placements:manage", "placements.fees:read"]} />);
     const row = await screen.findByRole("row", { name: /Aina Rahman/ });
+    const fees = screen.getByRole("region", { name: "Fees" });
+    expect(fees.textContent, "billed, not owed: apart, as invoiced in JobAdder").toContain("Invoiced, unpaidMYR 0.00");
+    expect(fees.textContent).toContain("Invoiced in JobAdderMYR 20,400.00");
     expect(within(row).getByRole("link", { name: "Aina Rahman" }).getAttribute("href")).toBe("#/jobadder/jap_7");
     expect(row.textContent).toContain("From JobAdder Approved");
     expect(row.textContent).toContain("Invoiced in JobAdder");
