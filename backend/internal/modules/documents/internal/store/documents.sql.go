@@ -10,6 +10,65 @@ import (
 	"time"
 )
 
+const aIChecksSaved = `-- name: AIChecksSaved :one
+SELECT coalesce(sum(ai_checks_saved), 0)::integer AS n FROM document_reading WHERE tenant_id = app_current_tenant()
+`
+
+// Of the company's CVs' latest readings, the name, email and phone checks the AI did not need.
+func (q *Queries) AIChecksSaved(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, aIChecksSaved)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
+const accuracyCVs = `-- name: AccuracyCVs :many
+SELECT d.id, d.candidate_id, d.parsed_profile, coalesce(d.parser, '') AS parser,
+       coalesce((SELECT array_agg(coalesce(r.field, '') || ':' || r.kind ORDER BY r.created_at)
+                 FROM cv_reading_correction r WHERE r.document_id = d.id), '{}')::text[] AS corrections
+FROM document d
+WHERE d.tenant_id = app_current_tenant() AND d.parsed_profile IS NOT NULL AND d.binned_at IS NULL
+  AND d.source NOT IN ('reference', 'formatted')
+  AND EXISTS (SELECT 1 FROM cv_reading_correction r WHERE r.document_id = d.id)
+ORDER BY d.id DESC
+LIMIT $1
+`
+
+type AccuracyCVsRow struct {
+	ID            string
+	CandidateID   string
+	ParsedProfile []byte
+	Parser        string
+	Corrections   []string
+}
+
+// hp cv-accuracy: the same CVs with their reading now and its corrections (field:kind).
+func (q *Queries) AccuracyCVs(ctx context.Context, maxRows int32) ([]AccuracyCVsRow, error) {
+	rows, err := q.db.Query(ctx, accuracyCVs, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AccuracyCVsRow
+	for rows.Next() {
+		var i AccuracyCVsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.ParsedProfile,
+			&i.Parser,
+			&i.Corrections,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const binDocument = `-- name: BinDocument :execrows
 UPDATE document SET binned_at = now(), updated_at = now() WHERE id = $1 AND binned_at IS NULL
 `
@@ -313,6 +372,17 @@ func (q *Queries) CountCorrections(ctx context.Context) (int32, error) {
 	return n, err
 }
 
+const countLearningBatches = `-- name: CountLearningBatches :one
+SELECT count(*)::integer AS n FROM cv_reader_batch WHERE run_id = $1
+`
+
+func (q *Queries) CountLearningBatches(ctx context.Context, runID string) (int32, error) {
+	row := q.db.QueryRow(ctx, countLearningBatches, runID)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
 const deleteFormattedDocument = `-- name: DeleteFormattedDocument :one
 DELETE FROM document WHERE id = $1 AND source = 'formatted'
 RETURNING storage_key, pdf_key
@@ -564,6 +634,20 @@ func (q *Queries) FailExtraction(ctx context.Context, arg FailExtractionParams) 
 	return i, err
 }
 
+const finishLearningRun = `-- name: FinishLearningRun :exec
+UPDATE cv_reader_run SET finished_at = now(), version = $1 WHERE id = $2
+`
+
+type FinishLearningRunParams struct {
+	Version *int32
+	ID      string
+}
+
+func (q *Queries) FinishLearningRun(ctx context.Context, arg FinishLearningRunParams) error {
+	_, err := q.db.Exec(ctx, finishLearningRun, arg.Version, arg.ID)
+	return err
+}
+
 const flagReadWrong = `-- name: FlagReadWrong :execrows
 INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, kind, reader, actor_id)
 VALUES (app_current_tenant(), $1, $2, 'read_wrong', $3, $4)
@@ -589,6 +673,34 @@ func (q *Queries) FlagReadWrong(ctx context.Context, arg FlagReadWrongParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const forgetFinishedLearning = `-- name: ForgetFinishedLearning :exec
+DELETE FROM cv_reader_batch b USING cv_reader_run r WHERE r.id = b.run_id AND r.finished_at IS NOT NULL
+`
+
+func (q *Queries) ForgetFinishedLearning(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetFinishedLearning)
+	return err
+}
+
+const forgetLearningBatches = `-- name: ForgetLearningBatches :exec
+DELETE FROM cv_reader_batch WHERE run_id = $1
+`
+
+func (q *Queries) ForgetLearningBatches(ctx context.Context, runID string) error {
+	_, err := q.db.Exec(ctx, forgetLearningBatches, runID)
+	return err
+}
+
+const forgetOldModels = `-- name: ForgetOldModels :exec
+DELETE FROM cv_reader_model WHERE version <= (SELECT max(version) - 20 FROM cv_reader_model)
+`
+
+// The newest twenty learned scorers are kept (numbers only).
+func (q *Queries) ForgetOldModels(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetOldModels)
+	return err
 }
 
 const forgetOldRechecks = `-- name: ForgetOldRechecks :exec
@@ -669,6 +781,16 @@ func (q *Queries) GetReading(ctx context.Context, documentID string) (GetReading
 	var i GetReadingRow
 	err := row.Scan(&i.TextSha256, &i.Reader, &i.AiAnswers)
 	return i, err
+}
+
+const giveUpStaleLearning = `-- name: GiveUpStaleLearning :exec
+UPDATE cv_reader_run SET finished_at = now() WHERE finished_at IS NULL AND started_at < now() - interval '1 day'
+`
+
+// A run left unfinished a day (a batch that never came back) is given up.
+func (q *Queries) GiveUpStaleLearning(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, giveUpStaleLearning)
+	return err
 }
 
 const hiddenReferenceFiles = `-- name: HiddenReferenceFiles :one
@@ -767,6 +889,21 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 	return i, err
 }
 
+const insertLearningRun = `-- name: InsertLearningRun :exec
+INSERT INTO cv_reader_run (id, started_by, min_corrections) VALUES ($1, $2, $3)
+`
+
+type InsertLearningRunParams struct {
+	ID             string
+	StartedBy      string
+	MinCorrections int32
+}
+
+func (q *Queries) InsertLearningRun(ctx context.Context, arg InsertLearningRunParams) error {
+	_, err := q.db.Exec(ctx, insertLearningRun, arg.ID, arg.StartedBy, arg.MinCorrections)
+	return err
+}
+
 const isReadWrong = `-- name: IsReadWrong :one
 SELECT EXISTS (SELECT 1 FROM cv_reading_correction WHERE document_id = $1 AND kind = 'read_wrong') AS read_wrong
 `
@@ -791,6 +928,167 @@ func (q *Queries) LatestCvText(ctx context.Context, candidateID string) (string,
 	var extracted_text string
 	err := row.Scan(&extracted_text)
 	return extracted_text, err
+}
+
+const learningBatches = `-- name: LearningBatches :many
+SELECT batch, features, rows FROM cv_reader_batch WHERE run_id = $1 ORDER BY batch
+`
+
+type LearningBatchesRow struct {
+	Batch    int32
+	Features string
+	Rows     []byte
+}
+
+func (q *Queries) LearningBatches(ctx context.Context, runID string) ([]LearningBatchesRow, error) {
+	rows, err := q.db.Query(ctx, learningBatches, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LearningBatchesRow
+	for rows.Next() {
+		var i LearningBatchesRow
+		if err := rows.Scan(&i.Batch, &i.Features, &i.Rows); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const learningCVs = `-- name: LearningCVs :many
+SELECT d.id, d.candidate_id, d.extracted_text::text AS extracted_text, d.file_name,
+       coalesce((SELECT array_agg(DISTINCT r.field ORDER BY r.field) FROM cv_reading_correction r
+                 WHERE r.document_id = d.id AND r.field IS NOT NULL), '{}')::text[] AS corrected
+FROM document d
+WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.binned_at IS NULL
+  AND d.source NOT IN ('reference', 'formatted')
+  AND EXISTS (SELECT 1 FROM cv_reading_correction r WHERE r.document_id = d.id)
+ORDER BY d.id DESC
+LIMIT $1
+`
+
+type LearningCVsRow struct {
+	ID            string
+	CandidateID   string
+	ExtractedText string
+	FileName      string
+	Corrected     []string
+}
+
+// The CV reader learns from corrections (1.194.0). The company's CVs a
+// person reviewed (any correction or flag), newest first, with their text
+// and the fields corrected, for a training run. Not in the Bin, not a
+// formatted CV or a referee's file. hp runs these on the database owner's
+// connection, where row-level security does not apply: they name the
+// company themselves.
+func (q *Queries) LearningCVs(ctx context.Context, maxRows int32) ([]LearningCVsRow, error) {
+	rows, err := q.db.Query(ctx, learningCVs, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LearningCVsRow
+	for rows.Next() {
+		var i LearningCVsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.ExtractedText,
+			&i.FileName,
+			&i.Corrected,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const learningDue = `-- name: LearningDue :one
+SELECT NOT EXISTS (SELECT 1 FROM cv_reader_run WHERE started_at > now() - interval '7 days') AS due
+`
+
+// Whether the weekly training is due: no run started in the last week.
+func (q *Queries) LearningDue(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, learningDue)
+	var due bool
+	err := row.Scan(&due)
+	return due, err
+}
+
+const learningRun = `-- name: LearningRun :one
+SELECT id, batches, examples, corrections, min_corrections, fit_queued_at, finished_at, version, started_at,
+       (SELECT count(*) FROM cv_reader_batch b WHERE b.run_id = cv_reader_run.id)::integer AS batches_in
+FROM cv_reader_run WHERE id = $1
+`
+
+type LearningRunRow struct {
+	ID             string
+	Batches        *int32
+	Examples       int32
+	Corrections    int32
+	MinCorrections int32
+	FitQueuedAt    *time.Time
+	FinishedAt     *time.Time
+	Version        *int32
+	StartedAt      time.Time
+	BatchesIn      int32
+}
+
+func (q *Queries) LearningRun(ctx context.Context, id string) (LearningRunRow, error) {
+	row := q.db.QueryRow(ctx, learningRun, id)
+	var i LearningRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.Batches,
+		&i.Examples,
+		&i.Corrections,
+		&i.MinCorrections,
+		&i.FitQueuedAt,
+		&i.FinishedAt,
+		&i.Version,
+		&i.StartedAt,
+		&i.BatchesIn,
+	)
+	return i, err
+}
+
+const learningTenants = `-- name: LearningTenants :many
+SELECT t.tenant_id::text AS tenant_id, t.corrections::integer AS corrections FROM cv_reading_correction_tenants() AS t
+`
+
+type LearningTenantsRow struct {
+	TenantID    string
+	Corrections int32
+}
+
+// The companies with corrections (only their ids), and how many of the fields the scorer learns.
+func (q *Queries) LearningTenants(ctx context.Context) ([]LearningTenantsRow, error) {
+	rows, err := q.db.Query(ctx, learningTenants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LearningTenantsRow
+	for rows.Next() {
+		var i LearningTenantsRow
+		if err := rows.Scan(&i.TenantID, &i.Corrections); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCorrections = `-- name: ListCorrections :many
@@ -996,6 +1294,59 @@ func (q *Queries) LockDocument(ctx context.Context, id string) (string, error) {
 	return id_2, err
 }
 
+const lockLearning = `-- name: LockLearning :exec
+SELECT pg_advisory_xact_lock(hashtext('cv_reader.run'))
+`
+
+// Training runs, the same for the whole server: one at a time is started.
+func (q *Queries) LockLearning(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockLearning)
+	return err
+}
+
+const lockLearningRun = `-- name: LockLearningRun :one
+SELECT id, batches, examples, corrections, min_corrections, fit_queued_at, finished_at, version, started_at
+FROM cv_reader_run WHERE id = $1 FOR UPDATE
+`
+
+type LockLearningRunRow struct {
+	ID             string
+	Batches        *int32
+	Examples       int32
+	Corrections    int32
+	MinCorrections int32
+	FitQueuedAt    *time.Time
+	FinishedAt     *time.Time
+	Version        *int32
+	StartedAt      time.Time
+}
+
+func (q *Queries) LockLearningRun(ctx context.Context, id string) (LockLearningRunRow, error) {
+	row := q.db.QueryRow(ctx, lockLearningRun, id)
+	var i LockLearningRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.Batches,
+		&i.Examples,
+		&i.Corrections,
+		&i.MinCorrections,
+		&i.FitQueuedAt,
+		&i.FinishedAt,
+		&i.Version,
+		&i.StartedAt,
+	)
+	return i, err
+}
+
+const markLearningFitQueued = `-- name: MarkLearningFitQueued :exec
+UPDATE cv_reader_run SET fit_queued_at = now() WHERE id = $1
+`
+
+func (q *Queries) MarkLearningFitQueued(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markLearningFitQueued, id)
+	return err
+}
+
 const maySeeSalary = `-- name: MaySeeSalary :one
 SELECT app_has_permission('candidates.compensation:read')::boolean AS may
 `
@@ -1162,6 +1513,39 @@ func (q *Queries) NewestCVTexts(ctx context.Context, candidateIds []string) ([]N
 		return nil, err
 	}
 	return items, nil
+}
+
+const newestLearnedModel = `-- name: NewestLearnedModel :one
+SELECT version, features, fields, examples, corrections, min_corrections, active, trained_at
+FROM cv_reader_model ORDER BY version DESC LIMIT 1
+`
+
+type NewestLearnedModelRow struct {
+	Version        int32
+	Features       string
+	Fields         []byte
+	Examples       int32
+	Corrections    int32
+	MinCorrections int32
+	Active         bool
+	TrainedAt      time.Time
+}
+
+// The newest learned scorer (readings use it when it is active).
+func (q *Queries) NewestLearnedModel(ctx context.Context) (NewestLearnedModelRow, error) {
+	row := q.db.QueryRow(ctx, newestLearnedModel)
+	var i NewestLearnedModelRow
+	err := row.Scan(
+		&i.Version,
+		&i.Features,
+		&i.Fields,
+		&i.Examples,
+		&i.Corrections,
+		&i.MinCorrections,
+		&i.Active,
+		&i.TrainedAt,
+	)
+	return i, err
 }
 
 const parsedCVsOf = `-- name: ParsedCVsOf :many
@@ -1643,6 +2027,61 @@ func (q *Queries) SaveExtraction(ctx context.Context, arg SaveExtractionParams) 
 	return i, err
 }
 
+const saveLearnedModel = `-- name: SaveLearnedModel :one
+INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
+SELECT coalesce(max(version), 0) + 1, $1, $2, $3, $4, $5, $6, $7
+FROM cv_reader_model
+RETURNING version
+`
+
+type SaveLearnedModelParams struct {
+	RunID          string
+	Features       string
+	Fields         []byte
+	Examples       int32
+	Corrections    int32
+	MinCorrections int32
+	Active         bool
+}
+
+// The next version, under LockLearning.
+func (q *Queries) SaveLearnedModel(ctx context.Context, arg SaveLearnedModelParams) (int32, error) {
+	row := q.db.QueryRow(ctx, saveLearnedModel,
+		arg.RunID,
+		arg.Features,
+		arg.Fields,
+		arg.Examples,
+		arg.Corrections,
+		arg.MinCorrections,
+		arg.Active,
+	)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
+const saveLearningBatch = `-- name: SaveLearningBatch :exec
+INSERT INTO cv_reader_batch (run_id, batch, features, rows) VALUES ($1, $2, $3, $4)
+ON CONFLICT (run_id, batch) DO UPDATE SET features = EXCLUDED.features, rows = EXCLUDED.rows
+`
+
+type SaveLearningBatchParams struct {
+	RunID    string
+	Batch    int32
+	Features string
+	Rows     []byte
+}
+
+func (q *Queries) SaveLearningBatch(ctx context.Context, arg SaveLearningBatchParams) error {
+	_, err := q.db.Exec(ctx, saveLearningBatch,
+		arg.RunID,
+		arg.Batch,
+		arg.Features,
+		arg.Rows,
+	)
+	return err
+}
+
 const saveParse = `-- name: SaveParse :one
 UPDATE document SET
   parse_status = $1,
@@ -1731,10 +2170,11 @@ func (q *Queries) SavePdf(ctx context.Context, arg SavePdfParams) (string, error
 }
 
 const saveReading = `-- name: SaveReading :exec
-INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers)
-VALUES ($1, app_current_tenant(), $2, $3, coalesce($4::jsonb, '[]'::jsonb))
+INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers, ai_checks_saved)
+VALUES ($1, app_current_tenant(), $2, $3, coalesce($4::jsonb, '[]'::jsonb), $5)
 ON CONFLICT (document_id) DO UPDATE
 SET reader = EXCLUDED.reader,
+    ai_checks_saved = EXCLUDED.ai_checks_saved,
     ai_answers = CASE WHEN $4::jsonb IS NOT NULL THEN EXCLUDED.ai_answers
                       WHEN document_reading.text_sha256 = EXCLUDED.text_sha256 THEN document_reading.ai_answers
                       ELSE '[]'::jsonb END,
@@ -1743,10 +2183,11 @@ SET reader = EXCLUDED.reader,
 `
 
 type SaveReadingParams struct {
-	DocumentID string
-	TextSha256 string
-	Reader     string
-	AiAnswers  []byte
+	DocumentID    string
+	TextSha256    string
+	Reader        string
+	AiAnswers     []byte
+	AiChecksSaved int16
 }
 
 // A reading saved: the AI's answers are kept for the same text when this
@@ -1757,6 +2198,7 @@ func (q *Queries) SaveReading(ctx context.Context, arg SaveReadingParams) error 
 		arg.TextSha256,
 		arg.Reader,
 		arg.AiAnswers,
+		arg.AiChecksSaved,
 	)
 	return err
 }
@@ -1861,6 +2303,27 @@ func (q *Queries) SearchCVs(ctx context.Context, arg SearchCVsParams) ([]SearchC
 		return nil, err
 	}
 	return items, nil
+}
+
+const setLearningQueued = `-- name: SetLearningQueued :exec
+UPDATE cv_reader_run SET batches = $1, examples = $2, corrections = $3 WHERE id = $4
+`
+
+type SetLearningQueuedParams struct {
+	Batches     *int32
+	Examples    int32
+	Corrections int32
+	ID          string
+}
+
+func (q *Queries) SetLearningQueued(ctx context.Context, arg SetLearningQueuedParams) error {
+	_, err := q.db.Exec(ctx, setLearningQueued,
+		arg.Batches,
+		arg.Examples,
+		arg.Corrections,
+		arg.ID,
+	)
+	return err
 }
 
 const unflagReadWrong = `-- name: UnflagReadWrong :execrows

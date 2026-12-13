@@ -832,6 +832,38 @@ type CvImportItem struct {
 	Merged      bool
 }
 
+type CvReaderBatch struct {
+	RunID    string
+	Batch    int32
+	Features string
+	Rows     []byte
+}
+
+type CvReaderModel struct {
+	Version        int32
+	RunID          string
+	Features       string
+	Fields         []byte
+	Examples       int32
+	Corrections    int32
+	MinCorrections int32
+	Active         bool
+	TrainedAt      time.Time
+}
+
+type CvReaderRun struct {
+	ID             string
+	StartedBy      string
+	MinCorrections int32
+	Batches        *int32
+	Examples       int32
+	Corrections    int32
+	FitQueuedAt    *time.Time
+	Version        *int32
+	StartedAt      time.Time
+	FinishedAt     *time.Time
+}
+
 type CvReadingCorrection struct {
 	ID          string
 	TenantID    string
@@ -927,12 +959,13 @@ type DocumentAiUse struct {
 }
 
 type DocumentReading struct {
-	DocumentID string
-	TenantID   string
-	TextSha256 string
-	Reader     string
-	AiAnswers  []byte
-	UpdatedAt  time.Time
+	DocumentID    string
+	TenantID      string
+	TextSha256    string
+	Reader        string
+	AiAnswers     []byte
+	UpdatedAt     time.Time
+	AiChecksSaved int16
 }
 
 type DocumentRecheck struct {

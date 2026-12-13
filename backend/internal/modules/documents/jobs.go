@@ -151,6 +151,12 @@ func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, ro
 	if len(kept) > 0 {
 		job.AiAnswers = &kept
 	}
+	// The server's learned scorer, when in use: the reader picks among its values with it.
+	learned, err := learnedForReading(ctx, store.New(tx))
+	if err != nil {
+		return err
+	}
+	job.Learned = learned
 	if useAI || len(kept) > 0 {
 		job.Ai = ai
 		forAI := redact.WithoutSalary(*row.ExtractedText) // salary never goes to the AI
@@ -166,7 +172,7 @@ func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, ro
 	if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentParseCv, job); err != nil {
 		return err
 	}
-	_, err := store.New(tx).QueueParse(ctx, row.ID)
+	_, err = store.New(tx).QueueParse(ctx, row.ID)
 	return err
 }
 
@@ -226,7 +232,11 @@ func (s *Service) saveParse(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 		return err
 	}
 	if kept != nil { // read: from this text, by this reader, with these AI answers
-		if err := saveReading(ctx, q, row.ID, *row.ExtractedText, kept.Parser, result.AiAnswers); err != nil {
+		saved := 0 // the AI's double-checks the learned scorer made unneeded
+		if result.AiChecksSaved != nil {
+			saved = min(max(*result.AiChecksSaved, 0), 3)
+		}
+		if err := saveReading(ctx, q, row.ID, *row.ExtractedText, kept.Parser, result.AiAnswers, saved); err != nil {
 			return err
 		}
 	}

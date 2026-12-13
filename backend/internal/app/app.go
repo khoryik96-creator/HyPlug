@@ -17,6 +17,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/db"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/integrations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/alerts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authn"
@@ -229,8 +230,9 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // upkeep, when the worker starts and every hour after (several workers
 // doing it at once is harmless): deletes finished and dead jobs after
 // jobqueue.KeepFinished, and problems people hit not seen for 30 days, ends the reading of documents left "being read"
-// with no job to finish it (a crash, a restore), and queues the exchange
-// rates' fetch when none is waiting (none stored yet, or one given up).
+// with no job to finish it (a crash, a restore), queues the CV reader's
+// weekly training when due, and queues the exchange rates' fetch when none
+// is waiting (none stored yet, or one given up).
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -272,6 +274,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if n > 0 {
 		d.Logger.Info("old companion read counts forgotten", "count", n)
+	}
+	// The CV reader learns from corrections: once a week, once the server has enough of them.
+	if q, err := QueueCVLearning(ctx, d.Pool, CVLearnOptions{By: documents.LearnWeekly}); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("the CV reader's weekly training not queued", "error", err)
+		}
+	} else if q.Run != "" {
+		d.Logger.Info("the CV reader's weekly training queued", "cvs", q.CVs, "corrections", q.Corrections, "batches", q.Batches)
 	}
 	// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
 	if queued, err := m.Rates.Schedule(ctx); err != nil {

@@ -11,8 +11,8 @@ import (
 )
 
 // workAuthFromCV: once a candidate's own CV is read, its nationality and the
-// passes it mentions (both from that same CV) suggest a work authorization
-// (candidates module).
+// pass it says the candidate holds (both from that same CV's reading)
+// suggest a work authorization (candidates module).
 type workAuthFromCV struct {
 	documents  *documents.Module
 	candidates *candidates.Module
@@ -30,5 +30,13 @@ func (a workAuthFromCV) ReadDone(ctx context.Context, tx pgx.Tx, _, documentID s
 	if v, err := profile.Nationality.Get(); err == nil {
 		nationality = v.Value
 	}
-	return a.candidates.SuggestWorkAuthFromCV(ctx, tx, candidateID, nationality, text)
+	var pass *string // the reader's pass (since 1.194.0; none: not theirs), else the CV's text is read for one
+	if profile.WorkPass.IsSpecified() {
+		found := ""
+		if v, err := profile.WorkPass.Get(); err == nil {
+			found = v.Value
+		}
+		pass = &found
+	}
+	return a.candidates.SuggestWorkAuthFromCV(ctx, tx, candidateID, nationality, text, pass)
 }
