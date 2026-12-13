@@ -23,6 +23,14 @@ number is not the top one here.
 - Your JobAdder history can be brought in: people as a read-only archive (under candidate search, From JobAdder · last active and the year, with Bring into HyPlug to add or join them), and their companies, contacts, jobs and placements with fees, marked From JobAdder.
 - Reports and a client's all-time billing include JobAdder placements; on Placements they are read-only and show Invoiced in JobAdder. Salaries and fees from JobAdder show only to roles that see them.
 
+## 1.195.0
+- Calls end in one tap: Interested, Not now, Not interested, Call back, No answer or Voicemail, shown on the timeline (optional). Call back offers a day to be reminded. Once HyPlug has learned from enough calls it suggests one: tap it to choose it.
+- With the AI off or its limit used, call notes said aloud are still sorted into the boxes, roughly and free: each sentence as said, in the box nearest in meaning. Check each box before saving.
+
+## 1.194.0
+- The CV reader learns from the corrections people make, in every company on this server: it picks the candidate's own name, email, phone, location, nationality, country of residence and work pass more often, always among what the CV says.
+- Check: Settings › System, under CV readings corrected, says whether CVs are read with what it learned and how many AI double-checks it saved.
+
 ## 1.192.1
 - On the candidates list, each column you can sort has a clear up-and-down mark (the sorted one lit) and a hand over its name, as Name has: click to sort, again to flip.
 - The Updated column sorts too: the most recently updated first, then the longest untouched first.

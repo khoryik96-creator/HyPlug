@@ -231,7 +231,11 @@ func (s *Service) Corrections(ctx context.Context, p authz.Principal) (api.CvRea
 		if err != nil {
 			return err
 		}
-		out.Items, err = s.correctionItems(ctx, tx, rows)
+		if out.Items, err = s.correctionItems(ctx, tx, rows); err != nil {
+			return err
+		}
+		learned, err := learnStatus(ctx, q) // the CV reader learning from them (learned_model.go)
+		out.Learned = &learned
 		return err
 	})
 	return out, err

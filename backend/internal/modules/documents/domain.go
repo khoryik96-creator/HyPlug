@@ -2,6 +2,7 @@ package documents
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -157,7 +158,13 @@ const (
 	// FieldName is a person's name: its words may be reordered from the
 	// quote's ("Koh, Siew Yee" read as "Siew Yee Koh").
 	FieldName = "name"
+	// FieldPass is the pass a CV says its candidate holds (rp_t,
+	// spouse_visa, permanent_resident): the quote names it.
+	FieldPass = "pass"
 )
+
+// WorkPasses are the passes a CV reading may say its candidate holds.
+var WorkPasses = []string{"rp_t", "spouse_visa", "permanent_resident"}
 
 // words is s split into its words, each squashed: "Koh, Siew-Yee" ->
 // [koh siew yee].
@@ -206,6 +213,8 @@ func ValueFromQuote(kind, value, quote string) bool {
 	case FieldInferred:
 		n := utf8.RuneCountInString(strings.TrimSpace(value))
 		return n > 0 && n <= 100
+	case FieldPass:
+		return slices.Contains(WorkPasses, value)
 	case FieldURL:
 		value = urlScheme.ReplaceAllString(value, "")
 	case FieldName:

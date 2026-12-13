@@ -41,6 +41,9 @@ func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) 
 	if b.Attendees != nil {
 		d.Attendees = *b.Attendees
 	}
+	if b.Outcome != nil {
+		d.Outcome = string(*b.Outcome)
+	}
 	if b.Reminders != nil {
 		for _, day := range *b.Reminders {
 			d.Reminders = append(d.Reminders, day.Time)
@@ -95,6 +98,10 @@ func toAPI(n Note) api.Note {
 	if n.EditedBy != nil {
 		out.EditedBy = &api.NoteMention{Id: n.EditedBy.UserID, Name: n.EditedBy.Name}
 	}
+	if n.Outcome != "" {
+		o := api.CallOutcome(n.Outcome)
+		out.Outcome = &o
+	}
 	return out
 }
 
@@ -113,6 +120,13 @@ func (h *HTTP) UpdateNote(ctx context.Context, req api.UpdateNoteRequestObject) 
 		for _, day := range *b.Reminders {
 			e.Reminders = append(e.Reminders, day.Time)
 		}
+	}
+	if b.Outcome.IsSpecified() { // null takes it off
+		o := ""
+		if !b.Outcome.IsNull() {
+			o = string(b.Outcome.MustGet())
+		}
+		e.Outcome = &o
 	}
 	n, err := h.svc.Update(ctx, authz.MustFromContext(ctx), req.NoteId, e)
 	if err != nil {
@@ -141,4 +155,34 @@ func (h *HTTP) ListMentionable(ctx context.Context, req api.ListMentionableReque
 		out.Items[i] = api.Mentionable{Id: m.ID, Name: m.Name, SeesSensitive: m.SeesSensitive}
 	}
 	return out, nil
+}
+
+// SuggestCallOutcome handles POST /v1/notes/outcome-suggestions.
+func (h *HTTP) SuggestCallOutcome(ctx context.Context, req api.SuggestCallOutcomeRequestObject) (api.SuggestCallOutcomeResponseObject, error) {
+	got, err := h.svc.Suggest(ctx, authz.MustFromContext(ctx), string(req.Body.Kind), req.Body.Text)
+	if err != nil {
+		return nil, err
+	}
+	return api.SuggestCallOutcome200JSONResponse(suggestionToAPI(got)), nil
+}
+
+// GetCallOutcomeSuggestion handles GET /v1/notes/outcome-suggestions/{suggestionId}.
+func (h *HTTP) GetCallOutcomeSuggestion(ctx context.Context, req api.GetCallOutcomeSuggestionRequestObject) (api.GetCallOutcomeSuggestionResponseObject, error) {
+	got, err := h.svc.GetSuggestion(ctx, authz.MustFromContext(ctx), req.SuggestionId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCallOutcomeSuggestion200JSONResponse(suggestionToAPI(got)), nil
+}
+
+func suggestionToAPI(s Suggestion) api.CallOutcomeSuggestion {
+	out := api.CallOutcomeSuggestion{Status: api.CallOutcomeSuggestionStatus(s.Status)}
+	if s.ID != "" {
+		out.Id = &s.ID
+	}
+	if s.Outcome != "" {
+		o := api.CallOutcome(s.Outcome)
+		out.Outcome = &o
+	}
+	return out
 }

@@ -24,9 +24,12 @@ log = logging.getLogger(__name__)
 # The reading rules' version (recruiter.py, families.py, passages.py): raise it
 # when they change, and every candidate is read again with the new rules.
 READING = 6
+# The model itself (its files' version): a text read as it is, without the
+# reading rules (call outcomes), reads the same whatever READING is.
+WEIGHTS = "all-MiniLM-L6-v2@1110a243"
 # Reported with every result: vectors of another model (or other rules) are
 # never compared; a new name makes the app read everyone again.
-NAME = f"all-MiniLM-L6-v2@1110a243/r{READING}"
+NAME = f"{WEIGHTS}/r{READING}"
 DIMENSIONS = 384
 MAX_TOKENS = 256  # the model's own limit; longer texts are cut
 BATCH = 32

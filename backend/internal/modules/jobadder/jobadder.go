@@ -61,7 +61,8 @@ type Candidates interface {
 
 // Notes writes a note in the caller's transaction (the notes module).
 type Notes interface {
-	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool) (string, error)
+	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
+		outcome string, reminders []time.Time) (string, error) // a JobAdder note copies with no outcome or reminder
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the

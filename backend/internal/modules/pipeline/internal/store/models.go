@@ -397,6 +397,32 @@ type CalendarOauthState struct {
 	ExpiresAt      time.Time
 }
 
+type CallOutcomeModel struct {
+	ID         bool
+	Examples   int32
+	GatheredAt time.Time
+	Model      *string
+	Labels     []string
+	Weights    []float32
+	Bias       []float32
+	Learned    int32
+	HeldOut    int32
+	Accuracy   *float32
+	Baseline   *float32
+	Active     bool
+	TrainedAt  *time.Time
+}
+
+type CallOutcomeSuggestion struct {
+	ID         string
+	TenantID   string
+	CreatedBy  string
+	Status     string
+	Outcome    *string
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type Candidate struct {
 	ID                     string
 	TenantID               string
@@ -870,6 +896,38 @@ type CvImportItem struct {
 	SenderEmail *string
 }
 
+type CvReaderBatch struct {
+	RunID    string
+	Batch    int32
+	Features string
+	Rows     []byte
+}
+
+type CvReaderModel struct {
+	Version        int32
+	RunID          string
+	Features       string
+	Fields         []byte
+	Examples       int32
+	Corrections    int32
+	MinCorrections int32
+	Active         bool
+	TrainedAt      time.Time
+}
+
+type CvReaderRun struct {
+	ID             string
+	StartedBy      string
+	MinCorrections int32
+	Batches        *int32
+	Examples       int32
+	Corrections    int32
+	FitQueuedAt    *time.Time
+	Version        *int32
+	StartedAt      time.Time
+	FinishedAt     *time.Time
+}
+
 type CvReadingCorrection struct {
 	ID          string
 	TenantID    string
@@ -965,12 +1023,13 @@ type DocumentAiUse struct {
 }
 
 type DocumentReading struct {
-	DocumentID string
-	TenantID   string
-	TextSha256 string
-	Reader     string
-	AiAnswers  []byte
-	UpdatedAt  time.Time
+	DocumentID    string
+	TenantID      string
+	TextSha256    string
+	Reader        string
+	AiAnswers     []byte
+	UpdatedAt     time.Time
+	AiChecksSaved int16
 }
 
 type DocumentRecheck struct {
@@ -2117,6 +2176,7 @@ type Note struct {
 	EditedAt     *time.Time
 	EditedBy     *string
 	EditedByName *string
+	Outcome      *string
 }
 
 type NoteAttendee struct {

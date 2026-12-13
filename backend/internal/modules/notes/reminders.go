@@ -66,7 +66,7 @@ func (s *Service) remindOf(ctx context.Context, tx pgx.Tx, p authz.Principal, n 
 	out := make([]string, len(days))
 	for i, day := range days {
 		out[i] = day.Format(time.DateOnly)
-		r := Reminder{UserID: p.UserID, Title: ReminderTitle(n.Body, n.Sensitive), DueOn: day, NoteID: n.ID, SubjectType: n.SubjectType, SubjectID: n.SubjectID}
+		r := Reminder{UserID: p.UserID, Title: ReminderTitleOf(n.Body, n.Sensitive, n.Outcome), DueOn: day, NoteID: n.ID, SubjectType: n.SubjectType, SubjectID: n.SubjectID}
 		if err := s.remind(ctx, tx, r); err != nil {
 			return nil, err
 		}

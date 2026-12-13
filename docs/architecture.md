@@ -307,6 +307,20 @@ reading. The command (`internal/app/cv_recheck.go`) brings each company's
 results together with its candidates' values (candidates module) and counts,
 per field, how many now match what the recruiter set; values stay in memory.
 
+The CV reader learns from those corrections (1.194.0), from every company on
+the server: `internal/app/cv_learning.go` starts a training run (the core
+worker's upkeep once a week, or `hp cv-learn`), lists the companies with
+corrections by a `SECURITY DEFINER` function (ids and counts only), and in
+each company's own transaction gathers its corrected CVs (documents module)
+with its candidates' values now (candidates module), leaving out those who
+withdrew consent (privacy module) and anything in the Bin, and queues them for
+the AI worker. The weights it fits come back as numbers and are kept in
+`cv_reader_model`, a table for the whole server with no `tenant_id` (like
+`exchange_rate`): it holds no company's data, and a check refuses any text
+in it. Each CV reading's job carries the weights in use. `hp cv-accuracy`
+counts, per field and in memory, how often readings say what candidates
+hold now.
+
 `hp jobadder-import -company tnt_... [-dry-run] manifest.zip parts...`
 (1.196.0) brings an agency's JobAdder history in as a read-only archive (the
 `jobadder` module; [the JobAdder migration](jobadder-migration.md)). It checks
@@ -321,6 +335,19 @@ are found or made by those modules' own import functions (the duplicate rules'
 exact keys), jobs and placements written by theirs, each in the importer's
 transaction, so every table stays its module's. A dry run is one transaction
 rolled back at the end, so its counts are the run's.
+
+`hp call-outcomes` (1.195.0) says how the call outcome model stands: how many
+calls with an outcome the server counted across its companies, whether it
+suggests outcomes, and its accuracy on the calls held out against always
+guessing the commonest; `hp call-outcomes learn` queues the gather now
+(`call_outcome.gather`, notes module, otherwise weekly on the first company's
+queue) and waits up to `-wait` for the AI worker's `call_outcome.train`. The
+gather reads every company's calls with an outcome in that company's own
+transaction, asking the candidates, contacts and privacy modules which may be
+learned from (`internal/app/call_outcomes.go`); the weights learned are kept in
+`call_outcome_model`, one row for the server, written only through SECURITY
+DEFINER functions (ai-worker.md, Call outcomes). Counts only, never a call's
+words.
 
 ## Web app
 

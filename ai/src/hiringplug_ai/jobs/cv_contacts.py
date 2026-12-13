@@ -59,8 +59,11 @@ def same(field: str, a: str, b: str) -> bool:
     return len(x) >= 8 and y.endswith(x)
 
 
-def reconcile(profile: ParsedProfile, answer: dict[str, Any], text: str) -> ParsedProfile:
-    """The profile with the AI's contacts compared with the rules' readings."""
+def reconcile(
+    profile: ParsedProfile, answer: dict[str, Any], text: str, sure: frozenset[str] = frozenset()
+) -> ParsedProfile:
+    """The profile with the AI's contacts compared with the rules' readings
+    (those the learned scorer is sure of, `sure`, are not compared)."""
     raw = answer.get("contacts")
     if not isinstance(raw, dict):
         return profile
@@ -69,6 +72,8 @@ def reconcile(profile: ParsedProfile, answer: dict[str, Any], text: str) -> Pars
     two_ways: list[TwoWayReading] = list(p.readTwoWays or [])
     changed = False
     for field in FIELDS:
+        if field in sure:
+            continue
         ai = quoted(raw.get(field), source)
         if ai is None:
             continue
@@ -84,3 +89,37 @@ def reconcile(profile: ParsedProfile, answer: dict[str, Any], text: str) -> Pars
     p.readTwoWays = two_ways or None
     p.parser = f"{profile.parser}{SUFFIX}"
     return p
+
+
+# The work-history question's parts that ask for the contacts (cv_history.TASK).
+_ASKED = {"fullName": "name", "email": "email", "phone": "phone"}
+_BLOCK = re.compile(r'  "contacts": \{\n(?:    "\w+": "[^"\n]*",?\n)+  \},\n')
+_KEY_LINE = re.compile(r'    "(\w+)": ("[^"\n]*"),?\n')
+_OWN_RULE = re.compile(r"- The email and phone are the candidate's own:[^\n]*\n[^\n]*\n")
+
+
+def asking_only(task: str, sure: frozenset[str]) -> str:
+    """The work-history question without the contacts the learned scorer is
+    sure of (1.194.0): those are not double-checked. Asked for all of them,
+    the question is word for word as before (an answer kept for it still serves)."""
+    keep = [f for f in FIELDS if f not in sure]
+    if len(keep) == len(FIELDS):
+        return task
+    words = [_ASKED[f] for f in keep]
+    ask = ", ".join(words[:-1]) + (" and " if len(words) > 1 else "") + words[-1] if words else ""
+    task = task.replace(
+        ", and\ncopy the candidate's own name, email and phone.",
+        f", and\ncopy the candidate's own {ask}." if ask else ".",
+    )
+
+    def block(m: re.Match[str]) -> str:
+        found = {k: v for k, v in _KEY_LINE.findall(m.group(0)) if k in keep}
+        if not found:
+            return ""
+        lines = [f'    "{k}": {v}' for k, v in found.items()]
+        return '  "contacts": {\n' + ",\n".join(lines) + "\n  },\n"
+
+    task = _BLOCK.sub(block, task)
+    if "email" not in keep and "phone" not in keep:
+        task = _OWN_RULE.sub("", task)
+    return task

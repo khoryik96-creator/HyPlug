@@ -113,7 +113,7 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	for i := len(notes) - 1; i >= 0; i-- { // oldest first, as they were written
 		n := notes[i]
 		for _, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
-			if _, err := s.deps.Notes.AddNote(ctx, tx, p, "candidate", candidateID, "general", body, false); err != nil {
+			if _, err := s.deps.Notes.AddNote(ctx, tx, p, "candidate", candidateID, "general", body, false, "", nil); err != nil {
 				return 0, err
 			}
 		}

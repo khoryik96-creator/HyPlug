@@ -310,6 +310,7 @@ func NewModules(d Deps) *Modules {
 	m.Pipeline.RefuseRemovalWith(m.Scheduling.OpenBookingsOn)
 	m.Pipeline.ForgetWith(m.Emails.ForgetApplications, m.Scheduling.ForgetApplications, m.Automations.ForgetApplications, m.Matching.ForgetApplications)
 	m.Candidates.WriteNotesWith(m.Notes)
+	learnFromCalls(m) // the outcome model's calls: none in the Bin, none who withdrew consent (1.195.0)
 	matchingHooks(m)
 	// CVs read, blind ad rewrites and a new company's industry: one monthly allowance.
 	reading := cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}

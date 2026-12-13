@@ -1,0 +1,57 @@
+// How a call ended, in one tap, on the call pages (1.195.0): a screening
+// call and a contact's business development call; never a client meeting.
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api, type Permission } from "../api/client";
+import { ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings, testMe } from "../test-utils";
+import { localDay } from "../components/noteDates";
+import { ContactCall } from "./ContactCall";
+import { ScreeningCall } from "./ScreeningCall";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
+
+const CALLER: Permission[] = [...RECRUITER, "notes:create", "automations.tasks:read"];
+const contact = { id: "cont_01jbz6w0m0k8q9x2r3s4t5v6w7", fullName: "Aisyah Rahman", companyName: "Maju Foods", version: 1 };
+
+function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): Record<string, unknown> | undefined {
+  const call = post.mock.calls.find((c) => c[0] === path);
+  return (call?.[1] as { body?: Record<string, unknown> } | undefined)?.body;
+}
+
+describe("a call's outcome on the call pages", () => {
+  it("is saved with a screening call, its name as the note when nothing else was written, Call back with its day", async () => {
+    const c = testCandidate({ compensation: null });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/settings/fields" ? testFieldSettings() : path === "/v1/me" ? testMe(CALLER)
+        : path === "/v1/candidates/{candidateId}" ? c : { items: [] },
+    ))) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidate: c, noteId: "note_1", sourceKept: false, salaryApplied: true,
+      call: { id: "scl_1", calledOn: "2026-12-13", calledBy: "usr_1", calledByName: "Demo", noteId: "note_1", salaryRecorded: false, createdAt: "2026-12-13T00:00:00Z" } }));
+    renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
+    const form = await screen.findByRole("form", { name: "Screening call" });
+    fireEvent.click(within(form).getByRole("button", { name: "Call back" }));
+    fireEvent.click(within(await within(form).findByRole("group", { name: "Remind me on" })).getByRole("button", { name: "In a week" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
+    await waitFor(() => { expect(bodyFor(post, "/v1/candidates/{candidateId}/screening-calls")).toBeDefined(); });
+    expect(bodyFor(post, "/v1/candidates/{candidateId}/screening-calls")).toMatchObject({
+      notes: "Call back", outcome: "call_back", reminders: [localDay(7, new Date(), "Asia/Kuala_Lumpur")],
+    });
+  });
+
+  it("is saved with a business development call, and not offered on a client meeting", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : contact))) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+    renderWithClient(<ContactCall contactId={contact.id} type="bd" permissions={["notes:create"]} />);
+    await screen.findByRole("heading", { level: 2 });
+    fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Send terms on Monday" } });
+    fireEvent.click(screen.getByRole("button", { name: "Voicemail" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the business development call" }));
+    await waitFor(() => { expect(bodyFor(post, "/v1/notes")).toBeDefined(); });
+    expect(bodyFor(post, "/v1/notes")).toMatchObject({ kind: "bd_call", body: "Next steps: Send terms on Monday", outcome: "voicemail" });
+    cleanup();
+    renderWithClient(<ContactCall contactId={contact.id} type="meeting" permissions={["notes:create"]} />);
+    await screen.findByRole("heading", { level: 2 });
+    expect(screen.queryByRole("group", { name: "How did it end? (optional)" })).toBeNull();
+  });
+});

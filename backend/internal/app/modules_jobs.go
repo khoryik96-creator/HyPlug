@@ -12,6 +12,7 @@ func (m *Modules) JobHandlers() (jobqueue.Handlers, error) {
 	for _, handlers := range []jobqueue.Handlers{
 		m.Documents.JobHandlers(),
 		m.Dictations.JobHandlers(),
+		m.Notes.JobHandlers(),
 		m.Cvformats.JobHandlers(),
 		m.Jobs.JobHandlers(),
 		m.Emails.JobHandlers(),

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
-import { addTo, CallTranscript, type SortedCall } from "./CallTranscript";
+import { addTo, CallTranscript, ROUGH, type SortedCall } from "./CallTranscript";
 
 afterEach(() => {
   cleanup();
@@ -36,6 +36,19 @@ describe("call notes, in any order", () => {
     answer = { id: "dso_1", status: "done", sections: [{ key: "rfl", text: "Leaving: no growth." }], other: "", error: null };
     await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 4000 });
     await waitFor(() => { expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toBe("Notice is one month."); });
+  });
+
+  it("says plainly when the notes were sorted roughly, without the AI, to check (1.195.0)", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "dso_1", status: "done", rough: true, sections: [{ key: "rfl", text: "No growth since the merger." }], other: "Has a cat.", error: null }));
+    const sorted = vi.fn();
+    renderWithClient(<Call onSorted={sorted} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Call notes" }), { target: { value: "No growth since the merger. Has a cat." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    expect(await screen.findByText(ROUGH, {}, { timeout: 4000 })).toBeTruthy();
+    expect(ROUGH).toContain("without the AI");
+    expect(ROUGH).toContain("Check each box");
+    expect(sorted).toHaveBeenCalledWith({ sections: [{ key: "rfl", text: "No growth since the merger." }], other: "Has a cat.", rough: true });
   });
 
   it("sorts long notes a part at a time, under what the server takes, and keeps a part it could not sort", async () => {

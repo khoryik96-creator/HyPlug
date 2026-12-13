@@ -712,6 +712,32 @@ recorded ("The whole call, as recorded"). Searching Activity opens a fold that
 holds the words searched for. Everywhere a call note is read: the update call's
 last screening call, the call notes beside a CV, and a record's Activity.
 
+**How a call ended, in one tap ✅ (1.195.0)**: a screening call, an update
+call and a plain call (Kind *Call* on Add a note) with a candidate, and a
+business development call or an update call with a client's contact, offer
+"How did it end? (optional)": Interested · Not now · Not interested · Call
+back · No answer · Voicemail (one tap chooses, again takes it off; arrow keys
+move between them; a call with no words but an outcome is saved as that
+outcome). Reference checks, client meetings and internal interviews have none.
+The outcome is kept on the call's note, changed or taken off when the note is
+edited, tagged beside the call's kind on the timeline and in the note reader,
+named in Activity ("how it ended: Call back to Interested"; a sensitive call's
+only to roles that read sensitive notes) and audited as the outcome alone,
+never the note's words. **Call back** offers "Remind me on"
+(Today, Tomorrow, In a week or a day): Save sets a task "Call back: …" on that
+day (only roles that see tasks). Catch me up reads it too ("Call (outcome:
+asked to be called back)"), never with a name.
+**Suggested from past calls**: once the server holds at least 200 calls with
+an outcome across its companies, a call being written (a few words in) is read
+by the meaning model in the AI worker (free, nothing sent away, no allowance;
+salary and money taken out and every number hidden) and, when the outcome
+model is sure, the row shows "Suggested: Call back · learned from past calls:
+tap to choose it". Nothing is chosen or saved until a person taps. The model
+is learned each week (and with `hp call-outcomes learn`, ai-worker.md) from
+calls that are not sensitive, not a recorded call kept whole, not on a record
+in the Bin and not with a candidate who withdrew consent; it suggests only
+when it beat always guessing the commonest outcome on the calls held out.
+
 **Renaming a formatted CV ✅ (1.85.0)**: the pencil beside the CV's name in its
 editor's bar (the Word-like editor's or the page editor's) renames it: the
 name it is downloaded and attached under. Enter or ✓ saves it, Escape keeps the
@@ -2993,8 +3019,16 @@ sourcers, hiring managers): speak instead of typing.
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
   reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
   back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). Notes not sorted (not asked, the AI off, or a
-  failure) are saved with Other notes, and the box says so ("Not sorted
+  (the notes stay as spoken). **Without the AI** (off, the month's or the
+  feature's limit used, or the provider failing) call notes are still sorted,
+  roughly and free (1.195.0): the meaning model in the AI worker puts each
+  sentence, word for word as said, in the box nearest in meaning (a short
+  answer goes with its question; the rest to Other notes; numbers read only as
+  "a number"), and the box says it is a rough sort to check ("Roughly sorted
+  without the AI … Check each box"). Not counted in AI usage; the words are
+  never logged. Where the meaning model is not installed, the box says why
+  they were not sorted, as before. Notes not sorted (not asked, or no sort at all) are saved
+  with Other notes, and the box says so ("Not sorted
   yet: Save keeps it as it is, with the other notes"); a recorded call's
   words are not. Long notes or a long call are sorted a part at a time,
   cut between sentences, a question kept with its answer, each part well
@@ -4010,6 +4044,34 @@ read as the recruiter set them: a new rules version is checked on real CVs
 without them leaving the server. Counts and document ids only, never values.
 The AI worker must be running; what it has not read when `-wait` runs out is
 counted later with `hp cv-recheck -batch ID`.
+**The CV reader learns from these corrections** ✅ (1.194.0; the owner: "yes
+all companies"): once a week (the background worker's upkeep, once the
+server has 200 corrections in all) and whenever **`hp cv-learn [-min 200]
+[-wait 10m]`** is run, the corrected CVs of every company on the server (each
+company's newest, 5000 at most in a run), with the values their candidates
+hold now, are read by the AI worker's rules and turned into numbers: for each
+name, email, phone, location, nationality, country of residence and work pass
+(an RP-T, a spouse or dependant's pass, permanent residency) the rules found,
+where it sits and how it is written, never the words. Candidates who withdrew
+consent and anything in the Bin are left out, and salary lines are taken out
+before the text leaves the database. A small scorer is fitted on four CVs in
+five and checked on the fifth; its weights (numbers only, a few KB) are kept
+once for the whole server. Every CV reading then brings them, and the reader
+picks among the values the rules quote from the CV (never another, and never
+a nationality the CV does not state), its name saying so
+(`rules@16+learned@3`; a new version reads no CV again by itself). They are
+used only when trained on at least 200 corrections and better than the fixed
+rules on the CVs held out; otherwise readings keep to the rules. A pass named
+in a duty ("Processed Dependant's Pass renewals") is learned to be none of
+the candidate's, and the work authorization suggested from a CV follows the
+reader's pass. Where the scorer is sure of the name, email or phone, the
+paid AI does not double-check them (the work history is still read by the
+AI), and a line beside **CV readings corrected** says whether CVs are read
+with what it learned and how many AI double-checks it saved this company.
+**`hp cv-accuracy [-company tnt_...]`** counts, over the CVs a person
+reviewed, per field how often the reading says what the candidate holds now,
+and of the fields read two ways how often the AI's reading was the one kept,
+with the same per reader version: counts and percentages only.
 
 **Problems** (1.185.0; owners and admins, permission `problems:read`; a link
 on System opens it) lists the errors people hit in HyPlug, so they reach the

@@ -11,7 +11,7 @@ func TestNumbersNeverReachTheAIAndComeBack(t *testing.T) {
 	assert.Equal(t, "Current RM ⟨1⟩ plus ⟨2⟩ months bonus, expects ⟨3⟩k; notice ⟨4⟩ month, left in ⟨5⟩.", masked)
 	assert.Equal(t, []string{"8,500", "2", "9.5", "1", "2023"}, amounts)
 
-	asked := []Section{{"rfl", "RFL"}, {"current_salary", "Current salary"}, {"expected_salary", "Expected salary"}, {"np", "NP"}}
+	asked := []Section{{Key: "rfl", Label: "RFL"}, {Key: "current_salary", Label: "Current salary"}, {Key: "expected_salary", Label: "Expected salary"}, {Key: "np", Label: "NP"}}
 	sorted, problem := Restore(asked, []SortedText{
 		{"current_salary", "Current RM ⟨1⟩ plus ⟨2⟩ months bonus"}, {"expected_salary", "expects ⟨3⟩k"},
 		{"np", "notice <4> month"}, {"made_up", "ignored"},
@@ -25,7 +25,7 @@ func TestNumbersNeverReachTheAIAndComeBack(t *testing.T) {
 
 func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 	_, amounts := Mask("expects 9k, notice 1 month")
-	asked := []Section{{"es", "ES"}}
+	asked := []Section{{Key: "es", Label: "ES"}}
 	_, problem := Restore(asked, []SortedText{{"es", "expects ⟨1⟩k"}}, "", amounts, true)
 	assert.Equal(t, lost, problem, "the notice period's number went missing")
 	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k ⟨3⟩"}}, "notice ⟨2⟩ month", amounts, true)
@@ -76,7 +76,7 @@ func TestAnAmountSaidInWordsIsHiddenToo(t *testing.T) {
 
 func TestARecordedCallsShortNotesMayLeaveNumbersOut(t *testing.T) {
 	_, amounts := Mask("we spoke 2 times; expects 9k")
-	asked := []Section{{"es", "ES"}}
+	asked := []Section{{Key: "es", Label: "ES"}}
 	sorted, problem := Restore(asked, []SortedText{{"es", "expects ⟨2⟩k"}}, "", amounts, false)
 	assert.Empty(t, problem, "the small talk's number was left out: the call itself is kept whole")
 	assert.Equal(t, []SortedText{{"es", "expects 9k"}}, sorted.Sections)

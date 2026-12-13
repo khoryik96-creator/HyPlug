@@ -166,6 +166,8 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 		api.JobKindDocumentCvParsed:      m.service.saveParse,
 		api.JobKindDocumentPdfRendered:   m.service.savePdf,
 		api.JobKindDocumentCvRechecked:   m.service.saveRecheck,
+		api.JobKindCvReaderFeatured:      m.service.saveLearnBatch,
+		api.JobKindCvReaderFitted:        m.service.saveLearned,
 	}
 }
 

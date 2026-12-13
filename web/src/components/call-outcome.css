@@ -1,0 +1,25 @@
+/* How a call ended, in one tap (1.195.0): its choices on the call's form, Call back's day, and its tag on the timeline. */
+.o-interested { --o: #15803d; }
+.o-not_now { --o: #b45309; }
+.o-not_interested { --o: #b91c1c; }
+.o-call_back { --o: #1d64d8; }
+.o-no_answer { --o: #64748b; }
+.o-voicemail { --o: #7c3aed; }
+.outcome-picker { display: grid; gap: 0.35rem; margin-top: 0.25rem; }
+.outcome-choices { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.outcome-choice { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; padding: 0.25rem 0.8rem; font: inherit; font-size: 0.88rem;
+  border: 1px solid var(--line-strong, #d8d2ea); border-radius: 999px; background: var(--surface, #fff); color: var(--text, #1b1830); cursor: pointer; }
+.outcome-choice::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--o); }
+.outcome-choice:hover { border-color: var(--o); }
+.outcome-choice:focus-visible { outline: 2px solid var(--o); outline-offset: 2px; }
+.outcome-choice[aria-pressed="true"] { border-color: var(--o); background: color-mix(in srgb, var(--o) 12%, #fff); color: color-mix(in srgb, var(--o) 60%, #000); font-weight: 600; }
+.outcome-suggested { margin: 0; }
+.outcome-suggestion { font: inherit; font-weight: 600; padding: 0.2rem 0.65rem; min-height: 32px; border: 1px dashed var(--accent, #6d4ae8); border-radius: 999px;
+  background: var(--accent-soft, #efeafd); color: var(--accent-dark, #4c2fc0); cursor: pointer; }
+.call-back-day { box-shadow: none; margin-top: 0; }
+.call-back-day button[aria-pressed="true"] { border-color: var(--accent, #6d4ae8); background: var(--accent-soft, #efeafd); color: var(--accent-dark, #4c2fc0); font-weight: 600; }
+.outcome-tag { display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+  color: color-mix(in srgb, var(--o) 70%, #000); background: color-mix(in srgb, var(--o) 13%, #fff); white-space: nowrap; }
+@media (max-width: 480px) {
+  .outcome-choice { min-height: 40px; padding: 0.3rem 0.75rem; }
+}

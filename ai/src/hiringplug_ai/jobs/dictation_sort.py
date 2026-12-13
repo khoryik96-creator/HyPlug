@@ -8,7 +8,12 @@ A recorded call (kind call: both sides, as the speech model wrote them) is
 not moved word for word: each section gets short notes of what was said
 about it, without the small talk or the questions. A note said aloud on any
 record, or a call recorded into one (kind note), has no sections: it comes
-back as short notes, one point a line, in "other"."""
+back as short notes, one point a line, in "other".
+
+With the AI off, its limit used, or failing (1.195.0), a call's notes are
+sorted roughly instead, on this server and free: each sentence, as said, in
+the section nearest in meaning (meaning/rough_sort.py). A note still needs
+the AI, as does any sort when the meaning model is not installed."""
 
 from __future__ import annotations
 
@@ -18,6 +23,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import DictationNotesKind, DictationSortedJob, DictationSortedText, DictationSortJob, JobKind
+from ..meaning.rough_sort import rough_sort
 from ..providers import ProviderError
 from ..queue import FollowUp
 
@@ -27,6 +33,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
+MAX_ROUGH = 100000  # a rough sort keeps every word of the call (at most 100,000 characters)
 
 SHORTHAND = (
     "Recruiters' shorthand: RFL = reason for leaving (the push factor: why they want to leave their "
@@ -126,14 +133,18 @@ def answer_of(text: str) -> dict[str, Any]:
     return got
 
 
+AI_OFF = "Sorting the notes needs the AI, which is off or has used its limit: your notes stay as spoken."
+
+
 def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
     sections: list[DictationSortedText] = []
     other: str | None = None
     error = model = None
     input_tokens = output_tokens = 0
     try:
-        ai = deps.provider(payload.ai, long=is_long(payload))
-        if ai is None:
+        if payload.rough:
+            error = AI_OFF  # unless sorted roughly, below
+        elif (ai := deps.provider(payload.ai, long=is_long(payload))) is None:
             error = "the AI is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:
             done = ai.complete(*instructions(payload), max_tokens=budget(payload))
@@ -149,12 +160,20 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
         error = str(exc)
     except (ValueError, json.JSONDecodeError):
         error = "The AI's answer could not be read: the notes stay as spoken."
+    rough = False
+    if error is not None and not is_note(payload) and payload.sections:
+        # The AI off, its limit used, or it failed: sorted roughly by meaning,
+        # on this server, when the meaning model is here (else why stays).
+        roughly = sort_roughly(payload, deps)
+        if roughly is not None:
+            (sections, other), error, rough = roughly, None, True
     log.info(
         "call notes sorted",
         extra={
             "sort_id": payload.sortId.root,
             "sections": len(sections),
             "call": is_call(payload),
+            "rough": rough,
             "ok": error is None,
         },
     )
@@ -170,6 +189,20 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
                 model=model,
                 inputTokens=input_tokens,
                 outputTokens=output_tokens,
+                rough=rough or None,
             ),
         )
     ]
+
+
+def sort_roughly(
+    payload: DictationSortJob, deps: Deps
+) -> tuple[list[DictationSortedText], str | None] | None:
+    """Each sentence, as said, in the section nearest in meaning (rough_sort.py),
+    or None when the meaning model is not installed."""
+    meaning = deps.meaning()
+    if meaning is None:
+        return None
+    got = rough_sort(payload.text, payload.sections, meaning.embed)
+    sections = [DictationSortedText(key=k, text=t[:MAX_ROUGH]) for k, t in got.sections.items()]
+    return sections, got.other[:MAX_ROUGH] or None

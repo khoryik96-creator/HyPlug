@@ -23,6 +23,10 @@ describe("audit log sentences", () => {
     expect(said("document.reading_corrected", { candidateId: "can_1", fields: ["phone"] })).toBe("Corrected what was read from a CV");
     expect(said("document.reading_feedback", { unticked: ["email"], reader: "rules@16" })).toBe("Told what was read wrong from a CV");
     expect(said("document.recheck_queued", { cvs: 2, batch: "B1", by: "hp cv-recheck" })).toBe("Asked for the corrected CVs to be read again (hp cv-recheck)");
+    expect(said("document.learning_queued", { cvs: 40, run: "R1" })).toBe("Sent the corrected CVs for the CV reader to learn from");
+    expect(said("document.cv_reader_learned", { active: true, examples: 284, corrections: 262 }))
+      .toBe("The CV reader learned from corrections, and reads CVs with it");
+    expect(said("document.cv_reader_learned", { active: false })).toBe("The CV reader learned from corrections (not used yet)");
     expect(said("today.marked", { mark: "done" })).toBe("Marked a row of the Today list done");
     expect(said("today.marked", { mark: "later", until: "2026-12-14T00:00:00Z" })).toBe("Put off a row of the Today list");
     expect(said("today.marked", { mark: "stop" })).toBe("Stopped a chaser on the Today list");

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from .choice import Choice, first, ordered
 from .dates import RANGE_RE
 from .job_groups import role_title
 from .layout import Line, heading_key
@@ -129,23 +130,25 @@ def referee_lines(lines: list[Line]) -> set[int]:
 EMAIL_LABEL_RE = re.compile(r"\b(?:e-?mail|mail)\b\s*(?:address)?\s*[:：]?\s*$", re.I)
 
 
-def email(lines: list[Line]) -> tuple[str, str] | None:
-    """In order: the first email near the top; a labelled one ("Email: ...")
+def email_choices(lines: list[Line]) -> list[Choice]:
+    """In order: the emails near the top; labelled ones ("Email: ...")
     further down (a contact block at the end); any other. Never a referee's."""
     referees = referee_lines(lines)
-    labelled: tuple[str, str] | None = None
-    other: tuple[str, str] | None = None
+    out: list[Choice] = []
     for n, line in enumerate(lines):
-        if n in referees or not (m := EMAIL_RE.search(line.text)):
+        if n in referees:
             continue
-        found = m.group(0).lower(), m.group(0)
-        if n < 40:
-            return found
-        if EMAIL_LABEL_RE.search(line.text[: m.start()]):
-            labelled = labelled or found
-        else:
-            other = other or found
-    return labelled or other
+        for k, m in enumerate(EMAIL_RE.finditer(line.text)):
+            labelled = bool(EMAIL_LABEL_RE.search(line.text[: m.start()]))
+            # Further down, a line's first email as the rules always took it; any after it last.
+            tier = 0 if n < 40 else 3 if k else 1 if labelled else 2
+            clues = {"labelled": float(labelled), "at": float(m.start() > 0)}
+            out.append(Choice(m.group(0).lower(), m.group(0), n, tier, clues))
+    return ordered(out)
+
+
+def email(lines: list[Line]) -> tuple[str, str] | None:
+    return first(email_choices(lines))
 
 
 def linkedin(lines: list[Line]) -> tuple[str, str] | None:
@@ -195,15 +198,13 @@ def _local(quote: str) -> str:
 _LABEL_ONLY = re.compile(rf"^{PHONE_LABEL_RE.pattern}\s*[:：]?\s*$", re.IGNORECASE)
 
 
-def phone(lines: list[Line]) -> tuple[str, str] | None:
-    """In order: a labelled number near the top ("Mobile: ...", or "Mobile" on
-    the line above, as sidebars put it); any number near the top; a labelled
-    number further down (a sidebar read after the main column); the first
-    international (+) number. Never a referee's (under References, or on a
+def phone_choices(lines: list[Line]) -> list[Choice]:
+    """In order: labelled numbers near the top ("Mobile: ...", or "Mobile" on
+    the line above, as sidebars put it); any number near the top; labelled
+    numbers further down (a sidebar read after the main column); the
+    international (+) numbers. Never a referee's (under References, or on a
     line naming one) nor an identity card's number."""
-    near: tuple[str, str] | None = None
-    labelled_later: tuple[str, str] | None = None
-    plus: tuple[str, str] | None = None
+    out: list[Choice] = []
     referees = referee_lines(lines)
     for n, line in enumerate(lines):
         if n in referees:  # a referee's number
@@ -218,16 +219,37 @@ def phone(lines: list[Line]) -> tuple[str, str] | None:
             )
             if not _phone_ok(quote, labelled):
                 continue
-            found = (_local(quote), quote)
-            if n < 40 and labelled:
-                return found
+            value = _local(quote)
             if n < 40:
-                near = near or found
+                tier = 0 if labelled else 1
             elif labelled:
-                labelled_later = labelled_later or found
-            elif found[0].startswith("+"):
-                plus = plus or found
-    return near or labelled_later or plus
+                tier = 2
+            elif value.startswith("+"):
+                tier = 3
+            else:
+                continue
+            kinds = _PHONE_KIND.findall(text[: m.start()][-30:])
+            kind = kinds[-1].lower() if kinds else ""  # the nearest label before it
+            clues = {
+                "labelled": float(labelled),
+                "label_above": float(label_above and m.start() == 0),
+                "mobile_label": float(kind in _MOBILE_WORDS),
+                "other_label": float(bool(kind) and kind not in _MOBILE_WORDS),
+                "later_on_line": float(m.start() > 0),
+            }
+            out.append(Choice(value, quote, n, tier, clues))
+    return ordered(out)
+
+
+# The kind of number a label names: a mobile, or a home, office or fax line.
+_PHONE_KIND = re.compile(
+    r"\b(?:mobile|hp|h/p|handphone|cell|whatsapp|home|office|off|fax|work|tel|telephone|house)\b", re.I
+)
+_MOBILE_WORDS = frozenset(["mobile", "hp", "h/p", "handphone", "cell", "whatsapp"])
+
+
+def phone(lines: list[Line]) -> tuple[str, str] | None:
+    return first(phone_choices(lines))
 
 
 LOCATION_LABEL_RE = re.compile(
@@ -239,25 +261,44 @@ _COUNTRY_TAIL = re.compile(
 )
 
 
-def location(lines: list[Line]) -> tuple[str, str] | None:
-    for line in lines[:60]:
+def location_choices(lines: list[Line]) -> list[Choice]:
+    """In order: labelled addresses ("Address: ..."); a place among the
+    header's contacts; places after a title in the header."""
+    out: list[Choice] = []
+    for n, line in enumerate(lines[:60]):
         if m := LOCATION_LABEL_RE.match(line.text):
             quote = m.group(1).strip()
-            return _short_place(quote), quote
-    titled = None
-    for line in lines[:8]:
+            out.append(Choice(_short_place(quote), quote, n, 0, _place_clues(quote, labelled=True)))
+    titled: list[Choice] = []
+    for n, line in enumerate(lines[:8]):
         # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
         for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
             if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
                 if _headline(text):
-                    titled = titled or _places_after_title(text, line)
+                    if places := _places_after_title(text, line):
+                        clues = _place_clues(places, titled=True)
+                        titled.append(Choice(_short_place(places), places, n, 2, clues))
                     continue
-                return _short_place(text), text
+                out.append(Choice(_short_place(text), text, n, 1, _place_clues(text)))
     # "Data Analyst, Kuala Lumpur, Malaysia": only when the header gives no
     # address, even one HyPlug cannot place ("No 12, Jalan Contoh, Petaling Jaya").
     if titled and not any(_an_address(p.strip()) for x in lines[:12] for p in _CONTACTS_SPLIT.split(x.text)):
-        return _short_place(titled), titled
-    return None
+        out.extend(titled)
+    return ordered(out)
+
+
+def _place_clues(text: str, labelled: bool = False, titled: bool = False) -> dict[str, float]:
+    return {
+        "labelled": float(labelled),
+        "titled": float(titled),
+        "postcode": float(bool(re.search(r"\b\d{4,6}\b", text))),
+        "country": float(bool(_COUNTRY_TAIL.search(text))),
+        "parts": min(text.count(",") + 1, 6) / 6,
+    }
+
+
+def location(lines: list[Line]) -> tuple[str, str] | None:
+    return first(location_choices(lines))
 
 
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
@@ -360,10 +401,12 @@ _RESIDENT_THERE = re.compile(
 )
 
 
-def nationality(lines: list[Line]) -> tuple[str, str] | None:
-    """A stated nationality ("Nationality: Malaysian"), not a country its
-    holder only lives in ("Citizenship: Singapore PR")."""
-    for line in lines:
+def nationality_choices(lines: list[Line]) -> list[Choice]:
+    """Each stated nationality ("Nationality: Malaysian"), not a country its
+    holder only lives in ("Citizenship: Singapore PR"): only what the CV
+    states, never one guessed from a name or anything else."""
+    out: list[Choice] = []
+    for n, line in enumerate(lines):
         if m := NATIONALITY_RE.search(line.text):
             word = m.group(1).strip().lower()
             for demonym, code in sorted(DEMONYMS.items(), key=lambda kv: -len(kv[0])):
@@ -371,8 +414,16 @@ def nationality(lines: list[Line]) -> tuple[str, str] | None:
                     after = m.start(1) + len(demonym)
                     if demonym == "singapore" and _RESIDENT_THERE.match(line.text, after):
                         break  # a permanent resident there
-                    return code, line.text[m.start() : m.end()].strip()
-    return None
+                    label = m.group(0).split()[0].lower().rstrip(":：")
+                    clues = {"citizenship": float(label.startswith("citizen")), "at": float(m.start() > 0)}
+                    out.append(Choice(code, line.text[m.start() : m.end()].strip(), n, 0, clues))
+                    break
+    return out
+
+
+def nationality(lines: list[Line]) -> tuple[str, str] | None:
+    """A stated nationality, the first one (nationality_choices)."""
+    return first(nationality_choices(lines))
 
 
 NOTICE_RE = re.compile(

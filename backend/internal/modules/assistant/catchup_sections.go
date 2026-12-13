@@ -27,6 +27,12 @@ var noteWords = map[string]string{
 	"update_call": "Update call", "internal_interview": "Internal interview", "client_meeting": "Client meeting",
 }
 
+// outcomeWords are how a call ended (its outcome, 1.195.0) as the AI reads it.
+var outcomeWords = map[string]string{
+	"interested": "interested", "not_now": "not now", "not_interested": "not interested",
+	"call_back": "asked to be called back", "no_answer": "no answer", "voicemail": "voicemail left",
+}
+
 var recommendationWords = map[string]string{"strong_yes": "strong yes", "yes": "yes", "no": "no", "strong_no": "strong no"}
 
 var interviewWords = map[string]string{"scheduled": "scheduled", "completed": "completed", "cancelled": "cancelled", "no_show": "the candidate did not come"}
@@ -135,7 +141,11 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 
 	lines = nil
 	for _, n := range h.Notes {
-		lines = append(lines, fmt.Sprintf("- %s, %s:\n  %s", date(n.At), noteWords[n.Kind],
+		kind := noteWords[n.Kind]
+		if ended := outcomeWords[n.Outcome]; ended != "" {
+			kind += " (outcome: " + ended + ")"
+		}
+		lines = append(lines, fmt.Sprintf("- %s, %s:\n  %s", date(n.At), kind,
 			strings.ReplaceAll(text.clean(n.Body, maxCatchUpNoteText), "\n", "\n  ")))
 	}
 	list("Notes and calls (newest first; sensitive ones are never included)", "(none in the last 90 days)", h.NotRead.Notes, lines)

@@ -343,10 +343,11 @@ SELECT text_sha256, reader, ai_answers FROM document_reading WHERE document_id =
 -- A reading saved: the AI's answers are kept for the same text when this
 -- reading asked it nothing new, and dropped once the text is another.
 -- name: SaveReading :exec
-INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers)
-VALUES (@document_id, app_current_tenant(), @text_sha256, @reader, coalesce(sqlc.narg(ai_answers)::jsonb, '[]'::jsonb))
+INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers, ai_checks_saved)
+VALUES (@document_id, app_current_tenant(), @text_sha256, @reader, coalesce(sqlc.narg(ai_answers)::jsonb, '[]'::jsonb), @ai_checks_saved)
 ON CONFLICT (document_id) DO UPDATE
 SET reader = EXCLUDED.reader,
+    ai_checks_saved = EXCLUDED.ai_checks_saved,
     ai_answers = CASE WHEN sqlc.narg(ai_answers)::jsonb IS NOT NULL THEN EXCLUDED.ai_answers
                       WHEN document_reading.text_sha256 = EXCLUDED.text_sha256 THEN document_reading.ai_answers
                       ELSE '[]'::jsonb END,

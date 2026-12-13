@@ -107,10 +107,13 @@ func newTodaySetup(t *testing.T, a *testApp) todaySetup {
 			"title": "1st interview", "startsAt": tomorrow, "durationMinutes": 60, "mode": "video", "interviewerIds": []string{s.mgr.ID},
 		}, http.StatusCreated)
 		// Priya's earlier today (just after midnight when the day has only
-		// begun), still to happen as far as anyone recorded; Kumar's 3 days ago.
-		when := `greatest(date_trunc('day', now() AT TIME ZONE 'Asia/Kuala_Lumpur') AT TIME ZONE 'Asia/Kuala_Lumpur' + interval '1 minute', now() - interval '30 minutes')`
+		// begun), still to happen as far as anyone recorded; Kumar's at noon
+		// 3 days ago there, so it ended 3 days ago at any hour (an hour after
+		// "now - 3 days" is the next day from 11 pm in Kuala Lumpur).
+		today := `date_trunc('day', now() AT TIME ZONE 'Asia/Kuala_Lumpur')`
+		when := `greatest(` + today + ` AT TIME ZONE 'Asia/Kuala_Lumpur' + interval '1 minute', now() - interval '30 minutes')`
 		if name == "Kumar" {
-			when = `now() - interval '3 days'`
+			when = `(` + today + ` - interval '3 days' + interval '12 hours') AT TIME ZONE 'Asia/Kuala_Lumpur'`
 		}
 		todaySQL(t, `UPDATE interview SET starts_at = w.t, ends_at = w.t + interval '60 minutes' FROM (SELECT `+when+` AS t) w WHERE id = $1`, iv.Id)
 	}

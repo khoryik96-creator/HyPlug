@@ -29,3 +29,19 @@ func TestAWorkAuthorizationIsSuggestedFromWhatTheCVSays(t *testing.T) {
 	assert.Nil(t, SuggestWorkAuth("", "Worked in Kuala Lumpur", "MY"), "not enough to tell")
 	assert.Nil(t, SuggestWorkAuth("", "a PRT report", "MY"), "PRT is not RP-T")
 }
+
+// The pass the CV reading found decides (1.194.0): none of theirs, and the
+// nationality alone suggests a visa is needed; a pass, and it is the basis.
+func TestTheReadersPassDecidesTheSuggestion(t *testing.T) {
+	needs := SuggestWorkAuthRead("IN", "", "MY")
+	require.NotNil(t, needs)
+	assert.Equal(t, "requires_visa", needs.Status)
+	pr := SuggestWorkAuthRead("IN", "permanent_resident", "MY")
+	require.NotNil(t, pr)
+	assert.Equal(t, "expat_eligible", pr.Status)
+	assert.Equal(t, "permanent_resident", *pr.Basis)
+	local := SuggestWorkAuthRead("MY", "rp_t", "MY")
+	require.NotNil(t, local)
+	assert.Equal(t, "local", local.Status, "a citizen needs no pass")
+	assert.Nil(t, SuggestWorkAuthRead("", "", "MY"), "not enough to tell")
+}

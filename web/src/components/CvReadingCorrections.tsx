@@ -3,11 +3,14 @@
 // one in Review details, picked the other reading of a detail read two ways,
 // or flagged a CV as read wrong: counted per detail and per reader version,
 // and the newest listed, each linking to its CV. Values are never kept.
+// Since 1.194.0 the CV reader learns from them (every company's on the
+// server): one line says whether CVs are read with what it learned, and how
+// many AI double-checks that saved this company.
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { formatWhen } from "../labels";
+import { formatDay, formatWhen } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 
 /** The details Review details offers, in its words. */
@@ -37,6 +40,20 @@ function Reader({ name }: { name: string }) {
   return <code>{name.split("+").map((part, i) => <Fragment key={i}>{i > 0 && <><wbr />+</>}{part}</Fragment>)}</code>;
 }
 
+/** One plain line on what the CV reader learned from corrections, and what it saved. */
+export function learnedLine(l: Schemas["CvReaderStatus"]): string {
+  const saved = l.aiChecksSaved > 0
+    ? ` ${String(l.aiChecksSaved)} AI double-check${l.aiChecksSaved === 1 ? "" : "s"} of a name, email or phone saved here.`
+    : "";
+  if (!l.version || !l.trainedAt) {
+    return `The CV reader starts learning from corrections once the server has ${String(l.minimum)} (every company's; where details sit in a CV, never the values).${saved}`;
+  }
+  const learned = `learned from ${String(l.corrections)} corrections on ${formatDay(l.trainedAt.slice(0, 10))} (${l.version})`;
+  if (l.active) return `CVs are read with what the reader ${learned}.${saved}`;
+  const why = l.corrections < l.minimum ? `it needs ${String(l.minimum)} corrections` : "it did not read CVs better than the fixed rules";
+  return `What the reader ${learned} is not used yet: ${why}.${saved}`;
+}
+
 /** How many of the newest are listed until "Show all". */
 const FIRST = 20;
 
@@ -57,6 +74,7 @@ export function CvReadingCorrections() {
         these CVs, run <code>hp cv-recheck</code> on the server.
       </p>
       <ErrorMessage error={list.error} />
+      {data?.learned && <p className="small cv-learned">{learnedLine(data.learned)}</p>}
       {data && data.total === 0 && <p className="muted">No CV readings corrected yet.</p>}
       {data && data.total > 0 && (
         <>
