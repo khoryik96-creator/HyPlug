@@ -14,6 +14,8 @@ SELECT id FROM application WHERE job_order_id = @job_order_id AND candidate_id =
 SELECT * FROM application WHERE id = @id;
 
 -- Optimistic concurrency: no row returned = stale version (or not found).
+-- stage_changed_at: now, or when it entered the stage it is put back at (a
+-- client's answer taken back).
 -- name: MoveApplication :one
 UPDATE application SET
   stage = @stage,
@@ -21,7 +23,7 @@ UPDATE application SET
   category = sqlc.narg(category),
   reason = sqlc.narg(reason),
   reason_note = sqlc.narg(reason_note),
-  stage_changed_at = now(),
+  stage_changed_at = coalesce(sqlc.narg(stage_changed_at)::timestamptz, now()),
   version = version + 1,
   updated_at = now()
 WHERE id = @id AND version = @expected_version

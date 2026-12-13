@@ -33,11 +33,12 @@ SELECT * FROM client_shortlist_candidate WHERE id = @id AND shortlist_id = @shor
 
 -- A first answer, or one after a question. stage_before/step_before/stage_after:
 -- where the answer moved the application (NULL: it did not move); version_after:
--- the application's version once moved (a move made since changes it).
+-- the application's version once moved (a move made since changes it);
+-- stage_since_before: when it had entered the stage it left.
 -- name: AnswerShortlistCandidate :one
 UPDATE client_shortlist_candidate SET decision = @decision, comment = sqlc.narg(comment), answered_at = now(),
   stage_before = sqlc.narg(stage_before), step_before = sqlc.narg(step_before), stage_after = sqlc.narg(stage_after),
-  version_after = sqlc.narg(version_after)
+  version_after = sqlc.narg(version_after), stage_since_before = sqlc.narg(stage_since_before)
 WHERE id = @id AND (decision IS NULL OR decision = 'question')
 RETURNING *;
 
@@ -46,7 +47,7 @@ RETURNING *;
 -- name: TakeBackShortlistAnswer :one
 UPDATE client_shortlist_candidate SET changed_from = decision, changed_at = now(),
   decision = NULL, comment = NULL, answered_at = NULL, stage_before = NULL, step_before = NULL, stage_after = NULL,
-  version_after = NULL
+  version_after = NULL, stage_since_before = NULL
 WHERE id = @id AND decision IS NOT NULL
 RETURNING *;
 

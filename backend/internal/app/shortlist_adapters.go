@@ -65,16 +65,16 @@ func (a shortlistApplications) Briefs(ctx context.Context, tx pgx.Tx, ids []stri
 
 func (a shortlistApplications) Approved(ctx context.Context, tx pgx.Tx, id string) (shortlists.Move, error) {
 	mv, err := a.pipeline.ClientApproved(ctx, tx, id)
-	return shortlists.Move{Stage: mv.Stage, From: mv.From, FromStep: mv.FromStep, Version: mv.Version}, err
+	return shortlists.Move(mv), err
 }
 
 func (a shortlistApplications) Rejected(ctx context.Context, tx pgx.Tx, id, comment string) (shortlists.Move, error) {
 	mv, err := a.pipeline.ClientRejectedWith(ctx, tx, id, comment)
-	return shortlists.Move{Stage: mv.Stage, From: mv.From, FromStep: mv.FromStep, Version: mv.Version}, err
+	return shortlists.Move(mv), err
 }
 
 func (a shortlistApplications) TakenBack(ctx context.Context, tx pgx.Tx, id string, m shortlists.Move) (string, error) {
-	return a.pipeline.ClientAnswerTakenBack(ctx, tx, id, pipeline.ClientMove{Stage: m.Stage, From: m.From, FromStep: m.FromStep, Version: m.Version})
+	return a.pipeline.ClientAnswerTakenBack(ctx, tx, id, pipeline.ClientMove(m))
 }
 
 // shortlistUsers names the link's maker and gives how a client reaches them (identity).

@@ -49,12 +49,16 @@ func NormalizePhone(in *string) (*string, apperr.FieldErrors) {
 	return &phone, nil
 }
 
-// Phone returns the signed-in person's phone number (nil: none).
+// Phone returns the signed-in person's phone number (nil: none, also for
+// an API key, which is no person).
 func (m *Module) Phone(ctx context.Context, p authz.Principal) (*string, error) {
 	var out *string
 	err := database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		var err error
 		out, err = store.New(tx).MyPhone(ctx)
+		if database.IsNoRows(err) {
+			return nil
+		}
 		return err
 	})
 	return out, err
@@ -70,6 +74,11 @@ func (m *Module) SetPhone(ctx context.Context, p authz.Principal, in *string) (*
 	err := database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		was, err := q.MyPhone(ctx)
+		if database.IsNoRows(err) { // an API key: no person to reach
+			var errs apperr.FieldErrors
+			errs.Add("phone", "an API key has no phone of its own")
+			return errs.Err()
+		}
 		if err != nil {
 			return err
 		}

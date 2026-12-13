@@ -51,11 +51,13 @@ type Application struct {
 
 // Move is what an answer did to an application: the stage it is at
 // afterwards ("" when it is gone) and, when the answer moved it, the stage
-// and the job's own stage (step) it left (From "" when it did not move) and
-// its version once moved (a move anyone made since changes it; 0 unknown).
+// and the job's own stage (step) it left (From "" when it did not move),
+// since when it had been there (FromSince), and its version once moved (a
+// move anyone made since changes it; 0 unknown).
 type Move struct {
 	Stage, From string
 	FromStep    *string
+	FromSince   *time.Time
 	Version     int32
 }
 

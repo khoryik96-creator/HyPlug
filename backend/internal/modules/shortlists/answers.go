@@ -56,6 +56,7 @@ func (s *Service) Answer(ctx context.Context, token, itemID, decision string, co
 		params := store.AnswerShortlistCandidateParams{ID: it.ID, Decision: &decision, Comment: comment}
 		if mv.From != "" { // where it moved from and to, to put it back if the client changes their mind
 			params.StageBefore, params.StepBefore, params.StageAfter, params.VersionAfter = &mv.From, mv.FromStep, &mv.Stage, &mv.Version
+			params.StageSinceBefore = mv.FromSince
 		}
 		if _, err := store.New(tx).AnswerShortlistCandidate(ctx, params); err != nil {
 			return err
@@ -109,7 +110,7 @@ func (s *Service) TakeBack(ctx context.Context, token, itemID, client string) (P
 func (s *Service) takeBack(ctx context.Context, tx pgx.Tx, row store.ClientShortlist, it store.ClientShortlistCandidate) error {
 	about := map[string]any{"shortlistId": row.ID, "decision": *it.Decision}
 	if it.StageBefore != nil && it.StageAfter != nil {
-		mv := Move{Stage: *it.StageAfter, From: *it.StageBefore, FromStep: it.StepBefore}
+		mv := Move{Stage: *it.StageAfter, From: *it.StageBefore, FromStep: it.StepBefore, FromSince: it.StageSinceBefore}
 		if it.VersionAfter != nil {
 			mv.Version = *it.VersionAfter
 		}

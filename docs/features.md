@@ -2222,9 +2222,10 @@ answers on a page of their own (module `shortlists`, permission
   answer; the stage does not move, and the client can approve or reject
   later, or ask another. For 30 minutes after any answer, **Change my
   answer** takes it back: an approval or rejection moves the candidate back
-  to the stage and step they were at before (unless the recruiter has moved
-  them since, which stays) and clears a rejection's reason, and the client
-  can answer again. After 30 minutes an approval or rejection stands
+  to the stage and step they were at before, waiting there as long as
+  before (unless the recruiter has moved them since, even within the stage,
+  which stays) and clears a rejection's reason, and the client can answer
+  again. After 30 minutes an approval or rejection stands
   (`SHORTLIST_ANSWER_FINAL`: the page says to contact the recruiter).
 - **What the recruiter sees** (Client links on the job): each link's status
   (open, expired, revoked), whether and when the client opened it, and each
@@ -2241,6 +2242,9 @@ answers on a page of their own (module `shortlists`, permission
   client would like to meet them, or a kind not-progressing note. Never the
   client's comment. Not offered for a question, nor for a candidate who
   withdrew consent; an email still goes through the do-not-contact check.
+  For the 30 minutes the client may still change the answer, the bell says
+  so ("The client can change it until 3:04 PM"), so the candidate is not
+  told too soon.
 - **Activity**: making a link (job, and each candidate), the client's first
   visit, every answer (job and candidate, "The client approved …") and
   revoking are in the audit log and on the timelines; salary never is. A

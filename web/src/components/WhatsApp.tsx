@@ -70,8 +70,7 @@ function Dialog({ title, onClose, onEscape = onClose, children }: { title: strin
   );
 }
 
-/** start: a message to begin with instead of a blank one (e.g. telling a candidate the client's answer). */
-/** start: a message to begin with (the bell's Tell, 1.184.0), for the job of applicationId. */
+/** start: a message to begin with instead of a blank one (the bell's Tell, 1.184.0), for the job of applicationId. */
 export function WhatsAppDialog({ subject, start, applicationId: forApplication, onClose }: {
   subject: Subject; start?: string; applicationId?: string; onClose: () => void;
 }) {

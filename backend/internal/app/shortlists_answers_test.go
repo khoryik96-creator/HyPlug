@@ -109,6 +109,10 @@ func TestClientShortlistChangeMyAnswer(t *testing.T) {
 		res = a.move(recruiter, app, map[string]any{"stage": "submitted", "step": withClient})
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	}
+	// They have waited with the client for ten days: put back, they still have.
+	waiting := time.Now().AddDate(0, 0, -10)
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE application SET stage_changed_at = $1 WHERE job_order_id = $2`, waiting, sj.job.Id)
+	require.NoError(t, err)
 	created, token := a.makeShortlist(recruiter, sj.job.Id, map[string]any{"candidates": []any{pick(sj, "Siti"), pick(sj, "Wei"), pick(sj, "Ali")}}, http.StatusCreated)
 	siti, wei, ali := created.Shortlist.Candidates[0].Id, created.Shortlist.Candidates[1].Id, created.Shortlist.Candidates[2].Id
 
@@ -138,6 +142,7 @@ func TestClientShortlistChangeMyAnswer(t *testing.T) {
 		assert.Equal(t, api.StageSubmitted, app.Stage, "%s is back where they were", name)
 		assert.Equal(t, withClient, app.Step.MustGet(), "%s: at the job's own stage they left", name)
 		assert.True(t, app.Reason.IsNull(), "%s: no longer closed as client rejected", name)
+		assert.WithinDuration(t, waiting, app.StageChangedAt, time.Second, "%s: at that stage as long as before", name)
 	}
 	assert.Equal(t, api.StageOffer, apps[sj.candidates["Ali"].Id].Stage, "a move made since is kept")
 	assert.Equal(t, http.StatusOK, a.clientTakeBack(token, siti).Status, "nothing to take back: the page as it is")
@@ -240,6 +245,9 @@ func TestClientShortlistAnswerStandsAfter30Minutes(t *testing.T) {
 	assert.True(t, page.Candidates[0].ChangeableUntil.IsNull(), "no Change my answer any more")
 	assert.Equal(t, api.StageInterview, a.appsOnJob(recruiter, sj.job.Id)[sj.candidates["Siti"].Id].Stage)
 	assert.NotContains(t, a.activityOf(recruiter, "job", sj.job.Id), "client_shortlist.answer_changed")
+	n := a.clientAnswerBell(recruiter)["Client approved Siti Tan"]
+	assert.NotContains(t, n.Detail, "can change it", "the bell no longer says it may change")
+	assert.NotNil(t, n.Tell)
 }
 
 // The client's page says how to reach whoever made the link: their name,
@@ -269,6 +277,18 @@ func TestClientShortlistShowsTheRecruitersDetails(t *testing.T) {
 	page, _ = a.clientPage(token)
 	assert.Equal(t, "+60 12 345 6789", page.RecruiterPhone.MustGet())
 
+	// An API key is no person: no phone, and none to give (not a server error).
+	res = a.request(http.MethodPost, "/v1/api-keys", tenant.Users[api.RoleOwner].Token, map[string]any{"name": "Sync", "role": "recruiter"})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var key api.ApiKeyCreated
+	res.JSON(&key)
+	res = a.request(http.MethodGet, "/v1/me/phone", key.Key, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&mine)
+	assert.True(t, mine.Phone.IsNull())
+	res = a.request(http.MethodPut, "/v1/me/phone", key.Key, map[string]any{"phone": "+60 12 345 6789"})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+
 	// Gone from the team: their name stays, their mailbox and phone no longer reach anyone.
 	res = a.request(http.MethodPatch, "/v1/team/"+rec.ID, tenant.Users[api.RoleOwner].Token, map[string]any{"active": false})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
@@ -294,6 +314,7 @@ func TestTheBellOffersToTellTheCandidate(t *testing.T) {
 	a.setConsent(recruiter, sj.candidates["Gone"].Id, map[string]any{"expectedVersion": 0, "status": "withdrawn", "method": "email", "day": klDay(t, 0)}, http.StatusOK)
 
 	bell := a.clientAnswerBell(recruiter)
+	assert.Contains(t, bell["Client approved Siti Tan"].Detail, " · The client can change it until ", "not final for 30 minutes")
 	yes := bell["Client approved Siti Tan"].Tell
 	require.NotNil(t, yes)
 	assert.Equal(t, sj.candidates["Siti"].Id, yes.CandidateId)

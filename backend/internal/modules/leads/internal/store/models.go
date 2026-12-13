@@ -575,26 +575,27 @@ type ClientShortlist struct {
 }
 
 type ClientShortlistCandidate struct {
-	ID            string
-	TenantID      string
-	ShortlistID   string
-	Position      int16
-	ApplicationID string
-	CandidateID   string
-	DocumentID    string
-	Blind         bool
-	Label         string
-	Note          *string
-	Decision      *string
-	Comment       *string
-	AnsweredAt    *time.Time
-	NoteHasSalary bool
-	StageBefore   *string
-	StepBefore    *string
-	StageAfter    *string
-	VersionAfter  *int32
-	ChangedAt     *time.Time
-	ChangedFrom   *string
+	ID               string
+	TenantID         string
+	ShortlistID      string
+	Position         int16
+	ApplicationID    string
+	CandidateID      string
+	DocumentID       string
+	Blind            bool
+	Label            string
+	Note             *string
+	Decision         *string
+	Comment          *string
+	AnsweredAt       *time.Time
+	NoteHasSalary    bool
+	StageBefore      *string
+	StepBefore       *string
+	StageAfter       *string
+	VersionAfter     *int32
+	StageSinceBefore *time.Time
+	ChangedAt        *time.Time
+	ChangedFrom      *string
 }
 
 type Company struct {

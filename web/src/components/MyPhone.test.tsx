@@ -20,6 +20,8 @@ it("saves the phone clients see on your shortlist links, and removes it when cle
   expect(put.mock.calls[0]?.[0]).toBe("/v1/me/phone");
   expect(sentBody(put)).toEqual({ phone: "+60 12 345 6789" });
   expect((await screen.findByLabelText<HTMLInputElement>("Phone number, with the country code")).value).toBe("+60 12 345 6789");
+  expect((await screen.findByRole("status")).textContent, "it says it is saved").toBe("Saved.");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save phone" }).disabled, "nothing new to save").toBe(true);
 
   put.mockResolvedValue(ok({ phone: null }));
   fireEvent.change(screen.getByLabelText("Phone number, with the country code"), { target: { value: "  " } });

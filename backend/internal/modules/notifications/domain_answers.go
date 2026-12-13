@@ -4,7 +4,8 @@ package notifications
 // rejected, or a question first, and an answer the client took back or
 // changed ("Change my answer", 1.184.0). An approval or a rejection comes
 // with a short message to tell the candidate (never one who withdrew
-// consent).
+// consent), and says until when the client may still change it, so the
+// candidate is not told of an answer that is about to change.
 
 import (
 	"strings"
@@ -17,6 +18,10 @@ const (
 	answerRejected = "rejected"
 	answerQuestion = "question"
 )
+
+// answerChangeWindow is how long after answering the client can still
+// change the answer (shortlists.ChangeWindow).
+const answerChangeWindow = 30 * time.Minute
 
 // ClientAnswer is a client's answer on a shortlist link the user sent.
 type ClientAnswer struct {
@@ -39,7 +44,8 @@ type Tell struct {
 	Subject, Message                                 string
 }
 
-func clientAnswerItems(in Inputs) []Item {
+// clientAnswerItems are the client's answers seen at now, times in loc.
+func clientAnswerItems(in Inputs, now time.Time, loc *time.Location) []Item {
 	var out []Item
 	for _, c := range in.ClientAnswers {
 		a, ok := in.Apps[c.ApplicationID]
@@ -52,8 +58,13 @@ func clientAnswerItems(in Inputs) []Item {
 		} else if comment := strings.Join(strings.Fields(c.Comment), " "); comment != "" {
 			it.Detail += ` · "` + clip(comment, 140) + `"`
 		}
-		if (c.Decision == answerApproved || c.Decision == answerRejected) && !c.DoNotContact {
-			it.Tell = TellFor(c.Decision == answerApproved, a, c.ApplicationID, c.JobID)
+		if c.Decision == answerApproved || c.Decision == answerRejected {
+			if until := c.At.Add(answerChangeWindow); now.Before(until) {
+				it.Detail += " · The client can change it until " + until.In(loc).Format("3:04 PM")
+			}
+			if !c.DoNotContact {
+				it.Tell = TellFor(c.Decision == answerApproved, a, c.ApplicationID, c.JobID)
+			}
 		}
 		out = append(out, it)
 	}

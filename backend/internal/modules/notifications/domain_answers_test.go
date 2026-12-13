@@ -20,7 +20,7 @@ func TestClientAnswerItems(t *testing.T) {
 		{ID: "a6", ApplicationID: "app_1", JobID: "job_1", Decision: "approved", DoNotContact: true, At: at},
 		{ID: "a7", ApplicationID: "gone", JobID: "job_1", Decision: "approved", At: at},
 	}}
-	items := clientAnswerItems(in)
+	items := clientAnswerItems(in, at.Add(time.Hour), time.UTC)
 	require.Len(t, items, 6, "an application gone is left out")
 	titles := make([]string, len(items))
 	for i, it := range items {
@@ -37,6 +37,27 @@ func TestClientAnswerItems(t *testing.T) {
 	for _, i := range []int{1, 2, 4, 5} {
 		assert.Nil(t, items[i].Tell, "%s: nothing to tell, or not to be contacted", items[i].ID)
 	}
+	assert.Equal(t, "Finance Manager, Maju Foods Bhd", items[0].Detail, "after 30 minutes the answer stands")
+}
+
+// For 30 minutes the client may still change an approval or a rejection:
+// the bell says until when, so the candidate is not told too soon.
+func TestClientAnswerItemsSayUntilWhenTheAnswerMayChange(t *testing.T) {
+	at := time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)
+	kl := time.FixedZone("MYT", 8*60*60)
+	in := Inputs{Apps: map[string]Application{"app_1": {CandidateID: "cand_1", CandidateName: "Farid Hassan", JobTitle: "Finance Manager"}},
+		ClientAnswers: []ClientAnswer{
+			{ID: "a1", ApplicationID: "app_1", JobID: "job_1", Decision: "approved", Comment: "Let's meet him.", At: at},
+			{ID: "a2", ApplicationID: "app_1", JobID: "job_1", Decision: "rejected", At: at},
+			{ID: "a3", ApplicationID: "app_1", JobID: "job_1", Decision: "question", Comment: "Notice period?", At: at},
+		}}
+	items := clientAnswerItems(in, at.Add(10*time.Minute), kl)
+	assert.Equal(t, `Finance Manager · "Let's meet him." · The client can change it until 10:30 AM`, items[0].Detail, "in the agency's time")
+	assert.Equal(t, "Finance Manager · The client can change it until 10:30 AM", items[1].Detail)
+	assert.NotNil(t, items[0].Tell, "still offered: the recruiter decides")
+	assert.Equal(t, `Finance Manager · "Notice period?"`, items[2].Detail, "a question changes no stage")
+	items = clientAnswerItems(in, at.Add(30*time.Minute), kl)
+	assert.Equal(t, "Finance Manager", items[1].Detail, "30 minutes on, it stands")
 }
 
 func TestTellFor(t *testing.T) {

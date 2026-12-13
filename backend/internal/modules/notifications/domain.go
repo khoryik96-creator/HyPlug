@@ -252,7 +252,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 	out = append(out, madeItems(in)...)
 	out = append(out, mentionItems(in)...)
 	out = append(out, adItems(in)...)
-	out = append(out, clientAnswerItems(in)...)
+	out = append(out, clientAnswerItems(in, w.From, loc)...)
 	out = append(out, aiLimitItems(in.AILimits, loc)...)
 	out = append(out, securityItems(in.Security, loc)...)
 	slices.SortStableFunc(out, func(a, b Item) int { return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID)) })

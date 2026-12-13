@@ -6,7 +6,8 @@
 --   application from and to, so "Change my answer" (within 30 minutes) puts it
 --   back; NULL when the answer did not move it. version_after: the
 --   application's version once moved, so a move anyone made since (another
---   step, or away and back) is kept.
+--   step, or away and back) is kept. stage_since_before: when it had entered
+--   the stage it left, so put back it has been there as long as before.
 -- changed_at, changed_from: when the client last took an answer back, and
 --   which one, so the recruiter's bell says the answer was changed.
 -- app_user.phone (identity): the person's own phone number, which the client
@@ -21,6 +22,7 @@ ALTER TABLE client_shortlist_candidate
   ADD COLUMN step_before text CHECK (length(step_before) <= 40),
   ADD COLUMN stage_after text CHECK (length(stage_after) <= 40),
   ADD COLUMN version_after integer,
+  ADD COLUMN stage_since_before timestamptz,
   ADD COLUMN changed_at timestamptz,
   ADD COLUMN changed_from text CHECK (changed_from IN ('approved', 'rejected', 'question')),
   ADD CONSTRAINT client_shortlist_candidate_changed_check CHECK ((changed_at IS NULL) = (changed_from IS NULL));
@@ -34,6 +36,7 @@ ALTER TABLE client_shortlist_candidate
   DROP CONSTRAINT IF EXISTS client_shortlist_candidate_changed_check,
   DROP COLUMN IF EXISTS changed_from,
   DROP COLUMN IF EXISTS changed_at,
+  DROP COLUMN IF EXISTS stage_since_before,
   DROP COLUMN IF EXISTS version_after,
   DROP COLUMN IF EXISTS stage_after,
   DROP COLUMN IF EXISTS step_before,
