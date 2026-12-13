@@ -18,6 +18,7 @@ tenant ─┬─ app_user (role)
 |---|---|
 | `tenant` | name, careers page address (`careers_slug`: unique, made from the name when the company is created; an owner or admin changes it in Settings, 1.181.0) |
 | `tenant_former_slug` | the careers page addresses a company had (1.181.0): they still find its page (it moves to the address now) and Microsoft sign-in links, and no other company may take one, nor be given one at sign-up; at most 5 are kept (1.182.1) |
+| `today_mark` | a person's own Done, Later or Stop on a row of their Today list (1.191.0): the row's key (kind and ids, never names), the mark, until when (Later only) and when it was marked; row-level security: each user's own rows |
 | `email_reaction` | reactions to emails made in HyPlug (1.182.0): by the email's Message-ID, who (their name then) and which of Outlook's six; each person adds and takes back only their own |
 | `app_user` | email, name, role, team, active |
 | `field_option` | a company's dropdown options: list (candidate_source, notice_period, industry, work_type, work_arrangement), key, label, hidden, position; `field_list_saved` marks a list as saved (no rows = the built-in options) |
@@ -127,6 +128,7 @@ candidate belonging to the same company.
 | `meaning` | how each candidate and search was read by meaning (`meaning_candidate`, `meaning_role`, `meaning_passage`: vectors of 384 numbers in pgvector, HNSW indexes; `meaning_query`, `meaning_query_need`: a search's or job's reading, kept 90 days after its last use), and the background read-through (`meaning_sweep`, `meaning_pending`); row-level security: the candidate tables are seen only while the candidate is (in scope, not in the Bin); not in backups (read again after a restore) | ✅ 1.40.0, 1.40.3 |
 | `interviewprep` | questions asked at a job's interviews (`interview_question`), the AI's interview prep (`interview_prep`) | ✅ |
 | `notifications` | per user (`notification_state`): when they last opened the bell, the kinds they turned off, the morning email on/off, its last day and when its next job is due; the notifications themselves are worked out from other modules' records; row-level security: each user's own row | ✅ |
+| `today` | each person's Today list (`today_mark`: their Done, Later and Stop on its rows); the rows themselves are worked out from other modules' records | ✅ 1.191.0 |
 | `shortlists` | client shortlist links (`client_shortlist`: the job, a hash of the link's secret, message, expiry, revoked, first and last visit, who it was emailed to) and who is on each (`client_shortlist_candidate`: application, candidate, the CV shown, blind, the label the client sees, the recruiter's note, the client's answer and comment); `cvformats` keeps how each formatted CV was made (`formatted_cv`: blind, with salary); each row goes with the candidate, application, CV or job it points to when that is deleted for good; row-level security, candidate scope | ✅ |
 | `communications` | inbox sync (replies on the timeline), threads, sequences | 4.3 |
 | `leads` | licensed job-data providers; contacts found for a lead's company | later |

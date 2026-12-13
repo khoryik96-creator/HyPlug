@@ -3266,6 +3266,43 @@ accents), or add it. Excel files (.xlsx) directly: later.
 moved this week, placements in the last 30 days, and who has waited more than
 14 days in one stage.
 
+✅ **Today list** (1.191.0; `today` module, `GET /v1/today`): one list of
+what needs you today, best first, at most 30 rows with how many there are in
+all and in each filter (**Candidates**, **Clients**, **Approvals**,
+**Tasks**). Nothing is copied: each row is worked out from what the other
+modules keep, through their public functions, and shows only what you may
+see. In order:
+
+- an offer on an open job you own that lapses within 2 days (**Call**);
+- a client's answer on a shortlist link (approved or rejected, with their
+  comment) until the candidate is moved or an interview is arranged
+  (**Tell**);
+- new applicants of the last 3 days from the careers page or a job board
+  (**Screen**, or **Not a fit**, which closes the application);
+- your interviews today (and the next 14 days, ranked last);
+- offers waiting for your approval (no salary shown);
+- **nothing happened** rows, each with a plain chaser draft to change and
+  send from the composer (nothing is sent by itself): a shortlist link the
+  client opened 3 or more days ago and has not answered; a job whose
+  candidates have been at Submitted 7 or more days (one row per job, naming
+  no candidate); an interview that ended 2 or more days ago with no feedback
+  while the candidate is still at Interview;
+- feedback you owe, mentions of you in a note (who and where, never the
+  note's words), your tasks and reminders (a task that starts with "call",
+  "ring" or "phone" says **Call back**), emails waiting for an OK (one row
+  per automation and job), lead follow-ups that are due (with their own
+  Done, Later and Stop, as on Leads › Today) and jobs where someone waits
+  (how many and at which stage).
+
+Each row says why it is there, has one main action and offers some of
+**Done** (hidden for good; a task row ticks the task off, and undoing it
+opens it again), **Later** (later today, tomorrow at 8am, the default, or
+next Monday at 8am; the row comes back then), **Stop** (a chaser only) and
+**Not a fit** (a new applicant). Marks are each person's own
+(`today_mark`, row-level security on the user) and in the audit log by the
+row's key only. The list also counts done today, how many today in all and
+put off until tomorrow. No salary, fee or note text is ever in a row.
+
 ✅ **Search** for candidates, jobs, companies and contacts, with results
 as you type: one box in the top bar for all four (1.123.0; the dashboard's
 four boxes went in 1.129.0, `searchSources.ts`). Candidates follow Kano's /find rules: several searches at once,

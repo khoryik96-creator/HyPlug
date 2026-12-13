@@ -341,6 +341,7 @@ details get their own permissions.
 | `offers.salary:update` | ✓ | ✓ | ✓ | | | |
 | `integrations:manage` (API keys and webhooks; never with an API key) | ✓ | ✓ | | | | |
 | `leads:read`, `leads:manage` (hiring leads and their sources) | ✓ | ✓ | ✓ | ✓ | | |
+| `today:read` (your own Today list, and marking its rows done, for later or stopped; each row also needs the permission of what it shows) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `identity.team:manage` (invite, change roles, deactivate) | ✓ | ✓ | | | | |
 | `cvformats:create` (formatted CVs) | ✓ | ✓ | ✓ | ✓ | | |
 | `cvformats.templates:manage` (upload and remove CV templates) | ✓ | ✓ | ✓ | | | |

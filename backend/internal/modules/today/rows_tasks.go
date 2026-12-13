@@ -183,7 +183,7 @@ func followUpRows(in Inputs, now time.Time, loc *time.Location) []Item {
 			Why:   why, At: f.Due, Due: &due,
 			Action:  Action{Kind: "send_follow_up", Label: "Follow up", Href: "#/leads/today"},
 			Choices: slices.Clone(choices), Refs: Refs{LeadID: f.LeadID, LeadVersion: f.Version, CompanyID: f.CompanyID},
-			Draft:   &Draft{Subject: f.Subject, Body: f.Body},
+			Draft: &Draft{Subject: f.Subject, Body: f.Body},
 		})
 	}
 	return out

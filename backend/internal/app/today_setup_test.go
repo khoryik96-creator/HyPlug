@@ -24,13 +24,13 @@ import (
 // recruiter, the recruiter's call-back task, automation emails waiting for
 // an OK, and a lead follow-up due today.
 type todaySetup struct {
-	tenant                   testutil.Tenant
-	rec, owner, mgr, viewer  testutil.User
-	job                      api.JobOrder
-	contactID, contactEmail  string
-	apps                     map[string]api.Application
-	noteID, taskID, quietURL string
-	quietLinkID, leadID      string
+	tenant                  testutil.Tenant
+	rec, owner, mgr, viewer testutil.User
+	job                     api.JobOrder
+	contactID, contactEmail string
+	apps                    map[string]api.Application
+	noteID, taskID          string
+	quietLinkID, leadID     string
 }
 
 func (s todaySetup) app(name string) string { return s.apps[name].Id }

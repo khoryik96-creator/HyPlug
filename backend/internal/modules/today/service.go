@@ -27,11 +27,11 @@ type Service struct {
 
 // List is the user's Today list: at most Shown rows, best first.
 type List struct {
-	Items                        []Item
-	Total                        int // rows in the filter asked for
-	Counts                       Counts
+	Items                         []Item
+	Total                         int // rows in the filter asked for
+	Counts                        Counts
 	DoneToday, TotalToday, PutOff int
-	AsOf                         time.Time
+	AsOf                          time.Time
 }
 
 // List returns the user's Today list, only the rows of category when not "".

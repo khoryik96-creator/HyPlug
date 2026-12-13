@@ -209,3 +209,26 @@ func TestTasksAndTheirButtons(t *testing.T) {
 	in.May.TickTasks = false
 	assert.Equal(t, []string{Later}, taskRows(in, now, kl)[0].Choices, "who may not tick tasks off only puts them off")
 }
+
+func TestOffersLapsingOnlyOnTheUsersJobs(t *testing.T) {
+	today := Day(now, kl)
+	sent := now.AddDate(0, 0, -5)
+	in := Inputs{
+		Lapsing: []Offer{
+			{ID: "off_1", ApplicationID: "appl_1", Due: today.AddDate(0, 0, 1), At: &sent},
+			{ID: "off_2", ApplicationID: "appl_2", Due: today},
+			{ID: "off_3", ApplicationID: "appl_3", Due: today.AddDate(0, 0, 3)},
+		},
+		Yours: map[string]bool{"job_1": true},
+		Apps: map[string]Application{
+			"appl_1": {ID: "appl_1", JobID: "job_1", CandidateName: "Nurul Huda", FirstName: "Nurul", JobTitle: "Finance Manager", Company: "Maju Foods"},
+			"appl_2": {ID: "appl_2", JobID: "job_2", CandidateName: "Wei"},
+			"appl_3": {ID: "appl_3", JobID: "job_1", CandidateName: "Aina"},
+		},
+	}
+	rows := offerRows(in, now, kl)
+	require.Len(t, rows, 1, "someone else's job, and an offer lapsing in 3 days, are not listed")
+	assert.Equal(t, "Nurul Huda's offer for Finance Manager · Maju Foods ends tomorrow", text(rows[0].Title))
+	assert.Equal(t, "Sent 5 days ago, no answer yet", rows[0].Why)
+	assert.Equal(t, "Call Nurul", rows[0].Action.Label)
+}
