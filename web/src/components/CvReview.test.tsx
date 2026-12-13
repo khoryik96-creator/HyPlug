@@ -163,8 +163,9 @@ describe("reviewing a CV", () => {
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...used, version: 5 }));
     const onDone = vi.fn();
     renderWithClient(<CvReview documentId="doc_1" candidate={candidate} onDone={onDone} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Use the CV's" }));
-    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Use the CV's" }).disabled).toBe(false); });
+    expect(await screen.findByText("Now: Head of Finance")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use the CV's" }));
+    expect(await screen.findByText("Now: Senior Accountant"), "the title's row says what the profile has now").toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use ticked details" }));
     await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
     // Not the version it was opened with (refused as changed meanwhile), nor the title as it was.

@@ -43,6 +43,9 @@ export function CvReview({ documentId, candidate, onDone, onReread, canMerge = f
   return <Review documentId={documentId} profile={profile} candidate={candidate} skillList={skillList} onDone={onDone} onReread={onReread} canMerge={canMerge} flag={flag} />;
 }
 
+const ANSWERABLE: readonly string[] = ["currentTitle", "currentCompany", "industry", "location", "phone"] satisfies Schemas["CvSuggestionField"][];
+const isAnswerable = (key: SuggestionKey): key is Schemas["CvSuggestionField"] => ANSWERABLE.includes(key);
+
 function Review({ documentId, profile, candidate, skillList, onDone, onReread, canMerge, flag }: {
   documentId: string; profile: Schemas["ParsedProfile"]; candidate: Candidate; skillList: string[]; onDone: () => void; onReread?: () => void;
   canMerge: boolean; flag: ReactNode;
@@ -64,6 +67,11 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
     else next.delete(key);
     setPicked(next);
     setTicked(new Set([...ticked, key]));
+  };
+  // What the CV says, answered here: the details are saved on top of it, and its row says what the profile has now.
+  const answered = (saved: Candidate) => {
+    setOpened((o) => ({ ...o, candidate: saved,
+      rows: o.rows.map((r) => (isAnswerable(r.key) ? { ...r, current: saved[r.key] ?? null } : r)) }));
   };
   const toggle = <T,>(set: Set<T>, value: T) => {
     const next = new Set(set);
@@ -133,7 +141,7 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
         </div>
       )}
       {/* Values a person set that a CV read since says otherwise: answered here too. */}
-      <CvFieldSuggestions candidate={candidate} canEdit onAnswered={(saved) => { setOpened((o) => ({ ...o, candidate: saved })); }} />
+      <CvFieldSuggestions candidate={candidate} canEdit onAnswered={answered} />
       {opened.rows.length === 0 && opened.skills.length === 0 && <p className="muted">The profile already has everything this CV says.</p>}
       {/* A card per detail: a click anywhere on it ticks it. */}
       {opened.rows.map((r) => r.other ? (
