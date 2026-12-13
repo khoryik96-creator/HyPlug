@@ -382,7 +382,7 @@ without bin/binti/bt/b., a/l or a/p, Mohd or Muhammad, and initials for
 words ("Tan Mei Ling", "Mei Ling Tan", "M. L. Tan"). With another name a new
 candidate is made, and the two are put on a list of possible duplicates to
 review (`candidate_duplicate_review`, both candidates seen by the database
-only by those who may see them; the page that lists them comes next). A CV
+only by those who may see them; listed on Possible duplicates, below). A CV
 from a WhatsApp chat or an Outlook email fills an empty phone or email from
 the chat's number or the sender's address, when the chat's or sender's name
 agrees with the CV's (never one another candidate has). Each join, pair put
@@ -391,8 +391,39 @@ log with ids only. Merging keeps the duplicate's other email and number as
 the alternates. **Merge** a duplicate into the candidate you keep (owners, admins and
 recruiters, who can see salaries, so nothing is lost unseen): its CVs, jobs
 and notes move over, empty fields are filled from it (and its salary, if the
-kept candidate has none), and it is deleted, in one transaction. If both were
+kept candidate has none), and it is hidden, in one transaction. If both were
 on the same job, the kept candidate's application stays.
+
+**Candidates › Possible duplicates** ✅ (1.192.0, `candidates:merge`): every
+pair of candidates who look like one person, newest first, side by side with
+why: the same phone (either number), email (either, any case) or LinkedIn
+profile, the same name, a name at least 60% alike (as a candidate's page
+warns), and the pairs the duplicate check put on the list to review (with how
+the newer one came in). What matches is marked on both sides. **Merge into
+this one** on the one to keep merges the other into them (the merge above);
+**Not the same person** takes the pair off the list for good
+(`candidate_not_duplicate`). A number, email or name shared by more than five
+candidates (an office line) is left out. "Possible duplicates" beside the
+Candidates search opens it.
+
+**Undo merge, for 30 days** ✅ (1.192.0): a merged duplicate is not deleted
+at once. It is hidden as the Bin hides a record (but not listed in the Bin),
+and the merge keeps what puts it back (`candidate_merge`): the kept
+candidate's fields before and after, which records moved (notes, CVs and
+files, applications, emails, client links, folders, booking links,
+formatted CVs, privacy requests and consent, screening calls, work history,
+education, salary) and the applications dropped on a job both were on, whole
+with their stage history. **Undo merge** on the kept candidate's history
+("merged in a duplicate record"), or in Settings › Merged candidates, puts the
+duplicate back with their own records as they were and empties again what the
+merge filled in on the candidate kept, all in one transaction. When something
+changed since (a note or CV that moved was deleted, a filled-in field was
+changed, the kept candidate went to the Bin, another candidate was given the
+duplicate's email) the undo is refused, saying what changed, and nothing
+changes. After 30 days the hourly upkeep deletes the duplicate for good; what
+moved stays with the candidate kept. Merging, undoing, "Not the same person"
+and the purge are audited with ids only. A Lead finder run and salary views
+moved by a merge stay with the candidate kept.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
