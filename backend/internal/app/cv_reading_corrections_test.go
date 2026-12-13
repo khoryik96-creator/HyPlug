@@ -73,6 +73,30 @@ func TestAFieldTheAIReadDifferentlyIsKeptBesideTheRulesReading(t *testing.T) {
 	assert.Equal(t, "+60 3-2123 4567", read.Phone.MustGet().Value)
 }
 
+// A CV the AI read (its reader carries +ai-history, +ai-contacts) is read by
+// this server's rules: reviewing its details does not read it again first.
+// Only older rules make a reading outdated.
+func TestACVTheAIReadIsNotOutdated(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	c := a.createCandidate(token, map[string]any{"firstName": "Farid", "lastName": "Hassan"})
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "farid-cv.pdf", minimalPDF)
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var doc api.Document
+	res.JSON(&doc)
+	read := twoPhonesProfile()
+	read.Parser = documents.CVReader + "+ai-history+ai-contacts"
+	readNewCV(t, a, aiConnFor(t), doc.Id, twoPhonesCV, read)
+	got := getDocument(t, a, token, doc.Id)
+	assert.False(t, got.ReadOutdated != nil && *got.ReadOutdated, "read by this server's rules, with the AI")
+	require.NotNil(t, got.ParsedProfile.MustGet().ReadTwoWays, "the AI's reading kept beside the rules'")
+
+	older := "rules@1+ai-history+ai-contacts"
+	assert.True(t, documents.ReadByOlderRules(&older))
+	assert.True(t, documents.ReadByOlderRules(nil), "no reader: read before readers were named")
+}
+
 // recordTwoPhonesCorrections plays a recruiter correcting the CV's reading:
 // the AI's phone put in, the title and the location changed on the profile,
 // the email unticked in Review details and the CV flagged as read wrong.

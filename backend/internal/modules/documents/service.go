@@ -359,7 +359,7 @@ func fromRow(r store.Document) Document {
 		Extractor: r.Extractor, ErrorMessage: r.ErrorMessage, Warnings: r.ExtractionWarnings,
 		ParseStatus: r.ParseStatus, ParseError: r.ParseError, PdfStatus: r.PdfStatus, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		ReadOutdated: r.Source != "formatted" && r.ParseStatus != nil && *r.ParseStatus == string(api.DocumentParseStatusParsed) &&
-			(r.Parser == nil || *r.Parser != CVReader),
+			ReadByOlderRules(r.Parser),
 	}
 	if d.Warnings == nil {
 		d.Warnings = []string{}

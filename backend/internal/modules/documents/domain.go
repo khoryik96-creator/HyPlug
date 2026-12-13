@@ -32,6 +32,18 @@ const (
 // and reviewing it reads it again first.
 const CVReader = "rules@16"
 
+// ReadByOlderRules reports whether a CV's reading (its parser, e.g.
+// rules@16+ai-history+ai-contacts) was made by older CV-reading rules than
+// CVReader. What the AI added (after "+") does not make a reading older: a CV
+// the AI read is not read again each time its details are reviewed (1.183.0).
+func ReadByOlderRules(parser *string) bool {
+	if parser == nil {
+		return true
+	}
+	rules, _, _ := strings.Cut(*parser, "+")
+	return rules != CVReader
+}
+
 type Document struct {
 	ID            string
 	CandidateID   string

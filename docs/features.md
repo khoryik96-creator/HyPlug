@@ -33,7 +33,9 @@ the CV staying in view while the review scrolls; **Read this CV again** is at
 the review's foot, and reads the file's text afresh too (with the reader as it
 is now: a table of jobs read row by row, a name in a Word file's header), the
 old text kept should the file not read. A CV read by an older reader is read
-again by itself when its review is opened (1.40.3). When the details cannot be read, the bar says so with
+again by itself when its review is opened (1.40.3); one the AI helped read
+is not older for that (1.183.0: before, a CV read with the AI was read again
+each time its review was first opened). When the details cannot be read, the bar says so with
 where the reader broke (its error type and line, never CV text), until
 dismissed; asking again clears it. A reading that fails for good (1.47.0:
 the reader gave up, the file is gone) says so within seconds of the worker
