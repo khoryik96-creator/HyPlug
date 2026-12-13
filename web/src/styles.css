@@ -1630,6 +1630,11 @@ dialog.hr-apollo-dialog { width: min(29rem, calc(100% - 2rem)); max-height: calc
 .whatsapp-button.icon-action:disabled { color: #9ca3af; background: #f3f4f6; box-shadow: none; cursor: not-allowed; }
 dialog.whatsapp-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
 .whatsapp-dialog::backdrop { background: rgb(24 17 40 / 40%); }
+/* Tell a candidate the client's answer (from the bell): the email composer in a window. */
+dialog.tell-dialog { width: min(52rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
+.tell-dialog::backdrop { background: rgb(24 17 40 / 40%); }
+.tell-dialog h3 { margin: 0; }
+.bell-tell { display: flex; gap: .5rem; align-items: baseline; padding: .15rem .6rem .35rem 1rem; }
 .whatsapp-dialog h3 { margin: 0; }
 .whatsapp-dialog textarea { width: 100%; font: inherit; }
 button.whatsapp-send { background: #128c4b; border-color: #128c4b; color: #fff; }
@@ -2093,6 +2098,9 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 /* CV and files: how many of the 8 files a profile keeps (1.161.0). */
 .docs-count { font-weight: 500; margin-inline-start: 0.35rem; }
 .docs-count.full { color: #b45309; font-weight: 650; }
+/* Your account › Your phone (1.184.0): a phone number needs no full-width box. */
+.my-phone-form { display: grid; gap: 0.6rem; justify-items: start; }
+.my-phone-form .field { width: min(20rem, 100%); }
 /* Settings › System: CV readings corrected (1.183.0): the two count tables, one under the other. */
 .cv-corrections-counts { display: grid; gap: 1rem; }
 .cv-corrections-counts td:first-child { white-space: nowrap; }

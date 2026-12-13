@@ -22,10 +22,11 @@ afterEach(() => {
 const TOKEN = "b".repeat(43);
 const item = (over: Record<string, unknown> = {}) => ({
   id: "cslc_01jbz6w0m0k8q9x2r3s4t5v6w7", label: "Candidate C-4F2K9Q", blind: true, note: "Strong on month-end close.",
-  cvFileName: "Candidate C-4F2K9Q CV.pdf", decision: null, comment: null, answeredAt: null, ...over,
+  cvFileName: "Candidate C-4F2K9Q CV.pdf", decision: null, comment: null, answeredAt: null, changeableUntil: null, ...over,
 });
 const open = {
-  agencyName: "Hyppies", jobTitle: "Finance Manager", recruiterName: "Dewi", message: "Two for the finance role.",
+  agencyName: "Hyppies", jobTitle: "Finance Manager", recruiterName: "Dewi", recruiterEmail: "dewi@hyppies.test", recruiterPhone: "+60 12-345 6789",
+  message: "Two for the finance role.",
   status: "open", expiresAt: "2026-12-06T02:00:00Z",
   candidates: [item(), item({ id: "cslc_01jbz6w0m0k8q9x2r3s4t5v6w8", label: "Wei Tan", blind: false, note: null, cvFileName: "Wei Tan CV.pdf" })],
 } as const;
@@ -58,6 +59,63 @@ describe("client shortlist page", () => {
     expect(await screen.findByText("✓ Approved")).toBeTruthy();
     expect(screen.getByText("“Let's meet.”")).toBeTruthy();
     expect(screen.getByText(/1 of 2 answered/)).toBeTruthy();
+  });
+
+  it("says how to reach the recruiter: email, and a phone that rings when tapped", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(open));
+    renderWithClient(<ClientShortlistPage token={TOKEN} />);
+    expect((await screen.findByRole("link", { name: "dewi@hyppies.test" })).getAttribute("href")).toBe("mailto:dewi@hyppies.test");
+    expect(screen.getByRole("link", { name: "+60 12-345 6789" }).getAttribute("href")).toBe("tel:+60123456789");
+    expect(screen.getByText(/Your contact:/).parentElement?.textContent).toContain("Dewi");
+  });
+
+  it("asks a question first, which needs its words, and still lets the client decide after", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(open));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({
+      ...open, candidates: [item({ decision: "question", comment: "Can she start in March?", answeredAt: "2026-11-23T02:00:00Z",
+        changeableUntil: "2026-11-23T02:30:00Z" }), open.candidates[1]],
+    }));
+    renderWithClient(<ClientShortlistPage token={TOKEN} />);
+    const first = await screen.findByRole("listitem", { name: "Candidate C-4F2K9Q" });
+    fireEvent.click(within(first).getByRole("button", { name: "Ask a question first" }));
+    expect(within(first).getByRole("alert").textContent).toBe("Type your question in the box first.");
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.change(within(first).getByRole("textbox"), { target: { value: "Can she start in March?" } });
+    fireEvent.click(within(first).getByRole("button", { name: "Ask a question first" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toEqual({ decision: "question", comment: "Can she start in March?" });
+    expect(await within(first).findByText("? Question sent")).toBeTruthy();
+    expect(within(first).getByText(/Dewi will get back to you/)).toBeTruthy();
+    expect(within(first).getByRole<HTMLTextAreaElement>("textbox").value, "a new answer starts with an empty box").toBe("");
+    expect(within(first).getByRole("button", { name: "Approve for interview" }), "they can still decide").toBeTruthy();
+    expect(within(first).getByRole("button", { name: "Ask another question" })).toBeTruthy();
+    expect(screen.getByText(/0 of 2 answered/), "a question is not a decision").toBeTruthy();
+  });
+
+  it("changes an answer within its 30 minutes, and not after", async () => {
+    const until = new Date(Date.now() + 20 * 60_000).toISOString();
+    const approved = item({ decision: "approved", answeredAt: new Date().toISOString(), changeableUntil: until });
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ ...open, candidates: [approved, { ...open.candidates[1], decision: "rejected", answeredAt: "2026-11-20T02:00:00Z" }] }));
+    const del = vi.spyOn(api, "DELETE").mockResolvedValue(ok({ ...open, candidates: [item(), { ...open.candidates[1], decision: "rejected", answeredAt: "2026-11-20T02:00:00Z" }] }));
+    renderWithClient(<ClientShortlistPage token={TOKEN} />);
+    const first = await screen.findByRole("listitem", { name: "Candidate C-4F2K9Q" });
+    const clock = new Date(until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    expect(within(first).getByText(`until ${clock}`)).toBeTruthy();
+    const second = screen.getByRole("listitem", { name: "Wei Tan" });
+    expect(within(second).queryByRole("button", { name: "Change my answer" }), "its 30 minutes are over: it stands").toBeNull();
+    fireEvent.click(within(first).getByRole("button", { name: "Change my answer" }));
+    await waitFor(() => { expect(del).toHaveBeenCalled(); });
+    expect(del.mock.calls[0]?.[0]).toBe("/v1/public/client-shortlists/{shortlistToken}/candidates/{shortlistCandidateId}/answer");
+    expect(del.mock.calls[0]?.[1]).toEqual({ params: { path: { shortlistToken: TOKEN, shortlistCandidateId: item().id } } });
+    expect(await within(first).findByRole("button", { name: "Approve for interview" }), "to answer again").toBeTruthy();
+  });
+
+  it("hides Change my answer once its time is up", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ ...open, candidates: [item({ decision: "approved", answeredAt: "2026-11-23T02:00:00Z",
+      changeableUntil: new Date(Date.now() - 1000).toISOString() })] }));
+    renderWithClient(<ClientShortlistPage token={TOKEN} />);
+    expect(await screen.findByText("✓ Approved")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change my answer" })).toBeNull();
   });
 
   it("says when the link no longer works", async () => {

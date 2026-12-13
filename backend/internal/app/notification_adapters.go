@@ -109,32 +109,45 @@ func (a notificationSources) ClientAnswers(ctx context.Context, tx pgx.Tx, userI
 		return nil, err
 	}
 	others, err := a.m.Shortlists.AnswersOnJobsBy(ctx, tx, jobs, userID, since)
-	if err != nil || len(others) == 0 {
-		return clientAnswers(rows), err
-	}
-	makers := make([]string, 0, len(others))
-	for id := range others {
-		makers = append(makers, id)
-	}
-	active, err := a.m.Identity.ActiveUsers(ctx, tx, makers)
 	if err != nil {
 		return nil, err
 	}
-	for maker, answers := range others {
-		if _, ok := active[maker]; !ok {
-			rows = append(rows, answers...)
+	if len(others) > 0 {
+		makers := make([]string, 0, len(others))
+		for id := range others {
+			makers = append(makers, id)
 		}
+		active, err := a.m.Identity.ActiveUsers(ctx, tx, makers)
+		if err != nil {
+			return nil, err
+		}
+		for maker, answers := range others {
+			if _, ok := active[maker]; !ok {
+				rows = append(rows, answers...)
+			}
+		}
+		slices.SortFunc(rows, func(x, y shortlists.Answer) int { return y.At.Compare(x.At) })
 	}
-	slices.SortFunc(rows, func(x, y shortlists.Answer) int { return y.At.Compare(x.At) })
-	return clientAnswers(rows), nil
+	return a.clientAnswers(ctx, tx, rows)
 }
 
-func clientAnswers(rows []shortlists.Answer) []notifications.ClientAnswer {
+// clientAnswers says, for each, whether the candidate withdrew consent: they
+// are never told of the client's answer (privacy).
+func (a notificationSources) clientAnswers(ctx context.Context, tx pgx.Tx, rows []shortlists.Answer) ([]notifications.ClientAnswer, error) {
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.CandidateID
+	}
+	withdrawn, err := a.m.Privacy.WithdrawnAmong(ctx, tx, ids)
 	out := make([]notifications.ClientAnswer, len(rows))
 	for i, r := range rows {
-		out[i] = notifications.ClientAnswer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Approved, Comment: r.Comment, At: r.At}
+		out[i] = notifications.ClientAnswer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Decision: r.Decision, ChangedFrom: r.ChangedFrom,
+			Comment: r.Comment, DoNotContact: withdrawn[r.CandidateID], At: r.At}
 	}
-	return out
+	return out, err
 }
 
 func (a notificationSources) AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]notifications.AILimit, error) {

@@ -2258,15 +2258,43 @@ answers on a page of their own (module `shortlists`, permission
   stages; one that is already further along stays); rejecting closes it as
   Rejected, reason *Client said no*, the comment as the note (a placed or
   closed one stays). Answers and CV downloads are limited per address (120 an
-  hour).
+  hour). The top of the page names **Your contact**: the recruiter who made
+  the link, with their email and phone to tap (1.184.0; the phone is set
+  under Your account › Your phone; a recruiter no longer active shows by name
+  only).
+- **Fewer wrong taps** (1.184.0): **Ask a question first** sends the
+  recruiter the client's question (typed in the comment box) instead of an
+  answer; the stage does not move, and the client can approve or reject
+  later, or ask another. For 30 minutes after any answer, **Change my
+  answer** takes it back: an approval or rejection moves the candidate back
+  to the stage and step they were at before, waiting there as long as
+  before (unless the recruiter has moved them since, even within the stage,
+  which stays) and clears a rejection's reason, and the client can answer
+  again. After 30 minutes an approval or rejection stands
+  (`SHORTLIST_ANSWER_FINAL`: the page says to contact the recruiter).
 - **What the recruiter sees** (Client links on the job): each link's status
   (open, expired, revoked), whether and when the client opened it, and each
-  candidate's answer and comment. **Revoke** stops a link at once. Whoever
-  sent the link gets each answer in the bell, with the client's comment, for
-  seven days, and in the morning email (1.50.0).
+  candidate's answer and comment (how many have a question, and "changed
+  their answer: was …" after Change my answer). **Revoke** stops a link at
+  once. Whoever sent the link gets each answer in the bell, with the client's
+  comment or question, for seven days, and in the morning email (1.50.0); a
+  changed answer says so ("Client took back their approval of …", "Client
+  changed their answer: rejected …").
+- **Tell the candidate** (1.184.0): an approval or rejection in the bell has
+  **Tell <name>: Email · WhatsApp**, which opens the usual email composer (with
+  `emails:send`) or WhatsApp message (also `notes:create`) for that candidate
+  with a short message filled in to change before sending: good news that the
+  client would like to meet them, or a kind not-progressing note. Never the
+  client's comment. Not offered for a question, nor for a candidate who
+  withdrew consent; an email still goes through the do-not-contact check.
+  For the 30 minutes the client may still change the answer, the bell says
+  so ("The client can change it until 3:04 PM"), so the candidate is not
+  told too soon.
 - **Activity**: making a link (job, and each candidate), the client's first
   visit, every answer (job and candidate, "The client approved …") and
-  revoking are in the audit log and on the timelines; salary never is.
+  revoking are in the audit log and on the timelines; salary never is. A
+  question reads "The client asked about …"; Change my answer is logged as
+  `client_shortlist.answer_changed` ("took back their approval of …").
 
 ## Offers ✅
 

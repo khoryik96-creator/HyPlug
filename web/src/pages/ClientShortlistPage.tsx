@@ -1,12 +1,14 @@
 // The client's shortlist page (no sign-in): the candidates a recruiter chose,
-// each with their CV, to approve or reject with a comment. Lives at
-// /shortlist/<token>.
+// each with their CV, to approve or reject with a comment, or ask about
+// first; an answer can be changed for 30 minutes. It says how to reach the
+// recruiter. Lives at /shortlist/<token>.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { PdfFrame } from "../components/PdfFrame";
+import { ClientDecide, type Decision } from "../components/shortlists/ClientDecide";
 
 type Page = Schemas["PublicClientShortlist"];
 type Item = Schemas["PublicShortlistCandidate"];
@@ -56,34 +58,51 @@ export function ClientShortlistPage({ token }: { token: string }) {
     queryKey: key,
     queryFn: async () => unwrap(await api.GET("/v1/public/client-shortlists/{shortlistToken}", { params: { path: { shortlistToken: token } } })),
   });
+  const path = (id: string) => ({ params: { path: { shortlistToken: token, shortlistCandidateId: id } } });
+  const done = { onSuccess: (p: Page) => { queryClient.setQueryData(key, p); }, onError: async () => { await queryClient.invalidateQueries({ queryKey: key }); } };
   const answer = useMutation({
-    mutationFn: async (a: { id: string; decision: Schemas["ClientShortlistDecision"]; comment: string }) =>
+    mutationFn: async (a: { id: string; decision: Decision; comment: string }) =>
       unwrap(await api.POST("/v1/public/client-shortlists/{shortlistToken}/candidates/{shortlistCandidateId}/answer", {
-        params: { path: { shortlistToken: token, shortlistCandidateId: a.id } },
-        body: { decision: a.decision, ...(a.comment.trim() ? { comment: a.comment } : {}) },
+        ...path(a.id), body: { decision: a.decision, ...(a.comment.trim() ? { comment: a.comment } : {}) },
       })),
-    onSuccess: (p) => { queryClient.setQueryData(key, p); },
-    onError: async () => { await queryClient.invalidateQueries({ queryKey: key }); },
+    ...done,
+  });
+  // "Change my answer": taken back, to answer again.
+  const takeBack = useMutation({
+    mutationFn: async (id: string) => unwrap(await api.DELETE("/v1/public/client-shortlists/{shortlistToken}/candidates/{shortlistCandidateId}/answer", path(id))),
+    ...done,
   });
   const p = page.data;
   return (
     <div className="booking-page shortlist-page">
       <main className="booking-card shortlist-card">
         {!p ? (page.error ? <ErrorMessage error={page.error} /> : <p className="muted">Loading…</p>) : (
-          <Shortlist p={p} token={token} busy={answer.isPending} error={answer.error}
-            onAnswer={(id, decision, comment) => { answer.mutate({ id, decision, comment }); }} />
+          <Shortlist p={p} token={token} busy={answer.isPending || takeBack.isPending} error={answer.error ?? takeBack.error}
+            onAnswer={(id, decision, comment) => { takeBack.reset(); answer.mutate({ id, decision, comment }); }}
+            onTakeBack={(id) => { answer.reset(); takeBack.mutate(id); }} />
         )}
       </main>
     </div>
   );
 }
 
-function Shortlist({ p, token, busy, error, onAnswer }: {
-  p: Page; token: string; busy: boolean; error: Error | null;
-  onAnswer: (id: string, decision: Schemas["ClientShortlistDecision"], comment: string) => void;
-}) {
+/** How to reach the recruiter who sent the link: email and phone (tapped on a phone, it rings). */
+function Contact({ p }: { p: Page }) {
+  if (!p.recruiterEmail && !p.recruiterPhone) return null;
+  return (
+    <p className="shortlist-contact">
+      <span className="muted">Your contact: </span><strong>{p.recruiterName ?? p.agencyName}</strong>
+      {p.recruiterEmail && <> · <a href={`mailto:${p.recruiterEmail}`}>{p.recruiterEmail}</a></>}
+      {p.recruiterPhone && <> · <a href={`tel:${p.recruiterPhone.replace(/[^\d+]/g, "")}`}>{p.recruiterPhone}</a></>}
+    </p>
+  );
+}
+
+type Answering = { busy: boolean; onAnswer: (id: string, decision: Decision, comment: string) => void; onTakeBack: (id: string) => void };
+
+function Shortlist({ p, token, error, ...answering }: { p: Page; token: string; error: Error | null } & Answering) {
   const who = p.recruiterName ?? p.agencyName;
-  const answered = p.candidates.filter((c) => c.decision).length;
+  const answered = p.candidates.filter((c) => c.decision === "approved" || c.decision === "rejected").length;
   return (
     <>
       <p className="booking-company">{p.agencyName}</p>
@@ -93,18 +112,20 @@ function Shortlist({ p, token, busy, error, onAnswer }: {
           From {who} · {p.candidates.length} candidate{p.candidates.length === 1 ? "" : "s"} · open until {day(p.expiresAt)}
         </p>
       )}
+      <Contact p={p} />
       {p.status === "revoked" && <p className="booking-note">This link was withdrawn. Ask {who} for a new one if you still need it.</p>}
       {p.status === "expired" && <p className="booking-note">This link has expired. Ask {who} for a new one.</p>}
       {p.status === "open" && (
         <>
           {p.message && <blockquote className="shortlist-message">{p.message}</blockquote>}
           <p className="shortlist-howto">
-            Open each CV, then approve the candidates you would like to interview or reject the others. A comment helps {who} (optional). Each answer goes to {who} at once.
+            Open each CV, then approve the candidates you would like to interview or reject the others. Not sure yet? Ask {who} a question first.
+            A comment helps {who} (optional). Each answer goes to {who} at once, and you can change it for 30 minutes.
             {" "}<span className="muted">{answered} of {p.candidates.length} answered.</span>
           </p>
           <ErrorMessage error={error} />
           <ol className="shortlist-list">
-            {p.candidates.map((c, i) => <Candidate key={c.id} c={c} n={i + 1} token={token} busy={busy} who={who} onAnswer={onAnswer} />)}
+            {p.candidates.map((c, i) => <Candidate key={c.id} c={c} n={i + 1} token={token} who={who} {...answering} />)}
           </ol>
           {p.candidates.length === 0 && <p className="booking-note">There is no one on this shortlist any more.</p>}
         </>
@@ -113,11 +134,7 @@ function Shortlist({ p, token, busy, error, onAnswer }: {
   );
 }
 
-function Candidate({ c, n, token, busy, who, onAnswer }: {
-  c: Item; n: number; token: string; busy: boolean; who: string;
-  onAnswer: (id: string, decision: Schemas["ClientShortlistDecision"], comment: string) => void;
-}) {
-  const [comment, setComment] = useState("");
+function Candidate({ c, n, token, who, ...answering }: { c: Item; n: number; token: string; who: string } & Answering) {
   const [shown, setShown] = useState(false);
   // A PDF shows on the page (on a phone, in a tab of its own); a Word file downloads.
   const cv = useMutation({
@@ -161,24 +178,7 @@ function Candidate({ c, n, token, busy, who, onAnswer }: {
       {c.note && <p className="shortlist-note"><span className="muted small">{who}: </span>{c.note}</p>}
       <ErrorMessage error={cv.error} />
       {copy && <PdfFrame className="shortlist-frame" title={`CV of ${c.label}`} url={copy.url} file={copy.blob} />}
-      {c.decision ? (
-        <p className={`shortlist-answer ${c.decision}`} role="status">
-          <strong>{c.decision === "approved" ? "✓ Approved" : "✕ Rejected"}</strong>
-          {c.answeredAt && <span className="muted small"> · {day(c.answeredAt)}</span>}
-          {c.comment && <span className="shortlist-comment">“{c.comment}”</span>}
-        </p>
-      ) : (
-        <div className="shortlist-decide">
-          <label className="field">Comment (optional)
-            <textarea rows={2} maxLength={2000} value={comment} placeholder="e.g. Strong on reporting; can they start in March?"
-              onChange={(e) => { setComment(e.target.value); }} />
-          </label>
-          <div className="row">
-            <button type="button" className="primary approve" disabled={busy} onClick={() => { onAnswer(c.id, "approved", comment); }}>Approve for interview</button>
-            <button type="button" className="reject" disabled={busy} onClick={() => { onAnswer(c.id, "rejected", comment); }}>Reject</button>
-          </div>
-        </div>
-      )}
+      <ClientDecide c={c} who={who} {...answering} />
     </li>
   );
 }
