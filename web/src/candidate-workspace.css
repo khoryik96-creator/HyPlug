@@ -144,3 +144,21 @@
 .copy-text:focus-visible { outline: 2px solid #7653ed; outline-offset: 2px; border-radius: 3px; }
 .copy-done { font-size: 11px; color: #15803d; font-weight: 700; white-space: nowrap; }
 @media (max-width: 760px) { .candidate-banner .contact-plate { min-width: 0; max-width: none; width: 100%; } }
+/* Where they are now (1.186.0): under the name, the jobs they are on now, then the last contact. Wraps on a phone. */
+.banner-now { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 12px; }
+.now-jobs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.now-jobs > li { min-width: 0; max-width: 100%; }
+.now-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; max-width: 100%; box-sizing: border-box; padding: 4px 11px;
+  border-radius: 999px; background: rgb(255 255 255 / .82); border: 1px solid rgb(0 0 0 / .08); color: inherit; text-decoration: none; line-height: 1.4; }
+.now-chip:hover, .now-chip:focus-visible { border-color: #7653ed; }
+.now-job { overflow-wrap: anywhere; }
+.now-job strong { font-weight: 650; }
+.now-stage { color: #5b3fd0; font-weight: 600; }
+.now-days { color: #4b5060; }
+.now-days.amber { color: #93500a; font-weight: 650; }
+.now-days.red { color: #a8231a; font-weight: 700; }
+.now-when { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-dark, #5d3dc2); font-weight: 600; }
+.now-when svg { width: 14px; height: 14px; }
+.now-more { font-size: 12px; padding: 0; color: #5b3fd0; font-weight: 600; }
+.now-contact { margin: 0; color: #4b5060; }
+@media (max-width: 760px) { .now-chip { border-radius: 10px; } }

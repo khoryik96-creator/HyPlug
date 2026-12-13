@@ -142,8 +142,19 @@ work authorization and says which: **Local** (green), **PR** (purple),
 **Spousal / RP-T** (blue: it asks which pass), **Needs pass** (red), **Not
 known** (grey). A click saves at once, with the lost-update protection below.
 Next to the status it says since when ("since 27 Oct 2026 · 12 days"), set
-each time the status changes. **Notes and activity** come right under the
-banner. **The candidate list** marks each name with a bar in its work
+each time the status changes. **Where they are now** (1.186.0) is a thin line
+under the name: the jobs they are on now (not placed, rejected or withdrawn),
+furthest along first, each as a chip with the job and client, the stage, the
+days in that stage (amber after 7, red after 14, as on the job board) and the
+next interview booked; two at most, then "+N more", which opens the **Jobs**
+tab. A chip opens that job's pipeline. Then "Last contact: Update call 3 days
+ago, by Aisyah": the latest call, meeting, WhatsApp, note or email sent to one
+of their own addresses (never what a note says, never a salary; a reference
+check and a recorded call's transcript do not count). Each part shows only what
+the viewer's role reads already (pipeline:read, interviews:read, notes:read,
+emails:read), from the same reads as the tabs; with no live job and no contact
+the line is not there. Phone numbers are unchanged (click to copy).
+**Notes and activity** come right under the banner. **The candidate list** marks each name with a bar in its work
 authorization colour (Local, PR, Spousal / RP-T, Needs pass, Not known; a
 legend sits above the table) and, by default, shows role, status with since
 when, notice period, current and expected salary ("Restricted" for roles
