@@ -344,7 +344,7 @@ func (q *Queries) GetNamedRole(ctx context.Context, id string) (NamedRole, error
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed FROM user_preference WHERE user_id = app_current_user()
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen FROM user_preference WHERE user_id = app_current_user()
 `
 
 type GetPreferencesRow struct {
@@ -353,6 +353,7 @@ type GetPreferencesRow struct {
 	Favourites        []byte
 	FavouritesVersion int32
 	GuideDismissed    bool
+	WhatsNewSeen      *string
 }
 
 // The signed-in person's own settings (none until they change one).
@@ -365,6 +366,7 @@ func (q *Queries) GetPreferences(ctx context.Context) (GetPreferencesRow, error)
 		&i.Favourites,
 		&i.FavouritesVersion,
 		&i.GuideDismissed,
+		&i.WhatsNewSeen,
 	)
 	return i, err
 }
@@ -1701,6 +1703,25 @@ type SetUserNamedRoleParams struct {
 func (q *Queries) SetUserNamedRole(ctx context.Context, arg SetUserNamedRoleParams) error {
 	_, err := q.db.Exec(ctx, setUserNamedRole, arg.NamedRoleID, arg.ID)
 	return err
+}
+
+const setWhatsNewSeen = `-- name: SetWhatsNewSeen :execrows
+INSERT INTO user_preference (tenant_id, user_id, whats_new_seen)
+VALUES (app_current_tenant(), app_current_user(), $1::text)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET whats_new_seen = EXCLUDED.whats_new_seen, updated_at = now()
+WHERE user_preference.whats_new_seen IS NULL
+   OR string_to_array(EXCLUDED.whats_new_seen, '.')::int[] > string_to_array(user_preference.whats_new_seen, '.')::int[]
+`
+
+// What's new seen up to a version: never back to an older one (a tab not
+// reloaded since an update closing its panel), compared as numbers. 0 rows:
+// a newer one was kept.
+func (q *Queries) SetWhatsNewSeen(ctx context.Context, whatsNewSeen string) (int64, error) {
+	result, err := q.db.Exec(ctx, setWhatsNewSeen, whatsNewSeen)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const signInMethods = `-- name: SignInMethods :many

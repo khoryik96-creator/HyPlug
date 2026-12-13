@@ -13387,6 +13387,15 @@ class Preferences(BaseModel):
             description="You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
         ),
     ] = None
+    whatsNewSeen: Annotated[
+        str | None,
+        Field(
+            description="The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).\n",
+            examples=["1.190.0"],
+            max_length=17,
+            pattern="^[0-9]{1,4}\\.[0-9]{1,5}\\.[0-9]{1,6}$",
+        ),
+    ] = None
 
 
 class Session(BaseModel):

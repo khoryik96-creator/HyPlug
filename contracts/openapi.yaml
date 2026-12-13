@@ -6897,7 +6897,7 @@ paths:
     get:
       operationId: getMyPreferences
       tags: [identity]
-      summary: Your own settings, such as the columns of your candidate list, your dashboard's order and its getting-started checklist
+      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen
       x-permission: authenticated
       responses:
         '200':
@@ -18592,6 +18592,14 @@ components:
         guideDismissed:
           type: boolean
           description: "You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
+        whatsNewSeen:
+          type: string
+          pattern: '^[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,6}$'
+          maxLength: 17
+          example: 1.190.0
+          description: >
+            The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
+
     Favourites:
       type: object
       additionalProperties: false

@@ -38,6 +38,8 @@ and pull request (`.github/workflows/ci.yml`).
 | Wrong or missing settings in production | Startup lists every problem and stops; production refuses development secrets | `config.Load` |
 | Secrets or salaries in logs | Salaries are never logged or audited; signed download links are not logged | audit + logging code |
 | A fixed bug coming back | Every fix ships with a test that fails without the fix (PR checklist) | review |
+| A feature merged half-reviewed, its fixes following as another version | The whole branch is code-reviewed and fixed before it is merged (AGENTS.md rule 14, PR checklist) | review |
+| An update nobody is told about | A web test fails when VERSION has no entry at the top of `docs/whats-new.md`; the build stops on an entry written in another form | `web/whatsNew.test.ts`, `web/whatsNew.ts` |
 | A new module done differently | The generator creates it in the standard layout, already passing every check; CI generates one and runs everything | `task new:module`, CI scaffold step |
 | Cross-language bugs only visible end to end | A real API + Go worker + Python worker test runs in CI | `task e2e`, CI `e2e` job |
 | A known security hole in a dependency or an image | CI fails on a high or critical hole with a fix (govulncheck, Trivy on every lock file and on each image built), also weekly; Dependabot proposes the fixes; actions are pinned to commits | `task audit`, CI `vulnerabilities` and `docker` jobs, [SECURITY.md](../SECURITY.md) |

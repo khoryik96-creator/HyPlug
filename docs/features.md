@@ -106,7 +106,22 @@ server still has this version (the connection dropped), "This page could not
 be loaded" with Reload. The app's page itself is asked for again on every
 visit (a quick "unchanged" when it is), so Reload always brings the new
 version, and a code file an update removed is not found rather than answered
-with the app's page. **Ad blockers.** No class or id in the app looks like an
+with the app's page. **What's new** (1.190.0): after an update, a small panel
+above the page (under the top bar, covering nothing) lists what changed since
+the person last looked, newest first, each with its version number and one or
+two plain lines (what changed, then what to check); up to three, with "And N
+more updates since you last looked, in See all" beyond. **Got it** closes it
+until the next update; **See all**, and **What's new** beside the version
+number in the top bar, open the whole list in a window ("New to you" on those
+not seen yet), which counts as seen too. What was seen is kept for each person
+on the server (`whatsNewSeen` in `/v1/me/preferences`), so closing it on one
+computer closes it on the others, and a tab still on an older version never
+brings it back. Someone who never saw one (new, or before 1.190.0) gets the
+running version's entry only. Nothing shows while their preferences load or
+cannot be read, and nothing ever has to be closed to carry on working. The
+list is `docs/whats-new.md`, read when the app is built (a form written
+wrong stops the build, naming the line); every VERSION gets an entry (a web
+test fails without it, AGENTS.md rule 14). **Ad blockers.** No class or id in the app looks like an
 advert (`ad-…`, `adv-…`, `sponsor…`): blockers hide those on every site, and
 once hid a job ad's text (`blockerSafeClasses.test.ts`).
 

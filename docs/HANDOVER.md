@@ -97,7 +97,10 @@ queue. Every module's API is a contract in `contracts/modules/*.yaml`.
   lists the typical ones; add to it when a vertical's titles are misread).
 - Build on a branch and push it; **main moves only when the owner says
   "merge"** (fast-forward, no pull requests unless asked). Raise `VERSION`
-  with every update (minor for features, patch for fixes).
+  with every update (minor for features, patch for fixes) and give it a
+  plain What's new entry (`docs/whats-new.md`). Review the whole branch and
+  fix the findings before it is merged, so a feature arrives as one version
+  (AGENTS.md rule 14).
 - Several helpers work at once and see each other only through GitHub: keep
   your WORKING-ON.md entry current and push often.
 - Every screen change: a screenshot in the real app, shown when reporting.
