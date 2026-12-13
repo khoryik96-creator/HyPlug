@@ -8,10 +8,11 @@ import traceback
 from typing import TYPE_CHECKING
 
 from ..contracts import DocumentCvParsedJob, DocumentParseCvJob, JobKind, ParsedProfile
+from ..learned.model import Learned
 from ..parsing import parse_cv
 from ..providers import ProviderError
 from ..queue import FollowUp
-from . import cv_ai, cv_history
+from . import cv_ai, cv_contacts, cv_history
 from .ai_answers import Answers, kept_from
 
 if TYPE_CHECKING:
@@ -23,10 +24,13 @@ RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wir
 
 
 def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
-    tokens = 0
+    tokens = saved = 0
     ai: Answers | None = None
     try:
-        profile = parse_cv(payload.text, file_name=payload.fileName)
+        learned = Learned.of(payload.learned)
+        profile = parse_cv(payload.text, file_name=payload.fileName, learned=learned)
+        # What the learned scorer is sure of, the AI does not double-check (1.194.0).
+        sure = learned.sure(profile.confidence, cv_contacts.FIELDS) if learned else frozenset()
         provider = None
         if payload.useAi and payload.aiText:
             try:
@@ -43,9 +47,10 @@ def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
                 # The AI reads the work history whenever it is on (the rules confuse a
                 # client or a team with the employer), then fills what is still missing.
                 labels = [i.root for i in payload.industries or []]
-                history = cv_history.read(profile, payload.aiText, ai, labels)  # never the salary figures
+                # never the salary figures
+                history = cv_history.read(profile, payload.aiText, ai, labels, sure)
                 filled = cv_ai.fill(history.profile, payload.aiText, ai)
-                profile, tokens = filled.profile, history.tokens + filled.tokens
+                profile, tokens, saved = filled.profile, history.tokens + filled.tokens, history.saved
             except Exception:  # an AI-step bug must not lose the rules' reading
                 log.warning("ai fill failed", exc_info=True, extra={"document_id": payload.documentId.root})
     except Exception as exc:  # a rule bug must not leave the CV "being read" forever
@@ -64,9 +69,10 @@ def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
             "schools": len(profile.education),
             "skills": len(profile.skills),
             "ai_tokens": tokens,
+            "ai_checks_saved": saved,
         },
     )
-    return [_result(payload, profile, None, tokens, ai)]
+    return [_result(payload, profile, None, tokens=tokens, ai=ai, saved=saved)]
 
 
 def where(exc: BaseException) -> str:
@@ -83,8 +89,10 @@ def _result(
     payload: DocumentParseCvJob,
     profile: ParsedProfile | None,
     error: str | None,
+    *,
     tokens: int = 0,
     ai: Answers | None = None,
+    saved: int = 0,
 ) -> FollowUp:
     return FollowUp(
         queue=RESULT_QUEUE,
@@ -96,5 +104,6 @@ def _result(
             aiTokens=tokens,
             runKey=payload.runKey,  # unchanged: the reading's AI use counts once
             aiAnswers=ai.to_keep() if ai is not None else None,  # kept with the text for its next reading
+            aiChecksSaved=saved,
         ),
     )

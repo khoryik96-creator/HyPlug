@@ -7891,7 +7891,7 @@ export interface components {
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -9302,10 +9302,10 @@ export interface components {
             why?: components["schemas"]["MeaningWhy"] | null;
         };
         /**
-         * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
+         * @description Use nextCursor for any sort. nextOffset remains available for older clients and as a fallback. name is A to Z (accents ignored), notice shortest first; unknown notice periods and salaries come last. updated_desc is the most recently updated first (the Updated column), updated_asc the longest untouched first. Salary sorts use monthly equivalents, ringgit first and each other currency together, and only for roles that may see salaries.
          * @enum {string}
          */
-        CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc";
+        CandidateSort: "newest" | "name" | "name_desc" | "notice" | "notice_desc" | "current_salary_asc" | "current_salary_desc" | "expected_salary_asc" | "expected_salary_desc" | "updated_desc" | "updated_asc";
         CandidateSearchPage: {
             /** @description With a sort other than newest, pass as offset for the next page. */
             nextOffset?: number | null;
@@ -11278,6 +11278,19 @@ export interface components {
             dropped: number;
             /** @description The name, email or phone the rules and the AI read differently (the AI is asked for them whenever it reads a CV, in the same question as the work history). The field's value is the rules' reading; other is the AI's. Both quote the CV (checked again here); when only one does, that one is the field's value and nothing is listed. Review details shows the field amber, "Read two ways: check", with both. */
             readTwoWays?: components["schemas"]["TwoWayReading"][];
+            /** @description The pass the CV says the candidate holds, the evidence for a work authorization: value rp_t, spouse_visa or permanent_resident, quote the words naming it. null when it names none of theirs (a pass in a duty, "Processed Dependant's Pass renewals", is not). Left out by readers before 1.194.0: the server then reads the CV's text for passes, as before. */
+            workPass?: components["schemas"]["SourcedText"] | null;
+            confidence?: components["schemas"]["CvReadingConfidence"];
+        };
+        /** @description How likely each value read is right (0 to 1), by the learned scorer; left out when the CV was read by the rules alone. */
+        CvReadingConfidence: {
+            fullName?: number;
+            email?: number;
+            phone?: number;
+            location?: number;
+            nationality?: number;
+            residenceCountry?: number;
+            workPass?: number;
         };
         TwoWayReading: {
             field: components["schemas"]["TwoWayField"];
@@ -11309,6 +11322,22 @@ export interface components {
             byReader: components["schemas"]["CvReadingReaderCount"][];
             /** @description The newest 200, each linking to its CV. */
             items: components["schemas"]["CvReadingCorrection"][];
+            learned?: components["schemas"]["CvReaderStatus"];
+        };
+        /** @description The CV reader learning from corrections (1.194.0), from every company on the server: numbers only, never the values. */
+        CvReaderStatus: {
+            /** @description The newest learned scorer (learned@3); null before the first training. */
+            version: string | null;
+            /** @description CVs are read with it: trained on enough corrections and better than the fixed scores on CVs held out. */
+            active: boolean;
+            /** @description Corrections it was trained on (every company's). */
+            corrections: number;
+            /** @description Corrections it needs before it is used. */
+            minimum: number;
+            /** Format: date-time */
+            trainedAt: string | null;
+            /** @description This company's CVs whose name, email or phone the learned scorer was sure of, so the AI did not double-check them (one per detail, latest readings). */
+            aiChecksSaved: number;
         };
         CvReadingFieldCount: {
             field: components["schemas"]["CvReadField"];
@@ -11360,6 +11389,7 @@ export interface components {
             fileName?: string;
             /** @description The hp cv-recheck run, sent back unchanged. */
             batchId: string;
+            learned?: components["schemas"]["CvReaderModel"];
         };
         DocumentCvRecheckedJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -11408,6 +11438,7 @@ export interface components {
             runKey?: string;
             /** @description The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI. */
             aiAnswers?: components["schemas"]["AiAnswer"][];
+            learned?: components["schemas"]["CvReaderModel"];
         };
         DocumentCvParsedJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -11419,6 +11450,8 @@ export interface components {
             runKey?: string;
             /** @description Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it. */
             aiAnswers?: components["schemas"]["AiAnswer"][];
+            /** @description Of the name, email and phone, how many the learned scorer was sure of, so the AI read the work history without double-checking them. */
+            aiChecksSaved?: number;
         };
         /** @description One question to the AI about a CV's text and its answer. */
         AiAnswer: {
@@ -11426,6 +11459,113 @@ export interface components {
             key: string;
             /** @description The AI's answer, as it came. */
             text: string;
+        };
+        /** @description The learned scorer the CV reader picks among its own values with (learned@version): weights for layout and format clues, numbers only, never words. Only the fields it does better than the fixed scores are listed; the others are read by the rules alone. */
+        CvReaderModel: {
+            version: number;
+            /** @description The clues the weights are for; another list is not used. */
+            features: string;
+            fields: components["schemas"]["CvReaderWeightsByField"];
+        };
+        CvReaderWeightsByField: {
+            fullName?: components["schemas"]["CvReaderWeights"];
+            email?: components["schemas"]["CvReaderWeights"];
+            phone?: components["schemas"]["CvReaderWeights"];
+            location?: components["schemas"]["CvReaderWeights"];
+            nationality?: components["schemas"]["CvReaderWeights"];
+            residenceCountry?: components["schemas"]["CvReaderWeights"];
+            workPass?: components["schemas"]["CvReaderWeights"];
+        };
+        CvReaderWeights: {
+            weights: number[];
+            bias: number;
+            /** @description A value this likely right or more is sure: the AI need not double-check it (2: never). */
+            sureFrom: number;
+        };
+        /** @description A CV a person reviewed and the values its candidate holds now (what a person set or kept), for the fields the scorer learns. The text has salary figures taken out; salary is never a field. */
+        CvReaderExample: {
+            /** @description Which CV of the run (a number, not an id). */
+            group: number;
+            text: string;
+            fileName?: string;
+            right: components["schemas"]["CvReaderRight"];
+        };
+        CvReaderRight: {
+            fullName?: string;
+            email?: string;
+            phone?: string;
+            location?: string;
+            nationality?: string;
+            residenceCountry?: string;
+            /**
+             * @description From the work authorization a person set: the pass it rests on, or none (a citizen, or one who needs a visa).
+             * @enum {string}
+             */
+            workPass?: "rp_t" | "spouse_visa" | "permanent_resident" | "none";
+        };
+        CvReaderFeaturesJob: {
+            runId: string;
+            batch: number;
+            examples: components["schemas"]["CvReaderExample"][];
+        };
+        /** @description One value the reader could give a field, as numbers. */
+        CvReaderRow: {
+            group: number;
+            /** @description It is what the candidate holds now. */
+            label: boolean;
+            /** @description The fixed rules' choice. */
+            fixed: boolean;
+            features: number[];
+        };
+        CvReaderRowsByField: {
+            fullName?: components["schemas"]["CvReaderRow"][];
+            email?: components["schemas"]["CvReaderRow"][];
+            phone?: components["schemas"]["CvReaderRow"][];
+            location?: components["schemas"]["CvReaderRow"][];
+            nationality?: components["schemas"]["CvReaderRow"][];
+            residenceCountry?: components["schemas"]["CvReaderRow"][];
+            workPass?: components["schemas"]["CvReaderRow"][];
+        };
+        CvReaderFeaturedJob: {
+            runId: string;
+            batch: number;
+            features: string;
+            rows: components["schemas"]["CvReaderRowsByField"];
+        };
+        CvReaderFitJob: {
+            runId: string;
+            features: string;
+            rows: components["schemas"]["CvReaderRowsByField"];
+        };
+        /** @description One field's weights and how they did on the CVs held out. */
+        CvReaderFieldFit: {
+            weights: number[];
+            bias: number;
+            sureFrom: number;
+            /** @description CVs it was trained on. */
+            examples: number;
+            /** @description CVs held out to check it. */
+            heldOut: number;
+            /** @description Of them, read right with the weights. */
+            learnedRight: number;
+            /** @description Of them, read right by the fixed rules. */
+            fixedRight: number;
+            /** @description At least as good as the fixed rules on the CVs held out. */
+            use: boolean;
+        };
+        CvReaderFitByField: {
+            fullName?: components["schemas"]["CvReaderFieldFit"];
+            email?: components["schemas"]["CvReaderFieldFit"];
+            phone?: components["schemas"]["CvReaderFieldFit"];
+            location?: components["schemas"]["CvReaderFieldFit"];
+            nationality?: components["schemas"]["CvReaderFieldFit"];
+            residenceCountry?: components["schemas"]["CvReaderFieldFit"];
+            workPass?: components["schemas"]["CvReaderFieldFit"];
+        };
+        CvReaderFittedJob: {
+            runId: string;
+            features: string;
+            fields: components["schemas"]["CvReaderFitByField"];
         };
         OutlookAddressList: {
             items: components["schemas"]["OutlookAddress"][];

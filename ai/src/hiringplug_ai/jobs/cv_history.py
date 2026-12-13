@@ -21,6 +21,7 @@ from ..contracts import ParsedJob, ParsedProfile, SourcedText
 from ..cvstudio import answer_json
 from ..providers import Provider, ProviderError
 from . import cv_contacts
+from .ai_answers import Answers
 
 MAX_CV_CHARS = 14000
 MAX_JOBS = 12
@@ -89,6 +90,7 @@ _TYPOGRAPHIC = str.maketrans(
 class History:
     profile: ParsedProfile
     tokens: int
+    saved: int = 0  # contacts not double-checked: the learned scorer was sure of them
 
 
 def _plain(text: str) -> str:
@@ -151,13 +153,15 @@ def industry(answer: dict[str, Any], newest: ParsedJob | None) -> SourcedText | 
     return SourcedText(value=words, quote=newest.company.quote)
 
 
-def prompt(text: str, industries: list[str]) -> str:
-    """The task, with the company's industry list for the AI to choose from when there is one."""
+def prompt(text: str, industries: list[str], sure: frozenset[str] = frozenset()) -> str:
+    """The task, with the company's industry list for the AI to choose from when there is one,
+    asking for the contacts the learned scorer is not sure of."""
+    task = cv_contacts.asking_only(TASK, sure)
     if not industries:
-        return f"{TASK.replace('INDUSTRY', FREE_INDUSTRY)}\n\nCV:\n{text[:MAX_CV_CHARS]}"
+        return f"{task.replace('INDUSTRY', FREE_INDUSTRY)}\n\nCV:\n{text[:MAX_CV_CHARS]}"
     listed = "\n".join(f"- {label}" for label in industries[:400])
     return (
-        f"{TASK.replace('INDUSTRY', LISTED_INDUSTRY)}\n\nINDUSTRIES:\n{listed}\n\nCV:\n{text[:MAX_CV_CHARS]}"
+        f"{task.replace('INDUSTRY', LISTED_INDUSTRY)}\n\nINDUSTRIES:\n{listed}\n\nCV:\n{text[:MAX_CV_CHARS]}"
     )
 
 
@@ -205,19 +209,30 @@ def merged_jobs(found: list[ParsedJob], existing: list[ParsedJob]) -> list[Parse
     return sorted(merged, key=lambda j: (j.current, j.startDate or ""), reverse=True)[:30]
 
 
-def read(profile: ParsedProfile, text: str, ai: Provider, industries: list[str] | None = None) -> History:
-    """Reconcile grounded AI work history with the jobs found by the rules."""
+def read(
+    profile: ParsedProfile,
+    text: str,
+    ai: Provider,
+    industries: list[str] | None = None,
+    sure: frozenset[str] = frozenset(),
+) -> History:
+    """Reconcile grounded AI work history with the jobs found by the rules; the
+    contacts the learned scorer is sure of (`sure`) are not double-checked,
+    unless the whole question's answer is kept from an earlier reading (free)."""
+    labels = industries or []
+    if sure and isinstance(ai, Answers) and ai.has(SYSTEM, prompt(text, labels), MAX_ANSWER_TOKENS):
+        sure = frozenset()
     try:
-        done = ai.complete(SYSTEM, prompt(text, industries or []), max_tokens=MAX_ANSWER_TOKENS)
+        done = ai.complete(SYSTEM, prompt(text, labels, sure), max_tokens=MAX_ANSWER_TOKENS)
     except ProviderError:
         return History(profile, 0)  # the rules' reading stands
-    tokens = done.input_tokens + done.output_tokens
+    tokens, saved = done.input_tokens + done.output_tokens, len(sure)
     answer = answer_json(done.text)
     if answer:  # the name, email and phone it copied, compared with the rules' (no extra call)
-        profile = cv_contacts.reconcile(profile, answer, text)
+        profile = cv_contacts.reconcile(profile, answer, text, sure)
     found = jobs(answer, text) if answer else []
     if not found:
-        return History(profile, tokens)
+        return History(profile, tokens, saved)
     p = profile.model_copy(deep=True)
     p.experience = merged_jobs(found, profile.experience)
     first = (answer or {})["jobs"][0]
@@ -225,4 +240,4 @@ def read(profile: ParsedProfile, text: str, ai: Provider, industries: list[str] 
     if isinstance(first, dict) and newest.company == _quoted(first.get("company"), _plain(text)):
         p.industry = industry(answer or {}, newest) or p.industry
     p.parser = f"{profile.parser}+ai-history"
-    return History(p, tokens)
+    return History(p, tokens, saved)

@@ -57,20 +57,23 @@ export const nextPage = (last: { nextCursor?: string | null; nextOffset?: number
 
 /**
  * Columns whose header sorts the list, like a spreadsheet: the first click
- * sorts A to Z, shortest or lowest first; the next click flips it.
+ * sorts A to Z, shortest or lowest first (a date: the newest first); the next
+ * click flips it.
  */
-export const SORTABLE: Record<string, { asc: CandidateSort; desc: CandidateSort; salary?: boolean }> = {
+export const SORTABLE: Record<string, { asc: CandidateSort; desc: CandidateSort; salary?: boolean; newestFirst?: boolean }> = {
   name: { asc: "name", desc: "name_desc" },
   noticePeriod: { asc: "notice", desc: "notice_desc" },
   currentSalary: { asc: "current_salary_asc", desc: "current_salary_desc", salary: true },
   expectedSalary: { asc: "expected_salary_asc", desc: "expected_salary_desc", salary: true },
+  updated: { asc: "updated_asc", desc: "updated_desc", newestFirst: true },
 };
 
 /** The next order when a header is clicked: its first order, or the other one if it is sorted already. */
 export function flipSort(current: CandidateSort, column: string): CandidateSort {
   const c = SORTABLE[column];
   if (!c) return current;
-  return current === c.asc ? c.desc : c.asc;
+  const [first, second] = c.newestFirst ? [c.desc, c.asc] : [c.asc, c.desc];
+  return current === first ? second : first;
 }
 
 /** Whether (and which way) a column's header shows the list sorted. */

@@ -129,7 +129,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT @max_rows::integer;
 
 -- An outcome suggested while a call is saved (call_outcome_suggestion,
--- 00303): for whoever asked, an hour.
+-- 00302): for whoever asked, an hour.
 -- name: InsertOutcomeSuggestion :one
 INSERT INTO call_outcome_suggestion (tenant_id, created_by) VALUES (app_current_tenant(), app_current_user()) RETURNING id;
 
@@ -145,7 +145,7 @@ UPDATE call_outcome_suggestion SET status = @status, outcome = sqlc.narg(outcome
 -- name: DeleteOldOutcomeSuggestions :exec
 DELETE FROM call_outcome_suggestion WHERE created_at < now() - interval '1 hour';
 
--- The outcome model learned (call_outcome_model, 00303: the whole server's,
+-- The outcome model learned (call_outcome_model, 00302: the whole server's,
 -- written only through its functions); no row before the first gather.
 -- name: OutcomeModel :one
 SELECT * FROM call_outcome_model;

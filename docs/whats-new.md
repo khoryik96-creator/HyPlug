@@ -23,6 +23,14 @@ number is not the top one here.
 - Calls end in one tap: Interested, Not now, Not interested, Call back, No answer or Voicemail, shown on the timeline (optional). Call back offers a day to be reminded. Once HyPlug has learned from enough calls it suggests one: tap it to choose it.
 - With the AI off or its limit used, call notes said aloud are still sorted into the boxes, roughly and free: each sentence as said, in the box nearest in meaning. Check each box before saving.
 
+## 1.194.0
+- The CV reader learns from the corrections people make, in every company on this server: it picks the candidate's own name, email, phone, location, nationality, country of residence and work pass more often, always among what the CV says.
+- Check: Settings › System, under CV readings corrected, says whether CVs are read with what it learned and how many AI double-checks it saved.
+
+## 1.192.1
+- On the candidates list, each column you can sort has a clear up-and-down mark (the sorted one lit) and a hand over its name, as Name has: click to sort, again to flip.
+- The Updated column sorts too: the most recently updated first, then the longest untouched first.
+
 ## 1.192.0
 - One duplicate check everywhere a candidate comes in: the same email or LinkedIn joins them; the same phone with another name goes to Candidates › Possible duplicates, side by side with what matches, to Merge or mark Not the same person.
 - A merge can now be undone for 30 days: Undo merge on the kept candidate's history, or Settings › Merged candidates.

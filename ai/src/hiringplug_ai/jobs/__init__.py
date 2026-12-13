@@ -34,6 +34,8 @@ from ..contracts import (
     CompanyIndustryJob,
     ContactReadLinkedinJob,
     CvFormatStudioJob,
+    CvReaderFeaturesJob,
+    CvReaderFitJob,
     CvRenderStudioJob,
     DictationSortJob,
     DictationTranscribeJob,
@@ -73,6 +75,7 @@ from . import (
     format_studio,
     interview_prep,
     lead_titles,
+    learn_cv_reader,
     match_score,
     meaning_read,
     parse_cv,
@@ -329,6 +332,8 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.lead_titles_suggest: Handler(LeadTitlesSuggestJob, lead_titles.run),
     JobKind.call_outcome_suggest: Handler(CallOutcomeSuggestJob, call_outcome.run_suggest),
     JobKind.call_outcome_train: Handler(CallOutcomeTrainJob, call_outcome.run_train),
+    JobKind.cv_reader_features: Handler(CvReaderFeaturesJob, learn_cv_reader.run_features),
+    JobKind.cv_reader_fit: Handler(CvReaderFitJob, learn_cv_reader.run_fit),
 }
 
 # The jobs the worker's own meaning slot takes (searches first: a recruiter

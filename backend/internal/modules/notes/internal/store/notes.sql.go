@@ -351,7 +351,7 @@ INSERT INTO call_outcome_suggestion (tenant_id, created_by) VALUES (app_current_
 `
 
 // An outcome suggested while a call is saved (call_outcome_suggestion,
-// 00303): for whoever asked, an hour.
+// 00302): for whoever asked, an hour.
 func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 	row := q.db.QueryRow(ctx, insertOutcomeSuggestion)
 	var id string
@@ -736,7 +736,7 @@ const outcomeModel = `-- name: OutcomeModel :one
 SELECT id, examples, gathered_at, model, labels, weights, bias, learned, held_out, accuracy, baseline, active, trained_at FROM call_outcome_model
 `
 
-// The outcome model learned (call_outcome_model, 00303: the whole server's,
+// The outcome model learned (call_outcome_model, 00302: the whole server's,
 // written only through its functions); no row before the first gather.
 func (q *Queries) OutcomeModel(ctx context.Context) (CallOutcomeModel, error) {
 	row := q.db.QueryRow(ctx, outcomeModel)

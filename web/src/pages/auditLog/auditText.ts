@@ -84,6 +84,9 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "document.reading_corrected": return "Corrected what was read from a CV";
     case "document.reading_feedback": return "Told what was read wrong from a CV";
     case "document.recheck_queued": return "Asked for the corrected CVs to be read again (hp cv-recheck)";
+    case "document.learning_queued": return "Sent the corrected CVs for the CV reader to learn from";
+    case "document.cv_reader_learned": return changes.active === true ? "The CV reader learned from corrections, and reads CVs with it"
+      : "The CV reader learned from corrections (not used yet)";
     case "folder.items_added": return "Added to a folder";
     case "folder.items_removed": return "Removed from a folder";
     case "tenant.renamed": return "Renamed the company";

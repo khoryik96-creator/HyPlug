@@ -319,6 +319,19 @@ learned from (`internal/app/call_outcomes.go`); the weights learned are kept in
 `call_outcome_model`, one row for the server, written only through SECURITY
 DEFINER functions (ai-worker.md, Call outcomes). Counts only, never a call's
 words.
+The CV reader learns from those corrections (1.194.0), from every company on
+the server: `internal/app/cv_learning.go` starts a training run (the core
+worker's upkeep once a week, or `hp cv-learn`), lists the companies with
+corrections by a `SECURITY DEFINER` function (ids and counts only), and in
+each company's own transaction gathers its corrected CVs (documents module)
+with its candidates' values now (candidates module), leaving out those who
+withdrew consent (privacy module) and anything in the Bin, and queues them for
+the AI worker. The weights it fits come back as numbers and are kept in
+`cv_reader_model`, a table for the whole server with no `tenant_id` (like
+`exchange_rate`): it holds no company's data, and a check refuses any text
+in it. Each CV reading's job carries the weights in use. `hp cv-accuracy`
+counts, per field and in memory, how often readings say what candidates
+hold now.
 
 ## Web app
 

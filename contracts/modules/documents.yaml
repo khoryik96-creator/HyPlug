@@ -66,6 +66,26 @@ x-module:
       payload: DocumentCvRecheckedJob
       priority: low
       description: "Keep what hp cv-recheck's rules read from a CV, grounded as a reading is, for the command to compare with what the recruiter set (Go worker)."
+    cv_reader.features:
+      queue: ai
+      payload: CvReaderFeaturesJob
+      priority: low
+      description: "The CV reader learns from corrections (1.194.0): read a batch of reviewed CVs with the rules and send back, for each value they could give a field, its layout and format clues (numbers only) and whether it is what the candidate holds now (Python AI worker). Never the AI."
+    cv_reader.featured:
+      queue: core
+      payload: CvReaderFeaturedJob
+      priority: low
+      description: "Keep a batch's numbers for the training run; once every batch is in, queue the fit (Go worker)."
+    cv_reader.fit:
+      queue: ai
+      payload: CvReaderFitJob
+      priority: low
+      description: "Fit the learned scorer's weights to a training run's numbers, checked on CVs held out (Python AI worker)."
+    cv_reader.fitted:
+      queue: core
+      payload: CvReaderFittedJob
+      priority: low
+      description: "Keep the learned weights for the whole server (numbers only); CV readings use them once trained on enough corrections and better than the fixed scores on the CVs held out (Go worker)."
     document.render_pdf:
       queue: ai
       payload: DocumentRenderPdfJob
@@ -648,6 +668,31 @@ components:
             does, that one is the field's value and nothing is listed. Review
             details shows the field amber, "Read two ways: check", with both.
           items: { $ref: '#/components/schemas/TwoWayReading' }
+        workPass:
+          description: >
+            The pass the CV says the candidate holds, the evidence for a work
+            authorization: value rp_t, spouse_visa or permanent_resident, quote
+            the words naming it. null when it names none of theirs (a pass in a
+            duty, "Processed Dependant's Pass renewals", is not). Left out by
+            readers before 1.194.0: the server then reads the CV's text for
+            passes, as before.
+          allOf: [{ $ref: '#/components/schemas/SourcedText' }]
+          nullable: true
+        confidence: { $ref: '#/components/schemas/CvReadingConfidence' }
+    CvReadingConfidence:
+      type: object
+      additionalProperties: false
+      description: >
+        How likely each value read is right (0 to 1), by the learned scorer;
+        left out when the CV was read by the rules alone.
+      properties:
+        fullName: { type: number, minimum: 0, maximum: 1 }
+        email: { type: number, minimum: 0, maximum: 1 }
+        phone: { type: number, minimum: 0, maximum: 1 }
+        location: { type: number, minimum: 0, maximum: 1 }
+        nationality: { type: number, minimum: 0, maximum: 1 }
+        residenceCountry: { type: number, minimum: 0, maximum: 1 }
+        workPass: { type: number, minimum: 0, maximum: 1 }
     TwoWayReading:
       type: object
       additionalProperties: false
@@ -705,6 +750,24 @@ components:
           maxItems: 200
           description: The newest 200, each linking to its CV.
           items: { $ref: '#/components/schemas/CvReadingCorrection' }
+        learned: { $ref: '#/components/schemas/CvReaderStatus' }
+    CvReaderStatus:
+      type: object
+      additionalProperties: false
+      required: [version, active, corrections, minimum, trainedAt, aiChecksSaved]
+      description: >
+        The CV reader learning from corrections (1.194.0), from every company
+        on the server: numbers only, never the values.
+      properties:
+        version: { type: string, nullable: true, description: 'The newest learned scorer (learned@3); null before the first training.' }
+        active: { type: boolean, description: 'CVs are read with it: trained on enough corrections and better than the fixed scores on CVs held out.' }
+        corrections: { type: integer, minimum: 0, description: Corrections it was trained on (every company's). }
+        minimum: { type: integer, minimum: 0, description: Corrections it needs before it is used. }
+        trainedAt: { type: string, format: date-time, nullable: true }
+        aiChecksSaved:
+          type: integer
+          minimum: 0
+          description: "This company's CVs whose name, email or phone the learned scorer was sure of, so the AI did not double-check them (one per detail, latest readings)."
     CvReadingFieldCount:
       type: object
       additionalProperties: false
@@ -776,6 +839,7 @@ components:
           type: string
           pattern: '^[A-Za-z0-9]{8,40}$'
           description: "The hp cv-recheck run, sent back unchanged."
+        learned: { $ref: '#/components/schemas/CvReaderModel' }
     DocumentCvRecheckedJob:
       type: object
       additionalProperties: false
@@ -880,6 +944,7 @@ components:
             aiText, even when the allowance is used up): a question asked again
             word for word takes its answer from here and costs nothing; only a
             new question (with useAi) goes to the AI.
+        learned: { $ref: '#/components/schemas/CvReaderModel' }
     DocumentCvParsedJob:
       type: object
       additionalProperties: false
@@ -895,6 +960,11 @@ components:
           maxItems: 20
           items: { $ref: '#/components/schemas/AiAnswer' }
           description: "Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it."
+        aiChecksSaved:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: "Of the name, email and phone, how many the learned scorer was sure of, so the AI read the work history without double-checking them."
     AiAnswer:
       type: object
       additionalProperties: false
@@ -903,3 +973,150 @@ components:
       properties:
         key: { type: string, pattern: '^[0-9a-f]{64}$', description: "The question's fingerprint (SHA-256 of what was asked, word for word)." }
         text: { type: string, maxLength: 40000, pattern: '^[^\x00]*$', description: "The AI's answer, as it came." }
+
+    # --- The CV reader learns from corrections (1.194.0): numbers only ---
+    CvReaderModel:
+      type: object
+      additionalProperties: false
+      required: [version, features, fields]
+      description: >
+        The learned scorer the CV reader picks among its own values with
+        (learned@version): weights for layout and format clues, numbers only,
+        never words. Only the fields it does better than the fixed scores are
+        listed; the others are read by the rules alone.
+      properties:
+        version: { type: integer, minimum: 1, maximum: 1000000 }
+        features: { type: string, pattern: '^features@[0-9]{1,6}$', description: 'The clues the weights are for; another list is not used.' }
+        fields: { $ref: '#/components/schemas/CvReaderWeightsByField' }
+    CvReaderWeightsByField:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName: { $ref: '#/components/schemas/CvReaderWeights' }
+        email: { $ref: '#/components/schemas/CvReaderWeights' }
+        phone: { $ref: '#/components/schemas/CvReaderWeights' }
+        location: { $ref: '#/components/schemas/CvReaderWeights' }
+        nationality: { $ref: '#/components/schemas/CvReaderWeights' }
+        residenceCountry: { $ref: '#/components/schemas/CvReaderWeights' }
+        workPass: { $ref: '#/components/schemas/CvReaderWeights' }
+    CvReaderWeights:
+      type: object
+      additionalProperties: false
+      required: [weights, bias, sureFrom]
+      properties:
+        weights: { type: array, minItems: 1, maxItems: 64, items: { type: number } }
+        bias: { type: number }
+        sureFrom:
+          type: number
+          minimum: 0
+          maximum: 2
+          description: "A value this likely right or more is sure: the AI need not double-check it (2: never)."
+    CvReaderExample:
+      type: object
+      additionalProperties: false
+      required: [group, text, right]
+      description: >
+        A CV a person reviewed and the values its candidate holds now (what a
+        person set or kept), for the fields the scorer learns. The text has
+        salary figures taken out; salary is never a field.
+      properties:
+        group: { type: integer, minimum: 0, maximum: 10000000, description: 'Which CV of the run (a number, not an id).' }
+        text: { type: string, pattern: '^[^\x00]*$', maxLength: 200000 }
+        fileName: { type: string, maxLength: 255 }
+        right: { $ref: '#/components/schemas/CvReaderRight' }
+    CvReaderRight:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName: { type: string, maxLength: 300 }
+        email: { type: string, maxLength: 300 }
+        phone: { type: string, maxLength: 300 }
+        location: { type: string, maxLength: 300 }
+        nationality: { type: string, pattern: '^[A-Z]{2}$' }
+        residenceCountry: { type: string, pattern: '^[A-Z]{2}$' }
+        workPass:
+          type: string
+          enum: [rp_t, spouse_visa, permanent_resident, none]
+          description: 'From the work authorization a person set: the pass it rests on, or none (a citizen, or one who needs a visa).'
+    CvReaderFeaturesJob:
+      type: object
+      additionalProperties: false
+      required: [runId, batch, examples]
+      properties:
+        runId: { type: string, pattern: '^[A-Za-z0-9]{8,40}$' }
+        batch: { type: integer, minimum: 0, maximum: 100000 }
+        examples:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/CvReaderExample' }
+    CvReaderRow:
+      type: object
+      additionalProperties: false
+      required: [group, label, fixed, features]
+      description: One value the reader could give a field, as numbers.
+      properties:
+        group: { type: integer, minimum: 0, maximum: 10000000 }
+        label: { type: boolean, description: It is what the candidate holds now. }
+        fixed: { type: boolean, description: "The fixed rules' choice." }
+        features: { type: array, minItems: 1, maxItems: 64, items: { type: number } }
+    CvReaderRowsByField:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+        email: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+        phone: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+        location: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+        nationality: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+        residenceCountry: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+        workPass: { type: array, maxItems: 500000, items: { $ref: '#/components/schemas/CvReaderRow' } }
+    CvReaderFeaturedJob:
+      type: object
+      additionalProperties: false
+      required: [runId, batch, features, rows]
+      properties:
+        runId: { type: string, pattern: '^[A-Za-z0-9]{8,40}$' }
+        batch: { type: integer, minimum: 0, maximum: 100000 }
+        features: { type: string, pattern: '^features@[0-9]{1,6}$' }
+        rows: { $ref: '#/components/schemas/CvReaderRowsByField' }
+    CvReaderFitJob:
+      type: object
+      additionalProperties: false
+      required: [runId, features, rows]
+      properties:
+        runId: { type: string, pattern: '^[A-Za-z0-9]{8,40}$' }
+        features: { type: string, pattern: '^features@[0-9]{1,6}$' }
+        rows: { $ref: '#/components/schemas/CvReaderRowsByField' }
+    CvReaderFieldFit:
+      type: object
+      additionalProperties: false
+      required: [weights, bias, sureFrom, examples, heldOut, learnedRight, fixedRight, use]
+      description: One field's weights and how they did on the CVs held out.
+      properties:
+        weights: { type: array, minItems: 1, maxItems: 64, items: { type: number } }
+        bias: { type: number }
+        sureFrom: { type: number, minimum: 0, maximum: 2 }
+        examples: { type: integer, minimum: 0, description: CVs it was trained on. }
+        heldOut: { type: integer, minimum: 0, description: CVs held out to check it. }
+        learnedRight: { type: integer, minimum: 0, description: 'Of them, read right with the weights.' }
+        fixedRight: { type: integer, minimum: 0, description: 'Of them, read right by the fixed rules.' }
+        use: { type: boolean, description: 'At least as good as the fixed rules on the CVs held out.' }
+    CvReaderFitByField:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName: { $ref: '#/components/schemas/CvReaderFieldFit' }
+        email: { $ref: '#/components/schemas/CvReaderFieldFit' }
+        phone: { $ref: '#/components/schemas/CvReaderFieldFit' }
+        location: { $ref: '#/components/schemas/CvReaderFieldFit' }
+        nationality: { $ref: '#/components/schemas/CvReaderFieldFit' }
+        residenceCountry: { $ref: '#/components/schemas/CvReaderFieldFit' }
+        workPass: { $ref: '#/components/schemas/CvReaderFieldFit' }
+    CvReaderFittedJob:
+      type: object
+      additionalProperties: false
+      required: [runId, features, fields]
+      properties:
+        runId: { type: string, pattern: '^[A-Za-z0-9]{8,40}$' }
+        features: { type: string, pattern: '^features@[0-9]{1,6}$' }
+        fields: { $ref: '#/components/schemas/CvReaderFitByField' }

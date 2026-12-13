@@ -93,6 +93,12 @@ func (m *Module) RecordFormConsent(ctx context.Context, tx pgx.Tx, candidateID s
 // WithdrawnAmong says which of these candidates withdrew consent, in the
 // caller's transaction (those who did are not suggested anywhere).
 func (m *Module) WithdrawnAmong(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	return WithdrawnAmong(ctx, tx, ids)
+}
+
+// WithdrawnAmong is Module.WithdrawnAmong for hp's commands, which run
+// without the modules (the CV reader learning from no one who withdrew).
+func WithdrawnAmong(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
 	rows, err := store.New(tx).WithdrawnAmong(ctx, ids)
 	out := make(map[string]bool, len(rows))
 	for _, id := range rows {
