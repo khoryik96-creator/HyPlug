@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Application } from "../api/client";
+import { api, type Application, type Permission } from "../api/client";
 import { ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
 import { PipelineBoard } from "./PipelineBoard";
 import { run } from "./usePicking";
@@ -30,14 +30,14 @@ const steps = [
   { key: "submitted", label: "Submitted", stage: "submitted", category: "submitted" },
 ];
 
-function showBoard(items: Application[]) {
+function showBoard(items: Application[], permissions?: Permission[]) {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/me" ? testMe(RECRUITER) : path === "/v1/jobs/{jobId}/stages" ? { source: "company", steps }
       : path.startsWith("/v1/email-") ? { items: [], fields: [] } : { items: items.map((a) => ({ step: "screening", ...a })) },
   ))) as never);
   const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { params: { path: { applicationId: string } } }) =>
     Promise.resolve(ok({ ...siti, id: init.params.path.applicationId, version: 4 }))) as never);
-  renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate />);
+  renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={permissions} />);
   return post;
 }
 const cardOf = (name: string) => { const card = screen.getByRole("link", { name }).closest<HTMLElement>(".board-line, .step-row"); if (!card) throw new Error("no card"); return card; };
@@ -46,6 +46,15 @@ const movedIds = (post: ReturnType<typeof showBoard>) =>
   (post as unknown as { mock: { calls: [string, { params: { path: { applicationId: string } } }][] } }).mock.calls.map((c) => c[1].params.path.applicationId).sort();
 
 describe("choosing and moving several candidates", () => {
+  it("offers the client's email and link for the chosen, not an email to each candidate (the owner, 1.182.3)", async () => {
+    showBoard([siti, aina], ["pipeline:read", "emails:send"]);
+    await screen.findByRole("list", { name: "Shortlisted" });
+    fireEvent.click(cardOf("Siti Aisyah"));
+    fireEvent.click(cardOf("Aina Yusof"));
+    await waitFor(() => { expect(isChosen("Aina Yusof")).toBe(true); });
+    expect(await screen.findByRole("button", { name: "Email client about 2 candidates" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Email each candidate separately" })).toBeNull();
+  });
   it("moves the chosen ones between two of the job's own steps of one kind (Screening to Shortlisted)", async () => {
     const post = showBoard([siti, aina]);
     await screen.findByRole("list", { name: "Shortlisted" });

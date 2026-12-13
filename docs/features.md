@@ -2112,8 +2112,10 @@ the ad you are viewing, and AI-suggested titles.
   interview and a sent offer's last day to answer. **Choose: All | None**
   picks the whole board; a column's count picks that column.
 - **One email to many, each their own copy** ✅: tick candidates (the
-  candidates list, or a job's board), or contacts (the contacts list, or a
-  company's contacts), and **Email each separately**. Above each list,
+  candidates list), or contacts (the contacts list, or a
+  company's contacts), and **Email each separately**. A job's board offers
+  only the client's buttons for those chosen, Email client about N and Client
+  link (1.182.3, the owner's call). Above each list,
   **Choose: All N | None** picks every row shown, or none. Up to 50 people get
   the same email, each their own: to them alone (nobody sees the others; no
   cc or bcc), with fields such as [First name] filled from them, and kept on
