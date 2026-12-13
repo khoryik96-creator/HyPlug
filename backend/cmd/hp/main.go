@@ -13,7 +13,7 @@
 //	hp repair-files [-apply]           check (and fix) that the API's user owns the uploaded files (HP_FILES_OWNER; stop the API and workers first)
 //	hp jobs list|release|cancel        the jobs a restore held, every company's: list them, let them run (-yes), or cancel them
 //	hp paid-ai on|off [-reason TEXT]   turn the server's paid AI back on, or pause it (every company)
-//	hp cv-recheck [-wait 10m] [-batch ID]  read the CVs recruiters corrected again with the current rules; counts per field, no values
+//	hp cv-recheck [-company tnt_...] [-wait 10m] [-batch ID]  read the CVs recruiters corrected again with the current rules; counts per field, no values
 //
 // Flags go before or after the names (hp restore NAME -yes works too); -h
 // prints a command's usage.

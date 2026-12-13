@@ -9,6 +9,7 @@ package app
 import (
 	"context"
 	"crypto/rand"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,12 +23,13 @@ import (
 // CVRecheckReport is what a re-check found (documents.CountRecheck).
 type CVRecheckReport = documents.RecheckReport
 
-// QueueCVRecheck queues reading again every corrected or flagged CV of every
-// company, as one batch: it returns the batch and how many CVs.
-func QueueCVRecheck(ctx context.Context, admin *pgxpool.Pool) (string, int, error) {
+// QueueCVRecheck queues reading again every corrected or flagged CV of a
+// company (tenant; "" for every company), as one batch: it returns the
+// batch and how many CVs.
+func QueueCVRecheck(ctx context.Context, admin *pgxpool.Pool, tenant string) (string, int, error) {
 	batch := rand.Text()
 	total := 0
-	err := eachCompany(ctx, admin, func(tenant string, tx pgx.Tx) error {
+	err := eachCompany(ctx, admin, tenant, func(tenant string, tx pgx.Tx) error {
 		n, err := documents.QueueRecheck(ctx, tx, tenant, batch)
 		total += n
 		return err
@@ -35,10 +37,11 @@ func QueueCVRecheck(ctx context.Context, admin *pgxpool.Pool) (string, int, erro
 	return batch, total, err
 }
 
-// CVRecheckRead is how many CVs batch has read so far, every company's.
-func CVRecheckRead(ctx context.Context, admin *pgxpool.Pool, batch string) (int, error) {
+// CVRecheckRead is how many CVs batch has read so far, a company's (tenant;
+// "" for every company).
+func CVRecheckRead(ctx context.Context, admin *pgxpool.Pool, tenant, batch string) (int, error) {
 	total := 0
-	err := eachCompany(ctx, admin, func(_ string, tx pgx.Tx) error {
+	err := eachCompany(ctx, admin, tenant, func(_ string, tx pgx.Tx) error {
 		n, err := documents.RecheckCount(ctx, tx, batch)
 		total += n
 		return err
@@ -46,11 +49,12 @@ func CVRecheckRead(ctx context.Context, admin *pgxpool.Pool, batch string) (int,
 	return total, err
 }
 
-// CVRecheck counts what batch read, every company's: per field corrected,
-// how many readings now match the candidate's value and how many changed.
-func CVRecheck(ctx context.Context, admin *pgxpool.Pool, batch string) (CVRecheckReport, error) {
+// CVRecheck counts what batch read, a company's (tenant; "" for every
+// company): per field corrected, how many readings now match the
+// candidate's value and how many changed.
+func CVRecheck(ctx context.Context, admin *pgxpool.Pool, tenant, batch string) (CVRecheckReport, error) {
 	var items []documents.RecheckItem
-	err := eachCompany(ctx, admin, func(_ string, tx pgx.Tx) error {
+	err := eachCompany(ctx, admin, tenant, func(_ string, tx pgx.Tx) error {
 		read, err := documents.RecheckItems(ctx, tx, batch)
 		if err != nil || len(read) == 0 {
 			return err
@@ -72,16 +76,19 @@ func CVRecheck(ctx context.Context, admin *pgxpool.Pool, batch string) (CVRechec
 	return documents.CountRecheck(items), err
 }
 
-// eachCompany runs f for every company on the server, in its own
-// transaction scoped to it (as the system).
-func eachCompany(ctx context.Context, admin *pgxpool.Pool, f func(tenant string, tx pgx.Tx) error) error {
-	rows, err := admin.Query(ctx, `SELECT id FROM tenant ORDER BY id`)
+// eachCompany runs f for every company on the server (only: one company;
+// "" for all), in its own transaction scoped to it (as the system).
+func eachCompany(ctx context.Context, admin *pgxpool.Pool, only string, f func(tenant string, tx pgx.Tx) error) error {
+	rows, err := admin.Query(ctx, `SELECT id FROM tenant WHERE $1 = '' OR id = $1 ORDER BY id`, only)
 	if err != nil {
 		return err
 	}
 	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return err
+	}
+	if only != "" && len(tenants) == 0 {
+		return fmt.Errorf("no company %s", only)
 	}
 	for _, tenant := range tenants {
 		if err := database.InTx(ctx, admin, authz.System(tenant), func(tx pgx.Tx) error { return f(tenant, tx) }); err != nil {

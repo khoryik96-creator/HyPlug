@@ -1,6 +1,6 @@
 package main
 
-// hp cv-recheck [-wait 10m] [-batch ID]
+// hp cv-recheck [-company tnt_...] [-wait 10m] [-batch ID]
 //
 // Reads again, on the server, every CV recruiters corrected or flagged
 // ("CV readings corrected" in Settings › System), with the current rules
@@ -24,8 +24,9 @@ import (
 )
 
 func runCVRecheck(ctx context.Context, args []string) error {
-	c := command{name: "cv-recheck", synopsis: "[-wait 10m] [-batch ID]"}
+	c := command{name: "cv-recheck", synopsis: "[-company tnt_...] [-wait 10m] [-batch ID]"}
 	fs := c.flags()
+	company := fs.String("company", "", "one company's CVs (its tnt_ id); every company's when left out")
 	wait := fs.Duration("wait", 10*time.Minute, "how long to wait for the AI worker to read them all")
 	batch := fs.String("batch", "", "count what an earlier run read (its batch, as it printed), queueing nothing")
 	if _, err := c.parse(fs, args); err != nil {
@@ -38,7 +39,7 @@ func runCVRecheck(ctx context.Context, args []string) error {
 	defer admin.Close()
 	queued := -1 // an earlier run's: how many it queued is not known here
 	if *batch == "" {
-		if *batch, queued, err = app.QueueCVRecheck(ctx, admin); err != nil {
+		if *batch, queued, err = app.QueueCVRecheck(ctx, admin, *company); err != nil {
 			return err
 		}
 		if queued == 0 {
@@ -46,11 +47,11 @@ func runCVRecheck(ctx context.Context, args []string) error {
 			return nil
 		}
 		fmt.Printf("%d CVs queued to be read again with the current rules (batch %s); waiting up to %s\n", queued, *batch, *wait)
-		if err := waitForRecheck(ctx, func() (int, error) { return app.CVRecheckRead(ctx, admin, *batch) }, queued, *wait); err != nil {
+		if err := waitForRecheck(ctx, func() (int, error) { return app.CVRecheckRead(ctx, admin, *company, *batch) }, queued, *wait); err != nil {
 			return err
 		}
 	}
-	report, err := app.CVRecheck(ctx, admin, *batch)
+	report, err := app.CVRecheck(ctx, admin, *company, *batch)
 	if err != nil {
 		return err
 	}
