@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { CloseIcon, IconButton } from "../ActionIcons";
 import type { WhatsNewEntry } from "./entries";
 import { useWhatsNew, WHATS_NEW } from "./useWhatsNew";
-import "./whatsNew.css";
+import "./whats-new.css";
 
 /** The most entries the panel lists; the rest are in the full list. */
 export const PANEL_ENTRIES = 3;

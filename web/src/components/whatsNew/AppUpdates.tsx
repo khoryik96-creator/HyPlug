@@ -5,13 +5,13 @@
 import { NewVersionNotice } from "../NewVersionNotice";
 import { WhatsNewLink, WhatsNewPanel } from "./WhatsNew";
 
-/** In the top bar, after HyPlug's name. */
+/** In the top bar, after HyPlug's name: one item, so the bar's gap stays out from between the two. */
 export function AppVersion() {
   return (
-    <>
+    <span className="app-version-group">
       <span className="app-version" title="HyPlug version">v{__APP_VERSION__}</span>
       <WhatsNewLink />
-    </>
+    </span>
   );
 }
 

@@ -1,10 +1,13 @@
 /* What's new (1.190.0): the link beside the version number in the top bar,
    the panel above the page after an update, and the whole list. */
 
-/* Beside the version number, as small as it; the top bar's gap would push it away. */
+/* Under the version number, as small as it: the two are one item on the top bar,
+   stacked where the version sat alone, so the pages and the search keep their room. */
+.topbar .app-version-group { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; margin-left: -0.6rem; flex-shrink: 0; line-height: 1.15; }
+.topbar .app-version-group .app-version { margin: 0; align-self: auto; }
 .topbar .whats-new-link {
-  align-self: flex-end; margin: 0 0 0.55rem -1.15rem; min-height: 0; padding: 0; border: 0; background: none;
-  color: rgba(255, 255, 255, 0.85); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; flex-shrink: 0;
+  min-height: 0; padding: 0; border: 0; background: none;
+  color: rgba(255, 255, 255, 0.85); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
   text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.45); text-underline-offset: 2px;
 }
 .topbar .whats-new-link:hover:not(:disabled) { background: none; color: #fff; text-decoration-color: #fff; }
@@ -40,7 +43,7 @@ dialog.whats-new-list { width: min(38rem, calc(100% - 2rem)); max-height: calc(1
 .whats-new-list .whats-new-entry { padding-top: 0.75rem; border-top: 1px solid var(--line); }
 
 @media (max-width: 700px) {
-  .topbar .whats-new-link { margin: 0 0 0.4rem -0.3rem; }
+  .topbar .app-version-group { margin-left: 0; }
   .whats-new-panel { flex-direction: column; gap: 0.6rem; padding: 0.75rem 0.75rem 0.75rem 1rem; }
   .whats-new-entry { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .whats-new-when { flex-direction: row; align-items: center; gap: 0.5rem; }
