@@ -16,8 +16,8 @@ import { AdvancedSearch } from "../components/search/AdvancedSearch";
 import { OpenAsSwitch, useOpenAs } from "../components/search/OpenAs";
 import { ResumeReader } from "../components/search/ResumeReader";
 import { MeaningBanner, MeaningRulesHint, MeaningSwitch, readingInterval, useMeaningMode, useMeaningOffer, useReadingTooLong, WhyLine } from "../components/search/MeaningSearch";
-import { activeChips, type CandidateSort, countsSalary, EMPTY, isEmpty, loadSearch, nextPage, type PageAt, saveSearch, type SearchState, snippetParts, flipSort, SORTABLE, sortOf, toBody, wantsSalary } from "../components/search/candidateSearch";
-import { type Column, COLUMNS, ColumnPicker, useCandidateColumns, WaName } from "../components/candidateColumns";
+import { activeChips, type CandidateSort, countsSalary, EMPTY, isEmpty, loadSearch, nextPage, type PageAt, saveSearch, type SearchState, snippetParts, SORTABLE, toBody, wantsSalary } from "../components/search/candidateSearch";
+import { COLUMNS, ColumnPicker, useCandidateColumns, WaName } from "../components/candidateColumns";
 import { useRowPicking } from "../components/useRowPicking";
 import { useDebounced } from "../components/useDebounced";
 import { BATCH_MAX, BatchFormat } from "../components/BatchFormat";
@@ -25,13 +25,13 @@ import { PickBar, SeparateEmail } from "../components/SeparateEmail";
 import { AddManyToJob } from "../components/AddManyToJob";
 import { PinnedScroll } from "../components/StickyScrollbar";
 import { usePicked } from "../components/usePicked";
-import { type ColumnMove, useColumnMove } from "../components/useColumnMove";
-import { type ColumnWidths, useColumnWidths } from "../components/useColumnWidths";
+import { useColumnMove } from "../components/useColumnMove";
+import { useColumnWidths } from "../components/useColumnWidths";
 import { hashParam } from "../hashQuery";
 import { OwnerFilter, useOwners } from "../components/OwnerFilter";
 import { DictateButton } from "../components/dictation/Dictate";
 import { useCan } from "../components/useCan";
-import { SortIcon } from "../components/SortIcon";
+import { SortHeader } from "../components/SortHeader";
 
 /** Search and add candidates. */
 export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEmail = false, canAddToJob = false, canFolders = false, canImport = false, canExport = false, canFormat = false, meId = "" }: {
@@ -303,31 +303,6 @@ function readSort(): CandidateSort {
 }
 function keepSort(v: CandidateSort) {
   try { window.localStorage.setItem(SORT_KEY, v); } catch { /* only a convenience */ }
-}
-
-/**
- * A column header; for sortable columns, a button that sorts (and flips) the
- * list, like a spreadsheet. With no sort (null: best match first, searching by
- * meaning), every header is plain.
- */
-function SortHeader({ column, label, sort, onSort, canSeeSalary, widths, move }: {
-  column: string; label: string; sort: CandidateSort | null; onSort: (s: CandidateSort) => void; canSeeSalary: boolean; widths: ColumnWidths;
-  /** Given, the heading can be dragged to move the column. */
-  move?: ColumnMove<Column>;
-}) {
-  const sortable = SORTABLE[column];
-  const edge = widths.handle(column, label);
-  const moving = move?.props(column as Column); // only given for the chosen columns
-  if (!sortable || sort === null || (sortable.salary && !canSeeSalary)) return <th {...widths.head(column, label)} {...moving}>{label}{edge}</th>;
-  const way = sortOf(sort, column);
-  return (
-    <th {...widths.head(column, label)} {...moving} aria-sort={way ?? "none"}>
-      <button type="button" className={`sort-header${way ? " on" : ""}`} onClick={() => { onSort(flipSort(sort, column)); }}>
-        {label}<SortIcon way={way} />
-      </button>
-      {edge}
-    </th>
-  );
 }
 
 const FunnelIcon = () => (
