@@ -24,8 +24,23 @@
  *   words) for fixing it.
  */
 (() => {
-  if (globalThis.hyplugWhatsApp) return;
-  globalThis.hyplugWhatsApp = true;
+  // One copy per page as this companion (1.21.0). An update or reload cuts the copy already here off from the
+  // companion, and the worker puts this version's in (opentabs.js): the new copy takes the old one's place (its
+  // buttons, bar and alerts are removed, and it is told to clear itself away), and a copy still connected stays alone.
+  const started = typeof chrome === 'object' ? chrome?.runtime : undefined; // this copy's connection to the companion
+  if (globalThis.hyplugWhatsApp?.alive?.()) return;
+  const alive = () => { try { return Boolean(chrome.runtime?.id && started?.id); } catch { return false; } };
+  const ID = String(started?.id || '').replace(/[^a-z0-9]/gi, '');
+  const COPY = `${ID} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const PAGE = 'data-hyplug-whatsapp' + (ID ? '-' + ID : ''); // the page's newest copy of this companion
+  const root = document.documentElement;
+  const newest = () => root.getAttribute(PAGE) === COPY;
+  /** Left by an older copy of this companion (or, unmarked, by one before 1.21.0): replaced; another companion's stays. */
+  const stale = el => { const c = el.getAttribute('data-hyplug-copy'); return c === null || (c !== COPY && c.split(' ')[0] === ID); };
+  const mark = el => { el.setAttribute('data-hyplug-copy', COPY); return el; };
+  root.setAttribute(PAGE, COPY);
+  for (const el of document.querySelectorAll('.hyplug-acts, .hyplug-toasts, .hyplug-bar')) if (stale(el)) el.remove();
+  let retired = false, observer = null;
 
   // Where WhatsApp Web keeps things. Several guesses each: the first that matches is used.
   const FIND = {
@@ -47,7 +62,7 @@
   const first = (root, list) => { for (const s of list) { const el = root.querySelector(s); if (el) return el; } return null; };
 
   // ---- Looks: one style sheet, every class starting hyplug- so WhatsApp's own stay apart.
-  const style = document.createElement('style');
+  const style = mark(document.createElement('style'));
   style.textContent = `
     .hyplug-acts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px;box-sizing:border-box}
     .hyplug-acts[data-side=out]{justify-content:flex-end}
@@ -72,7 +87,7 @@
     .hyplug-toast a{color:#6d4fd6;font-weight:600;text-decoration:none}
     .hyplug-toast button{border:0;background:none;font-size:18px;color:#6f6c80;cursor:pointer}`;
   document.head.append(style);
-  const toasts = document.createElement('div');
+  const toasts = mark(document.createElement('div'));
   toasts.className = 'hyplug-toasts';
   toasts.setAttribute('aria-live', 'polite');
   document.body.append(toasts);
@@ -149,7 +164,8 @@
 
   // When the companion is updated or reloaded, Chrome cuts off the pages it was already in:
   // their chrome.runtime is gone, and asking it failed with "Cannot read properties of
-  // undefined (reading 'sendMessage')". Such a page says to reload WhatsApp (1.17.2).
+  // undefined (reading 'sendMessage')". The worker puts a new copy in (1.21.0); only where
+  // none came (it could not) does a click say to reload WhatsApp (1.17.2), the last resort.
   const RELOAD = 'The HyPlug companion was updated. Reload WhatsApp (press F5), then try again.';
   const cutOff = e => (/context invalidated/i.test(e?.message || '') ? new Error(RELOAD) : e);
   function companion() {
@@ -286,7 +302,7 @@
   const pickedRows = () => [...(document.querySelector(FIND.chat[0]) || document).querySelectorAll(FIND.message[0])]
     .filter(row => picked.has(row.getAttribute('data-id')));
   const pickLabel = on => (on ? '✓ Picked' : '＋ Add to one CV');
-  const bar = document.createElement('div');
+  const bar = mark(document.createElement('div'));
   bar.className = 'hyplug-bar';
   bar.hidden = true;
   const count = document.createElement('span');
@@ -312,6 +328,7 @@
   }
   clear.addEventListener('click', unpick);
   go.addEventListener('click', async () => {
+    if (orphaned() && retired) return;
     const rows = pickedRows(); // in the chat's order
     const gone = picked.size - rows.length;
     if (gone > 0) { // drawn out of the page (scrolled far away, another chat): not a CV with a page missing
@@ -347,8 +364,10 @@
   });
 
   function addButtons(row) {
-    if (row.querySelector('.hyplug-acts') || !(first(row, FIND.picture) || first(row, FIND.file))) return;
-    const acts = document.createElement('div');
+    const had = row.querySelector('.hyplug-acts'); // this copy's, another companion's, or an older copy's (replaced)
+    if ((had && !(newest() && stale(had))) || !(first(row, FIND.picture) || first(row, FIND.file))) return;
+    had?.remove();
+    const acts = mark(document.createElement('div'));
     acts.className = 'hyplug-acts';
     const shown = pictures(row).length, more = notDrawn(row), all = shown + more;
     const single = shown === 1; // a single photo may be one page of a CV sent as several
@@ -365,6 +384,7 @@
       btn.addEventListener('click', event => {
         if (btn.dataset.state === 'done') return; // the link opens the candidate or the job
         event.preventDefault(); event.stopPropagation();
+        if (orphaned() && retired) return;
         if (what === 'pick') {
           const on = btn.getAttribute('aria-pressed') !== 'true';
           btn.setAttribute('aria-pressed', String(on));
@@ -420,19 +440,43 @@
   }
 
   const scan = () => {
+    orphaned();
+    if (retired) return;
     const chat = document.querySelector(FIND.chat[0]);
     if (!chat) return;
     for (const row of chat.querySelectorAll(FIND.message[0])) addButtons(row);
     alignAll(chat);
   };
   let resized = 0;
-  addEventListener('resize', () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(scan); });
+  const onResize = () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(scan); };
+  addEventListener('resize', onResize);
   // WhatsApp's page changes all the time: looked at again at most every 400 ms.
   let queued = false;
-  new MutationObserver(() => {
+  observer = new MutationObserver(() => {
     if (queued) return;
     queued = true;
     setTimeout(() => { queued = false; scan(); }, 400);
-  }).observe(document.body, {childList: true, subtree: true});
+  });
+  observer.observe(document.body, {childList: true, subtree: true});
+
+  /** Clears this copy away: its buttons, bar, alerts and style, its watching of the page and its listeners. */
+  function retire() {
+    retired = true;
+    observer.disconnect();
+    removeEventListener('resize', onResize);
+    document.removeEventListener('hyplug-companion-copy', orphaned);
+    for (const el of document.querySelectorAll('[data-hyplug-copy]')) if (el.getAttribute('data-hyplug-copy') === COPY) el.remove();
+    if (globalThis.hyplugWhatsApp?.copy === COPY) delete globalThis.hyplugWhatsApp;
+  }
+  /** Whether the companion is gone from this copy; once a newer copy has taken its place, this one is cleared away. */
+  function orphaned() {
+    if (alive()) return false;
+    if (!retired && !newest() && root.hasAttribute(PAGE)) retire();
+    return true;
+  }
+  // A newer copy says it is here (the page's events reach every copy, each in its own world).
+  document.addEventListener('hyplug-companion-copy', orphaned);
+  globalThis.hyplugWhatsApp = {copy: COPY, alive};
+  document.dispatchEvent(new Event('hyplug-companion-copy'));
   scan();
 })();

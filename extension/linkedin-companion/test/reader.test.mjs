@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {test} from 'node:test';
 
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const source = readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
 const profile = 'https://www.linkedin.com/in/aisha-example';
 const time = 'https://www.linkedin.com/company/time-dotcom/';
 
@@ -65,7 +65,7 @@ test('a role still drawing its dates is waited for, by name too', () => {
 
 // HyPlug's company reader (company.js) on a LinkedIn companies search, laid
 // out as LinkedIn draws its result cards (invented companies).
-const companySource = readFileSync(new URL('../company.js', import.meta.url), 'utf8');
+const companySource = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../company.js', import.meta.url), 'utf8');
 const searchURL = name => 'https://www.linkedin.com/search/results/companies/?keywords=' + encodeURIComponent(name) + '&origin=SWITCH_SEARCH_VERTICAL';
 
 const companyCard = (link, name, subtitle) => `

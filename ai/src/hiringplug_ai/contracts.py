@@ -50,6 +50,8 @@ class Permission(StrEnum):
     companies_merge = "companies:merge"
     companies_read = "companies:read"
     companies_update = "companies:update"
+    companion_actions_manage = "companion.actions:manage"
+    companion_use = "companion:use"
     contacts_apollo_use = "contacts.apollo:use"
     contacts_role_update = "contacts.role:update"
     contacts_create = "contacts:create"
@@ -2527,6 +2529,96 @@ class CompanyIndustryPickId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["cip_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^cip_[0-9a-hjkmnp-tv-z]{26}$")
     ]
+
+
+class CompanionAction(StrEnum):
+    connect = "connect"
+    add_to_hyplug = "add_to_hyplug"
+    whatsapp_import = "whatsapp_import"
+    linkedin_messages = "linkedin_messages"
+    save_job_ad = "save_job_ad"
+
+
+class FindAdditionalPropertyItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+FindAdditionalProperty = TypeAliasType(
+    "FindAdditionalProperty", Annotated[list[FindAdditionalPropertyItem], Field(max_length=12)]
+)
+
+
+class CompanionPageLocations(BaseModel):
+    version: Annotated[
+        int,
+        Field(
+            description="The file's version: the companion uses it only over an older table of its own.", ge=1
+        ),
+    ]
+    find: Annotated[
+        dict[str, FindAdditionalProperty],
+        Field(description="Each place on LinkedIn's pages, its CSS selectors in the order they are tried."),
+    ]
+    off: Annotated[
+        list[CompanionAction], Field(description="The actions an owner or admin turned off for the agency.")
+    ]
+
+
+class CompanionActionSet(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    off: Annotated[bool, Field(description="true: turned off for everyone in the agency; false: on again.")]
+
+
+class CompanionActionState(BaseModel):
+    action: CompanionAction
+    off: bool
+    offAt: Annotated[AwareDatetime | None, Field(description="When it was turned off (null while on).")] = (
+        None
+    )
+
+
+class Class(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[A-Za-z_-][A-Za-z0-9_-]{0,63}$")]
+
+
+class CompanionOutlineNode(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    tag: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,30}$")]
+    id: Annotated[str | None, Field(pattern="^[A-Za-z_-][A-Za-z0-9_-]{0,63}$")] = None
+    classes: Annotated[list[Class] | None, Field(max_length=8)] = None
+    depth: Annotated[int, Field(ge=0, le=14)]
+
+
+class Read(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
+    worked: Annotated[int, Field(ge=0, le=100000)]
+    failed: Annotated[int, Field(ge=0, le=100000)]
+
+
+class Outline(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
+    nodes: Annotated[list[CompanionOutlineNode], Field(max_length=300)]
+
+
+class CompanionReadReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    companionVersion: Annotated[str, Field(pattern="^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$")]
+    reads: Annotated[list[Read], Field(max_length=40)]
+    outline: Annotated[
+        Outline | None, Field(description="The outline of the last page a read failed on.")
+    ] = None
 
 
 class State(StrEnum):
@@ -10648,6 +10740,34 @@ class CompanyIndustriedJob(BaseModel):
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+
+
+class CompanionReadCount(BaseModel):
+    read: Annotated[
+        str,
+        Field(
+            description="What was read: profile, experience, company_about, people_search, job_search, job_ad…"
+        ),
+    ]
+    companionVersion: str
+    worked: int
+    failed: int
+    lastFailedAt: AwareDatetime | None = None
+    outline: Annotated[
+        list[CompanionOutlineNode] | None,
+        Field(description="The page's outline when it last failed (no text), to see what LinkedIn changed."),
+    ] = None
+
+
+class CompanionActions(BaseModel):
+    actions: list[CompanionActionState]
+    reads: Annotated[
+        list[CompanionReadCount],
+        Field(description="The last 7 days, by read and companion version, the most failed first."),
+    ]
+    pageLocationsVersion: Annotated[
+        int, Field(description="The version of the page locations this server serves.")
+    ]
 
 
 class HrScanPage(BaseModel):

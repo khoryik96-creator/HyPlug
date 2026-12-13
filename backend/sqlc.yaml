@@ -348,3 +348,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/problems/internal/store
+  - <<: *module
+    queries: db/queries/companion.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/companion/internal/store

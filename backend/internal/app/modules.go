@@ -25,6 +25,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/careers"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/claims"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companion"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/dictations"
@@ -101,6 +102,7 @@ type Modules struct {
 	Dictations    *dictations.Module
 	Rates         *rates.Module
 	Problems      *problems.Module
+	Companion     *companion.Module
 	// scaffold:fields
 }
 
@@ -281,6 +283,7 @@ func NewModules(d Deps) *Modules {
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
 	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
+	m.Companion = companion.New(d.Pool)
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
@@ -349,6 +352,7 @@ type (
 	dictationsHTTP    = dictations.HTTP
 	ratesHTTP         = rates.HTTP
 	problemsHTTP      = problems.HTTP
+	companionHTTP     = companion.HTTP
 	// scaffold:aliases
 )
 
@@ -396,6 +400,7 @@ type Server struct {
 	*dictationsHTTP
 	*ratesHTTP
 	*problemsHTTP
+	*companionHTTP
 	// scaffold:embeds
 }
 
@@ -444,6 +449,7 @@ func (m *Modules) Server() *Server {
 		dictationsHTTP:    m.Dictations.HTTP,
 		ratesHTTP:         m.Rates.HTTP,
 		problemsHTTP:      m.Problems.HTTP,
+		companionHTTP:     m.Companion.HTTP,
 		// scaffold:server-fields
 	}
 }

@@ -9,6 +9,9 @@
  * extension's isolated world; no network.
  */
 (() => {
+  // Where things are on LinkedIn's pages: FIND (linkedinfind.js, put in before this; 1.187.0).
+  const css = key => globalThis.HyplugFind.css(key);
+  const one = (scope, key) => globalThis.HyplugFind.one(scope, key);
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -44,17 +47,17 @@
     }
     const main = document.querySelector('main');
     if (!main) return [];
-    const scopes = [...main.querySelectorAll('[componentkey$="ExperienceDetailsSection"]')].filter(visible);
-    const scope = scopes.length === 1 ? scopes[0] : main.querySelector('#experience')?.closest('section');
+    const scopes = [...main.querySelectorAll(css('experience.details'))].filter(visible);
+    const scope = scopes.length === 1 ? scopes[0] : one(main, 'experience.legacy')?.closest('section');
     if (!scope) return [];
-    const selector = '[componentkey^="entity-collection-item-"], li.artdeco-list__item';
+    const selector = css('experience.card');
     const cards = [...scope.querySelectorAll(selector)].filter(n => visible(n) && !n.parentElement?.closest?.(selector));
     const roles = [];
     for (const card of cards) {
       const links = [...card.querySelectorAll('a[href*="/company/"]')].filter(visible);
       const pages = [...new Set(links.map(a => companyURL(a.href)).filter(Boolean))];
       if (pages.length !== 1 || pages[0] === leftCompany) continue; // no page, several, or the company they left
-      const lines = [...new Set([...card.querySelectorAll('p, span[aria-hidden="true"], .pvs-entity__caption-wrapper, time')]
+      const lines = [...new Set([...card.querySelectorAll(css('experience.caption'))]
         .filter(visible).map(text).filter(Boolean))];
       const starts = lines.map((line, at) => ({at, date: currentSince(line)})).filter(s => s.date);
       if (!starts.length) continue; // not a current role

@@ -123,7 +123,8 @@
   }
 
   async function state(windowId) {
-    const [stored, {url, where}] = await Promise.all([read(), front(windowId).catch(() => ({url: ''}))]);
+    const [stored, {url, where}, turnedOff] = await Promise.all([read(), front(windowId).catch(() => ({url: ''})),
+      globalThis.hyplugPageLocations?.offNow().then(off => off.includes('connect'), () => false)]);
     const s = {...stored, log: live(stored.log)};
     const now = Date.now();
     const seen = url ? s.log.find(e => e.url === url) : null;
@@ -131,7 +132,8 @@
     return {
       settings: s.settings, defaults: L.DEFAULTS, above: L.aboveDefaults(s.settings), counts: L.counts(s.log, now),
       stop: s.stop && s.stop.day === L.dayKey(now) ? {step: s.stop.step, linkedin: s.stop.linkedin} : null,
-      refusal: host || L.refusal(s, now, url), running: !!running, remembered: s.log.filter(e => e.url).length,
+      // Turned off for the agency by a HyPlug owner or admin (pagelocations.js, 1.187.0): said where a refusal is.
+      refusal: (turnedOff ? {code: 'off', message: globalThis.hyplugPageLocations.OFF} : null) || host || L.refusal(s, now, url), running: !!running, remembered: s.log.filter(e => e.url).length,
       templates: s.templates, selected: s.selected, profile: url ? {invited: seen ? {at: seen.at, step: seen.step} : null} : null,
       ...(where === 'recruiter' ? {where} : {}),
     };
@@ -220,7 +222,8 @@
 
   let runs = 0;
   async function connect(windowId, args) {
-    // The slot is taken before anything is awaited: two clicks at once (two windows' panels) never both run.
+    await globalThis.hyplugPageLocations?.refuseIfOff('connect'); // turned off by a HyPlug owner or admin (1.187.0)
+    // The slot is taken with nothing awaited from here: two clicks at once (two windows' panels) never both run.
     if (running) throw safeError('Already connecting. Wait for it, or press Stop.');
     const me = {tabId: null, stopped: false, run: Date.now() + '-' + ++runs};
     running = me;

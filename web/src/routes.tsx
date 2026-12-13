@@ -225,7 +225,7 @@ export const ROUTES: Route[] = [
   { section: "my-dropdowns", path: /^#\/my-dropdowns/, menu: { in: "settings", label: "My dropdowns", href: "#/my-dropdowns" },
     render: () => <MyDropdowns /> },
   { section: "companion", path: /^#\/companion/, menu: { in: "settings", label: "LinkedIn companion", href: "#/companion" },
-    render: () => <Companion /> },
+    render: (c) => <Companion canManage={can(c, "companion.actions:manage")} /> },
 ];
 
 const allowed = (r: Route, permissions: readonly Permission[]) =>

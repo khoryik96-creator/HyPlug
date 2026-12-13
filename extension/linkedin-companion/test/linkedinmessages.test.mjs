@@ -11,7 +11,7 @@ import {app, browser, plain} from './browser.mjs';
 
 const LI = 'https://www.linkedin.com';
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const source = readFileSync(new URL('../linkedinmessages.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../linkedinmessages.js', import.meta.url), 'utf8');
 const FILE = LI + '/dms/prv/vid/v2/D5606AQ_abc/messaging-attachmentFile/0/1734000000000?m=AQ';
 
 // ---- The worker's side.
@@ -129,14 +129,9 @@ test('a redirect away from LinkedIn is not followed into HyPlug', async () => {
 });
 
 test('LinkedIn tabs open before an install or update get the buttons too', async () => {
-  const {b} = companion();
-  b.tabs.set(30, {id: 30, url: LI + '/messaging/thread/2-abc/', status: 'complete', active: false, windowId: 7, groupId: -1});
-  b.context.chrome.tabs.query = async ({url}) => [...b.tabs.values()].filter(t => t.url.startsWith(url.replace(/\*$/, '')));
-  const added = [];
-  const run = b.context.chrome.scripting.executeScript;
-  b.context.chrome.scripting.executeScript = async opts => { added.push(plain(opts)); return run(opts); };
+  const b = browser({fast: true, justLoaded: true, open: [{id: 30, url: LI + '/messaging/thread/2-abc/'}]});
   await b.installed('update');
-  assert.deepEqual(added.filter(o => o.files?.includes('linkedinmessages.js')).map(o => o.target.tabId), [30], 'only the LinkedIn tab');
+  assert.deepEqual(b.calls.injected.filter(o => o.files.includes('linkedinmessages.js')).map(o => o.tabId), [30], 'only the LinkedIn tab');
 });
 
 test('buttons LinkedIn drops when it draws a message again come back, with what the file became', async () => {

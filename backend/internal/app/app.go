@@ -218,8 +218,10 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 	go upkeep(ctx, d, m)
 	// Says every half minute that it runs, and which version (Settings › System).
 	go heartbeat.Run(ctx, d.Pool, heartbeat.Worker, buildinfo.Version(), logger)
-	// Tells HP_ALERT_EMAIL when the server needs someone (failed backups, a full disk...).
-	go (&alerts.Watcher{Checks: alerts.Checks{DB: d.Pool, FilesDir: cfg.FilesDir, Version: buildinfo.Version()}, Mail: d.Mail, To: cfg.AlertEmails,
+	// Tells HP_ALERT_EMAIL when the server needs someone (failed backups, a full
+	// disk, a LinkedIn companion read that keeps failing...).
+	go (&alerts.Watcher{Checks: alerts.Checks{DB: d.Pool, FilesDir: cfg.FilesDir, Version: buildinfo.Version(),
+		More: []func(context.Context) ([]alerts.Problem, error){m.Companion.AlertProblems}}, Mail: d.Mail, To: cfg.AlertEmails,
 		Server: cfg.PublicURL, Log: logger.With("part", "alerts")}).Run(ctx)
 	return w.Run(ctx)
 }
@@ -262,6 +264,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if n > 0 {
 		d.Logger.Info("documents left being read set right", "count", n)
+	}
+	// How the LinkedIn companion's reads went: days over 30 forgotten at every company.
+	if n, err := m.Companion.ForgetOldReads(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("old companion read counts not forgotten", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("old companion read counts forgotten", "count", n)
 	}
 	// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
 	if queued, err := m.Rates.Schedule(ctx); err != nil {

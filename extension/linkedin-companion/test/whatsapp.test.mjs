@@ -42,18 +42,19 @@ test('says what to do without HyPlug open, with an older HyPlug tab, or with a f
   assert.match((await fromWhatsApp(old, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Sign in to HyPlug in its tab \(or refresh it\)/);
   const signedOut = browser({hyplug: (id, ask) => (ask.step === 'importReady' ? null : {status: 'created'})});
   assert.match((await fromWhatsApp(signedOut, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Sign in to HyPlug/);
-  assert.deepEqual(signedOut.calls.asked.map(a => a.step), ['importReady'], 'passed over at once: the file is not sent to wait there');
+  const steps = signedOut.calls.asked.map(a => a.step).filter(step => step !== 'pageLocations'); // its page locations: asked on start
+  assert.deepEqual(steps, ['importReady'], 'passed over at once: the file is not sent to wait there');
   const big = browser({hyplug: () => ({status: 'created'})});
   const huge = {...file, data: 'A'.repeat(28 * 1024 * 1024)};
   assert.match((await fromWhatsApp(big, {action: 'whatsappImport', what: 'cv', key: 'k', file: huge, chat: {}})).error, /over 20 MB/);
-  assert.equal(big.calls.asked.length, 0, 'not sent to HyPlug');
+  assert.equal(big.calls.asked.filter(a => a.step !== 'pageLocations').length, 0, 'not sent to HyPlug');
 });
 
 test('only WhatsApp Web itself may ask: another site is told to connect a HyPlug, and nothing is imported', async () => {
   const b = browser({hyplug: () => ({status: 'created'})});
   const answer = await b.send({action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}}, 'https://evil.test');
   assert.match(answer.error, /Connect this HyPlug first/);
-  assert.equal(b.calls.asked.length, 0);
+  assert.equal(b.calls.asked.filter(a => a.step !== 'pageLocations').length, 0);
 });
 
 test("WhatsApp's download of the file is caught: stopped, taken off the list, its address handed to the page", async () => {
