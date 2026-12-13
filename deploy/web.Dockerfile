@@ -7,6 +7,8 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 # vite.config.ts reads HyPlug's version (shown in the top bar) and the security headers (for `vite preview`).
 COPY VERSION /VERSION
+# What's new in each version, shown in the app after an update (web/whatsNew.ts).
+COPY docs/whats-new.md /docs/whats-new.md
 COPY deploy/security-headers.conf /deploy/security-headers.conf
 # The LinkedIn companion, zipped into the app for its download button, and
 # packaged for the Chrome Web Store with its icons (extension/store).

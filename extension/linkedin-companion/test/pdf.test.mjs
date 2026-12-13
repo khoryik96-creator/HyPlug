@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {test} from 'node:test';
 
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const source = readFileSync(new URL('../pdf.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../pdf.js', import.meta.url), 'utf8');
 const url = 'https://www.linkedin.com/in/ana-lim-example';
 const about = '<p>Finance manager with group reporting and month-end close experience across four entities.</p>';
 

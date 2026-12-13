@@ -7,6 +7,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/barlow-condensed/latin-800.css";
 import { App } from "./App";
 import { guardNumberFields } from "./numericInput";
+import { watchForProblems } from "./problems";
 import { guardRequiredFields } from "./requiredFields";
 import "./theme.css";
 import "./styles.css";
@@ -19,6 +20,7 @@ import "./shortlists.css";
 
 guardNumberFields();
 guardRequiredFields();
+watchForProblems(); // errors nothing handled go to Settings › System › Problems
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");

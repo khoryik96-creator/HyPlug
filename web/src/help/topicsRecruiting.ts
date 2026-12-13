@@ -129,15 +129,15 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload",
+    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload where now last contact jobs stage",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
       {
         heading: "The card",
         points: [
-          "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it.",
-          "The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
+          "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it. The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
+          "Under the name: the jobs they are on now (job · client, stage, days in it, red after 14, the next interview booked), two at most (+ more opens Jobs; a job opens its pipeline), then the last contact: what, when and by whom.",
           "Click an email or phone number to copy it. A second email or number goes in Alternate email and Alternate phone. Notes and activity are right under the banner.",
         ],
       },
@@ -240,7 +240,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "After the interview each interviewer gives strong yes, yes, no or strong no with comments.",
           "You see your colleagues' feedback only after giving your own, so the first opinion does not steer the rest.",
-          "\"My upcoming interviews\" on the Dashboard lists the next two weeks.",
+          "The Dashboard's Today list shows your interviews of the next two weeks, the feedback you owe, and an interview with no feedback from the client.",
         ],
       },
       {
@@ -275,7 +275,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["offers:read"],
         points: [
           "On a candidate's job (from submitted on), Make offer drafts the salary, start date, the day to answer by and other terms.",
-          "Recruiters ask for approval; owners, admins and hiring managers approve it or send it back. \"Offers to approve\" is on their Dashboard.",
+          "Recruiters ask for approval; owners, admins and hiring managers approve it or send it back. Offers waiting for their approval show in their Dashboard's Today list.",
           "Then mark it sent, and accepted or declined.",
         ],
       },

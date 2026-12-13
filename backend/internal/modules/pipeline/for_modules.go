@@ -22,8 +22,11 @@ import (
 type Brief struct {
 	ID, Stage                  string
 	JobID, JobTitle            string
-	CompanyName                string
+	CompanyID, CompanyName     string
 	CandidateID, CandidateName string
+	Version                    int
+	StageChangedAt             time.Time
+	Channel                    *string // where it came from; nil when a recruiter added it
 }
 
 // Briefs returns the given applications (missing ones are left out), in the
@@ -51,7 +54,8 @@ func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[strin
 		return nil, err
 	}
 	for _, v := range views {
-		out[v.ID] = Brief{ID: v.ID, Stage: v.Stage, JobID: v.JobID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, CandidateID: v.CandidateID, CandidateName: v.CandidateName}
+		out[v.ID] = Brief{ID: v.ID, Stage: v.Stage, JobID: v.JobID, JobTitle: v.JobTitle, CompanyID: v.CompanyID, CompanyName: v.CompanyName,
+			CandidateID: v.CandidateID, CandidateName: v.CandidateName, Version: v.Version, StageChangedAt: v.StageChangedAt, Channel: v.Channel}
 	}
 	return out, nil
 }

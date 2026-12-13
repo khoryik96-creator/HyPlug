@@ -22,6 +22,7 @@ import { useRowPicking } from "../components/useRowPicking";
 import { useDebounced } from "../components/useDebounced";
 import { BATCH_MAX, BatchFormat } from "../components/BatchFormat";
 import { PickBar, SeparateEmail } from "../components/SeparateEmail";
+import { AddManyToJob } from "../components/AddManyToJob";
 import { PinnedScroll } from "../components/StickyScrollbar";
 import { usePicked } from "../components/usePicked";
 import { type ColumnMove, useColumnMove } from "../components/useColumnMove";
@@ -62,7 +63,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const folders = useFolderView("candidate", canFolders, meId, pick.clear);
   const folder = folders.filter;
   const [formatting, setFormatting] = useState(false);
-  const canPick = canEmail || canFolders || canFormat; // rows are chosen to email, to put in a folder or to format
+  const canPick = canEmail || canFolders || canFormat || canAddToJob; // rows are chosen to email, to put in a folder or a job, or to format
   const [emailing, setEmailing] = useState(false);
   const [openAs, setOpenAs] = useOpenAs();
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set()); // resumes read, while on this page
@@ -225,6 +226,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
           <PickBar count={pick.picked.size} onEmail={canEmail ? () => { setEmailing(true); } : undefined} onClear={pick.clear}
             shown={{ count: hits.length, more: shownList.hasNextPage, all: allShown, onAll: () => { pick.pick(hits.map((h) => personOf(h.candidate)), true); } }}>
             {folders.actions([...pick.ids])}
+            {canAddToJob && <AddManyToJob ids={[...pick.ids]} />}
             {canFormat && (
               <button type="button" disabled={pick.picked.size > BATCH_MAX} title="Format their CVs CV Studio's way, with the same options"
                 onClick={() => { setFormatting(true); }}>Format CVs</button>

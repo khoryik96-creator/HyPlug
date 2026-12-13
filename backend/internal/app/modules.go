@@ -9,8 +9,6 @@ package app
 // and the worker refuses to start if a job kind has none.
 
 import (
-	"fmt"
-
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -25,6 +23,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/careers"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/claims"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companion"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/dictations"
@@ -48,12 +47,14 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/privacy"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/problems"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/rates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/scheduling"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo"
 	// scaffold:imports
 )
 
@@ -98,6 +99,9 @@ type Modules struct {
 	AuditLog      *auditlog.Module
 	Dictations    *dictations.Module
 	Rates         *rates.Module
+	Problems      *problems.Module
+	Companion     *companion.Module
+	Today         *today.Module
 	// scaffold:fields
 }
 
@@ -195,6 +199,8 @@ func NewModules(d Deps) *Modules {
 		Candidates: assistantCandidates{m.Candidates}, CVs: m.Documents, Jobs: assistantJobs{m.Jobs},
 		Applications: assistantApplications{m.Pipeline},
 		Market:       assistantMarket{m},
+		History:      assistantHistory{m}, // Catch me up (1.189.0)
+		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
 		Agency:       m.Identity,
 		Usage:        assistantUsage{aiLedger{m.AIUsage}},
@@ -208,7 +214,8 @@ func NewModules(d Deps) *Modules {
 		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity,
 	})
 	m.Leads.FindPeopleWith(leadPeople{m.Matching}) // a lead's candidates (1.171.0)
-	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0)
+	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Jobs.LinkLeadsWith(m.Leads)                  // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
 	}, d.Config.MaxUploadBytes)
@@ -277,6 +284,9 @@ func NewModules(d Deps) *Modules {
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
+	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
+	m.Companion = companion.New(d.Pool)
+	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
@@ -344,6 +354,9 @@ type (
 	auditlogHTTP      = auditlog.HTTP
 	dictationsHTTP    = dictations.HTTP
 	ratesHTTP         = rates.HTTP
+	problemsHTTP      = problems.HTTP
+	companionHTTP     = companion.HTTP
+	todayHTTP         = today.HTTP
 	// scaffold:aliases
 )
 
@@ -390,6 +403,9 @@ type Server struct {
 	*auditlogHTTP
 	*dictationsHTTP
 	*ratesHTTP
+	*problemsHTTP
+	*companionHTTP
+	*todayHTTP
 	// scaffold:embeds
 }
 
@@ -437,45 +453,9 @@ func (m *Modules) Server() *Server {
 		auditlogHTTP:      m.AuditLog.HTTP,
 		dictationsHTTP:    m.Dictations.HTTP,
 		ratesHTTP:         m.Rates.HTTP,
+		problemsHTTP:      m.Problems.HTTP,
+		companionHTTP:     m.Companion.HTTP,
+		todayHTTP:         m.Today.HTTP,
 		// scaffold:server-fields
 	}
-}
-
-// JobHandlers merges every module's handlers for the core queue.
-func (m *Modules) JobHandlers() (jobqueue.Handlers, error) {
-	all := jobqueue.Handlers{}
-	for _, handlers := range []jobqueue.Handlers{
-		m.Documents.JobHandlers(),
-		m.Dictations.JobHandlers(),
-		m.Cvformats.JobHandlers(),
-		m.Jobs.JobHandlers(),
-		m.Emails.JobHandlers(),
-		m.Interviews.JobHandlers(),
-		m.Integrations.JobHandlers(),
-		m.Leads.JobHandlers(),
-		m.Companies.JobHandlers(),
-		m.Placements.JobHandlers(),
-		m.Automations.JobHandlers(),
-		m.Contacts.JobHandlers(),
-		m.Assistant.JobHandlers(),
-		m.Matching.JobHandlers(),
-		m.Meaning.JobHandlers(),
-		m.AIProviders.JobHandlers(),
-		m.Scheduling.JobHandlers(),
-		m.Calendars.JobHandlers(),
-		m.Bin.JobHandlers(),
-		m.Claims.JobHandlers(),
-		m.InterviewPrep.JobHandlers(),
-		m.AIUsage.JobHandlers(),
-		m.Notifications.JobHandlers(),
-		// scaffold:job-handlers
-	} {
-		for kind, h := range handlers {
-			if _, dup := all[kind]; dup {
-				return nil, fmt.Errorf("two modules handle job kind %q", kind)
-			}
-			all[kind] = h
-		}
-	}
-	return all, nil
 }

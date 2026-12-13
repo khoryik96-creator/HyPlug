@@ -263,6 +263,10 @@ x-error-codes:
     module: leads
     status: 409
     description: The ad is saved already (the same address). `details.existingLeadId` points to its lead.
+  JOB_LEAD_HAS_JOB:
+    module: leads
+    status: 409
+    description: A job was made from this lead already (1.188.0). `details.jobId` names it.
   LEAD_AI_OFF:
     module: leads
     status: 422
@@ -765,6 +769,28 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AssistantEmailDraft'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/assistant/catch-up:
+    get:
+      operationId: getCatchUp
+      tags: [assistant]
+      summary: Catch me up without the AI, from a record's recent history (when the AI is off)
+      description: >
+        What a candidate's or a job's last 90 days hold that is not sensitive and that you may see, as data: the latest stage moves, the last contact, the next interview, the client's answers on shortlist links, your open tasks and reminders, and what was read. The page puts them in Catch me up's four parts (1.189.0).
+
+      x-permission: assistant:use
+      parameters:
+        - {name: subjectType, in: query, required: true, schema: {$ref: '#/components/schemas/AssistantCatchUpSubject'}}
+        - {name: subjectId, in: query, required: true, schema: {type: string, maxLength: 40}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantCatchUp'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -3100,6 +3126,75 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/companion/page-locations:
+    get:
+      operationId: getCompanionPageLocations
+      tags: [companion]
+      summary: Where things are on LinkedIn's pages (the server's file), and the companion actions turned off for the agency
+      x-permission: companion:use
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionPageLocations'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/actions:
+    get:
+      operationId: listCompanionActions
+      tags: [companion]
+      summary: The companion's actions (on or off for the agency) and how its reads went lately
+      x-permission: companion.actions:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionActions'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/actions/{action}:
+    put:
+      operationId: setCompanionAction
+      tags: [companion]
+      summary: Turn a companion action off (or on again) for everyone in the agency
+      x-permission: companion.actions:manage
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/CompanionAction'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanionActionSet'}
+      responses:
+        '200':
+          description: The actions as they are now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionActions'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/reads:
+    post:
+      operationId: reportCompanionReads
+      tags: [companion]
+      summary: How the companion's LinkedIn reads went since it last told HyPlug (counts only; a failed page's outline)
+      x-permission: companion:use
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanionReadReport'}
+      responses:
+        '204': {description: Counted}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/contacts/export:
     get:
       operationId: exportContacts
@@ -6898,7 +6993,7 @@ paths:
     get:
       operationId: getMyPreferences
       tags: [identity]
-      summary: Your own settings, such as the columns of your candidate list, your dashboard's order and its getting-started checklist
+      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen
       x-permission: authenticated
       responses:
         '200':
@@ -8083,7 +8178,9 @@ paths:
       operationId: createJob
       tags: [jobs]
       summary: Add a job
-      description: The salary budget is set separately with PUT /v1/jobs/{jobId}/salary.
+      description: >
+        The salary budget is set separately with PUT /v1/jobs/{jobId}/salary. A job made from a job lead (`jobLeadId`, 1.188.0) is linked to the lead, and the lead is marked as became a client; that also needs leads:manage (403 without it). A lead that has a job already is refused (JOB_LEAD_HAS_JOB).
+
       x-permission: jobs:create
       requestBody:
         required: true
@@ -8099,6 +8196,7 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/jobs/{jobId}:
     parameters:
       - $ref: '#/components/parameters/JobOrderIdPath'
@@ -9777,7 +9875,7 @@ paths:
       tags: [notes]
       summary: Edit a saved note in place (your own, or any with notes:manage)
       description: >
-        Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. The record's Activity says the note was edited and which parts (never its words).
+        Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
 
       x-permission: notes:create
       requestBody:
@@ -10098,6 +10196,32 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/jobs/{jobId}/applications/batch:
+    parameters:
+      - $ref: '#/components/parameters/JobOrderIdPath'
+    post:
+      operationId: addApplications
+      tags: [pipeline]
+      summary: Put several candidates on a job at once (1.188.0)
+      description: >
+        Each candidate goes on the job at its first stage (applied), as if added one by one: the same records, scores and automations. Those already on the job are skipped (alreadyOn), and so are those that do not exist or the caller may not see (notFound); the others are added.
+
+      x-permission: pipeline:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApplicationBatchCreate'}
+      responses:
+        '200':
+          description: Added, with who was skipped
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApplicationBatch'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/candidates/{candidateId}/applications:
     parameters:
       - $ref: '#/components/parameters/CandidateIdPath'
@@ -10836,6 +10960,44 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/problems:
+    get:
+      operationId: listProblems
+      tags: ["problems"]
+      summary: The problems people hit, those new since this version first
+      description: >
+        At most 200, the new ones first, then by when they were last seen. A problem is new when it was first seen on the version the server runs and never on an earlier one.
+
+      x-permission: problems:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProblemList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: reportProblem
+      tags: ["problems"]
+      summary: Report an error this person hit in the app (sent by the app itself)
+      description: >
+        Whoever is signed in. The message, page and details are cleaned before they are kept. One that is over the limits is not kept (recorded false), and that is no error.
+
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProblemReport'}
+      responses:
+        '202':
+          description: Taken
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProblemReported'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
   /v1/exchange-rates:
     get:
       operationId: listExchangeRates
@@ -11798,6 +11960,67 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/today:
+    get:
+      operationId: getToday
+      tags: [today]
+      summary: Your Today list, best first (at most 30), with how many there are in all and in each filter
+      x-permission: today:read
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Only the rows of one filter (the counts stay those of the whole list).
+          schema: {$ref: '#/components/schemas/TodayCategory'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TodayList'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/today/marks:
+    post:
+      operationId: markToday
+      tags: [today]
+      summary: Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+      description: >
+        A lead follow-up's row keeps its own Sent, Later and Stop (the lead's endpoints, with refs.leadVersion): it cannot be marked here.
+
+      x-permission: today:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TodayMarkCreate'}
+      responses:
+        '200':
+          description: Marked
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TodayMark'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      operationId: unmarkToday
+      tags: [today]
+      summary: Undo a mark (the row comes back; a task ticked off from here is open again)
+      x-permission: today:read
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/TodayKey'}
+      responses:
+        '204': {description: Undone (or there was nothing to undo)}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     bearerAuth:
@@ -12076,6 +12299,8 @@ components:
         - companies:merge
         - companies:read
         - companies:update
+        - companion.actions:manage
+        - companion:use
         - contacts.apollo:use
         - contacts.role:update
         - contacts:create
@@ -12141,6 +12366,7 @@ components:
         - privacy:manage
         - privacy:read
         - privacy:record
+        - problems:read
         - reports.forecast:read
         - reports.settings:manage
         - reports.team:read
@@ -12151,6 +12377,7 @@ components:
         - settings:manage
         - settings:read
         - shortlists:share
+        - today:read
     ErrorCode:
       type: string
       enum:
@@ -12211,6 +12438,7 @@ components:
         - JOB_AD_BLIND_TOO_SHORT
         - JOB_AD_NOT_PUBLISHABLE
         - JOB_LEAD_EXISTS
+        - JOB_LEAD_HAS_JOB
         - LEAD_AI_OFF
         - LEAD_CV_NOT_READABLE
         - LEAD_MORNING_OFF
@@ -12735,9 +12963,9 @@ components:
     AssistantKind:
       type: string
       description: >
-        summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check).
+        summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check); catch_up = Catch me up (candidates and jobs, 1.189.0): the record's recent history that is not sensitive (notes and calls, interview feedback, the client's comments on shortlist links, stage moves, your open tasks; the last 90 days) in four short parts: where things stand, who we are waiting on, risks, the next step. The page asks for catch_up in place of summary.
 
-      enum: [summary, red_flags, fit, question, market_map]
+      enum: [summary, red_flags, fit, question, market_map, catch_up]
     AssistantAnswerStatus:
       type: string
       description: queued = waiting for the AI; done = answered; failed = the AI could not answer (see error).
@@ -12776,7 +13004,7 @@ components:
         person: {type: string, maxLength: 200, description: "The person the page is about (a LinkedIn profile's name), to take out of the text."}
     AssistantAnswer:
       type: object
-      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, createdAt, answeredAt]
+      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, read, createdAt, answeredAt]
       properties:
         id: {$ref: '#/components/schemas/AssistantAnswerId'}
         subjectType: {$ref: '#/components/schemas/AssistantSubjectType'}
@@ -12787,6 +13015,7 @@ components:
         answer: {type: string, nullable: true}
         error: {type: string, nullable: true}
         model: {type: string, nullable: true, description: The AI model that answered.}
+        read: {type: string, nullable: true, description: "What Catch me up read, in words (\"6 notes, 2 calls, 1 interview, 4 stage moves\"); null for other kinds."}
         createdAt: {type: string, format: date-time}
         answeredAt: {type: string, format: date-time, nullable: true}
     AssistantAnswerList:
@@ -12796,6 +13025,98 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/AssistantAnswer'}
+    AssistantCatchUpSubject:
+      type: string
+      description: What Catch me up is about.
+      enum: [candidate, job]
+    AssistantCatchUpRead:
+      type: object
+      description: How much of each kind of history was read (counts only).
+      required: [notes, calls, interviews, stageMoves, clientComments, tasks]
+      properties:
+        notes: {type: integer, minimum: 0}
+        calls: {type: integer, minimum: 0, description: "Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview)."}
+        interviews: {type: integer, minimum: 0}
+        stageMoves: {type: integer, minimum: 0}
+        clientComments: {type: integer, minimum: 0, description: The client's answers on shortlist links.}
+        tasks: {type: integer, minimum: 0, description: Your open tasks and reminders on it.}
+    AssistantCatchUpMove:
+      type: object
+      required: [candidateName, jobTitle, companyName, fromStage, toStage, at]
+      properties:
+        candidateName: {type: string}
+        jobTitle: {type: string}
+        companyName: {type: string}
+        fromStage:
+          description: Null when the candidate was added to the job at toStage.
+          allOf: [{$ref: '#/components/schemas/Stage'}]
+          nullable: true
+        toStage: {$ref: '#/components/schemas/Stage'}
+        at: {type: string, format: date-time}
+    AssistantCatchUpContact:
+      type: object
+      required: [kind, at]
+      properties:
+        kind: {$ref: '#/components/schemas/NoteKind'}
+        at: {type: string, format: date-time}
+    AssistantCatchUpInterview:
+      type: object
+      required: [title, startsAt, candidateName, jobTitle, companyName]
+      properties:
+        title: {type: string}
+        startsAt: {type: string, format: date-time}
+        candidateName: {type: string}
+        jobTitle: {type: string}
+        companyName: {type: string}
+    AssistantCatchUpClientAnswer:
+      type: object
+      required: [decision, at, candidateName, jobTitle, companyName]
+      properties:
+        decision: {type: string, enum: [approved, rejected, question], description: "The client approved the candidate, turned them down, or asked a question (an answer they took back is left out)."}
+        at: {type: string, format: date-time}
+        candidateName: {type: string}
+        jobTitle: {type: string}
+        companyName: {type: string}
+    AssistantCatchUpTask:
+      type: object
+      required: [title, dueOn, overdue]
+      properties:
+        title: {type: string}
+        dueOn: {type: string, format: date}
+        overdue: {type: boolean}
+    AssistantCatchUp:
+      type: object
+      description: >
+        A record's recent history as data, for Catch me up without the AI. Only what is not sensitive and what the asking user may see.
+
+      required: [since, read, readText, moves, lastContact, nextInterview, clientAnswers, tasks]
+      properties:
+        since: {type: string, format: date-time, description: From when the history was read (90 days back).}
+        read: {$ref: '#/components/schemas/AssistantCatchUpRead'}
+        readText: {type: string, description: "What was read, in words, as the AI's Catch me up says it (\"6 notes, 2 calls\"; \"nothing\")."}
+        moves:
+          type: array
+          maxItems: 5
+          description: The latest stage move of each application moved in the period, newest first.
+          items: {$ref: '#/components/schemas/AssistantCatchUpMove'}
+        lastContact:
+          description: The newest note or call (null when none in the period).
+          allOf: [{$ref: '#/components/schemas/AssistantCatchUpContact'}]
+          nullable: true
+        nextInterview:
+          description: The soonest interview still to come (null when none).
+          allOf: [{$ref: '#/components/schemas/AssistantCatchUpInterview'}]
+          nullable: true
+        clientAnswers:
+          type: array
+          maxItems: 3
+          description: The client's latest answers on shortlist links, newest first.
+          items: {$ref: '#/components/schemas/AssistantCatchUpClientAnswer'}
+        tasks:
+          type: array
+          maxItems: 5
+          description: Your open tasks and reminders on it, soonest due first.
+          items: {$ref: '#/components/schemas/AssistantCatchUpTask'}
     AssistantSection:
       type: object
       additionalProperties: false
@@ -15300,6 +15621,107 @@ components:
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
+    CompanionAction:
+      type: string
+      enum: [connect, add_to_hyplug, whatsapp_import, linkedin_messages, save_job_ad]
+      description: >
+        connect = Connect + note; add_to_hyplug = Add to HyPlug (a LinkedIn profile as a candidate); whatsapp_import = Import CV and Create job on WhatsApp Web; linkedin_messages = Import CV and Create job in LinkedIn messages; save_job_ad = Save this job ad.
+
+    CompanionPageLocations:
+      type: object
+      required: [version, find, off]
+      properties:
+        version: {type: integer, minimum: 1, description: "The file's version: the companion uses it only over an older table of its own."}
+        find:
+          type: object
+          description: Each place on LinkedIn's pages, its CSS selectors in the order they are tried.
+          additionalProperties:
+            type: array
+            items: {type: string, maxLength: 300}
+            maxItems: 12
+        off:
+          type: array
+          description: The actions an owner or admin turned off for the agency.
+          items: {$ref: '#/components/schemas/CompanionAction'}
+    CompanionActionSet:
+      type: object
+      additionalProperties: false
+      required: [off]
+      properties:
+        off: {type: boolean, description: "true: turned off for everyone in the agency; false: on again."}
+    CompanionActionState:
+      type: object
+      required: [action, off]
+      properties:
+        action: {$ref: '#/components/schemas/CompanionAction'}
+        off: {type: boolean}
+        offAt: {type: string, format: date-time, nullable: true, description: When it was turned off (null while on).}
+    CompanionReadCount:
+      type: object
+      required: [read, companionVersion, worked, failed]
+      properties:
+        read: {type: string, description: "What was read: profile, experience, company_about, people_search, job_search, job_ad…"}
+        companionVersion: {type: string}
+        worked: {type: integer}
+        failed: {type: integer}
+        lastFailedAt: {type: string, format: date-time, nullable: true}
+        outline:
+          type: array
+          nullable: true
+          description: The page's outline when it last failed (no text), to see what LinkedIn changed.
+          items: {$ref: '#/components/schemas/CompanionOutlineNode'}
+    CompanionActions:
+      type: object
+      required: [actions, reads, pageLocationsVersion]
+      properties:
+        actions:
+          type: array
+          items: {$ref: '#/components/schemas/CompanionActionState'}
+        reads:
+          type: array
+          description: The last 7 days, by read and companion version, the most failed first.
+          items: {$ref: '#/components/schemas/CompanionReadCount'}
+        pageLocationsVersion: {type: integer, description: The version of the page locations this server serves.}
+    CompanionOutlineNode:
+      type: object
+      additionalProperties: false
+      required: [tag, depth]
+      properties:
+        tag: {type: string, pattern: '^[a-z][a-z0-9-]{0,30}$'}
+        id: {type: string, pattern: '^[A-Za-z_-][A-Za-z0-9_-]{0,63}$'}
+        classes:
+          type: array
+          maxItems: 8
+          items: {type: string, pattern: '^[A-Za-z_-][A-Za-z0-9_-]{0,63}$'}
+        depth: {type: integer, minimum: 0, maximum: 14}
+    CompanionReadReport:
+      type: object
+      additionalProperties: false
+      required: [companionVersion, reads]
+      properties:
+        companionVersion: {type: string, pattern: '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$'}
+        reads:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [read, worked, failed]
+            properties:
+              read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+              worked: {type: integer, minimum: 0, maximum: 100000}
+              failed: {type: integer, minimum: 0, maximum: 100000}
+        outline:
+          type: object
+          additionalProperties: false
+          required: [read, nodes]
+          description: The outline of the last page a read failed on.
+          properties:
+            read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+            nodes:
+              type: array
+              maxItems: 300
+              items: {$ref: '#/components/schemas/CompanionOutlineNode'}
     ApolloConnection:
       type: object
       required: [state]
@@ -18434,6 +18856,14 @@ components:
         guideDismissed:
           type: boolean
           description: "You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
+        whatsNewSeen:
+          type: string
+          pattern: '^[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,6}$'
+          maxLength: 17
+          example: 1.190.0
+          description: >
+            The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
+
     Favourites:
       type: object
       additionalProperties: false
@@ -18463,8 +18893,10 @@ components:
       items: {type: string, minLength: 1, maxLength: 200}
     DashboardBlock:
       type: string
-      description: A block of the dashboard that can be moved.
-      enum: [numbers, needsYou, import, tasks, offersToApprove, interviews, activity, openJobs, leadFollowUps]
+      description: >
+        A block of the dashboard that can be moved. today (1.191.0) replaced needsYou, tasks, offersToApprove, interviews and leadFollowUps: a saved order that names them reads without them.
+
+      enum: [numbers, today, import, activity, openJobs]
     CandidateColumn:
       type: string
       description: A column the candidate list can show.
@@ -19942,6 +20374,9 @@ components:
         jdFileId:
           description: 'The job description the form was filled in from (uploaded without a job); it is kept with the new job.'
           allOf: [{$ref: '#/components/schemas/JdFileId'}]
+        jobLeadId:
+          description: 'The job lead the job is made from (1.188.0): the lead is linked to the job and marked as became a client.'
+          allOf: [{$ref: '#/components/schemas/JobLeadId'}]
         companyId: {$ref: '#/components/schemas/CompanyId'}
         contactId:
           allOf: [{$ref: '#/components/schemas/ContactId'}]
@@ -20212,6 +20647,16 @@ components:
           description: The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved.
           allOf: [{$ref: '#/components/schemas/JobLeadAd'}]
           nullable: true
+        job:
+          description: "The job made from this lead (1.188.0: Create job from this lead); null when none, or when the caller may not see it or it was deleted."
+          allOf: [{$ref: '#/components/schemas/JobLeadJob'}]
+          nullable: true
+    JobLeadJob:
+      type: object
+      required: [id, title]
+      properties:
+        id: {$ref: '#/components/schemas/JobOrderId'}
+        title: {type: string}
     JobLeadAd:
       type: object
       required: [text, truncated, savedAt]
@@ -21552,6 +21997,14 @@ components:
         attendees:
           allOf: [{$ref: '#/components/schemas/NoteAttendees'}]
           description: "Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
+        reminders:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          description: >
+            Days to be reminded of the note (/date in it), as when writing one: each a day the note does not remind of yet becomes a task of yours due that day (a day it already reminds of, done or not, is left as it is). Needs automations.tasks:read. Not before yesterday, nor more than 5 years and a day ahead (time zones); a note reminds of at most 5 days in all. Taking a day out of the words does not take its reminder away; deleting the note does.
+
+          items: {type: string, format: date}
     NoteMention:
       type: object
       required: [id, name]
@@ -21991,6 +22444,9 @@ components:
         version: {type: integer}
         jobId: {$ref: '#/components/schemas/JobOrderId'}
         jobTitle: {type: string}
+        jobStatus:
+          description: "Its job's status: an application left open on a job filled or closed is not one the candidate is on now."
+          allOf: [{$ref: '#/components/schemas/JobStatus'}]
         companyId: {$ref: '#/components/schemas/CompanyId'}
         companyName: {type: string}
         candidateId: {$ref: '#/components/schemas/CandidateId'}
@@ -22047,6 +22503,32 @@ components:
         stage:
           description: Defaults to applied. Must be an open stage.
           allOf: [{$ref: '#/components/schemas/Stage'}]
+    ApplicationBatchCreate:
+      type: object
+      additionalProperties: false
+      required: [candidateIds]
+      properties:
+        candidateIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {$ref: '#/components/schemas/CandidateId'}
+    ApplicationBatch:
+      type: object
+      required: [added, alreadyOn, notFound]
+      properties:
+        added:
+          type: array
+          description: The candidates put on the job, in the order sent.
+          items: {$ref: '#/components/schemas/CandidateId'}
+        alreadyOn:
+          type: array
+          description: The candidates already on the job (left as they were).
+          items: {$ref: '#/components/schemas/CandidateId'}
+        notFound:
+          type: array
+          description: Candidates that do not exist, or the caller may not see.
+          items: {$ref: '#/components/schemas/CandidateId'}
     ApplicationMove:
       type: object
       additionalProperties: false
@@ -22690,6 +23172,66 @@ components:
           type: array
           description: What is held but was left out because you may not see it (e.g. salary).
           items: {type: string}
+    ProblemId:
+      type: string
+      pattern: '^prob_[0-9a-hjkmnp-tv-z]{26}$'
+    ProblemKind:
+      type: string
+      description: >
+        page_crash: a page could not be shown; page_error: an error nothing caught; promise_rejection: a promise nothing handled; server_error: the server failed (500); companion: a LinkedIn companion read failed.
+
+      enum: [page_crash, page_error, promise_rejection, server_error, companion]
+    ProblemReport:
+      type: object
+      additionalProperties: false
+      required: [kind, route, version]
+      properties:
+        kind:
+          type: string
+          enum: [page_crash, page_error, promise_rejection, companion]
+        message: {type: string, maxLength: 2000, description: The error's message (not for the companion).}
+        route: {type: string, maxLength: 500, description: "The page's address in the app, e.g. #/candidates/cand_… (cleaned)."}
+        version: {type: string, pattern: '^[0-9A-Za-z.+-]{1,40}$', description: The version of the app that hit it.}
+        where: {type: string, maxLength: 4000, description: "Where in the code (the first lines of the stack), cleaned."}
+        companion:
+          type: object
+          additionalProperties: false
+          description: A companion read that failed. Only these are kept, never what the page said.
+          required: [action, version, failure]
+          properties:
+            action: {type: string, pattern: '^[A-Za-z][A-Za-z_.-]{0,59}$'}
+            version: {type: string, pattern: '^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$'}
+            failure: {type: string, enum: [not_read, not_loaded, stopped, no_answer]}
+    ProblemReported:
+      type: object
+      required: [recorded]
+      properties:
+        recorded: {type: boolean, description: False when it was over the limits and not kept.}
+    Problem:
+      type: object
+      required: [id, kind, message, route, version, times, people, firstSeen, lastSeen, isNew]
+      properties:
+        id: {$ref: '#/components/schemas/ProblemId'}
+        kind: {$ref: '#/components/schemas/ProblemKind'}
+        message: {type: string, description: "The latest message, cleaned."}
+        route: {type: string, description: "The page (#/candidates/:id) or the API's route (GET /v1/candidates/{candidateId})."}
+        version: {type: string}
+        where: {type: string, description: "Where in the code, or the latest request's ID (server errors), cleaned."}
+        times: {type: integer}
+        people: {type: integer}
+        firstSeen: {type: string, format: date-time}
+        lastSeen: {type: string, format: date-time}
+        isNew: {type: boolean, description: "First seen on the version the server runs, never before."}
+    ProblemList:
+      type: object
+      required: [version, newProblems, newPeople, items]
+      properties:
+        version: {type: string, description: The version the server runs.}
+        newProblems: {type: integer, description: How many problems are new since that version.}
+        newPeople: {type: integer, description: How many people hit them.}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Problem'}
     ExchangeRate:
       type: object
       required: [currency, unit, rate, date, fetchedAt]
@@ -23748,6 +24290,137 @@ components:
           format: date-time
           nullable: true
           description: Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer.
+    TodayKey:
+      type: string
+      minLength: 3
+      maxLength: 240
+      pattern: '^[a-z_]{1,30}:[A-Za-z0-9_:.-]{1,200}$'
+      description: "A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names."
+    TodayKind:
+      type: string
+      enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet, mention, task, feedback_due, automation_approval, lead_follow_up, waiting]
+      description: >
+        offer_ends: an offer sent that lapses today, tomorrow or in 2 days, any you may see, as Needs you today listed them (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for an OK, per automation and job (automations:approve); lead_follow_up: a lead's follow-up due today, as on Leads › Today (leads:read); waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own and the 50 newest open jobs (the dashboard's, as Needs you today looked at them) (pipeline:read; on your own jobs those at Submitted are no_feedback).
+
+    TodayCategory:
+      type: string
+      enum: [candidates, clients, approvals, tasks]
+    TodayChoice:
+      type: string
+      enum: [done, later, stop, not_a_fit]
+      description: >
+        The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks). On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+
+    TodayActionKind:
+      type: string
+      enum: [open, call, screen, review, reply, tell, send_chaser, give_feedback, send_follow_up, done]
+      description: >
+        send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer, from the email composer or WhatsApp with the row's draft (a candidate who withdrew consent gets no draft and the button opens them instead). call: the person's numbers to copy (the page copies them; nothing dials). done: nothing to open (a task with no record), the button marks the row done.
+
+    TodayAction:
+      type: object
+      required: [kind, label, href]
+      properties:
+        kind: {$ref: '#/components/schemas/TodayActionKind'}
+        label: {type: string, description: 'The button, e.g. "Screen", "Call Nurul", "Send chaser".'}
+        href: {type: string, description: "Where it opens in the app, e.g. #/candidates/cand_..."}
+    TodayText:
+      type: object
+      required: [text, strong]
+      properties:
+        text: {type: string}
+        strong: {type: boolean, description: "The names and the time that matter, shown in bold."}
+    TodayDraft:
+      type: object
+      required: [subject, body]
+      description: >
+        A chaser to the client, or (client_answer) the message telling the candidate, drafted from a plain template (no AI), to read, change and send from the email composer (or WhatsApp, to the candidate).
+
+      properties:
+        contactId: {type: string, description: The client's contact it is for (when known and you may read contacts).}
+        contactName: {type: string}
+        to: {type: string, description: "The contact's email address, when they have one."}
+        subject: {type: string}
+        body: {type: string}
+    TodayRefs:
+      type: object
+      description: The records a row is about (only those that apply).
+      properties:
+        candidateId: {type: string}
+        applicationId: {type: string}
+        applicationVersion: {type: integer, description: "new_applicant: the version, for Not a fit."}
+        jobId: {type: string}
+        companyId: {type: string}
+        contactId: {type: string}
+        linkId: {type: string}
+        taskId: {type: string}
+        interviewId: {type: string}
+        offerId: {type: string}
+        noteId: {type: string}
+        leadId: {type: string}
+        leadVersion: {type: integer, description: "lead_follow_up: the lead's version, for its own Sent, Later and Stop."}
+        automationId: {type: string}
+    TodayItem:
+      type: object
+      required: [key, kind, category, label, title, why, at, action, choices, refs]
+      properties:
+        key: {$ref: '#/components/schemas/TodayKey'}
+        kind: {$ref: '#/components/schemas/TodayKind'}
+        category: {$ref: '#/components/schemas/TodayCategory'}
+        label: {type: string, description: 'The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at).'}
+        title:
+          type: array
+          items: {$ref: '#/components/schemas/TodayText'}
+        why: {type: string, description: 'The line under it, e.g. "2 hours ago, from the careers page".'}
+        at: {type: string, format: date-time, description: "When it happened or is due (an interview: when it starts)."}
+        due: {type: string, format: date, description: "A task's day, or the day an offer lapses."}
+        action: {$ref: '#/components/schemas/TodayAction'}
+        choices:
+          type: array
+          items: {$ref: '#/components/schemas/TodayChoice'}
+        refs: {$ref: '#/components/schemas/TodayRefs'}
+        draft: {$ref: '#/components/schemas/TodayDraft'}
+    TodayCounts:
+      type: object
+      required: [all, candidates, clients, approvals, tasks]
+      properties:
+        all: {type: integer, minimum: 0}
+        candidates: {type: integer, minimum: 0}
+        clients: {type: integer, minimum: 0}
+        approvals: {type: integer, minimum: 0}
+        tasks: {type: integer, minimum: 0}
+    TodayList:
+      type: object
+      required: [items, total, counts, doneToday, totalToday, putOff, asOf]
+      properties:
+        items:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/TodayItem'}
+        total: {type: integer, minimum: 0, description: "How many rows there are (in the filter asked for); at most 30 are listed."}
+        counts: {$ref: '#/components/schemas/TodayCounts'}
+        doneToday: {type: integer, minimum: 0, description: Rows you marked done today (agency time).}
+        totalToday: {type: integer, minimum: 0, description: Done today plus the rows still on the list.}
+        putOff: {type: integer, minimum: 0, description: Rows you put off today until tomorrow or later.}
+        asOf: {type: string, format: date-time}
+    TodayMarkCreate:
+      type: object
+      additionalProperties: false
+      required: [key, mark]
+      properties:
+        key: {$ref: '#/components/schemas/TodayKey'}
+        mark: {type: string, enum: [done, later, stop]}
+        later:
+          type: string
+          enum: [later_today, tomorrow, next_week]
+          description: "For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out."
+    TodayMark:
+      type: object
+      required: [key, mark]
+      properties:
+        key: {$ref: '#/components/schemas/TodayKey'}
+        mark: {type: string, enum: [done, later, stop]}
+        until: {type: string, format: date-time, description: "later: hidden until then."}
   parameters:
     AiProviderPath:
       name: aiProvider
@@ -24137,6 +24810,16 @@ x-permissions:
     description: Edit companies.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
+  companion.actions:manage:
+    module: companion
+    description: Turn the companion's actions off or on for everyone in the agency, and see how its reads went.
+    sensitive: false
+    roles: [owner, admin]
+  companion:use:
+    module: companion
+    description: Use the LinkedIn companion with HyPlug (its page locations, which actions are on, telling HyPlug how its reads went).
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   contacts.apollo:use:
     module: contacts
     description: Connect a personal Apollo account and confirm work-email lookups in Find HR.
@@ -24462,6 +25145,12 @@ x-permissions:
     description: Record a candidate's consent (given or withdrawn) and log a request they made.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
+  problems:read:
+    module: problems
+    description: |
+      See the problems people hit in the app (Settings › System › Problems) and copy them for the helper.
+    sensitive: false
+    roles: [owner, admin]
   reports.forecast:read:
     module: reports
     description: See the revenue forecast (fees expected from the pipeline); it also needs placements.fees:read.
@@ -24513,6 +25202,11 @@ x-permissions:
     description: Send clients a link to a job's shortlist, see their answers, and revoke links.
     sensitive: false
     roles: [owner, admin, recruiter]
+  today:read:
+    module: today
+    description: See your own Today list and mark its rows done, for later or stopped.
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
 x-jobs:
   ai.attempt_spent:
     module: aiusage
@@ -25052,6 +25746,8 @@ x-modules:
     description: Expense claims. A consultant uploads receipts (photos or PDFs); the Python AI worker reads each one (OCR) and fills in the receipt's date, total, currency, merchant and type (e.g. Grab fare, food, drinks), which stay editable. They add the purpose and claim type, and may tag the client or candidate it was for (an existing company, contact or candidate), and submit; approvers approve or reject and mark claims paid. Receipt and claim types are Settings dropdowns (claim_receipt_type, claim_type).
   - name: companies
     description: Companies you recruit for or want to win as clients, and their details.
+  - name: companion
+    description: 'What HyPlug keeps for its LinkedIn companion (1.187.0). Page locations: where things are on LinkedIn''s pages, a file shipped with the server (pagelocations.json), so when LinkedIn changes a page, updating the server fixes every companion with no new companion and no Chrome Web Store review; the companion uses it only when it is newer than its own. Off switches: owners and admins may turn a companion action off for everyone in the agency (Connect + note, Add to HyPlug, Import CV on WhatsApp Web, LinkedIn messages, Save this job ad); the companion then says it was turned off. How the companion''s reads went: counts only, by read and companion version, a day at a time (kept 30 days), and on a failure the page''s outline (tag names, ids and classes, how deep: never text, names or links); the server''s alert email says when a read keeps failing. The companion holds no sign-in: HyPlug''s open tab asks with its own.'
   - name: contacts
     description: People at companies, each with a checked email address.
   - name: cvformats
@@ -25098,6 +25794,8 @@ x-modules:
     description: 'A placement records a candidate starting a job: the start date, the guarantee period (if they leave within it, the placement fell through), the recruiter credited, the agreed salary and the fee, and whether it has been invoiced and paid. Recording one moves the application to placed.'
   - name: privacy
     description: 'Data protection (Malaysia''s PDPA). Each candidate''s consent (given on the careers form, or recorded by a recruiter; withdrawn means do not contact, and emails to them are refused), the requests candidates make about their data with how long each has been open, and a copy of everything held about a candidate for access requests. Nothing is ever deleted or anonymised by the app: people decide each request and record what they did.'
+  - name: problems
+    description: 'The Problems list (Settings › System › Problems, 1.185.0): errors people hit reach the helpers by themselves. The web app reports a page that crashed, an error nothing caught and a promise nothing handled, and a LinkedIn companion read that failed (its action and version only, never the page''s text); the API records every server error (500) of a signed-in request. Each is grouped by kind, message (without numbers or IDs), page and version, and counted: how many times, how many people, first and last seen. Everything is cleaned before it is kept: no emails, phone numbers, long numbers, amounts of money, salary figures, query strings, links'' secrets or request bodies. At most 10 a minute and 300 a day are counted from one person, each person adds at most 25 new problems a day and a company keeps at most 500; a problem not seen for 30 days is deleted.'
   - name: rates
     description: 'Daily exchange rates to the ringgit (MYR) from Bank Negara Malaysia''s open API, fetched by the Go worker once a day. They are the same for every company (one shared table, read-only to companies). The browser converts a salary with them ("≈ RM 15,840" beside an INR figure): no salary is sent to the server for converting.'
   - name: reports
@@ -25108,3 +25806,5 @@ x-modules:
     description: 'Main settings. Dropdown lists a company can change (owners and admins): every option can be renamed, reordered, hidden and deleted, those that come with the app too; open lists (candidate source, notice period, the calls'' questions...) take new options, fixed lists (work type, work arrangement) do not, because other systems (job boards, Google for Jobs) need their values. An option deleted that comes with the app or that records still have is kept, marked removed: not offered, but the records show its name, and it can be brought back. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
     description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
+  - name: today
+    description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item).'

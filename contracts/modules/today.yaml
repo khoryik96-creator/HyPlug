@@ -1,0 +1,241 @@
+# Module contract: today (the dashboard's Today list, 1.191.0).
+# See contracts/README.md for the format.
+x-module:
+  name: today
+  description: >
+    The dashboard's one Today list: what needs you, best first, worked out
+    from the other modules' records when asked (nothing is copied), as you
+    may see them. It replaced the dashboard's Needs you today, Your tasks,
+    Offers to approve, Lead follow-ups and My upcoming interviews, and adds
+    new applicants to screen, the client's answers on shortlist links, notes
+    that tag you, and what has gone quiet (a client who opened a link and
+    has not answered, candidates at Submitted with no answer, an interview
+    with no feedback), each with a chaser drafted from a plain template.
+    Nothing is sent from here: a chaser is a draft for the email composer.
+    This module keeps only each person's marks on the rows: done, later
+    (until a time) and stop (no more chasers of that kind for that item).
+  permissions:
+    today:read:
+      description: See your own Today list and mark its rows done, for later or stopped.
+      roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  errorCodes: {}
+  jobs: {}
+
+paths:
+  /v1/today:
+    get:
+      operationId: getToday
+      tags: [today]
+      summary: Your Today list, best first (at most 30), with how many there are in all and in each filter
+      x-permission: today:read
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Only the rows of one filter (the counts stay those of the whole list).
+          schema: { $ref: '#/components/schemas/TodayCategory' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/today/marks:
+    post:
+      operationId: markToday
+      tags: [today]
+      summary: Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+      description: >
+        A lead follow-up's row keeps its own Sent, Later and Stop (the lead's
+        endpoints, with refs.leadVersion): it cannot be marked here.
+      x-permission: today:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TodayMarkCreate' }
+      responses:
+        '200':
+          description: Marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayMark' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: unmarkToday
+      tags: [today]
+      summary: Undo a mark (the row comes back; a task ticked off from here is open again)
+      x-permission: today:read
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/TodayKey' }
+      responses:
+        '204': { description: Undone (or there was nothing to undo) }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  schemas:
+    TodayKey:
+      type: string
+      minLength: 3
+      maxLength: 240
+      pattern: '^[a-z_]{1,30}:[A-Za-z0-9_:.-]{1,200}$'
+      description: "A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names."
+    TodayKind:
+      type: string
+      enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet,
+        mention, task, feedback_due, automation_approval, lead_follow_up, waiting]
+      description: >
+        offer_ends: an offer sent that lapses today, tomorrow or in 2 days, any you may see, as Needs you today listed them (offers:read);
+        client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days,
+        and nothing has moved since (shortlists:share);
+        new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read);
+        interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read);
+        offer_approval: an offer waiting for your approval (offers:approve);
+        client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share);
+        no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read);
+        interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview,
+        the candidate still at Interview, and no feedback owed by you (interviews:read);
+        mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list);
+        task: one of your open tasks, any day (automations.tasks:read);
+        feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback);
+        automation_approval: automation emails waiting for an OK, per automation and job (automations:approve);
+        lead_follow_up: a lead's follow-up due today, as on Leads › Today (leads:read);
+        waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own and the 50 newest open jobs
+        (the dashboard's, as Needs you today looked at them) (pipeline:read; on your own jobs those at Submitted are no_feedback).
+    TodayCategory:
+      type: string
+      enum: [candidates, clients, approvals, tasks]
+    TodayChoice:
+      type: string
+      enum: [done, later, stop, not_a_fit]
+      description: >
+        The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move
+        to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks).
+        On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the
+        follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+    TodayActionKind:
+      type: string
+      enum: [open, call, screen, review, reply, tell, send_chaser, give_feedback, send_follow_up, done]
+      description: >
+        send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there,
+        and the composer applies consent and do-not-contact); after sending, the page puts the row off (later).
+        tell: let the candidate know the client's answer, from the email composer or WhatsApp with the row's draft
+        (a candidate who withdrew consent gets no draft and the button opens them instead). call: the person's numbers
+        to copy (the page copies them; nothing dials). done: nothing to open (a task with no record), the
+        button marks the row done.
+    TodayAction:
+      type: object
+      required: [kind, label, href]
+      properties:
+        kind: { $ref: '#/components/schemas/TodayActionKind' }
+        label: { type: string, description: 'The button, e.g. "Screen", "Call Nurul", "Send chaser".' }
+        href: { type: string, description: "Where it opens in the app, e.g. #/candidates/cand_..." }
+    TodayText:
+      type: object
+      required: [text, strong]
+      properties:
+        text: { type: string }
+        strong: { type: boolean, description: "The names and the time that matter, shown in bold." }
+    TodayDraft:
+      type: object
+      required: [subject, body]
+      description: >
+        A chaser to the client, or (client_answer) the message telling the candidate, drafted from a plain
+        template (no AI), to read, change and send from the email composer (or WhatsApp, to the candidate).
+      properties:
+        contactId: { type: string, description: The client's contact it is for (when known and you may read contacts). }
+        contactName: { type: string }
+        to: { type: string, description: "The contact's email address, when they have one." }
+        subject: { type: string }
+        body: { type: string }
+    TodayRefs:
+      type: object
+      description: The records a row is about (only those that apply).
+      properties:
+        candidateId: { type: string }
+        applicationId: { type: string }
+        applicationVersion: { type: integer, description: "new_applicant: the version, for Not a fit." }
+        jobId: { type: string }
+        companyId: { type: string }
+        contactId: { type: string }
+        linkId: { type: string }
+        taskId: { type: string }
+        interviewId: { type: string }
+        offerId: { type: string }
+        noteId: { type: string }
+        leadId: { type: string }
+        leadVersion: { type: integer, description: "lead_follow_up: the lead's version, for its own Sent, Later and Stop." }
+        automationId: { type: string }
+    TodayItem:
+      type: object
+      required: [key, kind, category, label, title, why, at, action, choices, refs]
+      properties:
+        key: { $ref: '#/components/schemas/TodayKey' }
+        kind: { $ref: '#/components/schemas/TodayKind' }
+        category: { $ref: '#/components/schemas/TodayCategory' }
+        label: { type: string, description: 'The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at).' }
+        title:
+          type: array
+          items: { $ref: '#/components/schemas/TodayText' }
+        why: { type: string, description: 'The line under it, e.g. "2 hours ago, from the careers page".' }
+        at: { type: string, format: date-time, description: "When it happened or is due (an interview: when it starts)." }
+        due: { type: string, format: date, description: "A task's day, or the day an offer lapses." }
+        action: { $ref: '#/components/schemas/TodayAction' }
+        choices:
+          type: array
+          items: { $ref: '#/components/schemas/TodayChoice' }
+        refs: { $ref: '#/components/schemas/TodayRefs' }
+        draft: { $ref: '#/components/schemas/TodayDraft' }
+    TodayCounts:
+      type: object
+      required: [all, candidates, clients, approvals, tasks]
+      properties:
+        all: { type: integer, minimum: 0 }
+        candidates: { type: integer, minimum: 0 }
+        clients: { type: integer, minimum: 0 }
+        approvals: { type: integer, minimum: 0 }
+        tasks: { type: integer, minimum: 0 }
+    TodayList:
+      type: object
+      required: [items, total, counts, doneToday, totalToday, putOff, asOf]
+      properties:
+        items:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/TodayItem' }
+        total: { type: integer, minimum: 0, description: "How many rows there are (in the filter asked for); at most 30 are listed." }
+        counts: { $ref: '#/components/schemas/TodayCounts' }
+        doneToday: { type: integer, minimum: 0, description: Rows you marked done today (agency time). }
+        totalToday: { type: integer, minimum: 0, description: Done today plus the rows still on the list. }
+        putOff: { type: integer, minimum: 0, description: Rows you put off today until tomorrow or later. }
+        asOf: { type: string, format: date-time }
+    TodayMarkCreate:
+      type: object
+      additionalProperties: false
+      required: [key, mark]
+      properties:
+        key: { $ref: '#/components/schemas/TodayKey' }
+        mark: { type: string, enum: [done, later, stop] }
+        later:
+          type: string
+          enum: [later_today, tomorrow, next_week]
+          description: "For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out."
+    TodayMark:
+      type: object
+      required: [key, mark]
+      properties:
+        key: { $ref: '#/components/schemas/TodayKey' }
+        mark: { type: string, enum: [done, later, stop] }
+        until: { type: string, format: date-time, description: "later: hidden until then." }

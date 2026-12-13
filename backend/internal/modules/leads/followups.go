@@ -35,34 +35,73 @@ func (s *Service) FollowUps(ctx context.Context, p authz.Principal) (time.Time, 
 	day := s.today(time.Now())
 	var out []FollowUp
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		rows, err := store.New(tx).DueFollowUps(ctx, store.DueFollowUpsParams{Day: &day, RowLimit: followUpsShown})
-		if err != nil {
+		var err error
+		if out, err = s.followUpsIn(ctx, tx, p, day); err != nil {
 			return err
 		}
-		out = make([]FollowUp, len(rows))
-		views := make([]*LeadView, len(rows))
-		seesPeople := p.Can(api.PermissionCandidatesRead) // without it, no candidates are named or counted
-		for i, r := range rows {
-			l := r.JobLead
-			since := l.NudgedAt
-			if since == nil {
-				since = l.ContactedAt
-			}
-			location := ""
-			if l.Location != nil {
-				location = *l.Location
-			}
-			people := 0
-			if seesPeople {
-				people = int(r.People)
-			}
-			out[i] = FollowUp{View: LeadView{Lead: l, Favorite: r.Favorite}, Since: since, Nudges: int(l.Nudges), People: people,
-				Draft: FollowUpDraft(l.Title, l.CompanyName, location, int(l.Nudges), people)}
+		views := make([]*LeadView, len(out))
+		for i := range out {
 			views[i] = &out[i].View
 		}
 		return s.withPages(ctx, tx, views)
 	})
 	return day, out, err
+}
+
+func (s *Service) followUpsIn(ctx context.Context, tx pgx.Tx, p authz.Principal, day time.Time) ([]FollowUp, error) {
+	rows, err := store.New(tx).DueFollowUps(ctx, store.DueFollowUpsParams{Day: &day, RowLimit: followUpsShown})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]FollowUp, len(rows))
+	seesPeople := p.Can(api.PermissionCandidatesRead) // without it, no candidates are named or counted
+	for i, r := range rows {
+		l := r.JobLead
+		since := l.NudgedAt
+		if since == nil {
+			since = l.ContactedAt
+		}
+		location := ""
+		if l.Location != nil {
+			location = *l.Location
+		}
+		people := 0
+		if seesPeople {
+			people = int(r.People)
+		}
+		out[i] = FollowUp{View: LeadView{Lead: l, Favorite: r.Favorite}, Since: since, Nudges: int(l.Nudges), People: people,
+			Draft: FollowUpDraft(l.Title, l.CompanyName, location, int(l.Nudges), people)}
+	}
+	return out, nil
+}
+
+// DueFollowUp is a lead's follow-up due today, with its drafted note.
+type DueFollowUp struct {
+	LeadID, Title, CompanyName string
+	CompanyID                  *string
+	Version, Nudges            int
+	Due                        time.Time  // the follow-up day (midnight UTC)
+	Since                      *time.Time // the last follow-up sent, else when it was marked contacted
+	Draft                      Draft
+}
+
+// DueFollowUps returns the follow-ups due today (Leads › Today's), the
+// oldest first, in the caller's transaction (the dashboard's Today list).
+func (m *Module) DueFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]DueFollowUp, error) {
+	rows, err := m.service.followUpsIn(ctx, tx, p, m.service.today(time.Now()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DueFollowUp, len(rows))
+	for i, f := range rows {
+		l := f.View.Lead
+		out[i] = DueFollowUp{LeadID: l.ID, Title: l.Title, CompanyName: l.CompanyName, CompanyID: l.CompanyID, Version: int(l.Version),
+			Nudges: f.Nudges, Since: f.Since, Draft: f.Draft}
+		if l.FollowUpOn != nil {
+			out[i].Due = *l.FollowUpOn
+		}
+	}
+	return out, nil
 }
 
 // Nudge records a follow-up sent: the lead is being followed up, and the

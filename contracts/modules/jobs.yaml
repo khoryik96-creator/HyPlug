@@ -169,7 +169,10 @@ paths:
       operationId: createJob
       tags: [jobs]
       summary: Add a job
-      description: The salary budget is set separately with PUT /v1/jobs/{jobId}/salary.
+      description: >
+        The salary budget is set separately with PUT /v1/jobs/{jobId}/salary. A job made from a job lead
+        (`jobLeadId`, 1.188.0) is linked to the lead, and the lead is marked as became a client; that also
+        needs leads:manage (403 without it). A lead that has a job already is refused (JOB_LEAD_HAS_JOB).
       x-permission: jobs:create
       requestBody:
         required: true
@@ -185,6 +188,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/jobs/{jobId}:
     parameters:
@@ -1144,6 +1148,9 @@ components:
         jdFileId:
           description: 'The job description the form was filled in from (uploaded without a job); it is kept with the new job.'
           allOf: [{ $ref: '#/components/schemas/JdFileId' }]
+        jobLeadId:
+          description: 'The job lead the job is made from (1.188.0): the lead is linked to the job and marked as became a client.'
+          allOf: [{ $ref: '#/components/schemas/JobLeadId' }]
         companyId: { $ref: '#/components/schemas/CompanyId' }
         contactId:
           allOf: [{ $ref: '#/components/schemas/ContactId' }]

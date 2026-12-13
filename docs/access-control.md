@@ -342,6 +342,7 @@ details get their own permissions.
 | `offers.salary:update` | ✓ | ✓ | ✓ | | | |
 | `integrations:manage` (API keys and webhooks; never with an API key) | ✓ | ✓ | | | | |
 | `leads:read`, `leads:manage` (hiring leads and their sources) | ✓ | ✓ | ✓ | ✓ | | |
+| `today:read` (your own Today list, and marking its rows done, for later or stopped; each row also needs the permission of what it shows) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `identity.team:manage` (invite, change roles, deactivate) | ✓ | ✓ | | | | |
 | `cvformats:create` (formatted CVs) | ✓ | ✓ | ✓ | ✓ | | |
 | `cvformats.templates:manage` (upload and remove CV templates) | ✓ | ✓ | ✓ | | | |
@@ -359,6 +360,7 @@ details get their own permissions.
 | `aiusage:read` (the company's AI use and its estimated cost, month by month) | ✓ | ✓ | | | | |
 | `aiusage:manage` (the monthly AI limit and the AI prices) | ✓ | ✓ | | | | |
 | `auditlog:read` (the company's audit log: who changed what, and when) | ✓ | ✓ | | | | |
+| `problems:read` (Settings › System › Problems: the errors people hit in the app, cleaned, to copy for the helper; everyone signed in reports their own, 1.185.0) | ✓ | ✓ | | | | |
 | `auditlog.salary_views:read` (who was shown a candidate's salary, and when; sensitive) | ✓ | ✓ | | | | |
 | `privacy:read`, `privacy:record` (a candidate's consent and data protection requests; record them) | ✓ | ✓ | ✓ | ✓ | | |
 | `privacy:manage` (the Data protection page, decide requests, download a copy of a candidate's data) | ✓ | ✓ | | | | |

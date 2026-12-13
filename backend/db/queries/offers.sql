@@ -58,3 +58,11 @@ SELECT s.amount::text AS amount, s.currency, s.period
  WHERE o.application_id = @application_id AND o.status NOT IN ('declined', 'withdrawn')
  ORDER BY (o.status = 'accepted') DESC, o.id DESC
  LIMIT 1;
+
+-- The Today list (1.191.0): offers sent that lapse between two days, the
+-- soonest first.
+-- name: LapsingOffers :many
+SELECT id, application_id, expires_on::date AS expires_on, sent_at FROM offer
+WHERE status = 'sent' AND expires_on BETWEEN @from_day::date AND @to_day::date
+ORDER BY expires_on, id
+LIMIT 50;

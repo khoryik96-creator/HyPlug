@@ -1,0 +1,132 @@
+# Module contract: problems (errors people hit in the app, kept for the helpers).
+# See contracts/README.md for the format.
+x-module:
+  name: problems
+  description: >
+    The Problems list (Settings › System › Problems, 1.185.0): errors people
+    hit reach the helpers by themselves. The web app reports a page that
+    crashed, an error nothing caught and a promise nothing handled, and a
+    LinkedIn companion read that failed (its action and version only, never
+    the page's text); the API records every server error (500) of a
+    signed-in request. Each is grouped by kind, message (without numbers or
+    IDs), page and version, and counted: how many times, how many people,
+    first and last seen. Everything is cleaned before it is kept: no emails,
+    phone numbers, long numbers, amounts of money, salary figures, query
+    strings, links' secrets or request bodies. At most 10 a minute and 300 a
+    day are counted from one person, each person adds at most 25 new
+    problems a day and a company keeps at most 500; a problem not seen for
+    30 days is deleted.
+  permissions:
+    problems:read:
+      description: >
+        See the problems people hit in the app (Settings › System ›
+        Problems) and copy them for the helper.
+      roles: [owner, admin]
+  errorCodes: {}
+  jobs: {}
+
+paths:
+  /v1/problems:
+    get:
+      operationId: listProblems
+      tags: ["problems"]
+      summary: The problems people hit, those new since this version first
+      description: >
+        At most 200, the new ones first, then by when they were last seen. A
+        problem is new when it was first seen on the version the server runs
+        and never on an earlier one.
+      x-permission: problems:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: reportProblem
+      tags: ["problems"]
+      summary: Report an error this person hit in the app (sent by the app itself)
+      description: >
+        Whoever is signed in. The message, page and details are cleaned
+        before they are kept. One that is over the limits is not kept
+        (recorded false), and that is no error.
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProblemReport' }
+      responses:
+        '202':
+          description: Taken
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemReported' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+components:
+  schemas:
+    ProblemId:
+      type: string
+      pattern: '^prob_[0-9a-hjkmnp-tv-z]{26}$'
+    ProblemKind:
+      type: string
+      description: >
+        page_crash: a page could not be shown; page_error: an error nothing
+        caught; promise_rejection: a promise nothing handled; server_error:
+        the server failed (500); companion: a LinkedIn companion read failed.
+      enum: [page_crash, page_error, promise_rejection, server_error, companion]
+    ProblemReport:
+      type: object
+      additionalProperties: false
+      required: [kind, route, version]
+      properties:
+        kind:
+          type: string
+          enum: [page_crash, page_error, promise_rejection, companion]
+        message: { type: string, maxLength: 2000, description: The error's message (not for the companion). }
+        route: { type: string, maxLength: 500, description: "The page's address in the app, e.g. #/candidates/cand_… (cleaned)." }
+        version: { type: string, pattern: '^[0-9A-Za-z.+-]{1,40}$', description: The version of the app that hit it. }
+        where: { type: string, maxLength: 4000, description: "Where in the code (the first lines of the stack), cleaned." }
+        companion:
+          type: object
+          additionalProperties: false
+          description: A companion read that failed. Only these are kept, never what the page said.
+          required: [action, version, failure]
+          properties:
+            action: { type: string, pattern: '^[A-Za-z][A-Za-z_.-]{0,59}$' }
+            version: { type: string, pattern: '^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$' }
+            failure: { type: string, enum: [not_read, not_loaded, stopped, no_answer] }
+    ProblemReported:
+      type: object
+      required: [recorded]
+      properties:
+        recorded: { type: boolean, description: False when it was over the limits and not kept. }
+    Problem:
+      type: object
+      required: [id, kind, message, route, version, times, people, firstSeen, lastSeen, isNew]
+      properties:
+        id: { $ref: '#/components/schemas/ProblemId' }
+        kind: { $ref: '#/components/schemas/ProblemKind' }
+        message: { type: string, description: "The latest message, cleaned." }
+        route: { type: string, description: "The page (#/candidates/:id) or the API's route (GET /v1/candidates/{candidateId})." }
+        version: { type: string }
+        where: { type: string, description: "Where in the code, or the latest request's ID (server errors), cleaned." }
+        times: { type: integer }
+        people: { type: integer }
+        firstSeen: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+        isNew: { type: boolean, description: "First seen on the version the server runs, never before." }
+    ProblemList:
+      type: object
+      required: [version, newProblems, newPeople, items]
+      properties:
+        version: { type: string, description: The version the server runs. }
+        newProblems: { type: integer, description: How many problems are new since that version. }
+        newPeople: { type: integer, description: How many people hit them. }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Problem' }

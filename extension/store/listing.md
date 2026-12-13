@@ -62,11 +62,15 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   - *Host permissions* (linkedin.com, licdn.com): the LinkedIn pages and the PDF's file server.
   - *Optional host permissions* (any https address): the agency's own HyPlug address, different for every agency,
     asked for only when the recruiter clicks Connect this HyPlug.
-- **Remote code**: No. Everything it runs is in the package.
+- **Remote code**: No. Everything it runs is in the package. Where things are on LinkedIn's pages (CSS selectors
+  only) can come from the recruiter's own HyPlug server, so a LinkedIn change is fixed there: each is checked
+  (a known place, at most 300 characters, no markup) and only used to find elements, never run.
 - **Data usage**: personally identifiable information and website content (LinkedIn profiles and pages the recruiter's
   HyPlug asks about), and audio (call sound, only on a shortcut, handed to the HyPlug page). Sent only to the
   recruiter's own HyPlug server. For Connect + note, the addresses of the LinkedIn profiles it invited and when, kept
-  in the browser only (never sent). Not sold, not used for anything unrelated, not used for credit decisions.
+  in the browser only (never sent). How its LinkedIn reads went (counts only) and, when one failed, the page's
+  outline (tag names, ids and classes: no text, names or links), sent only to the recruiter's own HyPlug server.
+  Not sold, not used for anything unrelated, not used for credit decisions.
 - **Privacy policy URL**: `https://<your HyPlug address>/companion-privacy.html` (served by every HyPlug, from
   web/public/companion-privacy.html).
 

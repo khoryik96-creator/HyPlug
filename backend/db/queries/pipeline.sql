@@ -155,11 +155,14 @@ SELECT application_id, to_stage, to_category, max(changed_at)::timestamptz AS la
 WHERE application_id = ANY(@ids::text[])
 GROUP BY application_id, to_stage, to_category;
 
--- Stage moves, newest first (the dashboard's timeline, or one candidate's).
+-- Stage moves, newest first (the dashboard's timeline, or one candidate's;
+-- one job's, or since a moment: the assistant's Catch me up, 1.189.0).
 -- name: StageMoves :many
 SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.from_category, c.to_category, c.changed_at, c.changed_by, a.candidate_id, a.job_order_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE (sqlc.narg(candidate_id)::text IS NULL OR a.candidate_id = sqlc.narg(candidate_id)::text)
+  AND (sqlc.narg(job_id)::text IS NULL OR a.job_order_id = sqlc.narg(job_id)::text)
+  AND (sqlc.narg(since)::timestamptz IS NULL OR c.changed_at >= sqlc.narg(since)::timestamptz)
 ORDER BY c.changed_at DESC, c.id DESC
 LIMIT @max_rows::integer;
 
@@ -338,6 +341,22 @@ ORDER BY stage_changed_at DESC;
 -- The candidate and job of some applications (reports: what an activity was about).
 -- name: ApplicationLinks :many
 SELECT id, candidate_id, job_order_id AS job_id FROM application WHERE id = ANY(@ids::text[]);
+
+-- The Today list (1.191.0): who applied themselves to some jobs since then
+-- and is still at applied, newest first.
+-- name: TodayApplicants :many
+SELECT * FROM application
+WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > @since
+ORDER BY created_at DESC, id DESC
+LIMIT 50;
+
+-- The Today list: the applications on some jobs at a stage since before
+-- then (e.g. at submitted for 7 days), longest first.
+-- name: TodayAtStage :many
+SELECT * FROM application
+WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before
+ORDER BY stage_changed_at, id
+LIMIT 200;
 
 -- A candidate merge that can be undone for 30 days (1.192.0): the
 -- applications it moved, by id, and only those back; an application dropped

@@ -38,44 +38,51 @@ type StageMove struct {
 func (s *Service) Moves(ctx context.Context, p authz.Principal, candidateID *string, limit int) ([]StageMove, error) {
 	var out []StageMove
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		rows, err := store.New(tx).StageMoves(ctx, store.StageMovesParams{CandidateID: candidateID, MaxRows: int32(limit)}) //nolint:gosec // 1..100 per the contract
-		if err != nil {
-			return err
-		}
-		apps := make([]store.Application, len(rows))
-		var userIDs []string
-		for i, r := range rows {
-			apps[i] = store.Application{ID: r.ApplicationID, CandidateID: r.CandidateID, JobOrderID: r.JobOrderID}
-			if r.ChangedBy != nil {
-				userIDs = append(userIDs, *r.ChangedBy)
-			}
-		}
-		views, err := s.views(ctx, tx, apps)
-		if err != nil {
-			return err
-		}
-		names := map[string]string{}
-		if s.users != nil && len(userIDs) > 0 {
-			if names, err = s.users.UserNames(ctx, tx, userIDs); err != nil {
-				return err
-			}
-		}
-		out = make([]StageMove, len(rows))
-		for i, r := range rows {
-			v := views[i]
-			out[i] = StageMove{
-				ID: r.ID, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, CandidateName: v.CandidateName,
-				JobID: r.JobOrderID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, From: r.FromStage, To: r.ToStage, FromCategory: r.FromCategory, ToCategory: r.ToCategory, At: r.ChangedAt,
-			}
-			if r.ChangedBy != nil {
-				if n, ok := names[*r.ChangedBy]; ok {
-					out[i].ByName = &n
-				}
-			}
-		}
-		return nil
+		var err error
+		out, err = s.moves(ctx, tx, store.StageMovesParams{CandidateID: candidateID, MaxRows: int32(limit)}) //nolint:gosec // 1..100 per the contract
+		return err
 	})
 	return out, err
+}
+
+// moves reads stage moves in the caller's transaction, with names.
+func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesParams) ([]StageMove, error) {
+	rows, err := store.New(tx).StageMoves(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	apps := make([]store.Application, len(rows))
+	var userIDs []string
+	for i, r := range rows {
+		apps[i] = store.Application{ID: r.ApplicationID, CandidateID: r.CandidateID, JobOrderID: r.JobOrderID}
+		if r.ChangedBy != nil {
+			userIDs = append(userIDs, *r.ChangedBy)
+		}
+	}
+	views, err := s.views(ctx, tx, apps)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	if s.users != nil && len(userIDs) > 0 {
+		if names, err = s.users.UserNames(ctx, tx, userIDs); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]StageMove, len(rows))
+	for i, r := range rows {
+		v := views[i]
+		out[i] = StageMove{
+			ID: r.ID, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, CandidateName: v.CandidateName,
+			JobID: r.JobOrderID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, From: r.FromStage, To: r.ToStage, FromCategory: r.FromCategory, ToCategory: r.ToCategory, At: r.ChangedAt,
+		}
+		if r.ChangedBy != nil {
+			if n, ok := names[*r.ChangedBy]; ok {
+				out[i].ByName = &n
+			}
+		}
+	}
+	return out, nil
 }
 
 // ListStageMoves handles GET /v1/pipeline/moves.

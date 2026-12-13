@@ -55,3 +55,6 @@
   .pc-body { flex-basis: calc(100% - 52px); }
   .pc-actions { margin-left: 52px; }
 }
+/* "Add all fits" over the AI's fits (1.188.0). */
+.pc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.pc-bulk:empty { display: none; }

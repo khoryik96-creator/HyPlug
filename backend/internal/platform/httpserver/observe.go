@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/clientip"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/requestid"
@@ -20,8 +21,9 @@ import (
 //   - puts a logger carrying that ID into the context;
 //   - turns a panic into a 500 response with the ID, logging the stack;
 //   - writes one access-log line with status, duration, tenant and user,
-//     and the path with any secret in it left out (secretPaths).
-func observe(logger *slog.Logger, clientIPHeader string, secrets secretPaths, next http.Handler) http.Handler {
+//     and the path with any secret in it left out (secretPaths);
+//   - hands a server error (500) to onServerError, when there is one.
+func observe(logger *slog.Logger, clientIPHeader string, secrets secretPaths, onServerError func(context.Context, ServerError), next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		id := requestid.Sanitize(r.Header.Get(requestid.Header))
@@ -45,6 +47,13 @@ func observe(logger *slog.Logger, clientIPHeader string, secrets secretPaths, ne
 					WriteError(rec, r, fmt.Errorf("panic: %v", v))
 				}
 			}
+			if info.failure != nil && onServerError != nil {
+				// The answer goes out first: whoever asked never waits on the
+				// recording (up to its time limit when the database is slow).
+				_ = http.NewResponseController(rec).Flush()
+				onServerError(ctx, ServerError{Principal: info.principal, Method: r.Method, Route: info.route,
+					Path: secrets.redact(r.URL.Path), RequestID: id, Err: info.failure})
+			}
 			if strings.HasPrefix(r.URL.Path, "/health/") {
 				return // load balancer probes would drown the log
 			}
@@ -65,15 +74,45 @@ func observe(logger *slog.Logger, clientIPHeader string, secrets secretPaths, ne
 	})
 }
 
-// requestInfo lets inner middleware (auth) report who the caller was to the
-// access log written by observe.
-type requestInfo struct{ tenantID, userID string }
+// requestInfo lets inner middleware (auth, the contract's route) and
+// WriteError report who the caller was, which route it was and how it
+// failed, to the access log and onServerError, in observe.
+type requestInfo struct {
+	tenantID, userID string
+	principal        authz.Principal
+	route            string // the contract's path, e.g. /v1/candidates/{candidateId}
+	failure          error  // the error of a 500
+}
 
 type requestInfoKey struct{}
 
-func setCaller(ctx context.Context, tenantID, userID string) {
+// ServerError is a request that failed on the server's side (a 500), for
+// Options.OnServerError: who made it (no tenant: nobody signed in), its
+// method and contract route ("" when none matched; Path then, with any
+// secret in it left out), its ID and the error.
+type ServerError struct {
+	Principal       authz.Principal
+	Method, Route   string
+	Path, RequestID string
+	Err             error
+}
+
+func setCaller(ctx context.Context, p authz.Principal) {
 	if info, ok := ctx.Value(requestInfoKey{}).(*requestInfo); ok {
-		info.tenantID, info.userID = tenantID, userID
+		info.tenantID, info.userID, info.principal = p.TenantID, p.UserID, p
+	}
+}
+
+func setRoute(ctx context.Context, route string) {
+	if info, ok := ctx.Value(requestInfoKey{}).(*requestInfo); ok {
+		info.route = route
+	}
+}
+
+// noteFailure keeps a 500's error for onServerError (the first one, if more).
+func noteFailure(ctx context.Context, err error) {
+	if info, ok := ctx.Value(requestInfoKey{}).(*requestInfo); ok && info.failure == nil {
+		info.failure = err
 	}
 }
 

@@ -635,6 +635,10 @@ starts, once a day while it lasts, and once when it is fixed:
 - the AI worker (or the background worker) stopped checking in, or still runs
   the old version after an update (1.52.0): restart it
   (`docker compose ... up -d`)
+- people hit problems in the app new since the version the server runs
+  (1.185.0), every company's together: "New since 1.185.0: 3 problems, 11
+  people". Each company's owners and admins see theirs in Settings › System ›
+  Problems, with **Copy for the helper**
 
 Settings › System › **Server checks** shows the same, live, with each
 worker instance's version, the files folder and the free disk space. A

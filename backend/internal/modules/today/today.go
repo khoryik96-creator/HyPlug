@@ -1,0 +1,206 @@
+// Package today is the dashboard's one Today list (1.191.0): what needs the
+// user, best first. It replaced the dashboard's Needs you today, Your
+// tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and
+// adds new applicants to screen, the client's answers on shortlist links,
+// notes that tag the user, and what has gone quiet (a client who opened a
+// link and has not answered, candidates at Submitted with no answer, an
+// interview with no feedback), each with a chaser drafted from a plain
+// template. Nothing is copied: the list is worked out from the other
+// modules' records when asked, as the user (so they see only what they may
+// see), and nothing is sent from here (a chaser is a draft for the email
+// composer). This module keeps only each user's marks on the rows: done,
+// later (until a time) and stop (no more chasers for that item).
+//
+// Layout (the same in every module):
+//
+//	today.go       the module's public API: what internal/app and other modules may use
+//	domain.go      the rows' shared rules: keys, ranking, marks, times (unit tested)
+//	rows_*.go      each kind of row, made from plain values (unit tested)
+//	service.go     use cases: one transaction each, rules + storage + audit
+//	http.go        HTTP handlers: contract types <-> service calls; no business rules
+//	internal/store generated SQL (db/queries/today.sql); private to this module
+package today
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+)
+
+// Sources is what the list is made from, read from the modules that own
+// the records, each in the caller's transaction (scoped to the user, so
+// row-level security leaves out what they may not see).
+type Sources interface {
+	// YourJobs is the open jobs the user owns (at most 100).
+	YourJobs(ctx context.Context, tx pgx.Tx, userID string) ([]string, error)
+	// DashboardJobs is the newest open jobs the user may see (at most 50), as
+	// the dashboard lists them: where Needs you today looked for who waits.
+	DashboardJobs(ctx context.Context, tx pgx.Tx) ([]string, error)
+	// LapsingOffers is the offers sent that lapse on a day from from to to (days), all the user may see.
+	LapsingOffers(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Offer, error)
+	// OffersToApprove is the offers waiting for an approval the user did not ask for.
+	OffersToApprove(ctx context.Context, tx pgx.Tx, userID string) ([]Offer, error)
+	// ClientAnswers is the client's answers since then on the links the user sent
+	// (and on the user's jobs, those on links of people no longer on the team).
+	ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Answer, error)
+	// NewApplicants is who applied themselves to these jobs since then and is still at Applied.
+	NewApplicants(ctx context.Context, tx pgx.Tx, jobIDs []string, since time.Time) ([]Sitting, error)
+	// AtStage is the applications on these jobs at a stage since before then.
+	AtStage(ctx context.Context, tx pgx.Tx, jobIDs []string, stage string, before time.Time) ([]Sitting, error)
+	// Waiting is, per job, how many wait over 7 days in each open stage.
+	Waiting(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]JobWaiting, error)
+	// Interviews is the scheduled interviews the user interviews on or arranged starting in [from, to).
+	Interviews(ctx context.Context, tx pgx.Tx, userID string, from, to time.Time) ([]Interview, error)
+	// FeedbackDue is the interviews that took place where the user owes feedback.
+	FeedbackDue(ctx context.Context, tx pgx.Tx, userID string) ([]Interview, error)
+	// QuietInterviews is the user's interviews that ended in [after, before) with no feedback.
+	QuietInterviews(ctx context.Context, tx pgx.Tx, userID string, after, before time.Time) ([]Interview, error)
+	// DoNotContact reports whether a candidate withdrew consent to be contacted (never told an answer).
+	DoNotContact(ctx context.Context, tx pgx.Tx, candidateID string) (bool, error)
+	// LastArranged is when an interview was last arranged on each application (none: left out).
+	LastArranged(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string]time.Time, error)
+	// QuietLinks is the links the user sent that the client opened before then and has not answered.
+	QuietLinks(ctx context.Context, tx pgx.Tx, userID string, openedBefore time.Time) ([]Link, error)
+	// Mentions is the notes since then that tag the user (those they may read), named.
+	Mentions(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Mention, error)
+	// Tasks is the user's open tasks, any day, named.
+	Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error)
+	// TickTask ticks one of the user's tasks off or back on (false: not theirs).
+	TickTask(ctx context.Context, tx pgx.Tx, userID, taskID string, done bool) (bool, error)
+	// WaitingForOK is the automation emails waiting for an OK.
+	WaitingForOK(ctx context.Context, tx pgx.Tx) ([]AutomationRun, error)
+	// LeadFollowUps is the lead follow-ups due today (Leads › Today's).
+	LeadFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]FollowUp, error)
+	// Applications names applications (missing ones are left out).
+	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
+	// Jobs names jobs, with their hiring contact (missing ones are left out).
+	Jobs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Job, error)
+	// Contacts names contacts (missing ones are left out).
+	Contacts(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Contact, error)
+	// ContactsByEmail finds contacts by address: address -> contact id.
+	ContactsByEmail(ctx context.Context, tx pgx.Tx, addresses []string) (map[string]string, error)
+}
+
+// Offer is an offer: one that lapses (Due), or waits for approval (At).
+type Offer struct {
+	ID, ApplicationID string
+	Due               time.Time  // the day it lapses (midnight UTC)
+	At                *time.Time // sent, or sent for approval
+}
+
+// Answer is a client's answer on a shortlist link.
+type Answer struct {
+	ID, ApplicationID, JobID string
+	// Decision is approved, rejected or question; "" when the client took
+	// it back since (no row then).
+	Decision string
+	Comment  string // the client's (with a question, the question)
+	At       time.Time
+}
+
+// Sitting is an application at a stage since a time.
+type Sitting struct {
+	ID, JobID, CandidateID string
+	Version                int
+	Channel                *string
+	CreatedAt, Since       time.Time
+}
+
+// JobWaiting is how many wait over 7 days on a job, per open stage.
+type JobWaiting struct {
+	JobID   string
+	InStage map[string]int
+}
+
+// Interview is an interview of the user's.
+type Interview struct {
+	ID, ApplicationID, Title string
+	StartsAt, EndsAt         time.Time
+}
+
+// Link is a shortlist link the client opened and has not answered.
+type Link struct {
+	ID, JobID string
+	ContactID string // the contact it was emailed to, when known
+	OpenedAt  time.Time
+	Waiting   int
+}
+
+// Mention is a note that tags the user (its words are never in the list).
+type Mention struct {
+	NoteID, SubjectType, SubjectID, SubjectName, AuthorName string
+	Yourself                                                bool
+	At                                                      time.Time
+}
+
+// Task is one of the user's open tasks.
+type Task struct {
+	ID, Title     string
+	DueOn         time.Time // a day (midnight UTC)
+	ApplicationID string
+	// A note's reminder: the note and the record it is on.
+	NoteID, SubjectType, SubjectID, SubjectName string
+}
+
+// AutomationRun is an automation's emails about one application waiting for an OK.
+type AutomationRun struct {
+	AutomationID, Automation     string
+	JobID, JobTitle, CompanyName string
+	At                           time.Time
+}
+
+// FollowUp is a lead's follow-up due today.
+type FollowUp struct {
+	LeadID, Title, CompanyName, CompanyID string
+	Version, Nudges                       int
+	Due                                   time.Time
+	Since                                 *time.Time
+	Subject, Body                         string
+}
+
+// Application is an application as the list names it.
+type Application struct {
+	ID, Stage                             string
+	CandidateID, CandidateName, FirstName string
+	JobID, JobTitle, CompanyID, Company   string
+	Version                               int
+	StageChangedAt                        time.Time
+}
+
+// Job is a job as the list names it.
+type Job struct {
+	ID, Title, CompanyID, Company string
+	ContactID                     string // the hiring contact, "" for none
+}
+
+// Contact is a client's contact, for a chaser.
+type Contact struct {
+	ID, Name, Email string
+}
+
+// Settings is how the module is set up.
+type Settings struct {
+	TimeZone *time.Location // the agency's (HP_TIME_ZONE): "today", "tomorrow" and 8:00 are there
+}
+
+// Module is the today module.
+type Module struct {
+	service *Service
+	HTTP    *HTTP
+}
+
+// New wires the module.
+func New(pool *pgxpool.Pool, src Sources, cfg Settings) *Module {
+	if cfg.TimeZone == nil {
+		cfg.TimeZone = time.UTC
+	}
+	svc := &Service{pool: pool, src: src, zone: cfg.TimeZone, now: time.Now}
+	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
+}
+
+// UseClock replaces the clock (tests: a row put off comes back).
+func (m *Module) UseClock(now func() time.Time) { m.service.now = now }

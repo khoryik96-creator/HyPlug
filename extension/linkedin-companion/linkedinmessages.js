@@ -12,23 +12,33 @@
  *   anywhere but the HyPlug the recruiter connected.
  * - Only a file whose name is a CV's or a job description's (PDF, Word, ODT,
  *   RTF, text, a picture), on LinkedIn's own sites.
- * - LinkedIn changes its page often: where things are is in FIND alone.
+ * - LinkedIn changes its page often: where things are is in FIND alone (linkedinfind.js).
+ * - One copy per page as this companion (1.21.0): after an update or reload
+ *   the worker puts this version's into LinkedIn tabs already open
+ *   (opentabs.js); it takes the older copy's place (that copy's buttons are
+ *   replaced and it clears itself away), and a copy still connected is never
+ *   doubled. Only where no new copy came does a click say to reload.
  */
 (() => {
-  if (globalThis.hyplugLinkedInMessagesPage) return;
-  globalThis.hyplugLinkedInMessagesPage = true;
+  const started = typeof chrome === 'object' ? chrome?.runtime : undefined; // this copy's connection to the companion
+  if (globalThis.hyplugLinkedInMessagesPage?.alive?.()) return;
+  const alive = () => { try { return Boolean(chrome.runtime?.id && started?.id); } catch { return false; } };
+  const ID = String(started?.id || '').replace(/[^a-z0-9]/gi, '');
+  const COPY = `${ID} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const PAGE = 'data-hyplug-linkedin' + (ID ? '-' + ID : ''); // the page's newest copy of this companion
+  const root = document.documentElement;
+  const newest = () => root.getAttribute(PAGE) === COPY;
+  /** Left by an older copy of this companion (or, unmarked, by one before 1.21.0): replaced; another companion's stays. */
+  const stale = el => { const c = el.getAttribute('data-hyplug-copy'); return c === null || (c !== COPY && c.split(' ')[0] === ID); };
+  const mark = el => { el.setAttribute('data-hyplug-copy', COPY); return el; };
+  root.setAttribute(PAGE, COPY);
+  for (const el of document.querySelectorAll('.hyplug-li-acts')) if (stale(el)) el.remove();
+  let retired = false;
 
-  // Where LinkedIn keeps things. Several guesses each: the first that matches is used.
-  const FIND = {
-    link: ['a.ui-attachment__download-button', 'a[download]', 'a[href*="/dms/"]', 'a[href*="messaging-attachment"]'],
-    card: ['.msg-s-event-listitem__attachment-item', '.ui-attachment', '[class*="attachment-item"]', '[class*="ui-attachment"]'],
-    fileName: ['.ui-attachment__filename', '[class*="attachment__filename"]', '[class*="filename"]', '[title]'],
-    bubble: ['.msg-overlay-conversation-bubble', '[class*="msg-overlay-conversation"]'],
-    thread: ['.msg-convo-wrapper', '.msg-thread'],
-    // A chat box's title; the messaging page's.
-    bubbleTitle: ['.msg-overlay-bubble-header__title', 'h2'],
-    title: ['.msg-entity-lockup__entity-title', '.msg-thread__link-to-profile', 'h2'],
-  };
+  // Where LinkedIn keeps things: FIND's messages places (linkedinfind.js, put in before this; 1.187.0), several guesses
+  // each, the first that matches used; HyPlug's newer page locations, when its server has them, are used here too
+  // (linkedinfind.js reads them itself, each time it is put in).
+  const FIND = key => globalThis.HyplugFind.list('messages.' + key);
   const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i;
   const first = (root, list) => { for (const s of list) { const el = root.querySelector(s); if (el) return el; } return null; };
   const closest = (el, list) => { for (const s of list) { const c = el.closest(s); if (c) return c; } return null; };
@@ -45,7 +55,7 @@
 
   /** The file's name: its card's name, else the link's download name, label or title ("Download Siti_CV.pdf"). */
   function nameOf(card, link) {
-    const tries = [first(card, FIND.fileName)?.textContent, first(card, FIND.fileName)?.getAttribute?.('title'),
+    const tries = [first(card, FIND('fileName'))?.textContent, first(card, FIND('fileName'))?.getAttribute?.('title'),
       link.getAttribute('download'), link.getAttribute('aria-label'), link.getAttribute('title'), link.textContent];
     for (const t of tries) {
       const n = words(t).replace(/^download\s+/i, '');
@@ -56,15 +66,15 @@
 
   /** The conversation's name: its chat box's, else the messaging page's thread (never another chat box's). */
   function chatName(card) {
-    const bubble = closest(card, FIND.bubble);
-    if (bubble) return words(first(bubble, FIND.bubbleTitle)?.textContent).slice(0, 120);
-    const thread = closest(card, FIND.thread);
+    const bubble = closest(card, FIND('bubble'));
+    if (bubble) return words(first(bubble, FIND('bubbleTitle'))?.textContent).slice(0, 120);
+    const thread = closest(card, FIND('thread'));
     const main = document.querySelector('main') || document;
-    return words(first(thread || main, FIND.title)?.textContent || first(main, FIND.title)?.textContent).slice(0, 120);
+    return words(first(thread || main, FIND('title'))?.textContent || first(main, FIND('title'))?.textContent).slice(0, 120);
   }
 
   // ---- Looks: one style sheet, every class starting hyplug- so LinkedIn's own stay apart.
-  const style = document.createElement('style');
+  const style = mark(document.createElement('style'));
   style.textContent = `
     .hyplug-li-acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;box-sizing:border-box}
     @keyframes hyplug-li-spin{to{transform:rotate(360deg)}}
@@ -91,7 +101,7 @@
   }
 
   async function go(btn, other, what, file) {
-    if (btn.dataset.state === 'busy' || btn.dataset.state === 'done') return;
+    if (btn.dataset.state === 'busy' || btn.dataset.state === 'done' || (orphaned() && retired)) return;
     btn.dataset.state = 'busy';
     btn.textContent = what === 'cv' ? 'Importing…' : 'Opening…';
     other.hidden = true;
@@ -112,7 +122,7 @@
   }
 
   function actions(file) {
-    const box = document.createElement('div');
+    const box = mark(document.createElement('div'));
     box.className = 'hyplug-li-acts';
     const make = what => {
       const b = document.createElement('a');
@@ -143,19 +153,44 @@
 
   /** Buttons under each file without them: a new one, or one LinkedIn drew again without ours. */
   function scan() {
-    for (const link of document.querySelectorAll(FIND.link.join(','))) {
+    orphaned();
+    if (retired) return;
+    for (const link of document.querySelectorAll(FIND('link').join(','))) {
       if (link.closest('.hyplug-li-acts')) continue;
-      const card = closest(link, FIND.card) || link;
-      if (card.nextElementSibling?.classList.contains('hyplug-li-acts')) continue;
+      const card = closest(link, FIND('card')) || link;
+      const had = card.nextElementSibling?.classList.contains('hyplug-li-acts') ? card.nextElementSibling : null;
+      if (had && !(newest() && stale(had))) continue; // this copy's, or another companion's
       const url = fileAddress(link.getAttribute('href') || '');
       const name = url ? nameOf(card, link) : '';
       if (!name) continue;
+      had?.remove();
       card.after(actions({url, name}));
     }
   }
 
   let queued = 0;
   const later = () => { if (!queued) queued = setTimeout(() => { queued = 0; scan(); }, 250); };
-  new MutationObserver(later).observe(document.body, {childList: true, subtree: true});
+  const observer = new MutationObserver(later);
+  observer.observe(document.body, {childList: true, subtree: true});
+
+  /** Clears this copy away: its buttons and style, its watching of the page and its listener. */
+  function retire() {
+    retired = true;
+    observer.disconnect();
+    clearTimeout(queued);
+    document.removeEventListener('hyplug-companion-copy', orphaned);
+    for (const el of document.querySelectorAll('[data-hyplug-copy]')) if (el.getAttribute('data-hyplug-copy') === COPY) el.remove();
+    if (globalThis.hyplugLinkedInMessagesPage?.copy === COPY) delete globalThis.hyplugLinkedInMessagesPage;
+  }
+  /** Whether the companion is gone from this copy; once a newer copy has taken its place, this one is cleared away. */
+  function orphaned() {
+    if (alive()) return false;
+    if (!retired && !newest() && root.hasAttribute(PAGE)) retire();
+    return true;
+  }
+  // A newer copy says it is here (the page's events reach every copy, each in its own world).
+  document.addEventListener('hyplug-companion-copy', orphaned);
+  globalThis.hyplugLinkedInMessagesPage = {copy: COPY, alive};
+  document.dispatchEvent(new Event('hyplug-companion-copy'));
   scan();
 })();

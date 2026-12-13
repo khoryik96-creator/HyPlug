@@ -188,7 +188,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
         </section>
         {shown?.mode === "hr" && <LeadFindHR key={`hr-${shown.lead.id}`} lead={shown.lead} permissions={permissions} onClose={closePanel} onSaved={savedLead} />}
         {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}`} lead={shown.lead} canManage={canManage} onClose={closePanel} onSaved={savedLead}
-          canSeePeople={permissions.includes("candidates:read")}
+          canSeePeople={permissions.includes("candidates:read")} canCreateJob={canManage && permissions.includes("jobs:create")}
           // Whoever saved it, or an owner or admin (1.181.0).
           canDelete={canManage && (shown.lead.savedBy === meId || permissions.includes("leads.any:delete"))}
           // Not while a LinkedIn search is open: it would replace that search and its jobs not saved yet.

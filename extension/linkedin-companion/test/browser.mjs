@@ -5,21 +5,40 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
+// The manifest's page scripts, as Chrome gives them to the worker (getManifest).
+const {content_scripts: pageScripts} = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
 export const app = 'https://ats.agency.test';
 export const profile = 'https://www.linkedin.com/in/ana-lim-example';
 export const company = 'https://www.linkedin.com/company/maju-logistik/';
 export const op = 'clc_01jbz6w0m0k8q9x2r3s4t5v6w7';
 
+/** Whether a match pattern ("https://host/*", "*://*.licdn.com/*") takes an address, as Chrome's: a host with no port takes any port. */
+export function matches(pattern, address) {
+  const p = /^(\*|https?):\/\/([^/]+)(\/.*)$/.exec(pattern);
+  let u;
+  try { u = new URL(address); } catch { return false; }
+  if (!p || (p[1] === '*' ? !['http:', 'https:'].includes(u.protocol) : u.protocol !== p[1] + ':')) return false;
+  const host = p[2].includes(':') ? u.host : u.hostname;
+  const hostOk = p[2] === '*' || (p[2].startsWith('*.') ? host === p[2].slice(2) || host.endsWith(p[2].slice(1)) : host === p[2]);
+  const path = new RegExp('^' + p[3].split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+  return hostOk && path.test(u.pathname + u.search + u.hash);
+}
+
 /** A copy made in this realm: what the worker returns is made in the sandbox's. */
 export const plain = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
-  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {}} = {}) {
+  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {},
+  open = [], justLoaded = false, outline = null} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
-  const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}]]);
+  // open: other tabs already open when the worker starts (after an install, update or reload).
+  const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}],
+    ...open.map(t => [t.id, {status: 'complete', active: false, windowId: 7, groupId: -1, ...t}])]);
   const groups = new Map();
   let nextGroup = 100;
-  const store = {local: {hiringplugOrigins: origins, ...stored}, session: plain(session)}; // session: what a stopped worker left (a restart)
+  // session: what a stopped worker left (a restart). A companion already running has put its page scripts into the open
+  // tabs (opentabs.js); justLoaded: just installed, updated or reloaded, so Chrome emptied it and they are put in now.
+  const store = {local: {hiringplugOrigins: origins, ...stored}, session: plain({...(justLoaded ? {} : {hyplugOpenTabsDone: true}), ...session})};
   let nextId = 10;
   const area = name => ({
     get: async key => ({[key]: store[name][key]}),
@@ -27,7 +46,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     remove: async keys => { for (const key of [keys].flat()) delete store[name][key]; },
   });
   const chrome = {
-    runtime: {id: 'companion', getManifest: () => ({version: '1.0.0', ...(fromStore ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}, onInstalled: {addListener: f => listeners.installed.push(f)}},
+    runtime: {id: 'companion', getManifest: () => ({version: '1.0.0', content_scripts: plain(pageScripts), ...(fromStore ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}, onInstalled: {addListener: f => listeners.installed.push(f)}},
     // Optional sites allowed (allowed) and the scripts registered for them (registered), as Chrome keeps them.
     permissions: {contains: async ({origins}) => origins.every(o => allowed.includes(o))},
     storage: {local: area('local'), session: area('session')},
@@ -52,8 +71,15 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     scripting: {
       executeScript: async ({target, files, func, args, world}) => {
         const tab = tabs.get(target.tabId);
+        if (files) {
+          if (!tab || tab.discarded) throw Error(`No tab with id: ${target.tabId}.`);
+          calls.injected.push({tabId: target.tabId, files: [...files], world: world || 'ISOLATED'}); // files put into a tab, in order
+          tab.reader = (tab.reader || 0) + 1; return [{}];
+        }
         if (world === 'MAIN') return [{result: args === undefined && func.length === 0 && tab.noted ? tab.noted : undefined}]; // the page's own world: what it noted
-        if (files) { tab.reader = (tab.reader || 0) + 1; return [{}]; }
+        // HyPlug's page locations given to a LinkedIn tab, and a failed page's outline (pagelocations.js).
+        if (func?.name === 'useFind') { calls.given.push({tabId: target.tabId, find: plain(args[0])}); return [{result: true}]; }
+        if (func?.name === 'pageOutline') return [{result: outline}];
         if (!args) return [{result: !!tab.reader}]; // is the reader there?
         return [{result: page(tab, args, func)}]; // func: the script itself, for a test that runs it against a fake reader
       },
@@ -89,7 +115,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   }
   // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
   // page's answer through bridge.js (undefined: no bridge in that tab).
-  const calls = {asked: [], captured: [], chosen: [], focused: []};
+  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: [], given: []};
   const icon = {text: '', title: '', color: ''};
   chrome.action = {
     setBadgeText: async ({text}) => { icon.text = text; },
@@ -101,7 +127,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     getAll: async () => [{name: '_execute_action', shortcut: ''}, {name: 'record-call-tab', shortcut: 'Ctrl+Shift+8'}, {name: 'record-call-screen', shortcut: 'Ctrl+Shift+9'}],
   };
   chrome.tabs.query = async ({url, active, windowId}) => [...tabs.values()]
-    .filter(t => (!url || url.some(u => t.url.startsWith(u.replace(/\*$/, '')))) && (active === undefined || t.active === active) && (windowId === undefined || t.windowId === windowId))
+    .filter(t => (!url || [url].flat().some(u => matches(u, t.url))) && (active === undefined || t.active === active) && (windowId === undefined || t.windowId === windowId))
     .map(t => ({...t}));
   chrome.tabs.sendMessage = async (id, message, options) => {
     calls.asked.push({tabId: id, frameId: options?.frameId, ...message.ask});

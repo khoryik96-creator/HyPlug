@@ -186,21 +186,3 @@ export function OfferForm({ applicationId, offer, permissions, onDone, onCancel 
     </form>
   );
 }
-
-/** The dashboard's offers waiting for the user's approval. */
-export function OffersToApprove({ permissions }: { permissions: Permission[] }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
-  const list = useQuery({
-    queryKey: [...offersKey, "pending_approval"],
-    queryFn: async () => unwrap(await api.GET("/v1/offers", { params: { query: { status: "pending_approval", includeSalary: true } } })).items,
-    refetchOnWindowFocus: false, // with salaries: counted as shown each time it is read
-  });
-  const mine = list.data?.filter((o) => o.requestedBy !== me.data?.user.id) ?? [];
-  if (mine.length === 0) return <ErrorMessage error={list.error} />;
-  return (
-    <section className="panel" aria-label="Offers to approve">
-      <h3>Offers to approve</h3>
-      {mine.map((o) => <OfferItem key={o.id} offer={o} permissions={permissions} showCandidate />)}
-    </section>
-  );
-}

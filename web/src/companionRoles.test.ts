@@ -13,6 +13,8 @@ beforeAll(() => {
   // jsdom lays nothing out: every element counts as shown, and innerText is its text.
   HTMLElement.prototype.getClientRects = function () { return [{}] as unknown as DOMRectList; };
   Object.defineProperty(HTMLElement.prototype, "innerText", { get(this: HTMLElement) { return this.textContent; }, configurable: true });
+  // Where things are on LinkedIn's pages (linkedinfind.js), put in before it as the companion does (1.187.0).
+  window.eval(readFileSync(resolve(__dirname, "../../extension/linkedin-companion/linkedinfind.js"), "utf8"));
   window.eval(readFileSync(resolve(__dirname, "../../extension/linkedin-companion/roles.js"), "utf8"));
 });
 

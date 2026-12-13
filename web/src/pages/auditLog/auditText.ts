@@ -89,6 +89,10 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "tenant.renamed": return "Renamed the company";
     case "placement.backed_out": return "Recorded that a placement backed out";
     case "job_ad.blind_rewritten": return "Rewrote a job ad without the client's name";
+    case "today.marked": // a row of the dashboard's Today list (1.191.0)
+      return changes.mark === "later" ? "Put off a row of the Today list" : changes.mark === "stop" ? "Stopped a chaser on the Today list"
+        : "Marked a row of the Today list done";
+    case "today.unmarked": return "Undid a mark on the Today list";
   }
   if (TIMELINE.has(action)) {
     const said = describe(entry);

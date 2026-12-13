@@ -2,7 +2,6 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { MyTasks } from "../components/MyTasks";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { Automations } from "./Automations";
 
@@ -49,15 +48,5 @@ describe("automations", () => {
     expect(screen.queryByRole("button", { name: "+ New automation" }), "changing them needs automations:manage").toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/automation-runs/{runId}/send", { params: { path: { runId: "arn_1" } } }); });
-  });
-
-  it("lists your tasks and ticks them off", async () => {
-    reads([waiting]);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({}));
-    renderWithClient(<MyTasks approvals />);
-    expect(await screen.findByText(/Call Siti/)).toBeTruthy();
-    expect(await screen.findByText("1 email to approve")).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox"));
-    await waitFor(() => { expect(sentBody(patch)).toEqual({ done: true }); });
   });
 });

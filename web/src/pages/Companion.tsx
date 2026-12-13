@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { companionAtLeast, companionCall, useCompanion } from "../companion";
 import { companionCan } from "../components/linkedinCompany";
+import { CompanionActions } from "./CompanionActions";
 import "./companionPage.css";
 
 export const COMPANION_DOWNLOAD = "/linkedin-companion.zip";
@@ -19,8 +20,12 @@ export const COMPANION_LATEST = __COMPANION_VERSION__;
 /** From this version the companion updates itself (its Update page). */
 const SELF_UPDATING = "1.4.0";
 
-/** latest: the version to offer; storeLive: whether the store's page is published (tests choose both). */
-export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STORE_LIVE }: { latest?: string; storeLive?: boolean }) {
+/**
+ * latest: the version to offer; storeLive: whether the store's page is published (tests choose both);
+ * canManage: an owner or admin, who may turn its actions off for the agency (1.187.0).
+ */
+export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STORE_LIVE, canManage = false }:
+  { latest?: string; storeLive?: boolean; canManage?: boolean }) {
   const companion = useCompanion();
   const [opened, setOpened] = useState<string | null>(null);
   const v = companion.version ?? "?";
@@ -118,7 +123,13 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
           tab of this browser, page by page, and you save only the jobs you pick. On a LinkedIn job ad, <strong>Save this job
           ad</strong> in the side panel saves it to Leads in one click.
         </p>
+        <p className="muted small" data-testid="companion-sturdy">
+          Kept working (from 1.21.0): where things are on LinkedIn&apos;s pages comes from this HyPlug server, so when LinkedIn
+          changes a page, updating the server fixes every companion. Add to HyPlug can also put the person straight onto one of
+          your open jobs: choose it under <strong>Put on a job</strong> before you click.
+        </p>
       </section>
+      {canManage && <CompanionActions />}
     </main>
   );
 }

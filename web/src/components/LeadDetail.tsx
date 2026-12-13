@@ -7,6 +7,7 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } f
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatDay, formatWhen, keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
+import { handLead } from "./jdHandover";
 import { useUnderBars } from "./LeadFindHR";
 import { adLink, FollowUp, jobLeadsKey, leadSite, LeadStar, localDay } from "./LeadRow";
 import { LeadPeopleList } from "./LeadPeople";
@@ -17,8 +18,10 @@ type Lead = Schemas["JobLead"];
 export const jobLeadKey = (id: string) => ["job-leads", "one", id] as const;
 
 /** Render it with key={lead.id}. `lead` is the newest copy known; the panel reads the lead (with its ad) again. */
-export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDelete = false, onClose, onSaved, onFindHR, onFindJobs }: {
+export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDelete = false, canCreateJob = false, onClose, onSaved, onFindHR, onFindJobs }: {
   lead: Lead; canManage: boolean; onClose: () => void; onSaved: (lead: Lead) => void; onFindHR: (() => void) | undefined;
+  /** May make a job from it (1.188.0): those who add jobs and change leads. */
+  canCreateJob?: boolean;
   /** May delete it (1.181.0): whoever saved it, or an owner or admin (leads.any:delete). */
   canDelete?: boolean;
   /** Shows your candidates who fit its ad (1.171.0): those who may read candidates. */
@@ -42,6 +45,11 @@ export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDe
     onClose();
   };
   const link = adLink(l.url);
+  // Create job from this lead (1.188.0): Add job on Jobs, filled in from it (its ad's text too) for checking.
+  const createJob = () => {
+    handLead({ leadId: l.id, title: l.title, companyId: l.companyId, companyName: l.companyName, location: l.location, adText: detail.data?.ad?.text ?? null });
+    window.location.hash = "#/jobs";
+  };
   return (
     <aside className="panel lead-hr lead-detail" aria-label={`Lead: ${l.title} at ${l.companyName}`} onKeyDown={onKeyDown}
       style={top === null ? undefined : { "--lead-hr-top": `${String(top + 12)}px` } as CSSProperties}>
@@ -56,11 +64,13 @@ export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDe
       <div className="row lead-detail-actions">
         <LeadStar lead={l} />
         {link && <a className="doc-btn" href={link} target="_blank" rel="noreferrer noopener">Open the ad ↗</a>}
+        {canCreateJob && !l.job && <button type="button" className="doc-btn primary" disabled={detail.isPending} onClick={createJob}>Create job from this lead</button>}
         {onFindHR && <button type="button" className="doc-btn" onClick={onFindHR}>Find HR</button>}
         {onFindJobs && <button type="button" className="doc-btn" onClick={onFindJobs}>Jobs at this company on LinkedIn</button>}
         {canDelete && <LeadDelete lead={l} onDeleted={onClose} />}
       </div>
       <dl className="lead-detail-facts small">
+        {l.job && <><dt>Job</dt><dd><a href={`#/jobs/${l.job.id}`}>{l.job.title}</a></dd></>}
         <dt>Came in</dt><dd>{LEAD_ORIGIN[l.origin]}</dd>
         {l.portal && <><dt>Site</dt><dd>{leadSite(l)}</dd></>}
         <dt>Posted</dt><dd>{l.postedAt ? formatDay(localDay(l.postedAt)) : <span className="muted">Not given</span>}</dd>

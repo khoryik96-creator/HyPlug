@@ -181,6 +181,7 @@ type AssistantAnswer struct {
 	AnsweredAt   *time.Time
 	UsedCv       bool
 	MarketScope  *string
+	Read         *string
 }
 
 type AssistantEmail struct {
@@ -641,6 +642,24 @@ type ClientShortlistCandidate struct {
 	StageSinceBefore *time.Time
 	ChangedAt        *time.Time
 	ChangedFrom      *string
+}
+
+type CompanionActionOff struct {
+	TenantID string
+	Action   string
+	OffBy    string
+	OffAt    time.Time
+}
+
+type CompanionRead struct {
+	TenantID         string
+	Day              time.Time
+	Read             string
+	CompanionVersion string
+	Worked           int32
+	Failed           int32
+	LastFailedAt     *time.Time
+	Outline          []byte
 }
 
 type Company struct {
@@ -1551,6 +1570,7 @@ type JobLead struct {
 	ContactedAt   *time.Time
 	Nudges        int16
 	NudgedAt      *time.Time
+	JobID         *string
 }
 
 type JobLeadEvidence struct {
@@ -2161,6 +2181,29 @@ type PrivacyRequest struct {
 	UpdatedAt   time.Time
 }
 
+type Problem struct {
+	ID          string
+	TenantID    string
+	Fingerprint string
+	Signature   string
+	Kind        string
+	Message     string
+	Route       string
+	Version     string
+	Detail      string
+	Times       int32
+	CreatedBy   string
+	FirstSeen   time.Time
+	LastSeen    time.Time
+}
+
+type ProblemPerson struct {
+	TenantID  string
+	ProblemID string
+	UserID    string
+	FirstSeen time.Time
+}
+
 type RecruiterTask struct {
 	ID             string
 	TenantID       string
@@ -2412,6 +2455,15 @@ type TenantPolicy struct {
 	Value    string
 }
 
+type TodayMark struct {
+	TenantID string
+	UserID   string
+	ItemKey  string
+	Mark     string
+	Until    *time.Time
+	MarkedAt time.Time
+}
+
 type UserLink struct {
 	ID           string
 	TenantID     string
@@ -2445,6 +2497,7 @@ type UserPreference struct {
 	Favourites        []byte
 	GuideDismissed    bool
 	FavouritesVersion int32
+	WhatsNewSeen      *string
 }
 
 type UserTwoStep struct {

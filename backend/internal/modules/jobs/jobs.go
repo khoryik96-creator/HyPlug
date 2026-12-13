@@ -118,6 +118,7 @@ type Brief struct {
 	WorkType  *string // full_time, contract, ...
 	OwnerID   *string // the recruiter it belongs to
 	CreatedAt time.Time
+	Status    string // open, on_hold, filled or closed
 }
 
 // Briefs returns title and company of the given jobs (missing ones are left

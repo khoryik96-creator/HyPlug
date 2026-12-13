@@ -88,6 +88,21 @@ FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_
 WHERE s.job_id = ANY (@job_ids::text[]) AND s.created_by <> @user_id AND greatest(c.answered_at, c.changed_at) >= @since
 ORDER BY greatest(c.answered_at, c.changed_at) DESC LIMIT 100;
 
+-- The Today list (1.191.0): the links a user sent that the client first
+-- opened before then and has answered none of (nor taken an answer back
+-- since then: a client changing their mind is not quiet), still open, with
+-- how many candidates wait on each (the longest quiet first).
+-- name: QuietLinksBy :many
+SELECT s.id, s.job_id, s.emailed_to, s.opened_at::timestamptz AS opened_at, s.last_opened_at::timestamptz AS last_opened_at,
+  count(c.id)::integer AS waiting
+FROM client_shortlist s JOIN client_shortlist_candidate c ON c.shortlist_id = s.id
+WHERE s.created_by = @user_id AND s.revoked_at IS NULL AND s.expires_at > now()
+  AND s.opened_at IS NOT NULL AND s.opened_at < @opened_before
+GROUP BY s.id
+HAVING bool_and(c.decision IS NULL) AND coalesce(max(c.changed_at), '-infinity') < @opened_before
+ORDER BY s.opened_at, s.id
+LIMIT 50;
+
 -- A candidate merge that can be undone for 30 days (1.192.0): the places on
 -- links it moved, by id, and only those back.
 -- name: MoveShortlistCandidatesNoted :many

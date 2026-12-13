@@ -50,6 +50,8 @@ class Permission(StrEnum):
     companies_merge = "companies:merge"
     companies_read = "companies:read"
     companies_update = "companies:update"
+    companion_actions_manage = "companion.actions:manage"
+    companion_use = "companion:use"
     contacts_apollo_use = "contacts.apollo:use"
     contacts_role_update = "contacts.role:update"
     contacts_create = "contacts:create"
@@ -115,6 +117,7 @@ class Permission(StrEnum):
     privacy_manage = "privacy:manage"
     privacy_read = "privacy:read"
     privacy_record = "privacy:record"
+    problems_read = "problems:read"
     reports_forecast_read = "reports.forecast:read"
     reports_settings_manage = "reports.settings:manage"
     reports_team_read = "reports.team:read"
@@ -125,6 +128,7 @@ class Permission(StrEnum):
     settings_manage = "settings:manage"
     settings_read = "settings:read"
     shortlists_share = "shortlists:share"
+    today_read = "today:read"
 
 
 class ErrorCode(StrEnum):
@@ -185,6 +189,7 @@ class ErrorCode(StrEnum):
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
+    JOB_LEAD_HAS_JOB = "JOB_LEAD_HAS_JOB"
     LEAD_AI_OFF = "LEAD_AI_OFF"
     LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
     LEAD_MORNING_OFF = "LEAD_MORNING_OFF"
@@ -804,6 +809,7 @@ class AssistantKind(StrEnum):
     fit = "fit"
     question = "question"
     market_map = "market_map"
+    catch_up = "catch_up"
 
 
 class AssistantAnswerStatus(StrEnum):
@@ -857,12 +863,71 @@ class AssistantAnswer(BaseModel):
     answer: Annotated[str | None, Field(...)]
     error: Annotated[str | None, Field(...)]
     model: Annotated[str | None, Field(description="The AI model that answered.")]
+    read: Annotated[
+        str | None,
+        Field(
+            description='What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds.'
+        ),
+    ]
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
 
 
 class AssistantAnswerList(BaseModel):
     items: list[AssistantAnswer]
+
+
+class AssistantCatchUpSubject(StrEnum):
+    candidate = "candidate"
+    job = "job"
+
+
+class AssistantCatchUpRead(BaseModel):
+    notes: Annotated[int, Field(ge=0)]
+    calls: Annotated[
+        int,
+        Field(
+            description="Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview).",
+            ge=0,
+        ),
+    ]
+    interviews: Annotated[int, Field(ge=0)]
+    stageMoves: Annotated[int, Field(ge=0)]
+    clientComments: Annotated[int, Field(description="The client's answers on shortlist links.", ge=0)]
+    tasks: Annotated[int, Field(description="Your open tasks and reminders on it.", ge=0)]
+
+
+class AssistantCatchUpInterview(BaseModel):
+    title: str
+    startsAt: AwareDatetime
+    candidateName: str
+    jobTitle: str
+    companyName: str
+
+
+class Decision(StrEnum):
+    approved = "approved"
+    rejected = "rejected"
+    question = "question"
+
+
+class AssistantCatchUpClientAnswer(BaseModel):
+    decision: Annotated[
+        Decision,
+        Field(
+            description="The client approved the candidate, turned them down, or asked a question (an answer they took back is left out)."
+        ),
+    ]
+    at: AwareDatetime
+    candidateName: str
+    jobTitle: str
+    companyName: str
+
+
+class AssistantCatchUpTask(BaseModel):
+    title: str
+    dueOn: date_aliased
+    overdue: bool
 
 
 class AssistantSection(BaseModel):
@@ -2620,6 +2685,96 @@ class CompanyIndustryPickId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["cip_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^cip_[0-9a-hjkmnp-tv-z]{26}$")
     ]
+
+
+class CompanionAction(StrEnum):
+    connect = "connect"
+    add_to_hyplug = "add_to_hyplug"
+    whatsapp_import = "whatsapp_import"
+    linkedin_messages = "linkedin_messages"
+    save_job_ad = "save_job_ad"
+
+
+class FindAdditionalPropertyItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+FindAdditionalProperty = TypeAliasType(
+    "FindAdditionalProperty", Annotated[list[FindAdditionalPropertyItem], Field(max_length=12)]
+)
+
+
+class CompanionPageLocations(BaseModel):
+    version: Annotated[
+        int,
+        Field(
+            description="The file's version: the companion uses it only over an older table of its own.", ge=1
+        ),
+    ]
+    find: Annotated[
+        dict[str, FindAdditionalProperty],
+        Field(description="Each place on LinkedIn's pages, its CSS selectors in the order they are tried."),
+    ]
+    off: Annotated[
+        list[CompanionAction], Field(description="The actions an owner or admin turned off for the agency.")
+    ]
+
+
+class CompanionActionSet(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    off: Annotated[bool, Field(description="true: turned off for everyone in the agency; false: on again.")]
+
+
+class CompanionActionState(BaseModel):
+    action: CompanionAction
+    off: bool
+    offAt: Annotated[AwareDatetime | None, Field(description="When it was turned off (null while on).")] = (
+        None
+    )
+
+
+class Class(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[A-Za-z_-][A-Za-z0-9_-]{0,63}$")]
+
+
+class CompanionOutlineNode(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    tag: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,30}$")]
+    id: Annotated[str | None, Field(pattern="^[A-Za-z_-][A-Za-z0-9_-]{0,63}$")] = None
+    classes: Annotated[list[Class] | None, Field(max_length=8)] = None
+    depth: Annotated[int, Field(ge=0, le=14)]
+
+
+class Read(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
+    worked: Annotated[int, Field(ge=0, le=100000)]
+    failed: Annotated[int, Field(ge=0, le=100000)]
+
+
+class Outline(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
+    nodes: Annotated[list[CompanionOutlineNode], Field(max_length=300)]
+
+
+class CompanionReadReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    companionVersion: Annotated[str, Field(pattern="^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$")]
+    reads: Annotated[list[Read], Field(max_length=40)]
+    outline: Annotated[
+        Outline | None, Field(description="The outline of the last page a read failed on.")
+    ] = None
 
 
 class State(StrEnum):
@@ -4787,14 +4942,10 @@ class FavouriteWords(RootModel[list[FavouriteWord]]):
 
 class DashboardBlock(StrEnum):
     numbers = "numbers"
-    needsYou = "needsYou"
+    today = "today"
     import_ = "import"
-    tasks = "tasks"
-    offersToApprove = "offersToApprove"
-    interviews = "interviews"
     activity = "activity"
     openJobs = "openJobs"
-    leadFollowUps = "leadFollowUps"
 
 
 class CandidateColumn(StrEnum):
@@ -6286,31 +6437,6 @@ class JobOrder(BaseModel):
     updatedAt: AwareDatetime
 
 
-class JobOrderCreate(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    jdFileId: Annotated[
-        JdFileId | None,
-        Field(
-            description="The job description the form was filled in from (uploaded without a job); it is kept with the new job."
-        ),
-    ] = None
-    companyId: CompanyId
-    contactId: ContactId | None = None
-    title: Annotated[str, Field(max_length=200, min_length=1)]
-    status: JobStatus | None = None
-    location: Annotated[str | None, Field(max_length=200)] = None
-    country: CountryCode | None = None
-    workType: WorkType | None = None
-    workArrangement: WorkArrangement | None = None
-    openings: Annotated[int | None, Field(description="Defaults to 1.", ge=1, le=999)] = None
-    description: Annotated[str | None, Field(max_length=20000)] = None
-    intakeDate: Annotated[
-        date_aliased | None, Field(description="When the job was officially received; today if left out.")
-    ] = None
-
-
 class JobOrderUpdate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6529,6 +6655,11 @@ class LeadSourceUpdate(BaseModel):
     name: Annotated[str | None, Field(max_length=200, min_length=1)] = None
     companyId: CompanyId | None = None
     active: bool | None = None
+
+
+class JobLeadJob(BaseModel):
+    id: JobOrderId
+    title: str
 
 
 class JobLeadAd(BaseModel):
@@ -7844,6 +7975,13 @@ class NoteUpdate(BaseModel):
             description="Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
         ),
     ] = None
+    reminders: Annotated[
+        list[date_aliased] | None,
+        Field(
+            description="Days to be reminded of the note (/date in it), as when writing one: each a day the note does not remind of yet becomes a task of yours due that day (a day it already reminds of, done or not, is left as it is). Needs automations.tasks:read. Not before yesterday, nor more than 5 years and a day ahead (time zones); a note reminds of at most 5 days in all. Taking a day out of the words does not take its reminder away; deleting the note does.\n",
+            max_length=5,
+        ),
+    ] = None
 
 
 class NoteMention(BaseModel):
@@ -8283,6 +8421,12 @@ class Application(BaseModel):
     version: int
     jobId: JobOrderId
     jobTitle: str
+    jobStatus: Annotated[
+        JobStatus | None,
+        Field(
+            description="Its job's status: an application left open on a job filled or closed is not one the candidate is on now."
+        ),
+    ] = None
     companyId: CompanyId
     companyName: str
     candidateId: CandidateId
@@ -8336,6 +8480,25 @@ class ApplicationCreate(BaseModel):
     )
     candidateId: CandidateId
     stage: Annotated[Stage | None, Field(description="Defaults to applied. Must be an open stage.")] = None
+
+
+class ApplicationBatchCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateIds: Annotated[list[CandidateId], Field(max_length=200, min_length=1)]
+
+
+class ApplicationBatch(BaseModel):
+    added: Annotated[
+        list[CandidateId], Field(description="The candidates put on the job, in the order sent.")
+    ]
+    alreadyOn: Annotated[
+        list[CandidateId], Field(description="The candidates already on the job (left as they were).")
+    ]
+    notFound: Annotated[
+        list[CandidateId], Field(description="Candidates that do not exist, or the caller may not see.")
+    ]
 
 
 class ApplicationMove(BaseModel):
@@ -8797,6 +8960,101 @@ class CandidateDataExport(BaseModel):
         list[str],
         Field(description="What is held but was left out because you may not see it (e.g. salary)."),
     ]
+
+
+class ProblemId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^prob_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class ProblemKind(StrEnum):
+    page_crash = "page_crash"
+    page_error = "page_error"
+    promise_rejection = "promise_rejection"
+    server_error = "server_error"
+    companion = "companion"
+
+
+class Kind4(StrEnum):
+    page_crash = "page_crash"
+    page_error = "page_error"
+    promise_rejection = "promise_rejection"
+    companion = "companion"
+
+
+class Failure(StrEnum):
+    not_read = "not_read"
+    not_loaded = "not_loaded"
+    stopped = "stopped"
+    no_answer = "no_answer"
+
+
+class Companion(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: Annotated[str, Field(pattern="^[A-Za-z][A-Za-z_.-]{0,59}$")]
+    version: Annotated[str, Field(pattern="^[0-9]{1,4}(\\.[0-9]{1,4}){0,3}$")]
+    failure: Failure
+
+
+class ProblemReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Kind4
+    message: Annotated[
+        str | None, Field(description="The error's message (not for the companion).", max_length=2000)
+    ] = None
+    route: Annotated[
+        str,
+        Field(
+            description="The page's address in the app, e.g. #/candidates/cand_… (cleaned).", max_length=500
+        ),
+    ]
+    version: Annotated[
+        str, Field(description="The version of the app that hit it.", pattern="^[0-9A-Za-z.+-]{1,40}$")
+    ]
+    where: Annotated[
+        str | None,
+        Field(description="Where in the code (the first lines of the stack), cleaned.", max_length=4000),
+    ] = None
+    companion: Annotated[
+        Companion | None,
+        Field(description="A companion read that failed. Only these are kept, never what the page said."),
+    ] = None
+
+
+class ProblemReported(BaseModel):
+    recorded: Annotated[bool, Field(description="False when it was over the limits and not kept.")]
+
+
+class Problem1(BaseModel):
+    id: ProblemId
+    kind: ProblemKind
+    message: Annotated[str, Field(description="The latest message, cleaned.")]
+    route: Annotated[
+        str,
+        Field(
+            description="The page (#/candidates/:id) or the API's route (GET /v1/candidates/{candidateId})."
+        ),
+    ]
+    version: str
+    where: Annotated[
+        str | None,
+        Field(description="Where in the code, or the latest request's ID (server errors), cleaned."),
+    ] = None
+    times: int
+    people: int
+    firstSeen: AwareDatetime
+    lastSeen: AwareDatetime
+    isNew: Annotated[bool, Field(description="First seen on the version the server runs, never before.")]
+
+
+class ProblemList(BaseModel):
+    version: Annotated[str, Field(description="The version the server runs.")]
+    newProblems: Annotated[int, Field(description="How many problems are new since that version.")]
+    newPeople: Annotated[int, Field(description="How many people hit them.")]
+    items: list[Problem1]
 
 
 class ExchangeRate(BaseModel):
@@ -9811,6 +10069,180 @@ class PublicShortlistCandidate(BaseModel):
     ]
 
 
+class TodayKey(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names.",
+            max_length=240,
+            min_length=3,
+            pattern="^[a-z_]{1,30}:[A-Za-z0-9_:.-]{1,200}$",
+        ),
+    ]
+
+
+class TodayKind(StrEnum):
+    offer_ends = "offer_ends"
+    client_answer = "client_answer"
+    new_applicant = "new_applicant"
+    interview = "interview"
+    offer_approval = "offer_approval"
+    client_quiet = "client_quiet"
+    no_feedback = "no_feedback"
+    interview_quiet = "interview_quiet"
+    mention = "mention"
+    task = "task"
+    feedback_due = "feedback_due"
+    automation_approval = "automation_approval"
+    lead_follow_up = "lead_follow_up"
+    waiting = "waiting"
+
+
+class TodayCategory(StrEnum):
+    candidates = "candidates"
+    clients = "clients"
+    approvals = "approvals"
+    tasks = "tasks"
+
+
+class TodayChoice(StrEnum):
+    done = "done"
+    later = "later"
+    stop = "stop"
+    not_a_fit = "not_a_fit"
+
+
+class TodayActionKind(StrEnum):
+    open = "open"
+    call = "call"
+    screen = "screen"
+    review = "review"
+    reply = "reply"
+    tell = "tell"
+    send_chaser = "send_chaser"
+    give_feedback = "give_feedback"
+    send_follow_up = "send_follow_up"
+    done = "done"
+
+
+class TodayAction(BaseModel):
+    kind: TodayActionKind
+    label: Annotated[str, Field(description='The button, e.g. "Screen", "Call Nurul", "Send chaser".')]
+    href: Annotated[str, Field(description="Where it opens in the app, e.g. #/candidates/cand_...")]
+
+
+class TodayText(BaseModel):
+    text: str
+    strong: Annotated[bool, Field(description="The names and the time that matter, shown in bold.")]
+
+
+class TodayDraft(BaseModel):
+    contactId: Annotated[
+        str | None,
+        Field(description="The client's contact it is for (when known and you may read contacts)."),
+    ] = None
+    contactName: str | None = None
+    to: Annotated[str | None, Field(description="The contact's email address, when they have one.")] = None
+    subject: str
+    body: str
+
+
+class TodayRefs(BaseModel):
+    candidateId: str | None = None
+    applicationId: str | None = None
+    applicationVersion: Annotated[
+        int | None, Field(description="new_applicant: the version, for Not a fit.")
+    ] = None
+    jobId: str | None = None
+    companyId: str | None = None
+    contactId: str | None = None
+    linkId: str | None = None
+    taskId: str | None = None
+    interviewId: str | None = None
+    offerId: str | None = None
+    noteId: str | None = None
+    leadId: str | None = None
+    leadVersion: Annotated[
+        int | None, Field(description="lead_follow_up: the lead's version, for its own Sent, Later and Stop.")
+    ] = None
+    automationId: str | None = None
+
+
+class TodayItem(BaseModel):
+    key: TodayKey
+    kind: TodayKind
+    category: TodayCategory
+    label: Annotated[
+        str,
+        Field(
+            description='The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at).'
+        ),
+    ]
+    title: list[TodayText]
+    why: Annotated[str, Field(description='The line under it, e.g. "2 hours ago, from the careers page".')]
+    at: Annotated[
+        AwareDatetime, Field(description="When it happened or is due (an interview: when it starts).")
+    ]
+    due: Annotated[date_aliased | None, Field(description="A task's day, or the day an offer lapses.")] = None
+    action: TodayAction
+    choices: list[TodayChoice]
+    refs: TodayRefs
+    draft: TodayDraft | None = None
+
+
+class TodayCounts(BaseModel):
+    all: Annotated[int, Field(ge=0)]
+    candidates: Annotated[int, Field(ge=0)]
+    clients: Annotated[int, Field(ge=0)]
+    approvals: Annotated[int, Field(ge=0)]
+    tasks: Annotated[int, Field(ge=0)]
+
+
+class TodayList(BaseModel):
+    items: Annotated[list[TodayItem], Field(max_length=30)]
+    total: Annotated[
+        int,
+        Field(description="How many rows there are (in the filter asked for); at most 30 are listed.", ge=0),
+    ]
+    counts: TodayCounts
+    doneToday: Annotated[int, Field(description="Rows you marked done today (agency time).", ge=0)]
+    totalToday: Annotated[int, Field(description="Done today plus the rows still on the list.", ge=0)]
+    putOff: Annotated[int, Field(description="Rows you put off today until tomorrow or later.", ge=0)]
+    asOf: AwareDatetime
+
+
+class Mark(StrEnum):
+    done = "done"
+    later = "later"
+    stop = "stop"
+
+
+class Later(StrEnum):
+    later_today = "later_today"
+    tomorrow = "tomorrow"
+    next_week = "next_week"
+
+
+class TodayMarkCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: TodayKey
+    mark: Mark
+    later: Annotated[
+        Later | None,
+        Field(
+            description="For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out."
+        ),
+    ] = None
+
+
+class TodayMark(BaseModel):
+    key: TodayKey
+    mark: Mark
+    until: Annotated[AwareDatetime | None, Field(description="later: hidden until then.")] = None
+
+
 class AiProviderEntry(BaseModel):
     provider: AiProviderName
     model: Annotated[str | None, Field(...)]
@@ -9834,6 +10266,56 @@ class AssistantQuestion(BaseModel):
     page: Annotated[
         AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
     ] = None
+
+
+class AssistantCatchUpMove(BaseModel):
+    candidateName: str
+    jobTitle: str
+    companyName: str
+    fromStage: Annotated[
+        Stage | None, Field(description="Null when the candidate was added to the job at toStage.")
+    ]
+    toStage: Stage
+    at: AwareDatetime
+
+
+class AssistantCatchUpContact(BaseModel):
+    kind: NoteKind
+    at: AwareDatetime
+
+
+class AssistantCatchUp(BaseModel):
+    since: Annotated[AwareDatetime, Field(description="From when the history was read (90 days back).")]
+    read: AssistantCatchUpRead
+    readText: Annotated[
+        str,
+        Field(
+            description='What was read, in words, as the AI\'s Catch me up says it ("6 notes, 2 calls"; "nothing").'
+        ),
+    ]
+    moves: Annotated[
+        list[AssistantCatchUpMove],
+        Field(
+            description="The latest stage move of each application moved in the period, newest first.",
+            max_length=5,
+        ),
+    ]
+    lastContact: Annotated[
+        AssistantCatchUpContact | None,
+        Field(description="The newest note or call (null when none in the period)."),
+    ]
+    nextInterview: Annotated[
+        AssistantCatchUpInterview | None,
+        Field(description="The soonest interview still to come (null when none)."),
+    ]
+    clientAnswers: Annotated[
+        list[AssistantCatchUpClientAnswer],
+        Field(description="The client's latest answers on shortlist links, newest first.", max_length=3),
+    ]
+    tasks: Annotated[
+        list[AssistantCatchUpTask],
+        Field(description="Your open tasks and reminders on it, soonest due first.", max_length=5),
+    ]
 
 
 class AuditEntry(BaseModel):
@@ -10659,6 +11141,34 @@ class CompanyIndustriedJob(BaseModel):
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+
+
+class CompanionReadCount(BaseModel):
+    read: Annotated[
+        str,
+        Field(
+            description="What was read: profile, experience, company_about, people_search, job_search, job_ad…"
+        ),
+    ]
+    companionVersion: str
+    worked: int
+    failed: int
+    lastFailedAt: AwareDatetime | None = None
+    outline: Annotated[
+        list[CompanionOutlineNode] | None,
+        Field(description="The page's outline when it last failed (no text), to see what LinkedIn changed."),
+    ] = None
+
+
+class CompanionActions(BaseModel):
+    actions: list[CompanionActionState]
+    reads: Annotated[
+        list[CompanionReadCount],
+        Field(description="The last 7 days, by read and companion version, the most failed first."),
+    ]
+    pageLocationsVersion: Annotated[
+        int, Field(description="The version of the page locations this server serves.")
+    ]
 
 
 class HrScanPage(BaseModel):
@@ -11803,6 +12313,37 @@ class JobAdUpdate(BaseModel):
     ] = None
 
 
+class JobOrderCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jdFileId: Annotated[
+        JdFileId | None,
+        Field(
+            description="The job description the form was filled in from (uploaded without a job); it is kept with the new job."
+        ),
+    ] = None
+    jobLeadId: Annotated[
+        JobLeadId | None,
+        Field(
+            description="The job lead the job is made from (1.188.0): the lead is linked to the job and marked as became a client."
+        ),
+    ] = None
+    companyId: CompanyId
+    contactId: ContactId | None = None
+    title: Annotated[str, Field(max_length=200, min_length=1)]
+    status: JobStatus | None = None
+    location: Annotated[str | None, Field(max_length=200)] = None
+    country: CountryCode | None = None
+    workType: WorkType | None = None
+    workArrangement: WorkArrangement | None = None
+    openings: Annotated[int | None, Field(description="Defaults to 1.", ge=1, le=999)] = None
+    description: Annotated[str | None, Field(max_length=20000)] = None
+    intakeDate: Annotated[
+        date_aliased | None, Field(description="When the job was officially received; today if left out.")
+    ] = None
+
+
 class LeadPerson(BaseModel):
     candidateId: CandidateId
     name: str
@@ -11868,6 +12409,12 @@ class JobLead(BaseModel):
         JobLeadAd | None,
         Field(
             description="The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved."
+        ),
+    ] = None
+    job: Annotated[
+        JobLeadJob | None,
+        Field(
+            description="The job made from this lead (1.188.0: Create job from this lead); null when none, or when the caller may not see it or it was deleted."
         ),
     ] = None
 
@@ -13129,6 +13676,15 @@ class Preferences(BaseModel):
         bool | None,
         Field(
             description="You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
+        ),
+    ] = None
+    whatsNewSeen: Annotated[
+        str | None,
+        Field(
+            description="The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).\n",
+            examples=["1.190.0"],
+            max_length=17,
+            pattern="^[0-9]{1,4}\\.[0-9]{1,5}\\.[0-9]{1,6}$",
         ),
     ] = None
 

@@ -62,3 +62,20 @@ func WithoutAmounts(text string) string {
 		return n
 	})
 }
+
+// NumberHidden stands where a number was taken out.
+const NumberHidden = "[number]"
+
+// WithoutNumbers takes every number out of what someone wrote, as call
+// sorting hides them from the AI (dictations): figures (a salary, a phone
+// number's rest, an identity card's), and amounts said in words ("lapan
+// ribu", "eight thousand"); small ones said in words ("two months") stay, to
+// read. Catch me up sends notes this way (1.189.0).
+func WithoutNumbers(text string) string {
+	return Number.ReplaceAllStringFunc(text, func(n string) string {
+		if !SaysAmount(n) {
+			return n
+		}
+		return NumberHidden
+	})
+}

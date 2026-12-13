@@ -14,11 +14,12 @@ afterEach(() => {
 const on: Schemas["AssistantStatus"] = { enabled: true, usedTokens: 1_500_000, monthlyTokens: 2_000_000, usedPercent: 75 };
 const answer = (over: Partial<Schemas["AssistantAnswer"]>): Schemas["AssistantAnswer"] => ({
   id: "ask_1", subjectType: "candidate", subjectId: "cand_1", kind: "summary", question: null, status: "done",
-  answer: "An experienced accountant.", error: null, model: "deepseek-chat", createdAt: "2026-11-03T02:00:00Z", answeredAt: null, ...over,
+  answer: "An experienced accountant.", error: null, model: "deepseek-chat", read: null, createdAt: "2026-11-03T02:00:00Z", answeredAt: null, ...over,
 });
-const reads = (status: Schemas["AssistantStatus"], items: Schemas["AssistantAnswer"][]) =>
+const reads = (status: Schemas["AssistantStatus"], items: Schemas["AssistantAnswer"][], plain?: Schemas["AssistantCatchUp"]) =>
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/assistant") return Promise.resolve(ok(status));
+    if (path === "/v1/assistant/catch-up") return Promise.resolve(ok(plain));
     if (path === "/v1/candidates/{candidateId}/applications") {
       return Promise.resolve(ok({ items: [{ id: "appl_1", jobTitle: "Finance Manager", companyName: "Maju" }] }));
     }
@@ -39,6 +40,7 @@ describe("AI assistant", () => {
     renderWithClient(<Assistant subjectType="job" subjectId="job_1" permissions={[...USE]} />);
     expect(await screen.findByText(/no AI provider is set up/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Summary" })).toBeNull();
+    expect(screen.queryByLabelText("Ask a question")).toBeNull();
   });
 
   it("shows answers, asks a question, and says what it sees", async () => {
@@ -73,7 +75,7 @@ describe("AI assistant", () => {
     for (const subjectType of ["candidate", "job"] as const) {
       reads(on, []);
       renderWithClient(<Assistant subjectType={subjectType} subjectId="x_1" permissions={[...USE]} />);
-      expect((await screen.findByText(/^Ask for a summary/)).textContent, subjectType).toMatch(/or anything else \(a skill, /);
+      expect((await screen.findByText(/^Ask to be caught up/)).textContent, subjectType).toMatch(/or anything else \(a skill, /);
       cleanup();
     }
   });
@@ -93,7 +95,7 @@ describe("AI assistant", () => {
     reads(on, []);
     vi.spyOn(api, "POST").mockResolvedValue(failure("ASSISTANT_LIMIT_REACHED", "Your company has used this month's AI allowance.", undefined, 429));
     renderWithClient(<Assistant subjectType="job" subjectId="job_1" permissions={[...USE]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Summary" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Gaps to ask the client" }));
     expect(await screen.findByText(/used this month's AI allowance/)).toBeTruthy();
   });
 

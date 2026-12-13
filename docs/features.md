@@ -106,7 +106,22 @@ server still has this version (the connection dropped), "This page could not
 be loaded" with Reload. The app's page itself is asked for again on every
 visit (a quick "unchanged" when it is), so Reload always brings the new
 version, and a code file an update removed is not found rather than answered
-with the app's page. **Ad blockers.** No class or id in the app looks like an
+with the app's page. **What's new** (1.190.0): after an update, a small panel
+above the page (under the top bar, covering nothing) lists what changed since
+the person last looked, newest first, each with its version number and one or
+two plain lines (what changed, then what to check); up to three, with "And N
+more updates since you last looked, in See all" beyond. **Got it** closes it
+until the next update; **See all**, and **What's new** beside the version
+number in the top bar, open the whole list in a window ("New to you" on those
+not seen yet), which counts as seen too. What was seen is kept for each person
+on the server (`whatsNewSeen` in `/v1/me/preferences`), so closing it on one
+computer closes it on the others, and a tab still on an older version never
+brings it back. Someone who never saw one (new, or before 1.190.0) gets the
+running version's entry only. Nothing shows while their preferences load or
+cannot be read, and nothing ever has to be closed to carry on working. The
+list is `docs/whats-new.md`, read when the app is built (a form written
+wrong stops the build, naming the line); every VERSION gets an entry (a web
+test fails without it, AGENTS.md rule 14). **Ad blockers.** No class or id in the app looks like an
 advert (`ad-…`, `adv-…`, `sponsor…`): blockers hide those on every site, and
 once hid a job ad's text (`blockerSafeClasses.test.ts`).
 
@@ -144,8 +159,21 @@ work authorization and says which: **Local** (green), **PR** (purple),
 **Spousal / RP-T** (blue: it asks which pass), **Needs pass** (red), **Not
 known** (grey). A click saves at once, with the lost-update protection below.
 Next to the status it says since when ("since 27 Oct 2026 · 12 days"), set
-each time the status changes. **Notes and activity** come right under the
-banner. **The candidate list** marks each name with a bar in its work
+each time the status changes. **Where they are now** (1.186.0) is a thin line
+under the name: the jobs they are on now (not placed, rejected or withdrawn,
+and on a job not filled or closed: each application says its job's status),
+furthest along first, each as a chip with the job and client, the stage, the
+days in that stage (amber after 7, red after 14, as on the job board) and the
+next interview booked; two at most, then "+N more", which opens the **Jobs**
+tab. A chip opens that job's pipeline. Then "Last contact: Update call 3 days
+ago, by Aisyah": the latest call, meeting, WhatsApp, note or email sent to one
+of their own addresses and not returned from it (never what a note says, never
+a salary; a reference check and a recorded call's transcript do not count; an
+email just written shows once it is sent). Each part shows only what
+the viewer's role reads already (pipeline:read, interviews:read, notes:read,
+emails:read), from the same reads as the tabs; with no live job and no contact
+the line is not there. Phone numbers are unchanged (click to copy).
+**Notes and activity** come right under the banner. **The candidate list** marks each name with a bar in its work
 authorization colour (Local, PR, Spousal / RP-T, Needs pass, Not known; a
 legend sits above the table) and, by default, shows role, status with since
 when, notice period, current and expected salary ("Restricted" for roles
@@ -163,7 +191,12 @@ search bar holding its filters (Candidates: a funnel for **Filters** and
 **Owner**), the folder tabs with the view tools at their
 end (Candidates: columns, table or full resume), a count line, and once
 rows are chosen a dark bar: Email each separately, Add to folder, Select
-all, Clear.
+all, Clear. On Candidates, **Add N to a job ▾** (1.188.0, for those who may
+add candidates to jobs) lists the newest open jobs, with a box to find
+another; one click puts the chosen on that job's pipeline at its first stage
+(`POST /v1/jobs/{jobId}/applications/batch`, as if added one by one: the same
+records, scores and automations), skips anyone on it already and says so
+("Added 3 · 1 was already on it", with a link to the job).
 Rows are chosen as in a file list: click (or Ctrl/⌘+click) one, Shift+click
 for every row from the last one clicked, Ctrl/⌘+A for all shown, Esc for
 none, ↑/↓ to move between rows (Shift+↑/↓ chooses while moving), Space to
@@ -331,6 +364,13 @@ puts it in the search). "Strict must-haves" caps anyone missing one at 50.
 The shortlist is best first; opening a candidate marks the boolean's words in
 their CV. Searches are personal ("Earlier searches"), use the monthly AI
 allowance, and one with no answer after 30 minutes shows as failed.
+**From a job** (1.188.0): **Use a job** (for those who may read jobs) picks
+an open job and fills the job description with its title and description, so
+its JD is not pasted again; each result then has **Add**, which puts that
+person on the job the search was started from (or asks which open job for an
+earlier search, or one started without a job: never a job chosen since, for
+another JD), and says "Added to <job>" or, when they are on it already,
+"Already on <job>".
 **Rank the next** (1.91.0): under a finished shortlist, "Rank the next 10, 15
 or 20" sends the next candidates the search finds (searched again, in the same
 order, leaving out everyone ranked or being ranked) to the AI as a new round.
@@ -758,7 +798,7 @@ terms (GST, TDS, TCS).
 
 A panel on candidate and job pages (on a candidate's page its own tab,
 **AI assistant**, beside Email; docked, it stays on the right whatever tab is
-open): **Summary**, **Gaps and red flags** (on a job's page **Gaps to ask the client**: the AI is told it is reading a job, not a candidate), and your own questions. On a candidate's page, "About" switches to one of their
+open): **Catch me up** (in place of Summary since 1.189.0, below), **Gaps and red flags** (on a job's page **Gaps to ask the client**: the AI is told it is reading a job, not a candidate), and your own questions. On a candidate's page, "About" switches to one of their
 jobs for **Fit for this job** ("how well does this candidate fit?").
 Answers come back in a few seconds and are kept, newest first; each person
 sees only their own. Each answer is a card; long ones past the newest are
@@ -769,6 +809,36 @@ on the right edge, and **Back in the page** returns it. The choice and width
 are remembered on that browser, on every page with the assistant (on a phone
 the panel takes the whole width).
 
+- **Catch me up** (1.189.0, approved from the product review). It reads the
+  candidate's or the job's last 90 days that are not sensitive, as far as
+  your permissions go: notes and call notes not marked sensitive (never a
+  call's transcript; with `notes:read`), interviews with the feedback you may
+  see (`interviews:read`), the client's answers and comments on shortlist
+  links (`shortlists:share`), stage moves (`pipeline:read`) and your own open
+  tasks and reminders on it, capped (the newest 20 notes, 40 stage moves, 20
+  interviews, 20 client answers, 20 tasks). The AI answers in four short
+  parts, **Where things stand**, **Who we are waiting on**, **Risks** and
+  **Next step** (the worker puts them in that order whatever the model
+  writes), and the card says what was read ("Read: 6 notes, 2 calls, 1
+  interview, 4 stage moves (the last 90 days; nothing sensitive)"). What the
+  AI is sent has no salary, fees or compensation, no sensitive note, no
+  candidate's name (on a job, none of its candidates', even for one who may
+  not see its pipeline), no phones, emails or links, and every number in
+  what people wrote hidden as `[number]` (`redact.WithoutNumbers`, as call
+  sorting hides them),
+  identity card numbers included; on a job its candidates are "Candidate 1",
+  "Candidate 2" (two who share a surname keep their own numbers). What you
+  may not see is told to the AI as not read, never as none (a sourcer is not
+  told the client gave no answer). It is
+  queued like every assistant answer (`assistant.ask`, kind `catch_up`) and
+  kept with the answers. With the AI off (no provider) or this month's
+  allowance used, **Catch me up** fills the same four parts from the record
+  without the AI (`GET /v1/assistant/catch-up`): the latest stage move of
+  each application, the last contact (its kind and day, never its words),
+  the next interview, the client's latest answers and the open tasks, with
+  "who we are waiting on" read from the stages (submitted: the client; offer:
+  the candidate) and risks from overdue tasks, a client's no, a rejection
+  and no note or call for 14 days (only for those who may read notes).
 - **It sees only what you may see.** Go gathers the context with the asking
   user's permissions: the profile, work history, education and the newest
   CV's text (with `documents:read`), the job and its description. A record you
@@ -821,8 +891,8 @@ the panel takes the whole width).
 - **Flow.** Browser → Go API (permission check, context, allowance) → job
   queue → Python AI worker → provider → result job → Go saves it; the page
   polls while an answer is on its way. Questions and answers are never logged.
-- **Later:** streaming answers, notes in the context (with the sensitive-notes
-  permission).
+- **Later:** streaming answers. Sensitive notes stay out of every answer,
+  Catch me up's too.
 
 ### AI usage and its limit
 
@@ -1052,7 +1122,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   seniority word alone (manager, senior, executive) is never enough; best first, with where their CV has
   those words. Those who withdrew consent, and those the user may not see, are
   left out. **Add to job** (+) puts them on it (and scores them). A job with no
-  description or ad yet asks for one instead.
+  description or ad yet asks for one instead. On the **AI says fits** tab,
+  **Add all N fits to this job** (1.188.0) adds every one the AI scope check
+  said fits in one click, skipping anyone on it already and saying so.
   **AI scope check** (1.64.0, beside the list, for those who may create
   matches): the AI reads the next **30, 100, 300 or 1,000** closest CVs
   against the job and judges the work, not the title, 20 CVs a request (as an
@@ -1302,7 +1374,13 @@ for each of their jobs, with **Score fit** / **Score again**.
   whether this browser is connected; the zip is built with the web app, so it
   always matches it; from 1.4.0 it **updates itself**: **Update the
   companion** there, when a newer one is ready, writes the new version into
-  its folder, chosen once, and restarts it, with no download; from 1.83.0 it
+  its folder, chosen once, and restarts it, with no download; from 1.187.0
+  (companion 1.21.0) an install, update or reload needs no reload of the
+  tabs already open: the LinkedIn, WhatsApp Web and connected HyPlug tabs get
+  the new version's page scripts at once, so Import CV, Create job, Add to
+  HyPlug, the side panel and HyPlug's calls keep working, and the copy Chrome
+  cut off clears its buttons away (nothing shows twice; "Reload WhatsApp
+  (press F5)" only when the new copy could not be put in); from 1.83.0 it
   can be put on the **Chrome Web Store**, unlisted, as *HyPlug Companion for
   LinkedIn*: each HyPlug build packages it and serves its privacy page, and
   Chrome then updates it, docs/playbooks/chrome-web-store.md; from 1.84.0 the
@@ -1386,7 +1464,39 @@ for each of their jobs, with **Score fit** / **Score again**.
   not stop it: opened again, the panel shows how it goes and how it ended.
   Nothing is kept by the companion; the PDF passes through memory only.
   Since 1.151.1 (companion 1.16.1) the button sits in the profile card,
-  directly under the LinkedIn address.
+  directly under the LinkedIn address. From 1.187.0 (companion 1.21.0)
+  **Put on a job** under it lists HyPlug's open jobs (only to someone who may
+  put candidates on jobs): the job chosen goes with the add, the new person
+  (or the one already in HyPlug) is put on it with the recruiter's own
+  permissions, and the panel says **Added: <name> · on <job>**, or why not
+  (on it already, a colleague's candidate, the CV still being read). Left at
+  *No job: just add them*, nothing changes.
+- **The companion keeps working when LinkedIn changes** ✅ (1.187.0, companion
+  1.21.0): where things are on LinkedIn's pages (the CSS selectors its readers
+  use) is one table in the companion (`linkedinfind.js`), and HyPlug serves the
+  same table as its **page locations** (`GET /v1/companion/page-locations`,
+  the file `backend/internal/modules/companion/pagelocations.json`, shipped
+  with the server). When LinkedIn changes a page, fixing the file and raising
+  its version, then **updating the server**, fixes every companion within the
+  hour, with no new companion and no Chrome Web Store review. The companion
+  asks through the open HyPlug tab when it starts and about hourly, keeps the
+  last answer, and uses it only when it is newer than its own and passes every
+  check (selector strings only, at most 12 of 300 characters each, no markup,
+  nothing ever run); on any error it uses its own. A read LinkedIn redraws
+  half-way is read again (twice at most). Each read is counted, worked or
+  failed (counts only, by read and companion version), and a failed one sends
+  the page's **outline** (tag names, ids and classes, how deep: never text,
+  names or links). **Settings › LinkedIn companion** shows owners and admins
+  the last 7 days, the failing reads marked, with **Copy page outline** for
+  whoever fixes the file, and the server's alert email (HP_ALERT_EMAIL) says
+  when a read failed 5 times in a day, more often than it worked. There
+  owners and admins can also turn each companion action **off for everyone in
+  the agency** (Connect + note, Add to HyPlug, Import CV and Create job on
+  WhatsApp Web and in LinkedIn messages, Save this job ad: its own permission,
+  `companion.actions:manage`, written to the audit log): the companion then
+  disables it with *Turned off by your HyPlug admin for now.* until it is
+  turned on again (asked again before a click when the last answer is over 5
+  minutes old).
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
@@ -1535,7 +1645,9 @@ licensed job-data providers.
 posted (or "seen <day>" when the ad gives no date), its status and Find HR.
 Leads come from two sites, LinkedIn and JobStreet (1.164.0, until another is
 wanted), so the toolbar is short: words, **All · LinkedIn · JobStreet**,
-status (new, to contact, contacted, following up, became a client, ignored),
+status (new, to contact, contacted, following up, became a client, ignored;
+a lead made into a job is marked became a client: **Create job from this
+lead**, below),
 **★ My favourites** (each user stars their own leads) and **Closed too**
 (ads no longer listed are hidden until it is ticked), then **Find new ads**
 (1.169.0, one button for Find on LinkedIn and Find on JobStreet: on the site
@@ -1553,7 +1665,12 @@ list: where and when it came in, a status, a **follow-up date** and notes
 saved together (a due follow-up shows in red in the list), the star, Open the
 ad, Find HR, and the ad's text when it was kept (from Lever and Ashby boards,
 careers pages, pasted when saving by hand, or read by the companion; up to
-16,000 characters, with a note when the ad was longer). **+ Save a lead**
+16,000 characters, with a note when the ad was longer). **Create job from
+this lead** (1.188.0, for those who add jobs and change leads) opens Add job
+on Jobs filled in from the lead for checking (title, company, place, the ad's
+text as the description); adding it links the job to the lead and marks the
+lead as became a client, and the panel then shows **Job** with a link to it
+(one job per lead; see [leads.md](leads.md)). **+ Save a lead**
 takes the ad's text too. One ad is one lead: the same ad saved again (a
 LinkedIn job however its address is written, or any address with tracking
 parts such as `utm_source`) is refused with **Open its lead**, and a source
@@ -1938,8 +2055,9 @@ the ad you are viewing, and AI-suggested titles.
   event). Interviewers give feedback (strong yes / yes / no / strong no, and
   comments) once the interview has taken place, and see their colleagues'
   feedback only after giving their own, so the first opinion does not steer
-  the rest; recruiters see it all. The dashboard shows "My upcoming
-  interviews" (two weeks) and "Feedback to give"; "Email candidate" writes
+  the rest; recruiters see it all. The dashboard's Today list shows your
+  interviews (today, and the next two weeks after the rest) and the feedback
+  you owe (1.191.0); "Email candidate" writes
   the invitation. The interviewers get an email reminder the day before (when,
   how, where, who else, and a link to the candidate), with the time in the
   company's time zone (`HP_TIME_ZONE`); a moved interview is reminded of at
@@ -2363,7 +2481,8 @@ Then the offer is marked sent, and accepted or declined; any offer not yet
 answered can be withdrawn, and a declined or withdrawn one can be followed by a
 new one (one open offer per application). The salary is protected like other
 salaries (`offers.salary:read` / `:update`, enforced by the database too, never
-in the audit log). Approvers see **Offers to approve** on their dashboard.
+in the audit log). Approvers see the offers waiting for them in their
+dashboard's Today list (1.191.0; no salary there).
 
 ## Placements and fees ✅
 
@@ -2487,8 +2606,8 @@ Each automation either **sends on its own** or **asks first**: its emails then
 wait under **To approve** until a recruiter sends or skips them (sent from the
 approver's mailbox). New automations start from the company's default, set on
 the same page. Emails go out from the recruiter's mailbox (the job's owner, or
-the placement's recruiter); tasks go to them too and show on their
-**Dashboard** under **Your tasks**, ticked off there.
+the placement's recruiter); tasks go to them too and show in their
+**Dashboard**'s Today list, ticked off there (**Done**).
 
 An automation runs at most once per application, interview or placement. When
 it is due it checks again that it still applies: a candidate no longer at that
@@ -2577,12 +2696,14 @@ made); someone tagged before is not told again; someone taken out is no longer
 tagged. The record's Activity says "edited an update call (what was written,
 who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
-words. Editing never reads or writes a call page's draft of a new call. No
-/date reminders are added by an edit, and their days stay as set; the note's
-reminders not done yet take its first line as edited (1.158.1: words taken
-out are not left on the task; audited as `task.updated`, without the words). `PATCH /v1/notes/{id}` (`version`,
-`body`, `mentions`, `attendees`); `edited_at`, `edited_by` and `version` on
-`note`.
+words. Editing never reads or writes a call page's draft of a new call.
+**/date** works in the editor as when writing a note (1.184.1; see *Remind
+yourself with /date*): a day picked reminds whoever edits it, and the days set
+before stay as set; the note's reminders not done yet take its first line as
+edited (1.158.1: words taken out are not left on the task; audited as
+`task.updated`, without the words). `PATCH /v1/notes/{id}` (`version`,
+`body`, `mentions`, `attendees`, `reminders`); `edited_at`, `edited_by` and
+`version` on `note`.
 
 ✅ **Notes as a list beside a reader** (1.116.0, the owner's pick of four
 designs): *Notes and activity* lists everything newest first, each note one
@@ -2627,7 +2748,7 @@ Cancel leaves "/date" as typed. Under the note: "🔔 Reminds you on 12 Dec
 in it (at most 5; a day already past is only words) becomes a task of yours
 due that day (`reminders` on `POST /v1/notes`): in the bell on the day ("Due
 today · Siti Aminah", opening the note on the record's *Notes & activity*, as
-a mention does), under **Your tasks** on the Dashboard with the same link,
+a mention does), in the Dashboard's Today list with the same link,
 ticked off there. A reminder is a task: only roles that see tasks
 (`automations.tasks:read`) are offered /date (the server refuses reminders
 from others), and turning off *Your tasks and note reminders* in Settings ›
@@ -2637,6 +2758,21 @@ note's only "Reminder: a sensitive note"); the morning email says "Reminder
 of your note on Siti Aminah", never the note's words. Deleting the note
 deletes its reminders, as does deleting the record for good (the Bin, or
 erasure); merging duplicates moves them to the record kept.
+**Editing a note** (1.184.1, the owner: "also /date doesnt work when editing
+note"): /date works in the editor too (a note's text, or a call's *Other
+notes*), with the same calendar, the same "🔔 Reminds you on …" line and the
+same limit. Save sends the days written in it from today on (`reminders` on
+`PATCH /v1/notes/{id}`); the server adds a reminder for whoever edits it
+(they must see tasks) only for a day the note does not remind of yet, anyone's,
+done or not, so a day is never reminded twice, and a note reminds of at most
+5 days in all (those set before included). Taking a "📅" day out of the
+words does **not** delete its reminder (tick it off under Your tasks);
+deleting the note still deletes them all. The record's Activity (`note.updated`)
+lists the days added, never the note's words. A call logged later is titled
+by what it says, not its "Call on … by …" line. Saves at the same moment take
+turns on the note, so a day is still set once and the limit holds; a note
+deleted meanwhile is not found, leaving no reminder behind. Cancel always
+leaves the editor, even while too many days keep Save off.
 
 ✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
 development call** (briefcase icon) and an **Update call** (phone icon), each
@@ -3398,7 +3534,62 @@ accents), or add it. Excel files (.xlsx) directly: later.
 
 ✅ The home page: open jobs with candidates per stage, totals, candidates
 moved this week, placements in the last 30 days, and who has waited more than
-14 days in one stage.
+14 days in one stage. Since 1.191.0 its **Today** list (below) stands in
+for Needs you today, Your tasks, Offers to approve, Lead follow-ups and My
+upcoming interviews; the number tiles, Your activity, Import profiles, Get
+HyPlug ready and the Open jobs table stay as they were.
+
+✅ **Today list** (1.191.0; `today` module, `GET /v1/today`): one list of
+what needs you today, best first, at most 30 rows with how many there are in
+all and in each filter (**Candidates**, **Clients**, **Approvals**,
+**Tasks**). Nothing is copied: each row is worked out from what the other
+modules keep, through their public functions, and shows only what you may
+see. In order:
+
+- an offer that lapses within 2 days, any you may see, as Needs you today
+  listed them (**Call**);
+- a client's answer on a shortlist link (approved or rejected, with their
+  comment) until the candidate is moved or an interview is arranged
+  (**Tell**);
+- new applicants of the last 3 days from the careers page or a job board
+  (**Screen**, or **Not a fit**, which closes the application);
+- your interviews today (and the next 14 days, ranked last);
+- offers waiting for your approval (no salary shown);
+- **nothing happened** rows, each with a plain chaser draft to change and
+  send from the composer (nothing is sent by itself): a shortlist link the
+  client opened 3 or more days ago and has not answered; a job whose
+  candidates have been at Submitted 7 or more days (one row per job, naming
+  no candidate); an interview that ended 2 or more days ago with no feedback
+  while the candidate is still at Interview;
+- feedback you owe, mentions of you in a note (who and where, never the
+  note's words), your tasks and reminders (a task that starts with "call",
+  "ring" or "phone", or a note's reminder that does, says **Call back**), emails waiting for an OK (one row
+  per automation and job), lead follow-ups that are due (with their own
+  Done, Later and Stop, as on Leads › Today) and jobs where someone has
+  waited over 7 days (how many and at which stage), on your open jobs and
+  the 50 newest open jobs, as Needs you today looked at them (on your own
+  jobs, Submitted is its chaser row above).
+
+Each row says why it is there, has one main action and offers some of
+**Done** (hidden for good; a task row ticks the task off, and undoing it
+opens it again, as does opening the task again on its own page), **Later** (later today, tomorrow at 8am, the default, or
+next Monday at 8am; the row comes back then), **Stop** (a chaser only) and
+**Not a fit** (a new applicant). Marks are each person's own
+(`today_mark`, row-level security on the user) and in the audit log by the
+row's key only. The list also counts done today, how many today in all and
+put off until tomorrow. No salary, fee or note text is ever in a row.
+
+On the dashboard it sits under the number tiles (first, for someone whose
+saved order of blocks came before it): **Today** with its count, the
+filters with theirs, each row's coloured tag, what and why, a dashed hint
+when a draft is ready, its main button and the small ones, and beside it
+**Done today** (done of all today, with a bar) and how many are put off
+until tomorrow. **Call** shows the person's numbers and copies the first
+(nothing dials); **Tell** and **Send chaser** open the usual email
+composer (or WhatsApp, for Tell) with the draft in it, where consent and
+do-not-contact apply: nothing is sent until you send it there, then the row
+is done (Tell) or put off until tomorrow (a chaser). Done, Later and Stop
+leave the row at once, with **Undo**. On a phone it is one column.
 
 ✅ **Search** for candidates, jobs, companies and contacts, with results
 as you type: one box in the top bar for all four (1.123.0; the dashboard's
@@ -3756,6 +3947,32 @@ read as the recruiter set them: a new rules version is checked on real CVs
 without them leaving the server. Counts and document ids only, never values.
 The AI worker must be running; what it has not read when `-wait` runs out is
 counted later with `hp cv-recheck -batch ID`.
+
+**Problems** (1.185.0; owners and admins, permission `problems:read`; a link
+on System opens it) lists the errors people hit in HyPlug, so they reach the
+helpers without anyone writing them up: a page that could not be shown, an
+error or a background task nothing handled in the web app, a LinkedIn
+companion read that failed (its action and version only, never what the page
+said) and the server's own errors (500s of signed-in requests, with the
+latest request's ID to find in the logs while they last). Each is grouped by
+kind, message (without numbers or record IDs), page and version, with how
+many times, how many people, and when it was first and last seen. **New
+since 1.185.0** (the version the server runs) comes first: a problem first
+seen on this version and never on an earlier one, and how many people hit
+them; **Seen before** lists the rest. **Copy for the helper** copies all of it
+as plain text to paste in a message. Everything is cleaned before it is kept:
+no emails, phone numbers, dates, long numbers, amounts of money, salary
+figures, query strings, record IDs, tokens or request bodies. A crash loop
+cannot flood it: one person's reports count at most 10 a minute and 300 a day,
+each person adds at most 25 new problems a day, a company keeps at most 500,
+and the web app sends the same problem at most once a minute and 20 per page
+load. A problem not seen for 30 days is deleted (audited, as each new one is).
+The server's alert email adds a line such as "New since 1.185.0: 3 problems,
+11 people" when there are new problems. Answers the server gave on purpose
+(a refused save, a missing record, Outlook not connected or another service
+away: a 502 or 503), a dropped connection, a page an update
+took away and errors on pages used without signing in (careers, shortlist
+and booking links) are not listed.
 
 **Backups** (the owner of the agency that runs the server; permission
 `settings.backups:manage`) turns the nightly backup on or off, makes one now

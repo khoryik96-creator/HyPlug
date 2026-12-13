@@ -21,16 +21,13 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 ### Product review: the owner's approved improvements
 - Who: Claude (account A), session "HyPlug product review" (13 Dec)
-- Branch: one claude/<topic> branch per item, merged one at a time
-- Touches: CV reading and CV updates (candidates cv_update, documents, ai/parsing, cv_ai), shortlist client page (shortlists),
-  a new Problems page (Settings › System, error capture in web + api), candidate page header (CandidateDetail/CandidateBanner),
-  the LinkedIn companion (extension/linkedin-companion), "Add to a job" bars (CandidateList, AiSearch, possible candidates, leads),
-  the assistant ("Catch me up"), intake duplicate checks, the JobAdder archive import, a "What's new" panel and AGENTS.md process.
-  the dashboard's Today list (replaces Needs you today, Your tasks, Offers to approve, Lead follow-ups and
-  My upcoming interviews; the Open jobs table stays). "Send to client" is done (1.182.3).
+- Branch: claude/duplicate-check, then claude/jobadder-archive (built on it)
+- Touches: intake duplicate checks (candidates, intake, import), the JobAdder archive import (import, migratorx manifest).
+  Done and merged: CV fixes kept (1.183.0), shortlist answers (1.184.0), and in 1.191.0 the Problems page, Where now,
+  the sturdy companion, Add to a job, Catch me up, What's new, the Today list and /date when editing a note.
 - Started: 13 Dec 2026    Last update: 13 Dec 2026
 - State: in progress
-- Next: items are merged in the order above; each PR says what is left.
+- Next: finish and review both branches, merge main into each, then merge them one after the other.
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request

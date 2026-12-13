@@ -10,12 +10,7 @@
  * HyPlug imports it like a LinkedIn PDF dropped there.
  */
 async function injectPdf(tabId, func, args, message) {
-  try {
-    const [present] = await chrome.scripting.executeScript({target: {tabId}, func: () => !!globalThis.HiringplugPdf});
-    if (!present?.result) await chrome.scripting.executeScript({target: {tabId}, files: ['pdf.js']});
-    const [read] = await chrome.scripting.executeScript({target: {tabId}, func, args});
-    return read?.result;
-  } catch { throw safeError(message); }
+  return injectReader(tabId, 'pdf.js', () => !!globalThis.HiringplugPdf && !!globalThis.HyplugFind, func, args, message); // worker.js
 }
 
 // LinkedIn's PDF of a profile: from LinkedIn (or its file servers) only, or a
@@ -286,6 +281,8 @@ async function profilePdf(op, args) {
   const triedNoted = new Map(); // a noted address: how often it was tried (a network error is tried again)
   let notedProblem = ''; // why the PDF noted could not be taken (too large), said if time runs out
   let name = '', clicked = false, pdf = '';
+  const counted = op.read;
+  op.read = 'profile_pdf'; // counted for HyPlug as the PDF's read (pagelocations.js)
   try {
     await withTab(op, args.url + '/', async tabId => {
       if (!clicked) {
@@ -346,6 +343,7 @@ async function profilePdf(op, args) {
     pdf = await pdfBytes(watch.caught.url, watch.caught.tabId);
     await watch.keep();
   } finally {
+    op.read = counted;
     watch.stop();
     await closePdfTab(watch.caught.tabId, watch.caught.url);
     // Ended without a PDF (stopped, too large, not one): what was held is given back, not lost.

@@ -20,7 +20,8 @@ function page({ready = true, recording = false, why = '', start = {started: true
     return null;
   };
 }
-const steps = b => b.calls.asked.map(a => a.step);
+// The asks of a shortcut (not the page locations the worker asks for when it starts, pagelocations.js).
+const steps = b => b.calls.asked.filter(a => a.step !== 'pageLocations').map(a => a.step);
 
 test('on the WhatsApp Web tab: that tab is heard, with no share window, by the HyPlug page with a call open', async () => {
   const b = browser({hyplug: page()});

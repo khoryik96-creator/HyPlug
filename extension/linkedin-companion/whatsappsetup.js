@@ -4,7 +4,8 @@
  * fixing them when WhatsApp changes its page: the shape of the open chat
  * (which kinds of element, icons and attributes are there, how many), never
  * a name, a number or a word of a message. Also loaded by the worker, which
- * registers the scripts again after an update (1.13.3).
+ * registers the scripts again after an update (1.13.3) and puts them into
+ * WhatsApp tabs already open (opentabs.js, 1.21.0).
  */
 (() => {
   const WA = 'https://web.whatsapp.com/*';
@@ -76,5 +77,6 @@
     return 'Copied: paste it to whoever looks after HyPlug. It has no names, numbers or messages.';
   }
 
-  globalThis.hiringplugWhatsApp = {isOn, refresh, turnOn, turnOff, report, shape};
+  // scripts: also put into WhatsApp tabs already open after an update, in this order (opentabs.js, 1.21.0).
+  globalThis.hiringplugWhatsApp = {isOn, refresh, turnOn, turnOff, report, shape, scripts: SCRIPTS};
 })();

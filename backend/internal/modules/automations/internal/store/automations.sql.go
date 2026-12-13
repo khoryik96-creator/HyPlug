@@ -690,6 +690,32 @@ func (q *Queries) MoveSubjectRemindersNoted(ctx context.Context, arg MoveSubject
 	return items, nil
 }
 
+const noteReminderDays = `-- name: NoteReminderDays :many
+SELECT due_on FROM recruiter_task WHERE note_id = $1::text ORDER BY due_on
+`
+
+// The days a note reminds of (anyone, done or not): an edit adds only the
+// days it does not remind of yet (1.184.1).
+func (q *Queries) NoteReminderDays(ctx context.Context, noteID string) ([]time.Time, error) {
+	rows, err := q.db.Query(ctx, noteReminderDays, noteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []time.Time
+	for rows.Next() {
+		var due_on time.Time
+		if err := rows.Scan(&due_on); err != nil {
+			return nil, err
+		}
+		items = append(items, due_on)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const putSettings = `-- name: PutSettings :one
 UPDATE automation_settings SET default_send_mode = $1, updated_at = now()
 WHERE tenant_id = app_current_tenant() RETURNING tenant_id, default_send_mode, seeded, updated_at

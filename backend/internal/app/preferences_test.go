@@ -1,9 +1,11 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -57,11 +59,11 @@ func TestEachPersonArrangesTheirOwnDashboard(t *testing.T) {
 
 	// Columns first; then the dashboard's order, sent on its own, keeps them.
 	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"candidateColumns": []string{"status", "email"}}).Status)
-	order := []string{"openJobs", "needsYou", "numbers"}
+	order := []string{"openJobs", "today", "numbers"}
 	res := a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"dashboardBlocks": order})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	got := prefs(me)
-	assert.Equal(t, []api.DashboardBlock{"openJobs", "needsYou", "numbers"}, got.DashboardBlocks.MustGet())
+	assert.Equal(t, []api.DashboardBlock{"openJobs", "today", "numbers"}, got.DashboardBlocks.MustGet())
 	assert.Equal(t, []api.CandidateColumn{"status", "email"}, got.CandidateColumns.MustGet(), "left out: kept")
 	assert.True(t, prefs(other).DashboardBlocks.IsNull(), "someone else's dashboard is theirs")
 
@@ -153,4 +155,62 @@ func TestEachPersonHidesTheirOwnGettingStartedChecklist(t *testing.T) {
 	var p api.Preferences
 	a.request(http.MethodGet, "/v1/me/preferences", me, nil).JSON(&p)
 	assert.Equal(t, []api.CandidateColumn{"status"}, p.CandidateColumns.MustGet(), "the columns stay as chosen")
+}
+
+func TestEachPersonKeepsTheNewestWhatsNewTheySaw(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleViewer)
+	me, other := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleViewer].Token
+	seen := func(token string) string {
+		var p api.Preferences
+		res := a.request(http.MethodGet, "/v1/me/preferences", token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&p)
+		if p.WhatsNewSeen == nil {
+			return ""
+		}
+		return *p.WhatsNewSeen
+	}
+	save := func(token string, body map[string]any) {
+		res := a.request(http.MethodPut, "/v1/me/preferences", token, body)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	assert.Empty(t, seen(me), "nothing seen yet")
+
+	save(me, map[string]any{"whatsNewSeen": "1.190.0"})
+	assert.Equal(t, "1.190.0", seen(me))
+	assert.Empty(t, seen(other), "someone else's is theirs (a viewer may keep one too)")
+	save(other, map[string]any{"whatsNewSeen": "1.189.2"})
+	assert.Equal(t, "1.189.2", seen(other))
+	assert.Equal(t, "1.190.0", seen(me))
+
+	// A tab still on an older version closing its panel never brings the newer one back.
+	save(me, map[string]any{"whatsNewSeen": "1.189.9"})
+	assert.Equal(t, "1.190.0", seen(me), "the newer one is kept")
+	save(me, map[string]any{"whatsNewSeen": "1.190.10"})
+	assert.Equal(t, "1.190.10", seen(me), "compared as numbers: 10 is after 9")
+	save(me, map[string]any{"whatsNewSeen": "1.190.9"})
+	assert.Equal(t, "1.190.10", seen(me))
+	save(me, map[string]any{"guideDismissed": true})
+	assert.Equal(t, "1.190.10", seen(me), "left out: kept")
+
+	for _, bad := range []string{"", "v1.190.0", "1.190", "1.190.0.1", "1.190.0-beta", "99999.0.0"} {
+		assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"whatsNewSeen": bad}).Status, "%q is no version", bad)
+	}
+	assert.Equal(t, "1.190.10", seen(me))
+
+	// The audit names only the versions kept: an older one sent changed nothing.
+	rows, err := testutil.Current.Admin.Query(context.Background(), `SELECT changes->>'whatsNewSeen' FROM audit_log
+		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed' AND changes ? 'whatsNewSeen' ORDER BY created_at, id`,
+		tenant.ID, tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	audited, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"1.190.0", "1.190.10"}, audited)
+	save(me, map[string]any{"whatsNewSeen": "1.190.2"})
+	var entries int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*) FROM audit_log
+		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed'`, tenant.ID, tenant.Users[api.RoleRecruiter].ID).Scan(&entries))
+	assert.Equal(t, 3, entries, "1.190.0, 1.190.10 and hiding the checklist: nothing changed, nothing audited")
 }

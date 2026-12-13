@@ -6,6 +6,7 @@ import { candidateKey, candidatesKey } from "../api/keys";
 import { Assistant } from "../components/Assistant";
 import { CandidateApplications } from "../components/CandidateApplications";
 import { CandidateBanner } from "../components/CandidateBanner";
+import { WhereNow } from "../components/WhereNow";
 import { CandidateTabs, type CandidateTab, type CandidateSection } from "../components/CandidateTabs";
 import { WorkAuthorizationPicker } from "../components/WorkAuthorizationPicker";
 import { hashParam } from "../hashQuery";
@@ -157,7 +158,11 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
       <CandidateBanner candidate={c} canEdit={canUpdate} canEditStatus={permissions.includes("candidates.status:update")}
         onAdd={() => { setEditing(true); setActive("details"); }}
         canEditSalary={permissions.includes("candidates.compensation:update")}
-        onSalary={() => { setEditingSalary(true); setActive("salary"); }} />
+        onSalary={() => { setEditingSalary(true); setActive("salary"); }}
+        whereNow={<WhereNow candidate={c} permissions={permissions} onMore={() => {
+          setActive("jobs"); // and there, on a phone too: the tabs are further down
+          document.getElementById("candidate-tab-jobs")?.focus();
+        }} />} />
       <div className={beside ? "candidate-workspace with-cv" : "candidate-workspace"}>
         {canSeeCv && active !== "cv" && <IconButton label="CV beside" icon={<SideBySideIcon />} className="cv-beside-toggle"
           pressed={beside} onClick={() => { setBeside(!beside); }} />}

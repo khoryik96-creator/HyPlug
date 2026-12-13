@@ -60,6 +60,14 @@ type Remind func(ctx context.Context, tx pgx.Tx, r Reminder) error
 // RemindWith tells the module how a note's reminders are kept.
 func (m *Module) RemindWith(f Remind) { m.service.remind = f }
 
+// Reminded is the days a note reminds of already (anyone's, done or not),
+// in the caller's transaction.
+type Reminded func(ctx context.Context, tx pgx.Tx, noteID string) ([]time.Time, error)
+
+// RemindedWith tells the module where a note's reminders are read back: an
+// edit with /date adds only the days it does not remind of yet (1.184.1).
+func (m *Module) RemindedWith(f Reminded) { m.service.reminded = f }
+
 // Retitle gives a note's reminders not done yet a new title (its words were
 // edited), in the edit's transaction.
 type Retitle func(ctx context.Context, tx pgx.Tx, noteID, title string) error

@@ -190,6 +190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catch me up without the AI, from a record's recent history (when the AI is off)
+         * @description What a candidate's or a job's last 90 days hold that is not sensitive and that you may see, as data: the latest stage moves, the last contact, the next interview, the client's answers on shortlist links, your open tasks and reminders, and what was read. The page puts them in Catch me up's four parts (1.189.0).
+         */
+        get: operations["getCatchUp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assistant/answers": {
         parameters: {
             query?: never;
@@ -1772,6 +1792,74 @@ export interface paths {
         get: operations["getCompanyDocumentFile"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companion/page-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where things are on LinkedIn's pages (the server's file), and the companion actions turned off for the agency */
+        get: operations["getCompanionPageLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companion/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The companion's actions (on or off for the agency) and how its reads went lately */
+        get: operations["listCompanionActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companion/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a companion action off (or on again) for everyone in the agency */
+        put: operations["setCompanionAction"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companion/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How the companion's LinkedIn reads went since it last told HyPlug (counts only; a failed page's outline) */
+        post: operations["reportCompanionReads"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4161,7 +4249,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your own settings, such as the columns of your candidate list, your dashboard's order and its getting-started checklist */
+        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen */
         get: operations["getMyPreferences"];
         /** Change your own settings (no one else's) */
         put: operations["putMyPreferences"];
@@ -4906,7 +4994,7 @@ export interface paths {
         put?: never;
         /**
          * Add a job
-         * @description The salary budget is set separately with PUT /v1/jobs/{jobId}/salary.
+         * @description The salary budget is set separately with PUT /v1/jobs/{jobId}/salary. A job made from a job lead (`jobLeadId`, 1.188.0) is linked to the lead, and the lead is marked as became a client; that also needs leads:manage (403 without it). A lead that has a job already is refused (JOB_LEAD_HAS_JOB).
          */
         post: operations["createJob"];
         delete?: never;
@@ -6170,7 +6258,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a saved note in place (your own, or any with notes:manage)
-         * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. The record's Activity says the note was edited and which parts (never its words).
+         * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
          */
         patch: operations["updateNote"];
         trace?: never;
@@ -6387,6 +6475,28 @@ export interface paths {
         put?: never;
         /** Put a candidate on a job */
         post: operations["addApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{jobId}/applications/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobOrderIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put several candidates on a job at once (1.188.0)
+         * @description Each candidate goes on the job at its first stage (applied), as if added one by one: the same records, scores and automations. Those already on the job are skipped (alreadyOn), and so are those that do not exist or the caller may not see (notFound); the others are added.
+         */
+        post: operations["addApplications"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6942,6 +7052,30 @@ export interface paths {
         get: operations["exportCandidateData"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The problems people hit, those new since this version first
+         * @description At most 200, the new ones first, then by when they were last seen. A problem is new when it was first seen on the version the server runs and never on an earlier one.
+         */
+        get: operations["listProblems"];
+        put?: never;
+        /**
+         * Report an error this person hit in the app (sent by the app itself)
+         * @description Whoever is signed in. The message, page and details are cleaned before they are kept. One that is over the limits is not kept (recorded false), and that is no error.
+         */
+        post: operations["reportProblem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7671,6 +7805,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your Today list, best first (at most 30), with how many there are in all and in each filter */
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/today/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a row done (gone for good; a task is ticked off), for later (gone until then) or stopped (no more chasers of that kind for it)
+         * @description A lead follow-up's row keeps its own Sent, Later and Stop (the lead's endpoints, with refs.leadVersion): it cannot be marked here.
+         */
+        post: operations["markToday"];
+        /** Undo a mark (the row comes back; a task ticked off from here is open again) */
+        delete: operations["unmarkToday"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7678,9 +7850,9 @@ export interface components {
         /** @enum {string} */
         Role: "owner" | "admin" | "recruiter" | "sourcer" | "hiring_manager" | "viewer";
         /** @enum {string} */
-        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
+        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
@@ -8049,10 +8221,10 @@ export interface components {
          */
         AssistantSubjectType: "candidate" | "job" | "application" | "chat";
         /**
-         * @description summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check).
+         * @description summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check); catch_up = Catch me up (candidates and jobs, 1.189.0): the record's recent history that is not sensitive (notes and calls, interview feedback, the client's comments on shortlist links, stage moves, your open tasks; the last 90 days) in four short parts: where things stand, who we are waiting on, risks, the next step. The page asks for catch_up in place of summary.
          * @enum {string}
          */
-        AssistantKind: "summary" | "red_flags" | "fit" | "question" | "market_map";
+        AssistantKind: "summary" | "red_flags" | "fit" | "question" | "market_map" | "catch_up";
         /**
          * @description queued = waiting for the AI; done = answered; failed = the AI could not answer (see error).
          * @enum {string}
@@ -8105,6 +8277,8 @@ export interface components {
             error: string | null;
             /** @description The AI model that answered. */
             model: string | null;
+            /** @description What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds. */
+            read: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -8112,6 +8286,85 @@ export interface components {
         };
         AssistantAnswerList: {
             items: components["schemas"]["AssistantAnswer"][];
+        };
+        /**
+         * @description What Catch me up is about.
+         * @enum {string}
+         */
+        AssistantCatchUpSubject: "candidate" | "job";
+        /** @description How much of each kind of history was read (counts only). */
+        AssistantCatchUpRead: {
+            notes: number;
+            /** @description Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview). */
+            calls: number;
+            interviews: number;
+            stageMoves: number;
+            /** @description The client's answers on shortlist links. */
+            clientComments: number;
+            /** @description Your open tasks and reminders on it. */
+            tasks: number;
+        };
+        AssistantCatchUpMove: {
+            candidateName: string;
+            jobTitle: string;
+            companyName: string;
+            /** @description Null when the candidate was added to the job at toStage. */
+            fromStage: components["schemas"]["Stage"] | null;
+            toStage: components["schemas"]["Stage"];
+            /** Format: date-time */
+            at: string;
+        };
+        AssistantCatchUpContact: {
+            kind: components["schemas"]["NoteKind"];
+            /** Format: date-time */
+            at: string;
+        };
+        AssistantCatchUpInterview: {
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            candidateName: string;
+            jobTitle: string;
+            companyName: string;
+        };
+        AssistantCatchUpClientAnswer: {
+            /**
+             * @description The client approved the candidate, turned them down, or asked a question (an answer they took back is left out).
+             * @enum {string}
+             */
+            decision: "approved" | "rejected" | "question";
+            /** Format: date-time */
+            at: string;
+            candidateName: string;
+            jobTitle: string;
+            companyName: string;
+        };
+        AssistantCatchUpTask: {
+            title: string;
+            /** Format: date */
+            dueOn: string;
+            overdue: boolean;
+        };
+        /** @description A record's recent history as data, for Catch me up without the AI. Only what is not sensitive and what the asking user may see. */
+        AssistantCatchUp: {
+            /**
+             * Format: date-time
+             * @description From when the history was read (90 days back).
+             */
+            since: string;
+            read: components["schemas"]["AssistantCatchUpRead"];
+            /** @description What was read, in words, as the AI's Catch me up says it ("6 notes, 2 calls"; "nothing"). */
+            readText: string;
+            /** @description The latest stage move of each application moved in the period, newest first. */
+            moves: components["schemas"]["AssistantCatchUpMove"][];
+            /** @description The newest note or call (null when none in the period). */
+            lastContact: components["schemas"]["AssistantCatchUpContact"] | null;
+            /** @description The soonest interview still to come (null when none). */
+            nextInterview: components["schemas"]["AssistantCatchUpInterview"] | null;
+            /** @description The client's latest answers on shortlist links, newest first. */
+            clientAnswers: components["schemas"]["AssistantCatchUpClientAnswer"][];
+            /** @description Your open tasks and reminders on it, soonest due first. */
+            tasks: components["schemas"]["AssistantCatchUpTask"][];
         };
         AssistantSection: {
             /** @description What this is, e.g. Profile, CV text, Job. */
@@ -9868,6 +10121,71 @@ export interface components {
             model: string | null;
             inputTokens: number;
             outputTokens: number;
+        };
+        /**
+         * @description connect = Connect + note; add_to_hyplug = Add to HyPlug (a LinkedIn profile as a candidate); whatsapp_import = Import CV and Create job on WhatsApp Web; linkedin_messages = Import CV and Create job in LinkedIn messages; save_job_ad = Save this job ad.
+         * @enum {string}
+         */
+        CompanionAction: "connect" | "add_to_hyplug" | "whatsapp_import" | "linkedin_messages" | "save_job_ad";
+        CompanionPageLocations: {
+            /** @description The file's version: the companion uses it only over an older table of its own. */
+            version: number;
+            /** @description Each place on LinkedIn's pages, its CSS selectors in the order they are tried. */
+            find: {
+                [key: string]: string[];
+            };
+            /** @description The actions an owner or admin turned off for the agency. */
+            off: components["schemas"]["CompanionAction"][];
+        };
+        CompanionActionSet: {
+            /** @description true: turned off for everyone in the agency; false: on again. */
+            off: boolean;
+        };
+        CompanionActionState: {
+            action: components["schemas"]["CompanionAction"];
+            off: boolean;
+            /**
+             * Format: date-time
+             * @description When it was turned off (null while on).
+             */
+            offAt?: string | null;
+        };
+        CompanionReadCount: {
+            /** @description What was read: profile, experience, company_about, people_search, job_search, job_ad… */
+            read: string;
+            companionVersion: string;
+            worked: number;
+            failed: number;
+            /** Format: date-time */
+            lastFailedAt?: string | null;
+            /** @description The page's outline when it last failed (no text), to see what LinkedIn changed. */
+            outline?: components["schemas"]["CompanionOutlineNode"][] | null;
+        };
+        CompanionActions: {
+            actions: components["schemas"]["CompanionActionState"][];
+            /** @description The last 7 days, by read and companion version, the most failed first. */
+            reads: components["schemas"]["CompanionReadCount"][];
+            /** @description The version of the page locations this server serves. */
+            pageLocationsVersion: number;
+        };
+        CompanionOutlineNode: {
+            tag: string;
+            id?: string;
+            classes?: string[];
+            depth: number;
+        };
+        CompanionReadReport: {
+            companionVersion: string;
+            reads: {
+                read: string;
+                worked: number;
+                failed: number;
+            }[];
+            /** @description The outline of the last page a read failed on. */
+            outline?: {
+                read: string;
+                nodes: components["schemas"]["CompanionOutlineNode"][];
+            };
         };
         ApolloConnection: {
             /** @enum {string} */
@@ -11872,6 +12190,11 @@ export interface components {
             favouritesVersion?: number;
             /** @description You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left). */
             guideDismissed?: boolean;
+            /**
+             * @description The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
+             * @example 1.190.0
+             */
+            whatsNewSeen?: string;
         };
         /** @description Your favourites in the dropdowns, shown first for you only. Saving sends the kinds it changes; a kind left out keeps its favourites. Nothing is removed from the lists themselves, and every item can still be chosen. */
         Favourites: {
@@ -11886,10 +12209,10 @@ export interface components {
         /** @description Words of a Settings list, in the order you chose them. */
         FavouriteWords: string[];
         /**
-         * @description A block of the dashboard that can be moved.
+         * @description A block of the dashboard that can be moved. today (1.191.0) replaced needsYou, tasks, offersToApprove, interviews and leadFollowUps: a saved order that names them reads without them.
          * @enum {string}
          */
-        DashboardBlock: "numbers" | "needsYou" | "import" | "tasks" | "offersToApprove" | "interviews" | "activity" | "openJobs" | "leadFollowUps";
+        DashboardBlock: "numbers" | "today" | "import" | "activity" | "openJobs";
         /**
          * @description A column the candidate list can show.
          * @enum {string}
@@ -13043,6 +13366,8 @@ export interface components {
         JobOrderCreate: {
             /** @description The job description the form was filled in from (uploaded without a job); it is kept with the new job. */
             jdFileId?: components["schemas"]["JdFileId"];
+            /** @description The job lead the job is made from (1.188.0): the lead is linked to the job and marked as became a client. */
+            jobLeadId?: components["schemas"]["JobLeadId"];
             companyId: components["schemas"]["CompanyId"];
             contactId?: components["schemas"]["ContactId"] | null;
             title: string;
@@ -13267,6 +13592,12 @@ export interface components {
             alsoAt?: components["schemas"]["LeadCopy"][];
             /** @description The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved. */
             ad?: components["schemas"]["JobLeadAd"] | null;
+            /** @description The job made from this lead (1.188.0: Create job from this lead); null when none, or when the caller may not see it or it was deleted. */
+            job?: components["schemas"]["JobLeadJob"] | null;
+        };
+        JobLeadJob: {
+            id: components["schemas"]["JobOrderId"];
+            title: string;
         };
         JobLeadAd: {
             text: string;
@@ -14325,6 +14656,8 @@ export interface components {
             mentions?: components["schemas"]["UserId"][];
             /** @description Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged). */
             attendees?: components["schemas"]["NoteAttendees"];
+            /** @description Days to be reminded of the note (/date in it), as when writing one: each a day the note does not remind of yet becomes a task of yours due that day (a day it already reminds of, done or not, is left as it is). Needs automations.tasks:read. Not before yesterday, nor more than 5 years and a day ahead (time zones); a note reminds of at most 5 days in all. Taking a day out of the words does not take its reminder away; deleting the note does. */
+            reminders?: string[];
         };
         NoteMention: {
             id: components["schemas"]["UserId"];
@@ -14648,6 +14981,8 @@ export interface components {
             version: number;
             jobId: components["schemas"]["JobOrderId"];
             jobTitle: string;
+            /** @description Its job's status: an application left open on a job filled or closed is not one the candidate is on now. */
+            jobStatus?: components["schemas"]["JobStatus"];
             companyId: components["schemas"]["CompanyId"];
             companyName: string;
             candidateId: components["schemas"]["CandidateId"];
@@ -14690,6 +15025,17 @@ export interface components {
             candidateId: components["schemas"]["CandidateId"];
             /** @description Defaults to applied. Must be an open stage. */
             stage?: components["schemas"]["Stage"];
+        };
+        ApplicationBatchCreate: {
+            candidateIds: components["schemas"]["CandidateId"][];
+        };
+        ApplicationBatch: {
+            /** @description The candidates put on the job, in the order sent. */
+            added: components["schemas"]["CandidateId"][];
+            /** @description The candidates already on the job (left as they were). */
+            alreadyOn: components["schemas"]["CandidateId"][];
+            /** @description Candidates that do not exist, or the caller may not see. */
+            notFound: components["schemas"]["CandidateId"][];
         };
         ApplicationMove: {
             /** @description The version you loaded. */
@@ -15252,6 +15598,63 @@ export interface components {
             sections: components["schemas"]["DataExportSection"][];
             /** @description What is held but was left out because you may not see it (e.g. salary). */
             notIncluded: string[];
+        };
+        ProblemId: string;
+        /**
+         * @description page_crash: a page could not be shown; page_error: an error nothing caught; promise_rejection: a promise nothing handled; server_error: the server failed (500); companion: a LinkedIn companion read failed.
+         * @enum {string}
+         */
+        ProblemKind: "page_crash" | "page_error" | "promise_rejection" | "server_error" | "companion";
+        ProblemReport: {
+            /** @enum {string} */
+            kind: "page_crash" | "page_error" | "promise_rejection" | "companion";
+            /** @description The error's message (not for the companion). */
+            message?: string;
+            /** @description The page's address in the app, e.g. #/candidates/cand_… (cleaned). */
+            route: string;
+            /** @description The version of the app that hit it. */
+            version: string;
+            /** @description Where in the code (the first lines of the stack), cleaned. */
+            where?: string;
+            /** @description A companion read that failed. Only these are kept, never what the page said. */
+            companion?: {
+                action: string;
+                version: string;
+                /** @enum {string} */
+                failure: "not_read" | "not_loaded" | "stopped" | "no_answer";
+            };
+        };
+        ProblemReported: {
+            /** @description False when it was over the limits and not kept. */
+            recorded: boolean;
+        };
+        Problem: {
+            id: components["schemas"]["ProblemId"];
+            kind: components["schemas"]["ProblemKind"];
+            /** @description The latest message, cleaned. */
+            message: string;
+            /** @description The page (#/candidates/:id) or the API's route (GET /v1/candidates/{candidateId}). */
+            route: string;
+            version: string;
+            /** @description Where in the code, or the latest request's ID (server errors), cleaned. */
+            where?: string;
+            times: number;
+            people: number;
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+            /** @description First seen on the version the server runs, never before. */
+            isNew: boolean;
+        };
+        ProblemList: {
+            /** @description The version the server runs. */
+            version: string;
+            /** @description How many problems are new since that version. */
+            newProblems: number;
+            /** @description How many people hit them. */
+            newPeople: number;
+            items: components["schemas"]["Problem"][];
         };
         ExchangeRate: {
             /** @description ISO 4217 code, such as INR. */
@@ -16203,6 +16606,131 @@ export interface components {
              */
             changeableUntil: string | null;
         };
+        /** @description A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names. */
+        TodayKey: string;
+        /**
+         * @description offer_ends: an offer sent that lapses today, tomorrow or in 2 days, any you may see, as Needs you today listed them (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for an OK, per automation and job (automations:approve); lead_follow_up: a lead's follow-up due today, as on Leads › Today (leads:read); waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own and the 50 newest open jobs (the dashboard's, as Needs you today looked at them) (pipeline:read; on your own jobs those at Submitted are no_feedback).
+         * @enum {string}
+         */
+        TodayKind: "offer_ends" | "client_answer" | "new_applicant" | "interview" | "offer_approval" | "client_quiet" | "no_feedback" | "interview_quiet" | "mention" | "task" | "feedback_due" | "automation_approval" | "lead_follow_up" | "waiting";
+        /** @enum {string} */
+        TodayCategory: "candidates" | "clients" | "approvals" | "tasks";
+        /**
+         * @description The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks). On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
+         * @enum {string}
+         */
+        TodayChoice: "done" | "later" | "stop" | "not_a_fit";
+        /**
+         * @description send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there, and the composer applies consent and do-not-contact); after sending, the page puts the row off (later). tell: let the candidate know the client's answer, from the email composer or WhatsApp with the row's draft (a candidate who withdrew consent gets no draft and the button opens them instead). call: the person's numbers to copy (the page copies them; nothing dials). done: nothing to open (a task with no record), the button marks the row done.
+         * @enum {string}
+         */
+        TodayActionKind: "open" | "call" | "screen" | "review" | "reply" | "tell" | "send_chaser" | "give_feedback" | "send_follow_up" | "done";
+        TodayAction: {
+            kind: components["schemas"]["TodayActionKind"];
+            /** @description The button, e.g. "Screen", "Call Nurul", "Send chaser". */
+            label: string;
+            /** @description Where it opens in the app, e.g. #/candidates/cand_... */
+            href: string;
+        };
+        TodayText: {
+            text: string;
+            /** @description The names and the time that matter, shown in bold. */
+            strong: boolean;
+        };
+        /** @description A chaser to the client, or (client_answer) the message telling the candidate, drafted from a plain template (no AI), to read, change and send from the email composer (or WhatsApp, to the candidate). */
+        TodayDraft: {
+            /** @description The client's contact it is for (when known and you may read contacts). */
+            contactId?: string;
+            contactName?: string;
+            /** @description The contact's email address, when they have one. */
+            to?: string;
+            subject: string;
+            body: string;
+        };
+        /** @description The records a row is about (only those that apply). */
+        TodayRefs: {
+            candidateId?: string;
+            applicationId?: string;
+            /** @description new_applicant: the version, for Not a fit. */
+            applicationVersion?: number;
+            jobId?: string;
+            companyId?: string;
+            contactId?: string;
+            linkId?: string;
+            taskId?: string;
+            interviewId?: string;
+            offerId?: string;
+            noteId?: string;
+            leadId?: string;
+            /** @description lead_follow_up: the lead's version, for its own Sent, Later and Stop. */
+            leadVersion?: number;
+            automationId?: string;
+        };
+        TodayItem: {
+            key: components["schemas"]["TodayKey"];
+            kind: components["schemas"]["TodayKind"];
+            category: components["schemas"]["TodayCategory"];
+            /** @description The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at). */
+            label: string;
+            title: components["schemas"]["TodayText"][];
+            /** @description The line under it, e.g. "2 hours ago, from the careers page". */
+            why: string;
+            /**
+             * Format: date-time
+             * @description When it happened or is due (an interview: when it starts).
+             */
+            at: string;
+            /**
+             * Format: date
+             * @description A task's day, or the day an offer lapses.
+             */
+            due?: string;
+            action: components["schemas"]["TodayAction"];
+            choices: components["schemas"]["TodayChoice"][];
+            refs: components["schemas"]["TodayRefs"];
+            draft?: components["schemas"]["TodayDraft"];
+        };
+        TodayCounts: {
+            all: number;
+            candidates: number;
+            clients: number;
+            approvals: number;
+            tasks: number;
+        };
+        TodayList: {
+            items: components["schemas"]["TodayItem"][];
+            /** @description How many rows there are (in the filter asked for); at most 30 are listed. */
+            total: number;
+            counts: components["schemas"]["TodayCounts"];
+            /** @description Rows you marked done today (agency time). */
+            doneToday: number;
+            /** @description Done today plus the rows still on the list. */
+            totalToday: number;
+            /** @description Rows you put off today until tomorrow or later. */
+            putOff: number;
+            /** Format: date-time */
+            asOf: string;
+        };
+        TodayMarkCreate: {
+            key: components["schemas"]["TodayKey"];
+            /** @enum {string} */
+            mark: "done" | "later" | "stop";
+            /**
+             * @description For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out.
+             * @enum {string}
+             */
+            later?: "later_today" | "tomorrow" | "next_week";
+        };
+        TodayMark: {
+            key: components["schemas"]["TodayKey"];
+            /** @enum {string} */
+            mark: "done" | "later" | "stop";
+            /**
+             * Format: date-time
+             * @description later: hidden until then.
+             */
+            until?: string;
+        };
     };
     responses: {
         /** @description The request is invalid (VALIDATION_FAILED). */
@@ -16994,6 +17522,33 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantEmailDraft"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCatchUp: {
+        parameters: {
+            query: {
+                subjectType: components["schemas"]["AssistantCatchUpSubject"];
+                subjectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantCatchUp"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -19864,6 +20419,104 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getCompanionPageLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionPageLocations"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompanionActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionActions"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanionAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: components["schemas"]["CompanionAction"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanionActionSet"];
+            };
+        };
+        responses: {
+            /** @description The actions as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionActions"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    reportCompanionReads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanionReadReport"];
+            };
+        };
+        responses: {
+            /** @description Counted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     exportContacts: {
@@ -26198,6 +26851,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getJob: {
@@ -28829,6 +29483,36 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    addApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobOrderIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Added, with who was skipped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationBatch"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listCandidateApplications: {
         parameters: {
             query?: {
@@ -29760,6 +30444,54 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listProblems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    reportProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemReport"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemReported"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
         };
     };
     listExchangeRates: {
@@ -31033,6 +31765,84 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getToday: {
+        parameters: {
+            query?: {
+                /** @description Only the rows of one filter (the counts stay those of the whole list). */
+                category?: components["schemas"]["TodayCategory"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    markToday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodayMarkCreate"];
+            };
+        };
+        responses: {
+            /** @description Marked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMark"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unmarkToday: {
+        parameters: {
+            query: {
+                key: components["schemas"]["TodayKey"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone (or there was nothing to undo) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

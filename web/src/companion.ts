@@ -3,6 +3,9 @@
 // on this page, answers window messages; this is the page's side.
 import { useEffect, useState } from "react";
 
+import { reportCompanionFailure } from "./problems";
+import type { Schemas } from "./api/client";
+
 const APP = "hiringplug-app";
 const COMPANION = "hiringplug-companion";
 
@@ -20,6 +23,9 @@ const fromCompanion = (e: MessageEvent): Reply | null => {
  */
 export interface CompanionState { ready: boolean | null; version: string | null; store?: boolean; twice?: boolean }
 
+/** The companion's version, once it said it is ready (for the Problems list). */
+let companionVersion: string | null = null;
+
 const installedKinds = () => (document.documentElement.dataset.hyplugCompanions ?? "").split(" ");
 
 /** Whether the companion is installed and connected to this HyPlug (null while asking). */
@@ -29,6 +35,7 @@ export function useCompanion(): CompanionState {
     const listen = (e: MessageEvent) => {
       const m = fromCompanion(e);
       if (m?.type !== "ready") return;
+      companionVersion = m.version ?? null;
       const kinds = installedKinds();
       setState({ ready: true, version: m.version ?? null, store: m.store === true || kinds.includes("store"),
         twice: kinds.includes("store") && kinds.includes("folder") });
@@ -41,19 +48,24 @@ export function useCompanion(): CompanionState {
   return state;
 }
 
-/** Asks the companion to do something; rejects with its reason. */
+/**
+ * Asks the companion to do something; rejects with its reason. A read that
+ * failed (not read, not loaded, stopped, no answer) goes to the Problems
+ * list: its action and the companion's version, never what it said.
+ */
 export function companionCall<T>(action: string, args: Record<string, unknown>, timeoutMs = 120_000): Promise<T> {
   const id = crypto.randomUUID();
   return new Promise<T>((resolve, reject) => {
+    const fail = (message: string) => { reportCompanionFailure(action, message, companionVersion); reject(new Error(message)); };
     const done = () => { window.removeEventListener("message", listen); clearTimeout(timer); };
     const listen = (e: MessageEvent) => {
       const m = fromCompanion(e);
       if (m?.type !== "reply" || m.id !== id) return;
       done();
-      if (m.error) reject(new Error(m.error));
+      if (m.error) fail(m.error);
       else resolve(m.result as T);
     };
-    const timer = setTimeout(() => { done(); reject(new Error("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.")); }, timeoutMs);
+    const timer = setTimeout(() => { done(); fail("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again."); }, timeoutMs);
     window.addEventListener("message", listen);
     window.postMessage({ source: APP, type: "call", id, action, args }, window.location.origin);
   });
@@ -113,13 +125,15 @@ export interface LinkedInImportAsk {
   from: "linkedin";
   linkedinUrl: string;
   file: { name: string; type: string; data: string };
+  /** An open job to put them on once added (companion 1.21.0), chosen in the side panel. */
+  jobId?: string;
 }
 
 /** A file the companion hands this page to import. */
 export type CompanionImportAsk = WhatsAppImportAsk | LinkedInImportAsk;
 
 /** Before LinkedIn's PDF is saved: whether this page can take that profile (signed in, allowed, not in HyPlug yet). */
-export interface ImportCheckAsk { step: "importCheck"; from: "linkedin"; linkedinUrl: string }
+export interface ImportCheckAsk { step: "importCheck"; from: "linkedin"; linkedinUrl: string; jobId?: string }
 
 const isFile = (f: unknown): f is { name: string; type: string; data: string } => {
   const m = f as { name?: unknown; type?: unknown; data?: unknown } | null;
@@ -199,6 +213,26 @@ const isOwl = (a: unknown): a is OwlAsk => {
 /** Answers the side panel's Owl with answer's reply. Returns the way to stop answering. */
 export function answerOwl(answer: (ask: OwlAsk) => Promise<object>): () => void {
   return answerAsks(isOwl, answer, failedWith("HyPlug could not answer Owl."));
+}
+
+/**
+ * The companion's own asks (companion 1.21.0, HyPlug 1.187.0): where things are
+ * on LinkedIn's pages and the actions turned off for the agency, how its reads
+ * went (counts only), and the open jobs for Add to HyPlug's picker.
+ */
+export type CompanionOwnAsk = { step: "pageLocations" } | { step: "openJobs" }
+  | { step: "companionReads"; report: Schemas["CompanionReadReport"] };
+
+const isOwnAsk = (a: unknown): a is CompanionOwnAsk => {
+  const m = a as { step?: unknown; report?: unknown } | null;
+  if (typeof m !== "object" || m === null) return false;
+  if (m.step === "companionReads") return typeof m.report === "object" && m.report !== null;
+  return m.step === "pageLocations" || m.step === "openJobs";
+};
+
+/** Answers the companion's own asks with answer's reply. Returns the way to stop answering. */
+export function answerCompanionOwn(answer: (ask: CompanionOwnAsk) => Promise<object>): () => void {
+  return answerAsks(isOwnAsk, answer, failedWith("HyPlug could not answer the companion."));
 }
 
 /** Answers asks that accepts takes; a failure is answered with failed's reply. */

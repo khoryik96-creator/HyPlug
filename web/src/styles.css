@@ -12,6 +12,8 @@ textarea { width: 100%; box-sizing: border-box; }
 pre.extracted { white-space: pre-wrap; background: #f1f5f9; padding: 0.75rem; max-height: 24rem; overflow: auto; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem 1rem; align-items: start; }
 .form-grid .full { grid-column: 1 / -1; }
+/* Where a new record's form was filled in from (a job lead, 1.188.0). */
+.form-note { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 0.88rem; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
 .field > label { color: #6b7280; font-size: 0.85rem; }
 .field input, .field select { width: 100%; box-sizing: border-box; }
@@ -1033,6 +1035,9 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .answer .prose-text { font-size: 0.92rem; line-height: 1.5; }
 .answer .prose-text ul { padding-left: 1.2rem; margin: 0.3rem 0; }
 .answer .prose-text li { margin: 0.15rem 0; }
+/* Catch me up from the record (1.189.0): on a phone its note goes under the title. */
+.catch-up .answer-head { flex-wrap: wrap; }
+.catch-up .answer-head strong { white-space: nowrap; }
 .answer.folded .prose-text { max-height: 7.5rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
 .answer-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
 .answer-foot .link { margin-left: auto; }
@@ -1291,15 +1296,6 @@ a.button.careers-link { min-height: 36px; } /* as tall as the job views beside i
 .kpi-note.warn { color: #b54708; }
 @media (max-width: 1100px) { .kpis.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .kpis, .kpis.five { grid-template-columns: 1fr 1fr; } }
-.needs-you h3 { display: flex; align-items: center; gap: 0.5rem; }
-.todo { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 12px; margin-top: 0.5rem; color: inherit; text-decoration: none; background: var(--surface); }
-.todo:hover { border-color: var(--accent); }
-.todo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
-.todo-text { flex: 1; min-width: 0; }
-.todo-text strong { color: var(--ink); }
-.todo-go { font-weight: 700; color: var(--accent); white-space: nowrap; font-size: 0.88rem; }
-.todo.urgent { background: #fff7f6; border-color: #f3c4c0; } .todo.urgent .dot { background: #d92d20; }
-.todo.warn { background: #fffaf0; border-color: #f5dfae; } .todo.warn .dot { background: #e8a317; }
 .import-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
 .import-line h3 { margin: 0; }
 .heat-table th:not(:first-child), .heat-table td:not(:first-child) { text-align: center; }
@@ -2126,6 +2122,25 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 /* CV and files: how many of the 8 files a profile keeps (1.161.0). */
 .docs-count { font-weight: 500; margin-inline-start: 0.35rem; }
 .docs-count.full { color: #b45309; font-weight: 650; }
+
+/* Settings › System › Problems: errors people hit, for the helpers (1.185.0). */
+.problems-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.problems-head h3 { margin: 0; }
+.problems-copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.problem-what { min-width: 16rem; max-width: 34rem; }
+.problem-message { display: block; margin-top: 0.3rem; overflow-wrap: anywhere; }
+.problem-where pre { margin: 0.3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
+.problem-seen { white-space: nowrap; }
+@media (max-width: 640px) {
+  /* Each problem stacked on a phone: what happened across the top, then each detail with its name. */
+  .problems thead { display: none; }
+  .problems tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.3rem 0.8rem; padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--line); }
+  .problems td { padding: 0; border: 0; grid-column: span 2; }
+  .problems td.problem-what { grid-column: 1 / -1; min-width: 0; max-width: none; }
+  .problems td[data-label="Page"] { grid-column: 1 / -1; }
+  .problems td.problem-seen { grid-column: span 3; }
+  .problems td[data-label]::before { content: attr(data-label); display: block; font-size: 0.72rem; color: var(--muted); }
+}
 /* Your account › Your phone (1.184.0): a phone number needs no full-width box. */
 .my-phone-form { display: grid; gap: 0.6rem; justify-items: start; }
 .my-phone-form .field { width: min(20rem, 100%); }

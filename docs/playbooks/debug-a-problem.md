@@ -6,6 +6,14 @@ Every error the API returns includes `error.requestId`, and every response has
 an `X-Request-Id` header. The web app shows it as "Reference: req_...". Ask for
 it in every bug report.
 
+Owners and admins also see, in **Settings › System › Problems** (1.185.0),
+the errors people hit without anyone reporting them: pages that could not be
+shown, errors and promises nothing handled in the web app, failed LinkedIn
+companion reads and server errors (500s, with the latest request's ID), each
+counted by times and people, those new since the running version first.
+**Copy for the helper** copies them as plain text, already cleaned of emails,
+phone numbers, amounts, salaries and query strings.
+
 ## 2. Follow it through the logs
 
 All services log JSON with the same field names. Search for the ID:

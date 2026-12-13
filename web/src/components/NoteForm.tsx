@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FocusEvent, type KeyboardEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { notesKey } from "../api/keys";
@@ -14,7 +14,7 @@ import { useSpokenNote } from "./dictation/useSpokenNote";
 import { CALL_TEXT_LIMIT, NOTHING_HEARD } from "./dictation/CallTranscript";
 import { useHoldPage } from "./keptPages";
 import { useMentionPicker } from "./MentionPicker";
-import { useDateShortcut } from "./DateShortcut";
+import { listenBoth, useDateShortcut } from "./DateShortcut";
 import { notificationsKey } from "./Notifications";
 import { MAX_REMINDERS } from "./noteDates";
 
@@ -74,13 +74,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   const tags = useMentionPicker({ subjectType, subjectId, value: body, onValue: setBody, sensitive });
   const dates = useDateShortcut({ value: body, onValue: setBody });
   const blocked = tags.cannotReadIt.length > 0 || dates.reminders.length > MAX_REMINDERS; // a sensitive note tagging someone who may not read it
-  // Both the @ list and /date listen to the note's box.
-  const boxProps = {
-    ...tags.boxProps,
-    onInput: (e: SyntheticEvent<HTMLTextAreaElement>) => { tags.boxProps.onInput(e); dates.boxProps.onInput(e); },
-    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { dates.boxProps.onKeyDown(e); if (!e.defaultPrevented) tags.boxProps.onKeyDown(e); },
-    onFocus: (e: FocusEvent<HTMLTextAreaElement>) => { tags.boxProps.onFocus(e); dates.boxProps.onFocus(e); },
-  };
+  const boxProps = listenBoth(tags.boxProps, dates.boxProps); // both the @ list and /date listen to the note's box
   const save = useMutation({
     mutationFn: async ({ reminders }: { reminders?: string[] }) => {
       const mentions = tags.tagged.map((t) => t.id);

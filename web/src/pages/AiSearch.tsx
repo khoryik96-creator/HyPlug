@@ -9,25 +9,41 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { JdDrop } from "../components/JdDrop";
 import { BooleanField, SearchFields } from "../components/search/AdvancedSearch";
 import { SearchWriter } from "../components/search/SearchWriter";
+import { AddResult, UseAJob } from "../components/search/AiSearchJob";
+import type { Picked } from "../components/SearchPicker";
 import { activeChips, EMPTY, type SearchState, toBody } from "../components/search/candidateSearch";
 
 type Search = Schemas["TalentSearch"];
 const RANKS = [10, 15, 20];
 const VERDICT: Record<Schemas["TalentVerdict"], string> = { strong: "Strong fit", possible: "Possible fit", weak: "Weak fit" };
 
-export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; canReadJd: boolean }) {
+export function AiSearch({ canSeeSalary, canReadJd, canUseJob = false, canAddToJob = false }: {
+  canSeeSalary: boolean; canReadJd: boolean;
+  /** May start from an open job (reads jobs, 1.188.0). */
+  canUseJob?: boolean;
+  /** May put a result on a job (Add, 1.188.0). */
+  canAddToJob?: boolean;
+}) {
   const [jd, setJd] = useState("");
+  const [job, setJob] = useState<Picked | null>(null); // the job used: its description fills the search
+  // The job each search made here was started from: its results' Add puts people on that job. An earlier
+  // search, or one started without a job, asks which job (never the job chosen since, ranked for another JD).
+  const [searchJobs, setSearchJobs] = useState<Readonly<Record<string, Picked>>>({});
   const [draft, setDraft] = useState<SearchState>(EMPTY);
   const [strict, setStrict] = useState(false);
   const [rank, setRank] = useState(15);
   const [shownId, setShownId] = useState<string | null>(null);
   const history = useQuery({ queryKey: ["talent-searches"], queryFn: async () => unwrap(await api.GET("/v1/talent-searches")).items });
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (used: Picked | null) => {
       const search = toBody(draft, "", []); // its page size does not matter here
-      return unwrap(await api.POST("/v1/talent-searches", { body: { jd: jd.trim() || undefined, search, strict, rank } }));
+      return { used, s: unwrap(await api.POST("/v1/talent-searches", { body: { jd: jd.trim() || undefined, search, strict, rank } })) };
     },
-    onSuccess: (s) => { setShownId(s.id); void history.refetch(); },
+    onSuccess: ({ used, s }) => {
+      setShownId(s.id);
+      if (used) setSearchJobs((m) => ({ ...m, [s.id]: used }));
+      void history.refetch();
+    },
   });
   const shown = useQuery({
     queryKey: ["talent-search", shownId],
@@ -48,8 +64,9 @@ export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; c
         <a className="doc-btn" href="#/candidates">← Candidates</a>
       </div>
       <div className="ai-layout">
-        <form className="panel ai-form" aria-label="What you need" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
+        <form className="panel ai-form" aria-label="What you need" onSubmit={(e) => { e.preventDefault(); start.mutate(job); }}>
           <h3>What you need</h3>
+          {canUseJob && <UseAJob job={job} onJob={(j, text) => { setJob(j); if (text) setJd(text); }} />}
           {canReadJd && <JdDrop readText="Check it, then find candidates." onRead={(d) => { setJd([d.title, d.description].filter(Boolean).join("\n\n")); }} />}
           <label className="power-search-field">
             <span className="power-search-label">Job description <span className="muted small">{canReadJd ? "or paste it" : "paste it"} · optional with a boolean</span></span>
@@ -74,7 +91,7 @@ export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; c
           </div>
           <div className="power-search-actions">
             <button type="submit" disabled={start.isPending}>{start.isPending ? "Finding…" : "Find candidates"}</button>
-            <button type="button" className="link" onClick={() => { setJd(""); setDraft(EMPTY); setStrict(false); }}>Clear</button>
+            <button type="button" className="link" onClick={() => { setJd(""); setJob(null); setDraft(EMPTY); setStrict(false); }}>Clear</button>
           </div>
           {!ready && <p className="muted small">Give a job description or a boolean to start.</p>}
           <ErrorMessage error={start.error} />
@@ -92,7 +109,7 @@ export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; c
           </div>
           <ErrorMessage error={shown.error} />
           {!shown.data && <p className="muted">Your shortlist shows here: each candidate&apos;s fit, why, and what to ask about.</p>}
-          {shown.data && <Shortlist s={shown.data} onUseBoolean={(b) => { setDraft((d) => ({ ...d, boolean: b })); }} />}
+          {shown.data && <Shortlist s={shown.data} job={searchJobs[shown.data.id] ?? null} canAdd={canAddToJob} onUseBoolean={(b) => { setDraft((d) => ({ ...d, boolean: b })); }} />}
         </section>
       </div>
     </main>
@@ -105,7 +122,7 @@ function searchLabel(s: Search): string {
   return `${when} · ${what}`;
 }
 
-function Shortlist({ s, onUseBoolean }: { s: Search; onUseBoolean: (b: string) => void }) {
+function Shortlist({ s, job, canAdd, onUseBoolean }: { s: Search; job: Picked | null; canAdd: boolean; onUseBoolean: (b: string) => void }) {
   if (s.status === "queued") {
     return <p role="status" className="ai-wait">The AI is ranking {s.sent} of {s.considered} candidates found… this takes a minute.</p>;
   }
@@ -145,6 +162,7 @@ function Shortlist({ s, onUseBoolean }: { s: Search; onUseBoolean: (b: string) =
                 {r.gaps.length > 0 && <ul className="fit-gap">{r.gaps.map((x) => <li key={x}>{x}</li>)}</ul>}
               </div>
             </div>
+            {canAdd && <AddResult candidateId={r.candidateId} name={r.name} job={job} />}
           </li>
         ))}
       </ol>

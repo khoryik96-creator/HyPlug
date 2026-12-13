@@ -17,7 +17,7 @@ import { useExchangeRates, wantsRates } from "./ringgit";
 
 const SHOWN_SKILLS = 6;
 
-export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit, onAdd, canEditSalary = false, onSalary }: {
+export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit, onAdd, canEditSalary = false, onSalary, whereNow }: {
   candidate: Candidate; canEdit: boolean;
   /** Their status may be changed here (candidates.status:update, Settings › Roles and access). */
   canEditStatus?: boolean;
@@ -27,6 +27,8 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
   canEditSalary?: boolean;
   /** Opens the salary form (the Salary tab): the salary is not in the profile's form. */
   onSalary?: () => void;
+  /** The line under their name: the jobs they are on now and the last contact (WhereNow). */
+  whereNow?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const save = useCandidateUpdate(c);
@@ -56,6 +58,7 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
               </select> : status && <span className="banner-status">{status.label}</span>}
               {status && sinceText(c.availabilitySince) && <span className="banner-since">{sinceText(c.availabilitySince)}</span>}
             </div>
+            {whereNow}
           </div>
           {/* Where they are from, then how to reach them: click an email or number to copy it. */}
           <dl className="contact-plate" aria-label="Contact">

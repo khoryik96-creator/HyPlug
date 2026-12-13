@@ -2,7 +2,9 @@
 // needs them (HP_ALERT_EMAIL): a backup failed or is overdue, its copy off
 // the server failed, the backup service stopped, background work keeps
 // failing or waits too long, a worker stopped or still runs the old version
-// after an update, or the disk is nearly full. The worker checks
+// after an update, the disk is nearly full, people hit problems in the app
+// new since the version the server runs (Settings > System > Problems), or
+// (a module's check) a LinkedIn companion read keeps failing. The worker checks
 // every 15 minutes and emails when a problem starts, once a day while it
 // lasts, and once when it is over. (A server that is down cannot say so: an
 // outside monitor calls /health/ready for that; see the server guide.)
@@ -49,6 +51,9 @@ type Checks struct {
 	// Version is the version this server runs (buildinfo.Version): a worker
 	// on another one after an update is a problem. Empty: not compared.
 	Version string
+	// More are further checks a module makes (passed in by internal/app: the
+	// platform knows no module), such as a companion read that keeps failing.
+	More []func(context.Context) ([]Problem, error)
 }
 
 // Problems returns what needs someone now.
@@ -126,7 +131,36 @@ func (c Checks) OtherProblems(ctx context.Context) ([]Problem, error) {
 	if free, total, ok := c.Space(); ok && NearlyFull(free, total) {
 		out = append(out, Problem{"disk-full", fmt.Sprintf("The disk is nearly full: %.1f GB free of %.1f GB.", gb(free), gb(total))})
 	}
+	if c.Version != "" { // errors people hit in the app since this version came (every company's)
+		var problems, people int
+		if err := c.DB.QueryRow(ctx, `SELECT problems, people FROM problem_new_since($1)`, c.Version).Scan(&problems, &people); err != nil {
+			return nil, err
+		}
+		if problems > 0 {
+			out = append(out, Problem{"app-problems-" + c.Version, NewSince(c.Version, problems, people)})
+		}
+	}
+	for _, more := range c.More {
+		found, err := more(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
 	return out, nil
+}
+
+// NewSince is the line for the problems people hit in the app new since
+// version: "New since 1.185.0: 3 problems, 11 people (...)".
+func NewSince(version string, problems, people int) string {
+	plural := func(n int, one, many string) string {
+		if n == 1 {
+			return "1 " + one
+		}
+		return fmt.Sprintf("%d %s", n, many)
+	}
+	return fmt.Sprintf("New since %s: %s, %s (errors people hit in the app: Settings > System > Problems).",
+		version, plural(problems, "problem", "problems"), plural(people, "person", "people"))
 }
 
 // Space is the free and total bytes of the uploaded files' disk (ok false:

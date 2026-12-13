@@ -2,7 +2,10 @@
 // activity: a call in the sections it was written in (and, for a client
 // meeting or internal interview, the colleagues who joined), pre-filled; any
 // other note as its text, tags with @ as when writing it (a screening or
-// reference note written as text, or with @ tags, too). Save and Cancel.
+// reference note written as text, or with @ tags, too). /date picks a day to
+// be reminded of it, as when writing one (1.184.1): Save sends the days in
+// it from today on, and the server adds only those it does not remind of
+// yet (a day taken out of the words keeps its reminder). Save and Cancel.
 // Its kind, date and sensitive mark stay as logged, so the dashboard's counts
 // do not move. Never the new-call draft of the call pages: that is kept for
 // a call not saved yet, and editing neither reads nor writes it.
@@ -14,12 +17,14 @@ import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
+import { listenBoth, useDateShortcut } from "./DateShortcut";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
+import { MAX_REMINDERS } from "./noteDates";
 import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED, writtenAsText } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 import { useFieldSettings } from "./useFieldSettings";
@@ -42,7 +47,8 @@ function useEditNote(note: Note, onDone: () => void) {
     onSuccess: async (_saved, change) => {
       await refresh();
       if (change.attendees) await client.invalidateQueries({ queryKey: ["reports"] }); // the credit moves on the dashboards
-      if (change.mentions) await client.invalidateQueries({ queryKey: notificationsKey });
+      if (change.mentions || change.reminders) await client.invalidateQueries({ queryKey: notificationsKey });
+      if (change.reminders) await client.invalidateQueries({ queryKey: ["tasks"] }); // its reminders: in your tasks
       onDone();
     },
   });
@@ -56,6 +62,11 @@ function useEditNote(note: Note, onDone: () => void) {
   return { save, problem };
 }
 
+/** The change with the days written in the note from today on (/date): the server adds those it does not remind of yet. */
+function withReminders(change: Change, reminders: string[]): Change {
+  return reminders.length > 0 ? { ...change, reminders } : change;
+}
+
 /** Keyboard and screen-reader users land in the editor when it opens (the Edit button they pressed is gone). */
 function useFocusFirst(form: RefObject<HTMLFormElement | null>) {
   useEffect(() => {
@@ -63,10 +74,11 @@ function useFocusFirst(form: RefObject<HTMLFormElement | null>) {
   }, [form]);
 }
 
-function Buttons({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {
+/** Save waits while saving or while something must be taken out first; Cancel only while saving (it always leaves). */
+function Buttons({ busy, blocked = false, onCancel }: { busy: boolean; blocked?: boolean; onCancel: () => void }) {
   return (
     <div className="row full note-edit-actions">
-      <button type="submit" disabled={busy}>Save</button>
+      <button type="submit" disabled={busy || blocked}>Save</button>
       <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>
       <span className="muted small">Its date and kind stay as logged: the dashboard&apos;s counts do not change.</span>
     </div>
@@ -85,27 +97,32 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
   const { save, problem } = useEditNote(note, onDone);
   const body = callNote(items, answers, other);
   const sameJoined = attendees.length === was.length && attendees.every((id, i) => id === was[i]);
+  const dates = useDateShortcut({ value: other, onValue: setOther });
+  const tooMany = dates.reminders.length > MAX_REMINDERS;
   const form = useRef<HTMLFormElement>(null);
   useFocusFirst(form);
   return (
     <form ref={form} className="form-grid note-edit" aria-label={`Edit the ${NOTE_KIND[note.kind].toLowerCase()}`} onSubmit={(e) => {
       e.preventDefault();
+      if (tooMany) return;
       const change: Change = {};
       if (body !== callNote(items, start.answers, start.other)) change.body = body;
       if (joinable && !sameJoined) change.attendees = attendees;
       if (change.body === undefined && change.attendees === undefined) onDone(); // nothing changed
-      else save.mutate(change);
+      else save.mutate(withReminders(change, dates.reminders));
     }}>
       {start.held && <p className="muted small full">{heldText(start.held)} (stays as logged)</p>}
       {joinable && <AttendeePicker subjectType={note.subjectType} subjectId={note.subjectId} value={attendees} onChange={setAttendees}
         sensitive={note.sensitive} writerId={note.authorId} known={note.attendees} />}
       <CallItems list={list} answers={answers} onChange={setAnswers} />
-      <div className="full">
+      <div className="full mention-box">
         <Field label="Other notes" error={fieldErrors(save.error).body}>
-          <KeepCaretTextarea rows={3} value={other} onValue={setOther} />
+          <KeepCaretTextarea rows={3} value={other} onValue={setOther} placeholder={dates.offered ? "Type /date for a reminder" : undefined} {...dates.boxProps} />
         </Field>
+        {dates.panel}
+        {dates.said}
       </div>
-      <Buttons busy={save.isPending} onCancel={onDone} />
+      <Buttons busy={save.isPending} blocked={tooMany} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
   );
@@ -127,7 +144,8 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
   ])];
   const was = note.mentions.map((m) => m.id);
   const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
-  const blocked = tags.cannotReadIt.length > 0;
+  const dates = useDateShortcut({ value: text, onValue: setText });
+  const blocked = tags.cannotReadIt.length > 0 || dates.reminders.length > MAX_REMINDERS;
   const form = useRef<HTMLFormElement>(null);
   useFocusFirst(form);
   return (
@@ -138,19 +156,22 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       if (text.trim() !== opened.trim()) change.body = text;
       if (!sameTags) change.mentions = ids;
       if (change.body === undefined && change.mentions === undefined) onDone();
-      else save.mutate(change);
+      else save.mutate(withReminders(change, dates.reminders));
     }}>
       {held && <p className="muted small full">{heldText(held)} (stays as logged)</p>}
       <div className="full mention-box">
         <Field label="Note" error={fieldErrors(save.error).body}>
           <textarea required rows={Math.min(14, Math.max(4, text.split("\n").length + 1))} value={text}
-            onChange={(e) => { setText(e.target.value); }} placeholder="Type @ to tag a teammate" {...tags.boxProps} />
+            onChange={(e) => { setText(e.target.value); }} placeholder={dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"}
+            {...listenBoth(tags.boxProps, dates.boxProps)} />
         </Field>
         {tags.list}
+        {dates.panel}
       </div>
+      {dates.said && <div className="full">{dates.said}</div>}
       {tags.tagged.length > 0 && <p className="muted small full mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. Anyone newly tagged is told in their bell once it is saved.</p>}
-      {blocked && <p className="warning small full" role="alert">{tags.cannotReadIt.map((t) => t.name).join(", ")} cannot read sensitive notes: take the tag out.</p>}
-      <Buttons busy={save.isPending || blocked} onCancel={onDone} />
+      {tags.cannotReadIt.length > 0 && <p className="warning small full" role="alert">{tags.cannotReadIt.map((t) => t.name).join(", ")} cannot read sensitive notes: take the tag out.</p>}
+      <Buttons busy={save.isPending} blocked={blocked} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
   );
