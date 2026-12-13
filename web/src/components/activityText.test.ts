@@ -74,3 +74,12 @@ group("the one duplicate check in the timeline (1.192.0)", () => {
       .toBe("filled in the empty phone from who sent the CV (a WhatsApp chat or an email)");
   });
 });
+
+group("the JobAdder archive in the timeline (1.193.0)", () => {
+  it("says a candidate was brought in from JobAdder, or joined from their JobAdder record", () => {
+    expect(describe(entry("candidate.created", { via: "jobadder" }))).toBe("brought this candidate into HyPlug from their JobAdder record");
+    expect(describe(entry("candidate.created", {}))).toBe("added this record");
+    expect(describe(entry("candidate.joined", { by: "email", via: "jobadder", filled: ["phone"] })))
+      .toBe("added their JobAdder record to this candidate (the same email), filling in phone");
+  });
+});

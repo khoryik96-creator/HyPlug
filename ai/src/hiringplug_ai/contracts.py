@@ -1926,7 +1926,7 @@ class CandidateDuplicatePair(BaseModel):
     via: Annotated[
         str | None,
         Field(
-            description="On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet)."
+            description="On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
         ),
     ]
 

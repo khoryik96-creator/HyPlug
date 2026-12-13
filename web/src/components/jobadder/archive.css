@@ -1,0 +1,21 @@
+/* The JobAdder archive (1.193.0): its people beside candidates, and their read-only page. */
+.from-jobadder ul { list-style: none; margin: 0; padding: 0; }
+.from-jobadder li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
+.from-jobadder li:first-child { border-top: none; }
+.from-jobadder h3 .muted { font-weight: 400; margin-left: 0.4rem; }
+.archive-head h1 { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.archive-head .badge { margin-left: 0.25rem; }
+.archive-readonly { background: #fff7ed; border-color: #fed7aa; }
+.archive-fields { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr; gap: 0.35rem 1rem; margin: 0; }
+.archive-fields dt { color: var(--muted, #6b7280); overflow-wrap: anywhere; font-size: 0.85rem; }
+.archive-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.archive-note { border-top: 1px solid var(--line); padding: 0.75rem 0; }
+.archive-note:first-of-type { border-top: none; }
+.archive-note-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.35rem 0 0; }
+.archive-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.3rem 0; }
+.archive-files { list-style: none; margin: 0; padding: 0; }
+.archive-record { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f5f9; padding: 0.75rem; max-height: 24rem; overflow: auto; font-size: 0.8rem; }
+@media (max-width: 640px) {
+  .archive-fields { grid-template-columns: 1fr; gap: 0.1rem; }
+  .archive-fields dd { margin-bottom: 0.5rem; }
+}

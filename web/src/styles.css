@@ -8,6 +8,7 @@ textarea { width: 100%; box-sizing: border-box; }
 .badge.sent { background: #dcfce7; }
 .badge.fell_through { background: #fee2e2; }
 .badge.backed_out { background: #eceef1; }
+.badge.jobadder { background: #ffedd5; color: #9a3412; } /* kept from JobAdder (1.193.0) */
 .email-body { white-space: pre-wrap; }
 pre.extracted { white-space: pre-wrap; background: #f1f5f9; padding: 0.75rem; max-height: 24rem; overflow: auto; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem 1rem; align-items: start; }

@@ -1450,7 +1450,7 @@ components:
         via:
           type: string
           nullable: true
-          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet)."
+          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder)."
     CandidateDuplicatePairs:
       type: object
       required: [items]

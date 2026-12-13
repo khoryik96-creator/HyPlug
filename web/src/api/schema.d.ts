@@ -9458,7 +9458,7 @@ export interface components {
             a: components["schemas"]["CandidateDuplicateSide"];
             b: components["schemas"]["CandidateDuplicateSide"];
             reasons: components["schemas"]["CandidateDuplicateReason"][];
-            /** @description On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet). */
+            /** @description On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet, jobadder). */
             via: string | null;
         };
         CandidateDuplicatePairs: {
