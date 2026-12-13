@@ -7,7 +7,7 @@ import { CandidateDetail } from "../pages/CandidateDetail";
 import { ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings, testMe } from "../test-utils";
 import { CandidateBanner } from "./CandidateBanner";
 import { WhereNow } from "./WhereNow";
-import { lastContact, liveApplications, nextInterview } from "./whereNow";
+import { lastContact, liveApplications, nextInterview } from "./whereNowRules";
 
 afterEach(() => {
   cleanup();

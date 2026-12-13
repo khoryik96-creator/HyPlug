@@ -12,7 +12,7 @@ import { timeAgo } from "../labels";
 import { CalendarIcon } from "./ActionIcons";
 import { daysInStage, timeInStage, waitTone, when } from "./ApplicationCard";
 import { stageName, useStageCategories } from "./stages/categories";
-import { lastContact, liveApplications, nextInterview, SHOWN_JOBS } from "./whereNow";
+import { lastContact, liveApplications, nextInterview, SHOWN_JOBS } from "./whereNowRules";
 
 export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
   candidate: Candidate; permissions: Permission[];
