@@ -33,6 +33,9 @@ type Candidates interface {
 	Restore(ctx context.Context, tx pgx.Tx, id string) error // ErrTaken when another has its email
 	Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error)
 	Purge(ctx context.Context, tx pgx.Tx, id string) error
+	// MergedAway: the duplicates merged into a candidate, still kept hidden
+	// for an undo (1.192.0); they are deleted for good with them.
+	MergedAway(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 }
 
 // AuditLog erases a candidate's details from the audit log (who did what,

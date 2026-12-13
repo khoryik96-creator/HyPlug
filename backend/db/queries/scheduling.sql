@@ -81,11 +81,6 @@ WHERE id = @id RETURNING *;
 -- name: BookingTenant :one
 SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name FROM app_booking_tenant(@token_hash::text);
 
--- Merging candidates: the duplicate's booking links follow it, so a link
--- already sent still works.
--- name: MoveBookingLinks :exec
-UPDATE booking_link SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- Each host's booking links: open (sent, not booked or expired) and booked meetings to come.
 -- name: HostLinkCounts :many
 SELECT host_user_id,
@@ -126,3 +121,11 @@ UPDATE booking_link SET application_id = NULL WHERE application_id = ANY(@ids::t
 -- A candidate's booking links, every one, newest first: for a copy of their data.
 -- name: CandidateBookingLinksForExport :many
 SELECT * FROM booking_link WHERE candidate_id = @candidate_id ORDER BY created_at DESC, id DESC;
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the booking
+-- links it moved, by id, and only those back.
+-- name: MoveBookingLinksNoted :many
+UPDATE booking_link SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING id;
+
+-- name: MoveBookingLinksBack :many
+UPDATE booking_link SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;

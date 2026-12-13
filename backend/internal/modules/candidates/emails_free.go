@@ -53,16 +53,22 @@ func (s *Service) checkEmailFree(ctx context.Context, tx pgx.Tx, email *string, 
 	if err != nil {
 		return err
 	}
-	row, err := q.GetCandidate(ctx, existing) // only one the user may see
+	return s.nameExisting(ctx, tx, withField(duplicateEmail(""), field), existing)
+}
+
+// nameExisting is e naming the candidate already here (existingID), with
+// who owns them, when the user may see them; one they may not see is not
+// named.
+func (s *Service) nameExisting(ctx context.Context, tx pgx.Tx, e *apperr.Error, existingID string) error {
+	row, err := store.New(tx).GetCandidate(ctx, existingID) // only one the user may see
 	if database.IsNoRows(err) {
-		return withField(duplicateEmail(""), field) // someone they may not see: not named
+		return e
 	}
 	if err != nil {
 		return err
 	}
-	e := withField(duplicateEmail(existing), field)
 	c := fromRow(row)
-	e = e.WithDetail("existingCandidateName", FullName(c.Profile))
+	e = e.WithDetail("existingCandidateId", existingID).WithDetail("existingCandidateName", FullName(c.Profile))
 	if owner, err := ownerName(ctx, tx, s.users, c.OwnerID); err != nil {
 		return err
 	} else if owner != nil {

@@ -72,18 +72,6 @@ DELETE FROM email WHERE id = @id AND status = 'queued';
 -- name: UpdateQueuedReminderBody :exec
 UPDATE email SET body = @body WHERE id = @id AND status='queued';
 
--- Merging candidates: the duplicate's emails follow them.
--- name: MoveEmailsToCandidate :execrows
-UPDATE email SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
--- A shortlist that named both keeps the one kept, once.
--- name: DropShortlistDuplicates :exec
-DELETE FROM email_candidate d WHERE d.candidate_id = @from_id
-  AND EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = d.email_id AND k.candidate_id = @to_id);
-
--- name: MoveShortlistsToCandidate :exec
-UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- name: InsertBanner :one
 INSERT INTO email_banner (tenant_id, name, content_type, size_bytes, storage_key, created_by)
 VALUES (app_current_tenant(), @name, @content_type, @size_bytes, @storage_key, app_current_user())
@@ -278,3 +266,32 @@ UPDATE email SET application_id = NULL WHERE application_id = ANY(@ids::text[]);
 
 -- name: ForgetEmailCandidateApplications :exec
 UPDATE email_candidate SET application_id = NULL WHERE application_id = ANY(@ids::text[]);
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the emails and
+-- shortlist mentions it moved, by id, and only those back; a mention dropped
+-- (a shortlist that named both) is kept whole and put back.
+-- name: MoveEmailsToCandidateNoted :many
+UPDATE email SET candidate_id = @to_id::text WHERE candidate_id = @from_id::text RETURNING id;
+
+-- name: MoveEmailsBack :many
+UPDATE email SET candidate_id = @to_id::text WHERE candidate_id = @from_id::text AND id = ANY(@ids::text[]) RETURNING id;
+
+-- name: DropShortlistDuplicatesNoted :one
+WITH gone AS (
+  DELETE FROM email_candidate d WHERE d.candidate_id = @from_id
+    AND EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = d.email_id AND k.candidate_id = @to_id)
+  RETURNING d.*)
+SELECT coalesce(jsonb_agg(to_jsonb(gone)), '[]'::jsonb)::jsonb AS rows FROM gone;
+
+-- name: MoveShortlistsToCandidateNoted :many
+UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING email_id;
+
+-- name: MoveShortlistsBack :many
+UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id AND email_id = ANY(@email_ids::text[]) RETURNING email_id;
+
+-- An email deleted since is left out (the undo goes on without it): it is
+-- there while it names someone, or while the user may see it.
+-- name: RestoreShortlistMentions :execrows
+INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x
+WHERE EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = x->>'email_id') OR EXISTS (SELECT 1 FROM email e WHERE e.id = x->>'email_id')
+ON CONFLICT DO NOTHING;

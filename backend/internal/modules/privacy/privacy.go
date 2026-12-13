@@ -114,29 +114,6 @@ func (m *Module) DoNotContact(ctx context.Context, tx pgx.Tx, candidateID string
 // MoveCandidate moves a merged duplicate's requests and consent to the
 // candidate who stays (withdrawn consent wins), in the caller's transaction.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	q := store.New(tx)
-	if err := q.MoveRequests(ctx, store.MoveRequestsParams{FromID: fromID, ToID: toID}); err != nil {
-		return err
-	}
-	moving, err := q.TakeConsent(ctx, fromID)
-	if database.IsNoRows(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	var staying *Consent
-	if row, err := q.GetConsent(ctx, toID); err == nil {
-		c := consentFromRow(row)
-		staying = &c
-	} else if !database.IsNoRows(err) {
-		return err
-	}
-	out, changed := Merged(consentFromRow(moving), staying)
-	if !changed {
-		return nil
-	}
-	return q.PutConsent(ctx, store.PutConsentParams{
-		CandidateID: toID, Status: out.Status, Method: out.Method, Day: toDate(out.Day), Note: out.Note, RecordedBy: out.RecordedBy,
-	})
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
 }

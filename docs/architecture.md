@@ -207,7 +207,9 @@ and called identically from Go and Python: `job_enqueue`, `job_claim`,
   that still works here is never renewed, so this cannot go round. The
   worker's hourly upkeep also ends readings left with no job at all
   (`document_reading_stuck`: a crash, a restore, older data), oldest first,
-  leaving out for a day those it could not set right. Ending a reading locks
+  leaving out for a day those it could not set right. It also deletes for
+  good the candidates merged away more than 30 days ago (no longer undone,
+  1.192.0), each in its own company, audited with ids only. Ending a reading locks
   the document first, as asking for one does, so neither overwrites the
   other. Outbound kinds whose record shows a status have a handler too (an
   email "not sent", a webhook delivery or calendar push failed, an invoice

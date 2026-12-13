@@ -44,14 +44,15 @@ type Service struct {
 	cvReadings  CVReadings          // told when a person corrects what a CV read (RecordCVCorrectionsWith)
 }
 
-// Create adds a candidate.
-func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile) (View, error) {
+// Create adds a candidate, after the one duplicate check (checkNew):
+// someone already here is refused, or with join (a spreadsheet's row)
+// joined, and joined says so.
+func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile, join bool) (view View, joined *Joined, err error) {
 	profile, errs := NormalizeProfile(in, s.phoneRegion)
 	if err := errs.Err(); err != nil {
-		return View{}, err
+		return View{}, nil, err
 	}
-	var view View
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if s.industries != nil {
 			if err := s.industries.LockIn(ctx, tx); err != nil {
 				return err
@@ -68,7 +69,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile) (Vi
 		if err := s.checkFields(ctx, tx, nil, profile); err != nil {
 			return err
 		}
-		if err := s.checkEmailsFree(ctx, tx, profile, ""); err != nil {
+		review, j, err := s.checkNew(ctx, tx, p, profile, join)
+		if err != nil || j != nil {
+			joined = j
 			return err
 		}
 		row, err := s.insertNew(ctx, tx, profile, ownerFor(p))
@@ -81,6 +84,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile) (Vi
 		if err := audit.Record(ctx, tx, audit.Entry{
 			Action: "candidate.created", EntityType: "candidate", EntityID: row.ID,
 		}); err != nil {
+			return err
+		}
+		if err := s.toReview(ctx, tx, row.ID, review, viaOf(join)); err != nil {
 			return err
 		}
 		if err := s.saveIndustries(ctx, tx, row.ID, profile); err != nil {
@@ -101,10 +107,10 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile) (Vi
 		view.OwnerName, err = ownerName(ctx, tx, s.users, view.OwnerID)
 		return err
 	})
-	if err == nil {
+	if err == nil && joined == nil {
 		s.used.learn(p.TenantID, view.Profile)
 	}
-	return view, err
+	return view, joined, err
 }
 
 // Get returns one candidate, with salary details only if p may see them.

@@ -88,9 +88,6 @@ ORDER BY a.id;
 -- name: DeleteApplications :execrows
 DELETE FROM application WHERE id = ANY(@ids::text[]);
 
--- name: MoveApplicationsToCandidate :execrows
-UPDATE application SET candidate_id = @to_id, updated_at = now() WHERE candidate_id = @from_id;
-
 -- Applications created in a period, with every stage they have been at (in
 -- order) and when they were first placed (reports).
 -- name: ApplicationFacts :many
@@ -360,3 +357,28 @@ SELECT * FROM application
 WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before
 ORDER BY stage_changed_at, id
 LIMIT 200;
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the
+-- applications it moved, by id, and only those back; an application dropped
+-- on a job both were on is kept whole (with its stage history) and put back
+-- as it was (the history its insert adds is replaced by the one kept).
+-- name: MoveApplicationsToCandidateNoted :many
+UPDATE application SET candidate_id = @to_id, updated_at = now() WHERE candidate_id = @from_id RETURNING id;
+
+-- name: MoveApplicationsBack :many
+UPDATE application SET candidate_id = @to_id, updated_at = now() WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
+
+-- name: ApplicationsSnapshot :one
+SELECT coalesce((SELECT jsonb_agg(to_jsonb(a)) FROM application a WHERE a.id = ANY(@ids::text[])), '[]'::jsonb)::jsonb AS apps,
+       coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM application_stage_change c WHERE c.application_id = ANY(@ids::text[])), '[]'::jsonb)::jsonb AS changes;
+
+-- (jsonb_populate_record(...)).*, not SELECT * FROM jsonb_populate_recordset:
+-- sqlc rewrites that star into one column, the whole row.
+-- name: RestoreApplications :execrows
+INSERT INTO application SELECT (jsonb_populate_record(NULL::application, x)).* FROM jsonb_array_elements(@apps::jsonb) AS x;
+
+-- name: ClearStageChanges :exec
+DELETE FROM application_stage_change WHERE application_id = ANY(@ids::text[]);
+
+-- name: RestoreStageChanges :exec
+INSERT INTO application_stage_change SELECT (jsonb_populate_record(NULL::application_stage_change, x)).* FROM jsonb_array_elements(@changes::jsonb) AS x;

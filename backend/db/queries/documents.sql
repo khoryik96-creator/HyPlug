@@ -47,9 +47,6 @@ UPDATE document SET
 WHERE id = @id
 RETURNING *;
 
--- name: MoveDocumentsToCandidate :execrows
-UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- name: QueuePdf :exec
 UPDATE document SET pdf_status = 'queued', pdf_key = NULL, pdf_error = NULL WHERE id = @id;
 
@@ -333,11 +330,6 @@ SELECT id FROM document WHERE id = ANY(@ids::text[]) AND source = 'reference';
 DELETE FROM document WHERE id = @id AND source = 'reference'
 RETURNING candidate_id, storage_key, pdf_key;
 
--- A candidate merge moves the duplicate's reference files too, even those the
--- person merging may not see (00270).
--- name: MoveReferenceFiles :exec
-SELECT app_move_candidate_reference_files(@from_id::text, @to_id::text);
-
 -- How many reference files a copy of a candidate's data leaves out, for a
 -- user who may not read sensitive notes (a number only, 00271).
 -- name: HiddenReferenceFiles :one
@@ -439,3 +431,16 @@ ORDER BY k.document_id;
 
 -- name: RecheckCount :one
 SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = @batch_id AND tenant_id = app_current_tenant();
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the files it
+-- moved, by id, and only those back. Reference files the person may not see
+-- move through app_move_candidate_reference_files_noted (all of them when
+-- only_ids is NULL).
+-- name: MoveDocumentsToCandidateNoted :many
+UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING id;
+
+-- name: MoveDocumentsBack :many
+UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
+
+-- name: MoveReferenceFilesNoted :many
+SELECT x::text AS id FROM app_move_candidate_reference_files_noted(@from_id::text, @to_id::text, sqlc.narg(only_ids)::text[]) AS x;

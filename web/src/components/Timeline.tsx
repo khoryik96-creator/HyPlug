@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
@@ -16,6 +16,7 @@ import { NoteEdit } from "./NoteEdit";
 import { mayEdit } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
+import { mergeAction, useUndoableMerges } from "./UndoMerge";
 import "./activity.css";
 
 type Subject = Schemas["NoteSubjectType"];
@@ -87,6 +88,8 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
     enabled: subjectType === "candidate",
     refetchOnWindowFocus: (q) => !callsShowSalary(q.state.data),
   });
+  // A merge into this candidate can be undone for 30 days (1.192.0), from its line here.
+  const merges = useUndoableMerges(subjectId, subjectType === "candidate" && permissions.includes("candidates:merge"));
 
   const allNotes = notes.data?.items ?? [];
   const linkedThere = linked !== "" && allNotes.some((n) => n.id === linked);
@@ -101,10 +104,10 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   const hasCalls = (calls.data?.length ?? 0) > 0;
 
   const items = [
-    ...allNotes.map((n) => ({ key: n.id, at: n.createdAt, note: n, text: null as string | null, who: n.authorName, kind: filterOf(n) })),
+    ...allNotes.map((n) => ({ key: n.id, at: n.createdAt, note: n, text: null as string | null, who: n.authorName, kind: filterOf(n), action: null as ReactNode })),
     ...(activity.data?.items ?? []).flatMap((a) => {
       const text = describe(a);
-      return text ? [{ key: a.id, at: a.at, note: null, text, who: actorOf(a), kind: "changes" }] : [];
+      return text ? [{ key: a.id, at: a.at, note: null, text, who: actorOf(a), kind: "changes", action: mergeAction(a, merges.data) }] : [];
     }),
   ].sort((x, y) => y.at.localeCompare(x.at));
   const counts = Object.fromEntries(FILTERS.map((f) => [f.key, f.key === "all" ? items.length : items.filter((i) => i.kind === f.key).length])) as Record<Filter, number>;
@@ -162,7 +165,7 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
           <ul ref={list} className="activity-list" aria-label="Notes and changes">
             {shown.map((i) => i.note
               ? <NoteRow key={i.key} note={i.note} chosen={i.note.id === chosen?.id} linked={i.key === linked} onChoose={() => { choose(i.key); }} />
-              : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} />)}
+              : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} action={i.action} />)}
             {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
           </ul>
           {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")} found={q}

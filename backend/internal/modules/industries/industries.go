@@ -108,7 +108,8 @@ func (m *Module) SummaryIn(ctx context.Context, tx pgx.Tx, in *classification.Se
 
 // MoveCandidate preserves both records' classifications during duplicate merging.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return m.service.moveSubject(ctx, tx, "candidate", fromID, toID)
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
 }
 
 // MoveCompany gives the company kept in a merge the duplicate's industries
