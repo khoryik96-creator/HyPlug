@@ -7977,7 +7977,7 @@ export interface components {
         /** @description How much of each kind of history was read (counts only). */
         AssistantCatchUpRead: {
             notes: number;
-            /** @description Notes of calls and meetings (screening, update, business development, reference, client meeting, internal interview). */
+            /** @description Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview). */
             calls: number;
             interviews: number;
             stageMoves: number;

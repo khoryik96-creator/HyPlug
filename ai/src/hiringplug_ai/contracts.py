@@ -875,7 +875,7 @@ class AssistantCatchUpRead(BaseModel):
     calls: Annotated[
         int,
         Field(
-            description="Notes of calls and meetings (screening, update, business development, reference, client meeting, internal interview).",
+            description="Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview).",
             ge=0,
         ),
     ]
