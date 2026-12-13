@@ -119,7 +119,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "duplicates",
     title: "Duplicates and merging",
     summary: "Spot the same person or company twice and merge them into one.",
-    words: "duplicate duplicates double twice same merge combine dedupe dedup similar",
+    words: "duplicate duplicates double twice same merge combine dedupe dedup similar undo unmerge not the same person",
     needs: ["candidates:read", "companies:read", "contacts:read"],
     links: [{ label: "Duplicate companies", href: "#/companies/duplicates" }, { label: "Duplicate contacts", href: "#/contacts/duplicates" }],
     sections: [
@@ -130,6 +130,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Two candidates cannot have the same email: adding one names the candidate who has it.",
           "A candidate's page warns about others with the same phone (or alternate phone) or a very similar name.",
           "Merge moves the duplicate's CVs, jobs and notes into the one you keep and fills its empty fields.",
+          "\"Possible duplicates\" beside the Candidates search (for those who may merge) lists every pair with the same phone, email or LinkedIn profile, or a name alike, side by side. \"Not the same person\" takes a pair off the list for good.",
+          "A merge can be undone for 30 days: \"Undo merge\" on the kept candidate's history, or Settings › Merged candidates. The duplicate comes back with their own CVs, notes, jobs and links, unless something changed since. After 30 days they are deleted for good.",
         ],
       },
       {

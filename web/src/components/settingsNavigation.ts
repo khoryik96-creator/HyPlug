@@ -9,7 +9,7 @@ export const settingsGroups = [
   { label: "Email & scheduling", sections: ["email-connection", "email-templates", "whatsapp-templates", "booking-calendars", "automations"] },
   { label: "Team & agency", sections: ["settings", "team", "access", "privacy", "audit-log"] },
   { label: "Finance", sections: ["invoicing", "settings-targets", "settings-claims-storage"] },
-  { label: "System & integrations", sections: ["integrations", "ai-provider", "ai-usage", "companion", "system", "backups", "bin"] },
+  { label: "System & integrations", sections: ["integrations", "ai-provider", "ai-usage", "companion", "system", "backups", "merged-candidates", "bin"] },
 ];
 
 const aliases: Record<string, string> = {
@@ -39,6 +39,7 @@ const aliases: Record<string, string> = {
   companion: "browser extension LinkedIn CV profile import",
   system: "configuration uptime application status background jobs retries",
   backups: "database restore export data backup recovery",
+  "merged-candidates": "undo merge merged duplicate candidates put back unmerge",
   bin: "recycle trash deleted records restore",
 };
 

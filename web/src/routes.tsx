@@ -35,6 +35,8 @@ const ChangePassword = page(() => import("./pages/Team"), "ChangePassword");
 const CompanyDetail = page(() => import("./pages/CompanyDetail"), "CompanyDetail");
 const CompanyList = page(() => import("./pages/CompanyList"), "CompanyList");
 const Duplicates = page(() => import("./pages/Duplicates"), "Duplicates");
+const CandidateDuplicates = page(() => import("./pages/CandidateDuplicates"), "CandidateDuplicates");
+const CandidateMerges = page(() => import("./pages/CandidateMerges"), "CandidateMerges");
 const AiSearch = page(() => import("./pages/AiSearch"), "AiSearch");
 const CompareCvs = page(() => import("./pages/CompareCvs"), "CompareCvs");
 const ContactDetail = page(() => import("./pages/ContactDetail"), "ContactDetail");
@@ -103,6 +105,7 @@ export const ROUTES: Route[] = [
   { section: "jobs", path: /^#\/jobs\/(jo_[0-9a-z]+)$/, render: (c) => <JobDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "jobs", path: /^#\/jobs/, menu: { in: "main", label: "Jobs", href: "#/jobs" },
     render: (c) => <JobList canCreate={can(c, "jobs:create")} canExport={can(c, "jobs:export")} /> },
+  { section: "candidates", path: /^#\/candidates\/duplicates$/, permission: "candidates:merge", render: () => <CandidateDuplicates /> },
   { section: "candidates", path: /^#\/candidates\/ai-search$/, permission: "matching:create",
     render: (c) => <AiSearch canSeeSalary={can(c, "candidates.compensation:read")} canReadJd={can(c, "jobs:create")} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/screening$/,
@@ -213,6 +216,8 @@ export const ROUTES: Route[] = [
     render: () => <BackupsPage /> },
   { section: "booking-calendars", path: /^#\/booking-calendars/, permission: "scheduling.team:read", menu: { in: "settings", label: "Booking calendars", href: "#/booking-calendars" },
     render: () => <TeamBookings /> },
+  { section: "merged-candidates", path: /^#\/merged-candidates/, permission: "candidates:merge", menu: { in: "settings", label: "Merged candidates", href: "#/merged-candidates" },
+    render: () => <CandidateMerges /> },
   { section: "bin", path: /^#\/bin/, permission: "bin:manage", menu: { in: "settings", label: "Bin", href: "#/bin" },
     render: () => <Bin /> },
   { section: "account", path: /^#\/account/, menu: { in: "settings", label: "Your account", href: "#/account" },

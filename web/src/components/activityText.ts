@@ -84,6 +84,15 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "contact.merged_into":
     case "company.merged_into":
       return "merged this record into another one";
+    // Undoing a merge, within its 30 days (1.192.0): ids only, so no names.
+    case "candidate.merge_undone":
+      return "undid a merge: the duplicate merged in is back, with their own CVs, notes and jobs";
+    case "candidate.unmerged":
+      return "undid this record's merge into another one: it is back";
+    case "candidate.merge_purged":
+      return "deleted this merged duplicate for good: its 30 days to undo the merge were over";
+    case "candidate.not_duplicate":
+      return "said this is not the same person as a possible duplicate";
     case "candidate.word_renamed": {
       const what = { it_skill: "the IT skill", certification: "the certification", specialization: "the specialization" }[String(entry.changes.list)] ?? "a word";
       return `renamed ${what} ${show(entry.changes.from)} to ${show(entry.changes.to)} (in Settings, for every candidate who had it)`;
