@@ -2452,7 +2452,7 @@ export interface paths {
         put?: never;
         /**
          * Tell what was wrong with a CV's reading
-         * @description Sent by Review details when a recruiter uses the ticked details or closes the review (the details ticked for them that they unticked), and by "This was read wrong". Each is kept with the CV, the candidate, the reader that read it, who and when (never the values), for Settings › System's "CV readings corrected" and hp cv-recheck. A CV whose details were never read is DOCUMENT_HAS_NO_TEXT. Returns the document.
+         * @description Sent by Review details when a recruiter uses the ticked details (the details ticked for them that they unticked), and by "This was read wrong". Each is kept with the CV, the candidate, the reader that read it, who and when (never the values), for Settings › System's "CV readings corrected" and hp cv-recheck. A CV whose details were never read is DOCUMENT_HAS_NO_TEXT. Returns the document.
          */
         post: operations["recordCvReadingFeedback"];
         delete?: never;

@@ -1,11 +1,13 @@
 // Settings > System: the company's background jobs (what is waiting, what
 // failed for good, with Try again), the server's last backup and, for the
-// agency that runs the server, its checks.
+// agency that runs the server, its checks; and the CV readings recruiters
+// corrected.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { RefreshIcon } from "../components/ActionIcons";
+import { CvReadingCorrections } from "../components/CvReadingCorrections";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { HeldJobs, RestoreNotice } from "../components/HeldJobs";
 import { PaidAi } from "../components/PaidAi";
@@ -105,7 +107,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
 };
 const label = (kind: string) => (JOB_LABELS as Record<string, string | undefined>)[kind] ?? kind;
 
-export function System() {
+/** canSeeCvCorrections: "CV readings corrected" is shown (owners and admins). */
+export function System({ canSeeCvCorrections = false }: { canSeeCvCorrections?: boolean }) {
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: systemKey,
@@ -168,6 +171,7 @@ export function System() {
           )}
         </>
       )}
+      {canSeeCvCorrections && <CvReadingCorrections />}
     </main>
   );
 }

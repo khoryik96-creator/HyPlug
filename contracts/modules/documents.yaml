@@ -183,9 +183,9 @@ paths:
       tags: [documents]
       summary: Tell what was wrong with a CV's reading
       description: >
-        Sent by Review details when a recruiter uses the ticked details or
-        closes the review (the details ticked for them that they unticked),
-        and by "This was read wrong". Each is kept with the CV, the candidate, the reader that read
+        Sent by Review details when a recruiter uses the ticked details (the
+        details ticked for them that they unticked), and by "This was read
+        wrong". Each is kept with the CV, the candidate, the reader that read
         it, who and when (never the values), for Settings › System's "CV
         readings corrected" and hp cv-recheck. A CV whose details were never
         read is DOCUMENT_HAS_NO_TEXT. Returns the document.
@@ -741,6 +741,8 @@ components:
         reader: { type: string }
         byName: { type: string, nullable: true }
         at: { type: string, format: date-time }
+
+    # --- Job payloads (messages on the job queue, not HTTP bodies) ---
     DocumentExtractTextJob:
       type: object
       additionalProperties: false

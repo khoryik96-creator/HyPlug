@@ -2088,3 +2088,8 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 /* CV and files: how many of the 8 files a profile keeps (1.161.0). */
 .docs-count { font-weight: 500; margin-inline-start: 0.35rem; }
 .docs-count.full { color: #b45309; font-weight: 650; }
+/* Settings › System: CV readings corrected (1.183.0): the two count tables side by side, stacked on a phone. */
+.cv-corrections-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
+.cv-corrections-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.cv-corrections-list li { display: grid; gap: 0.1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.cv-corrections-list li:last-child { border-bottom: 0; }

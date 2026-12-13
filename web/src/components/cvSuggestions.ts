@@ -96,9 +96,26 @@ export function unlistedSkills(p: Profile, list: readonly string[]): string[] {
   return p.skills.map((s) => s.value).filter((v) => !words.has(v.toLowerCase()));
 }
 
+const digits = (s: string) => s.replace(/\D/g, "");
+const nameWords = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean).sort().join(" ");
+
+/**
+ * Whether a field read two ways says the same as the profile, as the server
+ * compares them: a name's words in any order, a phone's digits with or
+ * without its country code ("012-345 6789" is "+60123456789").
+ */
+export function sameReading(key: SuggestionKey, a: string | null, b: string): boolean {
+  if (key === "name") return nameWords(a ?? "") === nameWords(b);
+  if (key !== "phone") return same(a, b);
+  const p = digits(a ?? "").replace(/^0+/, "");
+  const q = digits(b).replace(/^0+/, "");
+  const [short, long] = p.length <= q.length ? [p, q] : [q, p];
+  return short === long || (short.length >= 8 && long.endsWith(short));
+}
+
 /** Of the fields read two ways, those whose AI reading is on the profile already (picked when the review opens). */
 export function pickedOnProfile(rows: Suggestion[]): Set<SuggestionKey> {
-  return new Set(rows.filter((r) => r.other && same(r.current, r.other.value)).map((r) => r.key));
+  return new Set(rows.filter((r) => r.other && !sameReading(r.key, r.current, r.value) && sameReading(r.key, r.current, r.other.value)).map((r) => r.key));
 }
 
 /** The CV's reading with the AI's reading in place of the rules' for the fields read two ways picked. */
