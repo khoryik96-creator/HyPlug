@@ -1205,7 +1205,13 @@ for each of their jobs, with **Score fit** / **Score again**.
   whether this browser is connected; the zip is built with the web app, so it
   always matches it; from 1.4.0 it **updates itself**: **Update the
   companion** there, when a newer one is ready, writes the new version into
-  its folder, chosen once, and restarts it, with no download; from 1.83.0 it
+  its folder, chosen once, and restarts it, with no download; from 1.187.0
+  (companion 1.21.0) an install, update or reload needs no reload of the
+  tabs already open: the LinkedIn, WhatsApp Web and connected HyPlug tabs get
+  the new version's page scripts at once, so Import CV, Create job, Add to
+  HyPlug, the side panel and HyPlug's calls keep working, and the copy Chrome
+  cut off clears its buttons away (nothing shows twice; "Reload WhatsApp
+  (press F5)" only when the new copy could not be put in); from 1.83.0 it
   can be put on the **Chrome Web Store**, unlisted, as *HyPlug Companion for
   LinkedIn*: each HyPlug build packages it and serves its privacy page, and
   Chrome then updates it, docs/playbooks/chrome-web-store.md; from 1.84.0 the

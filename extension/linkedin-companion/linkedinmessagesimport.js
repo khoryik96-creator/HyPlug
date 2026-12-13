@@ -55,14 +55,6 @@
     return null; // another of LinkedIn's messages, for the worker's own handle
   }
 
-  /**
-   * After an install or update: LinkedIn tabs already open get the page's script too (Chrome adds a manifest's
-   * page scripts only to pages loaded afterwards); it runs once per page.
-   */
-  async function addToOpenTabs() {
-    const tabs = await chrome.tabs.query({url: LI + '/*'}).catch(() => []);
-    await Promise.all(tabs.map(t => chrome.scripting.executeScript({target: {tabId: t.id}, files: ['linkedinmessages.js']}).catch(() => {})));
-  }
-
-  globalThis.hyplugLinkedInMessages = {from, handle, linkedinFile, addToOpenTabs};
+  // LinkedIn tabs already open at an install or update get the page's script from opentabs.js (1.21.0).
+  globalThis.hyplugLinkedInMessages = {from, handle, linkedinFile};
 })();

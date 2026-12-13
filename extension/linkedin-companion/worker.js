@@ -459,7 +459,9 @@ importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsap
 // LinkedIn jobs for Job leads: a job search read page by page, and Save this job ad in the side panel (1.17.0).
 importScripts('jobsearch.js', 'sidepaneljob.js', 'sideowl.js', 'linkedinmessagesimport.js');
 chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));
-// LinkedIn tabs open before an install or update get Import CV and Create job in their messages too (1.19.0).
-chrome.runtime.onInstalled.addListener(() => globalThis.hyplugLinkedInMessages.addToOpenTabs().catch(() => undefined));
+// Tabs open before an install, update or reload get this version's page scripts, with no reload: LinkedIn's messages
+// (1.19.0), WhatsApp Web and the HyPlug bridge (opentabs.js, 1.21.0; once per loaded companion, from the worker's start too).
+importScripts('opentabs.js');
+chrome.runtime.onInstalled.addListener(() => globalThis.hyplugOpenTabs.once().catch(() => undefined));
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut, companyPageOf}; // for tests

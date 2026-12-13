@@ -68,7 +68,7 @@ $('update').addEventListener('click', async () => {
     if (wider.length) throw new Error(`This update asks for more access (${wider.join(', ')}): download it from HyPlug and load it by hand, so the browser shows what it asks for.`);
     say(`Writing version ${offer.bundle.version}…`);
     await write(dir, offer.bundle.files);
-    say(`Updated to ${offer.bundle.version}. The companion restarts now: refresh your HyPlug tabs.`);
+    say(`Updated to ${offer.bundle.version}. The companion restarts now; your open HyPlug, LinkedIn and WhatsApp tabs keep working with it, with no reload.`);
     setTimeout(() => chrome.runtime.reload(), 800); // the browser loads the folder again (this tab closes)
   } catch (e) {
     if (e.name !== 'AbortError') say(e.message || String(e), true);
