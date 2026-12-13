@@ -29,7 +29,7 @@ export function show(value: unknown): string {
 
 /** Who did it: the client, for what they did on a shortlist link (the app records it for them). */
 export function actorOf(entry: ActivityEntry): string {
-  const byClient = ["client_shortlist.opened", "client_shortlist.answered"].includes(entry.action);
+  const byClient = ["client_shortlist.opened", "client_shortlist.answered", "client_shortlist.answer_changed"].includes(entry.action);
   return byClient && entry.actorName === "System" ? "The client" : entry.actorName;
 }
 
@@ -108,10 +108,15 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "client_shortlist.revoked":
       return "revoked a client link";
     case "client_shortlist.answered": {
-      const verb = entry.changes.decision === "approved" ? "approved" : "rejected";
+      const verb = entry.changes.decision === "approved" ? "approved" : entry.changes.decision === "question" ? "asked about" : "rejected";
       const who = typeof entry.changes.candidateName === "string" ? entry.changes.candidateName : `them for ${show(entry.changes.jobTitle)}`;
       const said = typeof entry.changes.comment === "string" ? `: “${entry.changes.comment}”` : "";
       return `${verb} ${who} on the shortlist link${said}`;
+    }
+    case "client_shortlist.answer_changed": {
+      const was = { approved: "approval of", rejected: "rejection of", question: "question about" }[String(entry.changes.decision)] ?? "answer on";
+      const who = typeof entry.changes.candidateName === "string" ? entry.changes.candidateName : `them for ${show(entry.changes.jobTitle)}`;
+      return `took back their ${was} ${who} on the shortlist link (Change my answer)`;
     }
     case "job.jd_uploaded":
       return `uploaded the job description ${show(entry.changes.fileName)}`;

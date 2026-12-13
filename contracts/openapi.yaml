@@ -440,7 +440,11 @@ x-error-codes:
   SHORTLIST_ALREADY_ANSWERED:
     module: shortlists
     status: 409
-    description: The client has already answered about this candidate.
+    description: The client has already approved or rejected this candidate (a question can still be followed by either).
+  SHORTLIST_ANSWER_FINAL:
+    module: shortlists
+    status: 409
+    description: More than 30 minutes have passed since the answer, so it can no longer be changed on the link.
   SHORTLIST_CLOSED:
     module: shortlists
     status: 409
@@ -6778,6 +6782,37 @@ paths:
         '403': {$ref: '#/components/responses/MicrosoftRequired'}
         '410': {$ref: '#/components/responses/LinkNotValid'}
         '429': {$ref: '#/components/responses/TooManyAttempts'}
+  /v1/me/phone:
+    get:
+      operationId: getMyPhone
+      tags: [identity]
+      summary: Your phone number, which clients see on the shortlist links you send (null until you give one)
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyPhone'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+    put:
+      operationId: putMyPhone
+      tags: [identity]
+      summary: Change your phone number (null or blank removes it)
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyPhone'}
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyPhone'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
   /v1/me/preferences:
     get:
       operationId: getMyPreferences
@@ -11597,7 +11632,10 @@ paths:
     post:
       operationId: answerPublicClientShortlist
       tags: [shortlists]
-      summary: The client approves or rejects a candidate (once), with an optional comment
+      summary: The client approves or rejects a candidate, with an optional comment, or asks a question about them first
+      description: >
+        A question (decision "question", its words in `comment`) does not move the candidate; the client can approve or reject them later. An approval or rejection is final once 30 minutes have passed.
+
       x-permission: public
       security: []
       requestBody:
@@ -11615,6 +11653,32 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
           description: The link is closed (SHORTLIST_CLOSED) or the candidate was answered already (SHORTLIST_ALREADY_ANSWERED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: Too many tries from this address (SHORTLIST_TOO_MANY_TRIES).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    delete:
+      operationId: takeBackPublicClientShortlistAnswer
+      tags: [shortlists]
+      summary: '"Change my answer": within 30 minutes of answering, the client takes the answer back'
+      description: >
+        The candidate goes back to the stage they were at before the answer moved them (unless someone moved them since), and the client can answer again. The recruiter's bell says the answer was changed. With no answer to take back, the page is returned as it is.
+
+      x-permission: public
+      security: []
+      responses:
+        '200':
+          description: Taken back
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicClientShortlist'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The link is closed (SHORTLIST_CLOSED) or the 30 minutes are over (SHORTLIST_ANSWER_FINAL).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -12110,6 +12174,7 @@ components:
         - SESSION_NOT_RENEWABLE
         - SETTINGS_RENAME_NOT_CONFIRMED
         - SHORTLIST_ALREADY_ANSWERED
+        - SHORTLIST_ANSWER_FINAL
         - SHORTLIST_CLOSED
         - SHORTLIST_CV_NOT_SHAREABLE
         - SHORTLIST_DO_NOT_CONTACT
@@ -18175,6 +18240,17 @@ components:
         id: {$ref: '#/components/schemas/UserId'}
         name: {type: string}
         role: {$ref: '#/components/schemas/Role'}
+    MyPhone:
+      type: object
+      additionalProperties: false
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          nullable: true
+          maxLength: 40
+          example: +60 12 345 6789
+          description: With the country code; digits, spaces, +, -, ( and ) only. Null when none.
     Preferences:
       type: object
       additionalProperties: false
@@ -21413,7 +21489,7 @@ components:
       type: string
       enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security]
       description: >
-        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
+        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
 
     Notification:
       type: object
@@ -21426,6 +21502,20 @@ components:
         href: {type: string, description: "Where it opens in the app, e.g. #/candidates/cand_..."}
         at: {type: string, format: date-time, description: When it became a notification (it is new if after you last looked).}
         new: {type: boolean}
+        tell: {$ref: '#/components/schemas/TellCandidate'}
+    TellCandidate:
+      type: object
+      description: >
+        On a client's approval or rejection (client_answer): telling the candidate, with a short message filled in to start the email or WhatsApp from. Left out for a question, an answer taken back, and a candidate who withdrew consent (who is never contacted).
+
+      required: [candidateId, candidateName, applicationId, jobId, subject, message]
+      properties:
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string}
+        applicationId: {$ref: '#/components/schemas/ApplicationId'}
+        jobId: {$ref: '#/components/schemas/JobOrderId'}
+        subject: {type: string, description: The email's subject.}
+        message: {type: string, description: "The message, plain text (the email adds your signature)."}
     NotificationList:
       type: object
       required: [items, unseen, morningEmail, mutedKinds, asOf]
@@ -23379,7 +23469,8 @@ components:
       enum: [open, expired, revoked]
     ClientShortlistDecision:
       type: string
-      enum: [approved, rejected]
+      description: approved, rejected, or question (the client asked about the candidate first; the comment is the question).
+      enum: [approved, rejected, question]
     ClientShortlistInput:
       type: object
       additionalProperties: false
@@ -23434,7 +23525,7 @@ components:
           items: {$ref: '#/components/schemas/ClientShortlistCandidate'}
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt, changedFrom]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
@@ -23450,6 +23541,10 @@ components:
           nullable: true
         comment: {type: string, nullable: true}
         answeredAt: {type: string, format: date-time, nullable: true}
+        changedFrom:
+          allOf: [{$ref: '#/components/schemas/ClientShortlistDecision'}]
+          nullable: true
+          description: The answer the client last took back ("Change my answer"); null when they never changed one.
     ClientShortlistList:
       type: object
       required: [items]
@@ -23463,15 +23558,17 @@ components:
       required: [decision]
       properties:
         decision: {$ref: '#/components/schemas/ClientShortlistDecision'}
-        comment: {type: string, maxLength: 2000}
+        comment: {type: string, maxLength: 2000, description: "Optional with approved or rejected; the question itself with question."}
     PublicClientShortlist:
       type: object
       description: What the client sees; nothing else about the candidates.
-      required: [agencyName, jobTitle, recruiterName, message, status, expiresAt, candidates]
+      required: [agencyName, jobTitle, recruiterName, recruiterEmail, recruiterPhone, message, status, expiresAt, candidates]
       properties:
         agencyName: {type: string}
         jobTitle: {type: string}
         recruiterName: {type: string, nullable: true}
+        recruiterEmail: {type: string, nullable: true, description: "Who made the link, to reach them; null once they left the team."}
+        recruiterPhone: {type: string, nullable: true, description: "Their phone (Settings > Your account); null when they have not given one, or left."}
         message: {type: string, nullable: true}
         status: {$ref: '#/components/schemas/ClientShortlistStatus'}
         expiresAt: {type: string, format: date-time}
@@ -23480,7 +23577,7 @@ components:
           items: {$ref: '#/components/schemas/PublicShortlistCandidate'}
     PublicShortlistCandidate:
       type: object
-      required: [id, label, blind, note, cvFileName, decision, comment, answeredAt]
+      required: [id, label, blind, note, cvFileName, decision, comment, answeredAt, changeableUntil]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         label: {type: string}
@@ -23492,6 +23589,11 @@ components:
           nullable: true
         comment: {type: string, nullable: true}
         answeredAt: {type: string, format: date-time, nullable: true}
+        changeableUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer.
   parameters:
     AiProviderPath:
       name: aiProvider
@@ -24851,4 +24953,4 @@ x-modules:
   - name: settings
     description: 'Main settings. Dropdown lists a company can change (owners and admins): every option can be renamed, reordered, hidden and deleted, those that come with the app too; open lists (candidate source, notice period, the calls'' questions...) take new options, fixed lists (work type, work arrangement) do not, because other systems (job boards, Google for Jobs) need their values. An option deleted that comes with the app or that records still have is kept, marked removed: not offered, but the records show its name, and it can be brought back. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
-    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment. Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer and revoking are on the job''s and the candidate''s activity.'
+    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'

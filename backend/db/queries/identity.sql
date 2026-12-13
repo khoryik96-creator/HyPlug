@@ -23,7 +23,14 @@ SELECT id, role FROM app_user WHERE active AND id = ANY(@ids::text[]);
 
 -- Active users' names and addresses (to email interviewers).
 -- name: ActiveUserEmails :many
-SELECT id, name, email FROM app_user WHERE active AND id = ANY(@ids::text[]);
+SELECT id, name, email, phone FROM app_user WHERE active AND id = ANY(@ids::text[]);
+
+-- The signed-in person's own phone number (clients see it on their shortlist links).
+-- name: MyPhone :one
+SELECT phone FROM app_user WHERE id = app_current_user();
+
+-- name: SetMyPhone :one
+UPDATE app_user SET phone = sqlc.narg(phone) WHERE id = app_current_user() RETURNING phone;
 
 -- name: AccountsByEmail :many
 SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name, careers_slug::text AS careers_slug, user_id::text AS user_id,

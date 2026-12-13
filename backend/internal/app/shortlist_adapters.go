@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/identity"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
@@ -62,12 +63,27 @@ func (a shortlistApplications) Briefs(ctx context.Context, tx pgx.Tx, ids []stri
 	return out, err
 }
 
-func (a shortlistApplications) Approved(ctx context.Context, tx pgx.Tx, id string) (string, error) {
-	return a.pipeline.ClientApproved(ctx, tx, id)
+func (a shortlistApplications) Approved(ctx context.Context, tx pgx.Tx, id string) (shortlists.Move, error) {
+	mv, err := a.pipeline.ClientApproved(ctx, tx, id)
+	return shortlists.Move(mv), err
 }
 
-func (a shortlistApplications) Rejected(ctx context.Context, tx pgx.Tx, id, comment string) (string, error) {
-	return a.pipeline.ClientRejectedWith(ctx, tx, id, comment)
+func (a shortlistApplications) Rejected(ctx context.Context, tx pgx.Tx, id, comment string) (shortlists.Move, error) {
+	mv, err := a.pipeline.ClientRejectedWith(ctx, tx, id, comment)
+	return shortlists.Move(mv), err
+}
+
+func (a shortlistApplications) TakenBack(ctx context.Context, tx pgx.Tx, id string, m shortlists.Move) (string, error) {
+	return a.pipeline.ClientAnswerTakenBack(ctx, tx, id, pipeline.ClientMove(m))
+}
+
+// shortlistUsers names the link's maker and gives how a client reaches them (identity).
+type shortlistUsers struct{ *identity.Module }
+
+func (a shortlistUsers) Contact(ctx context.Context, tx pgx.Tx, id string) (shortlists.Recruiter, bool, error) {
+	found, err := a.ActiveContacts(ctx, tx, []string{id})
+	c, ok := found[id]
+	return shortlists.Recruiter{Name: c.Name, Email: c.Email, Phone: c.Phone}, ok, err
 }
 
 // shortlistCVs checks CVs for clients (cvformats) and reads them (documents).
@@ -114,6 +130,6 @@ func (a shortlistMailer) Send(ctx context.Context, tx pgx.Tx, tenantID string, m
 func newShortlists(d Deps, m *Modules) *shortlists.Module {
 	return shortlists.New(d.Pool, shortlists.Deps{
 		Jobs: shortlistJobs{m.Jobs, m.Contacts}, Applications: shortlistApplications{m.Pipeline}, Candidates: privacyCandidates{m.Candidates},
-		CVs: shortlistCVs{m.Cvformats, m.Documents}, Consent: m.Privacy, Users: m.Identity, Mailer: shortlistMailer{m.Emails},
+		CVs: shortlistCVs{m.Cvformats, m.Documents}, Consent: m.Privacy, Users: shortlistUsers{m.Identity}, Mailer: shortlistMailer{m.Emails},
 	}, d.Config.PublicURL, d.Config.TimeZone)
 }

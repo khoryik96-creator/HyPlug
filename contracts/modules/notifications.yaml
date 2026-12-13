@@ -86,7 +86,8 @@ components:
         was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only);
         job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only);
         company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only);
-        client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days);
+        client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question
+        about one, or changed their answer (last 7 days);
         ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read);
         stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read)
         and companies (with companies:read) nobody touched for a year; never in the bell;
@@ -108,6 +109,21 @@ components:
         href: { type: string, description: "Where it opens in the app, e.g. #/candidates/cand_..." }
         at: { type: string, format: date-time, description: When it became a notification (it is new if after you last looked). }
         new: { type: boolean }
+        tell: { $ref: '#/components/schemas/TellCandidate' }
+    TellCandidate:
+      type: object
+      description: >
+        On a client's approval or rejection (client_answer): telling the candidate, with a short message filled in
+        to start the email or WhatsApp from. Left out for a question, an answer taken back, and a candidate who
+        withdrew consent (who is never contacted).
+      required: [candidateId, candidateName, applicationId, jobId, subject, message]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        candidateName: { type: string }
+        applicationId: { $ref: '#/components/schemas/ApplicationId' }
+        jobId: { $ref: '#/components/schemas/JobOrderId' }
+        subject: { type: string, description: The email's subject. }
+        message: { type: string, description: "The message, plain text (the email adds your signature)." }
     NotificationList:
       type: object
       required: [items, unseen, morningEmail, mutedKinds, asOf]
