@@ -4,7 +4,10 @@
 // into HyPlug a person at a time ("Bring into HyPlug", through the one
 // duplicate check). Nothing is cleaned, renamed, merged or worked out on the
 // way in; a person's pay fields are kept apart, behind
-// candidates.compensation:read.
+// candidates.compensation:read. Then (part 2) the account's companies and
+// contacts are found in HyPlug by the duplicate rules' exact keys or made,
+// its jobs and placements (fees behind placements.fees:read) made through
+// their modules, and its invoices kept here; nothing fires for any of them.
 //
 // Layout (the same in every module):
 //

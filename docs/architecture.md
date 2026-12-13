@@ -316,7 +316,11 @@ batches, each in the company's own transaction with one audit entry (ids and
 counts). It runs again safely: JobAdder's ids key every row. Bring into
 HyPlug goes from the archive to the candidates module (the one duplicate
 check), notes and documents through small interfaces wired in
-`internal/app/modules.go`.
+`internal/app/modules.go`. Part 2 goes the same way: companies and contacts
+are found or made by those modules' own import functions (the duplicate rules'
+exact keys), jobs and placements written by theirs, each in the importer's
+transaction, so every table stays its module's. A dry run is one transaction
+rolled back at the end, so its counts are the run's.
 
 ## Web app
 

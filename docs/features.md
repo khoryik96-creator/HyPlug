@@ -504,6 +504,28 @@ in. A person is brought in once. JobAdder's dates never send an email or start
 an automation, a reminder or an invoice. Audited with ids, counts and field
 names only.
 
+**From JobAdder: clients, jobs, placements and invoices** ✅ (1.193.0, part 2
+of 2). The same import brings JobAdder's companies and contacts, found among
+HyPlug's by the duplicate rules' exact keys only (a company's website address,
+else its name in any case or accents; a contact's email, else the same name at
+the same company; never a lookalike) and left as they are, else made and marked
+**From JobAdder** on their page. Its jobs are made on their company and contact
+with JobAdder's status kept as written ("From JobAdder · Closed - Filled" on the
+job's page) beside HyPlug's reading of it (open, closed or filled). Its
+placements appear on **Placements** with a **From JobAdder** tag and JobAdder's
+status: on their job, about the person in the archive (their link opens the
+archive page, or the candidate once brought in), with the salary and fee as
+JobAdder recorded them (only what HyPlug can hold exactly as written; a fee is
+never worked out from a percentage), behind `placements.fees:read` like any
+other. They are read-only (no Change, no invoice), their invoice is shown as
+**Invoiced in JobAdder** (never Not invoiced or Overdue here), and their
+guarantee counts on the guarantee cards. The reports (placements per recruiter:
+"no one" for these) and a client's **all time** billing count them; the
+activity reports do not (no one here recorded them). JobAdder's invoices are
+kept in the archive, behind the same fee permission. Nothing imported sends an
+email, starts an automation, a reminder or a guarantee alert, or calls a
+webhook.
+
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
 extracted text and any extraction warnings; files can be downloaded under their

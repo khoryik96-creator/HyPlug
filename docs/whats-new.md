@@ -20,8 +20,8 @@ number is not the top one here.
   reaches the shared version with it.
 
 ## 1.193.0
-- Your JobAdder history can now be brought in as a read-only archive: people from it show under candidate search and in the top search marked From JobAdder · last active and the year, with their record, notes and files as they were.
-- Bring into HyPlug on their page joins the candidate already here (only empty fields filled) or adds them, with their notes and CV. Salaries from JobAdder show only to roles that see salaries.
+- Your JobAdder history can be brought in: people as a read-only archive (under candidate search, From JobAdder · last active and the year, with Bring into HyPlug to add or join them), and their companies, contacts, jobs and placements with fees, marked From JobAdder.
+- Reports and a client's all-time billing include JobAdder placements; on Placements they are read-only and show Invoiced in JobAdder. Salaries and fees from JobAdder show only to roles that see them.
 
 ## 1.192.0
 - One duplicate check everywhere a candidate comes in: the same email or LinkedIn joins them; the same phone with another name goes to Candidates › Possible duplicates, side by side with what matches, to Merge or mark Not the same person.

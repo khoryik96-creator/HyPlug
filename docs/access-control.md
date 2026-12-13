@@ -442,6 +442,16 @@ and the AI's database role has no grant on any archive table. Bring into
 HyPlug does not copy them. Seeing them is not yet counted in `salary_view`,
 whose lines are about candidates.
 
+**JobAdder's fees and invoices (1.193.0, part 2).** Imported placements keep
+their salary and fee in `placement_money`, under its policy
+(`placements.fees:read`); with no application, a placement is seen only by
+roles whose candidate scope is All, as the archive. The other pay fields of a
+JobAdder job or placement record go to `jobadder_record_pay` (both
+`placements.fees:read` and `candidates.compensation:read`, and scope All), and
+JobAdder's invoices to `jobadder_invoice` (`placements.fees:read`, scope All).
+Fees appear in the import command's own output, never in a log or the audit
+trail (ids and counts only).
+
 ![A sourcer sees that salary is restricted](images/candidate-sourcer.png)
 
 The same permissions also bound what leaves the system. Audit entries record
