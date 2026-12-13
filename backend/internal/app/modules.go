@@ -53,6 +53,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/scheduling"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	// scaffold:imports
 )
@@ -98,6 +99,7 @@ type Modules struct {
 	AuditLog      *auditlog.Module
 	Dictations    *dictations.Module
 	Rates         *rates.Module
+	Today         *today.Module
 	// scaffold:fields
 }
 
@@ -275,6 +277,7 @@ func NewModules(d Deps) *Modules {
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
+	m.Today = today.New(d.Pool)
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
@@ -342,6 +345,7 @@ type (
 	auditlogHTTP      = auditlog.HTTP
 	dictationsHTTP    = dictations.HTTP
 	ratesHTTP         = rates.HTTP
+	todayHTTP         = today.HTTP
 	// scaffold:aliases
 )
 
@@ -388,6 +392,7 @@ type Server struct {
 	*auditlogHTTP
 	*dictationsHTTP
 	*ratesHTTP
+	*todayHTTP
 	// scaffold:embeds
 }
 
@@ -435,6 +440,7 @@ func (m *Modules) Server() *Server {
 		auditlogHTTP:      m.AuditLog.HTTP,
 		dictationsHTTP:    m.Dictations.HTTP,
 		ratesHTTP:         m.Rates.HTTP,
+		todayHTTP:         m.Today.HTTP,
 		// scaffold:server-fields
 	}
 }

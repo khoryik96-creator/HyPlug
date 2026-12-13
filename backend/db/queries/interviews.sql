@@ -102,3 +102,15 @@ LIMIT 50;
 SELECT created_by, created_at, application_id, starts_at FROM interview
 WHERE created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;
+
+-- The Today list (1.191.0): a user's interviews (they interview or arranged
+-- it) that ended in a time range with no feedback from anyone and no later
+-- interview on the application, the longest ago first.
+-- name: QuietInterviews :many
+SELECT i.id, i.application_id, i.title, i.starts_at, i.ends_at FROM interview i
+WHERE i.status IN ('scheduled', 'completed') AND i.ends_at < @ended_before AND i.ends_at >= @ended_after
+  AND (@user_id::text = ANY(i.interviewer_ids) OR i.created_by = @user_id::text)
+  AND NOT EXISTS (SELECT 1 FROM interview_feedback f WHERE f.interview_id = i.id)
+  AND NOT EXISTS (SELECT 1 FROM interview l WHERE l.application_id = i.application_id AND l.starts_at > i.starts_at AND l.status <> 'cancelled')
+ORDER BY i.ends_at, i.id
+LIMIT 50;

@@ -339,3 +339,23 @@ ORDER BY stage_changed_at DESC;
 -- The candidate and job of some applications (reports: what an activity was about).
 -- name: ApplicationLinks :many
 SELECT id, candidate_id, job_order_id AS job_id FROM application WHERE id = ANY(@ids::text[]);
+
+-- The Today list (1.191.0): who applied themselves to some jobs since then
+-- and is still at applied, newest first.
+-- name: TodayApplicants :many
+SELECT * FROM application
+WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > @since
+ORDER BY created_at DESC, id DESC
+LIMIT 50;
+
+-- The Today list: the applications on some jobs at a stage since before
+-- then (e.g. at submitted for 7 days), longest first.
+-- name: TodayAtStage :many
+SELECT * FROM application
+WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before
+ORDER BY stage_changed_at, id
+LIMIT 200;
+
+-- The Today list: where some applications stand now.
+-- name: TodayPositions :many
+SELECT * FROM application WHERE id = ANY(@ids::text[]);
