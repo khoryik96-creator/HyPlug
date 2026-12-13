@@ -414,18 +414,25 @@ of a candidate's emails (any case) or the same LinkedIn profile (taken as
 `linkedin.com/in/<name>`, without the country, query or last slash) means
 someone already there: a CV is added to them (their empty fields filled,
 nothing they have changed), a CSV row joins them the same way and is
-reported "Already in HyPlug (the same email): added their ...", an
+reported "Already in HyPlug (the same email): added their ..." (for a role
+that may change candidates; their status only for one that may change it;
+otherwise it is reported as already there, unchanged), an
 application is added to them without changing them, and Add candidate is
 refused naming who it is. The same phone (compared as +60 12-345 6789 is
 saved) joins only when the names agree too: in any order and case, with or
 without bin/binti/bt/b., a/l or a/p, Mohd or Muhammad, and initials for
-words ("Tan Mei Ling", "Mei Ling Tan", "M. L. Tan"). With another name a new
+words ("Tan Mei Ling", "Mei Ling Tan", "M. L. Tan"); when both names say
+whose child they are, own names are compared with own names and fathers'
+with fathers' (Ahmad bin Ismail is not his father Ismail bin Ahmad, who may
+share the number). With another name a new
 candidate is made, and the two are put on a list of possible duplicates to
 review (`candidate_duplicate_review`, both candidates seen by the database
 only by those who may see them; listed on Possible duplicates, below). A CV
 from a WhatsApp chat or an Outlook email fills an empty phone or email from
 the chat's number or the sender's address, when the chat's or sender's name
-agrees with the CV's (never one another candidate has). Each join, pair put
+agrees with the CV's (never an address another candidate has; a number a
+candidate with another name has puts the two on the list to review). Each
+join, pair put
 for review and contact filled is in the candidate's activity and the audit
 log with ids only. Merging keeps the duplicate's other email and number as
 the alternates. **Merge** a duplicate into the candidate you keep (owners, admins and
