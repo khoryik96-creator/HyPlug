@@ -19,6 +19,18 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Product review: the owner's approved improvements
+- Who: Claude (account A), session "HyPlug product review" (13 Dec)
+- Branch: one claude/<topic> branch per item, merged one at a time
+- Touches: CV reading and CV updates (candidates cv_update, documents, ai/parsing, cv_ai), shortlist client page (shortlists),
+  a new Problems page (Settings › System, error capture in web + api), candidate page header (CandidateDetail/CandidateBanner),
+  the LinkedIn companion (extension/linkedin-companion), "Add to a job" bars (CandidateList, AiSearch, possible candidates, leads),
+  the assistant ("Catch me up"), intake duplicate checks, the JobAdder archive import, a "What's new" panel and AGENTS.md process.
+  Waiting on the owner: the Today list (dashboard) and "Send to client" (pipeline client buttons).
+- Started: 13 Dec 2026    Last update: 13 Dec 2026
+- State: in progress
+- Next: items are merged in the order above; each PR says what is left.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
