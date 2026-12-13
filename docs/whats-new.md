@@ -20,7 +20,7 @@ number is not the top one here.
   reaches the shared version with it.
 
 ## 1.192.1
-- On the candidates list, every column you can sort has a clear up-and-down mark beside its name, and the sorted one lights its arrow. Current salary, Expected salary and Notice period now show a hand over their name like Name does: click to sort, click again to flip. Drag the heading around its name to move the column.
+- On the candidates list, each column you can sort has a clear up-and-down mark (the sorted one lit) and a hand over its name, as Name has: click to sort, again to flip.
 - The Updated column sorts too: the most recently updated first, then the longest untouched first.
 
 ## 1.191.0
