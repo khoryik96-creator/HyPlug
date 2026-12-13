@@ -7,8 +7,9 @@ reader added later (an AI model, a better rule) is checked the same way.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from ..contracts import CvReadingConfidence, ParsedEducation, ParsedJob, ParsedProfile, SourcedText
-from ..learned.model import Learned
 from . import contacts
 from .choice import Choice
 from .education import education
@@ -20,6 +21,9 @@ from .pick import Picker
 from .residence import home_country, residence_choices
 from .skills import skills
 from .work_pass import work_pass_choices
+
+if TYPE_CHECKING:  # learned/ reads with parsing/, so parsing/ does not import it
+    from ..learned.model import Learned
 
 PARSER = "rules@16"
 

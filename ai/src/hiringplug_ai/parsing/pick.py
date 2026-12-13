@@ -14,11 +14,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from ..learned.features import MAY_BE_NONE, vector
-from ..learned.model import Learned
 from .choice import Choice
 from .layout import Line
+
+if TYPE_CHECKING:  # learned/ reads with parsing/: imported when weights are used, not before
+    from ..learned.model import Learned
 
 
 @dataclass
@@ -44,6 +46,8 @@ class Picker:
             return None
         if weights is None:
             return choices[0].found
+        from ..learned.features import MAY_BE_NONE, vector  # noqa: PLC0415 (learned/ imports parsing/)
+
         chances = weights.chances([vector(name, i, choices, self.lines, ctx) for i in range(len(choices))])
         best = int(chances.argmax())  # the first of equals: the rules' order breaks ties
         if name in MAY_BE_NONE and chances[best] < 0.5:
