@@ -92,6 +92,8 @@ export async function answerImport(client: QueryClient, ask: WhatsAppImportAsk, 
   const entry = await importCvFile(client, {
     userId: me.user.id, messageId: `${ask.from ?? "whatsapp"}:${ask.chat.number || ask.chat.name}`, attachmentId: ask.key || file.name,
     fileName: file.name, source, file: () => Promise.resolve(file),
+    // The chat's name and number go to HyPlug: the number is the candidate's when the name agrees with the CV's (1.192.0).
+    sender: { name: ask.chat.name, phone: ask.chat.number },
   });
   return followImport(entry, wait);
 }

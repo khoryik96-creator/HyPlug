@@ -33,6 +33,10 @@ export function actorOf(entry: ActivityEntry): string {
   return byClient && entry.actorName === "System" ? "The client" : entry.actorName;
 }
 
+/** The one duplicate check's ways in and reasons (candidate.joined), in words. */
+const JOINED_VIA: Record<string, string> = { cv_import: "a CV import", careers: "an application", spreadsheet: "a spreadsheet row", add_candidate: "Add candidate" };
+const JOINED_BY: Record<string, string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
+
 /** What happened, in words; null for entries the timeline shows another way (notes). */
 export function describe(entry: Pick<ActivityEntry, "action" | "changes">): string | null {
   const [, verb] = entry.action.split(".");
@@ -83,6 +87,15 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     case "contact.merged_into":
     case "company.merged_into":
       return "merged this record into another one";
+    // Undoing a merge, within its 30 days (1.192.0): ids only, so no names.
+    case "candidate.merge_undone":
+      return "undid a merge: the duplicate merged in is back, with their own CVs, notes and jobs";
+    case "candidate.unmerged":
+      return "undid this record's merge into another one: it is back";
+    case "candidate.merge_purged":
+      return "deleted this merged duplicate for good: its 30 days to undo the merge were over";
+    case "candidate.not_duplicate":
+      return "said this is not the same person as a possible duplicate";
     case "candidate.word_renamed": {
       const what = { it_skill: "the IT skill", certification: "the certification", specialization: "the specialization" }[String(entry.changes.list)] ?? "a word";
       return `renamed ${what} ${show(entry.changes.from)} to ${show(entry.changes.to)} (in Settings, for every candidate who had it)`;
@@ -125,6 +138,17 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       return "kept the job description the job was added from";
     case "consent.kept_withdrawn":
       return "applied through the careers page; their consent stays withdrawn until someone confirms it with them";
+    case "candidate.joined": { // the one duplicate check (1.192.0)
+      const filled = Array.isArray(entry.changes.filled) ? (entry.changes.filled as unknown[]).map((f) => fieldName(String(f))) : [];
+      const via = JOINED_VIA[String(entry.changes.via)] ?? "someone coming in";
+      return `added ${via} to this candidate (the same ${JOINED_BY[String(entry.changes.by)] ?? "details"})${filled.length > 0 ? `, filling in ${filled.join(", ")}` : ""}`;
+    }
+    case "candidate.duplicate_flagged":
+      return "put this candidate on the list of possible duplicates to review: another candidate has the same phone number and another name";
+    case "candidate.contact_filled": {
+      const filled = Array.isArray(entry.changes.filled) ? (entry.changes.filled as unknown[]).map((f) => fieldName(String(f))) : [];
+      return `filled in the empty ${filled.join(" and ") || "details"} from who sent the CV (a WhatsApp chat or an email)`;
+    }
     case "contact.employment_check_started":
       return `checked their LinkedIn profile (${show(entry.changes.fileName)})`;
     case "contact.employment_checked":

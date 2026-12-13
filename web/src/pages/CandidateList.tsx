@@ -38,14 +38,14 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   canSeeSalary?: boolean; canAiSearch?: boolean; canEmail?: boolean; canAddToJob?: boolean; canFolders?: boolean;
   /** May add candidates from CVs (the drop box). */
   canImport?: boolean;
-  canExport?: boolean;
+  canExport?: boolean; meId?: string;
   /** May format CVs CV Studio's way (several at once from the chosen rows). */
   canFormat?: boolean;
-  meId?: string;
 }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
   // Who you need, said instead of typed (Whisper, 1.165.0): a search by meaning reads plain speech.
   const canSpeak = useCan("dictations:create");
+  const canMerge = useCan("candidates:merge"); // Possible duplicates (1.192.0)
   const said = useCallback((text: string) => { setQ((cur) => (cur.trim() ? `${cur.trim()} ${text}` : text)); }, []);
   const [owners, setOwners] = useOwners(); // whose: kept in the address
   const [adv, setAdv] = useState<SearchState>(loadSearch);
@@ -188,6 +188,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
           </button>
           {canAiSearch && <a className="search-pill" href="#/candidates/ai-search">✦ AI</a>}
         </BooleanSearchBox>
+        {canMerge && <a className="dupes-link" href="#/candidates/duplicates">Possible duplicates</a>}
         {canImport && !dropped && <DropHint accept={CV_TYPES} label="Drop CVs anywhere to upload" onPick={drop.take} skipped={drop.skipped} />}
       </div>
       {rulesTyped && <MeaningRulesHint id={rulesHint} />}

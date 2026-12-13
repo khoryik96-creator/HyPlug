@@ -1225,6 +1225,14 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
   border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
 .source-logos button[data-tip]:hover::after, .source-logos button[data-tip]:focus-visible::after { opacity: 1; }
 .source-select-label { font-weight: 600; }
+/* A spreadsheet import's report on a phone: each row's details under its name, not squeezed into a fourth column. */
+@media (max-width: 700px) {
+  .import-report thead { display: none; }
+  .import-report tr { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); }
+  .import-report td { display: block; padding: 0; border: 0; }
+  .import-report td:last-child { grid-column: 2 / -1; }
+  .import-report td:empty { display: none; }
+}
 
 /* Jobs list: each job's pipeline, how long it is open, its owner, and why it needs attention. */
 .job-views { margin: 0.25rem 0 0.75rem; align-items: center; flex-wrap: wrap; }
@@ -1681,6 +1689,29 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .dupe-group ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
 .dupe-why { display: inline-block; font-size: 0.78rem; font-weight: 700; color: #93500a; background: #fff1cc; border-radius: 999px; padding: 0.1rem 0.6rem; }
 .list-top .dupes-link { white-space: nowrap; font-size: 0.85rem; }
+/* Candidates › Possible duplicates and Settings › Merged candidates (1.192.0) */
+.dupe-pair { padding: 0.8rem 1rem; }
+.dupe-pair-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; }
+.dupe-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-top: 0.6rem; }
+.dupe-side { border: 1px solid #e6e3ef; border-radius: 10px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.dupe-side .doc-btn { align-self: flex-start; margin-top: 0.35rem; }
+.dupe-name { font-weight: 700; }
+.dupe-fields { margin: 0.3rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; font-size: 0.85rem; }
+.dupe-fields > div { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 0.5rem; }
+.dupe-fields dt { color: #6b6783; }
+.dupe-fields dd { margin: 0; overflow-wrap: anywhere; }
+.dupe-same { background: #fff1cc; border-radius: 4px; padding: 0 0.25rem; box-shadow: inset 0 -2px 0 #f5c451; }
+a.dupe-same { align-self: flex-start; }
+.dupe-pair-foot { margin-top: 0.5rem; display: flex; justify-content: flex-end; }
+.dupe-done { background: #f0fdf4; border: 1px solid #bbe5c8; border-radius: 10px; padding: 0.5rem 0.8rem; }
+.merge-row { padding: 0.7rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.merge-what { flex: 1 1 16rem; min-width: 0; }
+.undo-merge .error { margin-top: 0.35rem; }
+/* On Merged candidates, a refusal reads under the row, full width, not squeezing the names. */
+.merge-row .undo-merge { display: contents; }
+.merge-row .undo-merge .error { flex-basis: 100%; margin-top: 0; }
+.activity-change-action { margin-top: 0.3rem; }
+@media (max-width: 640px) { .dupe-sides { grid-template-columns: 1fr; } }
 
 /* The bell in the top bar (components/Notifications.tsx): the count of new
    ones, and the list it opens. */

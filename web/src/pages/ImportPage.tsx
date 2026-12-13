@@ -158,7 +158,7 @@ function CsvImport({ permissions, cvs }: { permissions: Permission[]; cvs: boole
             {results.filter((r) => r.status === "added").length} added · {results.filter((r) => r.status === "exists").length} already there · {toFix.length} to fix
           </h3>
           {toFix.length > 0 && <button type="button" onClick={downloadToFix}>Download the rows to fix (CSV)</button>}
-          <table>
+          <table className="import-report">
             <thead><tr><th>Line</th><th>Name</th><th>Result</th><th>Details</th></tr></thead>
             <tbody>
               {results.map((r) => (

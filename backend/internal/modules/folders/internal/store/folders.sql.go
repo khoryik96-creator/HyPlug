@@ -83,6 +83,18 @@ func (q *Queries) DropItem(ctx context.Context, itemID string) error {
 	return err
 }
 
+const dropItemNoted = `-- name: DropItemNoted :one
+WITH gone AS (DELETE FROM folder_item WHERE item_id = $1 RETURNING folder_id, tenant_id, item_id, added_by, added_at)
+SELECT coalesce(jsonb_agg(to_jsonb(gone)), '[]'::jsonb)::jsonb AS rows FROM gone
+`
+
+func (q *Queries) DropItemNoted(ctx context.Context, itemID string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, dropItemNoted, itemID)
+	var rows []byte
+	err := row.Scan(&rows)
+	return rows, err
+}
+
 const dropItems = `-- name: DropItems :exec
 DELETE FROM folder_item WHERE item_id = ANY ($1::text[])
 `
@@ -211,6 +223,71 @@ func (q *Queries) MoveItems(ctx context.Context, arg MoveItemsParams) error {
 	return err
 }
 
+const moveItemsBack = `-- name: MoveItemsBack :many
+UPDATE folder_item SET item_id = $1 WHERE item_id = $2 AND folder_id = ANY($3::text[]) RETURNING folder_id
+`
+
+type MoveItemsBackParams struct {
+	ToID      string
+	FromID    string
+	FolderIds []string
+}
+
+func (q *Queries) MoveItemsBack(ctx context.Context, arg MoveItemsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveItemsBack, arg.ToID, arg.FromID, arg.FolderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var folder_id string
+		if err := rows.Scan(&folder_id); err != nil {
+			return nil, err
+		}
+		items = append(items, folder_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveItemsNoted = `-- name: MoveItemsNoted :many
+UPDATE folder_item AS fi SET item_id = $1
+WHERE fi.item_id = $2
+  AND NOT EXISTS (SELECT 1 FROM folder_item o WHERE o.folder_id = fi.folder_id AND o.item_id = $1)
+RETURNING fi.folder_id
+`
+
+type MoveItemsNotedParams struct {
+	ToID   string
+	FromID string
+}
+
+// A candidate merge that can be undone for 30 days (1.192.0): the folders
+// whose place moved to the record kept, and the places dropped (folders that
+// held both), kept whole; only those go back.
+func (q *Queries) MoveItemsNoted(ctx context.Context, arg MoveItemsNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveItemsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var folder_id string
+		if err := rows.Scan(&folder_id); err != nil {
+			return nil, err
+		}
+		items = append(items, folder_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeItems = `-- name: RemoveItems :many
 DELETE FROM folder_item WHERE folder_id = $1 AND item_id = ANY ($2::text[])
 RETURNING item_id
@@ -271,6 +348,21 @@ type RenameFolderParams struct {
 
 func (q *Queries) RenameFolder(ctx context.Context, arg RenameFolderParams) (int64, error) {
 	result, err := q.db.Exec(ctx, renameFolder, arg.Name, arg.ID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreItems = `-- name: RestoreItems :execrows
+INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements($1::jsonb) AS x
+WHERE EXISTS (SELECT 1 FROM folder f WHERE f.id = x->>'folder_id')
+ON CONFLICT DO NOTHING
+`
+
+// A folder deleted since is left out (the undo goes on without it).
+func (q *Queries) RestoreItems(ctx context.Context, rows []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreItems, rows)
 	if err != nil {
 		return 0, err
 	}

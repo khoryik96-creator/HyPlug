@@ -849,19 +849,65 @@ func (q *Queries) MarkClaimStorage(ctx context.Context, arg MarkClaimStoragePara
 	return result.RowsAffected(), nil
 }
 
-const moveCandidateClaims = `-- name: MoveCandidateClaims :exec
-UPDATE claim SET link_id = $1 WHERE link_kind = 'candidate' AND link_id = $2
+const moveCandidateClaimsBack = `-- name: MoveCandidateClaimsBack :many
+UPDATE claim SET link_id = $1 WHERE link_kind = 'candidate' AND link_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveCandidateClaimsParams struct {
+type MoveCandidateClaimsBackParams struct {
+	ToID   *string
+	FromID *string
+	Ids    []string
+}
+
+func (q *Queries) MoveCandidateClaimsBack(ctx context.Context, arg MoveCandidateClaimsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveCandidateClaimsBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveCandidateClaimsNoted = `-- name: MoveCandidateClaimsNoted :many
+UPDATE claim SET link_id = $1 WHERE link_kind = 'candidate' AND link_id = $2 RETURNING id
+`
+
+type MoveCandidateClaimsNotedParams struct {
 	ToID   *string
 	FromID *string
 }
 
-// A merged duplicate candidate's claims follow the candidate kept.
-func (q *Queries) MoveCandidateClaims(ctx context.Context, arg MoveCandidateClaimsParams) error {
-	_, err := q.db.Exec(ctx, moveCandidateClaims, arg.ToID, arg.FromID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the claims it
+// moved, by id, and only those back (everyone's: run as the system).
+func (q *Queries) MoveCandidateClaimsNoted(ctx context.Context, arg MoveCandidateClaimsNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveCandidateClaimsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const myClaimTotals = `-- name: MyClaimTotals :many

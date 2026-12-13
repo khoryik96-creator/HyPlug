@@ -29,6 +29,17 @@ func (q *Queries) ConsentCounts(ctx context.Context) (ConsentCountsRow, error) {
 	return i, err
 }
 
+const consentSnapshot = `-- name: ConsentSnapshot :one
+SELECT to_jsonb(c)::jsonb AS consent FROM candidate_consent c WHERE candidate_id = $1
+`
+
+func (q *Queries) ConsentSnapshot(ctx context.Context, candidateID string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, consentSnapshot, candidateID)
+	var consent []byte
+	err := row.Scan(&consent)
+	return consent, err
+}
+
 const decideRequest = `-- name: DecideRequest :one
 UPDATE privacy_request
 SET status = $1, outcome = $2,
@@ -373,20 +384,65 @@ func (q *Queries) ListWithdrawn(ctx context.Context) ([]ListWithdrawnRow, error)
 	return items, nil
 }
 
-const moveRequests = `-- name: MoveRequests :exec
-UPDATE privacy_request SET candidate_id = $1, updated_at = now() WHERE candidate_id = $2
+const moveRequestsBack = `-- name: MoveRequestsBack :many
+UPDATE privacy_request SET candidate_id = $1, updated_at = now() WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveRequestsParams struct {
+type MoveRequestsBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
+}
+
+func (q *Queries) MoveRequestsBack(ctx context.Context, arg MoveRequestsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveRequestsBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveRequestsNoted = `-- name: MoveRequestsNoted :many
+UPDATE privacy_request SET candidate_id = $1, updated_at = now() WHERE candidate_id = $2 RETURNING id
+`
+
+type MoveRequestsNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-// A merged duplicate's consent and requests follow it (the rule for two
-// consents is in domain.go).
-func (q *Queries) MoveRequests(ctx context.Context, arg MoveRequestsParams) error {
-	_, err := q.db.Exec(ctx, moveRequests, arg.ToID, arg.FromID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the requests it
+// moved, by id, and only those back; each one's consent kept whole.
+func (q *Queries) MoveRequestsNoted(ctx context.Context, arg MoveRequestsNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveRequestsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const putConsent = `-- name: PutConsent :exec
@@ -415,6 +471,15 @@ func (q *Queries) PutConsent(ctx context.Context, arg PutConsentParams) error {
 		arg.Note,
 		arg.RecordedBy,
 	)
+	return err
+}
+
+const restoreConsent = `-- name: RestoreConsent :exec
+INSERT INTO candidate_consent SELECT (jsonb_populate_record(NULL::candidate_consent, $1::jsonb)).*
+`
+
+func (q *Queries) RestoreConsent(ctx context.Context, consent []byte) error {
+	_, err := q.db.Exec(ctx, restoreConsent, consent)
 	return err
 }
 

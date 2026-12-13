@@ -91,9 +91,8 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // candidate kept, in the merge's transaction: everyone's claims, whoever
 // merges (the claims of others are not theirs to see).
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return asSystem(ctx, tx, func(q *store.Queries) error {
-		return q.MoveCandidateClaims(ctx, store.MoveCandidateClaimsParams{FromID: &fromID, ToID: &toID})
-	})
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
 }
 
 // asSystem runs fn over everyone's claims in the caller's transaction.

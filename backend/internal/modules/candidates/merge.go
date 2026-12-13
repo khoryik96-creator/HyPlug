@@ -2,6 +2,7 @@ package candidates
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
@@ -17,6 +18,18 @@ import (
 // notes) when two duplicates are merged, inside the merge's transaction.
 type RecordMover interface {
 	MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error
+}
+
+// UndoableMover is a RecordMover whose move a merge can put back for
+// UndoMergeFor (1.192.0). MoveCandidateKeeping moves as MoveCandidate does
+// and returns what it moved, as the module itself reads it back (kept with
+// the merge; nil when nothing moved). MoveCandidateBack moves exactly that
+// back from toID to fromID, or says in a few words what changed since ("a
+// note was deleted"): the undo is then refused, and nothing is changed.
+type UndoableMover interface {
+	RecordMover
+	MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error)
+	MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, moved json.RawMessage) (string, error)
 }
 
 // MoveRecordsWith sets the modules whose records follow a merge. Called by
@@ -90,8 +103,9 @@ func joinLabels(keep, dup []string, limit int) []string {
 }
 
 // Merge moves duplicate dupID into keepID (its CVs, jobs, notes, salary if
-// keepID has none, and its values for keepID's empty fields) and deletes it,
-// all in one transaction. version is keepID's version as loaded.
+// keepID has none, and its values for keepID's empty fields) and hides it
+// for UndoMergeFor (then it is deleted for good), all in one transaction.
+// version is keepID's version as loaded.
 func (s *Service) Merge(ctx context.Context, p authz.Principal, keepID, dupID string, version int) (View, error) {
 	if keepID == dupID {
 		var errs apperr.FieldErrors
@@ -147,7 +161,9 @@ func (h *HTTP) MergeCandidate(ctx context.Context, req api.MergeCandidateRequest
 }
 
 // mergeRows moves dupRow's records and empty-field values into keepRow and
-// deletes dupRow, in the caller's transaction (see Merge).
+// hides dupRow, in the caller's transaction (see Merge). What puts the
+// duplicate back is kept for UndoMergeFor (keepMerge); then the upkeep
+// deletes it for good.
 func (s *Service) mergeRows(ctx context.Context, tx pgx.Tx, keepRow, dupRow store.Candidate, version int) (store.Candidate, error) {
 	if s.industries != nil {
 		if err := s.industries.LockIn(ctx, tx); err != nil {
@@ -156,37 +172,24 @@ func (s *Service) mergeRows(ctx context.Context, tx pgx.Tx, keepRow, dupRow stor
 	}
 	q := store.New(tx)
 	keepID, dupID := keepRow.ID, dupRow.ID
-	for _, m := range s.movers {
-		if err := m.MoveCandidate(ctx, tx, dupID, keepID); err != nil {
-			return keepRow, err
-		}
-	}
-	if _, err := q.GetCompensation(ctx, keepID); database.IsNoRows(err) {
-		if _, err := q.MoveCompensation(ctx, store.MoveCompensationParams{FromID: dupID, ToID: keepID}); err != nil {
-			return keepRow, err
-		}
-	} else if err != nil {
+	moved, err := s.moveOthers(ctx, tx, dupID, keepID)
+	if err != nil {
 		return keepRow, err
 	}
-	if err := q.MoveScreeningCalls(ctx, store.MoveScreeningCallsParams{FromID: dupID, ToID: keepID}); err != nil {
-		return keepRow, err
-	}
-	// The duplicate's work history and education, if the kept candidate has none.
-	if err := q.MoveWorkIfNone(ctx, store.MoveWorkIfNoneParams{FromID: dupID, ToID: keepID}); err != nil {
-		return keepRow, err
-	}
-	if err := q.MoveEducationIfNone(ctx, store.MoveEducationIfNoneParams{FromID: dupID, ToID: keepID}); err != nil {
+	own, err := moveOwn(ctx, q, dupID, keepID)
+	if err != nil {
 		return keepRow, err
 	}
 	before, dup := fromRow(keepRow).Profile, fromRow(dupRow).Profile
 	after, filled := FillFrom(before, dup)
-	// Who set the duplicate's values, read before it goes (its rows go with it).
+	// Who set the duplicate's values, read before it goes.
 	dupSources, err := loadSources(ctx, q, dupID)
 	if err != nil {
 		return keepRow, err
 	}
-	// The duplicate goes first: its email may be moving to the kept candidate.
-	if _, err := q.DeleteCandidate(ctx, dupID); err != nil {
+	// The duplicate is hidden first: its email may be moving to the kept
+	// candidate (one hidden as the Bin hides holds none).
+	if err := hide(ctx, q, dupID); err != nil {
 		return keepRow, err
 	}
 	var row store.Candidate
@@ -205,10 +208,14 @@ func (s *Service) mergeRows(ctx context.Context, tx pgx.Tx, keepRow, dupRow stor
 			return keepRow, err
 		}
 	}
+	mergeID, err := keepMerge(ctx, q, keepID, dupID, before, after, filled, own, moved)
+	if err != nil {
+		return keepRow, err
+	}
 	for _, e := range []audit.Entry{
 		{Action: "candidate.merged", EntityType: "candidate", EntityID: keepID,
-			Changes: map[string]any{"duplicateId": dupID, "duplicateName": FullName(fromRow(dupRow).Profile), "filled": filled}},
-		{Action: "candidate.merged_into", EntityType: "candidate", EntityID: dupID, Changes: map[string]any{"keptId": keepID}},
+			Changes: map[string]any{"duplicateId": dupID, "duplicateName": FullName(fromRow(dupRow).Profile), "filled": filled, "mergeId": mergeID}},
+		{Action: "candidate.merged_into", EntityType: "candidate", EntityID: dupID, Changes: map[string]any{"keptId": keepID, "mergeId": mergeID}},
 	} {
 		if err := audit.Record(ctx, tx, e); err != nil {
 			return keepRow, err

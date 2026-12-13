@@ -2,6 +2,7 @@ package documents
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -15,6 +16,13 @@ import (
 // MoveCandidate moves this module's records about candidate fromID to toID,
 // inside the transaction merging two duplicate candidates.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
+}
+
+// roomForBoth refuses a merge whose CVs or files together exceed what one
+// profile may keep.
+func roomForBoth(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
 	q := store.New(tx)
 	ids := []string{fromID, toID}
 	slices.Sort(ids)
@@ -52,13 +60,72 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 		return apperr.New(api.ErrorCodeFILELIMIT, fmt.Sprintf("These candidates have %d files together (CVs, formatted CVs and reference files). The merged profile can keep %d: delete some first.", files, FileLimit)).
 			WithDetail("limit", FileLimit).WithDetail("files", files)
 	}
+	return nil
+}
+
+// mergeMoved is what a candidate merge moved here, to be put back (1.192.0):
+// every file (CVs, formatted CVs, reference files, those in the Bin) by id.
+type mergeMoved struct {
+	Files []string `json:"files,omitempty"`
+}
+
+// moveNoted moves every file of fromID to toID and returns which.
+func moveNoted(ctx context.Context, tx pgx.Tx, fromID, toID string) ([]string, error) {
+	q := store.New(tx)
+	var ids []string
 	// The Bin keeps references to CV IDs. Move those CVs with the active ones
 	// so they do not disappear when the duplicate candidate is deleted.
-	return withBinnedDocuments(ctx, tx, func() error {
-		if _, err := q.MoveDocumentsToCandidate(ctx, store.MoveDocumentsToCandidateParams{FromID: fromID, ToID: toID}); err != nil {
+	err := withBinnedDocuments(ctx, tx, func() error {
+		moved, err := q.MoveDocumentsToCandidateNoted(ctx, store.MoveDocumentsToCandidateNotedParams{FromID: fromID, ToID: toID})
+		if err != nil {
 			return err
 		}
 		// Reference files the person merging may not see go too (00270).
-		return q.MoveReferenceFiles(ctx, store.MoveReferenceFilesParams{FromID: fromID, ToID: toID})
+		hidden, err := q.MoveReferenceFilesNoted(ctx, store.MoveReferenceFilesNotedParams{FromID: fromID, ToID: toID})
+		ids = append(moved, hidden...)
+		return err
 	})
+	return ids, err
+}
+
+// MoveCandidateKeeping moves as MoveCandidate does (when both fit in one
+// profile) and returns which files moved (candidates.UndoableMover).
+func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error) {
+	if err := roomForBoth(ctx, tx, fromID, toID); err != nil {
+		return nil, err
+	}
+	ids, err := moveNoted(ctx, tx, fromID, toID)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return json.Marshal(mergeMoved{Files: ids})
+}
+
+// MoveCandidateBack puts the files a merge moved back on fromID (those in
+// the Bin and reference files the person may not see too), or says one was
+// deleted since (candidates.UndoableMover).
+func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, moved json.RawMessage) (string, error) {
+	var mv mergeMoved
+	if err := json.Unmarshal(moved, &mv); err != nil {
+		return "", err
+	}
+	q := store.New(tx)
+	missing := 0
+	err := withBinnedDocuments(ctx, tx, func() error {
+		back, err := q.MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: toID, ToID: fromID, Ids: mv.Files})
+		if err != nil {
+			return err
+		}
+		rest := slices.DeleteFunc(slices.Clone(mv.Files), func(id string) bool { return slices.Contains(back, id) })
+		if len(rest) == 0 {
+			return nil
+		}
+		hidden, err := q.MoveReferenceFilesNoted(ctx, store.MoveReferenceFilesNotedParams{FromID: toID, ToID: fromID, OnlyIds: rest})
+		missing = len(rest) - len(hidden)
+		return err
+	})
+	if err != nil || missing == 0 {
+		return "", err
+	}
+	return "a CV or file that moved was deleted", nil
 }

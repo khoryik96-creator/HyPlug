@@ -39,6 +39,12 @@ func (m *Module) Bin(ctx context.Context, tx pgx.Tx, id string) (string, error) 
 // Restore shows a binned candidate again, unless another candidate has
 // their email or alternate email now (as either).
 func (m *Module) Restore(ctx context.Context, tx pgx.Tx, id string) error {
+	return showAgain(ctx, tx, id)
+}
+
+// showAgain shows a hidden candidate (in the Bin, or merged away) again,
+// unless another candidate has their email or alternate email now: ErrEmailTaken.
+func showAgain(ctx context.Context, tx pgx.Tx, id string) error {
 	q := store.New(tx)
 	_, err := q.RestoreCandidate(ctx, id)
 	if database.IsUniqueViolation(err, emailUniqueIndex) {
@@ -76,6 +82,14 @@ func (m *Module) Restore(ctx context.Context, tx pgx.Tx, id string) error {
 // Binned returns which of ids are in the Bin.
 func (m *Module) Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
 	return store.New(tx).BinnedCandidates(ctx, ids)
+}
+
+// MergedAway returns the duplicates merged into candidate id (and into
+// those, and so on) still kept hidden for an undo (1.192.0): when id is
+// deleted for good, the Bin deletes them too, so nothing of the person stays
+// behind for the rest of the 30 days.
+func (m *Module) MergedAway(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
+	return store.New(tx).MergedAway(ctx, id)
 }
 
 // Purge deletes a binned candidate for good (with their salary, history,

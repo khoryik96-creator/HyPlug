@@ -792,20 +792,65 @@ func (q *Queries) LockSchedule(ctx context.Context, userID string) (Schedule, er
 	return i, err
 }
 
-const moveBookingLinks = `-- name: MoveBookingLinks :exec
-UPDATE booking_link SET candidate_id = $1 WHERE candidate_id = $2
+const moveBookingLinksBack = `-- name: MoveBookingLinksBack :many
+UPDATE booking_link SET candidate_id = $1 WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveBookingLinksParams struct {
+type MoveBookingLinksBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
+}
+
+func (q *Queries) MoveBookingLinksBack(ctx context.Context, arg MoveBookingLinksBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveBookingLinksBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveBookingLinksNoted = `-- name: MoveBookingLinksNoted :many
+UPDATE booking_link SET candidate_id = $1 WHERE candidate_id = $2 RETURNING id
+`
+
+type MoveBookingLinksNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-// Merging candidates: the duplicate's booking links follow it, so a link
-// already sent still works.
-func (q *Queries) MoveBookingLinks(ctx context.Context, arg MoveBookingLinksParams) error {
-	_, err := q.db.Exec(ctx, moveBookingLinks, arg.ToID, arg.FromID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the booking
+// links it moved, by id, and only those back.
+func (q *Queries) MoveBookingLinksNoted(ctx context.Context, arg MoveBookingLinksNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveBookingLinksNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const putSchedule = `-- name: PutSchedule :one

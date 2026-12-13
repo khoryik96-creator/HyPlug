@@ -80,10 +80,6 @@ UPDATE studio_cv SET draft_since = NULL, draft_error = @draft_error
 INSERT INTO studio_cv_ai_use (tenant_id, studio_cv_id, tokens) VALUES (app_current_tenant(), @studio_cv_id, @tokens);
 
 
--- Merging candidates: the duplicate's formatting runs follow it.
--- name: MoveStudioCvs :exec
-UPDATE studio_cv SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- How a formatted CV was made (blind, with salary): only those without salary go to clients.
 -- name: RecordFormattedCv :exec
 INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary)
@@ -92,9 +88,6 @@ ON CONFLICT (tenant_id, document_id) DO NOTHING;
 
 -- name: GetFormattedCv :one
 SELECT * FROM formatted_cv WHERE document_id = @document_id;
-
--- name: MoveFormattedCvs :exec
-UPDATE formatted_cv SET candidate_id = @to_id WHERE candidate_id = @from_id;
 
 -- The CV Studio runs a user started that finished since a moment, for their
 -- notifications (row-level security leaves out candidates they may not see).
@@ -145,9 +138,6 @@ UPDATE office_edit SET kept_docx = sqlc.narg(kept_docx) WHERE document_id = @doc
 -- name: KeptOfficeEdit :one
 SELECT kept_docx FROM office_edit WHERE document_id = @document_id AND kept_docx IS NOT NULL;
 
--- name: MoveOfficeEdits :exec
-UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- A run's formatted CV replaced by an edit in the Word-like editor: the run no
 -- longer says what it does (what it kept is cleared with it: 00241).
 -- name: UnlinkStudioCv :exec
@@ -157,3 +147,23 @@ UPDATE studio_cv SET document_id = NULL WHERE document_id = @document_id;
 -- edit saved from the page later is saved under it.
 -- name: RenameStudioCvFile :exec
 UPDATE studio_cv SET file_name = @file_name WHERE document_id = @document_id;
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the CV Studio
+-- runs, formatted CVs and Word-like edits it moved, and only those back.
+-- name: MoveStudioCvsNoted :many
+UPDATE studio_cv SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING id;
+
+-- name: MoveStudioCvsBack :many
+UPDATE studio_cv SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
+
+-- name: MoveFormattedCvsNoted :many
+UPDATE formatted_cv SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING document_id;
+
+-- name: MoveFormattedCvsBack :many
+UPDATE formatted_cv SET candidate_id = @to_id WHERE candidate_id = @from_id AND document_id = ANY(@document_ids::text[]) RETURNING document_id;
+
+-- name: MoveOfficeEditsNoted :many
+UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING document_id;
+
+-- name: MoveOfficeEditsBack :many
+UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id AND document_id = ANY(@document_ids::text[]) RETURNING document_id;

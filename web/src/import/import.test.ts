@@ -38,6 +38,13 @@ describe("mapping", () => {
       .toMatchObject({ email: null, phone: null, altEmail: "siti.home@example.com", altPhone: "+65 9123 4567" });
   });
 
+  it("reads a LinkedIn column, so a candidate already there by their profile is joined (1.192.0)", () => {
+    expect(autoMap("candidates", ["Name", "LinkedIn Profile"])).toEqual(["fullName", "linkedinUrl"]);
+    expect(candidateBody({ fullName: "Mei Ling Tan", linkedinUrl: "my.linkedin.com/in/mei-ling-tan/?trk=public" }))
+      .toMatchObject({ linkedinUrl: "my.linkedin.com/in/mei-ling-tan/?trk=public" });
+    expect(candidateBody({ fullName: "Mei Ling Tan" })).toMatchObject({ linkedinUrl: null });
+  });
+
   it("asks for the columns it needs", () => {
     expect(mappingProblems("candidates", ["email"])).toEqual(["Choose the column with the first name or the full name."]);
     expect(mappingProblems("contacts", ["fullName"])).toEqual(["Choose the column with company name."]);
@@ -72,6 +79,27 @@ describe("running an import", () => {
     expect(results[2]?.message).toBe("phone: is not a valid phone number");
     expect(progress).toHaveBeenLastCalledWith(3);
     expect(sentBody(post)).toMatchObject({ firstName: "Siti", email: "siti@example.com", phone: null });
+  });
+
+  it("joins a candidate already in HyPlug, saying what showed it and what the row added (1.192.0)", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValueOnce(ok({
+      candidate: { id: "cand_9" }, joinedBy: "phone", filled: ["phone", "linkedinUrl"],
+    })).mockResolvedValueOnce(ok({ candidate: { id: "cand_8" }, joinedBy: "email", filled: [] }));
+    const results = await runImport("candidates", [["Farid Hassan", "012-345 6789"], ["Mei Tan", "mei@example.com"]], ["fullName", "phone"], { createCompanies: false }, vi.fn());
+    expect(sentBody(post)).toMatchObject({ firstName: "Farid", joinExisting: true });
+    expect(results[0]).toMatchObject({ status: "exists", link: "#/candidates/cand_9",
+      message: "Already in HyPlug (the same phone and name): added their phone, LinkedIn. Nothing they had was changed." });
+    expect(results[1]?.message).toBe("Already in HyPlug (the same email): nothing new to add. Nothing they had was changed.");
+  });
+
+  it("reports someone already there by LinkedIn or phone and name, refused as one you may not see or change, as already there", async () => {
+    vi.spyOn(api, "POST")
+      .mockResolvedValueOnce(failure("CANDIDATE_DUPLICATE_LINKEDIN", "Another candidate already has this LinkedIn profile.", {}, 409))
+      .mockResolvedValueOnce(failure("CANDIDATE_DUPLICATE_PHONE", "Another candidate with this name already has this phone number.", { existingCandidateId: "cand_7" }, 409));
+    const results = await runImport("candidates", [["Mei Tan", "linkedin.com/in/mei-tan"], ["Farid Hassan", ""]], ["fullName", "linkedinUrl"], { createCompanies: false }, vi.fn());
+    expect(results.map((r) => r.status)).toEqual(["exists", "exists"]);
+    expect(results[0]?.message).toBe("Another candidate already has this LinkedIn profile.");
+    expect(results[1]?.link).toBe("#/candidates/cand_7");
   });
 
   it("finds contacts' companies by name, adding missing ones once", async () => {

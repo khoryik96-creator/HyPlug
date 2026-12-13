@@ -115,3 +115,9 @@ VALUES (app_current_tenant(), @note_id, @document_id, @file_name);
 -- The files of these notes (a note the reader may not see hides its file).
 -- name: NoteFiles :many
 SELECT note_id, document_id, file_name FROM note_file WHERE note_id = ANY(@note_ids::text[]);
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the notes about
+-- candidate from_id go to to_id (only only_ids when given, as an undo puts
+-- back what the merge moved), sensitive ones too, returning those moved.
+-- name: MoveCandidateNotesNoted :many
+SELECT x::text AS id FROM app_move_candidate_notes(@from_id::text, @to_id::text, sqlc.narg(only_ids)::text[]) AS x;
