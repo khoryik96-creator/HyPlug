@@ -2,6 +2,7 @@
 import type { JobOrder, Schemas } from "../api/client";
 import type { PickedCompany } from "./CompanyPicker";
 import { orNull } from "./forms";
+import type { LeadDraft } from "./jdHandover";
 
 export interface JobFormState {
   company: PickedCompany | null;
@@ -44,6 +45,12 @@ export function formFromJob(j: JobOrder | null, company: PickedCompany | null = 
     country: j?.country ?? "",
     intakeDate: j?.intakeDate ?? todayLocal(), // a new job's intake is today unless chosen
   };
+}
+
+/** A new job's form filled in from a job lead (1.188.0): its title, company, place and ad text. */
+export function formFromLead(l: LeadDraft): JobFormState {
+  const form = formFromJob(null, l.companyId ? { id: l.companyId, name: l.companyName } : null);
+  return { ...form, title: l.title, location: l.location ?? "", description: l.adText?.trim() ?? "" };
 }
 
 /** Mistakes worth catching before sending; the API checks everything again. */

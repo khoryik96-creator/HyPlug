@@ -94,6 +94,34 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/jobs/{jobId}/applications/batch:
+    parameters:
+      - $ref: '#/components/parameters/JobOrderIdPath'
+    post:
+      operationId: addApplications
+      tags: [pipeline]
+      summary: Put several candidates on a job at once (1.188.0)
+      description: >
+        Each candidate goes on the job at its first stage (applied), as if added one by one: the same
+        records, scores and automations. Those already on the job are skipped (alreadyOn), and so are
+        those that do not exist or the caller may not see (notFound); the others are added.
+      x-permission: pipeline:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplicationBatchCreate' }
+      responses:
+        '200':
+          description: Added, with who was skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplicationBatch' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/candidates/{candidateId}/applications:
     parameters:
       - $ref: '#/components/parameters/CandidateIdPath'
@@ -688,6 +716,33 @@ components:
         stage:
           description: Defaults to applied. Must be an open stage.
           allOf: [{ $ref: '#/components/schemas/Stage' }]
+
+    ApplicationBatchCreate:
+      type: object
+      additionalProperties: false
+      required: [candidateIds]
+      properties:
+        candidateIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: '#/components/schemas/CandidateId' }
+    ApplicationBatch:
+      type: object
+      required: [added, alreadyOn, notFound]
+      properties:
+        added:
+          type: array
+          description: The candidates put on the job, in the order sent.
+          items: { $ref: '#/components/schemas/CandidateId' }
+        alreadyOn:
+          type: array
+          description: The candidates already on the job (left as they were).
+          items: { $ref: '#/components/schemas/CandidateId' }
+        notFound:
+          type: array
+          description: Candidates that do not exist, or the caller may not see.
+          items: { $ref: '#/components/schemas/CandidateId' }
 
     ApplicationMove:
       type: object

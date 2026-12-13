@@ -30,10 +30,13 @@ const morningTitles = 4
 // defaultMorningRegion is where the morning search looks until it is set.
 const defaultMorningRegion = "Malaysia"
 
-// Jobs are the agency's open jobs (the jobs module), for the morning search.
+// Jobs are the agency's jobs (the jobs module): the open ones, for the
+// morning search, and those leads became.
 type Jobs interface {
 	// OpenTitles returns the titles of the newest open jobs, each once, at most limit.
 	OpenTitles(ctx context.Context, tx pgx.Tx, limit int) ([]string, error)
+	// Titles names the jobs leads became (1.188.0): those the caller may not see, or deleted, left out.
+	Titles(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 }
 
 // UseJobs sets where the open jobs come from (internal/app).

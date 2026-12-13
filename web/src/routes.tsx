@@ -105,7 +105,8 @@ export const ROUTES: Route[] = [
   { section: "jobs", path: /^#\/jobs/, menu: { in: "main", label: "Jobs", href: "#/jobs" },
     render: (c) => <JobList canCreate={can(c, "jobs:create")} canExport={can(c, "jobs:export")} /> },
   { section: "candidates", path: /^#\/candidates\/ai-search$/, permission: "matching:create",
-    render: (c) => <AiSearch canSeeSalary={can(c, "candidates.compensation:read")} canReadJd={can(c, "jobs:create")} /> },
+    render: (c) => <AiSearch canSeeSalary={can(c, "candidates.compensation:read")} canReadJd={can(c, "jobs:create")}
+      canUseJob={can(c, "jobs:read")} canAddToJob={can(c, "pipeline:update") && can(c, "jobs:read")} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/screening$/,
     render: (c) => <ScreeningCall key={c.id} candidateId={c.id} permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/reference-check$/,

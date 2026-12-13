@@ -12,6 +12,8 @@ textarea { width: 100%; box-sizing: border-box; }
 pre.extracted { white-space: pre-wrap; background: #f1f5f9; padding: 0.75rem; max-height: 24rem; overflow: auto; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem 1rem; align-items: start; }
 .form-grid .full { grid-column: 1 / -1; }
+/* Where a new record's form was filled in from (a job lead, 1.188.0). */
+.form-note { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 0.88rem; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
 .field > label { color: #6b7280; font-size: 0.85rem; }
 .field input, .field select { width: 100%; box-sizing: border-box; }

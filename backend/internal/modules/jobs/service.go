@@ -28,11 +28,12 @@ type Service struct {
 	ai        AI             // the company's AI, for blind ad rewrites (nil: off)
 	zone      *time.Location // the agency's time zone: what day it is (UseTimeZone)
 	publicURL string         // this HyPlug's address, for private links to a JD (UsePublicURL)
+	leads     Leads          // a job made from a job lead links it (LinkLeadsWith)
 }
 
-// Create adds a job; jdFileID (or "") is the job description its form was
-// filled in from, kept with the job.
-func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, jdFileID string) (View, error) {
+// Create adds a job, with what its details came from (Origin): the job
+// description is kept with the job; the job lead is linked to it.
+func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, from Origin) (View, error) {
 	if in.IntakeDate.IsZero() {
 		in.IntakeDate = s.today() // today, the agency's day, unless chosen
 	}
@@ -59,13 +60,20 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, jdF
 		if err := s.touch(ctx, tx, d.CompanyID, d.ContactID); err != nil {
 			return err
 		}
-		if err := audit.Record(ctx, tx, audit.Entry{
-			Action: "job.created", EntityType: "job", EntityID: row.ID, Changes: audit.Diff(map[string]any{}, fields(d)),
-		}); err != nil {
+		changes := audit.Diff(map[string]any{}, fields(d))
+		if from.LeadID != "" {
+			changes["jobLeadId"] = map[string]any{"from": nil, "to": from.LeadID}
+		}
+		if err := audit.Record(ctx, tx, audit.Entry{Action: "job.created", EntityType: "job", EntityID: row.ID, Changes: changes}); err != nil {
 			return err
 		}
-		if jdFileID != "" {
-			if err := linkJD(ctx, tx, jdFileID, row.ID); err != nil {
+		if from.JDFileID != "" {
+			if err := linkJD(ctx, tx, from.JDFileID, row.ID); err != nil {
+				return err
+			}
+		}
+		if from.LeadID != "" {
+			if err := s.fromLead(ctx, tx, p, from.LeadID, row.ID); err != nil {
 				return err
 			}
 		}

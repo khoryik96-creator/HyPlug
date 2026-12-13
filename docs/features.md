@@ -176,7 +176,12 @@ search bar holding its filters (Candidates: a funnel for **Filters** and
 **Owner**), the folder tabs with the view tools at their
 end (Candidates: columns, table or full resume), a count line, and once
 rows are chosen a dark bar: Email each separately, Add to folder, Select
-all, Clear.
+all, Clear. On Candidates, **Add N to a job ▾** (1.188.0, for those who may
+add candidates to jobs) lists the newest open jobs, with a box to find
+another; one click puts the chosen on that job's pipeline at its first stage
+(`POST /v1/jobs/{jobId}/applications/batch`, as if added one by one: the same
+records, scores and automations), skips anyone on it already and says so
+("Added 3 · 1 was already on it", with a link to the job).
 Rows are chosen as in a file list: click (or Ctrl/⌘+click) one, Shift+click
 for every row from the last one clicked, Ctrl/⌘+A for all shown, Esc for
 none, ↑/↓ to move between rows (Shift+↑/↓ chooses while moving), Space to
@@ -344,6 +349,13 @@ puts it in the search). "Strict must-haves" caps anyone missing one at 50.
 The shortlist is best first; opening a candidate marks the boolean's words in
 their CV. Searches are personal ("Earlier searches"), use the monthly AI
 allowance, and one with no answer after 30 minutes shows as failed.
+**From a job** (1.188.0): **Use a job** (for those who may read jobs) picks
+an open job and fills the job description with its title and description, so
+its JD is not pasted again; each result then has **Add**, which puts that
+person on the job the search was started from (or asks which open job for an
+earlier search, or one started without a job: never a job chosen since, for
+another JD), and says "Added to <job>" or, when they are on it already,
+"Already on <job>".
 **Rank the next** (1.91.0): under a finished shortlist, "Rank the next 10, 15
 or 20" sends the next candidates the search finds (searched again, in the same
 order, leaving out everyone ranked or being ranked) to the AI as a new round.
@@ -1011,7 +1023,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   seniority word alone (manager, senior, executive) is never enough; best first, with where their CV has
   those words. Those who withdrew consent, and those the user may not see, are
   left out. **Add to job** (+) puts them on it (and scores them). A job with no
-  description or ad yet asks for one instead.
+  description or ad yet asks for one instead. On the **AI says fits** tab,
+  **Add all N fits to this job** (1.188.0) adds every one the AI scope check
+  said fits in one click, skipping anyone on it already and saying so.
   **AI scope check** (1.64.0, beside the list, for those who may create
   matches): the AI reads the next **30, 100, 300 or 1,000** closest CVs
   against the job and judges the work, not the title, 20 CVs a request (as an
@@ -1532,7 +1546,9 @@ licensed job-data providers.
 posted (or "seen <day>" when the ad gives no date), its status and Find HR.
 Leads come from two sites, LinkedIn and JobStreet (1.164.0, until another is
 wanted), so the toolbar is short: words, **All · LinkedIn · JobStreet**,
-status (new, to contact, contacted, following up, became a client, ignored),
+status (new, to contact, contacted, following up, became a client, ignored;
+a lead made into a job is marked became a client: **Create job from this
+lead**, below),
 **★ My favourites** (each user stars their own leads) and **Closed too**
 (ads no longer listed are hidden until it is ticked), then **Find new ads**
 (1.169.0, one button for Find on LinkedIn and Find on JobStreet: on the site
@@ -1550,7 +1566,12 @@ list: where and when it came in, a status, a **follow-up date** and notes
 saved together (a due follow-up shows in red in the list), the star, Open the
 ad, Find HR, and the ad's text when it was kept (from Lever and Ashby boards,
 careers pages, pasted when saving by hand, or read by the companion; up to
-16,000 characters, with a note when the ad was longer). **+ Save a lead**
+16,000 characters, with a note when the ad was longer). **Create job from
+this lead** (1.188.0, for those who add jobs and change leads) opens Add job
+on Jobs filled in from the lead for checking (title, company, place, the ad's
+text as the description); adding it links the job to the lead and marks the
+lead as became a client, and the panel then shows **Job** with a link to it
+(one job per lead; see [leads.md](leads.md)). **+ Save a lead**
 takes the ad's text too. One ad is one lead: the same ad saved again (a
 LinkedIn job however its address is written, or any address with tracking
 parts such as `utm_source`) is refused with **Open its lead**, and a source

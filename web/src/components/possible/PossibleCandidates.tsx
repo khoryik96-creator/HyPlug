@@ -5,6 +5,7 @@ import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { applicationsKey, jobSuggestionsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { READING_POLLS, readingInterval } from "../search/MeaningSearch";
+import { AddAllFits } from "./AddAllFits";
 import { DismissedRow, PossibleRow } from "./PossibleRow";
 import { ScopeCheckCard } from "./ScopeCheckCard";
 import "./possible.css";
@@ -46,6 +47,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
   const [picked, setPicked] = useState<Tab | null>(null);
   const allowed = ["matching:read", "candidates:read", "documents:read", "pipeline:read"].every((p) => permissions.includes(p as Permission));
   const canMark = permissions.includes("matching:create");
+  const canAdd = permissions.includes("pipeline:update");
   const list = useQuery({
     queryKey: jobSuggestionsKey(jobId),
     queryFn: async () => {
@@ -134,6 +136,8 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
               </div>
             )}
             {found?.length === 0 && dismissed.length === 0 && meaning?.status !== "reading" && <p className="muted">No one matches yet.</p>}
+            {/* Kept while on another tab: once added, the fits leave the list, and the line says how it went. */}
+            {canAdd && <AddAllFits jobId={jobId} candidateIds={tab === "strong" ? rows.map((s) => s.candidateId) : []} onAdded={refresh} />}
             <ul className="pc-list scroll-box" role={shown.length > 1 ? "tabpanel" : undefined}
               aria-label={shown.length > 1 ? TABS.find((t) => t.key === tab)?.label : undefined}>
               {tab === "dismissed"
@@ -142,7 +146,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
                 ))
                 : rows.map((s) => (
                   <PossibleRow key={s.candidateId} s={s} showLevel={showLevel} busy={busy}
-                    canAdd={permissions.includes("pipeline:update")} canMark={canMark}
+                    canAdd={canAdd} canMark={canMark}
                     onAdd={() => { add.mutate(s.candidateId); }}
                     onNotForThis={(reason) => { dismiss.mutate({ candidateId: s.candidateId, reason }); }} />
                 ))}

@@ -213,7 +213,8 @@ func NewModules(d Deps) *Modules {
 		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity,
 	})
 	m.Leads.FindPeopleWith(leadPeople{m.Matching}) // a lead's candidates (1.171.0)
-	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0)
+	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Jobs.LinkLeadsWith(m.Leads)                  // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
 	}, d.Config.MaxUploadBytes)
