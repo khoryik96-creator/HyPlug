@@ -44,6 +44,9 @@ describe("Settings › System › Problems", () => {
     expect(rows[1]?.textContent).toContain("12");
     expect(rows[2]?.textContent).toContain("Server error");
     expect(rows[2]?.textContent).toContain("GET /v1/candidates/{candidateId}");
+    // Where in the code for what the app hit; the request to find in the logs for a server error.
+    expect(rows[1]?.querySelector("summary")?.textContent).toBe("Where in the code");
+    expect(rows[2]?.querySelector("summary")?.textContent).toBe("Request to find in the logs");
     const before = screen.getByRole("region", { name: "Seen before" });
     expect(before.textContent).toContain("LinkedIn companion 1.20.1: readProfile could not read the page");
     expect(before.textContent).toContain("1.184.0");

@@ -16,7 +16,11 @@ import (
 var (
 	// A database refusing a value says the value: invalid input syntax for type uuid: "…".
 	pgValueRe = regexp.MustCompile(`(invalid input (?:syntax|value) for [^:"\n]{1,60}: )"[^"\n]*"`)
-	linkRe    = regexp.MustCompile("(?i)\\b(?:https?|wss?|blob|file|chrome-extension)://[^\\s\"'<>()\\[\\]{}`]+")
+	// A link of any kind (https, wss, postgres, smtp, chrome-extension…): a
+	// password or token in it is taken out with its query (cleanLink).
+	linkRe = regexp.MustCompile("(?i)\\b[a-z][a-z0-9+.\\-]{0,30}://[^\\s\"'<>()\\[\\]{}`]+")
+	// Control characters (a NUL cannot even be kept); tabs and lines stay.
+	controlRe = regexp.MustCompile(`[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]`)
 	// A query string anywhere: ?name=value…, up to the next space or quote.
 	queryRe = regexp.MustCompile(`\?[^\s"'<>()=?]*=[^\s"'<>()]*`)
 	emailRe = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}`)
@@ -44,8 +48,9 @@ var (
 // squeezed (lines are kept when lines is true) and the result is cut to
 // max characters.
 func Redact(text string, max int, lines bool) string {
-	text = strings.ToValidUTF8(text, "")
-	text = cutAtSpace(text, 4*max) // bounded work; never half a word left behind
+	text = controlRe.ReplaceAllString(strings.ToValidUTF8(text, ""), "")
+	text = strings.ReplaceAll(text, "%40", "@") // an address written in a link: nurul%40mail.example.my
+	text = cutAtSpace(text, 4*max)              // bounded work; never half a word left behind
 	text = pgValueRe.ReplaceAllString(text, `$1"[value removed]"`)
 	text = linkRe.ReplaceAllStringFunc(text, cleanLink)
 	text = queryRe.ReplaceAllString(text, "")
@@ -95,10 +100,11 @@ const placeholderLetters = "abcdefghijklmnopqrstuvwxyz"
 
 func placeholder(i int) string { return "\x00pos" + placeholderLetters[i:i+1] + "\x00" }
 
-// cleanLink keeps a link's scheme, host and path, the path's tokens taken out.
+// cleanLink keeps a link's scheme, host and path, the path's tokens taken
+// out: never who signed in with it, its password, port or query.
 func cleanLink(link string) string {
 	u, err := url.Parse(link)
-	if err != nil || u.Host == "" && u.Scheme != "file" {
+	if err != nil {
 		return "[link removed]"
 	}
 	segments := strings.Split(u.EscapedPath(), "/")

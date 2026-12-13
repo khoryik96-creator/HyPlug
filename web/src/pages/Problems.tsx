@@ -23,8 +23,9 @@ export const KIND_LABELS: Record<Schemas["ProblemKind"], string> = {
   companion: "LinkedIn companion",
 };
 
-/** Each problem's fold with where in the code it happened (not a part of the page to search for). */
+/** Each problem's fold with where in the code it happened (not a part of the page to search for); a server error's is its request. */
 const WHERE = "Where in the code";
+const REQUEST = "Request to find in the logs";
 
 /** "13 Dec, 04:28" in the table (everything is under 30 days old); the full date shows on hover. */
 const seen = (iso: string) => (
@@ -126,7 +127,9 @@ function ProblemTable({ items, label }: { items: Problem[]; label: string }) {
               <td className="problem-what">
                 <span className={p.kind === "server_error" || p.kind === "page_crash" ? "badge failed" : "badge queued"}>{KIND_LABELS[p.kind]}</span>
                 <span className="problem-message">{p.message}</span>
-                {p.where && <details className="small problem-where"><summary>{WHERE}</summary><pre>{p.where}</pre></details>}
+                {p.where && <details className="small problem-where">
+                  <summary>{p.kind === "server_error" ? REQUEST : WHERE}</summary><pre>{p.where}</pre>
+                </details>}
               </td>
               <td data-label="Page"><code>{breakable(p.route)}</code></td>
               <td data-label="Version">{p.version}</td>

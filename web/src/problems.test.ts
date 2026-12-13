@@ -31,6 +31,18 @@ describe("problems people hit", () => {
     });
   });
 
+  it("sends where in the code, from the frame that failed, whatever the browser", () => {
+    const chrome = new TypeError("Cannot read properties of null (reading 'stageId')");
+    chrome.stack = "TypeError: Cannot read properties of null (reading 'stageId')\n    at moveCard (https://hyplug.example/assets/JobDetail-x.js:88:1450)\n    at onDrop (https://hyplug.example/assets/JobDetail-x.js:90:12)";
+    reportProblem("page_error", chrome);
+    expect(sentBody(post, 0)).toMatchObject({ where: "at moveCard (https://hyplug.example/assets/JobDetail-x.js:88:1450)\nat onDrop (https://hyplug.example/assets/JobDetail-x.js:90:12)" });
+    // Firefox and Safari start with the frame that failed, not the message.
+    const firefox = new TypeError("can't access property \"stageId\", card is null");
+    firefox.stack = "moveCard@https://hyplug.example/assets/JobDetail-x.js:88:1450\nonDrop@https://hyplug.example/assets/JobDetail-x.js:90:12\n";
+    reportProblem("page_error", firefox);
+    expect(sentBody(post, 1)).toMatchObject({ where: "moveCard@https://hyplug.example/assets/JobDetail-x.js:88:1450\nonDrop@https://hyplug.example/assets/JobDetail-x.js:90:12" });
+  });
+
   it("sends the same problem once a minute, and at most 20 from a page load", () => {
     for (let i = 0; i < 5; i++) reportProblem("page_error", new Error("Maximum update depth exceeded"));
     expect(post).toHaveBeenCalledTimes(1);

@@ -54,30 +54,34 @@ func TestTheAccessLogLeavesSecretsOutOfPaths(t *testing.T) {
 }
 
 // A server error (500) is handed to OnServerError once its answer is
-// written (the Problems list keeps it), a panic too; an expected error (a
-// 4xx) and a client gone away are not.
+// sent (the Problems list keeps it), a panic too; an expected error (a 4xx,
+// a 503 said on purpose) and a client gone away are not.
 func TestServerErrorsAreHandedOn(t *testing.T) {
 	var got []ServerError
-	hook := func(_ context.Context, e ServerError) { got = append(got, e) }
+	var w *httptest.ResponseRecorder
+	hook := func(_ context.Context, e ServerError) {
+		assert.True(t, w.Flushed, "the answer is sent before the error is recorded: nobody waits on it")
+		got = append(got, e)
+	}
 	serve := func(h http.HandlerFunc) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
+		w = httptest.NewRecorder()
 		observe(slog.New(slog.NewJSONHandler(io.Discard, nil)), "", nil, hook, h).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/things?q=x", nil))
 		return w
 	}
 
-	w := serve(func(w http.ResponseWriter, r *http.Request) {
+	failed := serve(func(w http.ResponseWriter, r *http.Request) {
 		setCaller(r.Context(), authz.NewPrincipalWithAccess("ten_1", "usr_1", "", "", api.RoleRecruiter, nil, authz.Scope{}))
 		setRoute(r.Context(), "/v1/things")
 		WriteError(w, r, errors.New("reading things: connection refused"))
 	})
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusInternalServerError, failed.Code)
 	require.Len(t, got, 1)
 	assert.Equal(t, "ten_1", got[0].Principal.TenantID)
 	assert.Equal(t, "usr_1", got[0].Principal.UserID)
 	assert.Equal(t, http.MethodGet, got[0].Method)
 	assert.Equal(t, "/v1/things", got[0].Route)
 	assert.Equal(t, "/v1/things", got[0].Path, "never the query string")
-	assert.Equal(t, w.Header().Get("X-Request-Id"), got[0].RequestID)
+	assert.Equal(t, failed.Header().Get("X-Request-Id"), got[0].RequestID)
 	assert.EqualError(t, got[0].Err, "reading things: connection refused")
 
 	serve(func(http.ResponseWriter, *http.Request) { panic("boom") })
@@ -86,10 +90,14 @@ func TestServerErrorsAreHandedOn(t *testing.T) {
 	assert.Empty(t, got[1].Principal.TenantID, "nobody signed in")
 
 	serve(func(w http.ResponseWriter, r *http.Request) { WriteError(w, r, apperr.NotFound("thing")) })
+	unavailable := serve(func(w http.ResponseWriter, r *http.Request) {
+		WriteError(w, r, apperr.New(api.ErrorCodeSERVICEUNAVAILABLE, "Files cannot be checked for viruses right now.").WithCause(errors.New("dial unix: no such file")))
+	})
+	assert.Equal(t, http.StatusServiceUnavailable, unavailable.Code)
 	serve(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithCancel(r.Context())
 		cancel()
 		WriteError(w, r.WithContext(ctx), context.Canceled)
 	})
-	assert.Len(t, got, 2, "a 404 and a client gone away are no server errors")
+	assert.Len(t, got, 2, "a 404, a 503 said on purpose and a client gone away are no server errors")
 }

@@ -33,6 +33,23 @@ func TestRedactTakesOutWhatNamesAPersonOrShowsMoney(t *testing.T) {
 	}
 }
 
+// A link of any kind keeps no password, port or query; an address written
+// in a link (%40) is an address; a control character (a NUL cannot even be
+// kept) is dropped and cannot pass for a kept position.
+func TestRedactTakesOutPasswordsInAnyLinkAndWrittenAddresses(t *testing.T) {
+	for in, want := range map[string]string{
+		"connect postgres://hp:s3cretPassw0rd@db.example:5432/hiringplug failed":             "connect postgres://db.example/hiringplug failed",
+		"smtp://mailer:p!ss@smtp.example:587 refused":                                        "smtp://smtp.example refused",
+		"redis://:Zq8vR2mT@cache.example:6379/0 down":                                        "redis://cache.example/[token] down",
+		"GET https://graph.example.com/v1.0/users/nurul%40mail.example.my/messages: timeout": "GET https://graph.example.com/v1.0/users/[email removed]/messages: timeout",
+		"no mailbox nurul%40mail.example.my":                                                 "no mailbox [email removed]",
+		"bad\x00name \x00posa\x00 here\x1b[0m":                                               "badname posa here[0m",
+	} {
+		assert.Equal(t, want, Redact(in, maxMessage, false), in)
+	}
+	assert.Equal(t, "a b\nc", Redact("a\tb\nc", maxDetail, true), "lines stay, a tab is a space")
+}
+
 // Where in a script a stack frame is stays (a line and a column), and a
 // link keeps no port.
 func TestRedactKeepsWhereInTheCode(t *testing.T) {

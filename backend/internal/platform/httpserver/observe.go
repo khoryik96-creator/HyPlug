@@ -48,6 +48,9 @@ func observe(logger *slog.Logger, clientIPHeader string, secrets secretPaths, on
 				}
 			}
 			if info.failure != nil && onServerError != nil {
+				// The answer goes out first: whoever asked never waits on the
+				// recording (up to its time limit when the database is slow).
+				_ = http.NewResponseController(rec).Flush()
 				onServerError(ctx, ServerError{Principal: info.principal, Method: r.Method, Route: info.route,
 					Path: secrets.redact(r.URL.Path), RequestID: id, Err: info.failure})
 			}

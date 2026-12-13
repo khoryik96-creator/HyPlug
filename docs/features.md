@@ -3626,7 +3626,8 @@ and the web app sends the same problem at most once a minute and 20 per page
 load. A problem not seen for 30 days is deleted (audited, as each new one is).
 The server's alert email adds a line such as "New since 1.185.0: 3 problems,
 11 people" when there are new problems. Answers the server gave on purpose
-(a refused save, a missing record), a dropped connection, a page an update
+(a refused save, a missing record, Outlook not connected or another service
+away: a 502 or 503), a dropped connection, a page an update
 took away and errors on pages used without signing in (careers, shortlist
 and booking links) are not listed.
 

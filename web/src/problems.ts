@@ -55,8 +55,16 @@ function describe(error: unknown): string {
   return "";
 }
 
+/**
+ * Where in the code: the first frames of the stack, and of React's component
+ * stack. Chrome starts the stack with the message ("TypeError: …"), left out;
+ * Firefox and Safari start with the frame that failed, kept.
+ */
 function stackOf(error: unknown, componentStack?: string | null): string {
-  const lines = error instanceof Error && error.stack ? error.stack.split("\n").slice(1, 7) : [];
+  const stack = error instanceof Error ? error.stack ?? "" : "";
+  const head = error instanceof Error ? String(error) : "";
+  const frames = head !== "" && stack.startsWith(head) ? stack.slice(head.length) : stack;
+  const lines = frames.split("\n").filter((l) => l.trim() !== "").slice(0, 6);
   const components = (componentStack ?? "").split("\n").filter((l) => l.trim() !== "").slice(0, 4);
   return [...lines, ...components].map((l) => l.trim()).join("\n").slice(0, 4000);
 }

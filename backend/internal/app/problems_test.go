@@ -136,6 +136,17 @@ func TestReportedProblemsAreCleanedBeforeTheyAreKept(t *testing.T) {
 	assert.Equal(t, "LinkedIn companion 1.20.1: readProfile could not read the page", got["companion"].Message)
 	assert.Equal(t, "#/contacts/:id", got["companion"].Route)
 
+	// A NUL (which the database cannot keep) is dropped, not a server error.
+	assert.True(t, a.reportProblem(recruiter, map[string]any{"kind": "page_error", "message": "Broken\x00 value", "route": "#/jobs\x00",
+		"version": "1.185.0", "where": "at x (\x00posa\x00)"}))
+	for _, p := range a.problems(owner).Items {
+		if p.Kind == "page_error" {
+			assert.Equal(t, "Broken value", p.Message)
+			assert.Equal(t, "#/jobs", p.Route)
+			assert.Equal(t, "at x (posa)", *p.Where)
+		}
+	}
+
 	res := a.request(http.MethodPost, "/v1/problems", recruiter, map[string]any{"kind": "server_error", "route": "#/", "version": "1.185.0"})
 	assert.Equal(t, http.StatusBadRequest, res.Status, "only the server says it failed")
 	res = a.request(http.MethodPost, "/v1/problems", "", map[string]any{"kind": "page_error", "route": "#/", "version": "1.185.0"})
