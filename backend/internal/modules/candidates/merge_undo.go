@@ -107,7 +107,7 @@ func (s *Service) unfill(ctx context.Context, q *store.Queries, keep store.Candi
 	current := fromRow(keep).Profile
 	restored, changed := UnfillFrom(current, before, after, m.Filled)
 	if changed != "" {
-		return mergeChanged(fmt.Sprintf("%s's %s was changed", FullName(current), FieldWords(changed)))
+		return mergeChanged(FieldChanged(FullName(current), changed))
 	}
 	if _, err := q.UpdateCandidate(ctx, updateParams(keep.ID, int(keep.Version), restored)); err != nil {
 		return err

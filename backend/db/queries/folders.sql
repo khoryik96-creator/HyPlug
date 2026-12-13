@@ -113,5 +113,8 @@ SELECT coalesce(jsonb_agg(to_jsonb(gone)), '[]'::jsonb)::jsonb AS rows FROM gone
 -- name: MoveItemsBack :many
 UPDATE folder_item SET item_id = @to_id WHERE item_id = @from_id AND folder_id = ANY(@folder_ids::text[]) RETURNING folder_id;
 
+-- A folder deleted since is left out (the undo goes on without it).
 -- name: RestoreItems :execrows
-INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x ON CONFLICT DO NOTHING;
+INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x
+WHERE EXISTS (SELECT 1 FROM folder f WHERE f.id = x->>'folder_id')
+ON CONFLICT DO NOTHING;

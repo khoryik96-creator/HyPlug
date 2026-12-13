@@ -289,5 +289,9 @@ UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id R
 -- name: MoveShortlistsBack :many
 UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id AND email_id = ANY(@email_ids::text[]) RETURNING email_id;
 
+-- An email deleted since is left out (the undo goes on without it): it is
+-- there while it names someone, or while the user may see it.
 -- name: RestoreShortlistMentions :execrows
-INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x ON CONFLICT DO NOTHING;
+INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x
+WHERE EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = x->>'email_id') OR EXISTS (SELECT 1 FROM email e WHERE e.id = x->>'email_id')
+ON CONFLICT DO NOTHING;

@@ -72,6 +72,17 @@ func FieldWords(name string) string {
 	return name
 }
 
+// FieldChanged says a field filled at a merge was changed since ("Farid
+// Hassan's tags were changed"), why an undo is refused.
+func FieldChanged(name, field string) string {
+	verb := "was"
+	switch field {
+	case "tags", "skills", "certifications":
+		verb = "were"
+	}
+	return name + "'s " + FieldWords(field) + " " + verb + " changed"
+}
+
 // UnfillFrom undoes FillFrom: each field the merge filled (filled) goes back
 // to what the candidate kept had before (before), as long as it still holds
 // what the merge gave it (after). It returns the profile with those fields

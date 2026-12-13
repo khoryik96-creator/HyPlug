@@ -254,3 +254,41 @@ func mergeIDs(ms []api.CandidateMergeRecord) []string {
 	}
 	return out
 }
+
+// A folder or an email that held both candidates, deleted after the merge, is
+// no reason to refuse the undo: the duplicate goes back in what is still there.
+func TestUndoingAMergeAfterAFolderOrEmailThatHeldBothWasDeleted(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter]
+	keep := a.createCandidate(rec.Token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	dup := a.createCandidate(rec.Token, map[string]any{"firstName": "Nurul", "lastName": "Huda", "email": "nurul.huda@example.com"})
+	gone := a.folder(http.MethodPost, "/v1/folders", rec.Token, map[string]any{"kind": "candidate", "name": "Payroll"}, http.StatusCreated)
+	kept := a.folder(http.MethodPost, "/v1/folders", rec.Token, map[string]any{"kind": "candidate", "name": "Finance"}, http.StatusCreated)
+	for _, f := range []string{gone.Id, kept.Id} {
+		a.folder(http.MethodPost, "/v1/folders/"+f+"/items", rec.Token, map[string]any{"itemIds": []string{keep.Id, dup.Id}}, http.StatusOK)
+	}
+	// A shortlist email that named both.
+	var email string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `INSERT INTO email (tenant_id, to_addresses, subject, body, sent_by, sender_name, reply_to)
+		VALUES ($1, ARRAY['hr@majufoods.test'], 'Shortlist: Finance Manager', 'Two candidates', $2, 'Recruiter', 'r@mail.test') RETURNING id`, tenant.ID, rec.ID).Scan(&email))
+	_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO email_candidate (tenant_id, email_id, candidate_id, position) VALUES ($1, $2, $3, 1), ($1, $2, $4, 2)`,
+		tenant.ID, email, keep.Id, dup.Id)
+	require.NoError(t, err)
+
+	res := a.request(http.MethodPost, "/v1/candidates/"+keep.Id+"/merge", rec.Token, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	merges := a.merges(rec.Token, keep.Id)
+	require.Len(t, merges, 1)
+	a.folder(http.MethodDelete, "/v1/folders/"+gone.Id, rec.Token, nil, http.StatusNoContent)
+	_, err = testutil.Current.Admin.Exec(ctx, `DELETE FROM email WHERE id = $1`, email)
+	require.NoError(t, err)
+
+	res = a.undoMerge(rec.Token, merges[0].Id)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var inFolder api.CandidatePage
+	a.request(http.MethodGet, "/v1/candidates?folder="+kept.Id, rec.Token, nil).JSON(&inFolder)
+	assert.ElementsMatch(t, []string{keep.Id, dup.Id}, candidateIDs(inFolder.Items), "both in the folder still there")
+}

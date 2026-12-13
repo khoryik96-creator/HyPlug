@@ -355,9 +355,12 @@ func (q *Queries) RenameFolder(ctx context.Context, arg RenameFolderParams) (int
 }
 
 const restoreItems = `-- name: RestoreItems :execrows
-INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements($1::jsonb) AS x ON CONFLICT DO NOTHING
+INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements($1::jsonb) AS x
+WHERE EXISTS (SELECT 1 FROM folder f WHERE f.id = x->>'folder_id')
+ON CONFLICT DO NOTHING
 `
 
+// A folder deleted since is left out (the undo goes on without it).
 func (q *Queries) RestoreItems(ctx context.Context, rows []byte) (int64, error) {
 	result, err := q.db.Exec(ctx, restoreItems, rows)
 	if err != nil {
