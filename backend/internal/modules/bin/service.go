@@ -59,6 +59,18 @@ func (s *Service) linked(ctx context.Context, tx pgx.Tx, kind, id string) (label
 	return
 }
 
+// placed counts the placements that keep a record out of the Bin: those on
+// its applications, and those with none on the jobs that would go with it
+// (imported from JobAdder, 1.193.0: deleting the jobs would delete them).
+func (s *Service) placed(ctx context.Context, tx pgx.Tx, tenantID string, apps []Application, jobs []string) (int, error) {
+	n, err := s.deps.Pipeline.Placed(ctx, tx, appIDs(apps))
+	if err != nil || len(jobs) == 0 {
+		return n, err
+	}
+	m, err := s.deps.Pipeline.PlacedOnJobs(ctx, tx, tenantID, jobs)
+	return n + m, err
+}
+
 // Check says what deleting a record would take with it, and whether it may be deleted.
 func (s *Service) Check(ctx context.Context, p authz.Principal, kind, id string) (Check, error) {
 	var out Check
@@ -68,7 +80,7 @@ func (s *Service) Check(ctx context.Context, p authz.Principal, kind, id string)
 			return err
 		}
 		out = Check{Label: label, Contacts: len(contacts), Jobs: len(jobs), Application: len(apps)}
-		if placed, err := s.deps.Pipeline.Placed(ctx, tx, appIDs(apps)); err != nil {
+		if placed, err := s.placed(ctx, tx, p.TenantID, apps, jobs); err != nil {
 			return err
 		} else if placed > 0 {
 			out.Blocked = placedReason(placed)
@@ -110,7 +122,7 @@ func (s *Service) Bin(ctx context.Context, p authz.Principal, kind, id, moveTo s
 		} else if kind == "company" {
 			went = WentWith{Contacts: contacts, Jobs: jobs}
 		}
-		if placed, err := d.Pipeline.Placed(ctx, tx, appIDs(apps)); err != nil {
+		if placed, err := s.placed(ctx, tx, p.TenantID, apps, went.Jobs); err != nil {
 			return err
 		} else if placed > 0 {
 			return apperr.New(api.ErrorCodeBINBLOCKED, placedReason(placed))

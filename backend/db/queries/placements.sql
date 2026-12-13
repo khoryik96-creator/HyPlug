@@ -312,3 +312,8 @@ WHERE p.status = 'active' AND m.fee_amount IS NOT NULL AND p.imported_from IS NO
   AND (sqlc.narg(start_from)::date IS NULL OR p.start_date >= sqlc.narg(start_from))
   AND (sqlc.narg(start_to)::date IS NULL OR p.start_date <= sqlc.narg(start_to))
 GROUP BY m.fee_currency;
+
+-- The placements imported from JobAdder on some jobs (they have no
+-- application): the Bin keeps a company whose jobs have one.
+-- name: ImportedPlacementsOnJobs :one
+SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_order_id = ANY(@job_ids::text[]);

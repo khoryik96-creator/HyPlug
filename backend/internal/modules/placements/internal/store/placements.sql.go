@@ -441,6 +441,19 @@ func (q *Queries) ImportedFeeTotals(ctx context.Context, arg ImportedFeeTotalsPa
 	return items, nil
 }
 
+const importedPlacementsOnJobs = `-- name: ImportedPlacementsOnJobs :one
+SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_order_id = ANY($1::text[])
+`
+
+// The placements imported from JobAdder on some jobs (they have no
+// application): the Bin keeps a company whose jobs have one.
+func (q *Queries) ImportedPlacementsOnJobs(ctx context.Context, jobIds []string) (int32, error) {
+	row := q.db.QueryRow(ctx, importedPlacementsOnJobs, jobIds)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertImportedPlacement = `-- name: InsertImportedPlacement :one
 INSERT INTO placement (tenant_id, job_order_id, jobadder_person_id, candidate_name, imported_from, source_status, status,
   start_date, end_date, guarantee_days, job_title, company_name, job_type, created_by, created_at)

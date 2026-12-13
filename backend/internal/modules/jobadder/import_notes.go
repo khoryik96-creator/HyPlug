@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -103,8 +104,12 @@ func (im *importer) writeNotes(ctx context.Context, tx pgx.Tx, notes []note) err
 	if err != nil {
 		return err
 	}
-	person := make(map[string]string, len(people))
+	person, erased := make(map[string]string, len(people)), map[string]bool{}
 	for _, p := range people {
+		if p.ErasedAt != nil { // deleted for good in HyPlug: nothing more is kept about them
+			erased[p.JobadderID] = true
+			continue
+		}
 		person[p.JobadderID] = p.ID
 	}
 	rows, err := q.JobadderNotesByJobadderIDs(ctx, ids)
@@ -118,6 +123,7 @@ func (im *importer) writeNotes(ctx context.Context, tx pgx.Tx, notes []note) err
 	var added, updated, kept []string
 	c := &im.counts.Notes
 	for _, n := range notes {
+		n.about = slices.DeleteFunc(n.about, func(c string) bool { return erased[c] })
 		old, found := have[n.jobadderID]
 		if len(n.about) == 0 && !found {
 			c.NotAboutPeople++

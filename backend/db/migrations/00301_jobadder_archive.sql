@@ -6,8 +6,10 @@
 -- only to roles that may see salaries. Their notes and files are kept too.
 -- Archive people are found in candidate search and open on a read-only page;
 -- "Bring into HyPlug" makes (or joins) a live candidate, and the archive row
--- then points at them. Keyed by JobAdder's own ids, so the import can run
--- again: it adds what is new and changes nothing a person has brought in.
+-- then points at them (a merge moves it to the candidate kept; one deleted
+-- for good takes the archive's record of them along). Keyed by JobAdder's
+-- own ids, so the import can run again: it adds what is new and changes
+-- nothing a person has brought in.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -50,12 +52,16 @@ CREATE TABLE jobadder_person (
   candidate_id     text,
   brought_by       text,
   brought_at       timestamptz,
+  -- That candidate was deleted for good (the Bin): the record, pay, files
+  -- and the notes only about them went with them; the row stays, emptied,
+  -- so that a later import leaves them out rather than bringing them back.
+  erased_at        timestamptz,
   import_id        text NOT NULL,
   imported_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, jobadder_id),
   UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, import_id) REFERENCES jobadder_import (tenant_id, id),
-  -- A candidate deleted for good leaves the archive row to bring in again.
+  -- A candidate deleted for good: the row is emptied first (erased_at).
   FOREIGN KEY (tenant_id, candidate_id) REFERENCES candidate (tenant_id, id) ON DELETE SET NULL (candidate_id),
   CHECK ((candidate_id IS NULL) OR (brought_at IS NOT NULL))
 );

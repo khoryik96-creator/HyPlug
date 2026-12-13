@@ -47,7 +47,7 @@ func (s *Service) Search(ctx context.Context, p authz.Principal, q string, limit
 	}
 	out := []Found{}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		rows, err := store.New(tx).SearchJobadderPeople(ctx, store.SearchJobadderPeopleParams{Words: words, Digits: digits, RowLimit: int32(limit + 1)})
+		rows, err := store.New(tx).SearchJobadderPeople(ctx, store.SearchJobadderPeopleParams{Words: words, Digits: digits, RowLimit: int32(limit + 1)}) //nolint:gosec // limit is 1..50 per the contract
 		if err != nil {
 			return err
 		}

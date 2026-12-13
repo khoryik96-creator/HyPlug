@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // Archive names the JobAdder archive's people (jobadder module): who an
@@ -99,6 +100,23 @@ func (m *Module) ImportPlacement(ctx context.Context, tx pgx.Tx, id string, in I
 	return id, putMoney(ctx, q, id, money)
 }
 
+// ImportedOnJobs counts the imported placements on some jobs, whatever the
+// user may see (row-level security shows them only to roles that see every
+// candidate): the Bin keeps a company whose jobs have one, as it keeps one
+// with a placement recorded here (deleting its jobs would delete them).
+func (m *Module) ImportedOnJobs(ctx context.Context, tx pgx.Tx, tenantID string, jobIDs []string) (int, error) {
+	if len(jobIDs) == 0 {
+		return 0, nil
+	}
+	var n int32
+	err := database.AsSystem(ctx, tx, tenantID, func() error {
+		var err error
+		n, err = store.New(tx).ImportedPlacementsOnJobs(ctx, jobIDs)
+		return err
+	})
+	return int(n), err
+}
+
 // appID is a placement's application ("" for an imported one: none).
 func appID(r store.Placement) string {
 	if r.ApplicationID == nil {
@@ -107,12 +125,17 @@ func appID(r store.Placement) string {
 	return *r.ApplicationID
 }
 
-// importedOf says where a placement came from (nil: recorded here).
-func importedOf(r store.Placement) *Imported {
+// importedOf says where a placement came from (nil: recorded here); its
+// archive person is left out once gone.
+func importedOf(r store.Placement, personGone bool) *Imported {
 	if r.ImportedFrom == nil {
 		return nil
 	}
-	return &Imported{From: *r.ImportedFrom, SourceStatus: r.SourceStatus, PersonID: r.JobadderPersonID}
+	im := &Imported{From: *r.ImportedFrom, SourceStatus: r.SourceStatus, PersonID: r.JobadderPersonID}
+	if personGone {
+		im.PersonID = nil
+	}
+	return im
 }
 
 func errImported() error {
@@ -122,8 +145,10 @@ func errImported() error {
 // importedApps is what the views show of imported placements' jobs and
 // people: the job (its title and company, when JobAdder's sheet left them
 // out) from the jobs module, the person from the archive (the live
-// candidate once brought in), else the name JobAdder gave.
-func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Placement) (map[string]Application, error) {
+// candidate once brought in), else the name JobAdder gave. gone are the
+// placements whose archive person is no longer kept (deleted for good in
+// HyPlug): there is no record of them to open.
+func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Placement) (out map[string]Application, gone map[string]bool, err error) {
 	jobIDs, people := []string{}, []string{}
 	for _, r := range rows {
 		if r.ImportedFrom == nil || r.JobOrderID == nil {
@@ -134,18 +159,18 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 			people = append(people, *r.JobadderPersonID)
 		}
 	}
-	out := map[string]Application{}
+	out, gone = map[string]Application{}, map[string]bool{}
 	if len(jobIDs) == 0 {
-		return out, nil
+		return out, gone, nil
 	}
 	jobs, err := s.applications.OnJobs(ctx, tx, jobIDs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	named := map[string]ArchivePerson{}
 	if len(people) > 0 && s.archive != nil {
 		if named, err = s.archive.People(ctx, tx, people); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	for _, r := range rows {
@@ -163,11 +188,13 @@ func (s *Service) importedApps(ctx context.Context, tx pgx.Tx, rows []store.Plac
 				if person.CandidateID != nil {
 					a.CandidateID = *person.CandidateID
 				}
+			} else if s.archive != nil {
+				gone[r.ID] = true
 			}
 		}
 		out[r.ID] = a
 	}
-	return out, nil
+	return out, gone, nil
 }
 
 // importedFeeLines are the fees of the imported placements on some jobs (a

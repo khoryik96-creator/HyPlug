@@ -48,6 +48,7 @@ func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candi
 		switch e.Code {
 		case api.ErrorCodeDOCUMENTLIMIT, api.ErrorCodeFILELIMIT, api.ErrorCodeUNSUPPORTEDMEDIATYPE, api.ErrorCodeFILEINFECTED:
 			return false, undo, nil
+		default: // any other refusal stops the bring-in
 		}
 	}
 	return err == nil, undo, err

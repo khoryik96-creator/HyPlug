@@ -211,12 +211,16 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, p
 // owners are the archive rows the files belong to, by "candidates/<id>"
 // and "notes/<id>" (on a dry run, also those the run would keep).
 func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes []string) (map[string]string, error) {
-	out := map[string]string{}
+	out, erased := map[string]string{}, map[string]bool{}
 	people, err := q.JobadderPeopleByJobadderIDs(ctx, candidates)
 	if err != nil {
 		return nil, err
 	}
 	for _, p := range people {
+		if p.ErasedAt != nil { // deleted for good in HyPlug: no file of theirs is kept
+			erased["candidates/"+p.JobadderID] = true
+			continue
+		}
 		out["candidates/"+p.JobadderID] = p.ID
 	}
 	kept, err := q.JobadderNotesByJobadderIDs(ctx, notes)
@@ -241,7 +245,7 @@ func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, no
 		if err := rows.Scan(&key); err != nil {
 			return nil, err
 		}
-		if out[key] == "" {
+		if out[key] == "" && !erased[key] {
 			out[key] = "(would be kept)"
 		}
 	}

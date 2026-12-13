@@ -10,9 +10,10 @@ RETURNING id;
 -- name: FinishJobadderImport :exec
 UPDATE jobadder_import SET counts = @counts, finished_at = now() WHERE id = @id;
 
--- The archive people already kept, of these JobAdder ids (a batch of a run).
+-- The archive people already kept, of these JobAdder ids (a batch of a run;
+-- erased_at: deleted for good in HyPlug, left out).
 -- name: JobadderPeopleByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256, candidate_id FROM jobadder_person
+SELECT id, jobadder_id, record_sha256, candidate_id, erased_at FROM jobadder_person
 WHERE jobadder_id = ANY(@jobadder_ids::text[]);
 
 -- name: InsertJobadderPerson :one
@@ -28,7 +29,7 @@ RETURNING id;
 UPDATE jobadder_person SET record = @record, record_sha256 = @record_sha256, first_name = @first_name, last_name = @last_name,
   email = sqlc.narg(email), phone = sqlc.narg(phone), mobile = sqlc.narg(mobile), current_title = sqlc.narg(current_title),
   current_employer = sqlc.narg(current_employer), last_active_at = sqlc.narg(last_active_at), import_id = @import_id, imported_at = now()
-WHERE id = @id AND candidate_id IS NULL;
+WHERE id = @id AND candidate_id IS NULL AND erased_at IS NULL;
 
 -- name: SetJobadderCompensation :exec
 INSERT INTO jobadder_person_compensation (person_id, tenant_id, fields, original)
@@ -76,7 +77,7 @@ SELECT new_id('jaf')::text;
 -- name: SearchJobadderPeople :many
 SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at
 FROM jobadder_person
-WHERE candidate_id IS NULL
+WHERE candidate_id IS NULL AND erased_at IS NULL
   AND ((cardinality(@words::text[]) > 0
         AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)))
     OR (@digits::text <> '' AND phone_digits LIKE '%' || @digits::text || '%'))
@@ -84,12 +85,12 @@ ORDER BY last_active_at DESC NULLS LAST, id
 LIMIT @row_limit;
 
 -- name: GetJobadderPerson :one
-SELECT * FROM jobadder_person WHERE id = @id;
+SELECT * FROM jobadder_person WHERE id = @id AND erased_at IS NULL;
 
 -- Bring into HyPlug: the row held until the transaction ends (two people
 -- bringing the same one in at once make one candidate).
 -- name: LockJobadderPerson :one
-SELECT * FROM jobadder_person WHERE id = @id FOR UPDATE;
+SELECT * FROM jobadder_person WHERE id = @id AND erased_at IS NULL FOR UPDATE;
 
 -- name: SetJobadderPersonBrought :exec
 UPDATE jobadder_person SET candidate_id = @candidate_id, brought_by = @brought_by, brought_at = now() WHERE id = @id;
@@ -157,7 +158,7 @@ WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]) AND target_i
 
 -- Archive people of some JobAdder candidate ids (a placement's person).
 -- name: JobadderPeopleIDs :many
-SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY(@jobadder_ids::text[]) AND erased_at IS NULL;
 
 -- name: JobadderInvoicesByJobadderIDs :many
 SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY(@jobadder_ids::text[]);
@@ -178,4 +179,51 @@ WHERE id = @id;
 -- Archive people by id, for an imported placement (who, and the live
 -- candidate once brought in).
 -- name: JobadderPeopleByIDs :many
-SELECT id, first_name, last_name, jobadder_id, candidate_id FROM jobadder_person WHERE id = ANY(@ids::text[]);
+SELECT id, first_name, last_name, jobadder_id, candidate_id FROM jobadder_person WHERE id = ANY(@ids::text[]) AND erased_at IS NULL;
+
+-- The company of the transaction (the archive's own work as the system:
+-- a merge or the Bin follows every archive row, whoever started it).
+-- name: ArchiveTenant :one
+SELECT app_current_tenant()::text;
+
+-- A merge: the archive rows brought in as the duplicate now open the
+-- candidate kept (and an undo moves exactly those back).
+-- name: MoveJobadderPeopleToCandidate :many
+UPDATE jobadder_person SET candidate_id = @to_id::text
+WHERE candidate_id = @from_id::text AND (sqlc.narg(only_ids)::text[] IS NULL OR id = ANY(sqlc.narg(only_ids)::text[]))
+RETURNING id;
+
+-- A candidate deleted for good (the Bin): the archive people brought in as
+-- them, and the stored files to remove with them: their own, and those of
+-- the notes about no one else.
+-- name: JobadderPeopleOfCandidate :many
+SELECT id FROM jobadder_person WHERE candidate_id = @candidate_id::text;
+
+-- name: JobadderFilesToErase :many
+SELECT f.storage_key FROM jobadder_file f
+WHERE f.person_id = ANY(@person_ids::text[])
+   OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = ANY(@person_ids::text[])
+                    AND NOT EXISTS (SELECT 1 FROM jobadder_note_person o WHERE o.note_id = l.note_id AND NOT o.person_id = ANY(@person_ids::text[])));
+
+-- Their notes about no one else go (their files with them); the notes also
+-- about others stay, without them.
+-- name: DeleteJobadderNotesOnlyAbout :exec
+DELETE FROM jobadder_note n
+WHERE n.id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = ANY(@person_ids::text[]))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_note_person o WHERE o.note_id = n.id AND NOT o.person_id = ANY(@person_ids::text[]));
+
+-- name: UnlinkJobadderNotePeople :exec
+DELETE FROM jobadder_note_person WHERE person_id = ANY(@person_ids::text[]);
+
+-- name: DeleteJobadderFilesOfPeople :exec
+DELETE FROM jobadder_file WHERE person_id = ANY(@person_ids::text[]);
+
+-- name: DeleteJobadderCompensations :exec
+DELETE FROM jobadder_person_compensation WHERE person_id = ANY(@person_ids::text[]);
+
+-- The row stays, emptied, keyed by the JobAdder id: a later import leaves
+-- them out.
+-- name: EraseJobadderPeople :exec
+UPDATE jobadder_person SET record = '{}', record_sha256 = encode(sha256('{}'::bytea), 'hex'), first_name = '', last_name = '',
+  email = NULL, phone = NULL, mobile = NULL, current_title = NULL, current_employer = NULL, last_active_at = NULL, erased_at = now()
+WHERE id = ANY(@person_ids::text[]);

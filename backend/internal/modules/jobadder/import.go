@@ -38,6 +38,7 @@ type ImportCounts struct {
 	People struct {
 		Added, Updated, Unchanged int
 		Kept                      int // brought into HyPlug since: left as they were
+		Erased                    int // deleted for good in HyPlug since: left out
 		NoProfile                 int // only referred to in the export: no profile to keep
 		WithPay                   int // with fields that hold pay (kept in their own table)
 	}
@@ -298,7 +299,7 @@ func (im *importer) summary() map[string]any {
 	c := im.counts
 	return map[string]any{
 		"people": map[string]int{"added": c.People.Added, "updated": c.People.Updated, "unchanged": c.People.Unchanged,
-			"kept": c.People.Kept, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
+			"kept": c.People.Kept, "erased": c.People.Erased, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
 		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
 			"notAboutPeople": c.Notes.NotAboutPeople},
 		"files":     map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},

@@ -398,7 +398,7 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 	if err != nil {
 		return nil, err
 	}
-	imported, err := s.importedApps(ctx, tx, rows)
+	imported, personGone, err := s.importedApps(ctx, tx, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -449,7 +449,7 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 			d.InvoiceStatus = Invoiced // invoiced in JobAdder: never one to chase here
 		}
 		v := View{
-			ID: r.ID, Version: int(r.Version), ApplicationID: appID(r), App: OnSheet(app, d.Sheet), Details: d, Imported: importedOf(r),
+			ID: r.ID, Version: int(r.Version), ApplicationID: appID(r), App: OnSheet(app, d.Sheet), Details: d, Imported: importedOf(r, personGone[r.ID]),
 			Money: money[r.ID], MoneyHidden: !seeMoney, Invoicing: invoicing[r.ID], CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		}
 		if rv, ok := retainers[r.ID]; ok {

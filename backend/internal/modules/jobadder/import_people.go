@@ -127,7 +127,7 @@ func (im *importer) people(ctx context.Context) error {
 		return err
 	}
 	c := &im.counts.People
-	im.counts.People.NoProfile = all - (c.Added + c.Updated + c.Unchanged + c.Kept)
+	im.counts.People.NoProfile = all - (c.Added + c.Updated + c.Unchanged + c.Kept + c.Erased)
 	return nil
 }
 
@@ -153,6 +153,9 @@ func (im *importer) writePeople(ctx context.Context, tx pgx.Tx, people []person)
 		}
 		old, found := have[p.jobadderID]
 		switch {
+		case found && old.ErasedAt != nil:
+			c.Erased++ // deleted for good in HyPlug: never brought back
+			continue
 		case found && old.RecordSha256 == p.sha:
 			c.Unchanged++
 			continue

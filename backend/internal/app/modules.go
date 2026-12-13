@@ -295,8 +295,8 @@ func NewModules(d Deps) *Modules {
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	// scaffold:constructors
-	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
-	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
+	// A merged duplicate's CVs, jobs, notes, emails, consent, requests, salary views and JobAdder archive rows follow it.
+	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads, m.Jobadder)
 	// A merged duplicate company's contacts, jobs, notes and the rest follow it;
 	// a merged contact's emails, jobs, invoices and notes follow them.
 	m.Companies.MoveRecordsWith(m.Contacts, m.Jobs, m.Notes, m.Folders, m.Leads, m.Automations, m.Industries)

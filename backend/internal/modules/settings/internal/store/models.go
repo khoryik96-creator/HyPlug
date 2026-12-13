@@ -1800,6 +1800,7 @@ type JobadderPerson struct {
 	CandidateID     *string
 	BroughtBy       *string
 	BroughtAt       *time.Time
+	ErasedAt        *time.Time
 	ImportID        string
 	ImportedAt      time.Time
 }

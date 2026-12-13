@@ -63,6 +63,9 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 	_, _ = fmt.Fprintf(w, "people            %d added, %d updated, %d unchanged, %d kept as brought into HyPlug, %d with pay fields (kept apart)\n",
 		p.Added, p.Updated, p.Unchanged, p.Kept, p.WithPay)
 	_, _ = fmt.Fprintf(w, "                  %d only referred to (no profile in the export)\n", p.NoProfile)
+	if p.Erased > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d deleted for good in HyPlug (left out)\n", p.Erased)
+	}
 	_, _ = fmt.Fprintf(w, "notes             %d added, %d updated, %d unchanged, %d about no one in the archive (not kept)\n",
 		n.Added, n.Updated, n.Unchanged, n.NotAboutPeople)
 	_, _ = fmt.Fprintf(w, "files             %d added, %d unchanged, %d of no one in the archive, %d not kept\n",

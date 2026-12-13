@@ -105,14 +105,14 @@ func readObjectsList(z *zip.Reader) ([]Object, error) {
 	defer func() { _ = r.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(r, maxObjectsList+1))
 	if err != nil {
-		return nil, fmt.Errorf("objects.json could not be read: %v", err)
+		return nil, fmt.Errorf("objects.json could not be read: %w", err)
 	}
 	if len(raw) > maxObjectsList {
 		return nil, errors.New("objects.json is larger than a part's can be")
 	}
 	var objects []Object
 	if err := json.Unmarshal(raw, &objects); err != nil {
-		return nil, fmt.Errorf("objects.json is not valid: %v", err)
+		return nil, fmt.Errorf("objects.json is not valid: %w", err)
 	}
 	return objects, nil
 }
@@ -191,7 +191,7 @@ func checkObject(f *zip.File, o Object) error {
 	}
 	defer func() { _ = r.Close() }()
 	h := sha256.New()
-	n, err := io.Copy(h, r)
+	n, err := io.Copy(h, io.LimitReader(r, o.Bytes+1)) // one byte over its length is enough to tell
 	if err != nil {
 		return integrity("object %s could not be read: %v", o.ID, err)
 	}

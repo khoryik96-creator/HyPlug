@@ -24,7 +24,7 @@ func binDeps(m *Modules, deleteFile func(string) error) bin.Deps {
 		DeleteFile: deleteFile, Users: m.Identity,
 		Candidates: m.Candidates, Contacts: m.Contacts, Companies: m.Companies, Jobs: m.Jobs,
 		Pipeline: binPipeline{m.Pipeline, m.Placements, m.Assistant, m},
-		Files:    binFiles{m.Documents, m.Notes, m.Assistant, m.Automations},
+		Files:    binFiles{m.Documents, m.Notes, m.Assistant, m.Automations, m},
 		Webhooks: m.Integrations,
 		AuditLog: binAuditLog{m},
 		Taken: func(err error) bool {
@@ -55,6 +55,10 @@ func (a binPipeline) Placed(ctx context.Context, tx pgx.Tx, ids []string) (int, 
 	}
 	on, err := a.placements.OnApplications(ctx, tx, ids)
 	return len(on), err
+}
+
+func (a binPipeline) PlacedOnJobs(ctx context.Context, tx pgx.Tx, tenantID string, jobIDs []string) (int, error) {
+	return a.placements.ImportedOnJobs(ctx, tx, tenantID, jobIDs)
 }
 
 func (a binPipeline) SetBinned(ctx context.Context, tx pgx.Tx, ids []string, binned bool) error {
@@ -88,6 +92,20 @@ type binFiles struct {
 	notes       *notes.Module
 	assistant   *assistant.Module
 	automations *automations.Module // the reminders of the notes (/date) go with them
+	modules     *Modules            // the JobAdder archive, wired after the Bin
+}
+
+// PurgeCandidate deletes a candidate's CVs for good, and the JobAdder
+// archive's record of them if they were brought in from it (1.193.0), so a
+// person deleted for good is not found again there: the stored files of both
+// to remove.
+func (a binFiles) PurgeCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	keys, err := a.Module.PurgeCandidate(ctx, tx, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	archived, err := a.modules.Jobadder.ForgetCandidate(ctx, tx, candidateID)
+	return append(keys, archived...), err
 }
 
 func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error {

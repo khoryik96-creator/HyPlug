@@ -102,24 +102,24 @@ func (s *Service) archivedProfile(a Archived) Profile {
 			return normal
 		}
 		for _, e := range errs {
-			switch {
-			case e.Field == "altEmail":
+			switch e.Field {
+			case "altEmail":
 				p.AltEmail = nil
-			case e.Field == "email":
+			case "email":
 				p.Email = nil
-			case e.Field == "phone":
+			case "phone":
 				p.Phone = nil
-			case e.Field == "altPhone":
+			case "altPhone":
 				p.AltPhone = nil
-			case e.Field == "linkedinUrl":
+			case "linkedinUrl":
 				p.LinkedinURL = nil
-			case e.Field == "currentTitle":
+			case "currentTitle":
 				p.CurrentTitle = cutPtr(p.CurrentTitle, 200)
-			case e.Field == "currentCompany":
+			case "currentCompany":
 				p.CurrentCompany = cutPtr(p.CurrentCompany, 200)
-			case e.Field == "location":
+			case "location":
 				p.Location = cutPtr(p.Location, 200)
-			case e.Field == "firstName" || e.Field == "lastName":
+			case "firstName", "lastName":
 				p.FirstName, p.LastName = cutRunes(squeeze(p.FirstName), 100), cutRunes(squeeze(p.LastName), 100)
 				if p.FirstName == "" {
 					p.FirstName, p.LastName = p.LastName, ""

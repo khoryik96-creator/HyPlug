@@ -109,6 +109,14 @@ or create), copies their notes and résumés and links the archive row to the
 candidate. Imported dates never send an email or start an automation,
 reminder or invoice (see [features](features.md#3-candidates)).
 
+The link follows the candidate: merged into another, their archive row (and
+the placements about it) moves to the one kept, and back if the merge is
+undone. Deleted for good from the Bin, their archive row is emptied for good
+too (`erased_at`: record, pay, notes only about them and their files gone,
+the file contents removed from storage), so they are not found or brought in
+again and a later run leaves them out ("deleted for good in HyPlug"); a
+placement about them keeps the name JobAdder gave.
+
 ## Implemented: clients, jobs, placements and invoices (1.193.0, part 2 of 2)
 
 The same command, after the people, notes and files, reads JobAdder's
@@ -163,6 +171,9 @@ through each module's own import function in the batch's transaction:
 - **Counted.** The reports (placements and fees per recruiter, "no one" for
   these) and a client's all-time billing include imported placements; the
   activity reports (what users did) do not.
+- **Kept.** A client whose jobs have imported placements cannot go to the
+  Bin (deleting it for good would delete its jobs and their placements),
+  just as one with placements made in HyPlug.
 - **Practice run.** `-dry-run` runs the whole import in one transaction rolled
   back at the end (so its counts are the run's) and prints, besides the
   counts, every year's jobs (by when made), placements (by start) and

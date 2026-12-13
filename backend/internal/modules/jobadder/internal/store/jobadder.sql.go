@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const archiveTenant = `-- name: ArchiveTenant :one
+SELECT app_current_tenant()::text
+`
+
+// The company of the transaction (the archive's own work as the system:
+// a merge or the Bin follows every archive row, whoever started it).
+func (q *Queries) ArchiveTenant(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, archiveTenant)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countJobadderArchive = `-- name: CountJobadderArchive :one
 SELECT (SELECT count(*) FROM jobadder_person)::bigint AS people,
        (SELECT count(*) FROM jobadder_person WHERE candidate_id IS NOT NULL)::bigint AS brought
@@ -39,12 +52,56 @@ func (q *Queries) DeleteJobadderCompensation(ctx context.Context, personID strin
 	return err
 }
 
+const deleteJobadderCompensations = `-- name: DeleteJobadderCompensations :exec
+DELETE FROM jobadder_person_compensation WHERE person_id = ANY($1::text[])
+`
+
+func (q *Queries) DeleteJobadderCompensations(ctx context.Context, personIds []string) error {
+	_, err := q.db.Exec(ctx, deleteJobadderCompensations, personIds)
+	return err
+}
+
+const deleteJobadderFilesOfPeople = `-- name: DeleteJobadderFilesOfPeople :exec
+DELETE FROM jobadder_file WHERE person_id = ANY($1::text[])
+`
+
+func (q *Queries) DeleteJobadderFilesOfPeople(ctx context.Context, personIds []string) error {
+	_, err := q.db.Exec(ctx, deleteJobadderFilesOfPeople, personIds)
+	return err
+}
+
+const deleteJobadderNotesOnlyAbout = `-- name: DeleteJobadderNotesOnlyAbout :exec
+DELETE FROM jobadder_note n
+WHERE n.id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = ANY($1::text[]))
+  AND NOT EXISTS (SELECT 1 FROM jobadder_note_person o WHERE o.note_id = n.id AND NOT o.person_id = ANY($1::text[]))
+`
+
+// Their notes about no one else go (their files with them); the notes also
+// about others stay, without them.
+func (q *Queries) DeleteJobadderNotesOnlyAbout(ctx context.Context, personIds []string) error {
+	_, err := q.db.Exec(ctx, deleteJobadderNotesOnlyAbout, personIds)
+	return err
+}
+
 const deleteJobadderRecordPay = `-- name: DeleteJobadderRecordPay :exec
 DELETE FROM jobadder_record_pay WHERE record_id = $1
 `
 
 func (q *Queries) DeleteJobadderRecordPay(ctx context.Context, recordID string) error {
 	_, err := q.db.Exec(ctx, deleteJobadderRecordPay, recordID)
+	return err
+}
+
+const eraseJobadderPeople = `-- name: EraseJobadderPeople :exec
+UPDATE jobadder_person SET record = '{}', record_sha256 = encode(sha256('{}'::bytea), 'hex'), first_name = '', last_name = '',
+  email = NULL, phone = NULL, mobile = NULL, current_title = NULL, current_employer = NULL, last_active_at = NULL, erased_at = now()
+WHERE id = ANY($1::text[])
+`
+
+// The row stays, emptied, keyed by the JobAdder id: a later import leaves
+// them out.
+func (q *Queries) EraseJobadderPeople(ctx context.Context, personIds []string) error {
+	_, err := q.db.Exec(ctx, eraseJobadderPeople, personIds)
 	return err
 }
 
@@ -107,7 +164,7 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 }
 
 const getJobadderPerson = `-- name: GetJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, import_id, imported_at FROM jobadder_person WHERE id = $1
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
 `
 
 func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPerson, error) {
@@ -132,6 +189,7 @@ func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPer
 		&i.CandidateID,
 		&i.BroughtBy,
 		&i.BroughtAt,
+		&i.ErasedAt,
 		&i.ImportID,
 		&i.ImportedAt,
 	)
@@ -363,6 +421,33 @@ func (q *Queries) JobadderFilesBySourceKeys(ctx context.Context, sourceKeys []st
 	return items, nil
 }
 
+const jobadderFilesToErase = `-- name: JobadderFilesToErase :many
+SELECT f.storage_key FROM jobadder_file f
+WHERE f.person_id = ANY($1::text[])
+   OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = ANY($1::text[])
+                    AND NOT EXISTS (SELECT 1 FROM jobadder_note_person o WHERE o.note_id = l.note_id AND NOT o.person_id = ANY($1::text[])))
+`
+
+func (q *Queries) JobadderFilesToErase(ctx context.Context, personIds []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobadderFilesToErase, personIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderInvoicesByJobadderIDs = `-- name: JobadderInvoicesByJobadderIDs :many
 SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY($1::text[])
 `
@@ -424,7 +509,7 @@ func (q *Queries) JobadderNotesByJobadderIDs(ctx context.Context, jobadderIds []
 }
 
 const jobadderPeopleByIDs = `-- name: JobadderPeopleByIDs :many
-SELECT id, first_name, last_name, jobadder_id, candidate_id FROM jobadder_person WHERE id = ANY($1::text[])
+SELECT id, first_name, last_name, jobadder_id, candidate_id FROM jobadder_person WHERE id = ANY($1::text[]) AND erased_at IS NULL
 `
 
 type JobadderPeopleByIDsRow struct {
@@ -464,7 +549,7 @@ func (q *Queries) JobadderPeopleByIDs(ctx context.Context, ids []string) ([]Joba
 }
 
 const jobadderPeopleByJobadderIDs = `-- name: JobadderPeopleByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256, candidate_id FROM jobadder_person
+SELECT id, jobadder_id, record_sha256, candidate_id, erased_at FROM jobadder_person
 WHERE jobadder_id = ANY($1::text[])
 `
 
@@ -473,9 +558,11 @@ type JobadderPeopleByJobadderIDsRow struct {
 	JobadderID   string
 	RecordSha256 string
 	CandidateID  *string
+	ErasedAt     *time.Time
 }
 
-// The archive people already kept, of these JobAdder ids (a batch of a run).
+// The archive people already kept, of these JobAdder ids (a batch of a run;
+// erased_at: deleted for good in HyPlug, left out).
 func (q *Queries) JobadderPeopleByJobadderIDs(ctx context.Context, jobadderIds []string) ([]JobadderPeopleByJobadderIDsRow, error) {
 	rows, err := q.db.Query(ctx, jobadderPeopleByJobadderIDs, jobadderIds)
 	if err != nil {
@@ -490,6 +577,7 @@ func (q *Queries) JobadderPeopleByJobadderIDs(ctx context.Context, jobadderIds [
 			&i.JobadderID,
 			&i.RecordSha256,
 			&i.CandidateID,
+			&i.ErasedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -502,7 +590,7 @@ func (q *Queries) JobadderPeopleByJobadderIDs(ctx context.Context, jobadderIds [
 }
 
 const jobadderPeopleIDs = `-- name: JobadderPeopleIDs :many
-SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY($1::text[])
+SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY($1::text[]) AND erased_at IS NULL
 `
 
 type JobadderPeopleIDsRow struct {
@@ -531,6 +619,33 @@ func (q *Queries) JobadderPeopleIDs(ctx context.Context, jobadderIds []string) (
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderPeopleOfCandidate = `-- name: JobadderPeopleOfCandidate :many
+SELECT id FROM jobadder_person WHERE candidate_id = $1::text
+`
+
+// A candidate deleted for good (the Bin): the archive people brought in as
+// them, and the stored files to remove with them: their own, and those of
+// the notes about no one else.
+func (q *Queries) JobadderPeopleOfCandidate(ctx context.Context, candidateID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobadderPeopleOfCandidate, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -744,7 +859,7 @@ func (q *Queries) LinkJobadderNotePerson(ctx context.Context, arg LinkJobadderNo
 }
 
 const lockJobadderPerson = `-- name: LockJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, import_id, imported_at FROM jobadder_person WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
 `
 
 // Bring into HyPlug: the row held until the transaction ends (two people
@@ -771,10 +886,45 @@ func (q *Queries) LockJobadderPerson(ctx context.Context, id string) (JobadderPe
 		&i.CandidateID,
 		&i.BroughtBy,
 		&i.BroughtAt,
+		&i.ErasedAt,
 		&i.ImportID,
 		&i.ImportedAt,
 	)
 	return i, err
+}
+
+const moveJobadderPeopleToCandidate = `-- name: MoveJobadderPeopleToCandidate :many
+UPDATE jobadder_person SET candidate_id = $1::text
+WHERE candidate_id = $2::text AND ($3::text[] IS NULL OR id = ANY($3::text[]))
+RETURNING id
+`
+
+type MoveJobadderPeopleToCandidateParams struct {
+	ToID    string
+	FromID  string
+	OnlyIds []string
+}
+
+// A merge: the archive rows brought in as the duplicate now open the
+// candidate kept (and an undo moves exactly those back).
+func (q *Queries) MoveJobadderPeopleToCandidate(ctx context.Context, arg MoveJobadderPeopleToCandidateParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveJobadderPeopleToCandidate, arg.ToID, arg.FromID, arg.OnlyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const newJobadderFileID = `-- name: NewJobadderFileID :one
@@ -791,7 +941,7 @@ func (q *Queries) NewJobadderFileID(ctx context.Context) (string, error) {
 const searchJobadderPeople = `-- name: SearchJobadderPeople :many
 SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at
 FROM jobadder_person
-WHERE candidate_id IS NULL
+WHERE candidate_id IS NULL AND erased_at IS NULL
   AND ((cardinality($1::text[]) > 0
         AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w)))
     OR ($2::text <> '' AND phone_digits LIKE '%' || $2::text || '%'))
@@ -923,6 +1073,15 @@ func (q *Queries) StartJobadderImport(ctx context.Context, arg StartJobadderImpo
 	return id, err
 }
 
+const unlinkJobadderNotePeople = `-- name: UnlinkJobadderNotePeople :exec
+DELETE FROM jobadder_note_person WHERE person_id = ANY($1::text[])
+`
+
+func (q *Queries) UnlinkJobadderNotePeople(ctx context.Context, personIds []string) error {
+	_, err := q.db.Exec(ctx, unlinkJobadderNotePeople, personIds)
+	return err
+}
+
 const updateJobadderInvoice = `-- name: UpdateJobadderInvoice :exec
 UPDATE jobadder_invoice SET job_order_id = $1, record = $2, record_sha256 = $3,
   invoice_number = $4, invoiced_on = $5, amount = $6,
@@ -996,7 +1155,7 @@ const updateJobadderPerson = `-- name: UpdateJobadderPerson :execrows
 UPDATE jobadder_person SET record = $1, record_sha256 = $2, first_name = $3, last_name = $4,
   email = $5, phone = $6, mobile = $7, current_title = $8,
   current_employer = $9, last_active_at = $10, import_id = $11, imported_at = now()
-WHERE id = $12 AND candidate_id IS NULL
+WHERE id = $12 AND candidate_id IS NULL AND erased_at IS NULL
 `
 
 type UpdateJobadderPersonParams struct {
