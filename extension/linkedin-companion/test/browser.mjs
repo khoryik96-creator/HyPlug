@@ -29,7 +29,7 @@ export const plain = value => (value === undefined ? value : JSON.parse(JSON.str
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
   hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {},
-  open = [], justLoaded = false} = {}) {
+  open = [], justLoaded = false, outline = null} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   // open: other tabs already open when the worker starts (after an install, update or reload).
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}],
@@ -77,6 +77,9 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
           tab.reader = (tab.reader || 0) + 1; return [{}];
         }
         if (world === 'MAIN') return [{result: args === undefined && func.length === 0 && tab.noted ? tab.noted : undefined}]; // the page's own world: what it noted
+        // HyPlug's page locations given to a LinkedIn tab, and a failed page's outline (pagelocations.js).
+        if (func?.name === 'useFind') { calls.given.push({tabId: target.tabId, find: plain(args[0])}); return [{result: true}]; }
+        if (func?.name === 'pageOutline') return [{result: outline}];
         if (!args) return [{result: !!tab.reader}]; // is the reader there?
         return [{result: page(tab, args, func)}]; // func: the script itself, for a test that runs it against a fake reader
       },
@@ -112,7 +115,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   }
   // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
   // page's answer through bridge.js (undefined: no bridge in that tab).
-  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: []};
+  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: [], given: []};
   const icon = {text: '', title: '', color: ''};
   chrome.action = {
     setBadgeText: async ({text}) => { icon.text = text; },

@@ -12,3 +12,10 @@
 .companion-by-hand { margin-top: 0.8rem; }
 .companion-by-hand > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .companion-by-hand > p { margin: 0.7rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+/* For owners and admins (pages/CompanionActions.tsx): how the companion's reads went. */
+.companion-reads { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.companion-reads th, .companion-reads td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.companion-reads th { color: var(--muted); font-weight: 600; }
+.companion-reads td:nth-child(3), .companion-reads td:nth-child(4) { font-variant-numeric: tabular-nums; }
+.companion-reads tr.failing td { background: #fff7ed; }
+.companion-failing { color: #b45309; font-weight: 600; }

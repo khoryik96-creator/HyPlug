@@ -39,7 +39,7 @@ const (
 var (
 	placeKey = regexp.MustCompile(`^[a-z][A-Za-z0-9.]{0,63}$`)
 	// No markup, no CSS blocks or escapes, nothing a browser could run.
-	badSelector = regexp.MustCompile("[\\x00-\\x1f\\x7f`;{}<\\\\]|(?i)url\\(|expression\\(|javascript:")
+	badSelector = regexp.MustCompile("[\\x00-\\x1f\\x7f`;{}<\\\\]|(?i)url\\s*\\(|expression\\s*\\(|javascript:")
 )
 
 // ParsePageLocations reads and checks a page locations file: a version from

@@ -179,7 +179,6 @@ async function group(tabId, sourceId) {
 }
 
 // Opens url in a background tab of ours and polls read until it answers;
-// timedOut names what never finished (read's last answer).
 // timedOut names what never finished (read's last answer). A read LinkedIn cut short by redrawing the page (the
 // script could not run, or the page was not what it read a moment before) is read again, twice at most (1.187.0).
 // Each read is counted for HyPlug, worked or failed (pagelocations.js; op.read names it, else its page).

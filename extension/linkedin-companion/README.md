@@ -200,7 +200,8 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
   verification", or a restriction notice within one sentence stops it, with
   the reason; a page that names itself as another company is never read.
 - No AI, no LinkedIn messages, no browsing of its own; it sends the dates only
-  back to the HyPlug page that asked.
+  back to the HyPlug page that asked (and, from 1.21.0, counts of how its reads
+  went: see Kept working when LinkedIn changes).
 - The dates are what the profile shows, not proof: a hidden or collapsed role
   is "unclear", never "left".
 
@@ -394,6 +395,43 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 
 **1.17.2:** A WhatsApp tab left open while the companion was updated or reloaded is cut off from it by Chrome. Import CV (and the picked-photos bar) there now says "The HyPlug companion was updated. Reload WhatsApp (press F5), then try again." instead of "Cannot read properties of undefined (reading 'sendMessage')", and WhatsApp is not asked for the file first.
 
+## Kept working when LinkedIn changes (from 1.21.0)
+
+- **Page locations.** Where things are on LinkedIn's pages (the CSS
+  selectors every reader uses: `reader.js`, `company.js`, `roles.js`,
+  `pdf.js`, `linkedinmessages.js`) is one table, `linkedinfind.js`, with
+  the companion's own values built in (its `VERSION`). HyPlug serves the same
+  table from your own server (`GET /v1/companion/page-locations`, the file
+  `backend/internal/modules/companion/pagelocations.json`, shipped with the
+  server). When LinkedIn changes a page, fix the selectors in that file,
+  raise its `version` above the companion's, and update the server: every
+  companion uses it within the hour, with no new companion and no Chrome Web
+  Store review. A test checks the two tables stay the same until then.
+- `pagelocations.js` asks through the open HyPlug tab (with its sign-in: the
+  companion holds none) when the worker starts and about hourly, and keeps
+  the last answer in `chrome.storage.local`. A table is used only when it is
+  newer than the companion's own and passes every check (known places, 1 to
+  12 selectors of at most 300 characters, no markup, no `{`, `;`, `\`,
+  `url(` or `javascript:`); in a page, a selector the browser cannot read is
+  dropped. On any error the companion's own are used. Nothing in it is run.
+- **A read LinkedIn redraws** half-way (the script could not run, or the page
+  changed under it) is read again, twice at most, then said to have failed.
+- **How the reads went.** Each read counts as worked or failed (by read:
+  profile, experience, company page, people search, job search, job ad...,
+  and companion version). HyPlug is told with the hourly ask and soon after a
+  failure; a failed read also sends the page's outline (tag names, ids and
+  classes, how deep: never text, names, links or other attributes). Owners
+  and admins see the last 7 days in **Settings › LinkedIn companion**, and the
+  server's alert email says when a read keeps failing.
+- **Off switches.** An owner or admin may turn an action off for everyone in
+  the agency (Connect + note, Add to HyPlug, Import CV / Create job on
+  WhatsApp Web and in LinkedIn messages, Save this job ad). The side panel
+  disables it and the worker refuses it with "Turned off by your HyPlug admin
+  for now."; before a click an answer older than 5 minutes is asked again.
+- **Put on a job.** Add to HyPlug's **Put on a job** lists HyPlug's open jobs
+  (asked through its tab, so only those the recruiter may see); HyPlug puts
+  the person on the job chosen with the recruiter's own permissions.
+
 ## Files
 
 - `reader.js`: CV Studio's LinkedIn reader (v24.6.585) (`readHRJoined`,
@@ -417,6 +455,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   only), the tabs it opens and closes, and the checks on what it returns.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
 - `opentabs.js`: after an install, update or reload, puts this version's page scripts into the LinkedIn, WhatsApp Web and HyPlug tabs already open (1.21.0; loaded by `worker.js`).
+- `linkedinfind.js`: where things are on LinkedIn's pages, the readers' one table, and a failed page's outline;
+  `pagelocations.js`: HyPlug's page locations, off switches and read counts (1.21.0; see Kept working when LinkedIn changes).
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
@@ -429,7 +469,9 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   `test/reader.test.mjs`: the readers on pages laid out as LinkedIn draws
   them, `test/jobreader.test.mjs`: the job-search and job-ad readers,
   `test/jobsearch.test.mjs`: Find on LinkedIn bound to its tab, and
-  `test/paneljob.test.mjs`: Save this job ad (all with `node --test`, part of
+  `test/paneljob.test.mjs`: Save this job ad, `test/pagelocations.test.mjs`:
+  the page locations, read counts, redraws and off switches, and
+  `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
 
 ## WhatsApp Web (from 1.11.0)

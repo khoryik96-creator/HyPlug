@@ -1295,7 +1295,39 @@ for each of their jobs, with **Score fit** / **Score again**.
   not stop it: opened again, the panel shows how it goes and how it ended.
   Nothing is kept by the companion; the PDF passes through memory only.
   Since 1.151.1 (companion 1.16.1) the button sits in the profile card,
-  directly under the LinkedIn address.
+  directly under the LinkedIn address. From 1.187.0 (companion 1.21.0)
+  **Put on a job** under it lists HyPlug's open jobs (only to someone who may
+  put candidates on jobs): the job chosen goes with the add, the new person
+  (or the one already in HyPlug) is put on it with the recruiter's own
+  permissions, and the panel says **Added: <name> · on <job>**, or why not
+  (on it already, a colleague's candidate, the CV still being read). Left at
+  *No job: just add them*, nothing changes.
+- **The companion keeps working when LinkedIn changes** ✅ (1.187.0, companion
+  1.21.0): where things are on LinkedIn's pages (the CSS selectors its readers
+  use) is one table in the companion (`linkedinfind.js`), and HyPlug serves the
+  same table as its **page locations** (`GET /v1/companion/page-locations`,
+  the file `backend/internal/modules/companion/pagelocations.json`, shipped
+  with the server). When LinkedIn changes a page, fixing the file and raising
+  its version, then **updating the server**, fixes every companion within the
+  hour, with no new companion and no Chrome Web Store review. The companion
+  asks through the open HyPlug tab when it starts and about hourly, keeps the
+  last answer, and uses it only when it is newer than its own and passes every
+  check (selector strings only, at most 12 of 300 characters each, no markup,
+  nothing ever run); on any error it uses its own. A read LinkedIn redraws
+  half-way is read again (twice at most). Each read is counted, worked or
+  failed (counts only, by read and companion version), and a failed one sends
+  the page's **outline** (tag names, ids and classes, how deep: never text,
+  names or links). **Settings › LinkedIn companion** shows owners and admins
+  the last 7 days, the failing reads marked, with **Copy page outline** for
+  whoever fixes the file, and the server's alert email (HP_ALERT_EMAIL) says
+  when a read failed 5 times in a day, more often than it worked. There
+  owners and admins can also turn each companion action **off for everyone in
+  the agency** (Connect + note, Add to HyPlug, Import CV and Create job on
+  WhatsApp Web and in LinkedIn messages, Save this job ad: its own permission,
+  `companion.actions:manage`, written to the audit log): the companion then
+  disables it with *Turned off by your HyPlug admin for now.* until it is
+  turned on again (asked again before a click when the last answer is over 5
+  minutes old).
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the

@@ -3,10 +3,12 @@
 // a LinkedIn message or dropped on Owl (1.177.0),
 // and a LinkedIn profile's PDF from the companion's side panel (1.150.0); and
 // the side panel's Save this job ad, a LinkedIn job ad saved as a lead (1.159.0),
-// and its Owl chat (1.162.0).
+// its Owl chat (1.162.0), and the companion's own asks (1.187.0): its page
+// locations and off switches, how its reads went, and Add to HyPlug's open jobs.
 import type { QueryClient } from "@tanstack/react-query";
 
-import { answerCompanionImports, answerJobAds, answerOwl } from "../companion";
+import { answerCompanionImports, answerCompanionOwn, answerJobAds, answerOwl } from "../companion";
+import { answerCompanionAsk } from "./linkedin/companionAsks";
 import { answerJobAd } from "./linkedin/linkedinJobAds";
 import { answerLinkedInImport, checkLinkedIn } from "./linkedin/linkedinImports";
 import { owlAsk, owlChat, owlFind, owlListen } from "./owl/owlAsks";
@@ -22,5 +24,6 @@ export function answerCompanionFiles(client: QueryClient): () => void {
   // Owl, the side panel's chat with the AI (1.162.0), and a question asked aloud (1.177.0).
   const stopOwl = answerOwl((ask) => (ask.step === "owlChat" ? owlChat() : ask.step === "owlAsk" ? owlAsk(ask)
     : ask.step === "owlListen" ? owlListen(ask) : owlFind(client, ask.q)));
-  return () => { stopImports(); stopJobAds(); stopOwl(); };
+  const stopOwn = answerCompanionOwn(answerCompanionAsk);
+  return () => { stopImports(); stopJobAds(); stopOwl(); stopOwn(); };
 }

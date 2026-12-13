@@ -36,7 +36,7 @@ func TestPageLocationsAreRefusedWhenTheyBreakARule(t *testing.T) {
 		"markup":               `{"version": 2, "find": {"profile.name": ["<script>"]}}`,
 		"a CSS block":          `{"version": 2, "find": {"profile.name": ["h1 { color: red }"]}}`,
 		"an escape":            `{"version": 2, "find": {"profile.name": ["h\\\\31"]}}`,
-		"a url":                `{"version": 2, "find": {"profile.name": ["a[style*=URL(x)]"]}}`,
+		"a url":                `{"version": 2, "find": {"profile.name": ["a[style*=URL (x)]"]}}`,
 		"javascript":           `{"version": 2, "find": {"profile.name": ["a[href^=\"javascript:\"]"]}}`,
 		"a line break":         `{"version": 2, "find": {"profile.name": ["h1\n"]}}`,
 		"something not a list": `{"version": 2, "find": {"profile.name": "h1"}}`,
