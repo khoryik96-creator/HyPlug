@@ -96,3 +96,22 @@ DELETE FROM folder_item WHERE item_id = @item_id;
 -- Records deleted for good leave every folder (1.182.1: job leads).
 -- name: DropItems :exec
 DELETE FROM folder_item WHERE item_id = ANY (@item_ids::text[]);
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the folders
+-- whose place moved to the record kept, and the places dropped (folders that
+-- held both), kept whole; only those go back.
+-- name: MoveItemsNoted :many
+UPDATE folder_item AS fi SET item_id = @to_id
+WHERE fi.item_id = @from_id
+  AND NOT EXISTS (SELECT 1 FROM folder_item o WHERE o.folder_id = fi.folder_id AND o.item_id = @to_id)
+RETURNING fi.folder_id;
+
+-- name: DropItemNoted :one
+WITH gone AS (DELETE FROM folder_item WHERE item_id = @item_id RETURNING *)
+SELECT coalesce(jsonb_agg(to_jsonb(gone)), '[]'::jsonb)::jsonb AS rows FROM gone;
+
+-- name: MoveItemsBack :many
+UPDATE folder_item SET item_id = @to_id WHERE item_id = @from_id AND folder_id = ANY(@folder_ids::text[]) RETURNING folder_id;
+
+-- name: RestoreItems :execrows
+INSERT INTO folder_item SELECT * FROM jsonb_populate_recordset(NULL::folder_item, @rows::jsonb) ON CONFLICT DO NOTHING;

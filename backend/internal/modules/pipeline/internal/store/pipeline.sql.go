@@ -214,6 +214,23 @@ func (q *Queries) ApplicationsOf(ctx context.Context, arg ApplicationsOfParams) 
 	return items, nil
 }
 
+const applicationsSnapshot = `-- name: ApplicationsSnapshot :one
+SELECT coalesce((SELECT jsonb_agg(to_jsonb(a)) FROM application a WHERE a.id = ANY($1::text[])), '[]'::jsonb)::jsonb AS apps,
+       coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM application_stage_change c WHERE c.application_id = ANY($1::text[])), '[]'::jsonb)::jsonb AS changes
+`
+
+type ApplicationsSnapshotRow struct {
+	Apps    []byte
+	Changes []byte
+}
+
+func (q *Queries) ApplicationsSnapshot(ctx context.Context, ids []string) (ApplicationsSnapshotRow, error) {
+	row := q.db.QueryRow(ctx, applicationsSnapshot, ids)
+	var i ApplicationsSnapshotRow
+	err := row.Scan(&i.Apps, &i.Changes)
+	return i, err
+}
+
 const categoriesReached = `-- name: CategoriesReached :many
 SELECT application_id, to_stage, to_category, max(changed_at)::timestamptz AS last_at FROM application_stage_change
 WHERE application_id = ANY($1::text[])
@@ -261,6 +278,15 @@ UPDATE stage_template SET is_default = false, updated_at = now() WHERE is_defaul
 // Only one default: the others stop being it.
 func (q *Queries) ClearDefaultStageTemplate(ctx context.Context, keepID string) error {
 	_, err := q.db.Exec(ctx, clearDefaultStageTemplate, keepID)
+	return err
+}
+
+const clearStageChanges = `-- name: ClearStageChanges :exec
+DELETE FROM application_stage_change WHERE application_id = ANY($1::text[])
+`
+
+func (q *Queries) ClearStageChanges(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, clearStageChanges, ids)
 	return err
 }
 
@@ -1088,21 +1114,67 @@ func (q *Queries) MoveApplication(ctx context.Context, arg MoveApplicationParams
 	return i, err
 }
 
-const moveApplicationsToCandidate = `-- name: MoveApplicationsToCandidate :execrows
-UPDATE application SET candidate_id = $1, updated_at = now() WHERE candidate_id = $2
+const moveApplicationsBack = `-- name: MoveApplicationsBack :many
+UPDATE application SET candidate_id = $1, updated_at = now() WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveApplicationsToCandidateParams struct {
+type MoveApplicationsBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
+}
+
+func (q *Queries) MoveApplicationsBack(ctx context.Context, arg MoveApplicationsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveApplicationsBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveApplicationsToCandidateNoted = `-- name: MoveApplicationsToCandidateNoted :many
+UPDATE application SET candidate_id = $1, updated_at = now() WHERE candidate_id = $2 RETURNING id
+`
+
+type MoveApplicationsToCandidateNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-func (q *Queries) MoveApplicationsToCandidate(ctx context.Context, arg MoveApplicationsToCandidateParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveApplicationsToCandidate, arg.ToID, arg.FromID)
+// A candidate merge that can be undone for 30 days (1.192.0): the
+// applications it moved, by id, and only those back; an application dropped
+// on a job both were on is kept whole (with its stage history) and put back
+// as it was (the history its insert adds is replaced by the one kept).
+func (q *Queries) MoveApplicationsToCandidateNoted(ctx context.Context, arg MoveApplicationsToCandidateNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveApplicationsToCandidateNoted, arg.ToID, arg.FromID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const movesToCategoryBetween = `-- name: MovesToCategoryBetween :many
@@ -1498,6 +1570,27 @@ func (q *Queries) RecentResults(ctx context.Context, arg RecentResultsParams) (R
 	var i RecentResultsRow
 	err := row.Scan(&i.PlacedLast30Days, &i.MovedLast7Days)
 	return i, err
+}
+
+const restoreApplications = `-- name: RestoreApplications :execrows
+INSERT INTO application SELECT jsonb_populate_recordset FROM jsonb_populate_recordset(NULL::application, $1::jsonb)
+`
+
+func (q *Queries) RestoreApplications(ctx context.Context, apps []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreApplications, apps)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreStageChanges = `-- name: RestoreStageChanges :exec
+INSERT INTO application_stage_change SELECT jsonb_populate_recordset FROM jsonb_populate_recordset(NULL::application_stage_change, $1::jsonb)
+`
+
+func (q *Queries) RestoreStageChanges(ctx context.Context, changes []byte) error {
+	_, err := q.db.Exec(ctx, restoreStageChanges, changes)
+	return err
 }
 
 const setApplicationsBinned = `-- name: SetApplicationsBinned :exec

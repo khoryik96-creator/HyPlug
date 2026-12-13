@@ -498,6 +498,29 @@ type CandidateFieldSource struct {
 	UpdatedAt     time.Time
 }
 
+type CandidateMerge struct {
+	ID          string
+	TenantID    string
+	KeptID      string
+	DuplicateID string
+	KeptBefore  []byte
+	KeptAfter   []byte
+	Filled      []string
+	Own         []byte
+	Moved       []byte
+	MergedBy    string
+	MergedAt    time.Time
+	UndoUntil   time.Time
+}
+
+type CandidateNotDuplicate struct {
+	TenantID    string
+	CandidateID string
+	OtherID     string
+	DecidedBy   string
+	DecidedAt   time.Time
+}
+
 type CandidateWork struct {
 	TenantID    string
 	CandidateID string

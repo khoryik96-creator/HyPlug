@@ -70,10 +70,6 @@ SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name FROM app_c
 -- name: ApplicationsOnLinks :many
 SELECT DISTINCT application_id::text FROM client_shortlist_candidate WHERE application_id = ANY(@application_ids::text[]);
 
--- Merging candidates: the duplicate's places on links follow it.
--- name: MoveShortlistCandidates :exec
-UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- The client's answers on links a user sent, since a moment (their bell): the
 -- decision (empty when taken back since), and the one taken back last (empty: none).
 -- name: AnswersOnLinksBy :many
@@ -91,3 +87,11 @@ SELECT c.id, c.application_id, c.candidate_id, s.job_id, s.created_by, coalesce(
 FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
 WHERE s.job_id = ANY (@job_ids::text[]) AND s.created_by <> @user_id AND greatest(c.answered_at, c.changed_at) >= @since
 ORDER BY greatest(c.answered_at, c.changed_at) DESC LIMIT 100;
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the places on
+-- links it moved, by id, and only those back.
+-- name: MoveShortlistCandidatesNoted :many
+UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING id;
+
+-- name: MoveShortlistCandidatesBack :many
+UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;

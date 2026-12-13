@@ -138,3 +138,11 @@ UPDATE recruiter_task SET subject_id = @to_id::text WHERE subject_type = @subjec
 -- Records deleted for good (the Bin, or erased): the reminders of their notes go too.
 -- name: DeleteSubjectReminders :exec
 DELETE FROM recruiter_task WHERE subject_type = @subject_type::text AND subject_id = ANY(@subject_ids::text[]);
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the notes'
+-- reminders it moved, by id, and only those back.
+-- name: MoveSubjectRemindersNoted :many
+UPDATE recruiter_task SET subject_id = @to_id::text WHERE subject_type = 'candidate' AND subject_id = @from_id::text RETURNING id;
+
+-- name: MoveSubjectRemindersBack :many
+UPDATE recruiter_task SET subject_id = @to_id::text WHERE subject_type = 'candidate' AND subject_id = @from_id::text AND id = ANY(@ids::text[]) RETURNING id;

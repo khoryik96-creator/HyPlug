@@ -474,19 +474,65 @@ func (q *Queries) MarkShortlistOpened(ctx context.Context, id string) (bool, err
 	return first, err
 }
 
-const moveShortlistCandidates = `-- name: MoveShortlistCandidates :exec
-UPDATE client_shortlist_candidate SET candidate_id = $1 WHERE candidate_id = $2
+const moveShortlistCandidatesBack = `-- name: MoveShortlistCandidatesBack :many
+UPDATE client_shortlist_candidate SET candidate_id = $1 WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveShortlistCandidatesParams struct {
+type MoveShortlistCandidatesBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
+}
+
+func (q *Queries) MoveShortlistCandidatesBack(ctx context.Context, arg MoveShortlistCandidatesBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveShortlistCandidatesBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveShortlistCandidatesNoted = `-- name: MoveShortlistCandidatesNoted :many
+UPDATE client_shortlist_candidate SET candidate_id = $1 WHERE candidate_id = $2 RETURNING id
+`
+
+type MoveShortlistCandidatesNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-// Merging candidates: the duplicate's places on links follow it.
-func (q *Queries) MoveShortlistCandidates(ctx context.Context, arg MoveShortlistCandidatesParams) error {
-	_, err := q.db.Exec(ctx, moveShortlistCandidates, arg.ToID, arg.FromID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the places on
+// links it moved, by id, and only those back.
+func (q *Queries) MoveShortlistCandidatesNoted(ctx context.Context, arg MoveShortlistCandidatesNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveShortlistCandidatesNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeShortlist = `-- name: RevokeShortlist :one

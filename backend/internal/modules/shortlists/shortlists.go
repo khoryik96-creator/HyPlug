@@ -167,7 +167,8 @@ func (m *Module) OnApplications(ctx context.Context, tx pgx.Tx, applicationIDs [
 // MoveCandidate moves a merged duplicate's places on links to the candidate
 // kept, in the merge's transaction.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return store.New(tx).MoveShortlistCandidates(ctx, store.MoveShortlistCandidatesParams{FromID: fromID, ToID: toID})
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
 }
 
 // Answer is a client's answer on a link about a candidate.

@@ -40,6 +40,9 @@ x-module:
     CANDIDATE_DUPLICATE_PHONE:
       status: 409
       description: "Another candidate with the same name already has this phone number (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them."
+    CANDIDATE_MERGE_CHANGED:
+      status: 409
+      description: "A merge cannot be undone: something it moved or filled was changed since (the message says what). Nothing is changed."
   jobs: {}
 
 paths:
@@ -438,6 +441,10 @@ paths:
         duplicate; then the duplicate is deleted. If both are on the same job,
         this candidate's application is kept. `version` is this candidate's.
         A merge that would exceed either CV limit requires removing a CV first.
+        The merge can be undone for 30 days (1.192.0, POST
+        /v1/candidate-merges/{mergeId}/undo): until then the duplicate is
+        hidden, not deleted, with what puts it back; then the upkeep deletes
+        it for good.
       x-permission: candidates:merge
       requestBody:
         required: true
@@ -473,6 +480,99 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/candidates/duplicates:
+    get:
+      operationId: listCandidateDuplicates
+      tags: [candidates]
+      summary: Possible duplicates among all candidates, in pairs (1.192.0)
+      description: >
+        Candidates › Possible duplicates: pairs of candidates you may see that
+        look like one person, newest first (at most 200), each with why: the
+        same phone, email or LinkedIn profile, the same name or one at least
+        60% alike (as /similar), and the pairs the duplicate check put on the
+        list to review (the same phone with another name: via says how the
+        newer one came in). A pair someone said is not the same person never
+        comes back.
+      x-permission: candidates:merge
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CandidateDuplicatePairs' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/candidates/duplicates/not-same:
+    post:
+      operationId: markCandidatesNotDuplicates
+      tags: [candidates]
+      summary: Two candidates are not the same person (remembered)
+      x-permission: candidates:merge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CandidateNotDuplicate' }
+      responses:
+        '204': { description: Remembered }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/candidate-merges:
+    get:
+      operationId: listCandidateMerges
+      tags: [candidates]
+      summary: Merges that can still be undone (the last 30 days), newest first
+      x-permission: candidates:merge
+      parameters:
+        - name: candidateId
+          in: query
+          description: Only the merges into this candidate (their page's activity).
+          schema: { $ref: '#/components/schemas/CandidateId' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CandidateMergeList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/candidate-merges/{mergeId}/undo:
+    parameters:
+      - name: mergeId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/CandidateMergeId' }
+    post:
+      operationId: undoCandidateMerge
+      tags: [candidates]
+      summary: Undo a merge (within 30 days)
+      description: >
+        Puts the duplicate back with its own notes, CVs and files,
+        applications, emails, links, folders, claims, consent and requests,
+        salary and screening calls as they were, and empties again the
+        fields the merge filled on the candidate kept. Refused (409
+        CANDIDATE_MERGE_CHANGED, the message says what) when something has
+        changed since: a record that moved was deleted or moved on, a field
+        the merge filled was changed, the salary that moved was changed, or
+        another candidate has the duplicate's email now. Lead finder runs and
+        who saw a salary stay with the candidate kept.
+      x-permission: candidates:merge
+      responses:
+        '200':
+          description: Undone
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CandidateMergeUndone' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/candidates/{candidateId}/compensation:
     parameters:
@@ -1310,13 +1410,88 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/ScreeningCallSummary' } }
 
+    CandidateMergeId:
+      type: string
+      pattern: '^cmg_[0-9a-hjkmnp-tv-z]{26}$'
+      example: cmg_01jbz6w0m0k8q9x2r3s4t5v6w7
+    CandidateDuplicateReason:
+      type: string
+      description: >
+        Why two candidates may be one: same_phone (either of their numbers),
+        same_email (either of their emails, any case), same_linkedin (the same
+        profile however written), same_name (the same once case, accents and
+        spaces are set aside), similar_name (at least 60% alike).
+      enum: [same_phone, same_email, same_linkedin, same_name, similar_name]
+    CandidateDuplicateSide:
+      type: object
+      required: [id, fullName, version, email, altEmail, phone, altPhone, linkedinUrl, currentTitle, currentCompany, location, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/CandidateId' }
+        fullName: { type: string }
+        version: { type: integer, description: "Their version, to merge the other into them." }
+        email: { type: string, nullable: true }
+        altEmail: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        altPhone: { type: string, nullable: true }
+        linkedinUrl: { type: string, nullable: true }
+        currentTitle: { type: string, nullable: true }
+        currentCompany: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CandidateDuplicatePair:
+      type: object
+      required: [a, b, reasons, via]
+      properties:
+        a: { $ref: '#/components/schemas/CandidateDuplicateSide' }
+        b: { $ref: '#/components/schemas/CandidateDuplicateSide' }
+        reasons: { type: array, items: { $ref: '#/components/schemas/CandidateDuplicateReason' } }
+        via:
+          type: string
+          nullable: true
+          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet)."
+    CandidateDuplicatePairs:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CandidateDuplicatePair' } }
+    CandidateNotDuplicate:
+      type: object
+      additionalProperties: false
+      required: [candidateId, otherId]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        otherId: { $ref: '#/components/schemas/CandidateId' }
+    CandidateMergeRecord:
+      type: object
+      required: [id, keptId, keptName, duplicateId, duplicateName, mergedByName, mergedAt, undoUntil]
+      properties:
+        id: { $ref: '#/components/schemas/CandidateMergeId' }
+        keptId: { $ref: '#/components/schemas/CandidateId' }
+        keptName: { type: string }
+        duplicateId: { $ref: '#/components/schemas/CandidateId' }
+        duplicateName: { type: string, description: "The duplicate merged in (hidden until the merge is undone)." }
+        mergedByName: { type: string, description: "Who merged them (HyPlug: a CV read into someone already here)." }
+        mergedAt: { type: string, format: date-time }
+        undoUntil: { type: string, format: date-time, description: "The merge can be undone until then; then the duplicate is deleted for good." }
+    CandidateMergeList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CandidateMergeRecord' } }
+    CandidateMergeUndone:
+      type: object
+      required: [keptId, duplicateId]
+      properties:
+        keptId: { $ref: '#/components/schemas/CandidateId' }
+        duplicateId: { $ref: '#/components/schemas/CandidateId' }
+
     CandidateMerge:
       type: object
       additionalProperties: false
       required: [duplicateId, version]
       properties:
         duplicateId:
-          description: The candidate to merge in (and delete).
+          description: The candidate to merge in (hidden for 30 days, while the merge can be undone, then deleted).
           allOf: [{ $ref: '#/components/schemas/CandidateId' }]
         version: { type: integer, minimum: 1, description: The version of the candidate you keep. }
     CandidateFind:

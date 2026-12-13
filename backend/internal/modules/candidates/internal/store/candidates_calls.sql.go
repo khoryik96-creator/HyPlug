@@ -121,21 +121,6 @@ func (q *Queries) ListScreeningCalls(ctx context.Context, candidateID string) ([
 	return items, nil
 }
 
-const moveScreeningCalls = `-- name: MoveScreeningCalls :exec
-UPDATE screening_call SET candidate_id = $1 WHERE candidate_id = $2
-`
-
-type MoveScreeningCallsParams struct {
-	ToID   string
-	FromID string
-}
-
-// Merging: the duplicate's screening calls go to the kept candidate.
-func (q *Queries) MoveScreeningCalls(ctx context.Context, arg MoveScreeningCallsParams) error {
-	_, err := q.db.Exec(ctx, moveScreeningCalls, arg.ToID, arg.FromID)
-	return err
-}
-
 const removeScreeningCallOfNote = `-- name: RemoveScreeningCallOfNote :many
 UPDATE screening_call SET removed_at = now()
 WHERE removed_at IS NULL AND (note_id = $1::text OR (note_id IS NULL AND transcript_note_id = $1::text))

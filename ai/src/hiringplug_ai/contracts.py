@@ -148,6 +148,7 @@ class ErrorCode(StrEnum):
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
     CANDIDATE_DUPLICATE_PHONE = "CANDIDATE_DUPLICATE_PHONE"
+    CANDIDATE_MERGE_CHANGED = "CANDIDATE_MERGE_CHANGED"
     CAREERS_ADDRESS_TAKEN = "CAREERS_ADDRESS_TAKEN"
     CAREERS_TOO_MANY_APPLICATIONS = "CAREERS_TOO_MANY_APPLICATIONS"
     CATEGORY_IN_USE = "CATEGORY_IN_USE"
@@ -1823,11 +1824,96 @@ class SimilarCandidateList(BaseModel):
     items: list[SimilarCandidate]
 
 
+class CandidateMergeId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["cmg_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^cmg_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class CandidateDuplicateReason(StrEnum):
+    same_phone = "same_phone"
+    same_email = "same_email"
+    same_linkedin = "same_linkedin"
+    same_name = "same_name"
+    similar_name = "similar_name"
+
+
+class CandidateDuplicateSide(BaseModel):
+    id: CandidateId
+    fullName: str
+    version: Annotated[int, Field(description="Their version, to merge the other into them.")]
+    email: Annotated[str | None, Field(...)]
+    altEmail: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(...)]
+    altPhone: Annotated[str | None, Field(...)]
+    linkedinUrl: Annotated[str | None, Field(...)]
+    currentTitle: Annotated[str | None, Field(...)]
+    currentCompany: Annotated[str | None, Field(...)]
+    location: Annotated[str | None, Field(...)]
+    createdAt: AwareDatetime
+
+
+class CandidateDuplicatePair(BaseModel):
+    a: CandidateDuplicateSide
+    b: CandidateDuplicateSide
+    reasons: list[CandidateDuplicateReason]
+    via: Annotated[
+        str | None,
+        Field(
+            description="On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet)."
+        ),
+    ]
+
+
+class CandidateDuplicatePairs(BaseModel):
+    items: list[CandidateDuplicatePair]
+
+
+class CandidateNotDuplicate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateId: CandidateId
+    otherId: CandidateId
+
+
+class CandidateMergeRecord(BaseModel):
+    id: CandidateMergeId
+    keptId: CandidateId
+    keptName: str
+    duplicateId: CandidateId
+    duplicateName: Annotated[
+        str, Field(description="The duplicate merged in (hidden until the merge is undone).")
+    ]
+    mergedByName: Annotated[
+        str, Field(description="Who merged them (HyPlug: a CV read into someone already here).")
+    ]
+    mergedAt: AwareDatetime
+    undoUntil: Annotated[
+        AwareDatetime,
+        Field(description="The merge can be undone until then; then the duplicate is deleted for good."),
+    ]
+
+
+class CandidateMergeList(BaseModel):
+    items: list[CandidateMergeRecord]
+
+
+class CandidateMergeUndone(BaseModel):
+    keptId: CandidateId
+    duplicateId: CandidateId
+
+
 class CandidateMerge(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    duplicateId: Annotated[CandidateId, Field(description="The candidate to merge in (and delete).")]
+    duplicateId: Annotated[
+        CandidateId,
+        Field(
+            description="The candidate to merge in (hidden for 30 days, while the merge can be undone, then deleted)."
+        ),
+    ]
     version: Annotated[int, Field(description="The version of the candidate you keep.", ge=1)]
 
 

@@ -39,6 +39,12 @@ func (m *Module) Bin(ctx context.Context, tx pgx.Tx, id string) (string, error) 
 // Restore shows a binned candidate again, unless another candidate has
 // their email or alternate email now (as either).
 func (m *Module) Restore(ctx context.Context, tx pgx.Tx, id string) error {
+	return showAgain(ctx, tx, id)
+}
+
+// showAgain shows a hidden candidate (in the Bin, or merged away) again,
+// unless another candidate has their email or alternate email now: ErrEmailTaken.
+func showAgain(ctx context.Context, tx pgx.Tx, id string) error {
 	q := store.New(tx)
 	_, err := q.RestoreCandidate(ctx, id)
 	if database.IsUniqueViolation(err, emailUniqueIndex) {

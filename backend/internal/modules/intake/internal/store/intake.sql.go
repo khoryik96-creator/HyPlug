@@ -193,19 +193,80 @@ func (q *Queries) ListItems(ctx context.Context, importIds []string) ([]CvImport
 	return items, nil
 }
 
-const moveImportItems = `-- name: MoveImportItems :exec
-UPDATE cv_import_item SET candidate_id = $1::text, merged = true WHERE candidate_id = $2::text
+const moveImportItemsBack = `-- name: MoveImportItemsBack :many
+UPDATE cv_import_item SET candidate_id = $1::text, merged = (id = ANY($2::text[]))
+WHERE candidate_id = $3::text AND id = ANY($4::text[]) RETURNING id
 `
 
-type MoveImportItemsParams struct {
+type MoveImportItemsBackParams struct {
+	ToID      string
+	WasMerged []string
+	FromID    string
+	Ids       []string
+}
+
+func (q *Queries) MoveImportItemsBack(ctx context.Context, arg MoveImportItemsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveImportItemsBack,
+		arg.ToID,
+		arg.WasMerged,
+		arg.FromID,
+		arg.Ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveImportItemsNoted = `-- name: MoveImportItemsNoted :many
+WITH old AS (SELECT o.id, o.merged FROM cv_import_item o WHERE o.candidate_id = $2::text FOR UPDATE)
+UPDATE cv_import_item i SET candidate_id = $1::text, merged = true FROM old WHERE i.id = old.id
+RETURNING i.id, old.merged AS was_merged
+`
+
+type MoveImportItemsNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-// Merging candidates: import files that made the duplicate point to the one kept.
-func (q *Queries) MoveImportItems(ctx context.Context, arg MoveImportItemsParams) error {
-	_, err := q.db.Exec(ctx, moveImportItems, arg.ToID, arg.FromID)
-	return err
+type MoveImportItemsNotedRow struct {
+	ID        string
+	WasMerged bool
+}
+
+// A candidate merge that can be undone for 30 days (1.192.0): the import
+// files it pointed to the candidate kept (and which were marked merged
+// already), and only those back, as they were.
+func (q *Queries) MoveImportItemsNoted(ctx context.Context, arg MoveImportItemsNotedParams) ([]MoveImportItemsNotedRow, error) {
+	rows, err := q.db.Query(ctx, moveImportItemsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MoveImportItemsNotedRow
+	for rows.Next() {
+		var i MoveImportItemsNotedRow
+		if err := rows.Scan(&i.ID, &i.WasMerged); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const readSinceBy = `-- name: ReadSinceBy :many

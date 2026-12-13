@@ -223,8 +223,9 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // upkeep, when the worker starts and every hour after (several workers
 // doing it at once is harmless): deletes finished and dead jobs after
 // jobqueue.KeepFinished, ends the reading of documents left "being read"
-// with no job to finish it (a crash, a restore), and queues the exchange
-// rates' fetch when none is waiting (none stored yet, or one given up).
+// with no job to finish it (a crash, a restore), deletes for good the
+// duplicates merged more than 30 days ago (no longer undone), and queues the
+// exchange rates' fetch when none is waiting (none stored yet, or one given up).
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -251,6 +252,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if n > 0 {
 		d.Logger.Info("documents left being read set right", "count", n)
+	}
+	// Merged duplicates whose 30 days to undo the merge are over go for good (1.192.0).
+	if n, err := m.Candidates.PurgeExpiredMerges(ctx, 500); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("merged duplicates not purged", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("merged duplicates purged", "count", n)
 	}
 	// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
 	if queued, err := m.Rates.Schedule(ctx); err != nil {

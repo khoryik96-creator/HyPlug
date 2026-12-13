@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const addDuplicateReview = `-- name: AddDuplicateReview :execrows
@@ -35,6 +36,85 @@ func (q *Queries) AddDuplicateReview(ctx context.Context, arg AddDuplicateReview
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const candidateDuplicatePairs = `-- name: CandidateDuplicatePairs :many
+WITH vals AS (
+  SELECT id, 'same_phone' AS reason, phone AS v FROM candidate WHERE phone IS NOT NULL
+  UNION SELECT id, 'same_phone', alt_phone FROM candidate WHERE alt_phone IS NOT NULL
+  UNION SELECT id, 'same_email', lower(email) FROM candidate WHERE email IS NOT NULL
+  UNION SELECT id, 'same_email', lower(alt_email) FROM candidate WHERE alt_email IS NOT NULL
+  UNION SELECT id, 'same_linkedin', app_linkedin_profile(linkedin_url) FROM candidate WHERE linkedin_url IS NOT NULL
+  UNION SELECT id, 'same_name', name_text FROM candidate WHERE coalesce(name_text, '') <> ''
+), shared AS (
+  SELECT reason, v FROM vals WHERE v IS NOT NULL GROUP BY reason, v HAVING count(*) BETWEEN 2 AND 5
+), found AS (
+  SELECT least(x.id, y.id) AS a, greatest(x.id, y.id) AS b, x.reason
+  FROM shared s JOIN vals x ON x.reason = s.reason AND x.v = s.v JOIN vals y ON y.reason = s.reason AND y.v = s.v AND y.id > x.id
+  UNION
+  SELECT least(r.id, c.id), greatest(r.id, c.id), 'similar_name'
+  FROM (SELECT id, name_text FROM candidate WHERE coalesce(name_text, '') <> '' ORDER BY created_at DESC, id DESC LIMIT 300) r
+  JOIN LATERAL (
+    SELECT o.id FROM candidate o
+    WHERE o.id <> r.id AND o.name_text % r.name_text AND similarity(o.name_text, r.name_text) >= 0.6
+    ORDER BY similarity(o.name_text, r.name_text) DESC, o.id DESC LIMIT 5
+  ) c ON true
+  UNION
+  SELECT least(d.candidate_id, d.other_id), greatest(d.candidate_id, d.other_id), d.reason FROM candidate_duplicate_review d
+), pairs AS (
+  SELECT f.a, f.b, array_agg(DISTINCT f.reason ORDER BY f.reason) AS reasons FROM found f GROUP BY f.a, f.b
+)
+SELECT p.a::text AS a_id, p.b::text AS b_id, p.reasons::text[] AS reasons,
+       coalesce((SELECT d.via FROM candidate_duplicate_review d
+         WHERE (d.candidate_id = p.a AND d.other_id = p.b) OR (d.candidate_id = p.b AND d.other_id = p.a) LIMIT 1), '')::text AS via
+FROM pairs p
+JOIN candidate ca ON ca.id = p.a
+JOIN candidate cb ON cb.id = p.b
+WHERE NOT EXISTS (SELECT 1 FROM candidate_not_duplicate n WHERE n.candidate_id = p.a AND n.other_id = p.b)
+ORDER BY greatest(ca.created_at, cb.created_at) DESC, p.a, p.b
+LIMIT 200
+`
+
+type CandidateDuplicatePairsRow struct {
+	AID     string
+	BID     string
+	Reasons []string
+	Via     string
+}
+
+// Candidates › Possible duplicates (1.192.0, part 2): every pair of candidates
+// that look like one person, with why, newest first, leaving out pairs someone
+// said are not the same person. Row-level security leaves out candidates in
+// the Bin (or merged away) and those the user may not see. The same phone
+// (either of two), email (either of two, any case) or LinkedIn profile, or the
+// same name (as SimilarCandidates normalises it), across everyone; a name at
+// least 60% alike (SimilarCandidates' rule) for the newest 300 candidates
+// against everyone; and the pairs on the review list (part 1: same phone,
+// another name), with how the newer one came in. A number, email or name
+// shared by more than five candidates (an office line) is left out.
+func (q *Queries) CandidateDuplicatePairs(ctx context.Context) ([]CandidateDuplicatePairsRow, error) {
+	rows, err := q.db.Query(ctx, candidateDuplicatePairs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidateDuplicatePairsRow
+	for rows.Next() {
+		var i CandidateDuplicatePairsRow
+		if err := rows.Scan(
+			&i.AID,
+			&i.BID,
+			&i.Reasons,
+			&i.Via,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const candidatesWithPhone = `-- name: CandidatesWithPhone :many
@@ -75,6 +155,63 @@ func (q *Queries) CandidatesWithPhone(ctx context.Context, arg CandidatesWithPho
 	return items, nil
 }
 
+const duplicateSides = `-- name: DuplicateSides :many
+SELECT id, version, first_name, last_name, email, alt_email, phone, alt_phone, linkedin_url,
+       current_title, current_company, location, created_at
+FROM candidate WHERE id = ANY($1::text[])
+`
+
+type DuplicateSidesRow struct {
+	ID             string
+	Version        int32
+	FirstName      string
+	LastName       string
+	Email          *string
+	AltEmail       *string
+	Phone          *string
+	AltPhone       *string
+	LinkedinUrl    *string
+	CurrentTitle   *string
+	CurrentCompany *string
+	Location       *string
+	CreatedAt      time.Time
+}
+
+// The two sides of the Possible duplicates list, side by side.
+func (q *Queries) DuplicateSides(ctx context.Context, ids []string) ([]DuplicateSidesRow, error) {
+	rows, err := q.db.Query(ctx, duplicateSides, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DuplicateSidesRow
+	for rows.Next() {
+		var i DuplicateSidesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.AltEmail,
+			&i.Phone,
+			&i.AltPhone,
+			&i.LinkedinUrl,
+			&i.CurrentTitle,
+			&i.CurrentCompany,
+			&i.Location,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCandidatePhone = `-- name: LockCandidatePhone :exec
 SELECT pg_advisory_xact_lock(hashtextextended('candidate phone ' || app_current_tenant() || ' ' || $1::text, 0))
 `
@@ -83,6 +220,23 @@ SELECT pg_advisory_xact_lock(hashtextextended('candidate phone ' || app_current_
 // with the same number at once cannot both find nobody.
 func (q *Queries) LockCandidatePhone(ctx context.Context, phone string) error {
 	_, err := q.db.Exec(ctx, lockCandidatePhone, phone)
+	return err
+}
+
+const markNotDuplicate = `-- name: MarkNotDuplicate :exec
+INSERT INTO candidate_not_duplicate (tenant_id, candidate_id, other_id, decided_by)
+VALUES (app_current_tenant(), least($1::text, $2::text), greatest($1::text, $2::text), coalesce(app_current_user(), 'system'))
+ON CONFLICT DO NOTHING
+`
+
+type MarkNotDuplicateParams struct {
+	A string
+	B string
+}
+
+// "Not the same person": the pair never comes back on the list.
+func (q *Queries) MarkNotDuplicate(ctx context.Context, arg MarkNotDuplicateParams) error {
+	_, err := q.db.Exec(ctx, markNotDuplicate, arg.A, arg.B)
 	return err
 }
 
@@ -105,4 +259,15 @@ func (q *Queries) OtherCandidateWithLinkedin(ctx context.Context, arg OtherCandi
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const setSimilarNameThreshold = `-- name: SetSimilarNameThreshold :exec
+SELECT set_config('pg_trgm.similarity_threshold', '0.6', true)
+`
+
+// The % operator's threshold for CandidateDuplicatePairs (60%, as
+// SimilarCandidates), for the rest of the transaction only.
+func (q *Queries) SetSimilarNameThreshold(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, setSimilarNameThreshold)
+	return err
 }

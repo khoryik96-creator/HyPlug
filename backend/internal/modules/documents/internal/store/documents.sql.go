@@ -1009,37 +1009,97 @@ func (q *Queries) MaySeeSalary(ctx context.Context) (bool, error) {
 	return may, err
 }
 
-const moveDocumentsToCandidate = `-- name: MoveDocumentsToCandidate :execrows
-UPDATE document SET candidate_id = $1 WHERE candidate_id = $2
+const moveDocumentsBack = `-- name: MoveDocumentsBack :many
+UPDATE document SET candidate_id = $1 WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveDocumentsToCandidateParams struct {
+type MoveDocumentsBackParams struct {
 	ToID   string
 	FromID string
+	Ids    []string
 }
 
-func (q *Queries) MoveDocumentsToCandidate(ctx context.Context, arg MoveDocumentsToCandidateParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveDocumentsToCandidate, arg.ToID, arg.FromID)
+func (q *Queries) MoveDocumentsBack(ctx context.Context, arg MoveDocumentsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveDocumentsBack, arg.ToID, arg.FromID, arg.Ids)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const moveReferenceFiles = `-- name: MoveReferenceFiles :exec
-SELECT app_move_candidate_reference_files($1::text, $2::text)
+const moveDocumentsToCandidateNoted = `-- name: MoveDocumentsToCandidateNoted :many
+UPDATE document SET candidate_id = $1 WHERE candidate_id = $2 RETURNING id
 `
 
-type MoveReferenceFilesParams struct {
-	FromID string
+type MoveDocumentsToCandidateNotedParams struct {
 	ToID   string
+	FromID string
 }
 
-// A candidate merge moves the duplicate's reference files too, even those the
-// person merging may not see (00270).
-func (q *Queries) MoveReferenceFiles(ctx context.Context, arg MoveReferenceFilesParams) error {
-	_, err := q.db.Exec(ctx, moveReferenceFiles, arg.FromID, arg.ToID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the files it
+// moved, by id, and only those back. Reference files the person may not see
+// move through app_move_candidate_reference_files_noted (all of them when
+// only_ids is NULL).
+func (q *Queries) MoveDocumentsToCandidateNoted(ctx context.Context, arg MoveDocumentsToCandidateNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveDocumentsToCandidateNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveReferenceFilesNoted = `-- name: MoveReferenceFilesNoted :many
+SELECT x::text AS id FROM app_move_candidate_reference_files_noted($1::text, $2::text, $3::text[]) AS x
+`
+
+type MoveReferenceFilesNotedParams struct {
+	FromID  string
+	ToID    string
+	OnlyIds []string
+}
+
+func (q *Queries) MoveReferenceFilesNoted(ctx context.Context, arg MoveReferenceFilesNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveReferenceFilesNoted, arg.FromID, arg.ToID, arg.OnlyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const newDocumentID = `-- name: NewDocumentID :one

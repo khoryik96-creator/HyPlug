@@ -31,10 +31,6 @@ UPDATE cv_import_item SET status = @status, candidate_id = sqlc.narg(candidate_i
        sender_name = NULL, sender_phone = NULL, sender_email = NULL
 WHERE id = @id;
 
--- Merging candidates: import files that made the duplicate point to the one kept.
--- name: MoveImportItems :exec
-UPDATE cv_import_item SET candidate_id = sqlc.arg(to_id)::text, merged = true WHERE candidate_id = sqlc.arg(from_id)::text;
-
 -- The user's CVs (imported any way) read since then that became a profile
 -- (created) or were added to one (added), newest first (the bell's notices).
 -- name: ReadSinceBy :many
@@ -44,3 +40,15 @@ SELECT i.id, i.candidate_id, i.file_name, i.status, i.updated_at
    AND i.updated_at >= @since
  ORDER BY i.updated_at DESC, i.id DESC
  LIMIT 50;
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the import
+-- files it pointed to the candidate kept (and which were marked merged
+-- already), and only those back, as they were.
+-- name: MoveImportItemsNoted :many
+WITH old AS (SELECT o.id, o.merged FROM cv_import_item o WHERE o.candidate_id = sqlc.arg(from_id)::text FOR UPDATE)
+UPDATE cv_import_item i SET candidate_id = sqlc.arg(to_id)::text, merged = true FROM old WHERE i.id = old.id
+RETURNING i.id, old.merged AS was_merged;
+
+-- name: MoveImportItemsBack :many
+UPDATE cv_import_item SET candidate_id = sqlc.arg(to_id)::text, merged = (id = ANY(sqlc.arg(was_merged)::text[]))
+WHERE candidate_id = sqlc.arg(from_id)::text AND id = ANY(sqlc.arg(ids)::text[]) RETURNING id;

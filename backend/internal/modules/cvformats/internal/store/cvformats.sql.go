@@ -509,47 +509,183 @@ func (q *Queries) LockStudioCv(ctx context.Context, id string) (StudioCv, error)
 	return i, err
 }
 
-const moveFormattedCvs = `-- name: MoveFormattedCvs :exec
-UPDATE formatted_cv SET candidate_id = $1 WHERE candidate_id = $2
+const moveFormattedCvsBack = `-- name: MoveFormattedCvsBack :many
+UPDATE formatted_cv SET candidate_id = $1 WHERE candidate_id = $2 AND document_id = ANY($3::text[]) RETURNING document_id
 `
 
-type MoveFormattedCvsParams struct {
+type MoveFormattedCvsBackParams struct {
+	ToID        string
+	FromID      string
+	DocumentIds []string
+}
+
+func (q *Queries) MoveFormattedCvsBack(ctx context.Context, arg MoveFormattedCvsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveFormattedCvsBack, arg.ToID, arg.FromID, arg.DocumentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveFormattedCvsNoted = `-- name: MoveFormattedCvsNoted :many
+UPDATE formatted_cv SET candidate_id = $1 WHERE candidate_id = $2 RETURNING document_id
+`
+
+type MoveFormattedCvsNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-func (q *Queries) MoveFormattedCvs(ctx context.Context, arg MoveFormattedCvsParams) error {
-	_, err := q.db.Exec(ctx, moveFormattedCvs, arg.ToID, arg.FromID)
-	return err
+func (q *Queries) MoveFormattedCvsNoted(ctx context.Context, arg MoveFormattedCvsNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveFormattedCvsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const moveOfficeEdits = `-- name: MoveOfficeEdits :exec
-UPDATE office_edit SET candidate_id = $1 WHERE candidate_id = $2
+const moveOfficeEditsBack = `-- name: MoveOfficeEditsBack :many
+UPDATE office_edit SET candidate_id = $1 WHERE candidate_id = $2 AND document_id = ANY($3::text[]) RETURNING document_id
 `
 
-type MoveOfficeEditsParams struct {
+type MoveOfficeEditsBackParams struct {
+	ToID        string
+	FromID      string
+	DocumentIds []string
+}
+
+func (q *Queries) MoveOfficeEditsBack(ctx context.Context, arg MoveOfficeEditsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveOfficeEditsBack, arg.ToID, arg.FromID, arg.DocumentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveOfficeEditsNoted = `-- name: MoveOfficeEditsNoted :many
+UPDATE office_edit SET candidate_id = $1 WHERE candidate_id = $2 RETURNING document_id
+`
+
+type MoveOfficeEditsNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-func (q *Queries) MoveOfficeEdits(ctx context.Context, arg MoveOfficeEditsParams) error {
-	_, err := q.db.Exec(ctx, moveOfficeEdits, arg.ToID, arg.FromID)
-	return err
+func (q *Queries) MoveOfficeEditsNoted(ctx context.Context, arg MoveOfficeEditsNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveOfficeEditsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var document_id string
+		if err := rows.Scan(&document_id); err != nil {
+			return nil, err
+		}
+		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const moveStudioCvs = `-- name: MoveStudioCvs :exec
-UPDATE studio_cv SET candidate_id = $1 WHERE candidate_id = $2
+const moveStudioCvsBack = `-- name: MoveStudioCvsBack :many
+UPDATE studio_cv SET candidate_id = $1 WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveStudioCvsParams struct {
+type MoveStudioCvsBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
+}
+
+func (q *Queries) MoveStudioCvsBack(ctx context.Context, arg MoveStudioCvsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveStudioCvsBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveStudioCvsNoted = `-- name: MoveStudioCvsNoted :many
+UPDATE studio_cv SET candidate_id = $1 WHERE candidate_id = $2 RETURNING id
+`
+
+type MoveStudioCvsNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-// Merging candidates: the duplicate's formatting runs follow it.
-func (q *Queries) MoveStudioCvs(ctx context.Context, arg MoveStudioCvsParams) error {
-	_, err := q.db.Exec(ctx, moveStudioCvs, arg.ToID, arg.FromID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the CV Studio
+// runs, formatted CVs and Word-like edits it moved, and only those back.
+func (q *Queries) MoveStudioCvsNoted(ctx context.Context, arg MoveStudioCvsNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveStudioCvsNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const newStudioCvID = `-- name: NewStudioCvID :one

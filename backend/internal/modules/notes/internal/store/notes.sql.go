@@ -417,6 +417,39 @@ func (q *Queries) MentionsOf(ctx context.Context, arg MentionsOfParams) ([]Menti
 	return items, nil
 }
 
+const moveCandidateNotesNoted = `-- name: MoveCandidateNotesNoted :many
+SELECT x::text AS id FROM app_move_candidate_notes($1::text, $2::text, $3::text[]) AS x
+`
+
+type MoveCandidateNotesNotedParams struct {
+	FromID  string
+	ToID    string
+	OnlyIds []string
+}
+
+// A candidate merge that can be undone for 30 days (1.192.0): the notes about
+// candidate from_id go to to_id (only only_ids when given, as an undo puts
+// back what the merge moved), sensitive ones too, returning those moved.
+func (q *Queries) MoveCandidateNotesNoted(ctx context.Context, arg MoveCandidateNotesNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveCandidateNotesNoted, arg.FromID, arg.ToID, arg.OnlyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveSubjectNotes = `-- name: MoveSubjectNotes :exec
 SELECT app_move_subject_notes($1::text, $2::text, $3::text)
 `
