@@ -36,6 +36,9 @@ const (
 	LearnMinCorrections = 200
 	// learnPerCompany is how many reviewed CVs of a company a run learns from at most (the newest).
 	learnPerCompany = 2000
+	// learnMaxCVs is how many a run learns from at most, every company's (each
+	// an equal share): its numbers are fitted in one job, in the AI worker's memory.
+	learnMaxCVs = 5000
 	// learnBatch is how many CVs one cv_reader.features job reads.
 	learnBatch = 50
 	// learnTextLimit is how much of a CV's text an example sends (characters).
@@ -78,9 +81,15 @@ func LearningTenants(ctx context.Context, db store.DBTX) ([]string, int, error) 
 	return ids, total, err
 }
 
-// LearningCVs are tx's company's reviewed CVs, newest first.
-func LearningCVs(ctx context.Context, tx pgx.Tx) ([]LearningCV, error) {
-	rows, err := store.New(tx).LearningCVs(ctx, learnPerCompany)
+// LearnPerCompany is how many of each company's reviewed CVs a run learns
+// from, with this many companies.
+func LearnPerCompany(companies int) int {
+	return min(learnPerCompany, max(1, learnMaxCVs/max(companies, 1)))
+}
+
+// LearningCVs are tx's company's reviewed CVs, the newest limit.
+func LearningCVs(ctx context.Context, tx pgx.Tx, limit int) ([]LearningCV, error) {
+	rows, err := store.New(tx).LearningCVs(ctx, int32(min(limit, learnPerCompany)))
 	out := make([]LearningCV, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, LearningCV{DocumentID: r.ID, CandidateID: r.CandidateID, Text: r.ExtractedText, FileName: r.FileName, Corrected: r.Corrected})

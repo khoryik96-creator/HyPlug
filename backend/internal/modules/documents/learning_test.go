@@ -60,3 +60,13 @@ func TestLearnedWeightsMustBeatTheFixedRules(t *testing.T) {
 	assert.False(t, BeatsFixed(api.CvReaderFitByField{Phone: fit(9, 7, false)}), "none in use")
 	assert.False(t, BeatsFixed(api.CvReaderFitByField{}))
 }
+
+// A run learns from 5000 CVs at most, each company's newest in an equal
+// share (2000 of one company at most).
+func TestATrainingRunLearnsFromAnEqualShareOfEachCompany(t *testing.T) {
+	assert.Equal(t, 2000, LearnPerCompany(1))
+	assert.Equal(t, 2000, LearnPerCompany(2))
+	assert.Equal(t, 500, LearnPerCompany(10))
+	assert.Equal(t, 5, LearnPerCompany(1000))
+	assert.Equal(t, 2000, LearnPerCompany(0))
+}

@@ -65,8 +65,9 @@ func QueueCVLearning(ctx context.Context, pool *pgxpool.Pool, o CVLearnOptions) 
 	}); err != nil || out.Run == "" {
 		return out, err
 	}
+	per := documents.LearnPerCompany(len(tenants))
 	for _, tenant := range tenants {
-		if err := database.InTx(ctx, pool, authz.System(tenant), func(tx pgx.Tx) error { return queueCompanyExamples(ctx, tx, tenant, &out) }); err != nil {
+		if err := database.InTx(ctx, pool, authz.System(tenant), func(tx pgx.Tx) error { return queueCompanyExamples(ctx, tx, tenant, per, &out) }); err != nil {
 			return out, err
 		}
 	}
@@ -76,9 +77,9 @@ func QueueCVLearning(ctx context.Context, pool *pgxpool.Pool, o CVLearnOptions) 
 	})
 }
 
-// queueCompanyExamples queues tx's company's examples for out's run.
-func queueCompanyExamples(ctx context.Context, tx pgx.Tx, tenant string, out *CVLearnQueued) error {
-	cvs, err := documents.LearningCVs(ctx, tx)
+// queueCompanyExamples queues tx's company's examples (its newest per) for out's run.
+func queueCompanyExamples(ctx context.Context, tx pgx.Tx, tenant string, per int, out *CVLearnQueued) error {
+	cvs, err := documents.LearningCVs(ctx, tx, per)
 	if err != nil || len(cvs) == 0 {
 		return err
 	}
