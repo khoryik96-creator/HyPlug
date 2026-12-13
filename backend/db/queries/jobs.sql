@@ -332,3 +332,22 @@ FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
 WHERE a.status = 'published' AND a.published_at > @since::timestamptz
   AND (a.published_by = @user_id::text OR j.owner_id = @user_id::text)
 ORDER BY a.published_at DESC LIMIT 50;
+
+-- Imported from JobAdder (1.193.0): a job as JobAdder had it, its status
+-- there kept as written (status is HyPlug's reading of it). No owner: its
+-- JobAdder users are not HyPlug's.
+-- name: InsertImportedJob :one
+INSERT INTO job_order (tenant_id, company_id, contact_id, title, status, location, description, intake_date,
+  imported_from, source_status, created_by, created_at)
+VALUES (app_current_tenant(), @company_id, sqlc.narg(contact_id), @title, @status, sqlc.narg(location), sqlc.narg(description),
+  @intake_date, 'jobadder', sqlc.narg(source_status), app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
+RETURNING id, version;
+
+-- A newer extraction of an imported job, unless someone changed the job
+-- since the import left it (its version moved on).
+-- name: UpdateImportedJob :one
+UPDATE job_order SET company_id = @company_id, contact_id = sqlc.narg(contact_id), title = @title, status = @status,
+  location = sqlc.narg(location), description = sqlc.narg(description), source_status = sqlc.narg(source_status),
+  version = version + 1, updated_at = now()
+WHERE id = @id AND version = @expected_version AND imported_from IS NOT NULL
+RETURNING version;

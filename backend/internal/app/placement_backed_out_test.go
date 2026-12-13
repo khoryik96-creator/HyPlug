@@ -113,7 +113,7 @@ func TestPlacementBackedOut(t *testing.T) {
 			map[string]any{"stage": "withdrawn", "reason": "accepted_other_offer"}).Status)
 		made = a.placements(admin.Token, "").Items[0]
 		for _, item := range a.placements(admin.Token, "").Items {
-			if item.ApplicationId == third.Id {
+			if item.ApplicationId.MustGet() == third.Id {
 				made = item
 			}
 		}

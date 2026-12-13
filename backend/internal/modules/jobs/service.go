@@ -410,6 +410,7 @@ func salaryFromRow(r store.GetJobSalaryRow) *Salary {
 func fromRow(r store.JobOrder) JobOrder {
 	return JobOrder{
 		ID: r.ID, Version: int(r.Version), OwnerID: r.OwnerID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ImportedFrom: r.ImportedFrom, SourceStatus: r.SourceStatus,
 		Details: Details{
 			CompanyID: r.CompanyID, ContactID: r.ContactID, Title: r.Title, Status: r.Status, Location: r.Location,
 			WorkType: r.WorkType, WorkArrangement: r.WorkArrangement, Openings: int(r.Openings), Description: r.Description,

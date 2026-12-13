@@ -9993,6 +9993,11 @@ export interface components {
          */
         CompanySize: "micro" | "small" | "medium" | "large" | "enterprise";
         Company: {
+            /**
+             * @description Made by hp jobadder-import from a JobAdder company no company here matched (1.193.0).
+             * @enum {string|null}
+             */
+            importedFrom?: "jobadder" | null;
             /** @description The user the company belongs to; null for nobody. Anyone may see it; who may edit the company may change it. */
             ownerId: components["schemas"]["UserId"] | null;
             /** @description The owner's name; null without an owner, or for someone no longer known. */
@@ -10457,6 +10462,11 @@ export interface components {
             checkedAt: string;
         };
         Contact: {
+            /**
+             * @description Made by hp jobadder-import from a JobAdder contact no contact here matched (1.193.0).
+             * @enum {string|null}
+             */
+            importedFrom?: "jobadder" | null;
             /** @description The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it. */
             ownerId: components["schemas"]["UserId"] | null;
             /** @description The owner's name; null without an owner, or for someone no longer known. */
@@ -13514,6 +13524,13 @@ export interface components {
             range: components["schemas"]["JobSalaryRange"] | null;
         };
         JobOrder: {
+            /**
+             * @description Imported from JobAdder by hp jobadder-import (1.193.0); status is HyPlug's reading of sourceStatus.
+             * @enum {string|null}
+             */
+            importedFrom?: "jobadder" | null;
+            /** @description An imported job's status in JobAdder, as written there. */
+            sourceStatus?: string | null;
             /** @description The recruiter the job belongs to (who added it, unless changed). */
             ownerId: components["schemas"]["UserId"] | null;
             ownerName: string | null;
@@ -15519,9 +15536,20 @@ export interface components {
         Placement: {
             id: components["schemas"]["PlacementId"];
             version: number;
-            applicationId: components["schemas"]["ApplicationId"];
-            candidateId: components["schemas"]["CandidateId"];
+            /** @description The candidate on the job. null for a placement imported from JobAdder (importedFrom), which has none. */
+            applicationId: components["schemas"]["ApplicationId"] | null;
+            /** @description null for an imported placement whose person is only in the JobAdder archive (jobadderPersonId); once brought into HyPlug, the candidate. */
+            candidateId: components["schemas"]["CandidateId"] | null;
             candidateName: string;
+            /**
+             * @description Imported from JobAdder by hp jobadder-import (1.193.0): kept as it was there, never changed or invoiced here, and nothing fires for it.
+             * @enum {string|null}
+             */
+            importedFrom?: "jobadder" | null;
+            /** @description An imported placement's status in JobAdder, as written there. */
+            sourceStatus?: string | null;
+            /** @description An imported placement's person in the JobAdder archive (their read-only page). */
+            jobadderPersonId?: components["schemas"]["JobadderPersonId"] | null;
             jobId: components["schemas"]["JobOrderId"];
             /** @description As on the placement sheet: the job's title unless changed. */
             jobTitle: string;

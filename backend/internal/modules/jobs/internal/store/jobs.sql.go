@@ -420,7 +420,7 @@ func (q *Queries) GetJobAd(ctx context.Context, id string) (JobAd, error) {
 }
 
 const getJobOrder = `-- name: GetJobOrder :one
-SELECT id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at FROM job_order WHERE id = $1
+SELECT id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at, imported_from, source_status FROM job_order WHERE id = $1
 `
 
 func (q *Queries) GetJobOrder(ctx context.Context, id string) (JobOrder, error) {
@@ -447,6 +447,8 @@ func (q *Queries) GetJobOrder(ctx context.Context, id string) (JobOrder, error) 
 		&i.Country,
 		&i.IntakeDate,
 		&i.BinnedAt,
+		&i.ImportedFrom,
+		&i.SourceStatus,
 	)
 	return i, err
 }
@@ -562,6 +564,51 @@ func (q *Queries) InsertBlindRewrite(ctx context.Context, arg InsertBlindRewrite
 		&i.FinishedAt,
 		&i.SourceHash,
 	)
+	return i, err
+}
+
+const insertImportedJob = `-- name: InsertImportedJob :one
+INSERT INTO job_order (tenant_id, company_id, contact_id, title, status, location, description, intake_date,
+  imported_from, source_status, created_by, created_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
+  $7, 'jobadder', $8, app_current_user(), coalesce($9::timestamptz, now()))
+RETURNING id, version
+`
+
+type InsertImportedJobParams struct {
+	CompanyID    string
+	ContactID    *string
+	Title        string
+	Status       string
+	Location     *string
+	Description  *string
+	IntakeDate   pgtype.Date
+	SourceStatus *string
+	CreatedAt    *time.Time
+}
+
+type InsertImportedJobRow struct {
+	ID      string
+	Version int32
+}
+
+// Imported from JobAdder (1.193.0): a job as JobAdder had it, its status
+// there kept as written (status is HyPlug's reading of it). No owner: its
+// JobAdder users are not HyPlug's.
+func (q *Queries) InsertImportedJob(ctx context.Context, arg InsertImportedJobParams) (InsertImportedJobRow, error) {
+	row := q.db.QueryRow(ctx, insertImportedJob,
+		arg.CompanyID,
+		arg.ContactID,
+		arg.Title,
+		arg.Status,
+		arg.Location,
+		arg.Description,
+		arg.IntakeDate,
+		arg.SourceStatus,
+		arg.CreatedAt,
+	)
+	var i InsertImportedJobRow
+	err := row.Scan(&i.ID, &i.Version)
 	return i, err
 }
 
@@ -701,7 +748,7 @@ INSERT INTO job_order (
   app_current_tenant(), $1, $2, $3, $4, $5, $6,
   $7, $8, $9, $10, $11, $12, app_current_user()
 )
-RETURNING id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at
+RETURNING id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at, imported_from, source_status
 `
 
 type InsertJobOrderParams struct {
@@ -759,6 +806,8 @@ func (q *Queries) InsertJobOrder(ctx context.Context, arg InsertJobOrderParams) 
 		&i.Country,
 		&i.IntakeDate,
 		&i.BinnedAt,
+		&i.ImportedFrom,
+		&i.SourceStatus,
 	)
 	return i, err
 }
@@ -1677,6 +1726,45 @@ func (q *Queries) SetJobOwner(ctx context.Context, arg SetJobOwnerParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const updateImportedJob = `-- name: UpdateImportedJob :one
+UPDATE job_order SET company_id = $1, contact_id = $2, title = $3, status = $4,
+  location = $5, description = $6, source_status = $7,
+  version = version + 1, updated_at = now()
+WHERE id = $8 AND version = $9 AND imported_from IS NOT NULL
+RETURNING version
+`
+
+type UpdateImportedJobParams struct {
+	CompanyID       string
+	ContactID       *string
+	Title           string
+	Status          string
+	Location        *string
+	Description     *string
+	SourceStatus    *string
+	ID              string
+	ExpectedVersion int32
+}
+
+// A newer extraction of an imported job, unless someone changed the job
+// since the import left it (its version moved on).
+func (q *Queries) UpdateImportedJob(ctx context.Context, arg UpdateImportedJobParams) (int32, error) {
+	row := q.db.QueryRow(ctx, updateImportedJob,
+		arg.CompanyID,
+		arg.ContactID,
+		arg.Title,
+		arg.Status,
+		arg.Location,
+		arg.Description,
+		arg.SourceStatus,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
 const updateJobAd = `-- name: UpdateJobAd :one
 UPDATE job_ad SET
   title = $1,
@@ -1792,7 +1880,7 @@ UPDATE job_order SET
   version = version + 1,
   updated_at = now()
 WHERE id = $12 AND version = $13
-RETURNING id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at
+RETURNING id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at, imported_from, source_status
 `
 
 type UpdateJobOrderParams struct {
@@ -1850,6 +1938,8 @@ func (q *Queries) UpdateJobOrder(ctx context.Context, arg UpdateJobOrderParams) 
 		&i.Country,
 		&i.IntakeDate,
 		&i.BinnedAt,
+		&i.ImportedFrom,
+		&i.SourceStatus,
 	)
 	return i, err
 }

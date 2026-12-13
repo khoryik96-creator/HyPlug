@@ -136,7 +136,10 @@ func (s *Service) PutInvoicing(ctx context.Context, p authz.Principal, id string
 		if err != nil {
 			return err
 		}
-		apps, err := s.applications.Briefs(ctx, tx, []string{row.ApplicationID})
+		if row.ImportedFrom != nil {
+			return errImported()
+		}
+		apps, err := s.applications.Briefs(ctx, tx, []string{appID(row)})
 		if err != nil {
 			return err
 		}
@@ -154,7 +157,7 @@ func (s *Service) PutInvoicing(ctx context.Context, p authz.Principal, id string
 			}
 			c, ok := contacts[*in.ContactID]
 			switch {
-			case !ok || c.CompanyID != apps[row.ApplicationID].CompanyID:
+			case !ok || c.CompanyID != apps[appID(row)].CompanyID:
 				return apperr.Validation(apperr.FieldErrors{{Field: "contactId", Message: "choose one of the client's contacts"}})
 			case c.Email == nil && in.AutoSend:
 				return apperr.Validation(apperr.FieldErrors{{Field: "contactId", Message: "has no email address to send the invoice to"}})

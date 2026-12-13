@@ -95,11 +95,14 @@ type invoice struct {
 func (s *Service) makeInvoice(ctx context.Context, tx pgx.Tx, tenantID string, row store.Placement, inv store.PlacementInvoice,
 	number string, date time.Time, format string) (invoice, error) {
 	q := store.New(tx)
-	apps, err := s.applications.Briefs(ctx, tx, []string{row.ApplicationID})
+	if row.ImportedFrom != nil {
+		return invoice{}, &notReady{"This placement came from JobAdder: its invoice stayed there."}
+	}
+	apps, err := s.applications.Briefs(ctx, tx, []string{appID(row)})
 	if err != nil {
 		return invoice{}, err
 	}
-	app := OnSheet(apps[row.ApplicationID], detailsOf(row).Sheet)
+	app := OnSheet(apps[appID(row)], detailsOf(row).Sheet)
 	if inv.ContactID == nil {
 		return invoice{}, &notReady{"Choose who receives the invoice (one of the client's contacts)."}
 	}
@@ -230,7 +233,7 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, tenantID string, row stor
 		fileKey += "_after_" + *inv.DeliveryEmail
 	}
 	emailID, err := s.inv.Mailer.SendInvoice(ctx, tx, tenantID, InvoiceMail{
-		To: *made.contact.Email, From: made.from, ApplicationID: row.ApplicationID,
+		To: *made.contact.Email, From: made.from, ApplicationID: appID(row),
 		Subject: FillInvoice(settings.EmailSubject, made.values), Body: FillInvoice(settings.EmailBody, made.values),
 		FileName: "Invoice " + number + ".pdf", FileKey: fileKey, PDF: made.pdf,
 	})

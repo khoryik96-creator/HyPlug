@@ -132,6 +132,7 @@ func toAPI(ct Contact) api.Contact {
 		Title: c.OrNull(d.Title), Email: c.OrNull(d.Email), Phone: c.OrNull(d.Phone), Mobile: c.OrNull(d.Mobile),
 		LinkedinUrl: c.OrNull(d.LinkedinURL), Status: api.ContactStatus(d.Status), Role: c.OrNull(d.Role), Notes: c.OrNull(d.Notes),
 		CreatedAt: ct.CreatedAt, UpdatedAt: ct.UpdatedAt, OwnerId: c.OrNull(ct.OwnerID), OwnerName: c.OrNull(ct.OwnerName),
+		ImportedFrom: c.OrNull(c.Convert[api.ContactImportedFrom](ct.ImportedFrom)),
 	}
 	var check *api.EmailCheck
 	if r := ct.EmailCheck; r != nil {

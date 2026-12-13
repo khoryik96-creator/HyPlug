@@ -699,6 +699,7 @@ type Company struct {
 	TouchedAt           time.Time
 	OwnerID             *string
 	MadeFrom            *string
+	ImportedFrom        *string
 }
 
 type CompanyBenefit struct {
@@ -789,6 +790,7 @@ type Contact struct {
 	NameWords         []string
 	TouchedAt         time.Time
 	OwnerID           *string
+	ImportedFrom      *string
 }
 
 type ContactEmploymentCheck struct {
@@ -1648,6 +1650,8 @@ type JobOrder struct {
 	Country         *string
 	IntakeDate      time.Time
 	BinnedAt        *time.Time
+	ImportedFrom    *string
+	SourceStatus    *string
 }
 
 type JobOrderSalary struct {
@@ -1739,6 +1743,23 @@ type JobadderImport struct {
 	FinishedAt *time.Time
 }
 
+type JobadderInvoice struct {
+	ID            string
+	TenantID      string
+	JobadderID    string
+	JobJobadderID string
+	JobOrderID    *string
+	Record        string
+	RecordSha256  string
+	InvoiceNumber *string
+	InvoicedOn    *time.Time
+	Amount        *string
+	Currency      *string
+	Status        *string
+	ImportID      string
+	ImportedAt    time.Time
+}
+
 type JobadderNote struct {
 	ID           string
 	TenantID     string
@@ -1785,6 +1806,28 @@ type JobadderPerson struct {
 
 type JobadderPersonCompensation struct {
 	PersonID string
+	TenantID string
+	Fields   string
+	Original string
+}
+
+type JobadderRecord struct {
+	ID            string
+	TenantID      string
+	Entity        string
+	JobadderID    string
+	Record        string
+	RecordSha256  string
+	TargetID      *string
+	TargetVersion *int32
+	MatchedBy     *string
+	LeftOut       *string
+	ImportID      string
+	ImportedAt    time.Time
+}
+
+type JobadderRecordPay struct {
+	RecordID string
 	TenantID string
 	Fields   string
 	Original string
@@ -2179,29 +2222,34 @@ type OutlookBusy struct {
 }
 
 type Placement struct {
-	ID            string
-	TenantID      string
-	Version       int32
-	ApplicationID string
-	RecruiterID   *string
-	StartDate     time.Time
-	GuaranteeDays int32
-	Status        string
-	LeftOn        *time.Time
-	StatusNote    *string
-	InvoiceStatus string
-	InvoiceNumber *string
-	InvoicedOn    *time.Time
-	PaidOn        *time.Time
-	CreatedBy     string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Replacement   string
-	JobTitle      *string
-	CompanyName   *string
-	JobType       string
-	PoNumber      *string
-	EndDate       *time.Time
+	ID               string
+	TenantID         string
+	Version          int32
+	ApplicationID    *string
+	RecruiterID      *string
+	StartDate        time.Time
+	GuaranteeDays    int32
+	Status           string
+	LeftOn           *time.Time
+	StatusNote       *string
+	InvoiceStatus    string
+	InvoiceNumber    *string
+	InvoicedOn       *time.Time
+	PaidOn           *time.Time
+	CreatedBy        string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	Replacement      string
+	JobTitle         *string
+	CompanyName      *string
+	JobType          string
+	PoNumber         *string
+	EndDate          *time.Time
+	JobOrderID       *string
+	ImportedFrom     *string
+	SourceStatus     *string
+	CandidateName    *string
+	JobadderPersonID *string
 }
 
 type PlacementInvoice struct {

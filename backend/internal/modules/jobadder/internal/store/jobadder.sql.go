@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countJobadderArchive = `-- name: CountJobadderArchive :one
@@ -34,6 +36,15 @@ DELETE FROM jobadder_person_compensation WHERE person_id = $1
 
 func (q *Queries) DeleteJobadderCompensation(ctx context.Context, personID string) error {
 	_, err := q.db.Exec(ctx, deleteJobadderCompensation, personID)
+	return err
+}
+
+const deleteJobadderRecordPay = `-- name: DeleteJobadderRecordPay :exec
+DELETE FROM jobadder_record_pay WHERE record_id = $1
+`
+
+func (q *Queries) DeleteJobadderRecordPay(ctx context.Context, recordID string) error {
+	_, err := q.db.Exec(ctx, deleteJobadderRecordPay, recordID)
 	return err
 }
 
@@ -167,6 +178,47 @@ func (q *Queries) InsertJobadderFile(ctx context.Context, arg InsertJobadderFile
 	return id, err
 }
 
+const insertJobadderInvoice = `-- name: InsertJobadderInvoice :one
+INSERT INTO jobadder_invoice (tenant_id, jobadder_id, job_jobadder_id, job_order_id, record, record_sha256, invoice_number,
+  invoiced_on, amount, currency, status, import_id)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
+  $7, $8, $9, $10, $11)
+RETURNING id
+`
+
+type InsertJobadderInvoiceParams struct {
+	JobadderID    string
+	JobJobadderID string
+	JobOrderID    *string
+	Record        string
+	RecordSha256  string
+	InvoiceNumber *string
+	InvoicedOn    pgtype.Date
+	Amount        *string
+	Currency      *string
+	Status        *string
+	ImportID      string
+}
+
+func (q *Queries) InsertJobadderInvoice(ctx context.Context, arg InsertJobadderInvoiceParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertJobadderInvoice,
+		arg.JobadderID,
+		arg.JobJobadderID,
+		arg.JobOrderID,
+		arg.Record,
+		arg.RecordSha256,
+		arg.InvoiceNumber,
+		arg.InvoicedOn,
+		arg.Amount,
+		arg.Currency,
+		arg.Status,
+		arg.ImportID,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertJobadderNote = `-- name: InsertJobadderNote :one
 INSERT INTO jobadder_note (tenant_id, jobadder_id, record, record_sha256, kind, subject, body, author, noted_at, import_id)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
@@ -246,6 +298,42 @@ func (q *Queries) InsertJobadderPerson(ctx context.Context, arg InsertJobadderPe
 	return id, err
 }
 
+const insertJobadderRecord = `-- name: InsertJobadderRecord :one
+INSERT INTO jobadder_record (tenant_id, entity, jobadder_id, record, record_sha256, target_id, target_version, matched_by, left_out, import_id)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
+  $7, $8, $9)
+RETURNING id
+`
+
+type InsertJobadderRecordParams struct {
+	Entity        string
+	JobadderID    string
+	Record        string
+	RecordSha256  string
+	TargetID      *string
+	TargetVersion *int32
+	MatchedBy     *string
+	LeftOut       *string
+	ImportID      string
+}
+
+func (q *Queries) InsertJobadderRecord(ctx context.Context, arg InsertJobadderRecordParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertJobadderRecord,
+		arg.Entity,
+		arg.JobadderID,
+		arg.Record,
+		arg.RecordSha256,
+		arg.TargetID,
+		arg.TargetVersion,
+		arg.MatchedBy,
+		arg.LeftOut,
+		arg.ImportID,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const jobadderFilesBySourceKeys = `-- name: JobadderFilesBySourceKeys :many
 SELECT id, source_key FROM jobadder_file WHERE source_key = ANY($1::text[])
 `
@@ -265,6 +353,36 @@ func (q *Queries) JobadderFilesBySourceKeys(ctx context.Context, sourceKeys []st
 	for rows.Next() {
 		var i JobadderFilesBySourceKeysRow
 		if err := rows.Scan(&i.ID, &i.SourceKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderInvoicesByJobadderIDs = `-- name: JobadderInvoicesByJobadderIDs :many
+SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY($1::text[])
+`
+
+type JobadderInvoicesByJobadderIDsRow struct {
+	ID           string
+	JobadderID   string
+	RecordSha256 string
+}
+
+func (q *Queries) JobadderInvoicesByJobadderIDs(ctx context.Context, jobadderIds []string) ([]JobadderInvoicesByJobadderIDsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderInvoicesByJobadderIDs, jobadderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderInvoicesByJobadderIDsRow
+	for rows.Next() {
+		var i JobadderInvoicesByJobadderIDsRow
+		if err := rows.Scan(&i.ID, &i.JobadderID, &i.RecordSha256); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -305,6 +423,46 @@ func (q *Queries) JobadderNotesByJobadderIDs(ctx context.Context, jobadderIds []
 	return items, nil
 }
 
+const jobadderPeopleByIDs = `-- name: JobadderPeopleByIDs :many
+SELECT id, first_name, last_name, jobadder_id, candidate_id FROM jobadder_person WHERE id = ANY($1::text[])
+`
+
+type JobadderPeopleByIDsRow struct {
+	ID          string
+	FirstName   string
+	LastName    string
+	JobadderID  string
+	CandidateID *string
+}
+
+// Archive people by id, for an imported placement (who, and the live
+// candidate once brought in).
+func (q *Queries) JobadderPeopleByIDs(ctx context.Context, ids []string) ([]JobadderPeopleByIDsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderPeopleByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderPeopleByIDsRow
+	for rows.Next() {
+		var i JobadderPeopleByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.JobadderID,
+			&i.CandidateID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderPeopleByJobadderIDs = `-- name: JobadderPeopleByJobadderIDs :many
 SELECT id, jobadder_id, record_sha256, candidate_id FROM jobadder_person
 WHERE jobadder_id = ANY($1::text[])
@@ -332,6 +490,43 @@ func (q *Queries) JobadderPeopleByJobadderIDs(ctx context.Context, jobadderIds [
 			&i.JobadderID,
 			&i.RecordSha256,
 			&i.CandidateID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderPeopleIDs = `-- name: JobadderPeopleIDs :many
+SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY($1::text[])
+`
+
+type JobadderPeopleIDsRow struct {
+	ID         string
+	JobadderID string
+	FirstName  string
+	LastName   string
+}
+
+// Archive people of some JobAdder candidate ids (a placement's person).
+func (q *Queries) JobadderPeopleIDs(ctx context.Context, jobadderIds []string) ([]JobadderPeopleIDsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderPeopleIDs, jobadderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderPeopleIDsRow
+	for rows.Next() {
+		var i JobadderPeopleIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobadderID,
+			&i.FirstName,
+			&i.LastName,
 		); err != nil {
 			return nil, err
 		}
@@ -430,6 +625,93 @@ func (q *Queries) JobadderPersonNotes(ctx context.Context, personID string) ([]J
 			&i.Author,
 			&i.NotedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderRecordsByJobadderIDs = `-- name: JobadderRecordsByJobadderIDs :many
+SELECT id, jobadder_id, record_sha256, target_id, target_version, matched_by, left_out FROM jobadder_record
+WHERE entity = $1 AND jobadder_id = ANY($2::text[])
+`
+
+type JobadderRecordsByJobadderIDsParams struct {
+	Entity      string
+	JobadderIds []string
+}
+
+type JobadderRecordsByJobadderIDsRow struct {
+	ID            string
+	JobadderID    string
+	RecordSha256  string
+	TargetID      *string
+	TargetVersion *int32
+	MatchedBy     *string
+	LeftOut       *string
+}
+
+// Part 2 (1.193.0): companies, contacts, jobs and placements as extracted,
+// and the HyPlug records they are.
+func (q *Queries) JobadderRecordsByJobadderIDs(ctx context.Context, arg JobadderRecordsByJobadderIDsParams) ([]JobadderRecordsByJobadderIDsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderRecordsByJobadderIDs, arg.Entity, arg.JobadderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderRecordsByJobadderIDsRow
+	for rows.Next() {
+		var i JobadderRecordsByJobadderIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobadderID,
+			&i.RecordSha256,
+			&i.TargetID,
+			&i.TargetVersion,
+			&i.MatchedBy,
+			&i.LeftOut,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderTargets = `-- name: JobadderTargets :many
+SELECT jobadder_id, target_id::text AS target_id FROM jobadder_record
+WHERE entity = $1 AND jobadder_id = ANY($2::text[]) AND target_id IS NOT NULL
+`
+
+type JobadderTargetsParams struct {
+	Entity      string
+	JobadderIds []string
+}
+
+type JobadderTargetsRow struct {
+	JobadderID string
+	TargetID   string
+}
+
+// The HyPlug records of some JobAdder ids (a job's company and contact, a
+// placement's job), those brought over.
+func (q *Queries) JobadderTargets(ctx context.Context, arg JobadderTargetsParams) ([]JobadderTargetsRow, error) {
+	rows, err := q.db.Query(ctx, jobadderTargets, arg.Entity, arg.JobadderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderTargetsRow
+	for rows.Next() {
+		var i JobadderTargetsRow
+		if err := rows.Scan(&i.JobadderID, &i.TargetID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -601,6 +883,23 @@ func (q *Queries) SetJobadderPersonBrought(ctx context.Context, arg SetJobadderP
 	return err
 }
 
+const setJobadderRecordPay = `-- name: SetJobadderRecordPay :exec
+INSERT INTO jobadder_record_pay (record_id, tenant_id, fields, original)
+VALUES ($1, app_current_tenant(), $2, $3)
+ON CONFLICT (record_id) DO UPDATE SET fields = excluded.fields, original = excluded.original
+`
+
+type SetJobadderRecordPayParams struct {
+	RecordID string
+	Fields   string
+	Original string
+}
+
+func (q *Queries) SetJobadderRecordPay(ctx context.Context, arg SetJobadderRecordPayParams) error {
+	_, err := q.db.Exec(ctx, setJobadderRecordPay, arg.RecordID, arg.Fields, arg.Original)
+	return err
+}
+
 const startJobadderImport = `-- name: StartJobadderImport :one
 
 INSERT INTO jobadder_import (tenant_id, snapshot, source, demo)
@@ -622,6 +921,42 @@ func (q *Queries) StartJobadderImport(ctx context.Context, arg StartJobadderImpo
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const updateJobadderInvoice = `-- name: UpdateJobadderInvoice :exec
+UPDATE jobadder_invoice SET job_order_id = $1, record = $2, record_sha256 = $3,
+  invoice_number = $4, invoiced_on = $5, amount = $6,
+  currency = $7, status = $8, import_id = $9, imported_at = now()
+WHERE id = $10
+`
+
+type UpdateJobadderInvoiceParams struct {
+	JobOrderID    *string
+	Record        string
+	RecordSha256  string
+	InvoiceNumber *string
+	InvoicedOn    pgtype.Date
+	Amount        *string
+	Currency      *string
+	Status        *string
+	ImportID      string
+	ID            string
+}
+
+func (q *Queries) UpdateJobadderInvoice(ctx context.Context, arg UpdateJobadderInvoiceParams) error {
+	_, err := q.db.Exec(ctx, updateJobadderInvoice,
+		arg.JobOrderID,
+		arg.Record,
+		arg.RecordSha256,
+		arg.InvoiceNumber,
+		arg.InvoicedOn,
+		arg.Amount,
+		arg.Currency,
+		arg.Status,
+		arg.ImportID,
+		arg.ID,
+	)
+	return err
 }
 
 const updateJobadderNote = `-- name: UpdateJobadderNote :exec
@@ -700,4 +1035,36 @@ func (q *Queries) UpdateJobadderPerson(ctx context.Context, arg UpdateJobadderPe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateJobadderRecord = `-- name: UpdateJobadderRecord :exec
+UPDATE jobadder_record SET record = $1, record_sha256 = $2, target_id = $3,
+  target_version = $4, matched_by = $5, left_out = $6,
+  import_id = $7, imported_at = now()
+WHERE id = $8
+`
+
+type UpdateJobadderRecordParams struct {
+	Record        string
+	RecordSha256  string
+	TargetID      *string
+	TargetVersion *int32
+	MatchedBy     *string
+	LeftOut       *string
+	ImportID      string
+	ID            string
+}
+
+func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRecordParams) error {
+	_, err := q.db.Exec(ctx, updateJobadderRecord,
+		arg.Record,
+		arg.RecordSha256,
+		arg.TargetID,
+		arg.TargetVersion,
+		arg.MatchedBy,
+		arg.LeftOut,
+		arg.ImportID,
+		arg.ID,
+	)
+	return err
 }

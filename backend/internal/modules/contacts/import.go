@@ -1,0 +1,77 @@
+package contacts
+
+// hp jobadder-import's contacts (1.193.0): a JobAdder contact is the
+// contact already here by the duplicate rules' exact keys only (the same
+// email in any case, else the same name words at the same company; never a
+// lookalike), else a new contact at their company, marked as from JobAdder.
+// The importer runs this in its own transaction and audits it; no check of
+// the email or LinkedIn is queued.
+
+import (
+	"context"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+)
+
+// ImportedContact is a contact as JobAdder wrote them, at a company here.
+type ImportedContact struct {
+	CompanyID                   string
+	FirstName, LastName         string
+	Title, Email, Phone, Mobile *string
+	CreatedAt                   *time.Time
+}
+
+// fits is s when it is at most n characters, else nil.
+func fits(s *string, n int) *string {
+	if s == nil || strings.TrimSpace(*s) == "" || utf8.RuneCountInString(*s) > n {
+		return nil
+	}
+	return s
+}
+
+// ImportContact is the contact a JobAdder contact is: matched (matchedBy
+// "email" or "name") or made ("").
+func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContact) (id, matchedBy string, err error) {
+	q := store.New(tx)
+	email := fits(in.Email, 254)
+	if email != nil {
+		lower := strings.ToLower(strings.TrimSpace(*email)) // HyPlug keeps addresses in lower case
+		email = &lower
+	}
+	if err := q.ShowBinnedContactsForImport(ctx); err != nil { // a binned contact keeps their email
+		return "", "", err
+	}
+	match, err := q.MatchImportedContact(ctx, store.MatchImportedContactParams{Email: email, CompanyID: in.CompanyID,
+		FullName: in.FirstName + " " + in.LastName})
+	if herr := q.HideBinnedContactsAfterImport(ctx); err == nil {
+		err = herr
+	}
+	switch {
+	case err == nil && match.ByEmail:
+		return match.ID, "email", nil
+	case err == nil:
+		return match.ID, "name", nil
+	case !database.IsNoRows(err):
+		return "", "", err
+	}
+	first, last := cutTo(in.FirstName, 100), cutTo(in.LastName, 100)
+	if strings.TrimSpace(first) == "" {
+		first, last = last, ""
+	}
+	id, err = q.InsertImportedContact(ctx, store.InsertImportedContactParams{CompanyID: in.CompanyID, FirstName: first, LastName: last,
+		Title: fits(in.Title, 200), Email: email, Phone: fits(in.Phone, 40), Mobile: fits(in.Mobile, 40), CreatedAt: in.CreatedAt})
+	return id, "", err
+}
+
+func cutTo(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}

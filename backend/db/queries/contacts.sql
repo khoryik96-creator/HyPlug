@@ -422,3 +422,29 @@ SELECT id FROM contact WHERE lower(email) = ANY(@emails::text[]) ORDER BY id;
 -- How many contacts nobody touched since then (the morning email's line).
 -- name: CountUntouchedContacts :one
 SELECT count(*)::integer FROM contact WHERE touched_at < @since;
+
+-- Imported from JobAdder (1.193.0): the contact already here by the
+-- duplicate rules' exact keys only: the same email (any case), else the
+-- same name words (two or more) at the same company; binned ones too. The
+-- email first; the oldest of several.
+-- name: MatchImportedContact :one
+SELECT id, (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text))::boolean AS by_email
+FROM contact
+WHERE (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text))
+   OR (company_id = @company_id AND cardinality(app_person_name_words(@full_name::text)) >= 2
+       AND name_words = app_person_name_words(@full_name::text))
+ORDER BY (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text)) DESC, id
+LIMIT 1;
+
+-- name: ShowBinnedContactsForImport :exec
+SELECT set_config('app.show_binned', 'on', true);
+
+-- name: HideBinnedContactsAfterImport :exec
+SELECT set_config('app.show_binned', '', true);
+
+-- name: InsertImportedContact :one
+INSERT INTO contact (tenant_id, company_id, first_name, last_name, title, email, email_check_reasons, phone, mobile, status,
+  imported_from, created_by, created_at)
+VALUES (app_current_tenant(), @company_id, @first_name, @last_name, sqlc.narg(title), sqlc.narg(email), '{}', sqlc.narg(phone),
+  sqlc.narg(mobile), 'active', 'jobadder', app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
+RETURNING id;

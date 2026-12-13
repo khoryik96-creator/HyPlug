@@ -35,18 +35,19 @@ type EmailCheckResult struct {
 
 // Contact is one contact.
 type Contact struct {
-	ID          string
-	Version     int
-	CompanyName string
-	Details     Details
-	EmailCheck  *EmailCheckResult // nil without an email
-	Employment  *EmploymentCheck  // the latest LinkedIn check; nil before the first
-	Mailbox     *MailboxCheck     // the latest mailbox check of Details.Email; nil before the first
-	Linkedin    *LinkedinCheck    // the latest answered LinkedIn check; nil before the first
-	OwnerID     *string           // the user it belongs to; nil for nobody
-	OwnerName   *string           // nil without an owner, or for a user who is gone
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           string
+	Version      int
+	CompanyName  string
+	Details      Details
+	EmailCheck   *EmailCheckResult // nil without an email
+	Employment   *EmploymentCheck  // the latest LinkedIn check; nil before the first
+	Mailbox      *MailboxCheck     // the latest mailbox check of Details.Email; nil before the first
+	Linkedin     *LinkedinCheck    // the latest answered LinkedIn check; nil before the first
+	OwnerID      *string           // the user it belongs to; nil for nobody
+	OwnerName    *string           // nil without an owner, or for a user who is gone
+	ImportedFrom *string           // jobadder: made by hp jobadder-import (1.193.0)
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // Summary is a contact in a list.

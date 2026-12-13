@@ -79,7 +79,7 @@ func TestInvoicingRules(t *testing.T) {
 		p := invoicing(place("Badrul", false), true)
 		runDue()
 		var got api.PlacementList
-		a.request(http.MethodGet, "/v1/placements?applicationId="+p.ApplicationId, recruiter, nil).JSON(&got)
+		a.request(http.MethodGet, "/v1/placements?applicationId="+p.ApplicationId.MustGet(), recruiter, nil).JSON(&got)
 		p = got.Items[0]
 		assert.Equal(t, "Record the placement's fee first.", p.Invoicing.SendError.MustGet())
 		assert.True(t, p.Invoicing.SendsAt.IsNull(), "it does not say it will go out")
@@ -88,7 +88,7 @@ func TestInvoicingRules(t *testing.T) {
 		assert.True(t, p.Invoicing.SendError.IsNull())
 		assert.Equal(t, 1, pending(p))
 		runDue()
-		a.request(http.MethodGet, "/v1/placements?applicationId="+p.ApplicationId, recruiter, nil).JSON(&got)
+		a.request(http.MethodGet, "/v1/placements?applicationId="+p.ApplicationId.MustGet(), recruiter, nil).JSON(&got)
 		assert.Equal(t, api.InvoiceStatusInvoiced, got.Items[0].InvoiceStatus)
 	})
 

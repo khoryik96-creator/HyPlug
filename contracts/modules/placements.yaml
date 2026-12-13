@@ -10,6 +10,10 @@ x-module:
     guarantee period (if they leave within it, the placement fell through),
     the recruiter credited, the agreed salary and the fee, and whether it has
     been invoiced and paid. Recording one moves the application to placed.
+    Placements imported from JobAdder (hp jobadder-import, 1.193.0) are on
+    imported jobs, with their salary and fee as JobAdder had them: they
+    count in reports and a client's billing, are kept as they were (never
+    changed or invoiced here) and fire nothing.
   permissions:
     placements:export:
       description: Export placements to Excel or CSV (fees in it need placements.fees:read).
@@ -624,9 +628,25 @@ components:
       properties:
         id: { $ref: '#/components/schemas/PlacementId' }
         version: { type: integer }
-        applicationId: { $ref: '#/components/schemas/ApplicationId' }
-        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        applicationId:
+          description: "The candidate on the job. null for a placement imported from JobAdder (importedFrom), which has none."
+          allOf: [{ $ref: '#/components/schemas/ApplicationId' }]
+          nullable: true
+        candidateId:
+          description: "null for an imported placement whose person is only in the JobAdder archive (jobadderPersonId); once brought into HyPlug, the candidate."
+          allOf: [{ $ref: '#/components/schemas/CandidateId' }]
+          nullable: true
         candidateName: { type: string }
+        importedFrom:
+          type: string
+          enum: [jobadder]
+          nullable: true
+          description: "Imported from JobAdder by hp jobadder-import (1.193.0): kept as it was there, never changed or invoiced here, and nothing fires for it."
+        sourceStatus: { type: string, nullable: true, description: "An imported placement's status in JobAdder, as written there." }
+        jobadderPersonId:
+          description: "An imported placement's person in the JobAdder archive (their read-only page)."
+          allOf: [{ $ref: '#/components/schemas/JobadderPersonId' }]
+          nullable: true
         jobId: { $ref: '#/components/schemas/JobOrderId' }
         jobTitle: { type: string, description: "As on the placement sheet: the job's title unless changed." }
         companyId: { $ref: '#/components/schemas/CompanyId' }

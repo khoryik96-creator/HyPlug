@@ -418,7 +418,7 @@ func sameString(a, b *string) bool {
 
 func fromRow(r store.Contact) Contact {
 	c := Contact{
-		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OwnerID: r.OwnerID,
+		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OwnerID: r.OwnerID, ImportedFrom: r.ImportedFrom,
 		Details: Details{
 			CompanyID: r.CompanyID, FirstName: r.FirstName, LastName: r.LastName, Title: r.Title, Email: r.Email,
 			Phone: r.Phone, Mobile: r.Mobile, LinkedinURL: r.LinkedinUrl, Status: r.Status, Role: r.Role, Notes: r.Notes,

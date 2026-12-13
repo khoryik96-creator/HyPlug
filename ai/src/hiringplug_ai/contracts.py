@@ -2519,6 +2519,10 @@ class CompanySize(StrEnum):
     enterprise = "enterprise"
 
 
+class ImportedFrom(StrEnum):
+    jobadder = "jobadder"
+
+
 class CompanyMerge(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6523,6 +6527,15 @@ class JobSalaryUpdate(BaseModel):
 
 
 class JobOrder(BaseModel):
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Imported from JobAdder by hp jobadder-import (1.193.0); status is HyPlug's reading of sourceStatus."
+        ),
+    ] = None
+    sourceStatus: Annotated[
+        str | None, Field(description="An imported job's status in JobAdder, as written there.")
+    ] = None
     ownerId: Annotated[
         UserId | None, Field(description="The recruiter the job belongs to (who added it, unless changed).")
     ]
@@ -11081,6 +11094,12 @@ class CompanyBenefitsInput(BaseModel):
 
 
 class Company(BaseModel):
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Made by hp jobadder-import from a JobAdder company no company here matched (1.193.0)."
+        ),
+    ] = None
     ownerId: Annotated[
         UserId | None,
         Field(
@@ -13013,9 +13032,32 @@ class PlacementMoney(BaseModel):
 class Placement(BaseModel):
     id: PlacementId
     version: int
-    applicationId: ApplicationId
-    candidateId: CandidateId
+    applicationId: Annotated[
+        ApplicationId | None,
+        Field(
+            description="The candidate on the job. null for a placement imported from JobAdder (importedFrom), which has none."
+        ),
+    ]
+    candidateId: Annotated[
+        CandidateId | None,
+        Field(
+            description="null for an imported placement whose person is only in the JobAdder archive (jobadderPersonId); once brought into HyPlug, the candidate."
+        ),
+    ]
     candidateName: str
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Imported from JobAdder by hp jobadder-import (1.193.0): kept as it was there, never changed or invoiced here, and nothing fires for it."
+        ),
+    ] = None
+    sourceStatus: Annotated[
+        str | None, Field(description="An imported placement's status in JobAdder, as written there.")
+    ] = None
+    jobadderPersonId: Annotated[
+        JobadderPersonId | None,
+        Field(description="An imported placement's person in the JobAdder archive (their read-only page)."),
+    ] = None
     jobId: JobOrderId
     jobTitle: Annotated[str, Field(description="As on the placement sheet: the job's title unless changed.")]
     companyId: CompanyId
@@ -13585,6 +13627,12 @@ class HrScanOrNone(BaseModel):
 
 
 class Contact(BaseModel):
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Made by hp jobadder-import from a JobAdder contact no contact here matched (1.193.0)."
+        ),
+    ] = None
     ownerId: Annotated[
         UserId | None,
         Field(

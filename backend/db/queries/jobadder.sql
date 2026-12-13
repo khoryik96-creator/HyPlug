@@ -122,3 +122,60 @@ WHERE f.id = @id
 -- name: CountJobadderArchive :one
 SELECT (SELECT count(*) FROM jobadder_person)::bigint AS people,
        (SELECT count(*) FROM jobadder_person WHERE candidate_id IS NOT NULL)::bigint AS brought;
+
+-- Part 2 (1.193.0): companies, contacts, jobs and placements as extracted,
+-- and the HyPlug records they are.
+-- name: JobadderRecordsByJobadderIDs :many
+SELECT id, jobadder_id, record_sha256, target_id, target_version, matched_by, left_out FROM jobadder_record
+WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]);
+
+-- name: InsertJobadderRecord :one
+INSERT INTO jobadder_record (tenant_id, entity, jobadder_id, record, record_sha256, target_id, target_version, matched_by, left_out, import_id)
+VALUES (app_current_tenant(), @entity, @jobadder_id, @record, @record_sha256, sqlc.narg(target_id), sqlc.narg(target_version),
+  sqlc.narg(matched_by), sqlc.narg(left_out), @import_id)
+RETURNING id;
+
+-- name: UpdateJobadderRecord :exec
+UPDATE jobadder_record SET record = @record, record_sha256 = @record_sha256, target_id = sqlc.narg(target_id),
+  target_version = sqlc.narg(target_version), matched_by = sqlc.narg(matched_by), left_out = sqlc.narg(left_out),
+  import_id = @import_id, imported_at = now()
+WHERE id = @id;
+
+-- name: SetJobadderRecordPay :exec
+INSERT INTO jobadder_record_pay (record_id, tenant_id, fields, original)
+VALUES (@record_id, app_current_tenant(), @fields, @original)
+ON CONFLICT (record_id) DO UPDATE SET fields = excluded.fields, original = excluded.original;
+
+-- name: DeleteJobadderRecordPay :exec
+DELETE FROM jobadder_record_pay WHERE record_id = @record_id;
+
+-- The HyPlug records of some JobAdder ids (a job's company and contact, a
+-- placement's job), those brought over.
+-- name: JobadderTargets :many
+SELECT jobadder_id, target_id::text AS target_id FROM jobadder_record
+WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]) AND target_id IS NOT NULL;
+
+-- Archive people of some JobAdder candidate ids (a placement's person).
+-- name: JobadderPeopleIDs :many
+SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+
+-- name: JobadderInvoicesByJobadderIDs :many
+SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+
+-- name: InsertJobadderInvoice :one
+INSERT INTO jobadder_invoice (tenant_id, jobadder_id, job_jobadder_id, job_order_id, record, record_sha256, invoice_number,
+  invoiced_on, amount, currency, status, import_id)
+VALUES (app_current_tenant(), @jobadder_id, @job_jobadder_id, sqlc.narg(job_order_id), @record, @record_sha256, sqlc.narg(invoice_number),
+  sqlc.narg(invoiced_on), sqlc.narg(amount), sqlc.narg(currency), sqlc.narg(status), @import_id)
+RETURNING id;
+
+-- name: UpdateJobadderInvoice :exec
+UPDATE jobadder_invoice SET job_order_id = sqlc.narg(job_order_id), record = @record, record_sha256 = @record_sha256,
+  invoice_number = sqlc.narg(invoice_number), invoiced_on = sqlc.narg(invoiced_on), amount = sqlc.narg(amount),
+  currency = sqlc.narg(currency), status = sqlc.narg(status), import_id = @import_id, imported_at = now()
+WHERE id = @id;
+
+-- Archive people by id, for an imported placement (who, and the live
+-- candidate once brought in).
+-- name: JobadderPeopleByIDs :many
+SELECT id, first_name, last_name, jobadder_id, candidate_id FROM jobadder_person WHERE id = ANY(@ids::text[]);

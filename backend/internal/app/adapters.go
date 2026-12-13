@@ -103,6 +103,19 @@ func (a placementApplications) PlacedOnJob(ctx context.Context, tx pgx.Tx, jobID
 	return a.pipeline.PlacedOnJobs(ctx, tx, []string{jobID})
 }
 
+func (a placementApplications) JobsOfCompany(ctx context.Context, tx pgx.Tx, companyID string) ([]string, error) {
+	return a.jobs.IDsOfCompany(ctx, tx, companyID)
+}
+
+func (a placementApplications) JobCompanies(ctx context.Context, tx pgx.Tx, jobIDs []string) (map[string]string, error) {
+	briefs, err := a.jobs.Briefs(ctx, tx, jobIDs)
+	out := make(map[string]string, len(briefs))
+	for id, b := range briefs {
+		out[id] = b.CompanyID
+	}
+	return out, err
+}
+
 func (a placementApplications) JobExists(ctx context.Context, tx pgx.Tx, jobID string) (bool, error) {
 	briefs, err := a.jobs.Briefs(ctx, tx, []string{jobID})
 	_, ok := briefs[jobID]

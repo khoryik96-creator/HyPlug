@@ -591,7 +591,7 @@ func (q *Queries) FindContactIDByEmail(ctx context.Context, email *string) (stri
 }
 
 const getContact = `-- name: GetContact :one
-SELECT id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id FROM contact WHERE id = $1
+SELECT id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id, imported_from FROM contact WHERE id = $1
 `
 
 func (q *Queries) GetContact(ctx context.Context, id string) (Contact, error) {
@@ -625,6 +625,7 @@ func (q *Queries) GetContact(ctx context.Context, id string) (Contact, error) {
 		&i.NameWords,
 		&i.TouchedAt,
 		&i.OwnerID,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
@@ -738,6 +739,15 @@ func (q *Queries) GetMailboxCheck(ctx context.Context, contactID string) (Contac
 	return i, err
 }
 
+const hideBinnedContactsAfterImport = `-- name: HideBinnedContactsAfterImport :exec
+SELECT set_config('app.show_binned', '', true)
+`
+
+func (q *Queries) HideBinnedContactsAfterImport(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, hideBinnedContactsAfterImport)
+	return err
+}
+
 const insertContact = `-- name: InsertContact :one
 
 INSERT INTO contact (
@@ -749,7 +759,7 @@ INSERT INTO contact (
   $6, $7, $8,
   $9, $10, $11, $12, $13, $14, app_current_user(), $15
 )
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id, imported_from
 `
 
 type InsertContactParams struct {
@@ -819,6 +829,7 @@ func (q *Queries) InsertContact(ctx context.Context, arg InsertContactParams) (C
 		&i.NameWords,
 		&i.TouchedAt,
 		&i.OwnerID,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
@@ -857,6 +868,41 @@ func (q *Queries) InsertEmploymentCheck(ctx context.Context, arg InsertEmploymen
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const insertImportedContact = `-- name: InsertImportedContact :one
+INSERT INTO contact (tenant_id, company_id, first_name, last_name, title, email, email_check_reasons, phone, mobile, status,
+  imported_from, created_by, created_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, '{}', $6,
+  $7, 'active', 'jobadder', app_current_user(), coalesce($8::timestamptz, now()))
+RETURNING id
+`
+
+type InsertImportedContactParams struct {
+	CompanyID string
+	FirstName string
+	LastName  string
+	Title     *string
+	Email     *string
+	Phone     *string
+	Mobile    *string
+	CreatedAt *time.Time
+}
+
+func (q *Queries) InsertImportedContact(ctx context.Context, arg InsertImportedContactParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertImportedContact,
+		arg.CompanyID,
+		arg.FirstName,
+		arg.LastName,
+		arg.Title,
+		arg.Email,
+		arg.Phone,
+		arg.Mobile,
+		arg.CreatedAt,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertLinkedinCheck = `-- name: InsertLinkedinCheck :one
@@ -1211,6 +1257,38 @@ func (q *Queries) MarkMailboxBounced(ctx context.Context, arg MarkMailboxBounced
 		return nil, err
 	}
 	return items, nil
+}
+
+const matchImportedContact = `-- name: MatchImportedContact :one
+SELECT id, ($1::text IS NOT NULL AND email = lower($1::text))::boolean AS by_email
+FROM contact
+WHERE ($1::text IS NOT NULL AND email = lower($1::text))
+   OR (company_id = $2 AND cardinality(app_person_name_words($3::text)) >= 2
+       AND name_words = app_person_name_words($3::text))
+ORDER BY ($1::text IS NOT NULL AND email = lower($1::text)) DESC, id
+LIMIT 1
+`
+
+type MatchImportedContactParams struct {
+	Email     *string
+	CompanyID string
+	FullName  string
+}
+
+type MatchImportedContactRow struct {
+	ID      string
+	ByEmail bool
+}
+
+// Imported from JobAdder (1.193.0): the contact already here by the
+// duplicate rules' exact keys only: the same email (any case), else the
+// same name words (two or more) at the same company; binned ones too. The
+// email first; the oldest of several.
+func (q *Queries) MatchImportedContact(ctx context.Context, arg MatchImportedContactParams) (MatchImportedContactRow, error) {
+	row := q.db.QueryRow(ctx, matchImportedContact, arg.Email, arg.CompanyID, arg.FullName)
+	var i MatchImportedContactRow
+	err := row.Scan(&i.ID, &i.ByEmail)
+	return i, err
 }
 
 const moveCompanyContacts = `-- name: MoveCompanyContacts :execrows
@@ -1569,7 +1647,7 @@ func (q *Queries) SaveMailboxCheck(ctx context.Context, arg SaveMailboxCheckPara
 const setContactOwner = `-- name: SetContactOwner :one
 UPDATE contact SET owner_id = $1, version = version + 1, updated_at = now()
 WHERE id = $2
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id, imported_from
 `
 
 type SetContactOwnerParams struct {
@@ -1611,6 +1689,7 @@ func (q *Queries) SetContactOwner(ctx context.Context, arg SetContactOwnerParams
 		&i.NameWords,
 		&i.TouchedAt,
 		&i.OwnerID,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
@@ -1621,7 +1700,7 @@ UPDATE contact SET
   email_check_reasons = $2,
   email_checked_at = $3
 WHERE id = $4 AND email = $5
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id, imported_from
 `
 
 type SetEmailCheckParams struct {
@@ -1670,8 +1749,18 @@ func (q *Queries) SetEmailCheck(ctx context.Context, arg SetEmailCheckParams) (C
 		&i.NameWords,
 		&i.TouchedAt,
 		&i.OwnerID,
+		&i.ImportedFrom,
 	)
 	return i, err
+}
+
+const showBinnedContactsForImport = `-- name: ShowBinnedContactsForImport :exec
+SELECT set_config('app.show_binned', 'on', true)
+`
+
+func (q *Queries) ShowBinnedContactsForImport(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, showBinnedContactsForImport)
+	return err
 }
 
 const showBinnedForMerge = `-- name: ShowBinnedForMerge :exec
@@ -1930,7 +2019,7 @@ UPDATE contact SET
   updated_at = now(),
   touched_at = now()
 WHERE id = $15 AND version = $16
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id, imported_from
 `
 
 type UpdateContactParams struct {
@@ -2001,6 +2090,7 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (C
 		&i.NameWords,
 		&i.TouchedAt,
 		&i.OwnerID,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
