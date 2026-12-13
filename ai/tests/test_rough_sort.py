@@ -53,7 +53,13 @@ def test_sentences_are_split_as_written_on_stops_and_lines() -> None:
         "Notice one month?",
         "Yes",
     ]
-    assert sentences("想换工作。没有晋升！真的吗？是的") == ["想换工作。", "没有晋升！", "真的吗？", "是的"]
+    # Chinese full stops, exclamation and question marks end a sentence without a space after them.
+    assert sentences("想换工作。没有晋升\uff01真的吗\uff1f是的") == [
+        "想换工作。",
+        "没有晋升\uff01",
+        "真的吗\uff1f",
+        "是的",
+    ]
     assert sentences("Salary RM ⟨1⟩k. Expects ⟨2⟩.") == ["Salary RM ⟨1⟩k.", "Expects ⟨2⟩."]
     assert sentences("  \n\n ") == []
 

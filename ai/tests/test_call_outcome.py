@@ -107,7 +107,8 @@ class Model:
             for k, name in enumerate(self.NAMES):
                 if name in text:
                     out[i, k] += 1
-        return out / np.linalg.norm(out, axis=1, keepdims=True)
+        unit: np.ndarray = out / np.linalg.norm(out, axis=1, keepdims=True)
+        return unit
 
 
 def deps(model: Model | None, kept: list[int] | None = None) -> Deps:
@@ -161,7 +162,7 @@ def train_job(n: int, minimum: int = 200) -> CallOutcomeTrainJob:
 
 
 def test_calls_are_learned_from_in_batches_and_numbers_go_back() -> None:
-    model, kept = Model(), []
+    model, kept = Model(), list[int]()
     (f,) = call_outcome.run_train(train_job(600), deps(model, kept))
     assert (f.queue, f.kind) == ("core", JobKind.call_outcome_trained)
     got = f.payload
