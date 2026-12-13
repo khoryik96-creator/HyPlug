@@ -31,13 +31,14 @@ type Joined struct {
 // checkNew is the one duplicate check for Create, in its transaction.
 // review: candidates with the new one's phone and another name, to put on
 // the list to review once it is added. With join, someone already here whom
-// the user may see is joined (joined is set); otherwise they are refused.
+// the user may see and change (candidates:update: joining fills their empty
+// fields) is joined (joined is set); otherwise they are refused.
 func (s *Service) checkNew(ctx context.Context, tx pgx.Tx, p authz.Principal, profile Profile, join bool) (review []string, joined *Joined, err error) {
 	match, err := s.match(ctx, tx, "", incomingOf(profile))
 	if err != nil || match.ID == "" {
 		return match.Review, nil, err
 	}
-	if join {
+	if join && p.Can(api.PermissionCandidatesUpdate) {
 		row, err := store.New(tx).GetCandidate(ctx, match.ID) // only one the user may see
 		if err == nil {
 			joined, err := s.joinRow(ctx, tx, p, row, profile, match.By)
@@ -67,9 +68,13 @@ func (s *Service) alreadyHere(ctx context.Context, tx pgx.Tx, match Match, profi
 }
 
 // joinRow fills row's empty fields from in (nothing it has is changed; an
-// email another candidate has is not taken), audited with field names only.
+// email another candidate has is not taken; their status only for a role
+// that may change it, as Update), audited with field names only.
 func (s *Service) joinRow(ctx context.Context, tx pgx.Tx, p authz.Principal, row store.Candidate, in Profile, by string) (*Joined, error) {
 	q := store.New(tx)
+	if !p.Can(api.PermissionCandidatesStatusUpdate) {
+		in.Availability = nil
+	}
 	before := fromRow(row).Profile
 	after, filled := FillFrom(before, in)
 	for _, f := range []struct {

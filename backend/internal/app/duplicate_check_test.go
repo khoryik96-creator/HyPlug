@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -339,10 +340,68 @@ func TestASendersNumberAndAddressFillWhatIsEmptyWhenTheNameAgrees(t *testing.T) 
 		assert.True(t, get(got.CandidateId.MustGet()).Phone.IsNull(), "the chat's number is not put on them")
 	})
 
+	t.Run("who sent a file that is never read is not kept", func(t *testing.T) {
+		sender := map[string]string{"senderName": "Farid Hassan", "senderPhone": "+60 12-888 9999", "senderEmail": "farid.sender@example.com"}
+		imp := a.linkedinImport(token)
+		notCV := a.addCV(token, imp, "Farid.zip", []byte("PK\x03\x04 not a CV"), sender)
+		require.Equal(t, api.CvImportItemStatusFailed, notCV.Status)
+		first := a.addCV(token, imp, "Farid Hassan.pdf", pdfWith("farid hassan sender"), sender)
+		again := a.addCV(token, imp, "Farid Hassan again.pdf", pdfWith("farid hassan sender"), sender)
+		require.Equal(t, api.CvImportItemStatusDuplicate, again.Status, "the same file again is skipped")
+		for _, id := range []string{notCV.Id, again.Id} {
+			var name, phone, email *string
+			require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT sender_name, sender_phone, sender_email FROM cv_import_item WHERE id = $1`, id).Scan(&name, &phone, &email))
+			assert.Nil(t, name, "a file never read keeps nobody's name")
+			assert.Nil(t, phone)
+			assert.Nil(t, email)
+		}
+		var kept *string
+		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT sender_phone FROM cv_import_item WHERE id = $1`, first.Id).Scan(&kept))
+		assert.NotNil(t, kept, "a file being read keeps it until it is read")
+	})
+
 	t.Run("an email sender's address fills an empty email", func(t *testing.T) {
 		text, profile := cvSaying("Lim Wei Jie", "", "", "")
 		got := importRead(t, a, conn, token, "Lim Wei Jie.pdf", map[string]string{"senderName": "Wei Jie Lim", "senderEmail": "WeiJie.Lim@Example.com"}, text, profile)
 		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
 		assert.Equal(t, "weijie.lim@example.com", string(get(got.CandidateId.MustGet()).Email.MustGet()))
 	})
+}
+
+// Joining someone already here fills their empty fields: a change to them. A
+// role that may add candidates but not change them is refused instead, as
+// Add candidate refuses (naming them); a role that may not change a
+// candidate's status does not set it by joining.
+func TestASpreadsheetRowJoinsOnlyAsFarAsTheRoleMayChangeTheCandidate(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, rec := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	mei := a.createCandidate(rec, map[string]any{"firstName": "Mei", "lastName": "Tan", "email": "mei.tan@example.com"})
+	get := func() api.Candidate {
+		var c api.Candidate
+		a.request(http.MethodGet, "/v1/candidates/"+mei.Id, rec, nil).JSON(&c)
+		return c
+	}
+	defaults := authz.PermissionsForRole(api.RoleRecruiter)
+	row := map[string]any{"firstName": "Mei", "lastName": "Tan", "email": "mei.tan@example.com", "location": "Penang", "availability": "looking", "joinExisting": true}
+
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": without(defaults, api.PermissionCandidatesUpdate),
+		"candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+	res := a.request(http.MethodPost, "/v1/candidates", rec, row)
+	require.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
+	assert.Equal(t, api.ErrorCodeCANDIDATEDUPLICATEEMAIL, res.Error().Error.Code)
+	assert.Equal(t, mei.Id, (*res.Error().Error.Details)["existingCandidateId"], "named, as Add candidate names them")
+	assert.True(t, get().Location.IsNull(), "nothing of theirs is filled by a role that may not change them")
+	assert.Empty(t, auditChanges(t, mei.Id, "candidate.joined"))
+
+	a.setRole(owner, "recruiter", map[string]any{"version": 1, "permissions": without(defaults, api.PermissionCandidatesStatusUpdate),
+		"candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+	res = a.request(http.MethodPost, "/v1/candidates", rec, row)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var joined api.CandidateJoined
+	res.JSON(&joined)
+	assert.Equal(t, []string{"location"}, joined.Filled, "their status is not set by a role that may not change it")
+	assert.Equal(t, "Penang", get().Location.MustGet())
+	assert.True(t, get().Availability.IsNull())
 }

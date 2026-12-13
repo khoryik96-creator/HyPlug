@@ -86,7 +86,6 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 			return err
 		}
 		params := store.InsertItemParams{ImportID: importID, FileName: fileName, Status: Reading}
-		params.SenderName, params.SenderPhone, params.SenderEmail = orNil(sender.Name), orNil(sender.Phone), orNil(sender.Email)
 		sameOwner, sameName, sameFile, same, err := s.deps.Documents.SameCV(ctx, tx, data)
 		if err != nil {
 			return err
@@ -123,6 +122,9 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 				return err
 			}
 			params.DocumentID, params.CandidateID = &docID, &candidateID
+			// Who sent it, kept only for a file that is read (FinishItem forgets it): a
+			// file skipped or not a CV is never read, so it is not kept at all.
+			params.SenderName, params.SenderPhone, params.SenderEmail = orNil(sender.Name), orNil(sender.Phone), orNil(sender.Email)
 		}
 		row, err := q.InsertItem(ctx, params)
 		if err != nil {

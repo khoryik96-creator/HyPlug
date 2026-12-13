@@ -24,7 +24,8 @@ export function nameKey(name: string): string {
 function outcome(error: unknown, kind: ImportKind): Pick<RowResult, "status" | "message" | "link"> {
   if (error instanceof ApiError) {
     const existing = error.details.existingCandidateId ?? error.details.existingCompanyId ?? error.details.existingContactId;
-    if (error.code.endsWith("_DUPLICATE_EMAIL") || error.code.endsWith("_DUPLICATE_NAME")) {
+    // Already there: the same email or name, or (the one duplicate check, 1.192.0) the same LinkedIn profile, or phone and name.
+    if (/_DUPLICATE_(EMAIL|NAME|LINKEDIN|PHONE)$/.test(error.code)) {
       return { status: "exists", message: error.message, ...(typeof existing === "string" ? { link: `#/${kind}/${existing}` } : {}) };
     }
     const fields = Object.entries(fieldErrors(error));

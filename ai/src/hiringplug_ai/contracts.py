@@ -10598,7 +10598,7 @@ class CandidateCreate(BaseModel):
     joinExisting: Annotated[
         bool,
         Field(
-            description="Someone already in HyPlug (the same email, LinkedIn profile, or phone and name) is joined instead of refused: their empty fields are filled from this, nothing they have is changed (a spreadsheet import). One you may not see is still refused, unnamed.\n"
+            description="Someone already in HyPlug (the same email, LinkedIn profile, or phone and name) is joined instead of refused: their empty fields are filled from this, nothing they have is changed (a spreadsheet import). Joining needs candidates:update (and filling their status candidates.status:update); without it they are refused, named, as without joinExisting. One you may not see is still refused, unnamed.\n"
         ),
     ] = False
 

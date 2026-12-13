@@ -92,6 +92,16 @@ describe("running an import", () => {
     expect(results[1]?.message).toBe("Already in HyPlug (the same email): nothing new to add. Nothing they had was changed.");
   });
 
+  it("reports someone already there by LinkedIn or phone and name, refused as one you may not see or change, as already there", async () => {
+    vi.spyOn(api, "POST")
+      .mockResolvedValueOnce(failure("CANDIDATE_DUPLICATE_LINKEDIN", "Another candidate already has this LinkedIn profile.", {}, 409))
+      .mockResolvedValueOnce(failure("CANDIDATE_DUPLICATE_PHONE", "Another candidate with this name already has this phone number.", { existingCandidateId: "cand_7" }, 409));
+    const results = await runImport("candidates", [["Mei Tan", "linkedin.com/in/mei-tan"], ["Farid Hassan", ""]], ["fullName", "linkedinUrl"], { createCompanies: false }, vi.fn());
+    expect(results.map((r) => r.status)).toEqual(["exists", "exists"]);
+    expect(results[0]?.message).toBe("Another candidate already has this LinkedIn profile.");
+    expect(results[1]?.link).toBe("#/candidates/cand_7");
+  });
+
   it("finds contacts' companies by name, adding missing ones once", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [{ id: "comp_a", name: "Nestlé Malaysia" }], nextCursor: null }));
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) =>
