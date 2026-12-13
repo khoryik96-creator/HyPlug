@@ -6,7 +6,8 @@ package candidates
 // the profile had, empty fields are filled, new skills are added, and the
 // work history and education are taken from it when it has at least as much.
 // A CV older than the profile's history (an old CV found later) only fills
-// empty fields.
+// empty fields. A value a person set is never changed: what the CV says
+// instead is kept as a suggestion (field_sources.go).
 
 import (
 	"context"
@@ -143,6 +144,11 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 	if err != nil {
 		return err
 	}
+	// What a person set stays theirs: what the CV says instead is suggested.
+	suggested, err := guardFromCV(ctx, q, id, documentID, before, &normal, cv.Profile)
+	if err != nil {
+		return err
+	}
 	changes := audit.Diff(profileFields(before), profileFields(normal))
 	if len(changes) > 0 {
 		if _, err := q.UpdateCandidate(ctx, updateParams(id, int(row.Version), normal)); err != nil {
@@ -163,6 +169,9 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 			}
 		}
 		changes["workHistory"] = map[string]any{"from": len(history.Work), "to": len(clean.Work)}
+	}
+	if len(suggested) > 0 {
+		changes["suggested"] = suggested // field names only: what the CV says is on the candidate
 	}
 	if len(changes) == 0 {
 		return nil

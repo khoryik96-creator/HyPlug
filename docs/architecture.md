@@ -292,6 +292,15 @@ server without `HP_BACKUP_TENANT` has no such agency). The AI worker asks
 before every provider call, so a job of many calls stops within seconds. A
 key check that could not run because of it is `paused`, never failed.
 
+`hp cv-recheck` (1.183.0) checks the CV reader on real CVs without them
+leaving the server: it queues `document.recheck_cv` for every CV recruiters
+corrected or flagged (`cv_reading_correction`, documents module), in each
+company's own transaction; the AI worker reads each with the current rules
+only and Go keeps the result in `document_recheck`, apart from the CV's own
+reading. The command (`internal/app/cv_recheck.go`) brings each company's
+results together with its candidates' values (candidates module) and counts,
+per field, how many now match what the recruiter set; values stay in memory.
+
 ## Web app
 
 - **One route table** (`web/src/routes.tsx`): every page's address, the

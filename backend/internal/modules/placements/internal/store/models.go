@@ -476,6 +476,18 @@ type CandidateEducation struct {
 	EndYear       *int32
 }
 
+type CandidateFieldSource struct {
+	TenantID      string
+	CandidateID   string
+	Field         string
+	Source        string
+	CvValue       *string
+	CvDocumentID  *string
+	SuggestedAt   *time.Time
+	DeclinedValue *string
+	UpdatedAt     time.Time
+}
+
 type CandidateWork struct {
 	TenantID    string
 	CandidateID string
@@ -801,6 +813,18 @@ type CvImportItem struct {
 	Merged      bool
 }
 
+type CvReadingCorrection struct {
+	ID          string
+	TenantID    string
+	DocumentID  string
+	CandidateID string
+	Field       *string
+	Kind        string
+	Reader      string
+	ActorID     *string
+	CreatedAt   time.Time
+}
+
 type CvSearch struct {
 	DocumentID  string
 	TenantID    string
@@ -880,6 +904,24 @@ type DocumentAiUse struct {
 	TenantID   string
 	DocumentID string
 	Tokens     int32
+	CreatedAt  time.Time
+}
+
+type DocumentReading struct {
+	DocumentID string
+	TenantID   string
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+	UpdatedAt  time.Time
+}
+
+type DocumentRecheck struct {
+	BatchID    string
+	DocumentID string
+	TenantID   string
+	Profile    []byte
+	Reader     *string
 	CreatedAt  time.Time
 }
 
@@ -1526,6 +1568,7 @@ type JobMatch struct {
 	Dimensions    []byte
 	Strengths     []string
 	Gaps          []string
+	CvHash        *string
 }
 
 type JobOrder struct {

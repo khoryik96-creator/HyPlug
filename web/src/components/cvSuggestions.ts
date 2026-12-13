@@ -20,6 +20,8 @@ export interface Suggestion {
   current: string | null; // what the profile has now
   quote: string; // the CV text it came from
   checked: boolean; // ticked by default only when the profile has nothing there
+  /** Read two ways (name, email, phone): the AI's reading, beside the rules' (value). */
+  other?: Sourced;
 }
 
 /** "1 month" -> { value: 1, unit: "month" }. */
@@ -39,11 +41,19 @@ export function latestJob(p: Profile): Profile["experience"][number] | undefined
 
 const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 
+/** The field a reading read two ways is, as Review details names it. */
+const twoWayKey = (f: Schemas["TwoWayField"]): SuggestionKey => (f === "fullName" ? "name" : f);
+
 export function suggestions(p: Profile, c: Candidate): Suggestion[] {
   const out: Suggestion[] = [];
   const add = (key: SuggestionKey, label: string, s: Sourced | null | undefined, current: string | null, shown?: string) => {
     if (!s) return;
     const value = shown ?? s.value;
+    const other = p.readTwoWays?.find((t) => twoWayKey(t.field) === key)?.other;
+    if (other) { // read two ways: always shown, to be checked
+      out.push({ key, label, value, current: current || null, quote: s.quote, checked: !current, other });
+      return;
+    }
     if (same(current, value)) return; // already on the profile
     out.push({ key, label, value, current: current || null, quote: s.quote, checked: !current });
   };
@@ -84,6 +94,37 @@ export function newSkills(p: Profile, c: Candidate, list?: readonly string[]): S
 export function unlistedSkills(p: Profile, list: readonly string[]): string[] {
   const words = new Set(list.map((w) => w.toLowerCase()));
   return p.skills.map((s) => s.value).filter((v) => !words.has(v.toLowerCase()));
+}
+
+const digits = (s: string) => s.replace(/\D/g, "");
+const nameWords = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean).sort().join(" ");
+
+/**
+ * Whether a field read two ways says the same as the profile, as the server
+ * compares them: a name's words in any order, a phone's digits with or
+ * without its country code ("012-345 6789" is "+60123456789").
+ */
+export function sameReading(key: SuggestionKey, a: string | null, b: string): boolean {
+  if (key === "name") return nameWords(a ?? "") === nameWords(b);
+  if (key !== "phone") return same(a, b);
+  const p = digits(a ?? "").replace(/^0+/, "");
+  const q = digits(b).replace(/^0+/, "");
+  const [short, long] = p.length <= q.length ? [p, q] : [q, p];
+  return short === long || (short.length >= 8 && long.endsWith(short));
+}
+
+/** Of the fields read two ways, those whose AI reading is on the profile already (picked when the review opens). */
+export function pickedOnProfile(rows: Suggestion[]): Set<SuggestionKey> {
+  return new Set(rows.filter((r) => r.other && !sameReading(r.key, r.current, r.value) && sameReading(r.key, r.current, r.other.value)).map((r) => r.key));
+}
+
+/** The CV's reading with the AI's reading in place of the rules' for the fields read two ways picked. */
+export function withReadings(p: Profile, picked: ReadonlySet<SuggestionKey>): Profile {
+  const out = { ...p };
+  for (const t of p.readTwoWays ?? []) {
+    if (picked.has(twoWayKey(t.field))) out[t.field] = t.other;
+  }
+  return out;
 }
 
 /** The profile update for the ticked suggestions and skills (sent with the version it was read at). */

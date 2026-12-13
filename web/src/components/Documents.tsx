@@ -321,7 +321,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
         onDismiss={() => { forget(selected.id); }} />}
       {oneCv && <div className={reviewed ? "cv-workspace reviewing" : "cv-workspace"}>
         {/* Reviewing: the details beside the CV they came from, in place of the list of files. */}
-        {reviewed ? <CvReview key={reviewed.id} documentId={reviewed.id} candidate={candidate} canMerge={permissions.includes("candidates:merge")} onDone={() => { setReviewing(null); }}
+        {reviewed ? <CvReview key={reviewed.id} documentId={reviewed.id} candidate={candidate} canMerge={permissions.includes("candidates:merge")} canFlag={canUpload} onDone={() => { setReviewing(null); }}
           onReread={canUpload ? () => { parse.mutate(reviewed.id); } : undefined} /> : <nav className="cv-library" aria-label="Candidate files">{groups.map(group => <div key={group.title}>
           <h4>{group.title}</h4>{group.items.map(d => <button key={d.id} type="button" aria-pressed={selected.id === d.id}
             onClick={() => { setPicked(d.id); }}><strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button>)}

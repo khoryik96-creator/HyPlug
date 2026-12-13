@@ -86,6 +86,9 @@ type View struct {
 	// salary details; the API then omits them and says so.
 	CompensationRestricted bool
 	OwnerName              *string
+	// CVSuggestions is what a CV says against values a person set (nil
+	// where not worked out).
+	CVSuggestions []CVSuggestion
 }
 
 // Compensation holds salary details. Amounts are exact decimal strings.

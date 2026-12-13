@@ -342,3 +342,100 @@ SELECT app_move_candidate_reference_files(@from_id::text, @to_id::text);
 -- user who may not read sensitive notes (a number only, 00271).
 -- name: HiddenReferenceFiles :one
 SELECT app_hidden_reference_files(@candidate_id::text)::integer AS hidden;
+
+-- What a CV's details were last read from: its text's fingerprint, the
+-- reader, and the AI's answers for that text (reading it again replays them).
+-- name: GetReading :one
+SELECT text_sha256, reader, ai_answers FROM document_reading WHERE document_id = @document_id;
+
+-- A reading saved: the AI's answers are kept for the same text when this
+-- reading asked it nothing new, and dropped once the text is another.
+-- name: SaveReading :exec
+INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers)
+VALUES (@document_id, app_current_tenant(), @text_sha256, @reader, coalesce(sqlc.narg(ai_answers)::jsonb, '[]'::jsonb))
+ON CONFLICT (document_id) DO UPDATE
+SET reader = EXCLUDED.reader,
+    ai_answers = CASE WHEN sqlc.narg(ai_answers)::jsonb IS NOT NULL THEN EXCLUDED.ai_answers
+                      WHEN document_reading.text_sha256 = EXCLUDED.text_sha256 THEN document_reading.ai_answers
+                      ELSE '[]'::jsonb END,
+    text_sha256 = EXCLUDED.text_sha256,
+    updated_at = now();
+
+-- CV readings corrected (cv_reading_correction): the field, the CV, the
+-- candidate, the reader that read it, who and when; never the values.
+-- name: RecordCorrection :exec
+INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, field, kind, reader, actor_id)
+VALUES (app_current_tenant(), @document_id, @candidate_id, sqlc.narg(field), @kind, @reader, sqlc.narg(actor_id));
+
+-- "This was read wrong": once per CV (flagged again, the first flag stays).
+-- name: FlagReadWrong :execrows
+INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, kind, reader, actor_id)
+VALUES (app_current_tenant(), @document_id, @candidate_id, 'read_wrong', @reader, sqlc.narg(actor_id))
+ON CONFLICT (document_id) WHERE kind = 'read_wrong' DO NOTHING;
+
+-- name: UnflagReadWrong :execrows
+DELETE FROM cv_reading_correction WHERE document_id = @document_id AND kind = 'read_wrong';
+
+-- name: IsReadWrong :one
+SELECT EXISTS (SELECT 1 FROM cv_reading_correction WHERE document_id = @document_id AND kind = 'read_wrong') AS read_wrong;
+
+-- A candidate's CVs read, newest first, with what each reading gave (the
+-- values a person changes are checked against them, never stored).
+-- name: ParsedCVsOf :many
+SELECT id, parsed_profile, coalesce(parser, '') AS parser FROM document
+WHERE candidate_id = @candidate_id AND source <> 'reference' AND source <> 'formatted' AND parsed_profile IS NOT NULL
+ORDER BY id DESC
+LIMIT 5;
+
+-- Counts for Settings › System: per field (flags are field-less).
+-- name: CorrectionsByField :many
+SELECT coalesce(field, '') AS field, kind, count(*)::integer AS n FROM cv_reading_correction
+GROUP BY field, kind ORDER BY field, kind;
+
+-- name: CorrectionsByReader :many
+SELECT reader, count(*) FILTER (WHERE kind <> 'read_wrong')::integer AS corrected,
+       count(*) FILTER (WHERE kind = 'read_wrong')::integer AS read_wrong,
+       count(DISTINCT document_id)::integer AS cvs
+FROM cv_reading_correction GROUP BY reader ORDER BY max(created_at) DESC LIMIT 50;
+
+-- The newest corrections, each with its CV (the candidate it is on now).
+-- name: ListCorrections :many
+SELECT r.id, r.document_id, d.candidate_id, d.file_name, r.field, r.kind, r.reader, r.actor_id, r.created_at
+FROM cv_reading_correction r JOIN document d ON d.id = r.document_id
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT @max_rows;
+
+-- name: CountCorrections :one
+SELECT count(*)::integer AS n FROM cv_reading_correction;
+
+-- hp cv-recheck: the CVs corrected or flagged, with their text, to be read
+-- again with the current rules. hp runs on the database owner's connection,
+-- where row-level security does not apply: the re-check queries name the
+-- company themselves.
+-- name: CorrectedCVs :many
+SELECT d.id, d.extracted_text::text AS extracted_text, d.file_name FROM document d
+WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.binned_at IS NULL
+  AND EXISTS (SELECT 1 FROM cv_reading_correction r WHERE r.document_id = d.id)
+ORDER BY d.id
+LIMIT @max_rows;
+
+-- A run's readings are kept 30 days, to be counted again (hp cv-recheck -batch).
+-- name: ForgetOldRechecks :exec
+DELETE FROM document_recheck WHERE tenant_id = app_current_tenant() AND created_at < now() - interval '30 days';
+
+-- name: SaveRecheck :exec
+INSERT INTO document_recheck (batch_id, document_id, tenant_id, profile, reader)
+VALUES (@batch_id, @document_id, app_current_tenant(), sqlc.narg(profile), sqlc.narg(reader))
+ON CONFLICT (batch_id, document_id) DO UPDATE SET profile = EXCLUDED.profile, reader = EXCLUDED.reader, created_at = now();
+
+-- What a batch read, beside each CV's reading before and its corrections.
+-- name: RecheckRows :many
+SELECT k.document_id, d.candidate_id, k.profile AS reread, k.reader, d.parsed_profile AS before,
+       coalesce((SELECT array_agg(coalesce(r.field, '') || ':' || r.kind ORDER BY r.created_at)
+                 FROM cv_reading_correction r WHERE r.document_id = k.document_id), '{}')::text[] AS corrections
+FROM document_recheck k JOIN document d ON d.id = k.document_id
+WHERE k.batch_id = @batch_id AND k.tenant_id = app_current_tenant()
+ORDER BY k.document_id;
+
+-- name: RecheckCount :one
+SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = @batch_id AND tenant_id = app_current_tenant();

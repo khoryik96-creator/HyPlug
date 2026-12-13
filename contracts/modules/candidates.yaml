@@ -342,6 +342,41 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/candidates/{candidateId}/cv-suggestions/{field}:
+    parameters:
+      - $ref: '#/components/parameters/CandidateIdPath'
+      - name: field
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/CvSuggestionField' }
+    post:
+      operationId: answerCvSuggestion
+      tags: [candidates]
+      summary: Keep the profile's value, or use what the CV says
+      description: >
+        A CV read since a person set this field says something else
+        (`cvSuggestions`). `keep` keeps the person's value (what the CV said
+        is not suggested again while a CV says the same); `use` puts the CV's
+        in its place (the field is then the CV's: a newer CV may bring it up
+        to date). Either way the suggestion is answered. 404 when there is no
+        suggestion for the field (answered already).
+      x-permission: candidates:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CvSuggestionAnswer' }
+      responses:
+        '200':
+          description: The candidate as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Candidate' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/candidates/{candidateId}/history:
     parameters:
       - $ref: '#/components/parameters/CandidateIdPath'
@@ -528,6 +563,31 @@ components:
       schema: { $ref: '#/components/schemas/CandidateId' }
 
   schemas:
+    CvSuggestionField:
+      type: string
+      enum: [currentTitle, currentCompany, industry, location, phone]
+      description: A profile field a CV keeps up to date.
+    CvSuggestion:
+      type: object
+      required: [field, value, documentId, suggestedAt]
+      description: >
+        What a CV says against a value a person set (a CV never replaces a
+        person's value): shown as "CV says X · you set Y" until someone keeps
+        theirs or uses the CV's.
+      properties:
+        field: { $ref: '#/components/schemas/CvSuggestionField' }
+        value: { type: string, description: "What the CV says (a phone in international format)." }
+        documentId: { type: string, description: The CV it was read from. }
+        suggestedAt: { type: string, format: date-time }
+    CvSuggestionAnswer:
+      type: object
+      additionalProperties: false
+      required: [choice]
+      properties:
+        choice:
+          type: string
+          enum: [keep, use]
+          description: "keep: the person's value stays; use: the CV's value replaces it."
     WorkAuthorizationSuggestion:
       type: object
       required: [status, basis, reason]
@@ -783,6 +843,15 @@ components:
           format: date-time
           nullable: true
           description: "When the status was last set (the page shows \"Not looking since 3 Nov, 5 days\"); null without a status."
+        cvSuggestions:
+          type: array
+          maxItems: 5
+          description: >
+            What a CV read since says against values a person set (a CV fills
+            empty fields and keeps what a CV set up to date, never a person's
+            value): answered with POST .../cv-suggestions/{field}. Left out
+            where not worked out (lists).
+          items: { $ref: '#/components/schemas/CvSuggestion' }
         workAuthorizationSuggestion:
           description: "Suggested from their CV while no work authorization is set (shown striped until confirmed); null otherwise."
           nullable: true

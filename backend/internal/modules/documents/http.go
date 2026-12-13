@@ -142,6 +142,7 @@ func documentToAPI(d Document, withText bool) api.Document {
 	if d.PdfStatus != nil {
 		out.PdfStatus = nullable.NewNullableWithValue(api.PdfStatus(*d.PdfStatus))
 	}
+	out.ReadWrong = d.ReadWrong
 	if withText {
 		out.ExtractedText = orNull(d.ExtractedText)
 		out.ParsedProfile = nullable.NewNullNullable[api.ParsedProfile]()

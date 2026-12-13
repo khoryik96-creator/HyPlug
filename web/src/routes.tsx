@@ -208,7 +208,7 @@ export const ROUTES: Route[] = [
   { section: "invoicing", path: /^#\/invoicing/, permission: "placements:read", menu: { in: "settings", label: "Invoicing", href: "#/invoicing" },
     render: (c) => <Invoicing canManage={can(c, "settings:manage")} /> },
   { section: "system", path: /^#\/system/, permission: "settings:manage", menu: { in: "settings", label: "System", href: "#/system" },
-    render: () => <System /> },
+    render: (c) => <System canSeeCvCorrections={can(c, "documents.corrections:read")} /> },
   { section: "backups", path: /^#\/backups/, permission: "settings.backups:manage", menu: { in: "settings", label: "Backups", href: "#/backups" },
     render: () => <BackupsPage /> },
   { section: "booking-calendars", path: /^#\/booking-calendars/, permission: "scheduling.team:read", menu: { in: "settings", label: "Booking calendars", href: "#/booking-calendars" },

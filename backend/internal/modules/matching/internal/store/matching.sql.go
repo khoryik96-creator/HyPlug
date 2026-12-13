@@ -204,8 +204,8 @@ func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch,
 
 const insertMatch = `-- name: InsertMatch :one
 
-INSERT INTO job_match (tenant_id, application_id, job_id, sent_job, sent_cv, job_hash, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user())
+INSERT INTO job_match (tenant_id, application_id, job_id, sent_job, sent_cv, job_hash, cv_hash, created_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, app_current_user())
 RETURNING id, application_id, job_id, status, score, summary, reasons, dropped, error, model, created_at, scored_at, job_hash,
   dimensions, strengths, gaps
 `
@@ -216,6 +216,7 @@ type InsertMatchParams struct {
 	SentJob       *string
 	SentCv        *string
 	JobHash       *string
+	CvHash        *string
 }
 
 type InsertMatchRow struct {
@@ -246,6 +247,7 @@ func (q *Queries) InsertMatch(ctx context.Context, arg InsertMatchParams) (Inser
 		arg.SentJob,
 		arg.SentCv,
 		arg.JobHash,
+		arg.CvHash,
 	)
 	var i InsertMatchRow
 	err := row.Scan(
@@ -434,6 +436,41 @@ func (q *Queries) JobScopeBatches(ctx context.Context, jobID *string) ([]JobScop
 			&i.CreatedAt,
 			&i.FinishedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const latestFingerprints = `-- name: LatestFingerprints :many
+SELECT status, job_hash, cv_hash FROM job_match
+WHERE application_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type LatestFingerprintsRow struct {
+	Status  string
+	JobHash *string
+	CvHash  *string
+}
+
+// An application's latest score: its status and the fingerprints of the job
+// text and CV text it was made from (the same CV read again is not scored again).
+func (q *Queries) LatestFingerprints(ctx context.Context, applicationID string) ([]LatestFingerprintsRow, error) {
+	rows, err := q.db.Query(ctx, latestFingerprints, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestFingerprintsRow
+	for rows.Next() {
+		var i LatestFingerprintsRow
+		if err := rows.Scan(&i.Status, &i.JobHash, &i.CvHash); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
