@@ -28,6 +28,8 @@ from ..contracts import (
     AiProviderReportedJob,
     AssistantAskJob,
     AssistantEmailJob,
+    CallOutcomeSuggestJob,
+    CallOutcomeTrainJob,
     ClaimReadReceiptJob,
     CompanyIndustryJob,
     ContactReadLinkedinJob,
@@ -65,6 +67,7 @@ from . import (
     assistant_ask,
     assistant_email,
     blind_jd,
+    call_outcome,
     company_industry,
     dictation_sort,
     dictation_transcribe,
@@ -327,13 +330,17 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.dictation_sort: Handler(DictationSortJob, dictation_sort.run),
     JobKind.talent_write_search: Handler(TalentWriteSearchJob, talent_write_search.run),
     JobKind.lead_titles_suggest: Handler(LeadTitlesSuggestJob, lead_titles.run),
+    JobKind.call_outcome_suggest: Handler(CallOutcomeSuggestJob, call_outcome.run_suggest),
+    JobKind.call_outcome_train: Handler(CallOutcomeTrainJob, call_outcome.run_train),
     JobKind.cv_reader_features: Handler(CvReaderFeaturesJob, learn_cv_reader.run_features),
     JobKind.cv_reader_fit: Handler(CvReaderFitJob, learn_cv_reader.run_fit),
 }
 
 # The jobs the worker's own meaning slot takes (searches first: a recruiter
-# waits on them), so they never wait behind a long AI call on the other slots.
-MEANING_KINDS = (JobKind.meaning_read_query, JobKind.meaning_read_candidates)
+# waits on them; then a call's outcome, read while it is saved), so they never
+# wait behind a long AI call on the other slots. Learning call outcomes takes
+# a minute or two: it runs on the other slots, never holding up a search.
+MEANING_KINDS = (JobKind.meaning_read_query, JobKind.call_outcome_suggest, JobKind.meaning_read_candidates)
 
 # The jobs the worker's own dictation slot takes: someone waits for their
 # words, so a recording never waits behind CV formatting on the other slots.

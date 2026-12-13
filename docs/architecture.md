@@ -307,6 +307,18 @@ reading. The command (`internal/app/cv_recheck.go`) brings each company's
 results together with its candidates' values (candidates module) and counts,
 per field, how many now match what the recruiter set; values stay in memory.
 
+`hp call-outcomes` (1.195.0) says how the call outcome model stands: how many
+calls with an outcome the server counted across its companies, whether it
+suggests outcomes, and its accuracy on the calls held out against always
+guessing the commonest; `hp call-outcomes learn` queues the gather now
+(`call_outcome.gather`, notes module, otherwise weekly on the first company's
+queue) and waits up to `-wait` for the AI worker's `call_outcome.train`. The
+gather reads every company's calls with an outcome in that company's own
+transaction, asking the candidates, contacts and privacy modules which may be
+learned from (`internal/app/call_outcomes.go`); the weights learned are kept in
+`call_outcome_model`, one row for the server, written only through SECURITY
+DEFINER functions (ai-worker.md, Call outcomes). Counts only, never a call's
+words.
 The CV reader learns from those corrections (1.194.0), from every company on
 the server: `internal/app/cv_learning.go` starts a training run (the core
 worker's upkeep once a week, or `hp cv-learn`), lists the companies with

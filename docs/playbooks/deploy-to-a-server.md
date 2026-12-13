@@ -347,6 +347,17 @@ recruiter set and how many changed. Counts and document ids only. The AI
 worker must be running; `-company tnt_...` checks one company, and what was
 not read within `-wait` (10 minutes) is counted later with `-batch ID`.
 
+**How the call outcome model stands** (1.195.0): how many calls with an
+outcome the server counted, whether it suggests outcomes yet (from 200 calls
+across its companies) and how it did on the calls held out:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp call-outcomes
+```
+
+It learns by itself each week; `hp call-outcomes learn` learns again now (the
+AI worker must be running; it waits up to `-wait`, 10 minutes). Counts only,
+never a call's words.
 **The CV reader learns from the corrections** (1.194.0) by itself once a week,
 once the server has 200 of them. To train it now (after a large import of
 corrected CVs, say) and see how each field did, run:

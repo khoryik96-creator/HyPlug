@@ -620,6 +620,66 @@ NDCG@10 0.97 / 0.95 / 0.96 against 0.62 / 0.66 / 0.61 for keywords; bench C
 was written after the rules were tuned and measured once. Set
 `HP_SKIP_MEANING_TESTS=1` to skip the bench on a machine without the model.
 
+## Call outcomes and the rough sort (built: `call_outcome.suggest`, `call_outcome.train`, 1.195.0)
+
+Both use the meaning model above and nothing else: no AI provider, nothing
+sent away, no AI allowance. Neither logs a word of a call (counts and ids
+only).
+
+**A call's outcome, learned.** Each week (and with `hp call-outcomes learn`)
+Go's `call_outcome.gather` (notes module, run on the first company's queue)
+reads the server's calls saved with an outcome, newest first, at most 4,000:
+not sensitive, not a recorded call kept whole, not on a candidate or contact
+in the Bin, not with a candidate who withdrew consent (privacy module); each
+note's salary and money taken out (`redact.WithoutMoney`) and every number
+hidden (`redact.WithoutNumbers`); a note over about 1,000 characters is
+read by its start and its end, where how a call ended is often said, and a
+suggestion reads a call the same way. Below 200 calls, or with fewer than two
+outcomes, nothing is learned and no outcome is suggested. Otherwise it queues
+`call_outcome.train` with the texts and outcomes (on the AI queue, so in the
+job row until it is done; no names are taken out, as search by meaning reads
+CVs). `jobs/call_outcome.py` reads them in batches of 256 (keeping its claim)
+and `meaning/outcomes.py` learns a multinomial logistic regression on the 384
+numbers (numpy, standardised, L2 0.05, 300 Adam steps): a fifth held out,
+stratified (seed 7), for its accuracy against always guessing the commonest
+outcome, then learned again on all; outcomes with fewer than 8 calls are left
+out. Only the weights go back (`call_outcome.trained`, about 9 KB for six
+outcomes), kept server-wide in `call_outcome_model` (one row, no company's
+data), and suggest only when the accuracy beat that baseline by 5 points.
+
+While a call is being written the web app asks
+`POST /v1/notes/outcome-suggestions` (no more than once every few words, only
+with a model that suggests): Go hides money and numbers as above and queues
+`call_outcome.suggest`, which the meaning slot (`MEANING_KINDS`) reads into
+the model's numbers in about 5 ms; Go (`notes/domain_outcome_model.go`) weighs
+them and keeps an outcome only when the model is at least 45% sure and 15
+points ahead of the next, and only for a model read with the same meaning
+model (`model.WEIGHTS`, so a new one never mixes readings). The suggestion
+holds the outcome alone, for its asker, for an hour.
+
+**The rough sort without the AI** (`meaning/rough_sort.py`): when
+`dictation.sort` for call notes cannot ask the AI (Go sends `rough` when the
+AI is off or its allowance used; the worker also falls back when the provider
+fails or answers with an error), the notes are cut into sentences (full stops,
+question marks, Chinese and Japanese stops, lines; a long run cut at a comma
+near 300 characters) and each goes, word for word, to the section whose
+anchors are nearest in meaning: its label and description, and for the
+built-in items a few things people say to them (`meaning/call_sections.py`).
+Below a likeness of 0.25 a sentence goes to Other notes, unless it follows a
+question, when it goes with that question's section (as does any answer of
+three words or fewer). Hidden numbers are read as "a number" and put back by
+Go as usual. The result says `rough`; Go records no AI use for it and the box
+says it is a rough sort to check. With no meaning model the job answers why
+it could not sort, as before. A note said aloud (not a call) still needs the
+AI.
+
+**Memory**, measured with 4,000 made-up calls on the real model: the worker
+is about 99 MB before the meaning model and 251 MB with it loaded (as for
+search by meaning); learning peaks at about 333 MB (+80 MB) for some 12
+seconds, and about 290 MB stays held by the allocator afterwards (+39 MB;
+Python itself tracked a peak of 55 MB). Suggesting and the rough sort add
+nothing beyond the model already loaded.
+
 ## Shared AI allowance
 
 Every result that used the AI is recorded once in the AI use ledger

@@ -170,7 +170,7 @@ x-error-codes:
   DICTATION_SORT_AI_OFF:
     module: dictations
     status: 409
-    description: Sorting notes into sections needs the AI, which is off (Settings › AI provider) or has used its limit (Settings › AI usage).
+    description: Writing a note said aloud as short notes needs the AI, which is off (Settings › AI provider) or has used its limit (Settings › AI usage). A call's notes are sorted roughly instead (by meaning, on the server).
   DICTATION_TOO_LONG:
     module: dictations
     status: 400
@@ -4160,7 +4160,7 @@ paths:
       tags: ["dictations"]
       summary: Sort a call's notes (what was said, in any order) into its sections with the AI
       description: >
-        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
+        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes. When the AI is off, its limit is used, or the provider fails, a call's notes are sorted roughly instead (`rough`: each sentence, as said, in the section nearest in meaning, by the meaning model on this server; no AI allowance used); without the meaning model the sort fails with why. Only a note (`kind: note`, no sections) still needs the AI (409 DICTATION_SORT_AI_OFF).
 
       x-permission: dictations:create
       requestBody:
@@ -4178,7 +4178,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409':
-          description: The AI is off or its limit is used (DICTATION_SORT_AI_OFF).
+          description: A note (kind note) needs the AI, which is off or has used its limit (DICTATION_SORT_AI_OFF).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -9864,6 +9864,49 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/notes/outcome-suggestions:
+    post:
+      operationId: suggestCallOutcome
+      tags: [notes]
+      summary: Suggest how a call ended, from what its note says
+      description: >
+        Once the server has learned from enough calls saved with an outcome (200 across its companies), the note's words (salary, money and numbers taken out) are read by the meaning model on this server and weighed by what was learned: ask for the suggestion until it is done or none. Below that, for a kind of note without an outcome, or with no model learned, it is none at once. A suggestion is only shown: the call is saved with an outcome only when its writer taps one. Nothing is kept of the words.
+
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CallOutcomeSuggestionRequest'}
+      responses:
+        '200':
+          description: OK (reading, or none at once)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CallOutcomeSuggestion'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/notes/outcome-suggestions/{suggestionId}:
+    get:
+      operationId: getCallOutcomeSuggestion
+      tags: [notes]
+      summary: One of your outcome suggestions (for an hour)
+      x-permission: notes:create
+      parameters:
+        - name: suggestionId
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/CallOutcomeSuggestionId'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CallOutcomeSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/notes/{noteId}:
     parameters:
       - name: noteId
@@ -9875,7 +9918,7 @@ paths:
       tags: [notes]
       summary: Edit a saved note in place (your own, or any with notes:manage)
       description: >
-        Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
+        Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
 
       x-permission: notes:create
       requestBody:
@@ -12527,6 +12570,11 @@ components:
         - calendar.push
         - calendar.refresh
         - calendar.source_changed
+        - call_outcome.gather
+        - call_outcome.suggest
+        - call_outcome.suggested
+        - call_outcome.train
+        - call_outcome.trained
         - claim.read_receipt
         - claim.receipt_read
         - claim.remove_upload
@@ -13063,6 +13111,9 @@ components:
       properties:
         kind: {$ref: '#/components/schemas/NoteKind'}
         at: {type: string, format: date-time}
+        outcome:
+          allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+          description: How that call ended, when its writer tapped an outcome (absent otherwise).
     AssistantCatchUpInterview:
       type: object
       required: [title, startsAt, candidateName, jobTitle, companyName]
@@ -14570,6 +14621,17 @@ components:
           description: The candidate's version you loaded.
         notes: {type: string, maxLength: 10000, description: What was said; empty for no note.}
         sensitive: {type: boolean, description: 'Make the note sensitive (needs notes.sensitive:read). Defaults to false.'}
+        outcome:
+          allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+          description: How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes).
+        reminders:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          description: >
+            Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes).
+
+          items: {type: string, format: date}
         transcript:
           type: string
           maxLength: 100000
@@ -16832,6 +16894,7 @@ components:
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: "The section's key (a Settings item's, or current_salary, expected_salary, notice_period)."}
         label: {type: string, minLength: 1, maxLength: 200, description: "What the section is about, as the person sees it (RFL, Expected salary)."}
+        description: {type: string, maxLength: 300, description: "A short description of what goes in it (its hint in Settings, when it has one): a rough sort reads it with the label."}
     DictationNotesKind:
       type: string
       description: >
@@ -16857,7 +16920,7 @@ components:
       required: [key, text]
       properties:
         key: {type: string, maxLength: 100}
-        text: {type: string, maxLength: 20000}
+        text: {type: string, maxLength: 100000, description: "In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000)."}
     DictationSortStatus:
       type: string
       enum: [sorting, done, failed]
@@ -16879,6 +16942,9 @@ components:
           type: string
           nullable: true
           description: Why it could not be sorted (failed only).
+        rough:
+          type: boolean
+          description: "Sorted roughly, without the AI (each sentence as said, in the section nearest in meaning): to check."
     DictationSortJob:
       type: object
       additionalProperties: false
@@ -16896,6 +16962,9 @@ components:
         ai:
           allOf: [{$ref: '#/components/schemas/AiAccess'}]
           description: The provider the company chose; left out = the server's own (HP_AI_*).
+        rough:
+          type: boolean
+          description: Sort roughly, by meaning, without asking the AI (it is off or its limit is used).
     DictationSortedJob:
       type: object
       additionalProperties: false
@@ -16905,11 +16974,12 @@ components:
         sections:
           type: array
           items: {$ref: '#/components/schemas/DictationSortedText'}
-        other: {type: string, nullable: true, maxLength: 20000}
+        other: {type: string, nullable: true, maxLength: 100000}
         error: {type: string, nullable: true, maxLength: 500}
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
+        rough: {type: boolean, description: "Sorted roughly by meaning, without the AI (none of the AI's allowance used, unless its failed answer was paid for)."}
     DocumentMatchRequest:
       type: object
       additionalProperties: false
@@ -22146,6 +22216,15 @@ components:
         file:
           description: The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes.
           allOf: [{$ref: '#/components/schemas/NoteFile'}]
+        outcome:
+          description: How the call ended, as its writer tapped it (absent when none was chosen).
+          allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+    CallOutcome:
+      type: string
+      description: >
+        How a call ended, in one tap: interested; not_now (not now, maybe later); not_interested; call_back (they asked to be called back); no_answer; voicemail (a message left). Only on calls with a candidate or a client's contact: a screening call, a call, an update call or a business development call (never a reference check, a client meeting or an internal interview).
+
+      enum: [interested, not_now, not_interested, call_back, no_answer, voicemail]
     NoteFile:
       type: object
       required: [documentId, fileName, available]
@@ -22189,6 +22268,12 @@ components:
         attendees:
           allOf: [{$ref: '#/components/schemas/NoteAttendees'}]
           description: "Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
+        outcome:
+          allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+          nullable: true
+          description: >
+            How the call ended now (only on the kinds of call that take one, else 400 on outcome); null takes it off; absent: unchanged. The record's Activity says it changed, from what to what (the outcome only, never the note's words).
+
         reminders:
           type: array
           maxItems: 5
@@ -22262,6 +22347,107 @@ components:
 
           items: {type: string, format: date}
         attendees: {$ref: '#/components/schemas/NoteAttendees'}
+        outcome:
+          allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+          description: >
+            How the call ended (optional; one tap): only on a screening call, a call, an update call or a business development call (else 400 on outcome). The record's Activity holds the outcome, never the note's words.
+
+    CallOutcomeSuggestionId:
+      type: string
+      pattern: '^cos_[0-9a-hjkmnp-tv-z]{26}$'
+    CallOutcomeSuggestionStatus:
+      type: string
+      description: "reading: being read; done: an outcome is suggested; none: nothing to suggest (no outcome model learned yet, too few calls with an outcome on the server, not sure enough, or the meaning model is not installed)."
+      enum: [reading, done, none]
+    CallOutcomeSuggestionRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, text]
+      properties:
+        kind: {$ref: '#/components/schemas/NoteKind'}
+        text: {type: string, minLength: 1, maxLength: 100000, description: "The call's note as written so far."}
+    CallOutcomeSuggestion:
+      type: object
+      required: [status]
+      properties:
+        id:
+          allOf: [{$ref: '#/components/schemas/CallOutcomeSuggestionId'}]
+          description: Ask for it until it is done or none (absent when none at once).
+        status: {$ref: '#/components/schemas/CallOutcomeSuggestionStatus'}
+        outcome:
+          allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+          description: The outcome suggested (done only). Never saved by itself.
+    CallOutcomeSuggestJob:
+      type: object
+      additionalProperties: false
+      required: [suggestionId, text]
+      properties:
+        suggestionId: {$ref: '#/components/schemas/CallOutcomeSuggestionId'}
+        text:
+          type: string
+          maxLength: 2000
+          description: The note's words, salary, money and numbers taken out (the meaning model reads about 200 words).
+    CallOutcomeSuggestedJob:
+      type: object
+      additionalProperties: false
+      required: [suggestionId, model, unavailable]
+      properties:
+        suggestionId: {$ref: '#/components/schemas/CallOutcomeSuggestionId'}
+        model: {type: string, maxLength: 200, description: "The meaning model that read it (its vectors are only weighed by a model learned from the same)."}
+        unavailable: {type: boolean, description: The meaning model is not installed on the AI worker.}
+        vector:
+          allOf: [{$ref: '#/components/schemas/MeaningVector'}]
+          description: The note's meaning (absent when unavailable).
+    CallOutcomeGatherJob:
+      type: object
+      additionalProperties: false
+      required: [runAt]
+      properties:
+        runAt: {type: string, format: date-time, description: When it was due.}
+    CallOutcomeExample:
+      type: object
+      additionalProperties: false
+      required: [text, outcome]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 1200, description: "A call's note, salary, money and numbers taken out."}
+        outcome: {$ref: '#/components/schemas/CallOutcome'}
+    CallOutcomeTrainJob:
+      type: object
+      additionalProperties: false
+      required: [batch, examples, minimum]
+      properties:
+        batch: {type: string, minLength: 1, maxLength: 40, description: "This gather's id (told back with the model learned)."}
+        examples:
+          type: array
+          maxItems: 5000
+          items: {$ref: '#/components/schemas/CallOutcomeExample'}
+        minimum: {type: integer, minimum: 1, description: The fewest calls a model is learned from.}
+    CallOutcomeTrainedJob:
+      type: object
+      additionalProperties: false
+      required: [batch, model, labels, weights, bias, examples, heldOut, accuracy, baseline, unavailable]
+      properties:
+        batch: {type: string, minLength: 1, maxLength: 40, description: The gather it was learned from.}
+        model: {type: string, maxLength: 200, description: The meaning model the calls were read with.}
+        labels:
+          type: array
+          description: The outcomes learned, in the order of weights and bias.
+          maxItems: 6
+          items: {$ref: '#/components/schemas/CallOutcome'}
+        weights:
+          type: array
+          description: Per outcome, a weight for each of the meaning model's 384 numbers.
+          maxItems: 6
+          items: {$ref: '#/components/schemas/MeaningVector'}
+        bias:
+          type: array
+          maxItems: 6
+          items: {type: number}
+        examples: {type: integer, minimum: 0, description: The calls learned from.}
+        heldOut: {type: integer, minimum: 0, description: The calls held out to check it.}
+        accuracy: {type: number, minimum: 0, maximum: 1, description: The share of the calls held out it got right.}
+        baseline: {type: number, minimum: 0, maximum: 1, description: The share always naming the most common outcome would get right.}
+        unavailable: {type: boolean, description: The meaning model is not installed on the AI worker (nothing learned).}
     ActivityEntityType:
       type: string
       enum: [candidate, job, company, contact, application]
@@ -25503,6 +25689,41 @@ x-jobs:
     payload: CalendarSourceJob
     priority: low
     description: Mirror the latest interview or booking to participants private calendars.
+  call_outcome.gather:
+    module: notes
+    queue: core
+    payload: CallOutcomeGatherJob
+    priority: low
+    description: |
+      Gather the calls saved with an outcome at every company on the server (never sensitive notes, whole calls as recorded, candidates who withdrew consent or records in the Bin; salary, money and numbers taken out) and send them to be learned from, once there are enough; queues the next gather a week later. One for the whole server, run in one company's queue (hp call-outcomes learn queues one now).
+  call_outcome.suggest:
+    module: notes
+    queue: ai
+    payload: CallOutcomeSuggestJob
+    priority: high
+    description: |
+      Read a call note's words (salary, money and numbers taken out) with the meaning model on this server, so the call's outcome can be suggested (Python AI worker, its meaning slot: someone is saving the call). Nothing is sent to an AI provider.
+  call_outcome.suggested:
+    module: notes
+    queue: core
+    payload: CallOutcomeSuggestedJob
+    priority: high
+    description: |
+      Weigh the call note's meaning with the outcome model learned from past calls, and keep the outcome it points to for whoever is saving the call, when it is sure enough (Go worker).
+  call_outcome.train:
+    module: notes
+    queue: ai
+    payload: CallOutcomeTrainJob
+    priority: low
+    description: |
+      Learn which outcome a call's words point to: each call read with the meaning model on this server, then a small classifier fitted to them and checked on calls held out (Python AI worker). Only numbers come back.
+  call_outcome.trained:
+    module: notes
+    queue: core
+    payload: CallOutcomeTrainedJob
+    priority: low
+    description: |
+      Keep the outcome model learned (numbers only, the same for every company), or say why there is none (Go worker).
   claim.read_receipt:
     module: claims
     queue: ai
@@ -25628,13 +25849,14 @@ x-jobs:
     queue: ai
     payload: DictationSortJob
     priority: high
-    description: Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker).
+    description: |
+      Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker). Rough (the AI off, its limit used, or the provider failing): each sentence goes, as said, to the section nearest in meaning (the meaning model on this server), the rest to other; no AI provider is asked.
   dictation.sorted:
     module: dictations
     queue: core
     payload: DictationSortedJob
     priority: high
-    description: Put the numbers back into the sorted notes, keep them for the person who asked, and count the AI's tokens (Go worker).
+    description: Put the numbers back into the sorted notes, keep them for the person who asked, and count the AI's tokens (none for a rough sort; Go worker).
   dictation.transcribe:
     module: dictations
     queue: ai

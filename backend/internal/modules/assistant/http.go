@@ -115,7 +115,12 @@ func catchUpToAPI(c Plain) api.AssistantCatchUp {
 		out.Moves = append(out.Moves, mv)
 	}
 	if n := c.LastContact; n != nil {
-		out.LastContact = nullable.NewNullableWithValue(api.AssistantCatchUpContact{Kind: api.NoteKind(n.Kind), At: n.At})
+		last := api.AssistantCatchUpContact{Kind: api.NoteKind(n.Kind), At: n.At}
+		if n.Outcome != "" {
+			o := api.CallOutcome(n.Outcome)
+			last.Outcome = &o
+		}
+		out.LastContact = nullable.NewNullableWithValue(last)
 	}
 	if iv := c.NextInterview; iv != nil {
 		out.NextInterview = nullable.NewNullableWithValue(api.AssistantCatchUpInterview{Title: iv.Title, StartsAt: iv.StartsAt,

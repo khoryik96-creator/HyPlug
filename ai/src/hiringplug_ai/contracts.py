@@ -278,6 +278,11 @@ class JobKind(StrEnum):
     calendar_push = "calendar.push"
     calendar_refresh = "calendar.refresh"
     calendar_source_changed = "calendar.source_changed"
+    call_outcome_gather = "call_outcome.gather"
+    call_outcome_suggest = "call_outcome.suggest"
+    call_outcome_suggested = "call_outcome.suggested"
+    call_outcome_train = "call_outcome.train"
+    call_outcome_trained = "call_outcome.trained"
     claim_read_receipt = "claim.read_receipt"
     claim_receipt_read = "claim.receipt_read"
     claim_remove_upload = "claim.remove_upload"
@@ -3660,6 +3665,13 @@ class DictationSection(BaseModel):
             min_length=1,
         ),
     ]
+    description: Annotated[
+        str | None,
+        Field(
+            description="A short description of what goes in it (its hint in Settings, when it has one): a rough sort reads it with the label.",
+            max_length=300,
+        ),
+    ] = None
 
 
 class DictationNotesKind(StrEnum):
@@ -3688,7 +3700,13 @@ class DictationSortedText(BaseModel):
         extra="forbid",
     )
     key: Annotated[str, Field(max_length=100)]
-    text: Annotated[str, Field(max_length=20000)]
+    text: Annotated[
+        str,
+        Field(
+            description="In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000).",
+            max_length=100000,
+        ),
+    ]
 
 
 class DictationSortStatus(StrEnum):
@@ -3708,6 +3726,12 @@ class DictationSort(BaseModel):
     ]
     other: Annotated[str | None, Field(description="What answers none of the sections (done only).")]
     error: Annotated[str | None, Field(description="Why it could not be sorted (failed only).")]
+    rough: Annotated[
+        bool | None,
+        Field(
+            description="Sorted roughly, without the AI (each sentence as said, in the section nearest in meaning): to check."
+        ),
+    ] = None
 
 
 class DictationSortJob(BaseModel):
@@ -3728,6 +3752,12 @@ class DictationSortJob(BaseModel):
         AiAccess | None,
         Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
     ] = None
+    rough: Annotated[
+        bool | None,
+        Field(
+            description="Sort roughly, by meaning, without asking the AI (it is off or its limit is used)."
+        ),
+    ] = None
 
 
 class DictationSortedJob(BaseModel):
@@ -3736,11 +3766,17 @@ class DictationSortedJob(BaseModel):
     )
     sortId: DictationSortId
     sections: list[DictationSortedText]
-    other: Annotated[str | None, Field(max_length=20000)]
+    other: Annotated[str | None, Field(max_length=100000)]
     error: Annotated[str | None, Field(max_length=500)]
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+    rough: Annotated[
+        bool | None,
+        Field(
+            description="Sorted roughly by meaning, without the AI (none of the AI's allowance used, unless its failed answer was paid for)."
+        ),
+    ] = None
 
 
 class File(BaseModel):
@@ -8070,6 +8106,15 @@ class NoteKind(StrEnum):
     client_meeting = "client_meeting"
 
 
+class CallOutcome(StrEnum):
+    interested = "interested"
+    not_now = "not_now"
+    not_interested = "not_interested"
+    call_back = "call_back"
+    no_answer = "no_answer"
+    voicemail = "voicemail"
+
+
 class NoteFile(BaseModel):
     documentId: DocumentId
     fileName: str
@@ -8122,6 +8167,12 @@ class NoteUpdate(BaseModel):
         NoteAttendees | None,
         Field(
             description="Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
+        ),
+    ] = None
+    outcome: Annotated[
+        CallOutcome | None,
+        Field(
+            description="How the call ended now (only on the kinds of call that take one, else 400 on outcome); null takes it off; absent: unchanged. The record's Activity says it changed, from what to what (the outcome only, never the note's words).\n"
         ),
     ] = None
     reminders: Annotated[
@@ -8188,6 +8239,138 @@ class NoteCreate(BaseModel):
         ),
     ] = None
     attendees: NoteAttendees | None = None
+    outcome: Annotated[
+        CallOutcome | None,
+        Field(
+            description="How the call ended (optional; one tap): only on a screening call, a call, an update call or a business development call (else 400 on outcome). The record's Activity holds the outcome, never the note's words.\n"
+        ),
+    ] = None
+
+
+class CallOutcomeSuggestionId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^cos_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class CallOutcomeSuggestionStatus(StrEnum):
+    reading = "reading"
+    done = "done"
+    none = "none"
+
+
+class CallOutcomeSuggestionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: NoteKind
+    text: Annotated[
+        str, Field(description="The call's note as written so far.", max_length=100000, min_length=1)
+    ]
+
+
+class CallOutcomeSuggestion(BaseModel):
+    id: Annotated[
+        CallOutcomeSuggestionId | None,
+        Field(description="Ask for it until it is done or none (absent when none at once)."),
+    ] = None
+    status: CallOutcomeSuggestionStatus
+    outcome: Annotated[
+        CallOutcome | None, Field(description="The outcome suggested (done only). Never saved by itself.")
+    ] = None
+
+
+class CallOutcomeSuggestJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    suggestionId: CallOutcomeSuggestionId
+    text: Annotated[
+        str,
+        Field(
+            description="The note's words, salary, money and numbers taken out (the meaning model reads about 200 words).",
+            max_length=2000,
+        ),
+    ]
+
+
+class CallOutcomeSuggestedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    suggestionId: CallOutcomeSuggestionId
+    model: Annotated[
+        str,
+        Field(
+            description="The meaning model that read it (its vectors are only weighed by a model learned from the same).",
+            max_length=200,
+        ),
+    ]
+    unavailable: Annotated[bool, Field(description="The meaning model is not installed on the AI worker.")]
+    vector: Annotated[
+        MeaningVector | None, Field(description="The note's meaning (absent when unavailable).")
+    ] = None
+
+
+class CallOutcomeGatherJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runAt: Annotated[AwareDatetime, Field(description="When it was due.")]
+
+
+class CallOutcomeExample(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    text: Annotated[
+        str,
+        Field(
+            description="A call's note, salary, money and numbers taken out.", max_length=1200, min_length=1
+        ),
+    ]
+    outcome: CallOutcome
+
+
+class CallOutcomeTrainJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    batch: Annotated[
+        str,
+        Field(
+            description="This gather's id (told back with the model learned).", max_length=40, min_length=1
+        ),
+    ]
+    examples: Annotated[list[CallOutcomeExample], Field(max_length=5000)]
+    minimum: Annotated[int, Field(description="The fewest calls a model is learned from.", ge=1)]
+
+
+class CallOutcomeTrainedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    batch: Annotated[str, Field(description="The gather it was learned from.", max_length=40, min_length=1)]
+    model: Annotated[str, Field(description="The meaning model the calls were read with.", max_length=200)]
+    labels: Annotated[
+        list[CallOutcome],
+        Field(description="The outcomes learned, in the order of weights and bias.", max_length=6),
+    ]
+    weights: Annotated[
+        list[MeaningVector],
+        Field(description="Per outcome, a weight for each of the meaning model's 384 numbers.", max_length=6),
+    ]
+    bias: Annotated[list[float], Field(max_length=6)]
+    examples: Annotated[int, Field(description="The calls learned from.", ge=0)]
+    heldOut: Annotated[int, Field(description="The calls held out to check it.", ge=0)]
+    accuracy: Annotated[
+        float, Field(description="The share of the calls held out it got right.", ge=0.0, le=1.0)
+    ]
+    baseline: Annotated[
+        float,
+        Field(description="The share always naming the most common outcome would get right.", ge=0.0, le=1.0),
+    ]
+    unavailable: Annotated[
+        bool, Field(description="The meaning model is not installed on the AI worker (nothing learned).")
+    ]
 
 
 class ActivityEntityType(StrEnum):
@@ -10431,6 +10614,10 @@ class AssistantCatchUpMove(BaseModel):
 class AssistantCatchUpContact(BaseModel):
     kind: NoteKind
     at: AwareDatetime
+    outcome: Annotated[
+        CallOutcome | None,
+        Field(description="How that call ended, when its writer tapped an outcome (absent otherwise)."),
+    ] = None
 
 
 class AssistantCatchUp(BaseModel):
@@ -10940,6 +11127,19 @@ class ScreeningCallInput(BaseModel):
     sensitive: Annotated[
         bool | None,
         Field(description="Make the note sensitive (needs notes.sensitive:read). Defaults to false."),
+    ] = None
+    outcome: Annotated[
+        CallOutcome | None,
+        Field(
+            description="How the call ended (optional; one tap), kept on its note (needs notes:create; only with notes)."
+        ),
+    ] = None
+    reminders: Annotated[
+        list[date_aliased] | None,
+        Field(
+            description="Days to be reminded of the call (Call back's day, or /date): each becomes a task of yours due that day, as a note's reminders do (needs automations.tasks:read; only with notes).\n",
+            max_length=5,
+        ),
     ] = None
     transcript: Annotated[
         str | None,
@@ -12823,6 +13023,10 @@ class Note(BaseModel):
         Field(
             description="The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes."
         ),
+    ] = None
+    outcome: Annotated[
+        CallOutcome | None,
+        Field(description="How the call ended, as its writer tapped it (absent when none was chosen)."),
     ] = None
 
 

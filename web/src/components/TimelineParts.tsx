@@ -7,6 +7,7 @@ import type { Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
 import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld, FOLD_AT, Folded, has } from "./callLines";
+import { OutcomeTag } from "./CallOutcome";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
 import { editedLine } from "./noteEditing";
@@ -51,7 +52,7 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
         <KindIcon kind={note.kind} />
         <span className="activity-row-text">
           <span className="activity-row-top">
-            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span>
+            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} />
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
                 {note.attendees.length > 0 && <>
                   <span aria-hidden="true" title={withNames(note.attendees)}> +{note.attendees.length}</span>
@@ -98,6 +99,7 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
       <header className="activity-reader-head">
         <KindIcon kind={note.kind} />
         <strong className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}</strong>
+        <OutcomeTag outcome={note.outcome} />
         <span className="muted">by {held?.by ?? note.authorName}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
         {actions && <span className="activity-reader-actions">{actions}</span>}

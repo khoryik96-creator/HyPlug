@@ -29,6 +29,7 @@ type Note struct {
 	Version     int32      // goes up with each edit (1.156.0)
 	EditedAt    *time.Time // when it was last edited; nil when never
 	EditedBy    *Mention   // who last edited it; nil when never
+	Outcome     string     // how a call ended (Outcomes); "" when none was chosen
 }
 
 // Draft is a note being written.
@@ -41,6 +42,7 @@ type Draft struct {
 	Mentions    []string    // the ids of the teammates tagged with @ in it
 	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
 	Attendees   []string    // who else joined a client meeting or internal interview (CheckAttendees)
+	Outcome     string      // how a call ended (CheckOutcome); "" for none
 }
 
 // KindTranscript is a whole call as recorded (both sides), kept beside the
@@ -88,6 +90,7 @@ func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 		errs.Add("mentions", fmt.Sprintf("tags too many teammates (at most %d)", MaxMentions))
 	}
 	errs = append(errs, CheckAttendees(d.Kind, d.Attendees)...)
+	errs = append(errs, CheckOutcome(d.Kind, d.Outcome)...)
 	return d, errs
 }
 

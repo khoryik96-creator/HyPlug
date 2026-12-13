@@ -26,6 +26,7 @@ type Edit struct {
 	Mentions  *[]string   // everyone tagged with @ in it now
 	Attendees *[]string   // who else joined a client meeting or internal interview now
 	Reminders []time.Time // days to be reminded of it (/date): those it does not remind of yet are added (1.184.1)
+	Outcome   *string     // how the call ended now ("" takes it off; 1.195.0)
 }
 
 // Editable reports whether a note of this kind can be edited: not a whole

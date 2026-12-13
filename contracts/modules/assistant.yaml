@@ -313,6 +313,9 @@ components:
       properties:
         kind: { $ref: '#/components/schemas/NoteKind' }
         at: { type: string, format: date-time }
+        outcome:
+          allOf: [{ $ref: '#/components/schemas/CallOutcome' }]
+          description: How that call ended, when its writer tapped an outcome (absent otherwise).
     AssistantCatchUpInterview:
       type: object
       required: [title, startsAt, candidateName, jobTitle, companyName]

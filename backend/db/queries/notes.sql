@@ -3,8 +3,8 @@
 -- notes to users with notes.sensitive:read.
 
 -- name: InsertNote :one
-INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name)
-VALUES (app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, app_current_user(), @author_name)
+INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome)
+VALUES (app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, app_current_user(), @author_name, sqlc.narg(outcome))
 RETURNING *;
 
 -- name: ListNotes :many
@@ -13,7 +13,7 @@ SELECT * FROM note WHERE subject_type = @subject_type AND subject_id = @subject_
 -- A record's notes since a moment that are not sensitive (never a call's
 -- transcript), newest first: what the assistant's Catch me up reads (1.189.0).
 -- name: RecentPlainNotes :many
-SELECT id, kind, body, created_at FROM note
+SELECT id, kind, body, created_at, outcome FROM note
 WHERE subject_type = @subject_type AND subject_id = @subject_id AND NOT sensitive AND kind <> 'transcript'
   AND created_at >= @since
 ORDER BY created_at DESC, id DESC
@@ -31,11 +31,12 @@ SELECT * FROM note WHERE id = @id;
 -- name: LockNote :one
 SELECT id FROM note WHERE id = @id FOR UPDATE;
 
--- An edit in place (1.156.0): what was written, by whom and when; never its
--- kind, created_at, writer or record (the dashboard's counts stay). Only from
--- the version read: none updated means someone else saved first.
+-- An edit in place (1.156.0): what was written, how a call ended (1.195.0),
+-- by whom and when; never its kind, created_at, writer or record (the
+-- dashboard's counts stay). Only from the version read: none updated means
+-- someone else saved first.
 -- name: EditNote :one
-UPDATE note SET body = @body, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = @edited_by_name
+UPDATE note SET body = @body, outcome = sqlc.narg(outcome), version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = @edited_by_name
 WHERE id = @id AND version = @version
 RETURNING *;
 
@@ -116,6 +117,54 @@ VALUES (app_current_tenant(), @note_id, @document_id, @file_name);
 -- name: NoteFiles :many
 SELECT note_id, document_id, file_name FROM note_file WHERE note_id = ANY(@note_ids::text[]);
 
+-- Call outcomes (1.195.0) learned from: a company's calls with a candidate
+-- or a client's contact saved with an outcome, newest first. Never a
+-- sensitive note (nor so a whole call as recorded, always sensitive); the
+-- Go side leaves out records in the Bin and candidates who withdrew consent.
+-- name: OutcomeExamples :many
+SELECT id, subject_type, subject_id, outcome::text AS outcome, body, created_at FROM note
+WHERE outcome IS NOT NULL AND NOT sensitive AND kind IN ('screening', 'call', 'update_call', 'bd_call')
+  AND subject_type IN ('candidate', 'contact')
+ORDER BY created_at DESC, id DESC
+LIMIT @max_rows::integer;
+
+-- An outcome suggested while a call is saved (call_outcome_suggestion,
+-- 00302): for whoever asked, an hour.
+-- name: InsertOutcomeSuggestion :one
+INSERT INTO call_outcome_suggestion (tenant_id, created_by) VALUES (app_current_tenant(), app_current_user()) RETURNING id;
+
+-- name: MyOutcomeSuggestion :one
+SELECT * FROM call_outcome_suggestion WHERE id = @id AND created_by = app_current_user();
+
+-- name: LockOutcomeSuggestion :one
+SELECT * FROM call_outcome_suggestion WHERE id = @id FOR UPDATE;
+
+-- name: FinishOutcomeSuggestion :exec
+UPDATE call_outcome_suggestion SET status = @status, outcome = sqlc.narg(outcome), finished_at = now() WHERE id = @id;
+
+-- name: DeleteOldOutcomeSuggestions :exec
+DELETE FROM call_outcome_suggestion WHERE created_at < now() - interval '1 hour';
+
+-- The outcome model learned (call_outcome_model, 00302: the whole server's,
+-- written only through its functions); no row before the first gather.
+-- name: OutcomeModel :one
+SELECT * FROM call_outcome_model;
+
+-- name: OutcomeGathered :exec
+SELECT call_outcome_gathered(@examples::integer, @enough::boolean);
+
+-- name: SaveOutcomeModel :exec
+SELECT call_outcome_model_save(sqlc.narg(model)::text, @labels::text[], @weights::real[], @bias::real[],
+  @learned::integer, @held_out::integer, sqlc.narg(accuracy)::real, sqlc.narg(baseline)::real, @active::boolean);
+
+-- When the next gather is due; no row when one is already queued (other
+-- than the running job asking).
+-- name: OutcomeGatherDue :one
+SELECT due::timestamptz FROM (SELECT call_outcome_gather_due(sqlc.narg(running)::text) AS due) d WHERE due IS NOT NULL;
+
+-- Every company on the server, by id (the first made first).
+-- name: OutcomeTenants :many
+SELECT t::text AS id FROM call_outcome_tenants() t;
 -- A candidate merge that can be undone for 30 days (1.192.0): the notes about
 -- candidate from_id go to to_id (only only_ids when given, as an undo puts
 -- back what the merge moved), sensitive ones too, returning those moved.

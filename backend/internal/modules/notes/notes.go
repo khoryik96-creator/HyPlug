@@ -20,7 +20,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 // Exists reports whether a record exists in tx's tenant.
@@ -97,8 +101,93 @@ func New(pool *pgxpool.Pool, subjects Subjects, users Users) *Module {
 }
 
 // AddNote writes a note for p in the caller's transaction (e.g. a screening
-// call's), with the same rules as one written on its own; it returns its id.
-func (m *Module) AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool) (string, error) {
-	n, err := m.service.createIn(ctx, tx, p, Draft{SubjectType: subjectType, SubjectID: subjectID, Kind: kind, Body: body, Sensitive: sensitive})
+// call's), with the same rules as one written on its own, how the call ended
+// (outcome, "" for none) and the days its writer is reminded of it among
+// them; it returns its id.
+func (m *Module) AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
+	outcome string, reminders []time.Time) (string, error) {
+	n, err := m.service.createIn(ctx, tx, p, Draft{SubjectType: subjectType, SubjectID: subjectID, Kind: kind, Body: body, Sensitive: sensitive,
+		Outcome: outcome, Reminders: reminders})
 	return n.ID, err
+}
+
+// LearnFrom tells the module which records' calls the outcome model may
+// learn from (1.195.0): not in the Bin, no candidate who withdrew consent.
+func (m *Module) LearnFrom(f Learnable) { m.service.learnable = f }
+
+// JobHandlers are the module's jobs on the core queue: an outcome
+// suggested, and the outcome model learned (1.195.0).
+func (m *Module) JobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindCallOutcomeSuggested: m.service.saveSuggested, api.JobKindCallOutcomeTrained: m.service.saveTrained}
+}
+
+// OutsideJobHandlers gather the calls with an outcome from every company,
+// each in its own transaction (none is held open across them).
+func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
+	return jobqueue.OutsideHandlers{api.JobKindCallOutcomeGather: m.service.gather}
+}
+
+// DeadJobHandlers say there is nothing to suggest when the meaning model
+// gave up on a suggestion.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindCallOutcomeSuggest: m.service.suggestDead}
+}
+
+// ScheduleOutcomeGather queues the server's next weekly gather of calls with
+// an outcome, in the first company's queue, unless one is already waiting
+// (called by the worker's upkeep).
+func (m *Module) ScheduleOutcomeGather(ctx context.Context) (bool, error) {
+	tenant, err := m.service.firstTenant(ctx)
+	if err != nil || tenant == "" {
+		return false, err
+	}
+	queued := false
+	err = database.InTx(ctx, m.service.pool, authz.System(tenant), func(tx pgx.Tx) error {
+		queued, err = queueGather(ctx, tx, tenant, nil)
+		return err
+	})
+	return queued, err
+}
+
+// LearnOutcomesNow queues a gather of calls with an outcome now (hp
+// call-outcomes learn), in tenantID's queue ("" for the first company's),
+// whether or not the weekly one is waiting; it returns its job's id.
+func (m *Module) LearnOutcomesNow(ctx context.Context, tenantID string) (string, error) {
+	if tenantID == "" {
+		var err error
+		if tenantID, err = m.service.firstTenant(ctx); err != nil || tenantID == "" {
+			return "", err
+		}
+	}
+	var id string
+	err := database.InTx(ctx, m.service.pool, authz.System(tenantID), func(tx pgx.Tx) error {
+		var err error
+		id, err = jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindCallOutcomeGather, api.CallOutcomeGatherJob{RunAt: time.Now().UTC().Truncate(time.Second)})
+		return err
+	})
+	return id, err
+}
+
+// OutcomeStatus is the outcome model as hp call-outcomes shows it: counts
+// and numbers only.
+type OutcomeStatus struct {
+	Examples, Learned, HeldOut int
+	Accuracy, Baseline         *float32
+	Labels                     []string
+	Active                     bool
+	GatheredAt, TrainedAt      *time.Time
+}
+
+// OutcomeModelStatus reads the server's outcome model (zero before the
+// first gather).
+func (m *Module) OutcomeModelStatus(ctx context.Context) (OutcomeStatus, error) {
+	row, err := store.New(m.service.pool).OutcomeModel(ctx)
+	if database.IsNoRows(err) {
+		return OutcomeStatus{}, nil
+	}
+	if err != nil {
+		return OutcomeStatus{}, err
+	}
+	return OutcomeStatus{Examples: int(row.Examples), Learned: int(row.Learned), HeldOut: int(row.HeldOut), Accuracy: row.Accuracy,
+		Baseline: row.Baseline, Labels: row.Labels, Active: row.Active, GatheredAt: &row.GatheredAt, TrainedAt: row.TrainedAt}, nil
 }

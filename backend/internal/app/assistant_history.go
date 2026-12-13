@@ -44,7 +44,7 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 			return h, err
 		}
 		for _, n := range notes {
-			h.Notes = append(h.Notes, assistant.HistoryNote{Kind: n.Kind, Body: n.Body, At: n.At})
+			h.Notes = append(h.Notes, assistant.HistoryNote{Kind: n.Kind, Body: n.Body, At: n.At, Outcome: n.Outcome})
 		}
 	}
 	candidateID, jobID := subjectID, ""

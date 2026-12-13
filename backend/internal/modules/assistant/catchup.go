@@ -46,9 +46,10 @@ type Person struct{ ID, Name string }
 
 // HistoryNote is a note or a call's note that is not sensitive.
 type HistoryNote struct {
-	Kind string // the note's kind: general, screening, call...
-	Body string
-	At   time.Time
+	Kind    string // the note's kind: general, screening, call...
+	Body    string
+	At      time.Time
+	Outcome string // how a call ended (interested, call_back...; 1.195.0); "" when none
 }
 
 // OnJob is which candidate, on which job, an item is about.
@@ -207,7 +208,7 @@ func PlainCatchUp(h History, since, now time.Time, zone *time.Location) Plain {
 	}
 	if len(h.Notes) > 0 {
 		n := h.Notes[0]
-		out.LastContact = &HistoryNote{Kind: n.Kind, At: n.At} // never its words
+		out.LastContact = &HistoryNote{Kind: n.Kind, At: n.At, Outcome: n.Outcome} // never its words
 	}
 	for i := range h.Interviews { // the latest first: the last one to come is the soonest
 		iv := h.Interviews[i]

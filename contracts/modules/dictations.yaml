@@ -19,7 +19,7 @@ x-module:
       description: "The recording is longer than dictation reads at once (`details.maxSeconds`): stop and start again for the next part."
     DICTATION_SORT_AI_OFF:
       status: 409
-      description: "Sorting notes into sections needs the AI, which is off (Settings › AI provider) or has used its limit (Settings › AI usage)."
+      description: "Writing a note said aloud as short notes needs the AI, which is off (Settings › AI provider) or has used its limit (Settings › AI usage). A call's notes are sorted roughly instead (by meaning, on the server)."
   jobs:
     dictation.transcribe:
       queue: ai
@@ -35,12 +35,17 @@ x-module:
       queue: ai
       payload: DictationSortJob
       priority: high
-      description: Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker).
+      description: >
+        Sort a call's notes into its sections with the AI (numbers hidden as
+        placeholders; Python AI worker). Rough (the AI off, its limit used, or
+        the provider failing): each sentence goes, as said, to the section
+        nearest in meaning (the meaning model on this server), the rest to
+        other; no AI provider is asked.
     dictation.sorted:
       queue: core
       payload: DictationSortedJob
       priority: high
-      description: Put the numbers back into the sorted notes, keep them for the person who asked, and count the AI's tokens (Go worker).
+      description: Put the numbers back into the sorted notes, keep them for the person who asked, and count the AI's tokens (none for a rough sort; Go worker).
 
 paths:
   /v1/dictations:
@@ -117,7 +122,13 @@ paths:
         (`kind: call`) gets short notes per section instead. Numbers (salaries,
         notice) never reach the AI: they are sent as placeholders and put
         back here. Returns at once with status `sorting`; ask for it until
-        `done` or `failed`. Counted in the AI usage as call_notes.
+        `done` or `failed`. Counted in the AI usage as call_notes. When the
+        AI is off, its limit is used, or the provider fails, a call's notes
+        are sorted roughly instead (`rough`: each sentence, as said, in the
+        section nearest in meaning, by the meaning model on this server; no
+        AI allowance used); without the meaning model the sort fails with
+        why. Only a note (`kind: note`, no sections) still needs the AI
+        (409 DICTATION_SORT_AI_OFF).
       x-permission: dictations:create
       requestBody:
         required: true
@@ -134,7 +145,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: The AI is off or its limit is used (DICTATION_SORT_AI_OFF).
+          description: A note (kind note) needs the AI, which is off or has used its limit (DICTATION_SORT_AI_OFF).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -249,6 +260,7 @@ components:
       properties:
         key: { type: string, minLength: 1, maxLength: 100, description: "The section's key (a Settings item's, or current_salary, expected_salary, notice_period)." }
         label: { type: string, minLength: 1, maxLength: 200, description: "What the section is about, as the person sees it (RFL, Expected salary)." }
+        description: { type: string, maxLength: 300, description: "A short description of what goes in it (its hint in Settings, when it has one): a rough sort reads it with the label." }
     DictationNotesKind:
       type: string
       description: >
@@ -278,7 +290,7 @@ components:
       required: [key, text]
       properties:
         key: { type: string, maxLength: 100 }
-        text: { type: string, maxLength: 20000 }
+        text: { type: string, maxLength: 100000, description: "In the speaker's words or short notes (at most 20,000 characters from the AI; a rough sort keeps every word, up to the call's 100,000)." }
     DictationSortStatus:
       type: string
       enum: [sorting, done, failed]
@@ -300,6 +312,9 @@ components:
           type: string
           nullable: true
           description: Why it could not be sorted (failed only).
+        rough:
+          type: boolean
+          description: "Sorted roughly, without the AI (each sentence as said, in the section nearest in meaning): to check."
     DictationSortJob:
       type: object
       additionalProperties: false
@@ -317,6 +332,9 @@ components:
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]
           description: The provider the company chose; left out = the server's own (HP_AI_*).
+        rough:
+          type: boolean
+          description: Sort roughly, by meaning, without asking the AI (it is off or its limit is used).
     DictationSortedJob:
       type: object
       additionalProperties: false
@@ -326,8 +344,9 @@ components:
         sections:
           type: array
           items: { $ref: '#/components/schemas/DictationSortedText' }
-        other: { type: string, nullable: true, maxLength: 20000 }
+        other: { type: string, nullable: true, maxLength: 100000 }
         error: { type: string, nullable: true, maxLength: 500 }
         model: { type: string, nullable: true }
         inputTokens: { type: integer, minimum: 0 }
         outputTokens: { type: integer, minimum: 0 }
+        rough: { type: boolean, description: "Sorted roughly by meaning, without the AI (none of the AI's allowance used, unless its failed answer was paid for)." }

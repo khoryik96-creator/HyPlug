@@ -1,7 +1,7 @@
 // Turns an audit entry into a sentence: "changed Current title from
 // Accountant to Senior Accountant". Salary changes never carry amounts.
 import type { ActivityEntry } from "../api/client";
-import { formatDay, NOTE_KIND } from "../labels";
+import { CALL_OUTCOME, formatDay, NOTE_KIND } from "../labels";
 
 /** "currentTitle" -> "current title"; a few fields get friendlier names. */
 export function fieldName(field: string): string {
@@ -62,7 +62,11 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       // A day picked with /date while editing (1.184.1): the days, which are no words of the note.
       const days = Array.isArray(entry.changes.reminders) ? entry.changes.reminders.filter((d): d is string => typeof d === "string") : [];
       const reminders = days.length > 0 ? `${days.length === 1 ? "a reminder" : "reminders"} on ${days.map(formatDay).join(", ")}` : "reminders";
-      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined", reminders };
+      // How the call ended (1.195.0): from what to what, the outcome only.
+      const out = (v: unknown) => (typeof v === "string" ? (CALL_OUTCOME as Record<string, string>)[v] ?? v : "none");
+      const change = entry.changes.outcome as { from?: unknown; to?: unknown } | undefined;
+      const outcome = change ? `how it ended: ${out(change.from)} to ${out(change.to)}` : "how it ended";
+      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined", reminders, outcome };
       const parts = Array.isArray(entry.changes.changed) ? entry.changes.changed.flatMap((c) => (typeof c === "string" && named[c] ? [named[c]] : [])) : [];
       return `edited ${what}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
     }
