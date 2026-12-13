@@ -21,6 +21,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/jobaddertest"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/virusscan/virusscantest"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -247,4 +248,23 @@ func changeObject(t *testing.T, part string) string {
 	require.NoError(t, z.Close())
 	require.NoError(t, f.Close())
 	return out
+}
+
+// Every file is checked for viruses as it is kept: one with a virus is not
+// kept and is named in the counts; the rest of the export goes in.
+func TestJobAdderFileWithAVirusIsNotKept(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, map[string]string{"HP_CLAMAV_ADDR": virusscantest.Clamd(t)})
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	e := syntheticJobAdder()
+	e.CandidateFile("7", "97", "Old CV.pdf", "application/pdf", append(append([]byte{}, minimalPDF...), virusscantest.EICAR...),
+		`{"attachmentId":97,"fileName":"Old CV.pdf","type":"Resume"}`)
+
+	counts, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	assert.Equal(t, 3, counts.Files.Added, "the clean files are kept")
+	require.Len(t, counts.Files.NotKept, 1, "the infected one is named")
+	assert.Contains(t, counts.Files.NotKept[0], "97")
+	assert.Equal(t, 3, archiveRows(t, tenant.ID)["jobadder_file"])
+	assert.Empty(t, adminText(t, "SELECT coalesce(string_agg(file_name, ','), '') FROM jobadder_file WHERE tenant_id = $1 AND file_name = 'Old CV.pdf'", tenant.ID))
 }

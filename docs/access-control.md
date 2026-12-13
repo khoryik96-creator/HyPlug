@@ -433,6 +433,15 @@ Salary is the example; every sensitive field follows the same pattern.
    buggy query, or a new endpoint someone forgets to protect, gets no rows.
    `TestTheDatabaseEnforcesIsolationEvenForRawSQL` proves it with raw SQL.
 
+**JobAdder's pay (1.193.0).** The JobAdder archive keeps a person's pay
+fields, as extracted, in their own table, `jobadder_person_compensation`,
+under the same three layers: the archive page includes them only with
+`candidates.compensation:read` (otherwise it says "Hidden: your role does not
+see salaries"), the table's policy needs that permission in the transaction,
+and the AI's database role has no grant on any archive table. Bring into
+HyPlug does not copy them. Seeing them is not yet counted in `salary_view`,
+whose lines are about candidates.
+
 ![A sourcer sees that salary is restricted](images/candidate-sourcer.png)
 
 The same permissions also bound what leaves the system. Audit entries record

@@ -307,6 +307,17 @@ reading. The command (`internal/app/cv_recheck.go`) brings each company's
 results together with its candidates' values (candidates module) and counts,
 per field, how many now match what the recruiter set; values stay in memory.
 
+`hp jobadder-import -company tnt_... [-dry-run] manifest.zip parts...`
+(1.193.0) brings an agency's JobAdder history in as a read-only archive (the
+`jobadder` module; [the JobAdder migration](jobadder-migration.md)). It checks
+the whole export (every part, every object's length and SHA-256) before
+writing, streams it through temporary tables on one connection and writes in
+batches, each in the company's own transaction with one audit entry (ids and
+counts). It runs again safely: JobAdder's ids key every row. Bring into
+HyPlug goes from the archive to the candidates module (the one duplicate
+check), notes and documents through small interfaces wired in
+`internal/app/modules.go`.
+
 ## Web app
 
 - **One route table** (`web/src/routes.tsx`): every page's address, the

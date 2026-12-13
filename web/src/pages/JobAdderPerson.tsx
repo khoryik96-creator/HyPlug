@@ -90,7 +90,7 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
         </p>
       ) : permissions.includes("candidates:create") && <BringIn personId={p.id} name={p.fullName} />}
       <p className="panel archive-readonly small">
-        Kept exactly as it was in JobAdder (candidate {p.jobadderId}, brought over on {day(p.importedAt)}): nothing here can be changed.
+        Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {day(p.importedAt)}): nothing here can be changed.
       </p>
       <section className="panel" aria-label="Their record">
         <h3>Their record</h3>

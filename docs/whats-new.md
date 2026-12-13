@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.193.0
+- Your JobAdder history can now be brought in as a read-only archive: people from it show under candidate search and in the top search marked From JobAdder · last active and the year, with their record, notes and files as they were.
+- Bring into HyPlug on their page joins the candidate already here (only empty fields filled) or adds them, with their notes and CV. Salaries from JobAdder show only to roles that see salaries.
+
 ## 1.192.0
 - One duplicate check everywhere a candidate comes in: the same email or LinkedIn joins them; the same phone with another name goes to Candidates › Possible duplicates, side by side with what matches, to Merge or mark Not the same person.
 - A merge can now be undone for 30 days: Undo merge on the kept candidate's history, or Settings › Merged candidates.

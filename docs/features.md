@@ -474,6 +474,36 @@ at once, the same way. Merging, undoing, "Not the same person"
 and the purge are audited with ids only. A Lead finder run and salary views
 moved by a merge stay with the candidate kept.
 
+**From JobAdder: the archive** ✅ (1.193.0, part 1 of 2; see
+[the JobAdder migration](jobadder-migration.md)): an agency's JobAdder
+history, imported once by whoever runs the server (`hp jobadder-import`), is
+kept read-only beside the candidates, exactly as MigratorX extracted it:
+nothing cleaned, renamed, merged or worked out, and no AI. It is seen only
+by those who see every candidate (candidate scope All: the archive has no
+owners). A person from it shows **under the candidate search's results** (a "From JobAdder" box, up to
+10, the most recently active first) and **in the top search** (its own "From
+JobAdder" box), with the badge **From JobAdder · last active <year>** (the
+year of their record's last change in JobAdder). Their page (`#/jobadder/…`,
+`candidates:read`) shows their record field by field with JobAdder's own
+names, their **Salary** (only for roles with `candidates.compensation:read`;
+"Hidden: your role does not see salaries" otherwise), their notes (with
+`notes:read`, as written, with who wrote them, when and their files) and their
+files (with `documents:read`, each checked for viruses when imported), and
+the whole record as extracted. **Bring into HyPlug** (`candidates:create`)
+runs the one duplicate check: the candidate already here (the same email or
+LinkedIn, or phone with a name that agrees) is joined, only their empty
+fields filled (a role that may not change candidates is refused, naming
+them); otherwise a new candidate is made (a phone
+with another name puts the two on Possible duplicates). Their notes come over
+as notes (the first line says "From JobAdder", what kind, who and the day
+written; dated the day they are brought in) and their résumés as CVs while
+the profile has room (other files stay on the archive page; JobAdder's pay is
+not copied); the archive page then says "Brought into
+HyPlug on …" with a link, and the candidate's history says who brought them
+in. A person is brought in once. JobAdder's dates never send an email or start
+an automation, a reminder or an invoice. Audited with ids, counts and field
+names only.
+
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
 extracted text and any extraction warnings; files can be downloaded under their
