@@ -46,6 +46,7 @@ func enforceContract(router routers.Router, authenticate Authenticator, maxBody,
 			}
 			return
 		}
+		setRoute(r.Context(), route.Path)
 
 		permission := operationPermission(route.Operation)
 		if permission != permissionPublic {
@@ -56,7 +57,7 @@ func enforceContract(router routers.Router, authenticate Authenticator, maxBody,
 			}
 			ctx := authz.WithPrincipal(r.Context(), principal)
 			ctx = logx.With(ctx, "tenant_id", principal.TenantID, "user_id", principal.UserID)
-			setCaller(ctx, principal.TenantID, principal.UserID)
+			setCaller(ctx, principal)
 			r = r.WithContext(ctx)
 			if permission != permissionAuthenticated && !principal.Can(api.Permission(permission)) {
 				WriteError(w, r, apperr.New(api.ErrorCodeFORBIDDEN, "You do not have permission to do this.").

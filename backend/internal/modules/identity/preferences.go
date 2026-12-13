@@ -1,7 +1,8 @@
 package identity
 
-// Each person's own settings, such as the columns of their candidate list
-// and whether they hid the dashboard's getting-started checklist.
+// Each person's own settings, such as the columns of their candidate list,
+// whether they hid the dashboard's getting-started checklist and the newest
+// version whose What's new they have seen.
 // The database lets a person see and change only their own.
 
 import (
@@ -118,11 +119,23 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 			}
 			changes["guideDismissed"] = *in.GuideDismissed
 		}
+		if in.WhatsNewSeen != nil {
+			took, err := q.SetWhatsNewSeen(ctx, *in.WhatsNewSeen)
+			if err != nil {
+				return err
+			}
+			if took > 0 { // an older version than the one kept changes nothing, so is not audited as a change
+				changes["whatsNewSeen"] = *in.WhatsNewSeen
+			}
+		}
 		row, err := q.GetPreferences(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
 		}
 		out = preferencesOf(row)
+		if len(changes) == 0 {
+			return nil // nothing changed: nothing to audit
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "user.preferences_changed", EntityType: "user", EntityID: p.UserID, Changes: changes})
 	})
 	if err != nil {
@@ -142,6 +155,7 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 	out.FavouritesVersion = &version
 	dismissed := row.GuideDismissed
 	out.GuideDismissed = &dismissed
+	out.WhatsNewSeen = row.WhatsNewSeen
 	if row.CandidateColumns != nil {
 		cols := make([]api.CandidateColumn, 0, len(row.CandidateColumns))
 		for _, c := range row.CandidateColumns {

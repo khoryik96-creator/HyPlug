@@ -170,8 +170,11 @@ paths:
         in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told
         in their bell once; someone tagged before is not told again; someone
         taken out is no longer tagged. A "Call on … by …" first line (a call
-        logged later or made by someone else) is kept. The record's Activity
-        says the note was edited and which parts (never its words).
+        logged later or made by someone else) is kept. Days sent in
+        reminders (/date in it) each become a task of yours due that day,
+        except days the note already reminds of; a day taken out of its words
+        leaves its reminder as it is. The record's Activity says the note was
+        edited and which parts (never its words; reminders by day).
       x-permission: notes:create
       requestBody:
         required: true
@@ -364,6 +367,19 @@ components:
         attendees:
           allOf: [{ $ref: '#/components/schemas/NoteAttendees' }]
           description: "Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
+        reminders:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          description: >
+            Days to be reminded of the note (/date in it), as when writing
+            one: each a day the note does not remind of yet becomes a task of
+            yours due that day (a day it already reminds of, done or not, is
+            left as it is). Needs automations.tasks:read. Not before
+            yesterday, nor more than 5 years and a day ahead (time zones); a
+            note reminds of at most 5 days in all. Taking a day out of the
+            words does not take its reminder away; deleting the note does.
+          items: { type: string, format: date }
     NoteMention:
       type: object
       required: [id, name]

@@ -66,30 +66,20 @@ func (s *Service) Add(ctx context.Context, p authz.Principal, jobID, candidateID
 			errs.Add("candidateId", "no such candidate")
 			return errs.Err()
 		}
-		q := store.New(tx)
 		category, err := s.appCategory(ctx, tx, jobID, stage, nil)
 		if err != nil {
 			return err
 		}
-		row, err := q.InsertApplication(ctx, store.InsertApplicationParams{JobOrderID: jobID, CandidateID: candidateID, Stage: stage, Category: category})
-		if database.IsNoRows(err) { // already on this job
-			existing, findErr := q.FindApplication(ctx, store.FindApplicationParams{JobOrderID: jobID, CandidateID: candidateID})
+		row, existed, err := s.put(ctx, tx, p.TenantID, jobID, candidateID, stage, category)
+		if err != nil {
+			return err
+		}
+		if existed {
+			existing, findErr := store.New(tx).FindApplication(ctx, store.FindApplicationParams{JobOrderID: jobID, CandidateID: candidateID})
 			if findErr != nil {
 				return findErr
 			}
 			return apperr.New(api.ErrorCodeAPPLICATIONEXISTS, "The candidate is already on this job.").WithDetail("existingApplicationId", existing)
-		}
-		if err != nil {
-			return err
-		}
-		if err := audit.Record(ctx, tx, audit.Entry{
-			Action: "application.created", EntityType: "application", EntityID: row.ID,
-			Changes: map[string]any{"jobId": jobID, "candidateId": candidateID, "stage": stage},
-		}); err != nil {
-			return err
-		}
-		if err := s.added(ctx, tx, p.TenantID, OnJob{ID: row.ID, CandidateID: candidateID, Stage: stage}, jobID); err != nil {
-			return err
 		}
 		views, err := s.views(ctx, tx, []store.Application{row})
 		if err == nil {
@@ -277,7 +267,7 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, rows []store.Application
 		job := jobs[r.JobOrderID]
 		candidate := candidates[r.CandidateID]
 		out[i] = View{
-			Application: fromRow(r), JobTitle: job.Title, CompanyID: job.CompanyID, CompanyName: companies[job.CompanyID],
+			Application: fromRow(r), JobTitle: job.Title, JobStatus: job.Status, CompanyID: job.CompanyID, CompanyName: companies[job.CompanyID],
 			CandidateName: candidate.Name, CandidateTitle: candidate.Title, CandidateAvailability: candidate.Availability,
 		}
 	}

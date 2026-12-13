@@ -51,6 +51,7 @@ type Application struct {
 type View struct {
 	Application
 	JobTitle              string
+	JobStatus             string // its job's: open, on_hold, filled or closed
 	CompanyID             string
 	CompanyName           string
 	CandidateName         string

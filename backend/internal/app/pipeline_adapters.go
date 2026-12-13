@@ -64,7 +64,7 @@ func (a pipelineJobs) Info(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 	briefs, err := a.Briefs(ctx, tx, ids)
 	out := make(map[string]pipeline.JobInfo, len(briefs))
 	for id, b := range briefs {
-		out[id] = pipeline.JobInfo{Title: b.Title, CompanyID: b.CompanyID}
+		out[id] = pipeline.JobInfo{Title: b.Title, CompanyID: b.CompanyID, Status: b.Status}
 	}
 	return out, err
 }

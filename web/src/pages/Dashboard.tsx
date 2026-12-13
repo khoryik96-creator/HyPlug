@@ -9,20 +9,16 @@ import { DashboardBlocks } from "../components/DashboardBlocks";
 import { Change, Heat, HeatLegend, lastActivity } from "../components/heat";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FirstRunGuide } from "../components/FirstRunGuide";
-import { MyInterviews } from "../components/Interviews";
-import { LeadFollowUpsDue } from "../components/LeadFollowUps";
 import { useJobProgress } from "../components/JobProgressTable";
-import { MyTasks } from "../components/MyTasks";
-import { NeedsYouToday } from "../components/NeedsYouToday";
-import { OffersToApprove } from "../components/Offers";
 import { PeoplePicker, peopleLabel, useRememberedPeople } from "../components/PeoplePicker";
+import { TodayList } from "../components/today/TodayList";
 import { OPEN_STAGES, STAGE } from "../labels";
 
 type Counts = Schemas["StageCounts"];
 
 const active = (c: Counts) => c.applied + c.screening + c.submitted + c.interview + c.offer;
 
-/** The home page: search, what needs you today, importing CVs, open jobs and their pipelines. */
+/** The home page: the numbers, the Today list (what needs you, best first), importing CVs, open jobs and their pipelines. */
 export function Dashboard({ permissions, meId }: { permissions: Permission[]; meId?: string }) {
   // Owners and admins choose whose numbers: theirs, some people's, or the team's.
   const canChoose = permissions.includes("reports.team:read") && permissions.includes("reports:read");
@@ -64,22 +60,16 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
         <div className="kpi"><span className="kpi-label">Placed in 30 days</span><strong>{s.placedLast30Days}</strong></div>
       </div>
         ) },
+        // One Today list (1.191.0) in place of Needs you today, Your tasks, Offers to approve, Lead follow-ups and
+        // My upcoming interviews; first in an order saved before it.
+        ...(permissions.includes("today:read") ? [{ id: "today" as const, label: "Today", lead: true, node: <TodayList permissions={permissions} /> }] : []),
         ...(permissions.includes("reports:read") && meId
           // Whose: chosen in the panel too (1.176.0), the same choice as at the top.
           ? [{ id: "activity" as const, label: "Your activity", node: people === undefined
             ? <ActivityProgress onlyUser={meId} title="Your activity" />
             : <ActivityProgress people={people} title={whose === "Me" ? "Your activity" : `Activity: ${whose}`}
               chooser={{ everyone, meId, onChange: choose }} /> }] : []),
-        { id: "needsYou", label: "Needs you today", node: <NeedsYouToday permissions={permissions} jobs={s.jobs} progress={progress.data} /> },
         ...(permissions.includes("intake:create") ? [{ id: "import" as const, label: "Import profiles", node: <CvImports foldedHistory /> }] : []),
-        ...(permissions.includes("automations.tasks:read")
-          ? [{ id: "tasks" as const, label: "Your tasks", node: <MyTasks approvals={permissions.includes("automations:approve")} /> }] : []),
-        ...(permissions.includes("offers:approve")
-          ? [{ id: "offersToApprove" as const, label: "Offers to approve", node: <OffersToApprove permissions={permissions} /> }] : []),
-        // Follow-ups that run themselves (1.180.0): the lead follow-ups due, drafted, sent from Leads › Today.
-        ...(permissions.includes("leads:read") ? [{ id: "leadFollowUps" as const, label: "Lead follow-ups", node: <LeadFollowUpsDue /> }] : []),
-        ...(permissions.includes("interviews:read")
-          ? [{ id: "interviews" as const, label: "My upcoming interviews", node: <MyInterviews permissions={permissions} /> }] : []),
         { id: "openJobs", label: "Open jobs", node: (
       <section className="panel" aria-label="Open jobs">
         <h3>{whose === "" || whose === "Whole team" ? "Open jobs" : `Open jobs: ${whose}`}</h3>

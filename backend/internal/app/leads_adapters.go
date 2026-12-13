@@ -77,8 +77,21 @@ func (a leadPeople) ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad 
 	return out, found.Status == api.MeaningOutcomeStatusReading, err
 }
 
-// leadJobs gives the morning search (1.179.0) the titles of the newest open jobs, each once.
+// leadJobs gives the morning search (1.179.0) the titles of the newest open jobs, each once,
+// and a lead the title of the job made from it (1.188.0).
 type leadJobs struct{ jobs *jobs.Module }
+
+func (a leadJobs) Titles(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	briefs, err := a.jobs.Briefs(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(briefs))
+	for id, b := range briefs {
+		out[id] = b.Title
+	}
+	return out, nil
+}
 
 func (a leadJobs) OpenTitles(ctx context.Context, tx pgx.Tx, limit int) ([]string, error) {
 	open, err := a.jobs.Open(ctx, tx, 50, nil)

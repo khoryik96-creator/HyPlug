@@ -45,3 +45,22 @@ func (m *Module) CallsLogged(ctx context.Context, tx pgx.Tx, from, to time.Time,
 	}
 	return out, err
 }
+
+// PlainNote is a note that is not sensitive: its kind, words and when.
+type PlainNote struct {
+	ID, Kind, Body string
+	At             time.Time
+}
+
+// RecentPlain returns a record's notes since a moment that are not
+// sensitive (never a call's transcript), newest first (at most limit), in
+// the caller's transaction: what the assistant's Catch me up reads (1.189.0).
+// Sensitive notes are left out even for those who may read them.
+func (m *Module) RecentPlain(ctx context.Context, tx pgx.Tx, subjectType, subjectID string, since time.Time, limit int32) ([]PlainNote, error) {
+	rows, err := store.New(tx).RecentPlainNotes(ctx, store.RecentPlainNotesParams{SubjectType: subjectType, SubjectID: subjectID, Since: since, MaxRows: limit})
+	out := make([]PlainNote, len(rows))
+	for i, r := range rows {
+		out[i] = PlainNote{ID: r.ID, Kind: r.Kind, Body: r.Body, At: r.CreatedAt}
+	}
+	return out, err
+}

@@ -93,12 +93,24 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 		if err != nil {
 			return err
 		}
-		sections, person, err := s.sections(ctx, tx, p, q)
+		var (
+			sections []Section
+			person   redact.Identity
+			read     *string // what Catch me up read, in words
+		)
+		if q.Kind == KindCatchUp {
+			var words string
+			sections, person, words, err = s.catchUpSections(ctx, tx, p, q)
+			read = &words
+		} else {
+			sections, person, err = s.sections(ctx, tx, p, q)
+		}
 		if err != nil {
 			return err
 		}
 		out, err = qs.InsertAnswer(ctx, store.InsertAnswerParams{
 			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
+			Read: read,
 		})
 		if err != nil {
 			return err

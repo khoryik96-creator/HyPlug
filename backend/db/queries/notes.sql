@@ -10,11 +10,26 @@ RETURNING *;
 -- name: ListNotes :many
 SELECT * FROM note WHERE subject_type = @subject_type AND subject_id = @subject_id ORDER BY id DESC LIMIT 500;
 
+-- A record's notes since a moment that are not sensitive (never a call's
+-- transcript), newest first: what the assistant's Catch me up reads (1.189.0).
+-- name: RecentPlainNotes :many
+SELECT id, kind, body, created_at FROM note
+WHERE subject_type = @subject_type AND subject_id = @subject_id AND NOT sensitive AND kind <> 'transcript'
+  AND created_at >= @since
+ORDER BY created_at DESC, id DESC
+LIMIT @max_rows::integer;
+
 -- name: HiddenSensitiveNotes :one
 SELECT app_hidden_sensitive_notes(@subject_type::text, @subject_id::text)::integer AS hidden;
 
 -- name: GetNote :one
 SELECT * FROM note WHERE id = @id;
+
+-- Edits adding reminders (/date, 1.184.1) take turns on the note, so a day
+-- is set once and a note never reminds of more than 5, however many save it
+-- at the same moment; none when it was deleted meanwhile.
+-- name: LockNote :one
+SELECT id FROM note WHERE id = @id FOR UPDATE;
 
 -- An edit in place (1.156.0): what was written, by whom and when; never its
 -- kind, created_at, writer or record (the dashboard's counts stay). Only from

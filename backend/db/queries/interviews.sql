@@ -18,6 +18,12 @@ SELECT * FROM interview WHERE id = @id;
 -- name: ListApplicationInterviews :many
 SELECT * FROM interview WHERE application_id = @application_id ORDER BY starts_at LIMIT 100;
 
+-- Some applications' interviews from a moment on (those to come too), the
+-- latest first: what the assistant's Catch me up reads (1.189.0).
+-- name: InterviewsOnApplicationsSince :many
+SELECT * FROM interview WHERE application_id = ANY(@application_ids::text[]) AND starts_at >= @since
+ORDER BY starts_at DESC, id DESC LIMIT @max_rows::integer;
+
 -- Interviews in a time range, optionally only one interviewer's.
 -- name: ListInterviews :many
 SELECT * FROM interview
@@ -102,3 +108,22 @@ LIMIT 50;
 SELECT created_by, created_at, application_id, starts_at FROM interview
 WHERE created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;
+
+-- The Today list (1.191.0): a user's interviews (they interview or arranged
+-- it) that ended in a time range with no feedback from anyone and no later
+-- interview on the application, the longest ago first.
+-- name: QuietInterviews :many
+SELECT i.id, i.application_id, i.title, i.starts_at, i.ends_at FROM interview i
+WHERE i.status IN ('scheduled', 'completed') AND i.ends_at < @ended_before AND i.ends_at >= @ended_after
+  AND (@user_id::text = ANY(i.interviewer_ids) OR i.created_by = @user_id::text)
+  AND NOT EXISTS (SELECT 1 FROM interview_feedback f WHERE f.interview_id = i.id)
+  AND NOT EXISTS (SELECT 1 FROM interview l WHERE l.application_id = i.application_id AND l.starts_at > i.starts_at AND l.status <> 'cancelled')
+ORDER BY i.ends_at, i.id
+LIMIT 50;
+
+-- The Today list: when an interview was last arranged on some applications
+-- (one not cancelled), to tell whether a client's answer was acted on.
+-- name: LastArranged :many
+SELECT application_id, max(created_at)::timestamptz AS arranged_at FROM interview
+WHERE application_id = ANY(@application_ids::text[]) AND status <> 'cancelled'
+GROUP BY application_id;

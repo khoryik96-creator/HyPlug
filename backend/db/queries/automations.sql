@@ -127,6 +127,11 @@ UPDATE recruiter_task SET title = @title
 WHERE note_id = @note_id::text AND done_at IS NULL AND title <> @title
 RETURNING id;
 
+-- The days a note reminds of (anyone, done or not): an edit adds only the
+-- days it does not remind of yet (1.184.1).
+-- name: NoteReminderDays :many
+SELECT due_on FROM recruiter_task WHERE note_id = @note_id::text ORDER BY due_on;
+
 -- A note deleted: its reminders go with it.
 -- name: DeleteNoteReminders :execrows
 DELETE FROM recruiter_task WHERE note_id = @note_id::text;

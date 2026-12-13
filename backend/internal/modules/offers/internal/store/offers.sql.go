@@ -153,6 +153,52 @@ func (q *Queries) InsertOffer(ctx context.Context, arg InsertOfferParams) (Offer
 	return i, err
 }
 
+const lapsingOffers = `-- name: LapsingOffers :many
+SELECT id, application_id, expires_on::date AS expires_on, sent_at FROM offer
+WHERE status = 'sent' AND expires_on BETWEEN $1::date AND $2::date
+ORDER BY expires_on, id
+LIMIT 50
+`
+
+type LapsingOffersParams struct {
+	FromDay time.Time
+	ToDay   time.Time
+}
+
+type LapsingOffersRow struct {
+	ID            string
+	ApplicationID string
+	ExpiresOn     time.Time
+	SentAt        *time.Time
+}
+
+// The Today list (1.191.0): offers sent that lapse between two days, the
+// soonest first.
+func (q *Queries) LapsingOffers(ctx context.Context, arg LapsingOffersParams) ([]LapsingOffersRow, error) {
+	rows, err := q.db.Query(ctx, lapsingOffers, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LapsingOffersRow
+	for rows.Next() {
+		var i LapsingOffersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.ExpiresOn,
+			&i.SentAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOffers = `-- name: ListOffers :many
 SELECT id, tenant_id, version, application_id, status, start_date, expires_on, terms, requested_by, decided_by, decided_at, decision_note, sent_at, answered_at, created_by, created_at, updated_at FROM offer
 WHERE ($1::text IS NULL OR application_id = $1)

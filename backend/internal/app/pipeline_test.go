@@ -164,3 +164,31 @@ func TestPipelineReturnsAllApplicationsAcrossTheOldLimit(t *testing.T) {
 	require.NotNil(t, stage.NextCursor)
 	assert.Equal(t, first.Items[99].Id, *stage.NextCursor)
 }
+
+// A candidate's page shows the jobs they are on now: each application says
+// its job's status, so one left open on a job filled or closed is not one.
+func TestPipelineApplicationsSayTheirJobsStatus(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	company := a.createCompany(token, map[string]any{"name": "Maju Foods"})
+	open := a.createJob(token, map[string]any{"companyId": company.Id, "title": "Finance Manager"})
+	filled := a.createJob(token, map[string]any{"companyId": company.Id, "title": "Head of Finance"})
+	farid := a.createCandidate(token, map[string]any{"firstName": "Farid"})
+	added := a.addToJob(token, open.Id, farid.Id)
+	require.NotNil(t, added.JobStatus)
+	assert.Equal(t, api.JobStatusOpen, *added.JobStatus)
+	a.addToJob(token, filled.Id, farid.Id)
+	res := a.request(http.MethodPatch, "/v1/jobs/"+filled.Id, token, map[string]any{"version": filled.Version, "status": "filled"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	var list api.ApplicationList
+	a.request(http.MethodGet, "/v1/candidates/"+farid.Id+"/applications", token, nil).JSON(&list)
+	require.Len(t, list.Items, 2)
+	status := map[string]api.JobStatus{}
+	for _, app := range list.Items {
+		require.NotNil(t, app.JobStatus, app.JobTitle)
+		status[app.JobTitle] = *app.JobStatus
+	}
+	assert.Equal(t, map[string]api.JobStatus{"Finance Manager": api.JobStatusOpen, "Head of Finance": api.JobStatusFilled}, status)
+}

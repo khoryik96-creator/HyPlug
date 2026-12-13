@@ -489,6 +489,63 @@ func (q *Queries) MoveShortlistCandidates(ctx context.Context, arg MoveShortlist
 	return err
 }
 
+const quietLinksBy = `-- name: QuietLinksBy :many
+SELECT s.id, s.job_id, s.emailed_to, s.opened_at::timestamptz AS opened_at, s.last_opened_at::timestamptz AS last_opened_at,
+  count(c.id)::integer AS waiting
+FROM client_shortlist s JOIN client_shortlist_candidate c ON c.shortlist_id = s.id
+WHERE s.created_by = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
+  AND s.opened_at IS NOT NULL AND s.opened_at < $2
+GROUP BY s.id
+HAVING bool_and(c.decision IS NULL) AND coalesce(max(c.changed_at), '-infinity') < $2
+ORDER BY s.opened_at, s.id
+LIMIT 50
+`
+
+type QuietLinksByParams struct {
+	UserID       string
+	OpenedBefore *time.Time
+}
+
+type QuietLinksByRow struct {
+	ID           string
+	JobID        string
+	EmailedTo    *string
+	OpenedAt     time.Time
+	LastOpenedAt time.Time
+	Waiting      int32
+}
+
+// The Today list (1.191.0): the links a user sent that the client first
+// opened before then and has answered none of (nor taken an answer back
+// since then: a client changing their mind is not quiet), still open, with
+// how many candidates wait on each (the longest quiet first).
+func (q *Queries) QuietLinksBy(ctx context.Context, arg QuietLinksByParams) ([]QuietLinksByRow, error) {
+	rows, err := q.db.Query(ctx, quietLinksBy, arg.UserID, arg.OpenedBefore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QuietLinksByRow
+	for rows.Next() {
+		var i QuietLinksByRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.EmailedTo,
+			&i.OpenedAt,
+			&i.LastOpenedAt,
+			&i.Waiting,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeShortlist = `-- name: RevokeShortlist :one
 UPDATE client_shortlist SET revoked_at = now(), revoked_by = app_current_user()
 WHERE id = $1 AND revoked_at IS NULL

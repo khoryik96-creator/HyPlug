@@ -29,11 +29,15 @@ type LeadView struct {
 	// Signals and Copies (1.170.0): why it is worth a call now, and the same job's open ads on other sites (lists only).
 	Signals *Signals
 	Copies  []Copy
+	Job     *JobLink // the job made from it (1.188.0), while it exists
 }
 
 // withPages fills in each lead's company's LinkedIn page (1.161.0), so every
-// lead links to its company on LinkedIn.
+// lead links to its company on LinkedIn, and the job it became (1.188.0).
 func (s *Service) withPages(ctx context.Context, tx pgx.Tx, views []*LeadView) error {
+	if err := s.withJobs(ctx, tx, views); err != nil {
+		return err
+	}
 	var ids []string
 	for _, v := range views {
 		if v.Lead.CompanyID != nil {

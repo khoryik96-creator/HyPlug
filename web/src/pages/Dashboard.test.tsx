@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
+import { listOf, ROWS } from "../components/today/todayFixtures";
 import { ok, renderWithClient, testFieldSettings } from "../test-utils";
 import { Dashboard } from "./Dashboard";
 
@@ -14,6 +15,29 @@ afterEach(() => {
 const summary = { openJobs: 0, stageCounts: { applied: 0, screening: 0, submitted: 0, interview: 0, offer: 0, placed: 0 }, placedLast30Days: 0, movedLast7Days: 0, jobs: [], stuck: [] };
 
 describe("dashboard", () => {
+  it("has the one Today list in place of the five blocks it replaced, and keeps Open jobs (1.191.0)", async () => {
+    const blocks = (saved: unknown) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/summary" ? summary
+      : path === "/v1/today" ? listOf(ROWS) : path === "/v1/me/preferences" ? { dashboardBlocks: saved } : path === "/v1/settings/fields" ? testFieldSettings() : { items: [] }))) as never);
+    const perms = ["pipeline:read", "today:read", "offers:approve", "offers:read", "automations.tasks:read", "leads:read", "interviews:read", "intake:create"] as const;
+    const order = () => [...document.querySelectorAll(".dash-block > :not(.drag-handle)")].map((el) => el.getAttribute("aria-label") ?? el.className);
+    const get = blocks(null);
+    renderWithClient(<Dashboard permissions={[...perms]} />);
+    expect(await screen.findByRole("heading", { name: "Today 9" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Open jobs" }), "the open jobs table stays").toBeTruthy();
+    for (const gone of ["Needs you today", "Your tasks", "Offers to approve", "Lead follow-ups", "My upcoming interviews"]) {
+      expect(screen.queryByRole("region", { name: gone }), gone).toBeNull();
+    }
+    expect(get.mock.calls.map((c) => c[0]), "nor read what they showed").not.toContain("/v1/tasks");
+    expect(order(), "under the numbers").toEqual(["kpis", "td-wrap", "CV import", "Open jobs"]);
+    cleanup();
+
+    // Saved before 1.191.0 (as the server keeps it, still naming the blocks Today replaced): Today first, the rest as saved.
+    blocks(["openJobs", "needsYou", "numbers", "tasks", "import"]);
+    renderWithClient(<Dashboard permissions={[...perms]} />);
+    await screen.findByRole("heading", { name: "Today 9" });
+    await waitFor(() => { expect(order()).toEqual(["td-wrap", "Open jobs", "kpis", "CV import"]); });
+  });
+
   it("imports profiles (with the permission), loads past imports only when asked, and has no recent moves", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/summary" ? summary : path === "/v1/settings/fields" ? testFieldSettings() : { items: [] }))) as never);
     renderWithClient(<Dashboard permissions={["intake:create", "pipeline:read"]} />);

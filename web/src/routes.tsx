@@ -71,6 +71,7 @@ const SalarySettings = page(() => import("./pages/Settings"), "SalarySettings");
 const ListSettings = page(() => import("./pages/Settings"), "ListSettings");
 const TargetSettings = page(() => import("./pages/TargetSettings"), "TargetSettings");
 const System = page(() => import("./pages/System"), "System");
+const Problems = page(() => import("./pages/Problems"), "Problems");
 const BackupsPage = page(() => import("./pages/Backups"), "BackupsPage");
 const Team = page(() => import("./pages/Team"), "Team");
 const Help = page(() => import("./pages/Help"), "Help");
@@ -104,7 +105,8 @@ export const ROUTES: Route[] = [
   { section: "jobs", path: /^#\/jobs/, menu: { in: "main", label: "Jobs", href: "#/jobs" },
     render: (c) => <JobList canCreate={can(c, "jobs:create")} canExport={can(c, "jobs:export")} /> },
   { section: "candidates", path: /^#\/candidates\/ai-search$/, permission: "matching:create",
-    render: (c) => <AiSearch canSeeSalary={can(c, "candidates.compensation:read")} canReadJd={can(c, "jobs:create")} /> },
+    render: (c) => <AiSearch canSeeSalary={can(c, "candidates.compensation:read")} canReadJd={can(c, "jobs:create")}
+      canUseJob={can(c, "jobs:read")} canAddToJob={can(c, "pipeline:update") && can(c, "jobs:read")} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/screening$/,
     render: (c) => <ScreeningCall key={c.id} candidateId={c.id} permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/reference-check$/,
@@ -207,8 +209,11 @@ export const ROUTES: Route[] = [
     render: (c) => <Automations permissions={c.permissions} /> },
   { section: "invoicing", path: /^#\/invoicing/, permission: "placements:read", menu: { in: "settings", label: "Invoicing", href: "#/invoicing" },
     render: (c) => <Invoicing canManage={can(c, "settings:manage")} /> },
-  { section: "system", path: /^#\/system/, permission: "settings:manage", menu: { in: "settings", label: "System", href: "#/system" },
-    render: (c) => <System canSeeCvCorrections={can(c, "documents.corrections:read")} /> },
+  { section: "system", path: /^#\/system(?!\/)/, permission: "settings:manage", menu: { in: "settings", label: "System", href: "#/system" },
+    render: (c) => <System canSeeCvCorrections={can(c, "documents.corrections:read")} canSeeProblems={can(c, "problems:read")} /> },
+  // Settings › System › Problems: the errors people hit, for the helpers (1.185.0).
+  { section: "problems", path: /^#\/system\/problems/, permission: "problems:read", menu: { in: "settings", label: "Problems", href: "#/system/problems" },
+    render: () => <Problems /> },
   { section: "backups", path: /^#\/backups/, permission: "settings.backups:manage", menu: { in: "settings", label: "Backups", href: "#/backups" },
     render: () => <BackupsPage /> },
   { section: "booking-calendars", path: /^#\/booking-calendars/, permission: "scheduling.team:read", menu: { in: "settings", label: "Booking calendars", href: "#/booking-calendars" },
@@ -221,7 +226,7 @@ export const ROUTES: Route[] = [
   { section: "my-dropdowns", path: /^#\/my-dropdowns/, menu: { in: "settings", label: "My dropdowns", href: "#/my-dropdowns" },
     render: () => <MyDropdowns /> },
   { section: "companion", path: /^#\/companion/, menu: { in: "settings", label: "LinkedIn companion", href: "#/companion" },
-    render: () => <Companion /> },
+    render: (c) => <Companion canManage={can(c, "companion.actions:manage")} /> },
 ];
 
 const allowed = (r: Route, permissions: readonly Permission[]) =>

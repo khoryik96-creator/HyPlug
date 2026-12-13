@@ -10,7 +10,7 @@ import {createRequire} from 'node:module';
 import {test} from 'node:test';
 
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const source = readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
 const SEARCH = 'https://www.linkedin.com/jobs/search/?keywords=finance%20manager&location=Malaysia';
 
 function load(html, url) {

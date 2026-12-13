@@ -127,7 +127,11 @@ unit and integration tests, and the wiring. See
    committed together or not at all.
 5. **Errors** are `apperr` errors with a stable code from the contract (for
    example `CONFLICT_STALE_VERSION`). Anything unexpected becomes a 500 with the
-   request ID, and is logged with its cause.
+   request ID, and is logged with its cause. A 500 of a signed-in request is
+   also handed to the problems module (`httpserver.Options.OnServerError`),
+   which keeps it, cleaned and grouped, in Settings › System › Problems
+   (1.185.0), with the errors the web app reports itself: logs go when an
+   update recreates the containers, the Problems list stays 30 days.
 
 ## Data safety
 

@@ -3,7 +3,7 @@
 // note to read, change and send: to one of the company's contacts by email,
 // or copied (for LinkedIn). Sent sets the next four days on (none after the
 // third); Later moves it two days; Stop ends the follow-ups. On Leads › Today,
-// and in short on the dashboard.
+// and as rows of the dashboard's Today list (1.191.0).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -138,30 +138,6 @@ export function LeadFollowUps({ permissions }: { permissions: Permission[] }) {
             canManage={permissions.includes("leads:manage")} canContacts={permissions.includes("contacts:read")} />
         ))}
       </ol>
-    </section>
-  );
-}
-
-/** On the dashboard: the follow-ups due, in short, opening Leads › Today. */
-export function LeadFollowUpsDue() {
-  const due = useLeadFollowUps();
-  const items = due.data?.items ?? [];
-  const [now] = useState(() => Date.now());
-  return (
-    <section className="panel lead-follow-ups-due" aria-label="Lead follow-ups">
-      <h3>Lead follow-ups</h3>
-      <ErrorMessage error={due.error} />
-      {due.data && items.length === 0 && <p className="muted small">None due today.</p>}
-      {items.length > 0 && (
-        <>
-          <ul>
-            {items.slice(0, 5).map((f) => (
-              <li key={f.lead.id}><strong>{f.lead.title}</strong> · {f.lead.companyName} <span className="muted small">{sinceLine(f, now)}</span></li>
-            ))}
-          </ul>
-          <a href="#/leads/today">{items.length === 1 ? "Send the follow-up" : `Send the ${String(items.length)} follow-ups`} (drafted for you)</a>
-        </>
-      )}
     </section>
   );
 }

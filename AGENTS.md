@@ -9,7 +9,9 @@ checked in review.
 - `task verify` before every push. It must pass. Commit any files it regenerates.
 - Raise `VERSION` (major.minor.patch, shown beside HyPlug's name in the top
   bar) with every update pushed to main: the patch number for fixes, the minor
-  for new features, so anyone can tell which update they are running.
+  for new features, so anyone can tell which update they are running. Each
+  VERSION gets its What's new entry at the top of
+  [docs/whats-new.md](docs/whats-new.md) (rule 14).
 - ShellCheck is required by `task lint:shell` (Debian/Ubuntu:
   `apt-get install shellcheck`; macOS: `brew install shellcheck`; Windows: use
   WSL). `task test:ci` runs CI-script tests with Python 3's standard library.
@@ -84,6 +86,15 @@ web/src/                     the React app
     when reporting. Tests check behaviour; only a screenshot shows the result.
 13. **No secrets in code or logs.** Settings come from `HP_*` variables, all
     listed in `.env.example` (checked by a test).
+14. **Review before merge.** Before a branch is merged, run a code review of
+    the whole branch diff (`git diff origin/main...HEAD`) on your own copy and
+    fix what it finds there, with tests, so each feature reaches `main` as one
+    finished version, not followed by a "code review, N findings fixed" one.
+    Give the version one plain **What's new** entry at the top of
+    [docs/whats-new.md](docs/whats-new.md): what changed for recruiters and,
+    if useful, what to check (the app shows it after the update; a test fails
+    when VERSION has none). Steps:
+    [the development workflow](docs/playbooks/development-workflow.md#review-before-merge).
 
 ## Working alongside other helpers
 
@@ -111,9 +122,11 @@ cannot see each other except through GitHub. So:
 ## Definition of done
 
 `task verify` passes; the change has tests; changed screens were checked in a
-screenshot against their design (rule 12); docs in `docs/` are updated if the
-architecture, a module's purpose or a workflow changed; the PR checklist is
-filled in; your `docs/WORKING-ON.md` entry is removed.
+screenshot against their design (rule 12); the whole branch was reviewed and
+its findings fixed, and the version has its What's new entry (rule 14); docs
+in `docs/` are updated if the architecture, a module's purpose or a workflow
+changed; the PR checklist is filled in; your `docs/WORKING-ON.md` entry is
+removed.
 
 More: [docs/README.md](docs/README.md) (reading order) and
 [docs/playbooks/](docs/playbooks) (step-by-step guides).

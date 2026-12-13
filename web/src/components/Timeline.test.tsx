@@ -239,9 +239,6 @@ describe("dashboard", () => {
     await waitFor(() => { expect(job.querySelector(".last.old")?.textContent).toMatch(/^\d+ days ago$/); });
     expect(within(job).getByText("3").className).toBe("heat h2 stall"); // 3 submitted, 2 of them waiting
     expect(within(job).getByText("2").className).toBe("heat h2");
-    const needs = screen.getByRole("region", { name: "Needs you today" });
-    expect(needs.textContent).toContain("2 waiting over 7 days · Auditor, Maybank · Submitted 2");
-    expect(within(needs).getByRole("link", { name: /2 waiting/ }).getAttribute("href")).toBe(`#/jobs/${jobId}`);
   });
 
 });
@@ -253,18 +250,4 @@ it("shows protected call history even when the call had no general note", async(
  expect(await screen.findByText("Recorded salary discussion")).toBeTruthy();
  view.rerender(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["candidates:read"]}/>);
  expect(screen.getByLabelText("Latest call")).toBeTruthy();expect(screen.queryByText("Recorded salary discussion")).toBeNull();
-});
-
-it("shows the five most urgent things needing you, then all on request", async () => {
-  const none = { applied: 0, screening: 0, submitted: 0, interview: 0, offer: 0, placed: 0 };
-  const jobs = Array.from({ length: 7 }, (_, i) => ({ jobId: `jo_${String(i)}`, title: `Job ${String(i)}`, companyId: "comp_1", companyName: "Maybank", stageCounts: { ...none, screening: i + 1 } }));
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/jobs"
-    ? { items: jobs.map((j, i) => ({ jobId: j.jobId, stageCounts: j.stageCounts, lastMovedAt: null, waiting: i + 1, waitingCounts: { ...none, screening: i + 1 } })) }
-    : { openJobs: 7, stageCounts: none, placedLast30Days: 0, movedLast7Days: 0, movedPrev7Days: 0, addedLast7Days: 0, openedLast7Days: 0, jobs, stuck: [] }))) as never);
-  renderWithClient(<Dashboard permissions={["pipeline:read"]} />);
-  const needs = await screen.findByRole("region", { name: "Needs you today" });
-  await waitFor(() => { expect(needs.querySelectorAll(".todo")).toHaveLength(5); });
-  expect(needs.querySelector(".todo")?.textContent).toContain("7 waiting over 7 days · Job 6"); // most people waiting first
-  fireEvent.click(within(needs).getByRole("button", { name: "Show all 7" }));
-  expect(needs.querySelectorAll(".todo")).toHaveLength(7);
 });

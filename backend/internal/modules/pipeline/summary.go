@@ -123,38 +123,50 @@ type JobProgress struct {
 func (s *Service) Progress(ctx context.Context, p authz.Principal, jobIDs []string) ([]JobProgress, error) {
 	var out []JobProgress
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		counts, err := q.StageCounts(ctx, jobIDs)
-		if err != nil {
-			return err
-		}
-		activity, err := q.JobActivity(ctx, jobIDs)
-		if err != nil {
-			return err
-		}
-		byJob := make(map[string]*JobProgress, len(jobIDs))
-		out = make([]JobProgress, len(jobIDs))
-		for i, id := range jobIDs {
-			out[i] = JobProgress{JobID: id, Counts: StageCounts{}, WaitingIn: StageCounts{}}
-			byJob[id] = &out[i]
-		}
-		for _, c := range counts {
-			if j := byJob[c.JobOrderID]; j != nil && !IsClosed(c.Stage) {
-				j.Counts[c.Stage] += int(c.N)
-			}
-		}
-		for _, a := range activity {
-			if j := byJob[a.JobOrderID]; j != nil {
-				if last := a.LastMoved; j.LastMoved == nil || last.After(*j.LastMoved) {
-					j.LastMoved = &last
-				}
-				j.Waiting += int(a.Waiting)
-				if a.Waiting > 0 {
-					j.WaitingIn[a.Stage] += int(a.Waiting)
-				}
-			}
-		}
-		return nil
+		var err error
+		out, err = progressIn(ctx, tx, jobIDs)
+		return err
 	})
 	return out, err
+}
+
+// ProgressOf returns the progress of the given jobs in the caller's
+// transaction (the dashboard's Today list: who waits over 7 days).
+func (m *Module) ProgressOf(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]JobProgress, error) {
+	return progressIn(ctx, tx, jobIDs)
+}
+
+func progressIn(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]JobProgress, error) {
+	q := store.New(tx)
+	counts, err := q.StageCounts(ctx, jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	activity, err := q.JobActivity(ctx, jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	byJob := make(map[string]*JobProgress, len(jobIDs))
+	out := make([]JobProgress, len(jobIDs))
+	for i, id := range jobIDs {
+		out[i] = JobProgress{JobID: id, Counts: StageCounts{}, WaitingIn: StageCounts{}}
+		byJob[id] = &out[i]
+	}
+	for _, c := range counts {
+		if j := byJob[c.JobOrderID]; j != nil && !IsClosed(c.Stage) {
+			j.Counts[c.Stage] += int(c.N)
+		}
+	}
+	for _, a := range activity {
+		if j := byJob[a.JobOrderID]; j != nil {
+			if last := a.LastMoved; j.LastMoved == nil || last.After(*j.LastMoved) {
+				j.LastMoved = &last
+			}
+			j.Waiting += int(a.Waiting)
+			if a.Waiting > 0 {
+				j.WaitingIn[a.Stage] += int(a.Waiting)
+			}
+		}
+	}
+	return out, nil
 }

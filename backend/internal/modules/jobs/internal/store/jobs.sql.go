@@ -926,7 +926,7 @@ func (q *Queries) JobOrderIDsOwnedBy(ctx context.Context, ownerID *string) ([]st
 }
 
 const jobOrderTitles = `-- name: JobOrderTitles :many
-SELECT id, title, company_id, contact_id, work_type, owner_id, created_at FROM job_order WHERE id = ANY($1::text[])
+SELECT id, title, company_id, contact_id, work_type, owner_id, created_at, status FROM job_order WHERE id = ANY($1::text[])
 `
 
 type JobOrderTitlesRow struct {
@@ -937,6 +937,7 @@ type JobOrderTitlesRow struct {
 	WorkType  *string
 	OwnerID   *string
 	CreatedAt time.Time
+	Status    string
 }
 
 func (q *Queries) JobOrderTitles(ctx context.Context, ids []string) ([]JobOrderTitlesRow, error) {
@@ -956,6 +957,7 @@ func (q *Queries) JobOrderTitles(ctx context.Context, ids []string) ([]JobOrderT
 			&i.WorkType,
 			&i.OwnerID,
 			&i.CreatedAt,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}

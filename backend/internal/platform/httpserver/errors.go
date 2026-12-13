@@ -35,6 +35,12 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	log := logx.From(ctx)
 	if status >= 500 {
 		log.Error("request failed", "error_code", appErr.Code, "error", err)
+		if status == http.StatusInternalServerError {
+			// Options.OnServerError (the Problems list): the server failed. A
+			// 502 or 503 is an answer on purpose (Outlook not connected, a
+			// search provider refused, the virus scanner away): not a problem.
+			noteFailure(ctx, err)
+		}
 	} else {
 		log.Info("request rejected", "error_code", appErr.Code, "message", appErr.Message)
 	}

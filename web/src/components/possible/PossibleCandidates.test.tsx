@@ -113,6 +113,29 @@ describe("possible candidates", () => {
     expect(screen.queryByRole("complementary", { name: "AI scope check" })).toBeNull();
   });
 
+  it("add all the AI's fits to the job in one click, saying who was on it already (1.188.0)", async () => {
+    const fit = (id: string, name: string, verdict: "strong" | "weak") => ({ candidateId: id, candidateName: name, currentTitle: null, rank: 0.5, snippet: "",
+      scope: { fit: verdict === "strong" ? 85 : 30, verdict, reasons: [], gaps: [], checkedAt: "2026-11-29T00:00:00Z" } });
+    const list = (items: ReturnType<typeof fit>[]) => ok({ items, dismissed: [], scopeCheck: { checked: 3, waiting: 0, failed: 0 }, needsText: false });
+    // Once on the job, they leave its possible candidates: the fits' tab empties.
+    vi.spyOn(api, "GET").mockResolvedValueOnce(list([fit("cand_1", "Farid", "strong"), fit("cand_2", "Nurul", "strong"), fit("cand_3", "Daniel", "weak")]))
+      .mockResolvedValue(list([fit("cand_3", "Daniel", "weak")]));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ added: ["cand_1"], alreadyOn: ["cand_2"], notFound: [] }));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={[...SEE, "pipeline:update"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add all 2 fits to this job" }));
+    expect(screen.getByRole("button", { name: "Add Farid to the job" }), "each can still be added on its own").toBeTruthy();
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(post).toHaveBeenCalledWith("/v1/jobs/{jobId}/applications/batch", { params: { path: { jobId: "jo_1" } }, body: { candidateIds: ["cand_1", "cand_2"] } });
+    await waitFor(() => { expect(screen.queryByText("Farid")).toBeNull(); });
+    expect(screen.getByText("Added 1 · 1 was already on it").getAttribute("role"), "the line stays once the fits have left the list").toBe("status");
+    expect(screen.queryByRole("button", { name: /Add all/ }), "only the fits").toBeNull();
+    cleanup();
+    vi.spyOn(api, "GET").mockResolvedValue(list([fit("cand_1", "Farid", "strong"), fit("cand_2", "Nurul", "strong")]));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+    expect(await screen.findByText("Farid")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add/ }), "not for those who may not add to the job").toBeNull();
+  });
+
   it("mark someone not for this job with why, and put them back", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({
       items: [{ candidateId: "cand_1", candidateName: "Aina", currentTitle: "Auditor", rank: 0.6, snippet: "" }],

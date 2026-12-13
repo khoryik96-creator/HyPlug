@@ -1,5 +1,9 @@
 /* Runs only in Chrome's isolated extension world. No network or credentials. */
 (() => {
+  // HyPlug (1.187.0): where things are on LinkedIn's pages is in FIND (linkedinfind.js, put in before this),
+  // the companion's own places or a newer table from HyPlug's server: css(), any of a place's selectors; one(), the first that finds.
+  const css = (key, id) => globalThis.HyplugFind.css(key, id);
+  const one = (scope, key, id) => globalThis.HyplugFind.one(scope, key, id);
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -45,7 +49,7 @@
   // Pages can load an invisible or parked reCAPTCHA frame in the background.
   // Only a challenge the user can actually see is a verification check.
   function challengeShown() {
-    const selector = 'iframe[src*="captcha" i], [data-test-id="captcha-internal"], #captcha-internal';
+    const selector = css('access.captcha');
     const nodes = document.querySelectorAll ? [...document.querySelectorAll(selector)] : [document.querySelector(selector)].filter(Boolean);
     return nodes.some(node => {
       const src = String(node.getAttribute?.('src') || ''), frame = String(node.tagName || '').toUpperCase() === 'IFRAME';
@@ -84,18 +88,14 @@
       throw Error('Open a People search or the selected Recruiter search first.');
     }
   }
-  const cardSelectors = {
-    standard: 'li.reusable-search__result-container, [data-view-name="search-entity-result-universal-template"], .entity-result',
-    lite: '[data-test-search-result], [data-test-candidate-card], [data-live-test-candidate-card], .candidate-card, .artdeco-list__item',
-    recruiter: '[data-test-candidate-card], [data-test-search-result], [data-live-test-candidate-card], .candidate-card, .artdeco-list__item'
-  };
+  const cardSelectors = {standard: 'search.card.standard', lite: 'search.card.lite', recruiter: 'search.card.recruiter'}; // HyPlug: FIND's places
   function readSearch(mode) {
     assertPage(mode);
     const scope = document.querySelector('main') || document.body;
     const rows = [], seen = new Set();
     // Modern cards include mutual connections' /in/ links. Only the first
     // name paragraph in a primary-results list item identifies its candidate.
-    const primary=mode==='standard'?document.querySelector('main [aria-label="Primary content"]'):null;
+    const primary=mode==='standard'?one(document, 'search.primary'):null;
     for(const card of primary?.querySelectorAll('[role="listitem"]') || []){
       if(!visible(card) || card.querySelector('[role="listitem"]'))continue;
       const paragraphs=[...card.querySelectorAll('p')].filter(visible);
@@ -112,14 +112,14 @@
       if(rows.length>=40)break;
       const url = profileURL(link.href);
       if (!url || seen.has(url) || !visible(link)) continue;
-      const card = link.closest(cardSelectors[mode]) || link.closest('li, article, [role="listitem"]');
+      const card = (cardSelectors[mode] ? link.closest(css(cardSelectors[mode])) : null) || link.closest('li, article, [role="listitem"]');
       if (!card || !visible(card)) continue;
       const words = text(card);
       if (words.length < 8 || words.length > 6500) continue;
       // A whole results container is never treated as one candidate card.
       const links = new Set([...card.querySelectorAll('a[href]')].map(a => profileURL(a.href)).filter(Boolean));
       if (links.size !== 1) continue;
-      const nameElement = card.querySelector('[data-test-candidate-name], [data-test-search-result-name]') || link;
+      const nameElement = one(card, 'search.cardName') || link;
       let name = compact((nameElement.innerText || '').split('\n')[0]).replace(/\s*[·•]\s*(?:1st|2nd|3rd).*$/i, '').slice(0, 150);
       if (!name || /^(view|open).*profile/i.test(name)) name = 'LinkedIn member';
       seen.add(url);
@@ -134,16 +134,16 @@
   }
   function disabled(el) { return el.disabled || el.getAttribute('aria-disabled') === 'true'; }
   function nextButton() {
-    const modern=[...document.querySelectorAll('main [aria-label="Primary content"] [data-testid="pagination-controls-list"]')].filter(visible);
+    const modern=[...document.querySelectorAll(css('search.pageList'))].filter(visible);
     if(modern.length===1){
       const pages=[...modern[0].querySelectorAll('button[aria-current="true"]')].filter(visible);
       const buttons=[...(modern[0].parentElement?.querySelectorAll('button') || [])].filter(b=>visible(b) && /^(next|next page|seterusnya)$/i.test(compact(b.getAttribute('aria-label') || b.innerText)));
       if(pages.length===1 && buttons.length===1)return buttons[0];
     }
-    const selector = '.artdeco-pagination__button--next, [data-test-pagination-next], [data-test-pagination-page-btn="next"]';
+    const selector = css('search.next');
     const direct = [...document.querySelectorAll(selector)].find(visible);
     if (direct) return direct;
-    const containers = document.querySelectorAll('.artdeco-pagination, .pagination, [data-test-pagination], nav[aria-label*="pagination" i]');
+    const containers = document.querySelectorAll(css('search.pagination'));
     for (const container of containers) {
       const match = [...container.querySelectorAll('button')].find(b => visible(b) && /^(next|next page|seterusnya)$/i.test(compact(b.getAttribute('aria-label') || b.innerText)));
       if (match) return match;
@@ -163,7 +163,7 @@
     if (mode === 'standard') throw Error('Standard search is opened by the extension.');
     // Recruiter variants have different routes. Use their visible keyword
     // search field, rather than inventing a private route or calling an API.
-    const selectors = 'input[placeholder*="keyword" i], input[aria-label*="keyword" i], textarea[placeholder*="keyword" i], input[data-test-keywords-input]';
+    const selectors = css('recruiter.keywords');
     const inputs = [...document.querySelectorAll(selectors)].filter(visible);
     if (inputs.length !== 1) throw Error('The Recruiter keyword field is not recognized. Paste the generated query into Keywords, run the search, then choose Review open search.');
     const input = inputs[0];
@@ -185,9 +185,9 @@
     // are readiness, not a bridge disconnection or a successful empty profile.
     const words = text(main).slice(0, 14000);
     if (!main || words.length < 30) return {loading:true,wait_reason:'profile'};
-    const topcard = main.querySelector('[data-test-profile-topcard], [data-test-candidate-profile-header], .profile-topcard, header');
+    const topcard = one(main, 'profile.topCard');
     const publicLink = location.pathname.startsWith('/in/') ? profileURL(location.href) :
-      [...(topcard?.querySelectorAll('[data-test-public-profile-link], [data-test-profile-public-url], a[aria-label*="public profile" i]') || [])]
+      [...(topcard?.querySelectorAll(css('profile.publicLink')) || [])]
         .map(a => profileURL(a.href)).find(u => /\/in\//.test(u));
     const name = profileName(main).slice(0, 150);
     // A profile always has a name: none yet is a page still drawing.
@@ -199,7 +199,7 @@
   // notifications, " - headline" after it on some pages). Its newer profile
   // layout draws the name as plain text, not a heading.
   function profileName(main) {
-    const heading = text(main.querySelector('h1, [data-test-profile-name]'));
+    const heading = text(one(main, 'profile.name'));
     if (heading) return heading;
     const titled = compact(document.title).replace(/^\(\d+\+?\)\s*/, '').match(/^(.+?)\s*\|\s*LinkedIn$/i);
     const name = compact(titled?.[1].split(' - ')[0]);
@@ -286,8 +286,8 @@
     const url = /^[0-9]{1,24}$/.test(id) ? 'https://www.linkedin.com/jobs/view/' + id : '';
     if (!url || url !== expectedURL) throw Error('The selected job changed. Refresh job tabs.');
     // Read only a recognized job detail panel, excluding neighboring result cards.
-    const panels = [...document.querySelectorAll('.jobs-search__job-details--container, .jobs-details, .job-view-layout, .top-card-layout')].filter(visible);
-    const panel = panels.find(value => value.querySelector('.job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, .top-card-layout__title'));
+    const panels = [...document.querySelectorAll(css('job.panel'))].filter(visible);
+    const panel = panels.find(value => value.querySelector(css('job.title')));
     if (!panel) {
       const modern = readModernJob(url,companyOnly);
       if (modern) return modern;
@@ -295,20 +295,20 @@
       loading('This job layout has not loaded or is not recognized.');
     }
     const first = selector => [...panel.querySelectorAll(selector)].find(visible);
-    const roleNode = first('.job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, .top-card-layout__title');
+    const roleNode = first(css('job.title'));
     const roleLink = roleNode?.matches('a[href]') ? roleNode : roleNode?.querySelector('a[href]');
     const linkedId = roleLink ? new URL(roleLink.href, location.href).pathname.match(/^\/jobs\/view\/(?:[^/]*-)?([0-9]{1,24})\/?$/)?.[1] : '';
     if ((linkedId && linkedId !== id) || (!view && linkedId !== id)) loading('The selected job details are still changing.');
     const role = text(roleNode).slice(0, 240);
-    const companyNode=first('.job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name, .topcard__org-name-link');
+    const companyNode=first(css('job.company'));
     const employer=jobEmployer(companyNode);
     if (employer?.ambiguous) loading('The job employer links are still changing.');
     const company = (employer?.name || text(companyNode)).slice(0, 200);
-    const locationText = text(first('.job-details-jobs-unified-top-card__primary-description-container .tvm__text, .jobs-unified-top-card__bullet, .topcard__flavor--bullet')).slice(0, 240);
-    const descriptionNode = first('#job-details, .jobs-description__content, .description__text') ||
-      [...document.querySelectorAll('.description__text')].find(visible);
+    const locationText = text(first(css('job.location'))).slice(0, 240);
+    const descriptionNode = first(css('job.description')) ||
+      [...document.querySelectorAll(css('job.descriptionAnywhere'))].find(visible);
     const captured = !companyOnly && visible(descriptionNode) ? jobDescription(descriptionNode) : {description:'',description_html:'',description_truncated:companyOnly};
-    const posted = panel.querySelector('time[itemprop="datePosted"], meta[itemprop="datePosted"], time[data-test-job-posted-date]');
+    const posted = one(panel, 'job.posted');
     const rawDate = posted?.getAttribute('datetime') || posted?.getAttribute('content') || '';
     let datePosted = '';
     if (/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(rawDate)) {
@@ -316,7 +316,7 @@
       if (Number.isFinite(value.getTime()) && Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0,10) === day && (rawDate.length === 10 || Number(rawDate.slice(11,13)) < 24)) datePosted = day;
     }
     if (!role || !company) loading('The company or role has not loaded.');
-    const estimate = datePosted ? '' : relativePosted(text(first('.job-details-jobs-unified-top-card__primary-description-container, .jobs-unified-top-card__primary-description, .topcard__flavor-row')));
+    const estimate = datePosted ? '' : relativePosted(text(first(css('job.postedAgo'))));
     return {url, role, company, company_url:employer?.url || jobCompanyURL(panel,company), location:locationText, date_posted:datePosted, date_posted_estimate:estimate, ...captured};
   }
   function jobLink(value) {
@@ -334,13 +334,13 @@
   function jobTitleControls(node,url) {
     if(node.querySelector('button, [role="button"]'))return true;
     return [...node.querySelectorAll('a[href]')].some(link=>jobLink(link.href)!==url ||
-      !link.querySelector('[role="img"][aria-label="Verified job"]') ||
+      !link.querySelector(css('job.verified')) ||
       !['','(verified job)'].includes(normalized(text(link))));
   }
   function modernStandaloneTitle(workspace, abouts,url) {
     const beforeDescription=node=>!abouts[0] || !node.compareDocumentPosition || !!(node.compareDocumentPosition(abouts[0]) & 4);
     const context=node=>{
-      if(node.closest('aside, nav, [role="complementary"], [role="navigation"], [componentkey^="job-card-component-ref-"], .job-card-container'))return null;
+      if(node.closest(css('job.notHeader')))return null;
       for(let scope=node.parentElement,depth=0;scope && scope!==workspace && depth<12;scope=scope.parentElement,depth++){
         const employer=jobHeaderEmployer(scope,url);if(employer)return employer.ambiguous?null:employer;
       }
@@ -364,10 +364,10 @@
     return /\b(?:this job is no longer available|job (?:is )?not (?:found|available)|page (?:was )?not found)\b/i.test(headings);
   }
   function readModernJob(url, companyOnly=false) {
-    const workspace = document.querySelector('main#workspace') || document.querySelector('main');
+    const workspace = one(document, 'job.workspace');
     if (!workspace) return null;
     const id = url.split('/').at(-1);
-    const abouts = [...workspace.querySelectorAll('[componentkey="JobDetails_AboutTheJob_' + id + '"]')].filter(visible);
+    const abouts = [...workspace.querySelectorAll(css('job.about', id))].filter(visible);
     let title = [...workspace.querySelectorAll('a[href]')].find(link => visible(link) && jobLink(link.href) === url && text(link) && link.closest('p'));
     if (jobLink(location.href) === url) {
       // Bind to a semantic header, or an unambiguous employer/title/metadata
@@ -459,24 +459,24 @@
   function jobScope() {
     if (location.origin !== 'https://www.linkedin.com' || !/^\/jobs\/search(?:-results)?\/?$/.test(location.pathname)) throw Error('Open a LinkedIn Jobs search.');
     const problem = issue(); if (problem) throw Error(problem);
-    return [...document.querySelectorAll('.jobs-search-results-list, .jobs-search__results-list, .scaffold-layout__list, [componentkey="SearchResultsMainContent"]')].find(visible);
+    return [...document.querySelectorAll(css('jobs.list'))].find(visible);
   }
   function jobScroller(scope) {
-    return [scope, ...document.querySelectorAll('.jobs-search-results-list, .scaffold-layout__list')]
+    return [scope, ...document.querySelectorAll(css('jobs.scroller'))]
       .find(value => value && visible(value) && value.contains(scope) && value.clientHeight > 0 && value.scrollHeight > value.clientHeight + 5) || scope;
   }
   function jobNextButton(scope) {
     if (scope?.getAttribute?.('componentkey') === 'SearchResultsMainContent') {
       return [...scope.querySelectorAll('button')].filter(visible).find(button =>
         /^(next|next page|seterusnya)$/i.test(compact(button.getAttribute('aria-label') || button.innerText)) &&
-        button.parentElement?.querySelector('ul button[aria-label^="Page "]')) || null;
+        button.parentElement?.querySelector(css('search.pageButton'))) || null;
     }
-    const containers = [...document.querySelectorAll('.jobs-search-pagination, .jobs-search-results-list .artdeco-pagination, .scaffold-layout__list .artdeco-pagination')].filter(visible);
+    const containers = [...document.querySelectorAll(css('jobs.pagination'))].filter(visible);
     for (const container of containers) {
       const buttons = [...container.querySelectorAll('button')].filter(visible);
-      const next = buttons.find(button => button.matches('.jobs-search-pagination__button--next, .artdeco-pagination__button--next') || /^(view next page|next|next page|seterusnya)$/i.test(compact(button.getAttribute('aria-label') || button.innerText)));
+      const next = buttons.find(button => button.matches(css('jobs.nextButton')) || /^(view next page|next|next page|seterusnya)$/i.test(compact(button.getAttribute('aria-label') || button.innerText)));
       if (next) return next;
-      const current = buttons.find(button => ['page','true'].includes(button.getAttribute('aria-current')) || button.matches('.jobs-search-pagination__indicator-button--active'));
+      const current = buttons.find(button => ['page','true'].includes(button.getAttribute('aria-current')) || button.matches(css('jobs.activePage')));
       const number = value => Number(compact(value?.getAttribute('aria-label') || value?.innerText).match(/^(?:Page\s+)?(\d+)$/i)?.[1] || 0);
       if (current && number(current)) return buttons.find(button => number(button) === number(current) + 1) || null;
     }
@@ -484,11 +484,11 @@
   }
   function jobPage(scope) {
     const modern = scope?.getAttribute?.('componentkey') === 'SearchResultsMainContent';
-    const containers = modern ? [scope] : [...document.querySelectorAll('.jobs-search-pagination, .jobs-search-results-list .artdeco-pagination, .scaffold-layout__list .artdeco-pagination')].filter(visible);
+    const containers = modern ? [scope] : [...document.querySelectorAll(css('jobs.pagination'))].filter(visible);
     const pages = new Set();
-    for (const container of containers) for (const button of container.querySelectorAll(modern ? 'ul button[aria-label^="Page "]' : 'button')) {
+    for (const container of containers) for (const button of container.querySelectorAll(modern ? css('search.pageButton') : 'button')) {
       if (!visible(button) || !(['page','true'].includes(button.getAttribute('aria-current')) ||
-          button.matches?.('.jobs-search-pagination__indicator-button--active, .artdeco-pagination__indicator--number.active button'))) continue;
+          button.matches?.(css('jobs.activePage')))) continue;
       const match = compact(button.getAttribute('aria-label') || button.innerText).match(/^(?:Page\s+)?([1-9]\d{0,3})$/i);
       if (match) pages.add(Number(match[1]));
     }
@@ -500,7 +500,7 @@
     const empty = /no (?:matching )?(?:jobs|results)(?: found)?|couldn.t find any jobs|(?:^|[^\w.,])0 jobs\b/i.test(mainText);
     if (!scope) return {loading:!empty,empty,jobs,signature:'',hasNext:false,atBottom:true};
     if (scope.getAttribute?.('componentkey') === 'SearchResultsMainContent') {
-      for (const card of scope.querySelectorAll('[role="button"][componentkey^="job-card-component-ref-"]')) {
+      for (const card of scope.querySelectorAll(css('jobs.modernCard'))) {
         const id = card.getAttribute('componentkey')?.match(/^job-card-component-ref-([0-9]{1,24})$/)?.[1];
         if (!id || !visible(card)) continue;
         const url = 'https://www.linkedin.com/jobs/view/' + id;
@@ -521,16 +521,16 @@
       if (jobs.length >= 40) break;
       const url = jobLink(link.href);
       if (!url || seen.has(url) || !visible(link)) continue;
-      const card = link.closest('.jobs-search-results__list-item, .job-card-container, .job-card-list, .base-search-card, li');
+      const card = link.closest(css('jobs.card'));
       if (!visible(card)) continue;
       const identities = new Set([...card.querySelectorAll('a[href]')].map(value => jobLink(value.href)).filter(Boolean));
       if (identities.size !== 1) continue;
       const first = selector => [...card.querySelectorAll(selector)].find(visible);
-      const roleNode = first('.job-card-list__title--link, .job-card-list__title, .base-search-card__title, .job-search-card__title, .job-card-container__link') || link;
+      const roleNode = first(css('jobs.cardTitle')) || link;
       const role = compact(String(roleNode.innerText || '').split('\n')[0]).slice(0,240);
-      const company = text(first('.job-card-container__primary-description, .artdeco-entity-lockup__subtitle, .base-search-card__subtitle, .job-card-container__company-name')).slice(0,200);
+      const company = text(first(css('jobs.cardCompany'))).slice(0,200);
       if (!role || !company) continue;
-      const where = text(first('.job-card-container__metadata-item, .artdeco-entity-lockup__caption, .job-search-card__location')).slice(0,240);
+      const where = text(first(css('jobs.cardLocation'))).slice(0,240);
       const posted = first('time[datetime]')?.getAttribute('datetime') || '';
       const validDate = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(posted) && Number.isFinite(new Date(posted).getTime()) && (posted.length === 10 || Number(posted.slice(11,13)) < 24);
       const day = validDate ? posted.slice(0,10) : '';
@@ -561,11 +561,11 @@
   }
   function jobSearchContext() {
     jobScope();
-    const header = document.querySelector('[componentkey="searchResultsHeaderComponent"]');
+    const header = one(document, 'jobs.header');
     const locationLabel = el => /^location(?:\s|$)/i.test(compact(el.getAttribute('aria-label')));
     const locations = header ? [...header.querySelectorAll('[role="button"][aria-expanded]')].filter(el => visible(el) &&
       (locationLabel(el) || [...el.querySelectorAll('[aria-label]')].some(label => visible(label) && locationLabel(label)))).map(text).filter(Boolean) : [];
-    const fields = [...document.querySelectorAll('.jobs-search-box__location input, input[aria-label*="location" i], input[aria-label*="City" i]')].filter(visible).map(el => compact(el.value)).filter(Boolean);
+    const fields = [...document.querySelectorAll(css('jobs.locationField'))].filter(visible).map(el => compact(el.value)).filter(Boolean);
     const values = [...new Set([...locations,...fields])];
     return {location:values.length === 1 ? values[0].slice(0,240) : ''};
   }
@@ -587,7 +587,7 @@
       const scope = jobScope(), snapshot = readJobSearch();
       return snapshot.jobs.map(row => {
         const id = row.url.split('/').at(-1);
-        const keyed = [...scope.querySelectorAll('[role="button"][componentkey="job-card-component-ref-' + id + '"]')].find(card => {
+        const keyed = [...scope.querySelectorAll(css('jobs.modernCardFor', id))].find(card => {
           const paragraphs = [...card.querySelectorAll('p')];
           return visible(card) && visible(paragraphs[0]) && visible(paragraphs[1]) &&
             compact(String(paragraphs[0].innerText || '').split('\n')[0]).replace(/\s*\(Verified job\)\s*$/i,'').slice(0,240) === row.role && text(paragraphs[1]).slice(0,200) === row.company &&
@@ -595,10 +595,10 @@
             [...card.querySelectorAll('a[href]')].map(value => jobLink(value.href)).filter(Boolean).every(value => value === row.url);
         });
         const link = keyed ? null : [...scope.querySelectorAll('a[href]')].find(value => {
-          const card = value.closest('.jobs-search-results__list-item, .job-card-container, .job-card-list, .base-search-card, li');
+          const card = value.closest(css('jobs.card'));
           return jobLink(value.href) === row.url && visible(card) && [...card.querySelectorAll('a[href]')].map(link => jobLink(link.href)).filter(Boolean).every(url => url === row.url);
         });
-        return {url:row.url,element:keyed || link?.closest('.jobs-search-results__list-item, .job-card-container, .job-card-list, .base-search-card, li')};
+        return {url:row.url,element:keyed || link?.closest(css('jobs.card'))};
       }).filter(value => value.element && visible(value.element));
     }
     const match = location.pathname.match(/^\/jobs\/view\/(?:[^/]*-)?([0-9]{1,24})\/?$/), ids = new URLSearchParams(location.search).getAll('currentJobId');
@@ -698,7 +698,7 @@
     const main=document.querySelector('main'),heading=[...document.querySelectorAll('main h1, h1')].find(visible);
     if(!main || !heading)return {loading:true};
     const ids=new Set(),groups=[];
-    const header=heading.closest('section, .org-top-card') || heading.parentElement?.parentElement;
+    const header=heading.closest(css('company.header')) || heading.parentElement?.parentElement;
     for(const link of [...(main.querySelectorAll('a[href]') || [])].filter(link=>visible(link) && companyJobsOwnControl(link,expected))) {
       try {
         const u=new URL(link.href);
@@ -742,7 +742,7 @@
     if (normalized(text(heading)) !== normalized(company) && sourceConfirmed!==true && !pinned) throw Error('The company page does not match the saved ad company.');
     const identity=sourceConfirmed===true || pinned?{company_name:text(heading).slice(0,200)}:{};
     // Scope to the company header, excluding suggested/affiliated companies.
-    const scope = heading.closest('section, .org-top-card') || heading.parentElement?.parentElement;
+    const scope = heading.closest(css('company.header')) || heading.parentElement?.parentElement;
     const {ids,groups} = companyHeaderEvidence(scope);
     if(pinned && (ids.length===1 && ids[0]!==expectedId || !ids.length && groups.length && groups.some(group=>!group.ids.includes(expectedId)))){
       const error=Error('The company link points to a different company.');error.cvstudioHRIdentity=true;throw error;
@@ -755,7 +755,7 @@
     }
     return {loading:true};
   }
-  function hrToolbar() { return document.querySelector('[componentkey="SearchResults_SearchResultsFilterBar"], [role="toolbar"], .search-reusables__filters-bar'); }
+  function hrToolbar() { return one(document, 'hr.toolbar'); }
   function hrFilterLabel(node) {
     const label=node.getAttribute('aria-label');
     if (label) return normalized(label.replace(/^Filter by /i,''));
@@ -770,7 +770,7 @@
     choices[0].click(); return true;
   }
   function hrCompanyChoices() {
-    const choices=[...document.querySelectorAll('[popover], [role="dialog"]')].filter(visible).map(scope=>({scope,
+    const choices=[...document.querySelectorAll(css('hr.popover'))].filter(visible).map(scope=>({scope,
       boxes:[...scope.querySelectorAll('input[type="checkbox"], [role="checkbox"]')].filter(visible),
       actions:[...scope.querySelectorAll('a, button')].filter(n=>visible(n) && !disabled(n) && text(n) === 'Show results')})).filter(item=>item.boxes.length && item.actions.length === 1);
     if (choices.length !== 1) return null;
@@ -811,7 +811,7 @@
   }
   function hrCountryType(country) {
     assertPage('standard','search');
-    const field = [...document.querySelectorAll('input[placeholder="Add a location"], input[aria-label="Add a location"]')].find(visible);
+    const field = [...document.querySelectorAll(css('hr.locationField'))].find(visible);
     if (!field) return false;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,country);
     field.dispatchEvent(new Event('input',{bubbles:true})); return true;
@@ -827,8 +827,8 @@
   }
   function hrCountryApply(country) {
     assertPage('standard','search');
-    const field=[...document.querySelectorAll('input[placeholder="Add a location"], input[aria-label="Add a location"]')].find(visible);
-    const scope=field?.closest('[popover], [role="dialog"]') || hrToolbar();
+    const field=[...document.querySelectorAll(css('hr.locationField'))].find(visible);
+    const scope=field?.closest(css('hr.popover')) || hrToolbar();
     const selected = [...(scope?.querySelectorAll('input[type="checkbox"], [role="checkbox"]') || [])].filter(n=>visible(n) && (n.checked || n.getAttribute('aria-checked') === 'true') && hrFilterLabel(n) === normalized(country));
     const actions = [...(scope?.querySelectorAll('a, button') || [])].filter(n=>visible(n) && !disabled(n) && text(n) === 'Show results');
     if (selected.length !== 1 || actions.length !== 1) return false;
@@ -840,20 +840,19 @@
     const labels = [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"]') || [])].filter(n=>visible(n) && (n.checked || n.getAttribute('aria-checked') === 'true')).map(hrFilterLabel);
     if (!labels.includes(normalized(company))) return {loading:true,wait_stage:'company_filter'};
     if (country && !labels.includes(normalized(country))) return {loading:true,wait_stage:'country_filter'};
-    const primary = document.querySelector('main [aria-label="Primary content"]');
+    const primary = one(document, 'search.primary');
     const scope = primary || document.querySelector('main');
     if (!scope) return {loading:true};
-    const selector = '[componentkey^="SearchResults_"] [role="listitem"], [role="list"] > [role="listitem"], li.reusable-search__result-container, .entity-result' +
-      (primary ? ', [role="list"] > * > [role="listitem"]' : '');
+    const selector = css('hr.card') + (primary ? ', ' + css('hr.cardNested') : '');
     const cards = [...scope.querySelectorAll(selector)].filter(visible);
     const people = [], seen = new Set();
     for (const card of cards) {
       const paragraphs = [...card.querySelectorAll('p')].filter(visible);
-      const nameLink = paragraphs[0]?.querySelector('a[href*="/in/"]') || card.querySelector('.entity-result__title-text a[href*="/in/"]');
+      const nameLink = paragraphs[0]?.querySelector('a[href*="/in/"]') || one(card, 'hr.cardName');
       const url = profileURL(nameLink?.href);
       const name = text(nameLink).slice(0,200);
-      const title = text(paragraphs[1] || card.querySelector('.entity-result__primary-subtitle')).slice(0,500);
-      const where = text(paragraphs[2] || card.querySelector('.entity-result__secondary-subtitle')).slice(0,240);
+      const title = text(paragraphs[1] || one(card, 'hr.cardTitle')).slice(0,500);
+      const where = text(paragraphs[2] || one(card, 'hr.cardPlace')).slice(0,240);
       if (!url || !name || !title || seen.has(url)) continue;
       seen.add(url);
       const matched = keywords.split(',').map(compact).filter(word=>word && new RegExp('(?:^|[^a-z0-9])'+word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'(?:$|[^a-z0-9])','i').test(title));
@@ -872,13 +871,13 @@
       (n.checked || n.getAttribute('aria-checked') === 'true' || n.matches('button, [role="button"]')) && hrFilterLabel(n) === normalized(country));
   }
   function hrNextButton() {
-    return nextButton() || [...(document.querySelector('main')?.querySelectorAll('button') || [])].find(button=>visible(button) && /^(next|next page)$/i.test(button.getAttribute('aria-label') || text(button)) && button.parentElement?.querySelector('ul button[aria-label^="Page "]'));
+    return nextButton() || [...(document.querySelector('main')?.querySelectorAll('button') || [])].find(button=>visible(button) && /^(next|next page)$/i.test(button.getAttribute('aria-label') || text(button)) && button.parentElement?.querySelector(css('search.pageButton')));
   }
   function prepareHRJoined(expectedURL) {
     assertPage('', 'employment');
     if (employmentProfileURL(location.href) !== expectedURL) throw Error('The HR profile identity changed.');
     const main=document.querySelector('main'); if (!main) return false;
-    const experience=main.querySelector('[componentkey^="profileCardsExperienceOnly"], #experience') ||
+    const experience=one(main, 'experience.section') ||
       [...main.querySelectorAll('h2')].find(n=>visible(n) && text(n)==='Experience');
     if (experience) experience.scrollIntoView({block:'start',behavior:'instant'});
     else main.scrollBy({top:Math.min(main.clientHeight || 600,900),behavior:'instant'});
@@ -895,11 +894,11 @@
     // Modern company groups have a stable entity key; legacy groups live in
     // the Experience section. Never scan About, activity, education or captions
     // in free-form role descriptions for dates.
-    const detailScopes=details?[...main.querySelectorAll('[componentkey$="ExperienceDetailsSection"]')].filter(n=>visible(n) && n.querySelector('[componentkey="profileExperienceDetails_top_anchor"]')):[];
+    const detailScopes=details?[...main.querySelectorAll(css('experience.details'))].filter(n=>visible(n) && n.querySelector(css('experience.detailsTop'))):[];
     const scope = details ? detailScopes.length===1?detailScopes[0]:null :
-      heading.getAttribute('componentkey') === 'ProfileNullStateCardAnchor_Experience' ? heading.parentElement?.parentElement : document.querySelector('main #experience')?.closest('section');
+      heading.matches(css('experience.emptyAnchor')) ? heading.parentElement?.parentElement : one(main, 'experience.legacy')?.closest('section');
     if (!scope) return {loading:true,wait:'section'};
-    const selector = '[componentkey^="entity-collection-item-"], li.artdeco-list__item';
+    const selector = css('experience.card');
     const cards = [...scope.querySelectorAll(selector)].filter(n=>visible(n) && !n.parentElement?.closest?.(selector));
     if (!cards.length) return {loading:true,wait:'roles'};
     const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -916,7 +915,7 @@
       const start=date(match[1]), current=/^present$/i.test(match[2]), end=current ? null : date(match[2]);
       return start && (current || end && end.year*12+(end.month || 12) >= start.order) ? {start,end,current} : null;
     };
-    const captions='p, .pvs-entity__caption-wrapper, span[aria-hidden="true"], time';
+    const captions=css('experience.caption');
     const dated = n=>[...n.querySelectorAll(captions)].some(e=>visible(e) && ranges(text(e)));
     const expandable = card=>[...card.querySelectorAll('a, button')].some(n=>visible(n) && /(?:show|see) all|more (?:positions|roles|experiences)/i.test(text(n)));
     // A role linked to no LinkedIn page at all may match the company by its
@@ -968,12 +967,12 @@
       if (expandable(card)) { ambiguous=true; continue; }
       const linked = n=>[...n.querySelectorAll('a[href*="/company/"]')].some(a=>visible(a) && [expectedCompany,'https://www.linkedin.com/company/'+companyId+'/'].includes(companyURL(a.href)));
       const roles=[...card.querySelectorAll('ul > li, [role="list"] > [role="listitem"]')].filter(n=>visible(n) && linked(n));
-      if (roles.some(n=>![...n.querySelectorAll('a[href*="/company/"] p, a[href*="/company/"] span[aria-hidden="true"], .pvs-entity__caption-wrapper')].filter(visible).some(n=>ranges(text(n))))) { pending=true; continue; }
+      if (roles.some(n=>![...n.querySelectorAll(css('experience.roleDates'))].filter(visible).some(n=>ranges(text(n))))) { pending=true; continue; }
       const observed = links.flatMap(n=>[...n.querySelectorAll(captions)].filter(visible).map(n=>ranges(text(n))).filter(Boolean));
       // Legacy date captions can sit beside the company link, within the same
       // bounded Experience item, rather than inside that link.
-      if (!observed.length && card.matches?.('li.artdeco-list__item')) {
-        observed.push(...[...card.querySelectorAll('.pvs-entity__caption-wrapper')].filter(visible).map(n=>ranges(text(n))).filter(Boolean));
+      if (!observed.length && card.matches?.(css('experience.legacyCard'))) {
+        observed.push(...[...card.querySelectorAll(css('experience.legacyCaption'))].filter(visible).map(n=>ranges(text(n))).filter(Boolean));
       }
       const found = employment(observed);
       if (found === 'pending') pending=true;

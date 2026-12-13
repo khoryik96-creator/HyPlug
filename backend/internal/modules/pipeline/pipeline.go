@@ -31,6 +31,7 @@ type CandidateInfo struct {
 type JobInfo struct {
 	Title     string
 	CompanyID string
+	Status    string // open, on_hold, filled or closed
 }
 
 // Candidates is what this module needs from the candidates module.

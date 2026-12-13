@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type InputHTMLAttributes, useRef, useState } from "react";
+import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 
 import { api, type JobOrder, unwrap } from "../api/client";
 import { contactsKey, jobKey, jobsKey } from "../api/keys";
@@ -10,7 +10,8 @@ import { Field } from "./Field";
 import { CountryOptions, useFavourites } from "./favourites";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { JdDrop } from "./JdDrop";
-import { companyKey, fillFromJd, formFromJob, JOB_PATHS, type JdFilled, jobFields, type JobFormState, jobProblems, todayLocal } from "./jobFormState";
+import { companyKey, fillFromJd, formFromJob, formFromLead, JOB_PATHS, type JdFilled, jobFields, type JobFormState, jobProblems, todayLocal } from "./jobFormState";
+import type { LeadDraft } from "./jdHandover";
 import { SaveError } from "./SaveError";
 import { keepSaved } from "../api/keepSaved";
 
@@ -18,16 +19,18 @@ import { keepSaved } from "../api/keepSaved";
  * Add a job (job = null, optionally at `company`) or edit one. Edits save
  * with the version they were opened with. The salary budget is separate.
  */
-export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }: {
+export function JobForm({ job, company = null, jdFile = null, lead = null, onDone, onSaved }: {
   job: JobOrder | null;
   company?: PickedCompany | null;
   /** A job description to read at once (from an email's attachment); another given later is read into the form as one dropped on it. */
   jdFile?: File | null;
+  /** A job lead to make the job from (1.188.0): the form starts filled in from it, and the job added is linked to it. */
+  lead?: LeadDraft | null;
   onDone: () => void;
   onSaved?: (job: JobOrder) => void;
 }) {
   const queryClient = useQueryClient();
-  const [opened] = useState(() => ({ id: job?.id, version: job?.version ?? 0, form: formFromJob(job, company) }));
+  const [opened] = useState(() => ({ id: job?.id, version: job?.version ?? 0, form: lead && !job ? formFromLead(lead) : formFromJob(job, company) }));
   const [form, setForm] = useState(opened.form);
   const [jdFileId, setJdFileId] = useState<string | null>(null); // the JD the form was filled in from: kept with the new job
   const [jdCompany, setJdCompany] = useState(""); // the company a JD names, when none on record matched it
@@ -48,6 +51,12 @@ export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }:
       setJdPickedCompany(match.id);
     } else setJdCompany(name);
   };
+  // A lead naming a company not linked to it: the company on record with that name, when there is one.
+  useEffect(() => {
+    if (!lead || job || lead.companyId) return;
+    const read = ++jdReads.current;
+    void pickJdCompany(lead.companyName, read).catch(() => { if (read === jdReads.current) setJdCompany(lead.companyName); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the form opens with the lead
   const companyId = form.company?.id;
   const contacts = useQuery({
     queryKey: [...contactsKey, "company", companyId],
@@ -61,7 +70,7 @@ export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }:
       const problems = jobProblems(form);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
       const fields = jobFields(form);
-      if (!opened.id) return unwrap(await api.POST("/v1/jobs", { body: { ...fields, ...(jdFileId ? { jdFileId } : {}) } }));
+      if (!opened.id) return unwrap(await api.POST("/v1/jobs", { body: { ...fields, ...(jdFileId ? { jdFileId } : {}), ...(lead ? { jobLeadId: lead.leadId } : {}) } }));
       if (sameBody(fields, jobFields(opened.form))) return null; // nothing changed
       return unwrap(await api.PATCH("/v1/jobs/{jobId}", {
         params: { path: { jobId: opened.id } }, body: { ...fields, version: opened.version },
@@ -71,6 +80,7 @@ export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }:
       if (saved) {
         void keepSaved(queryClient, jobKey(saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: jobsKey });
+        if (lead && !opened.id) void queryClient.invalidateQueries({ queryKey: ["job-leads"] }); // the lead shows its job, as a client
         onSaved?.(saved);
       }
       onDone();
@@ -98,6 +108,11 @@ export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }:
         save.mutate({ form, jdFileId });
       }}
     >
+      {lead && !opened.id && (
+        <p className="full form-note" role="note">
+          From the lead <strong>{lead.title}</strong> at {lead.companyName}: check what it filled in. Adding the job links it to the lead and marks the lead as became a client.
+        </p>
+      )}
       {!opened.id && (
         <div className="full">
           <JdDrop start={jdFile} readText="Check it, then add the job: the file is kept with it." onRead={(d, _name, id) => {
@@ -123,7 +138,7 @@ export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }:
         <Field label={req("Company", "companyId")} error={errors[JOB_PATHS.company]}>
           <CompanyPicker value={form.company} onChange={(c) => { setForm((f) => ({ ...f, company: c, contactId: "" })); }} />
         </Field>
-        {jdCompany && !form.company && <p className="small muted" role="status">The JD names “{jdCompany}”: choose it above, or add it as a company.</p>}
+        {jdCompany && !form.company && <p className="small muted" role="status">The {lead && !jdFileId ? "lead" : "JD"} names “{jdCompany}”: choose it above, or add it as a company.</p>}
       </div>
       <Field label={req("Hiring contact", "contactId")} error={errors[JOB_PATHS.contactId]}>
         <select value={form.contactId} disabled={!companyId} onChange={(e) => { set("contactId", e.target.value); }}>

@@ -2,14 +2,28 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fakeCompanion } from "../test-utils";
+import { api } from "../api/client";
+import { fakeCompanion, ok, renderWithClient } from "../test-utils";
 import { STORE_NAME } from "../../companionStore";
 import { Companion, COMPANION_LATEST, COMPANION_STORE_LIVE, COMPANION_STORE_NAME, COMPANION_STORE_URL } from "./Companion";
 
 let stop: () => void = () => undefined;
-afterEach(() => { stop(); cleanup(); vi.useRealTimers(); });
+afterEach(() => { stop(); cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("LinkedIn companion page", () => {
+  it("shows owners and admins the actions they may turn off for the agency; no one else", async () => {
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ actions: [{ action: "connect", off: false, offAt: null }], reads: [], pageLocationsVersion: 1 }));
+    renderWithClient(<Companion canManage />);
+    expect(await screen.findByRole("heading", { name: "Actions, for everyone in the agency" })).toBeTruthy();
+    expect(get).toHaveBeenCalledWith("/v1/companion/actions");
+    cleanup();
+    get.mockClear();
+    renderWithClient(<Companion />);
+    expect(screen.queryByRole("heading", { name: "Actions, for everyone in the agency" })).toBeNull();
+    expect(get).not.toHaveBeenCalledWith("/v1/companion/actions");
+    expect(screen.getByTestId("companion-sturdy").textContent).toContain("Put on a job");
+  });
+
   it("until Google publishes it, offers the download first and says the store is reviewing it", () => {
     render(<Companion storeLive={false} />); // its page is not found before approval (docs/playbooks/chrome-web-store.md)
     expect(screen.queryByRole("link", { name: "Add to Chrome" })).toBeNull();

@@ -505,6 +505,16 @@ provider; the answer, the model and the tokens go back as
 `assistant.answered`. A provider failure becomes a readable error on the
 answer ("the AI provider did not answer in time"), not a retry loop.
 
+Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
+the record is and its last 90 days that are not sensitive, dated and already
+without candidates' names, contact details, salary or any number
+(`[number]`; what the asker may not see says "not read", never none), gathered
+in `internal/app/assistant_history.go` from the modules that own each part
+and turned into sections by `assistant/catchup_sections.go`.
+`jobs/assistant_catch_up.py` holds its prompt (four parts: where things
+stand, who we are waiting on, risks, the next step) and puts the answer's
+parts in that order under those headings whatever the model wrote.
+
 `providers/` is the one interface (`complete(system, user, max_tokens)`).
 AI jobs carry the provider the company chose (`ai`: provider, model, sealed
 key); `Deps.provider` opens the key (`keys.py`, `HP_AI_KEYS_SECRET`) and

@@ -18,11 +18,13 @@ function hyplugPage() {
     removeEventListener: (_type, f) => { listeners.splice(listeners.indexOf(f), 1); },
     postMessage: message => { posted.push(message); },
   };
-  return {window, listeners, posted, document: {documentElement: {dataset: {}}}};
+  // The page's events reach every copy (each in its own world): an older copy hears that a newer one is here (1.21.0).
+  const document = Object.assign(new EventTarget(), {documentElement: {dataset: {}}});
+  return {window, listeners, posted, document};
 }
 
 /** The bridge on a HyPlug page, with time that moves only when told. store: installed from the Chrome Web Store. */
-function bridge({store = false, on = hyplugPage()} = {}) {
+function bridge({store = false, on = hyplugPage(), context: world = null} = {}) {
   const {window, listeners, posted, document} = on;
   const timers = [];
   let now = 0;
@@ -31,10 +33,10 @@ function bridge({store = false, on = hyplugPage()} = {}) {
   const chrome = {runtime: {id: 'companion', getManifest: () => ({version: '1.10.1', ...(store ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}),
     sendMessage: async m => { forwarded.push(m.action); return {}; },
     onMessage: {addListener: f => { onMessage = f; }}}};
-  const context = vm.createContext({window, document, chrome, location: {origin}, crypto: {randomUUID: () => `ask-${String(posted.length)}`},
+  const context = vm.createContext({window, document, chrome, Event, location: {origin}, crypto: {randomUUID: () => `ask-${String(posted.length)}`},
     setTimeout: (f, ms) => { timers.push({f, at: now + ms}); return timers.length; },
     clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; }, globalThis: {}});
-  vm.runInContext(source, context);
+  vm.runInContext(source, world || context);
   const ask = a => {
     let answer;
     let answered = false;
@@ -51,7 +53,7 @@ function bridge({store = false, on = hyplugPage()} = {}) {
   const pageCalls = action => {
     for (const f of [...listeners]) f({source: window, origin, data: {source: 'hiringplug-app', type: 'call', id: 'c1', action, args: {}}});
   };
-  return {ask, pageAnswers, pageCalls, wait, posted, forwarded, document};
+  return {ask, pageAnswers, pageCalls, wait, posted, forwarded, document, chrome, context, listeners};
 }
 
 test('a question the page does not answer in 5 seconds is no answer (an older HyPlug)', () => {
@@ -104,4 +106,35 @@ test("with the store's companion and one from a folder on the same page, only th
   const alone = bridge();
   alone.pageCalls('status');
   assert.deepEqual(alone.forwarded, ['status']);
+});
+
+// ---- No reload after an update (1.21.0): the worker puts a new bridge into the HyPlug tabs already open (opentabs.js).
+
+test('an update with HyPlug open: the new bridge answers, and the one Chrome cut off stays silent and stops listening', async () => {
+  const page = hyplugPage();
+  const old = bridge({on: page});
+  delete old.chrome.runtime; // Chrome cuts the old copy off: its world has no chrome.runtime any more
+  page.posted.length = 0;
+  const now = bridge({on: page}); // the new copy, in its own world
+  bridge({on: page, context: now.context}); // and put in again while connected: not run twice
+  assert.equal(page.listeners.length, 1, 'only the new copy hears the page');
+  assert.deepEqual(page.posted.map(m => [m.type, m.version]), [['ready', '1.10.1']], 'HyPlug hears the companion is back, once');
+  page.posted.length = 0;
+  now.pageCalls('status');
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.deepEqual(now.forwarded, ['status']);
+  assert.deepEqual(page.posted.filter(m => m.type === 'reply').map(m => m.error ?? 'answered'), ['answered'], 'one answer, never "Refresh this page"');
+  // The side panel's and the shortcuts' questions reach the page through the new copy.
+  const q = now.ask({step: 'importReady'});
+  now.pageAnswers(q.id, {ready: true});
+  assert.deepEqual({...q.answer}, {ready: true});
+});
+
+test('with no new bridge (the worker could not put one in), a call from HyPlug says to refresh the page instead of going unanswered', async () => {
+  const b = bridge();
+  delete b.chrome.runtime;
+  b.posted.length = 0;
+  b.pageCalls('status');
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.deepEqual(b.posted.filter(m => m.type === 'reply').map(m => m.error), ['The companion was reloaded. Refresh this page.']);
 });

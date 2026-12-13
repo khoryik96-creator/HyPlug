@@ -1575,12 +1575,16 @@ const stageMoves = `-- name: StageMoves :many
 SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.from_category, c.to_category, c.changed_at, c.changed_by, a.candidate_id, a.job_order_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE ($1::text IS NULL OR a.candidate_id = $1::text)
+  AND ($2::text IS NULL OR a.job_order_id = $2::text)
+  AND ($3::timestamptz IS NULL OR c.changed_at >= $3::timestamptz)
 ORDER BY c.changed_at DESC, c.id DESC
-LIMIT $2::integer
+LIMIT $4::integer
 `
 
 type StageMovesParams struct {
 	CandidateID *string
+	JobID       *string
+	Since       *time.Time
 	MaxRows     int32
 }
 
@@ -1597,9 +1601,15 @@ type StageMovesRow struct {
 	JobOrderID    string
 }
 
-// Stage moves, newest first (the dashboard's timeline, or one candidate's).
+// Stage moves, newest first (the dashboard's timeline, or one candidate's;
+// one job's, or since a moment: the assistant's Catch me up, 1.189.0).
 func (q *Queries) StageMoves(ctx context.Context, arg StageMovesParams) ([]StageMovesRow, error) {
-	rows, err := q.db.Query(ctx, stageMoves, arg.CandidateID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, stageMoves,
+		arg.CandidateID,
+		arg.JobID,
+		arg.Since,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1645,6 +1655,109 @@ type StuckApplicationsParams struct {
 // Longest in one open stage (offer and earlier), past the cutoff.
 func (q *Queries) StuckApplications(ctx context.Context, arg StuckApplicationsParams) ([]Application, error) {
 	rows, err := q.db.Query(ctx, stuckApplications, arg.JobIds, arg.StuckDays)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Application
+	for rows.Next() {
+		var i Application
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Version,
+			&i.JobOrderID,
+			&i.CandidateID,
+			&i.Stage,
+			&i.Reason,
+			&i.ReasonNote,
+			&i.StageChangedAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Channel,
+			&i.Binned,
+			&i.Step,
+			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const todayApplicants = `-- name: TodayApplicants :many
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application
+WHERE job_order_id = ANY($1::text[]) AND channel IS NOT NULL AND stage = 'applied' AND created_at > $2
+ORDER BY created_at DESC, id DESC
+LIMIT 50
+`
+
+type TodayApplicantsParams struct {
+	JobIds []string
+	Since  time.Time
+}
+
+// The Today list (1.191.0): who applied themselves to some jobs since then
+// and is still at applied, newest first.
+func (q *Queries) TodayApplicants(ctx context.Context, arg TodayApplicantsParams) ([]Application, error) {
+	rows, err := q.db.Query(ctx, todayApplicants, arg.JobIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Application
+	for rows.Next() {
+		var i Application
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Version,
+			&i.JobOrderID,
+			&i.CandidateID,
+			&i.Stage,
+			&i.Reason,
+			&i.ReasonNote,
+			&i.StageChangedAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Channel,
+			&i.Binned,
+			&i.Step,
+			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const todayAtStage = `-- name: TodayAtStage :many
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application
+WHERE job_order_id = ANY($1::text[]) AND stage = $2 AND stage_changed_at < $3
+ORDER BY stage_changed_at, id
+LIMIT 200
+`
+
+type TodayAtStageParams struct {
+	JobIds []string
+	Stage  string
+	Before time.Time
+}
+
+// The Today list: the applications on some jobs at a stage since before
+// then (e.g. at submitted for 7 days), longest first.
+func (q *Queries) TodayAtStage(ctx context.Context, arg TodayAtStageParams) ([]Application, error) {
+	rows, err := q.db.Query(ctx, todayAtStage, arg.JobIds, arg.Stage, arg.Before)
 	if err != nil {
 		return nil, err
 	}

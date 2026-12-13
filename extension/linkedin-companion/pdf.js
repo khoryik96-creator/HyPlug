@@ -8,6 +8,8 @@
  * the extension's isolated world; no network.
  */
 (() => {
+  // Where things are on LinkedIn's pages: FIND (linkedinfind.js, put in before this; 1.187.0).
+  const css = key => globalThis.HyplugFind.css(key);
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -25,7 +27,7 @@
   // heading stops it, with the reason. It is never worked around.
   function issue() {
     if (/^\/(?:checkpoint|challenge|authwall|login|uas)(?:\/|$)/i.test(location.pathname)) return 'LinkedIn needs you to sign in or complete a check. Nothing was saved.';
-    const captcha = [...document.querySelectorAll('iframe[src*="captcha" i], [data-test-id="captcha-internal"], #captcha-internal')]
+    const captcha = [...document.querySelectorAll(css('access.captcha'))]
       .some(node => visible(node) && !/[?&]size=invisible(?:&|$)/i.test(String(node.getAttribute('src') || '')));
     if (captcha) return 'LinkedIn needs a verification check. Nothing was saved.';
     const blocking = [...document.querySelectorAll('h1,h2,[role="heading"]')].filter(visible)
@@ -34,7 +36,7 @@
   }
 
   const label = el => compact(el.getAttribute('aria-label') || '') || text(el);
-  const clickable = '[role="menuitem"], [role="button"], button, a, [componentkey], [aria-haspopup], [tabindex]';
+  const clickable = () => css('pdf.clickable');
 
   // LinkedIn's newer pages (1.10.3, after Kano's LinkedIn reader) draw some of
   // the profile inside web components: the search goes into their open shadow
@@ -61,7 +63,7 @@
   }
 
   // Never the site's own bar, a post's menu, or the "people also viewed" rail: they say More too.
-  const elsewhere = el => !!el.closest('nav, [role="banner"], [role="navigation"], .global-nav, aside, .scaffold-layout__aside, .feed-shared-update-v2, .update-components-actor, [data-urn*="activity"]');
+  const elsewhere = el => !!el.closest(css('pdf.elsewhere'));
   const isMore = el => visible(el) && !elsewhere(el)
     && (/^(?:more|more actions)$/i.test(label(el)) || /overflow|more[_-]?actions/i.test(String(el.getAttribute('componentkey') || '')));
   const isPdfItem = el => visible(el) && /^save to pdf$/i.test(label(el));
@@ -83,11 +85,11 @@
     const main = document.querySelector('main') || document.body;
     if (!main || text(main).length < 30) return {loading: true, step: 'profile'};
     const name = text(main.querySelector('h1') || document.querySelector('h1')).slice(0, 150);
-    const item = deepAll(clickable).filter(isPdfItem).pop(); // the menu's own (innermost) one
-    if (item) { press(item.closest('[role="menuitem"], [role="button"], button, a') || item); return {clicked: true, name}; }
+    const item = deepAll(clickable()).filter(isPdfItem).pop(); // the menu's own (innermost) one
+    if (item) { press(item.closest(css('pdf.menuItem')) || item); return {clicked: true, name}; }
     // A More opened a moment ago: its menu is given time to draw before the next is tried.
     if (openedAt && Date.now() - openedAt < 2500) return {loading: true, step: 'menu', name};
-    const mores = deepAll(clickable).filter(isMore);
+    const mores = deepAll(clickable()).filter(isMore);
     const outer = mores.filter(el => !mores.some(o => o !== el && o.contains(el)));
     // One already open (opening by itself, or by the recruiter): its menu is still drawing, never clicked shut.
     const open = outer.find(el => el.getAttribute('aria-expanded') === 'true' && !tried.has(el));

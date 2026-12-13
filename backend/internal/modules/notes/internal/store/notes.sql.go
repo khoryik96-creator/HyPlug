@@ -358,6 +358,20 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 	return items, nil
 }
 
+const lockNote = `-- name: LockNote :one
+SELECT id FROM note WHERE id = $1 FOR UPDATE
+`
+
+// Edits adding reminders (/date, 1.184.1) take turns on the note, so a day
+// is set once and a note never reminds of more than 5, however many save it
+// at the same moment; none when it was deleted meanwhile.
+func (q *Queries) LockNote(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockNote, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const mentionsOf = `-- name: MentionsOf :many
 SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive,
   coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at
@@ -516,6 +530,60 @@ func (q *Queries) NoteMentions(ctx context.Context, noteIds []string) ([]NoteMen
 	for rows.Next() {
 		var i NoteMentionsRow
 		if err := rows.Scan(&i.NoteID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recentPlainNotes = `-- name: RecentPlainNotes :many
+SELECT id, kind, body, created_at FROM note
+WHERE subject_type = $1 AND subject_id = $2 AND NOT sensitive AND kind <> 'transcript'
+  AND created_at >= $3
+ORDER BY created_at DESC, id DESC
+LIMIT $4::integer
+`
+
+type RecentPlainNotesParams struct {
+	SubjectType string
+	SubjectID   string
+	Since       time.Time
+	MaxRows     int32
+}
+
+type RecentPlainNotesRow struct {
+	ID        string
+	Kind      string
+	Body      string
+	CreatedAt time.Time
+}
+
+// A record's notes since a moment that are not sensitive (never a call's
+// transcript), newest first: what the assistant's Catch me up reads (1.189.0).
+func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesParams) ([]RecentPlainNotesRow, error) {
+	rows, err := q.db.Query(ctx, recentPlainNotes,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.Since,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentPlainNotesRow
+	for rows.Next() {
+		var i RecentPlainNotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Body,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

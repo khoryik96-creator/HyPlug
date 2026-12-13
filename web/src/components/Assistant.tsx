@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Permission, type Schemas, unwrap } from "../api/client";
 import { loadApplications } from "../api/applications";
 import { assistantAnswersKey, assistantKey, candidateApplicationsKey } from "../api/keys";
 import { ASSISTANT_KIND, formatWhen } from "../labels";
 import { AdText } from "./AdText";
+import { PlainCatchUp, ReadLine } from "./CatchUp";
+import type { Sees } from "./catchUpParts";
 import { ErrorMessage } from "./ErrorMessage";
 import { usePageHidden } from "./keptPages";
 import { type DockState, useDock } from "./useDock";
@@ -20,6 +22,8 @@ type Subject = { type: SubjectType; id: string; label: string };
  * The AI assistant on a candidate's or a job's page. On a candidate's page it
  * can also be asked about them for one of their jobs (how well they fit).
  * It sees only what the user may see, never contact details or salary.
+ * Catch me up takes the place of a summary (1.189.0); with the AI off it
+ * fills its four parts from the record's history as data.
  */
 export function Assistant({ subjectType, subjectId, permissions }: { subjectType: "candidate" | "job"; subjectId: string; permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -36,6 +40,7 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
   const [chosen, setChosen] = useState(own.id);
   const subject = subjects.find((s) => s.id === chosen) ?? own;
 
+  const sees: Sees = { notes: permissions.includes("notes:read"), pipeline: permissions.includes("pipeline:read") };
   const hidden = usePageHidden(); // its page kept behind another: no dock over that one
   const dock = useDock("assistant", hidden);
   if (!allowed) return null;
@@ -44,7 +49,10 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
     <>
       <ErrorMessage error={status.error} />
       {s && !s.enabled && (
-        <p className="muted">Off: no AI provider is set up.{permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>}</p>
+        <>
+          <p className="muted">Off: no AI provider is set up.{permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>}</p>
+          <PlainCatchUp subjectType={subjectType} subjectId={subjectId} sees={sees} />
+        </>
       )}
       {s?.enabled && (
         <>
@@ -55,7 +63,7 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
               </select>
             </label>
           )}
-          <Conversation key={subject.id} subject={subject} />
+          <Conversation key={subject.id} subject={subject} sees={sees} />
           <p className="muted small assistant-usage">
             {s.usedPercent.toLocaleString("en")}% of this month's AI allowance used
           </p>
@@ -132,7 +140,7 @@ function Docked({ state, onState, width, onWidth, hidden, children }: {
 }
 
 /** Asking about one subject, and the answers so far (yours only). */
-function Conversation({ subject }: { subject: Subject }) {
+function Conversation({ subject, sees }: { subject: Subject; sees: Sees }) {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const key = assistantAnswersKey(subject.type, subject.id);
@@ -151,8 +159,11 @@ function Conversation({ subject }: { subject: Subject }) {
       await queryClient.invalidateQueries({ queryKey: assistantKey, exact: true });
     },
   });
-  const kinds: Kind[] = subject.type === "application" ? ["fit", "red_flags"] : ["summary", "red_flags"];
+  const kinds: Kind[] = subject.type === "application" ? ["fit", "red_flags"] : ["catch_up", "red_flags"];
   const waiting = ask.isPending || (answers.data?.some((a) => a.status === "queued") ?? false);
+  // No AI to catch up with (this month's allowance used, or switched off meanwhile): from the record instead.
+  const noAI = ask.variables?.kind === "catch_up" && ask.error instanceof ApiError &&
+    (ask.error.code === "ASSISTANT_LIMIT_REACHED" || ask.error.code === "ASSISTANT_OFF");
   return (
     <div className="assistant">
       <div className="assistant-quick">
@@ -166,9 +177,12 @@ function Conversation({ subject }: { subject: Subject }) {
         <button type="submit" disabled={waiting}>Ask</button>
       </form>
       <ErrorMessage error={ask.error ?? answers.error} />
+      {noAI && (subject.type === "candidate" || subject.type === "job") && <PlainCatchUp subjectType={subject.type} subjectId={subject.id} sees={sees} open />}
       {answers.data?.length === 0 && <p className="muted small">{subject.type === "job"
-        ? "Ask for a summary, the gaps to ask the client about, anything about the job, or anything else (a skill, the market, what to ask)."
-        : "Ask for a summary, the gaps and red flags, anything about them, or anything else (a skill, a company, what to ask)."}</p>}
+        ? "Ask to be caught up (where things stand, who we are waiting on, risks, the next step), the gaps to ask the client about, anything about the job, or anything else (a skill, the market, what to ask)."
+        : subject.type === "candidate"
+          ? "Ask to be caught up (where things stand, who we are waiting on, risks, the next step), the gaps and red flags, anything about them, or anything else (a skill, a company, what to ask)."
+          : "Ask how well they fit the job, the gaps and red flags, or anything else (a skill, a company, what to ask)."}</p>}
       <div className="answers">{answers.data?.map((a, i) => <AnswerItem key={a.id} a={a} about={subject.type} startOpen={i === 0} />)}</div>
     </div>
   );
@@ -194,6 +208,7 @@ function AnswerItem({ a, about, startOpen }: { a: Answer; about: SubjectType; st
       {a.status === "failed" && <p className="warning">No answer: {a.error}</p>}
       {a.status === "done" && <AdText text={a.answer ?? ""} />}
       <footer className="answer-foot muted small">
+        {a.kind === "catch_up" && a.read && <ReadLine read={a.read} />}
         {long && a.status === "done" && (
           <button type="button" className="link" onClick={() => { setOpen(!open); }}>{open ? "Show less" : "Show all"}</button>
         )}

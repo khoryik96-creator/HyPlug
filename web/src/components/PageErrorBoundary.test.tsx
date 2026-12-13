@@ -2,13 +2,19 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { lazy, Suspense } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { api } from "../api/client";
+import { clearToken, setToken } from "../auth";
 import { checkForNewVersion, reloadApp } from "../newVersion";
+import { resetProblemReports } from "../problems";
+import { ok, sentBody } from "../test-utils";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 
 vi.mock("../newVersion", async (original) => ({ ...await original<typeof import("../newVersion")>(), reloadApp: vi.fn() }));
 
 afterEach(async () => {
   cleanup();
+  clearToken();
+  resetProblemReports();
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ version: __APP_VERSION__ }))));
   await checkForNewVersion(); // the next test starts with the server on this tab's version
   vi.unstubAllGlobals();
@@ -61,5 +67,27 @@ describe("page error boundary", () => {
     expect(await screen.findByRole("heading", { name: "This page could not be loaded" })).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("The connection may have dropped, or HyPlug was just updated.");
     expect(fetch).toHaveBeenCalled();
+  });
+
+  it("sends a page that could not be shown to the Problems list", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ recorded: true }));
+    setToken("header.payload.signature");
+    window.location.hash = "#/candidates/cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
+    render(<PageErrorBoundary><Broken /></PageErrorBoundary>);
+    expect(post).toHaveBeenCalledTimes(1);
+    const body = sentBody(post) as { kind: string; message: string; route: string; where: string };
+    expect(body).toMatchObject({ kind: "page_crash", message: "Cannot read properties of null (reading 'redacted')", route: "#/candidates/:id" });
+    expect(body.where).toContain("Broken");
+    window.location.hash = "";
+  });
+
+  it("does not send a page an update took away", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ version: __APP_VERSION__ }))));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ recorded: true }));
+    setToken("header.payload.signature");
+    showGone();
+    expect(await screen.findByRole("heading", { name: "This page could not be loaded" })).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
   });
 });

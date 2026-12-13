@@ -59,6 +59,9 @@ x-module:
     LEAD_MORNING_OFF:
       status: 422
       description: The morning search is off, or the agency has no open jobs to search JobStreet for.
+    JOB_LEAD_HAS_JOB:
+      status: 409
+      description: A job was made from this lead already (1.188.0). `details.jobId` names it.
     LEAD_AI_OFF:
       status: 422
       description: Suggesting titles needs the AI, and the company has none (or this month's AI allowance is used up).
@@ -1181,6 +1184,16 @@ components:
           description: The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved.
           allOf: [{ $ref: '#/components/schemas/JobLeadAd' }]
           nullable: true
+        job:
+          description: "The job made from this lead (1.188.0: Create job from this lead); null when none, or when the caller may not see it or it was deleted."
+          allOf: [{ $ref: '#/components/schemas/JobLeadJob' }]
+          nullable: true
+    JobLeadJob:
+      type: object
+      required: [id, title]
+      properties:
+        id: { $ref: '#/components/schemas/JobOrderId' }
+        title: { type: string }
     JobLeadAd:
       type: object
       required: [text, truncated, savedAt]

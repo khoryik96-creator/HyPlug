@@ -2,9 +2,12 @@
 // says what went wrong and the rest (top bar, other pages) keeps working. A
 // page whose code could not be fetched is usually one an update replaced
 // while the tab was open (1.106.0): it says the new version is ready instead.
-import { Component, type ReactNode, useEffect } from "react";
+// A page that could not be shown goes to Settings › System › Problems
+// (1.185.0), cleaned by the server.
+import { Component, type ErrorInfo, type ReactNode, useEffect } from "react";
 
 import { checkForNewVersion, isLoadFailure, reloadApp, useNewVersion } from "../newVersion";
+import { reportProblem } from "../problems";
 
 type State = { error: Error | null };
 
@@ -15,8 +18,9 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, State>
     return { error };
   }
 
-  override componentDidCatch(error: Error) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("page failed to show", error);
+    reportProblem("page_crash", error, info.componentStack);
   }
 
   override render() {
