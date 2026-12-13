@@ -22,7 +22,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         heading: "Your own choices",
         points: [
           "Star your favourite skills, industries and countries (☆ in a dropdown, or Settings › My dropdowns): they come first for you only.",
-          "Choose the candidate list's columns with Columns, and drag the Dashboard's blocks. Only you see your choices.",
+          "Choose the candidate list's columns with Columns; click a column's name to sort by it (again to flip), or drag its heading to move it. Drag the Dashboard's blocks too. Only you see your choices.",
         ],
       },
     ],
