@@ -36,7 +36,10 @@ export function WhatsNewList({ entries, running, fresh, onClose }: { entries: re
     node?.showModal();
     return () => {
       node?.close();
-      if (opener instanceof HTMLElement) opener.focus();
+      // Back where it was opened. See all goes with the panel it was in (it counts as seen),
+      // so then to What's new in the top bar, where the list is opened again.
+      const back = opener instanceof HTMLElement && opener.isConnected ? opener : document.querySelector<HTMLElement>(".whats-new-link");
+      back?.focus();
     };
   }, []);
   return createPortal(

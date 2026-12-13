@@ -1676,7 +1676,7 @@ func (q *Queries) SetUserNamedRole(ctx context.Context, arg SetUserNamedRolePara
 	return err
 }
 
-const setWhatsNewSeen = `-- name: SetWhatsNewSeen :exec
+const setWhatsNewSeen = `-- name: SetWhatsNewSeen :execrows
 INSERT INTO user_preference (tenant_id, user_id, whats_new_seen)
 VALUES (app_current_tenant(), app_current_user(), $1::text)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET whats_new_seen = EXCLUDED.whats_new_seen, updated_at = now()
@@ -1685,10 +1685,14 @@ WHERE user_preference.whats_new_seen IS NULL
 `
 
 // What's new seen up to a version: never back to an older one (a tab not
-// reloaded since an update closing its panel), compared as numbers.
-func (q *Queries) SetWhatsNewSeen(ctx context.Context, whatsNewSeen string) error {
-	_, err := q.db.Exec(ctx, setWhatsNewSeen, whatsNewSeen)
-	return err
+// reloaded since an update closing its panel), compared as numbers. 0 rows:
+// a newer one was kept.
+func (q *Queries) SetWhatsNewSeen(ctx context.Context, whatsNewSeen string) (int64, error) {
+	result, err := q.db.Exec(ctx, setWhatsNewSeen, whatsNewSeen)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const signInMethods = `-- name: SignInMethods :many

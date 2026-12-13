@@ -120,16 +120,22 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 			changes["guideDismissed"] = *in.GuideDismissed
 		}
 		if in.WhatsNewSeen != nil {
-			if err := q.SetWhatsNewSeen(ctx, *in.WhatsNewSeen); err != nil {
+			took, err := q.SetWhatsNewSeen(ctx, *in.WhatsNewSeen)
+			if err != nil {
 				return err
 			}
-			changes["whatsNewSeen"] = *in.WhatsNewSeen
+			if took > 0 { // an older version than the one kept changes nothing, so is not audited as a change
+				changes["whatsNewSeen"] = *in.WhatsNewSeen
+			}
 		}
 		row, err := q.GetPreferences(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
 		}
 		out = preferencesOf(row)
+		if len(changes) == 0 {
+			return nil // nothing changed: nothing to audit
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "user.preferences_changed", EntityType: "user", EntityID: p.UserID, Changes: changes})
 	})
 	if err != nil {

@@ -36,8 +36,9 @@ even when another job fails. Every job must still pass before merging.
 Each feature reaches `main` as one finished version (AGENTS.md rule 14), so
 the review happens on the branch, not after the merge:
 
-1. `git fetch`, rebase on the newest `origin/main` and, if `main` moved, raise
-   `VERSION` above it (and the What's new heading with it).
+1. `git fetch`, bring the newest `origin/main` into the branch (`git merge
+   origin/main`; a branch already pushed is never force-pushed) and, if `main`
+   moved, raise `VERSION` above it (and the What's new heading with it).
 2. Run a code review of the whole branch diff, `git diff origin/main...HEAD`,
    on your own copy (in Claude Code: `/code-review` with the branch as its
    target; otherwise a careful read of the diff against AGENTS.md).

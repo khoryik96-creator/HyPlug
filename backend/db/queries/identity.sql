@@ -197,8 +197,9 @@ VALUES (app_current_tenant(), app_current_user(), @guide_dismissed::boolean)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET guide_dismissed = EXCLUDED.guide_dismissed, updated_at = now();
 
 -- What's new seen up to a version: never back to an older one (a tab not
--- reloaded since an update closing its panel), compared as numbers.
--- name: SetWhatsNewSeen :exec
+-- reloaded since an update closing its panel), compared as numbers. 0 rows:
+-- a newer one was kept.
+-- name: SetWhatsNewSeen :execrows
 INSERT INTO user_preference (tenant_id, user_id, whats_new_seen)
 VALUES (app_current_tenant(), app_current_user(), @whats_new_seen::text)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET whats_new_seen = EXCLUDED.whats_new_seen, updated_at = now()

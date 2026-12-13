@@ -109,6 +109,18 @@ describe("What's new", () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 
+  it("closing the whole list opened from the panel goes back to What's new in the top bar, the panel being gone", async () => {
+    server("1.190.0");
+    renderWithClient(<><WhatsNewLink entries={ENTRIES} running="1.192.0" /><WhatsNewPanel entries={ENTRIES} running="1.192.0" /></>);
+    const seeAll = within(await screen.findByRole("region", { name: "What's new in HyPlug" })).getByRole("button", { name: "See all" });
+    seeAll.focus();
+    fireEvent.click(seeAll);
+    await waitFor(() => { expect(screen.queryByRole("region", { name: "What's new in HyPlug" })).toBeNull(); });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "What's new in HyPlug" })).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement, "not lost to the page's start").toBe(screen.getByRole("button", { name: "What's new" }));
+  });
+
   it("never takes someone back: a tab on an older version than the one seen shows nothing and saves nothing", async () => {
     const put = server("1.193.0");
     renderWithClient(<><WhatsNewLink entries={ENTRIES} running="1.192.0" /><WhatsNewPanel entries={ENTRIES} running="1.192.0" /></>);

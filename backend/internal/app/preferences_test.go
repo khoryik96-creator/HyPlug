@@ -1,9 +1,11 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -197,4 +199,18 @@ func TestEachPersonKeepsTheNewestWhatsNewTheySaw(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"whatsNewSeen": bad}).Status, "%q is no version", bad)
 	}
 	assert.Equal(t, "1.190.10", seen(me))
+
+	// The audit names only the versions kept: an older one sent changed nothing.
+	rows, err := testutil.Current.Admin.Query(context.Background(), `SELECT changes->>'whatsNewSeen' FROM audit_log
+		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed' AND changes ? 'whatsNewSeen' ORDER BY created_at, id`,
+		tenant.ID, tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	audited, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"1.190.0", "1.190.10"}, audited)
+	save(me, map[string]any{"whatsNewSeen": "1.190.2"})
+	var entries int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*) FROM audit_log
+		WHERE tenant_id = $1 AND entity_id = $2 AND action = 'user.preferences_changed'`, tenant.ID, tenant.Users[api.RoleRecruiter].ID).Scan(&entries))
+	assert.Equal(t, 3, entries, "1.190.0, 1.190.10 and hiding the checklist: nothing changed, nothing audited")
 }
