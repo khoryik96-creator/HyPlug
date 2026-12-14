@@ -361,6 +361,7 @@ func (s *Service) tokenOf(ctx context.Context, c store.CalendarConnection) (stri
 		return "", err
 	}
 	if secret.ExpiresAt.Sub(s.now()) > time.Minute {
+		s.turns.Name(secret.AccessToken, c.Address) // its requests take the mailbox's turns (graphlimit)
 		return secret.AccessToken, nil
 	}
 	if secret.RefreshToken == "" {
@@ -371,5 +372,6 @@ func (s *Service) tokenOf(ctx context.Context, c store.CalendarConnection) (stri
 		return "", errors.New("the Microsoft application changed")
 	}
 	next, err := s.exchange(ctx, app, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {secret.RefreshToken}})
+	s.turns.Name(next.AccessToken, c.Address)
 	return next.AccessToken, err
 }

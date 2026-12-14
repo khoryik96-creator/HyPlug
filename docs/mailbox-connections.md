@@ -237,6 +237,31 @@ when requested. HyPlug indexes subject, the sender's name, participants,
 dates, flag and folder/read state locally and does not store bodies or
 attachment contents in the inbox index.
 
+**Microsoft's limits.** Microsoft lets one app have at most four requests in
+flight at once for a mailbox (more are refused with 429
+`ApplicationThrottled`), and says how long to wait when it is busy
+(`Retry-After`). Every request HyPlug makes for a mailbox, its mail and its
+Outlook calendar alike, takes one of the mailbox's turns first
+(`platform/graphlimit`): two in the API and two in the worker (separate
+processes), so together never more than Microsoft's four; a request waits
+for its turn rather than fail. A wait Microsoft asks for (a 429, or a 503
+with `Retry-After`) holds the whole mailbox in that process: a request waits
+out a short one (up to 5 seconds) and is refused at once, without asking
+Microsoft, for a longer one (at most 10 minutes). A request Microsoft asked to
+slow down did nothing, so it is asked once more after a short wait; one it
+was busy with (503) is asked again only when doing it twice does the same
+(reading, marking read, flagging, moving). Still refused, a change says
+*Outlook is busy right now and did not make the change. Try again in a
+minute.*; *Outlook did not confirm the change* stays for a change whose
+outcome is not known (no answer, or a reply or send Outlook was busy with),
+and for one Outlook made but then refused to show back (a draft's file or
+pictures); a change Outlook was busy with and then refused stays *busy*.
+The sync's next run is never sooner than Microsoft asked, and the mailbox
+says *Outlook asked HyPlug to slow down; HyPlug will carry on in N minutes.*
+(or *Outlook is busy right now; …* for a 503). Turns and waits are kept in
+memory: running more than one API or worker process would need a smaller
+share each (`graphlimit.Share`).
+
 The page is laid out like Outlook: folders with their unread counts (Deleted
 Items and Junk Email included, sub-folders under their parent), then the
 message list (sender, subject and attachment mark; beside each date, its

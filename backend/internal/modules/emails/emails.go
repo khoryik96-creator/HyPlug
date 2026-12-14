@@ -35,6 +35,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 )
@@ -184,9 +185,13 @@ type Module struct {
 // server is set up: every email then fails with that reason); files keeps
 // banners and attachments.
 func New(pool *pgxpool.Pool, deps Deps, sender mail.Sender, files *blob.Store) *Module {
-	svc := &Service{pool: pool, deps: deps, sender: sender, files: files, zips: newZipSlots()}
+	svc := &Service{pool: pool, deps: deps, sender: sender, files: files, zips: newZipSlots(), graph: graphlimit.New(graphlimit.Share)}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
+
+// LimitGraphWith shares each Outlook mailbox's turns with Microsoft with the
+// calendar's requests, which count towards the same limits (graphlimit).
+func (m *Module) LimitGraphWith(l *graphlimit.Limiter) { m.service.graph = l }
 
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {

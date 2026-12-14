@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 )
 
 const calendarScope = "openid offline_access User.Read Calendars.ReadWrite"
@@ -52,19 +54,31 @@ func (s *Service) request(ctx context.Context, method, target, token string, bod
 	if key != "" {
 		req.Header.Set("If-Match", key)
 	}
+	if token != "" {
+		// The mailbox's turn, shared with its mail (graphlimit): nothing is
+		// sent until it comes, nor while Microsoft asked HyPlug to wait.
+		release, err := s.turns.Take(ctx, token)
+		var paused *graphlimit.Paused
+		if errors.As(err, &paused) {
+			return nil, &providerError{Status: http.StatusTooManyRequests, Retry: time.Until(paused.Until)}
+		}
+		if err != nil {
+			return nil, &providerError{Status: 0}
+		}
+		defer release()
+	}
 	response, err := s.config.HTTP.Do(req)
 	if err != nil {
 		return nil, &providerError{Status: 0}
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode/100 != 2 {
+		if token != "" {
+			s.turns.Heed(token, response.StatusCode, response.Header) // a wait asked holds the whole mailbox
+		}
 		delay := time.Duration(0)
-		if raw := response.Header.Get("Retry-After"); raw != "" {
-			if seconds, e := time.ParseDuration(raw + "s"); e == nil && seconds > 0 {
-				delay = seconds
-			} else if at, e := http.ParseTime(raw); e == nil && at.After(time.Now()) {
-				delay = time.Until(at)
-			}
+		if at := graphlimit.RetryAfter(response.Header); !at.IsZero() {
+			delay = time.Until(at)
 		}
 		return nil, &providerError{Status: response.StatusCode, Retry: delay}
 	}
