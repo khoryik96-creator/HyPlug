@@ -27,14 +27,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: Record call opens the share window (pick the tab, Share audio) every time, Call sound only as an option; Record call shows again after Stop.
 
-### Outlook throttled ("ApplicationThrottled") and changes not confirmed
-- Who: Claude (account A), session "HyPlug product review" (14 Dec)
-- Branch: claude/outlook-throttle
-- Touches: the emails module's Outlook calls (sync, reading, actions, sending), calendars' Outlook calls if they share the limit
-- Started: 14 Dec 2026    Last update: 14 Dec 2026
-- State: in progress
-- Next: keep each mailbox under Microsoft's 4 requests at a time, honour its wait, say plainly when Outlook was busy; ship as 1.196.2.
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
