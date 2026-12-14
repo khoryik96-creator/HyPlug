@@ -208,6 +208,19 @@ func NormalizeSteps(in []Step, newKey func() string) ([]Step, apperr.FieldErrors
 	return out, errs
 }
 
+// StepName is the name of the job's stage with key (step) of kind stage, as
+// the job names it now: nil with no step (closed, or none recorded) or one
+// the job no longer has.
+func StepName(steps []Step, stage string, step *string) *string {
+	if step == nil {
+		return nil
+	}
+	if st, ok := StepFor(steps, *step, stage); ok {
+		return &st.Label
+	}
+	return nil
+}
+
 // StepFor is the job's stage with key, when it is of kind stage.
 func StepFor(steps []Step, key, stage string) (Step, bool) {
 	for _, st := range steps {

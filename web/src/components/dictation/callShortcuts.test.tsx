@@ -81,7 +81,8 @@ describe("recording a call with the companion's shortcut", () => {
     await screen.findByText(/Recording ·/);
     await ask({ step: "stop" });
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello Siti."); }, { timeout: 8000 });
-    expect(await ask({ step: "ask", kind: "tab" }), "the call box still offers Record call").toEqual({ ready: true });
+    // Record call comes back once the first call's words are in (a render later): asked as the companion would, until it answers.
+    await waitFor(async () => { expect(await ask({ step: "ask", kind: "tab" }), "the call box still offers Record call").toEqual({ ready: true }); });
     expect(await ask({ step: "record", kind: "tab", streamId: "tab-stream", audio: true })).toEqual({ started: true });
     await screen.findByText(/Recording ·/);
     await ask({ step: "stop" });

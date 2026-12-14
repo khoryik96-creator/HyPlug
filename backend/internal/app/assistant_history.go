@@ -84,7 +84,7 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 	for _, mv := range moves {
 		h.Moves = append(h.Moves, assistant.HistoryMove{
 			OnJob: assistant.OnJob{ApplicationID: mv.ApplicationID, CandidateID: mv.CandidateID, CandidateName: mv.CandidateName, JobTitle: mv.JobTitle, CompanyName: mv.CompanyName},
-			From:  mv.From, To: mv.To, At: mv.At,
+			From:  mv.From, To: mv.To, FromStepName: mv.FromStepName, ToStepName: mv.ToStepName, At: mv.At,
 		})
 	}
 	if !h.NotRead.Interviews {

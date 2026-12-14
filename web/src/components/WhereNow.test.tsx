@@ -34,9 +34,11 @@ const ALL: Permission[] = ["pipeline:read", "interviews:read", "notes:read", "em
 const candidate = testCandidate({ id: "cand_1", fullName: "Farid Hassan", email: "farid@example.com", altEmail: "farid.h@example.net" });
 
 /** Answers the line's reads; anything else fails the test. */
-function reads(data: { apps?: Application[]; interviews?: Record<string, Schemas["Interview"][]>; notes?: Schemas["Note"][]; emails?: Schemas["Email"][] | (() => Schemas["Email"][]) }) {
-  return vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { path?: { applicationId?: string } } }) => {
+function reads(data: { apps?: Application[]; stages?: Record<string, Schemas["JobStages"]>; interviews?: Record<string, Schemas["Interview"][]>; notes?: Schemas["Note"][]; emails?: Schemas["Email"][] | (() => Schemas["Email"][]) }) {
+  return vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { path?: { applicationId?: string; jobId?: string } } }) => {
     if (path === "/v1/candidates/{candidateId}/applications") return Promise.resolve(ok({ items: data.apps ?? [] }));
+    const stages = data.stages?.[init?.params?.path?.jobId ?? ""];
+    if (path === "/v1/jobs/{jobId}/stages" && stages) return Promise.resolve(ok(stages));
     if (path === "/v1/stage-categories") return Promise.resolve(ok({ items: [] }));
     if (path === "/v1/applications/{applicationId}/interviews") return Promise.resolve(ok({ items: data.interviews?.[init?.params?.path?.applicationId ?? ""] ?? [] }));
     if (path === "/v1/notes") return Promise.resolve(ok({ items: data.notes ?? [], hiddenSensitive: 0 }));
@@ -46,6 +48,16 @@ function reads(data: { apps?: Application[]; interviews?: Record<string, Schemas
 }
 
 describe("where they are now", () => {
+  it("names each job's own stage (its template's), e.g. Shortlisted", async () => {
+    const steps: Schemas["StageStep"][] = [{ key: "s_screen", label: "Screening", stage: "screening", category: "screening" },
+      { key: "s_short", label: "Shortlisted", stage: "screening", category: "screening" }, { key: "s_intv", label: "Client interview", stage: "interview", category: "interview" }];
+    reads({ apps: [{ ...app(1, "screening", 2, "Auditor"), step: "s_short", category: "screening" }],
+      stages: { jo_1: { jobId: "jo_1", version: 1, source: "template", templateId: null, templateName: "Shortlist first", steps } } });
+    renderWithClient(<WhereNow candidate={candidate} permissions={ALL} onMore={vi.fn()} now={NOW} />);
+    const list = await screen.findByRole("list", { name: "Jobs they are on now" });
+    expect(await within(list).findByText("Shortlisted")).toHaveProperty("className", "now-stage");
+  });
+
   it("shows two live jobs, furthest along first, then +N more for the Jobs tab", async () => {
     reads({ apps: [app(1, "screening", 2), app(2, "interview", 3, "Finance Manager"), app(3, "rejected", 1), app(4, "placed", 1),
       app(5, "submitted", 1), app(6, "offer", 20, "Head of Finance")] });

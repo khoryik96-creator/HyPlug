@@ -161,6 +161,8 @@ type ApplicationStageChange struct {
 	ChangedBy     *string
 	FromCategory  *string
 	ToCategory    *string
+	FromStep      *string
+	ToStep        *string
 }
 
 type AssistantAnswer struct {

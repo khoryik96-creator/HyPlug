@@ -29,6 +29,7 @@ type StageMove struct {
 	From                                                                        *string
 	To                                                                          string
 	FromCategory, ToCategory                                                    *string // the rounds (category keys), when recorded
+	FromStepName, ToStepName                                                    *string // the job's own stages, by their names now, when recorded and still on the job
 	At                                                                          time.Time
 	ByName                                                                      *string // nil when the app moved it
 }
@@ -69,6 +70,10 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 			return nil, err
 		}
 	}
+	steps, err := s.stepsOfJobs(ctx, tx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]StageMove, len(rows))
 	for i, r := range rows {
 		v := views[i]
@@ -76,6 +81,10 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 			ID: r.ID, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, CandidateName: v.CandidateName,
 			JobID: r.JobOrderID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, From: r.FromStage, To: r.ToStage, FromCategory: r.FromCategory, ToCategory: r.ToCategory, At: r.ChangedAt,
 		}
+		if r.FromStage != nil {
+			out[i].FromStepName = StepName(steps[r.JobOrderID], *r.FromStage, r.FromStep)
+		}
+		out[i].ToStepName = StepName(steps[r.JobOrderID], r.ToStage, r.ToStep)
 		if r.ChangedBy != nil {
 			if n, ok := names[*r.ChangedBy]; ok {
 				out[i].ByName = &n
@@ -83,6 +92,61 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 		}
 	}
 	return out, nil
+}
+
+// stepsOfJobs reads the stages of the jobs some moves recorded one of, in
+// one query for all of them: a job without a plan of its own has the
+// default template's (read once), else the standard stages.
+func (s *Service) stepsOfJobs(ctx context.Context, tx pgx.Tx, rows []store.StageMovesRow) (map[string][]Step, error) {
+	out := map[string][]Step{}
+	var ids []string
+	for _, r := range rows {
+		if _, ok := out[r.JobOrderID]; ok || (r.FromStep == nil && r.ToStep == nil) {
+			continue
+		}
+		out[r.JobOrderID], ids = nil, append(ids, r.JobOrderID)
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	plans, err := store.New(tx).JobStagePlans(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	planned := make(map[string]bool, len(plans))
+	for _, p := range plans {
+		out[p.JobOrderID], planned[p.JobOrderID] = decodeSteps(p.Steps), true
+	}
+	var fallback []Step
+	for _, id := range ids {
+		if planned[id] {
+			continue
+		}
+		if fallback == nil {
+			if fallback, err = stepsWithoutPlan(ctx, tx); err != nil {
+				return nil, err
+			}
+		}
+		out[id] = fallback
+	}
+	return out, nil
+}
+
+// stepsWithoutPlan are the stages of a job without a plan of its own: the
+// default template's, else one per category, named by it.
+func stepsWithoutPlan(ctx context.Context, tx pgx.Tx) ([]Step, error) {
+	def, err := store.New(tx).DefaultStageTemplate(ctx)
+	if err == nil {
+		return decodeSteps(def.Steps), nil
+	}
+	if !database.IsNoRows(err) {
+		return nil, err
+	}
+	cats, _, err := categories(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return StandardStepsOf(cats), nil
 }
 
 // ListStageMoves handles GET /v1/pipeline/moves.
@@ -101,6 +165,7 @@ func (h *HTTP) ListStageMoves(ctx context.Context, req api.ListStageMovesRequest
 			Id: m.ID, ApplicationId: m.ApplicationID, CandidateId: m.CandidateID, CandidateName: m.CandidateName,
 			JobId: m.JobID, JobTitle: m.JobTitle, CompanyName: m.CompanyName, ToStage: api.Stage(m.To),
 			ChangedAt: m.At, ChangedByName: c.OrNull(m.ByName), FromCategory: c.OrNull(m.FromCategory), ToCategory: c.OrNull(m.ToCategory),
+			FromStepName: c.OrNull(m.FromStepName), ToStepName: c.OrNull(m.ToStepName),
 		}
 		item.FromStage = c.OrNull(c.Convert[api.Stage](m.From))
 		out.Items[i] = item

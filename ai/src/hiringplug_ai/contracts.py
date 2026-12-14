@@ -9066,6 +9066,18 @@ class StageMove(BaseModel):
             description="The category moved to (a move between rounds keeps the stage); null when closed or not recorded."
         ),
     ]
+    fromStepName: Annotated[
+        str | None,
+        Field(
+            description="The name of the job's own stage moved from (its template's, e.g. Screening), as the job names it now; null when none was recorded (closed, or moved before 1.196.5) or the job no longer has it: then the category names it.\n"
+        ),
+    ]
+    toStepName: Annotated[
+        str | None,
+        Field(
+            description="The name of the job's own stage moved to (e.g. Shortlisted); null as for fromStepName."
+        ),
+    ]
     changedAt: AwareDatetime
     changedByName: Annotated[
         str | None, Field(description="Who moved them; null when the app did (or before this was recorded).")

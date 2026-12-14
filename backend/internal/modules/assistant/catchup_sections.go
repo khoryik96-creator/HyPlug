@@ -14,6 +14,15 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
+// stageWord is a stage as the AI reads it: the job's own stage when it was
+// recorded (Shortlisted), else its kind's word.
+func stageWord(stage string, step *string) string {
+	if step != nil && strings.TrimSpace(*step) != "" {
+		return *step
+	}
+	return stageWords[stage]
+}
+
 // stageWords are the stages as the AI reads them.
 var stageWords = map[string]string{
 	"applied": "Applied", "screening": "Screening", "submitted": "Submitted to the client", "interview": "Interview",
@@ -131,9 +140,9 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 
 	var lines []string
 	for _, m := range h.Moves {
-		moved := "was added at " + stageWords[m.To]
+		moved := "was added at " + stageWord(m.To, m.ToStepName)
 		if m.From != nil {
-			moved = "moved from " + stageWords[*m.From] + " to " + stageWords[m.To]
+			moved = "moved from " + stageWord(*m.From, m.FromStepName) + " to " + stageWord(m.To, m.ToStepName)
 		}
 		lines = append(lines, fmt.Sprintf("- %s: %s %s", date(m.At), who(m.OnJob), moved))
 	}

@@ -130,7 +130,7 @@ main.roomy { max-width: 1200px; }
 main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .screening-side label.row { flex-wrap: nowrap; align-items: flex-start; }
 .screening-side label.row input[type="checkbox"] { margin-top: 0.25rem; }
-.screening { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+.screening:not(.badge) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
 .screening-cv .cv-frame { height: 85vh; }
 .screening-side .form-grid { grid-template-columns: 1fr; }
 .screening-cv { position: sticky; top: 0.5rem; }

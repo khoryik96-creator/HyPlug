@@ -5,14 +5,18 @@ import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Document, type Schemas, unwrap } from "../../api/client";
-import { STAGE } from "../../labels";
 import { copyText } from "../CopyButton";
 import { ErrorMessage } from "../ErrorMessage";
 import { clientShortlistsKey } from "../../api/keys";
 import { NoteFields } from "./NoteFields";
+import { stageLabel, useJobColumns } from "../stages/columns";
 
 /** A candidate on the job, to put on a link. */
-export type LinkCandidate = { applicationId: string; candidateId: string; name: string; stage: Schemas["Stage"] };
+export type LinkCandidate = {
+  applicationId: string; candidateId: string; name: string; stage: Schemas["Stage"];
+  /** The job's own stage they are in, and its category (the job's stage names). */
+  step?: string | null; category?: string | null;
+};
 
 export const DAYS = [7, 14, 30, 60, 90] as const;
 
@@ -28,6 +32,9 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
 }) {
   const queryClient = useQueryClient();
   const [people, setPeople] = useState(chosen);
+  const columns = useJobColumns(jobId, people); // the job's own stage names
+  // Approved goes to the job's first interview stage (as the server moves them).
+  const interview = columns?.find((c) => c.stage === "interview")?.label ?? "Interview";
   const [cvOf, setCvOf] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   // Notes a salary was added to: only those who may see salaries read them on the job's links.
@@ -83,7 +90,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
       </div>
       <p className="muted small">
         The client sees only these candidates, each with the CV you choose (a blind CV shows a reference instead of the name), never their email
-        or phone, nor their salary unless you add it to your note. They approve or reject each one, or ask you a question first; approved candidates move to Interview, rejected ones
+        or phone, nor their salary unless you add it to your note. They approve or reject each one, or ask you a question first; approved candidates move to {interview}, rejected ones
         to Rejected (client said no). They can change an answer for 30 minutes. The page shows them your name, email and phone (set your phone under Your account).
       </p>
       {people.length === 0 && <p className="warning">Choose candidates on the pipeline first.</p>}
@@ -94,7 +101,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
             const cvs = cvsAt(i);
             return (
               <tr key={p.applicationId}>
-                <td><a href={`#/candidates/${p.candidateId}`}>{p.name}</a> <span className={`badge ${p.stage}`}>{STAGE[p.stage]}</span></td>
+                <td><a href={`#/candidates/${p.candidateId}`}>{p.name}</a> <span className={`badge ${p.stage}`}>{stageLabel(p, columns, undefined)}</span></td>
                 <td>
                   {docs[i]?.isPending ? <span className="muted small">Loading CVs…</span> : cvs.length === 0 ? (
                     <span className="warning small">No formatted CV yet: make one (blind or formatted) on <a href={`#/candidates/${p.candidateId}`}>their page</a>.</span>

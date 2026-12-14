@@ -9,9 +9,9 @@ import { loadApplications } from "../../api/applications";
 import { jobApplicationsKey } from "../../api/keys";
 import { EmailCandidateSearch } from "./EmailCandidateSearch";
 import { salaryValues } from "./useFieldValues";
-import { STAGE } from "../../labels";
 import { IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { stageLabel, useJobColumns } from "../stages/columns";
 import type { AttachedProfile } from "./AttachedProfiles";
 import { blocksHtml, choiceKey, type CvChoice, DEFAULT_DETAILS, DETAILS, type Layout, missingDetails, type Person, type Profile, profilesOf, tableHtml } from "./shortlistHtml";
 
@@ -22,6 +22,9 @@ export type Shortlisted = {
   name: string;
   title?: string | null;
   stage?: Schemas["Stage"];
+  /** The job's own stage they are in, and its category (the job's stage names). */
+  step?: string | null;
+  category?: string | null;
   profile?: CvChoice | null;
   // The versions the details were read at: sending fails if they changed since.
   candidateVersion?: number;
@@ -140,6 +143,8 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
     enabled: jobId !== undefined,
     queryFn: ({ signal }) => loadApplications("job", jobId ?? "", signal),
   });
+  // The job's own stage names (its template's); without a job, the standard ones.
+  const columns = useJobColumns(jobId, onJob.data?.items);
   const more = (onJob.data?.items ?? []).filter((a) => a.stage !== "rejected" && a.stage !== "withdrawn" && !people.some((p) => p.candidateId === a.candidateId));
   const available = DETAILS.filter((d) => !d.salary || canSeeSalary);
   const chosen = available.filter((d) => details.includes(d.id));
@@ -177,7 +182,7 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
           <li key={p.candidateId} className="shortlist-row">
             <span className="shortlist-who">
               <strong>{shown[i]?.name || p.name}</strong>
-              <span className="muted small">{[p.title, p.stage ? STAGE[p.stage] : null].filter(Boolean).join(" · ")}</span>
+              <span className="muted small">{[p.title, p.stage ? stageLabel({ stage: p.stage, step: p.step, category: p.category }, columns, undefined) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {!attachProfiles ? (rowTool?.(p, shown[i]?.name || p.name) ?? null) : canSeeCvs ? (
               <select aria-label={`Profile to attach for ${p.name}`} value={choiceKey(list.profileOf(i))}
@@ -202,10 +207,10 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
         <label className="row small">+ Add from this job
           <select aria-label="Add a candidate from this job" value="" onChange={(e) => {
             const a = more.find((x) => x.id === e.target.value);
-            if (a) onPeople([...people, { candidateId: a.candidateId, applicationId: a.id, name: a.candidateName, title: a.candidateTitle, stage: a.stage }]);
+            if (a) onPeople([...people, { candidateId: a.candidateId, applicationId: a.id, name: a.candidateName, title: a.candidateTitle, stage: a.stage, step: a.step, category: a.category }]);
           }}>
             <option value="">Choose…</option>
-            {more.map((a) => <option key={a.id} value={a.id}>{a.candidateName} ({STAGE[a.stage]})</option>)}
+            {more.map((a) => <option key={a.id} value={a.id}>{a.candidateName} ({stageLabel(a, columns, undefined)})</option>)}
           </select>
         </label>
       )}

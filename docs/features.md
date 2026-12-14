@@ -1958,9 +1958,19 @@ the ad you are viewing, and AI-suggested titles.
   chooses a template (the job keeps its own copy: changing or deleting the
   template later leaves it as it is), or changes the stages for that job only.
   The board's columns, the Steps view, the move menus and the "next" buttons
-  follow the job's stages; a candidate in a stage that was removed stays in
-  the first stage of the same kind, or, with none of that kind left, in a
-  column of that kind until they move on.
+  follow the job's stages, and so does the candidate's page (1.196.5): on
+  the Jobs tab each job's **Move to…** offers that job's own stages in its
+  order (Shortlisted on a job whose template has it, the standard ones on
+  another) and its stage tag names the stage they are in, as do the "where
+  they are now" line, the client link and client email lists, and the stage
+  history ("Screening → Shortlisted", a move between two stages under one
+  category included; moves from before 1.196.5 are named by their category).
+  A candidate in a stage that was removed (the job's stages changed, or
+  another template chosen) stays in the first stage of the same kind, or,
+  with none of that kind left, in a column of that kind until they move on.
+  What counts across jobs (the jobs list's and dashboard's stage columns,
+  reports, the forecast, automations, Today) still goes by the six kinds and
+  the categories, which every template's stages fall under.
 - **Stage categories** ✅: every stage falls under a category, which the
   report's pipeline conversion counts by and a candidate's stage tag shows.
   Out of the box: Applied, Screening, Submitted, **1st Interview**, **2nd

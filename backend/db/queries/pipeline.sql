@@ -158,7 +158,7 @@ GROUP BY application_id, to_stage, to_category;
 -- Stage moves, newest first (the dashboard's timeline, or one candidate's;
 -- one job's, or since a moment: the assistant's Catch me up, 1.189.0).
 -- name: StageMoves :many
-SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.from_category, c.to_category, c.changed_at, c.changed_by, a.candidate_id, a.job_order_id
+SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.from_category, c.to_category, c.from_step, c.to_step, c.changed_at, c.changed_by, a.candidate_id, a.job_order_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE (sqlc.narg(candidate_id)::text IS NULL OR a.candidate_id = sqlc.narg(candidate_id)::text)
   AND (sqlc.narg(job_id)::text IS NULL OR a.job_order_id = sqlc.narg(job_id)::text)
@@ -244,6 +244,10 @@ UPDATE job_stage_plan SET template_id = NULL, customized = true WHERE template_i
 
 -- name: GetJobStagePlan :one
 SELECT * FROM job_stage_plan WHERE job_order_id = @job_order_id;
+
+-- The stage plans of several jobs at once (those without one are left out).
+-- name: JobStagePlans :many
+SELECT job_order_id, steps FROM job_stage_plan WHERE job_order_id = ANY(@job_ids::text[]);
 
 -- name: UpsertJobStagePlan :one
 INSERT INTO job_stage_plan (tenant_id, job_order_id, template_id, steps, customized, updated_by)

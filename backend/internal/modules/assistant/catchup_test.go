@@ -173,3 +173,19 @@ func TestCatchMeUpSaysHowACallEnded(t *testing.T) {
 	assert.Equal(t, "call_back", p.LastContact.Outcome)
 	assert.Empty(t, p.LastContact.Body)
 }
+
+func TestTheAIReadsAMoveByTheJobsOwnStages(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	screening, phone, shortlisted := "screening", "Phone screen", "Shortlisted"
+	h := History{Moves: []HistoryMove{
+		{OnJob: OnJob{ApplicationID: "a1", CandidateID: "c1", JobTitle: "Senior Auditor", CompanyName: "Maybank"},
+			From: &screening, To: "screening", FromStepName: &phone, ToStepName: &shortlisted, At: now},
+		{OnJob: OnJob{ApplicationID: "a2", CandidateID: "c2", JobTitle: "Auditor", CompanyName: "Maybank"}, To: "screening", At: now},
+	}}
+	raw, err := json.Marshal(CatchUpSections(Section{Title: "Job", Text: "Title: Senior Auditor"}, h, redact.Identity{}, now, zone))
+	require.NoError(t, err)
+	sent := string(raw)
+	assert.Contains(t, sent, "moved from Phone screen to Shortlisted", "a move within one kind, by the job's own stages")
+	assert.NotContains(t, sent, "moved from Screening to Screening")
+	assert.Contains(t, sent, "was added at Screening", "the kind's word when no stage of the job's was recorded")
+}

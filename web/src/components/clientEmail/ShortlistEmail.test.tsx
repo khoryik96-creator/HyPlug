@@ -24,9 +24,16 @@ const docs: Record<string, unknown[]> = {
   ],
 };
 
+// The job's own stages (its template's): the list names each one's stage so.
+const STAGES = { jobId: "jo_1", version: 1, source: "template", templateId: null, templateName: "Shortlist first", steps: [
+  { key: "s_new", label: "New", stage: "applied", category: "applied" }, { key: "s_offer", label: "Offer made", stage: "offer", category: "offer" },
+  { key: "s_placed", label: "Started", stage: "placed", category: "placed" },
+] };
+
 function setup() {
   vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params?: { path?: { candidateId?: string } } }) => {
     if (path === "/v1/me") return Promise.resolve(ok(testMe(ALL)));
+    if (path === "/v1/jobs/{jobId}/stages") return Promise.resolve(ok(STAGES));
     if (path === "/v1/email-templates") return Promise.resolve(ok({ items: [], placeholders: [], fields: [] }));
     if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: docs[init.params?.path?.candidateId ?? ""] ?? [] }));
     if (path === "/v1/jobs/{jobId}/applications") {
@@ -79,6 +86,13 @@ describe("emailing the client about several candidates", () => {
     expect(body.candidateId).toBeUndefined();
     expect(body.bodyHtml).toContain(`<span data-field="candidate.expectedSalary">RM 11,000 per month</span>`);
     expect(await within(panel).findByText(/on each candidate's emails/)).toBeTruthy();
+  });
+
+  it("names each one's stage as the job does (its template's)", async () => {
+    const { panel } = setup();
+    expect(await within(panel).findByText("Hub Supervisor · Offer made")).toBeTruthy();
+    expect(within(panel).getByText("Hub Supervisor · Started")).toBeTruthy();
+    expect(await within(panel).findByRole("option", { name: "Aisyah Rahman (New)" })).toBeTruthy();
   });
 
   it("adds more from the job and writes them as one table", async () => {
