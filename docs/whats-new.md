@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.5
+- On a candidate's page, Move to… and each job's stage now follow that job's own stage template, as on the job (Shortlisted, Sent to client and the like), for every job. Stage history, client links and client emails name the job's own stages too, and record moves such as Screening to Shortlisted.
+
 ## 1.196.4
 - The Today list on the dashboard shows only your own work: your tasks and reminders, notes that tag you, your interviews, the links you sent, and the applicants, offers, follow-ups and emails to approve on your own jobs and leads. Someone else's work no longer shows on yours.
 
