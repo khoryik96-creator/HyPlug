@@ -144,6 +144,44 @@ def test_name_shapes() -> None:
     assert name("CONTACT\nSeri Kembangan,\nMalaysia, 43300\n") is None  # addresses are not names
 
 
+def test_name_beside_a_column_or_a_title_in_capitals() -> None:
+    def name(text: str) -> str | None:
+        p = parse_cv(text)
+        assert_grounded(text, p)
+        return v(p.fullName)
+
+    # A column gap (a Word tab, or a page's two columns): the name is the first column,
+    # not a skill further down ("SAP FI").
+    two_columns = "LIM MEI LING   PROFILE\nFinance Manager   Chartered accountant.\nSKILLS\nSAP FI\n"
+    assert name(two_columns) == "Lim Mei Ling"
+    assert name("WONG KAR LEONG    SENIOR PROCUREMENT EXECUTIVE\nKlang, Selangor\n") == "Wong Kar Leong"
+    assert name("YUSUF HAKIM BIN SALLEH\tNETWORK ENGINEER\nKuala Lumpur\n") == "Yusuf Hakim Bin Salleh"
+    # On one line (a PDF's text): the name stops at its title's first word.
+    assert name("WONG KAR LEONG SENIOR PROCUREMENT EXECUTIVE\n") == "Wong Kar Leong"
+    assert name("YUSUF HAKIM BIN SALLEH NETWORK ENGINEER\n") == "Yusuf Hakim Bin Salleh"
+    assert name("LIM AH KOW IT MANAGER\n") == "Lim Ah Kow"
+    assert name("ONG BOON TAN SENIOR ENGINEER\n") == "Ong Boon Tan"  # "Tan": a surname, short
+
+
+def test_name_particles_labels_and_apostrophes() -> None:
+    def name(text: str) -> str | None:
+        p = parse_cv(text)
+        assert_grounded(text, p)
+        return v(p.fullName)
+
+    # "son of", "daughter of", Sarawak's "anak"; a town or estate is never the name.
+    assert name("Saravanan s/o Krishnan\nJurong West, Singapore\n") == "Saravanan s/o Krishnan"
+    assert name("Jurong West, Singapore\nSaravanan s/o Krishnan\n") == "Saravanan s/o Krishnan"
+    assert name("KAVITHA D/O MUNIANDY\n") == "Kavitha D/O Muniandy"
+    assert name("Jimmy anak Jengok\nKuching, Sarawak\n") == "Jimmy anak Jengok"
+    assert name("Tampines North\n") is None
+    # A Word table's row: "Name | : | value".
+    table = "PERSONAL PARTICULARS\nName | : | Nurul Syafiqah binti Ahmad Kamil\nNationality | : | Malaysian\n"
+    assert name(table) == "Nurul Syafiqah binti Ahmad Kamil"
+    # A word starting with an apostrophe (an Arabic letter).
+    assert name("Nur 'Aisyah binti Kamal\nShah Alam, Selangor\n") == "Nur 'Aisyah binti Kamal"
+
+
 def test_headings_and_skills() -> None:
     text = """C ON TA CT
 aina@example.com

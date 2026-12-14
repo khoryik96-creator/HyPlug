@@ -15,15 +15,23 @@ _CID_LIGATURES = {"332": "ft", "414": "tf", "415": "ti", "425": "tt", "427": "tt
 _CID = re.compile(r"\(cid:(\d+)\)")
 _SPACES = re.compile(r"[ \t\u00a0]+")
 _BLANK_LINES = re.compile(r"\n{3,}")
+# A column gap, as the CV readers split on it (3+ spaces).
+COLUMN_GAP = "   "
 
 
-def clean_text(text: str) -> str:
-    """Remove NULs and control noise, fix known ligature codes, tidy whitespace."""
+def clean_text(text: str, *, columns: bool = False) -> str:
+    """Remove NULs and control noise, fix known ligature codes, tidy whitespace.
+    With columns (a Word file's tabs), a tab becomes a column gap instead of a space."""
     text = _CID.sub(lambda m: _CID_LIGATURES.get(m.group(1), " "), text)
     text = "".join(ch for ch in text if ch in "\n\t" or ord(ch) >= 0x20)  # drops NUL and controls
-    lines = [
-        _SPACES.sub(" ", line).strip() for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    ]
+
+    def tidy(line: str) -> str:
+        if columns and "\t" in line:
+            cells = (_SPACES.sub(" ", cell).strip() for cell in line.split("\t"))
+            return COLUMN_GAP.join(cell for cell in cells if cell)
+        return _SPACES.sub(" ", line).strip()
+
+    lines = [tidy(line) for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
     return _BLANK_LINES.sub("\n\n", "\n".join(lines)).strip()
 
 
