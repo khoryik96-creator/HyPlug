@@ -1,7 +1,7 @@
 // Record call › Call sound (1.166.0): which recording device carries the
 // other side of a call on this computer (a call in the WhatsApp, Teams or
-// Zoom app), so Record call records both sides with no share window; and
-// how to turn one on, for Windows and for a Mac.
+// Zoom app), offered beside Record call ("or with Stereo Mix") to record both
+// sides with no share window; and how to turn one on, for Windows and a Mac.
 import { useEffect, useState } from "react";
 
 import { CALL_SOUND_EVENT } from "./callSound";
@@ -54,13 +54,12 @@ export function useCallSoundChoice(): [CallSound | null, (s: CallSound | null) =
   return [chosen, (s) => { saveCallSound(s); setChosen(s); }];
 }
 
-/** The Call sound link beside Record call: what is chosen, opening its panel. */
+/** The Call sound link beside Record call, opening its panel (the device chosen is offered beside Record call). */
 export function CallSoundLink({ chosen, open, onToggle }: { chosen: CallSound | null; open: boolean; onToggle: () => void }) {
   return (
     <button type="button" className="link small record-call-sound" aria-expanded={open} onClick={onToggle}
       title={`The other side of a call in the WhatsApp, Teams or Zoom app, recorded with no share window${chosen?.label ? `: ${chosen.label}` : ""}`}>
-      {/* "Stereo Mix (Realtek(R) Audio)" is shown as "Stereo Mix": the whole name is in the tip. */}
-      Call sound: {chosen ? chosen.label.split(" (")[0] || "chosen" : "not set"}
+      Call sound
     </button>
   );
 }
@@ -95,13 +94,14 @@ export function CallSoundPanel({ chosen, onChosen }: { chosen: CallSound | null;
         <div className="call-sound small" role="group" aria-label="Call sound">
           <p>
             For a call in the <b>WhatsApp, Teams or Zoom app</b>: pick the device that carries your computer&apos;s sound,
-            and <b>Record call</b> records you and the other person at once, with no share window.
+            and <b>or with</b> it, beside Record call, records you and the other person at once, with no share window.
+            <b> Record call</b> itself always asks what to share (the call&apos;s tab, with its sound).
           </p>
           <div className="row">
             {devices && devices.length > 0 ? (
               <label className="field">The other person&apos;s sound
                 <select value={chosen?.id ?? NONE} onChange={(e) => { pick(e.target.value); }}>
-                  <option value={NONE}>None: ask with the share window each time</option>
+                  <option value={NONE}>None</option>
                   {devices.map((d) => <option key={d.id} value={d.id}>{d.label || "A sound device"}</option>)}
                 </select>
               </label>

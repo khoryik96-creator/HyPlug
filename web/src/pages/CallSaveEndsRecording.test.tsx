@@ -12,6 +12,8 @@ import { CandidateCall } from "./ReferenceCheck";
 import { ScreeningCall } from "./ScreeningCall";
 
 const WORDS = "Still keen on the bank role. Expects RM 9k now.";
+const MORE = "Can start in March. Wants RM 10k."; // a second recording's words
+let recordings = 0;
 
 // A recorded call, without a browser's sharing: Start hears its words; End finishes it.
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
@@ -21,13 +23,13 @@ vi.mock("../components/dictation/useCallRecording", async (original) => ({
     const [state, setState] = useState<"idle" | "recording">("idle");
     return {
       state, error: null, seconds: 0, waiting: 0, lost: 0, clearError: () => undefined, stopWaiting: () => undefined,
-      start: () => { setState("recording"); onText(WORDS); return Promise.resolve(); },
+      start: () => { setState("recording"); onText(recordings++ === 0 ? WORDS : MORE); return Promise.resolve(); },
       end: () => { setState("idle"); onDone(95); },
     };
   },
 }));
 
-afterEach(() => { window.location.hash = ""; cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { window.location.hash = ""; cleanup(); vi.restoreAllMocks(); recordings = 0; });
 
 const KEEPER: Permission[] = ["notes:create", "dictations:create", "notes.sensitive:read", "candidates.compensation:read"];
 
@@ -66,6 +68,26 @@ it("brings up End, lit red, when Save is pressed while recording, then saves the
     body: "Next steps: Call back on Monday", transcript: WORDS, // the salary talk only in the whole call, a sensitive note
   });
   expect(post.mock.calls.some((c) => c[0] === "/v1/dictations/sorts"), "not sorted").toBe(false);
+});
+
+it("records again after End, and Save pressed during the second recording saves both in the one note, unsorted", async () => {
+  const { candidate, post } = serve();
+  renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={KEEPER} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+  fireEvent.click(await screen.findByRole("button", { name: "End" }));
+  expect(await screen.findByText(/call is in the call notes/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Record call" })); // back after End: the call went on, or dropped
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value).toBe(`${WORDS} ${MORE}`);
+  fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));
+  await endWhenAsked(post);
+  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
+  expect(notes).toHaveLength(1);
+  expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({
+    subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
+    body: "Next steps: Call back on Monday", transcript: `${WORDS}\n\n${MORE}`, // both recordings, in order, only in the whole call
+  });
 });
 
 it("does not save the ended call for someone who may not keep a whole call (its words are sorted first, as before)", async () => {

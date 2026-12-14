@@ -9,7 +9,8 @@ import { STOP_WAITING_AFTER_MS } from "./RecordCall";
 import { api } from "../../api/client";
 import { ok } from "../../test-utils";
 import { BUSY_MAX_MS } from "./pieces";
-import { LATE_MS, NO_CALL_SOUND, PART_MS } from "./useCallRecording";
+import { NO_CALL_SOUND } from "./callShare";
+import { LATE_MS, PART_MS } from "./useCallRecording";
 
 fakeCallBrowser();
 

@@ -42,15 +42,20 @@ class FakeAudioContext {
 }
 class FakeMediaStream { constructor(public tracks: unknown[]) {} getTracks() { return this.tracks; } }
 
-type Track = { kind: string; stop: () => void; addEventListener: (e: string, f: () => void) => void; ended?: () => void };
-const track = (kind: string): Track => {
+type Track = {
+  kind: string; stop: () => void; addEventListener: (e: string, f: () => void) => void; ended?: () => void;
+  getSettings?: () => { displaySurface?: string };
+};
+const track = (kind: string, surface?: string): Track => {
   const t: Track = { kind, stop: vi.fn(), addEventListener: (_e, f) => { t.ended = f; } };
+  if (surface) t.getSettings = () => ({ displaySurface: surface });
   return t;
 };
 export let shared: Track[] = [];
-/** sound: the call's sound was shared; refused: the browser's error for the mic (once). */
-export function browser({ sound = true, refused }: { sound?: boolean; refused?: DOMException } = {}) {
-  shared = sound ? [track("video"), track("audio")] : [track("video")];
+/** sound: the call's sound was shared; refused: the browser's error for the mic (once); surface: what was shared
+ *  ("browser": a tab, "window", "monitor"; left out: the browser does not say). */
+export function browser({ sound = true, refused, surface }: { sound?: boolean; refused?: DOMException; surface?: string } = {}) {
+  shared = sound ? [track("video", surface), track("audio")] : [track("video", surface)];
   const mic = vi.fn().mockResolvedValue({ getTracks: () => [track("audio")] });
   if (refused) mic.mockRejectedValueOnce(refused);
   // The call's sound handed over by the companion's shortcut (a tab's, or the screen's), else the microphone.
@@ -61,17 +66,12 @@ export function browser({ sound = true, refused }: { sound?: boolean; refused?: 
     return Promise.resolve({ getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio") });
   };
   const getUserMedia = vi.fn().mockImplementation(handed);
-  Object.defineProperty(navigator, "mediaDevices", {
-    configurable: true,
-    value: {
-      getUserMedia,
-      getDisplayMedia: vi.fn().mockImplementation(() => {
-        events.push("share picked");
-        return Promise.resolve({ getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio") });
-      }),
-    },
+  const getDisplayMedia = vi.fn().mockImplementation(() => {
+    events.push("share picked");
+    return Promise.resolve({ getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio") });
   });
-  return { mic, getUserMedia };
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia, getDisplayMedia } });
+  return { mic, getUserMedia, getDisplayMedia };
 }
 
 /**

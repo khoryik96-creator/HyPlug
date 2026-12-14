@@ -146,7 +146,9 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
           </label>
         )}
         {canSpeak && kind === "call" && !busy && canRecordCall() && (
-          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(); }} />
+          <RecordCallButton starting={rec.state === "starting"} onStart={(withCallSound) => {
+            callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(withCallSound);
+          }} />
         )}
       </div>
       {Object.keys(errors).length === 0 && <div className="full"><ErrorMessage error={save.error} /></div>}

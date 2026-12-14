@@ -73,6 +73,21 @@ describe("recording a call with the companion's shortcut", () => {
     expect(companionTold()).toContain("callEnded");
   });
 
+  it("once the call is ended, the shortcut records into the same call box again, after the first call's words", async () => {
+    callBrowser();
+    server(["Hello Siti.", "Can start in March."], false);
+    render(<Screen />);
+    await ask({ step: "record", kind: "tab", streamId: "tab-stream", audio: true });
+    await screen.findByText(/Recording ·/);
+    await ask({ step: "stop" });
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello Siti."); }, { timeout: 8000 });
+    expect(await ask({ step: "ask", kind: "tab" }), "the call box still offers Record call").toEqual({ ready: true });
+    expect(await ask({ step: "record", kind: "tab", streamId: "tab-stream", audio: true })).toEqual({ started: true });
+    await screen.findByText(/Recording ·/);
+    await ask({ step: "stop" });
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello Siti.\n\nCan start in March."); }, { timeout: 8000 });
+  }, 20000);
+
   it("the WhatsApp app: the screen's sound shared in Chrome's window, not played back", async () => {
     const { getUserMedia } = callBrowser();
     server(["Hello Siti."], false);

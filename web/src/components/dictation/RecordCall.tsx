@@ -32,8 +32,14 @@ export function useElapsed(on: boolean): number {
   return seconds;
 }
 
-/** Record call, and (i) for how to share the call's sound (both sides are recorded). */
-export function RecordCallButton({ onStart, starting }: { onStart: () => void; starting: boolean }) {
+/** "Stereo Mix (Realtek(R) Audio)" said as "Stereo Mix": the whole name is in the tip. */
+export const shortName = (label: string) => label.split(" (")[0] || "the Call sound device";
+
+/**
+ * Record call (the share window, every time: the call's tab and its sound), (i) for how to share it, and,
+ * when a Call sound device is chosen on this computer, "or with Stereo Mix": that device instead, for this call.
+ */
+export function RecordCallButton({ onStart, starting }: { onStart: (withCallSound: boolean) => void; starting: boolean }) {
   const [how, setHow] = useState(false);
   const [sound, setSound] = useCallSoundChoice(); // the device for a desktop app's call (1.166.0)
   const [soundOpen, setSoundOpen] = useState(false);
@@ -42,12 +48,18 @@ export function RecordCallButton({ onStart, starting }: { onStart: () => void; s
   return (
     <>
       <span className="record-call">
-        <button type="button" className="record-call-start" disabled={starting} onClick={onStart}
-          title="Records both sides of a call on this computer">
+        <button type="button" className="record-call-start" disabled={starting} onClick={() => { onStart(false); }}
+          title="Records both sides of a call: pick the call’s tab and tick Also share tab audio">
           <RecordIcon /> {starting ? "Starting…" : "Record call"}
         </button>
         <button type="button" className="link record-call-how" aria-label="How to share the call" aria-expanded={how}
           aria-controls={how ? tip : undefined} onClick={() => { setHow(!how); }}><InfoIcon /></button>
+        {sound && (
+          <button type="button" className="link small record-call-device" disabled={starting} onClick={() => { onStart(true); }}
+            title={`Records you and the other person from ${sound.label || "the Call sound device"}, with no share window`}>
+            or with {shortName(sound.label)}
+          </button>
+        )}
         <CallSoundLink chosen={sound} open={soundOpen} onToggle={() => { setSoundOpen(!soundOpen); }} />
       </span>
       {soundOpen && <CallSoundPanel chosen={sound} onChosen={setSound} />}

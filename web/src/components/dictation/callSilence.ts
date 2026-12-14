@@ -27,7 +27,7 @@ export function callSideSilent(l: Listened): boolean {
 export function silentCallSide(device: string | null): string {
   return device
     ? `Only your side is being recorded: no sound is coming from ${device}. With earphones in, set the call app’s speaker `
-      + "to CABLE Input (VB-Audio Cable), or clear Call sound to share the call’s tab or screen instead."
+      + "to CABLE Input (VB-Audio Cable), or End and choose Record call to share the call’s tab instead."
     : "Only your side is being recorded: the shared tab or screen has no sound. End, then share again and tick "
       + "“Also share tab audio” (a tab) or “Share system audio” (the entire screen).";
 }
