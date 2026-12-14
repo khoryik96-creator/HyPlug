@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.6
+- A button that opens a panel, such as Stages above a job's candidates, now stays lit while its panel is open, so you can see it is the one to click again to close it.
+- On a phone, the Stages panel fits the screen, and a long name in the open-records strip ends in "…" instead of running under Select all.
+
 ## 1.196.5
 - On a candidate's page, Move to… and each job's stage now follow that job's own stage template, as on the job (Shortlisted, Sent to client and the like), for every job. Stage history, client links and client emails name the job's own stages too, and record moves such as Screening to Shortlisted.
 
