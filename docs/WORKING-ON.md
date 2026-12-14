@@ -19,6 +19,14 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Outlook throttled ("ApplicationThrottled") and changes not confirmed
+- Who: Claude (account A), session "HyPlug product review" (14 Dec)
+- Branch: claude/outlook-throttle
+- Touches: the emails module's Outlook calls (sync, reading, actions, sending), calendars' Outlook calls if they share the limit
+- Started: 14 Dec 2026    Last update: 14 Dec 2026
+- State: in progress
+- Next: keep each mailbox under Microsoft's 4 requests at a time, honour its wait, say plainly when Outlook was busy; ship as 1.196.2.
+
 ### Code review of 1.192.0-1.196.0 and its fixes
 - Who: Claude (account A), session "HyPlug product review" (14 Dec)
 - Branch: claude/review-dup, claude/review-cv, claude/review-co, claude/review-ja1, claude/review-ja2 (combined into one 1.196.1)
