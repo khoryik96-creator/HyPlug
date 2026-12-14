@@ -253,7 +253,9 @@ was busy with (503) is asked again only when doing it twice does the same
 (reading, marking read, flagging, moving). Still refused, a change says
 *Outlook is busy right now and did not make the change. Try again in a
 minute.*; *Outlook did not confirm the change* stays for a change whose
-outcome is not known (no answer, or a reply or send Outlook was busy with).
+outcome is not known (no answer, or a reply or send Outlook was busy with),
+and for one Outlook made but then refused to show back (a draft's file or
+pictures); a change Outlook was busy with and then refused stays *busy*.
 The sync's next run is never sooner than Microsoft asked, and the mailbox
 says *Outlook asked HyPlug to slow down; HyPlug will carry on in N minutes.*
 (or *Outlook is busy right now; …* for a 503). Turns and waits are kept in

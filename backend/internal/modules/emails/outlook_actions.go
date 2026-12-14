@@ -60,6 +60,18 @@ func outlookFailure(err error, write bool) error {
 	return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, message)
 }
 
+// afterChange is err from a request made once Outlook has made the change
+// (reading it back, or a step after it): Outlook refusing that one (429)
+// leaves the change made, so it is said as not confirmed, never as a change
+// Outlook did not make (outlookFailure).
+func afterChange(err error) error {
+	var graph *outlookGraphError
+	if errors.As(err, &graph) && graph.status == http.StatusTooManyRequests {
+		return &outlookGraphError{retry: graph.retry}
+	}
+	return err
+}
+
 // outlookChangeFailure is outlookFailure for a change that does the same
 // when made twice (read, flag, move): Outlook busy (503) is said plainly, as
 // trying it again is safe.

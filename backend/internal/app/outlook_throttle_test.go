@@ -259,3 +259,87 @@ func TestAWaitMicrosoftAsksForHoldsTheWholeMailbox(t *testing.T) {
 	assert.Contains(t, string(r.Body), "Outlook is busy right now and did not make the change. Try again in a minute.")
 	assert.Equal(t, before, m.g.asked.Load(), "Microsoft is not asked while it asked HyPlug to wait")
 }
+
+// busyAfter is a fake Microsoft that, once it is asked what after names,
+// answers the next requests that match with 429 (Retry-After: 1), as many as
+// it was armed with.
+type busyAfter struct {
+	next         http.Handler
+	mu           sync.Mutex
+	after, match string // "METHOD /path"
+	times, left  int
+}
+
+func (b *busyAfter) arm(after, match string, times int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.after, b.match, b.times, b.left = after, match, times, 0
+}
+
+func (b *busyAfter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	key := r.Method + " " + r.URL.Path
+	b.mu.Lock()
+	busy := b.left > 0 && key == b.match
+	if busy {
+		b.left--
+	}
+	if key == b.after {
+		b.left, b.after = b.times, ""
+	}
+	b.mu.Unlock()
+	if busy {
+		w.Header().Set("Retry-After", "1")
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+	b.next.ServeHTTP(w, r)
+}
+
+// A change Outlook made, then too busy to show it back (or for the step
+// after it): the person is told the change is not confirmed, never that
+// Outlook did not make it.
+func TestAnOutlookChangeMadeThenSlowedDownIsNotSaidAsNotMade(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	user := tenant.Users[api.RoleRecruiter].Token
+	f := newDraftFilesProvider()
+	busy := &busyAfter{next: http.HandlerFunc(f.serve)}
+	connectTestOutlook(t, a, user, busy)
+	require.Equal(t, http.StatusNoContent, a.request("POST", "/v1/outlook/mail", user, nil).Status)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	draft := createDraftForTest(t, a, user)
+	f.mu.Lock()
+	var remote string
+	for id := range f.drafts {
+		remote = id
+	}
+	f.mu.Unlock()
+	message := "/me/messages/" + remote
+
+	// The file attached; reading the draft back slowed down, and again.
+	busy.arm("POST "+message+"/attachments", "GET "+message, 2)
+	r := addDraftFileForTest(t, a, user, draft.MessageId, draft.Version)
+	require.Equal(t, http.StatusServiceUnavailable, r.Status, "%s", r.Body)
+	assert.Contains(t, string(r.Body), "Outlook did not confirm the change. Check Outlook before trying again.")
+	assert.NotContains(t, string(r.Body), "did not make the change")
+	f.mu.Lock()
+	assert.Len(t, f.files[remote], 1, "Outlook has the file")
+	f.mu.Unlock()
+
+	// The draft saved as it is scheduled; its pictures' check slowed down, and again.
+	r = a.request("GET", "/v1/outlook/drafts/"+draft.MessageId, user, nil)
+	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+	r.JSON(&draft)
+	busy.arm("PATCH "+message, "GET "+message+"/attachments", 2)
+	r = a.request("PUT", "/v1/outlook/drafts/"+draft.MessageId+"/send", user, map[string]any{
+		"draftVersion": draft.Version, "expectedVersion": 0, "sendAt": time.Now().Add(time.Hour),
+		"changes": map[string]any{"subject": "Tuesday interview", "bodyHtml": "<p>See you on Tuesday.</p>"},
+	})
+	require.Equal(t, http.StatusServiceUnavailable, r.Status, "%s", r.Body)
+	assert.Contains(t, string(r.Body), "Outlook did not confirm the change. Check Outlook before trying again.")
+	assert.NotContains(t, string(r.Body), "did not make the change")
+	f.mu.Lock()
+	assert.Equal(t, "Tuesday interview", f.drafts[remote]["subject"], "Outlook saved the draft")
+	f.mu.Unlock()
+}

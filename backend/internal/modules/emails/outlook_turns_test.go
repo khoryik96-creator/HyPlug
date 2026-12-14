@@ -2,12 +2,15 @@ package emails
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 )
 
 // Only what Microsoft did not do, or what does the same when done twice, is
@@ -82,4 +85,25 @@ func TestOutlookSyncSaysASlowDownPlainly(t *testing.T) {
 	} {
 		assert.Equal(t, words, inMinutes(wait), wait.String())
 	}
+}
+
+// A change Outlook was busy with (503) may have been made then: asked once
+// more and refused (429), it is still said as busy, never as a change
+// Outlook did not make.
+func TestAChangeBusyThenSlowedDownIsNotSaidAsNotMade(t *testing.T) {
+	t.Parallel()
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Retry-After", "1")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	s := &Service{connections: ConnectionSettings{HTTPClient: server.Client()}, graph: graphlimit.New(2)}
+	err := s.outlookRequest(t.Context(), "token", http.MethodPatch, server.URL+"/me/messages/AAMk", map[string]bool{"isRead": true}, nil)
+	assert.Equal(t, int32(2), asked.Load(), "asked once more")
+	assert.Equal(t, outlookBusy, said(t, outlookChangeFailure(err)), "Outlook may have made it the first time")
 }

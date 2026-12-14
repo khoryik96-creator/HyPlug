@@ -208,7 +208,7 @@ func (s *Service) scheduleOutlook(ctx context.Context, p authz.Principal, id str
 					return err
 				}
 				if remote, err = s.withDraftBanners(ctx, q, draft.token, remote, *in.Changes); err != nil {
-					return outlookDraftWriteFailure(err)
+					return outlookDraftWriteFailure(afterChange(err)) // the draft is saved already
 				}
 				if err := s.checkOutlookEnvelope(ctx, tx, p.TenantID, draftEnvelope(remote, nil)); err != nil {
 					return err

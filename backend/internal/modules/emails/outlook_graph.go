@@ -138,7 +138,16 @@ func (s *Service) openOutlookResponse(ctx context.Context, token, method, target
 		return nil, err
 	case <-timer.C:
 	}
-	return s.outlookAttempt(ctx, token, method, target, data, etag)
+	response, err = s.outlookAttempt(ctx, token, method, target, data, etag)
+	var again *outlookGraphError
+	if method != http.MethodGet && graph.status == http.StatusServiceUnavailable &&
+		errors.As(err, &again) && again.status == http.StatusTooManyRequests {
+		// The change may have been made while Outlook was busy: refused
+		// the second time, it is still busy, never a change not made.
+		graph.retry = again.retry
+		return nil, graph
+	}
+	return response, err
 }
 
 // outlookAgain is whether a failed request is asked once more: Microsoft
