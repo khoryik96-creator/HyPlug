@@ -73,6 +73,15 @@ def test_a_long_stretch_without_stops_is_read_in_pieces_cut_between_words() -> N
     assert " ".join(pieces).split() == words.split(), "every word kept, in order"
 
 
+def test_a_long_stretch_without_spaces_is_never_cut_inside_a_numbers_placeholder() -> None:
+    # Chinese, no stop for a while: cut at the limit, but a placeholder there stays whole for Go to find.
+    text = "他说" * 149 + "⟨12⟩" + "个月通知期" * 4
+    pieces = sentences(text)
+    assert len(pieces) > 1
+    assert "".join(pieces) == text, "every character kept, in order"
+    assert any("⟨12⟩" in p for p in pieces)
+
+
 def test_a_section_is_read_by_its_name_its_description_and_what_people_say() -> None:
     own = anchors(DictationSection(key="rfl", label="RFL"))
     assert own[0] == "RFL"
