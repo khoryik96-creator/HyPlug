@@ -17,27 +17,30 @@ func TestOutlookAsksAgainOnlyWhatIsSafe(t *testing.T) {
 	soon, later := time.Now().Add(2*time.Second), time.Now().Add(time.Minute)
 	message := "https://graph.microsoft.com/v1.0/me/messages/AAMk"
 	for _, c := range []struct {
-		why    string
-		err    *outlookGraphError
-		method string
-		target string
-		again  bool
+		why         string
+		err         *outlookGraphError
+		method      string
+		target      string
+		conditional bool
+		again       bool
 	}{
-		{"slowed down: Microsoft did nothing", &outlookGraphError{status: 429, retry: soon}, http.MethodPost, message + "/replyAll", true},
-		{"slowed down with no wait named", &outlookGraphError{status: 429}, http.MethodPatch, message, true},
-		{"a long wait: not within the request", &outlookGraphError{status: 429, retry: later}, http.MethodPatch, message, false},
-		{"refused here while the mailbox waits", &outlookGraphError{status: 429, retry: soon, paused: true}, http.MethodGet, message, false},
-		{"busy, reading", &outlookGraphError{status: 503}, http.MethodGet, message, true},
-		{"busy, setting a field", &outlookGraphError{status: 503, retry: soon}, http.MethodPatch, message, true},
-		{"busy, deleting", &outlookGraphError{status: 503}, http.MethodDelete, message, true},
-		{"busy, moving (its id stays)", &outlookGraphError{status: 503}, http.MethodPost, message + "/move", true},
-		{"busy, a reply: it may have gone", &outlookGraphError{status: 503}, http.MethodPost, message + "/replyAll", false},
-		{"busy, a send: it may have gone", &outlookGraphError{status: 503}, http.MethodPost, message + "/send", false},
-		{"busy for long", &outlookGraphError{status: 503, retry: later}, http.MethodGet, message, false},
-		{"another failure", &outlookGraphError{status: 500}, http.MethodGet, message, false},
-		{"no answer", &outlookGraphError{}, http.MethodGet, message, false},
+		{"slowed down: Microsoft did nothing", &outlookGraphError{status: 429, retry: soon}, http.MethodPost, message + "/replyAll", false, true},
+		{"slowed down with no wait named", &outlookGraphError{status: 429}, http.MethodPatch, message, false, true},
+		{"a long wait: not within the request", &outlookGraphError{status: 429, retry: later}, http.MethodPatch, message, false, false},
+		{"refused here while the mailbox waits", &outlookGraphError{status: 429, retry: soon, paused: true}, http.MethodGet, message, false, false},
+		{"busy, reading", &outlookGraphError{status: 503}, http.MethodGet, message, false, true},
+		{"busy, setting a field", &outlookGraphError{status: 503, retry: soon}, http.MethodPatch, message, false, true},
+		{"busy, deleting: it may be gone", &outlookGraphError{status: 503}, http.MethodDelete, message, false, false},
+		{"busy, saving a draft only if unchanged", &outlookGraphError{status: 503}, http.MethodPatch, message, true, false},
+		{"slowed down, saving a draft only if unchanged", &outlookGraphError{status: 429}, http.MethodPatch, message, true, true},
+		{"busy, moving (its id stays)", &outlookGraphError{status: 503}, http.MethodPost, message + "/move", false, true},
+		{"busy, a reply: it may have gone", &outlookGraphError{status: 503}, http.MethodPost, message + "/replyAll", false, false},
+		{"busy, a send: it may have gone", &outlookGraphError{status: 503}, http.MethodPost, message + "/send", false, false},
+		{"busy for long", &outlookGraphError{status: 503, retry: later}, http.MethodGet, message, false, false},
+		{"another failure", &outlookGraphError{status: 500}, http.MethodGet, message, false, false},
+		{"no answer", &outlookGraphError{}, http.MethodGet, message, false, false},
 	} {
-		assert.Equal(t, c.again, outlookAgain(c.err, c.method, c.target), c.why)
+		assert.Equal(t, c.again, outlookAgain(c.err, c.method, c.target, c.conditional), c.why)
 	}
 }
 

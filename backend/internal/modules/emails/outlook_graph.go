@@ -128,7 +128,7 @@ const outlookRetryGap = time.Second
 func (s *Service) openOutlookResponse(ctx context.Context, token, method, target string, data []byte, etag string) (*http.Response, error) {
 	response, err := s.outlookAttempt(ctx, token, method, target, data, etag)
 	var graph *outlookGraphError
-	if !errors.As(err, &graph) || !outlookAgain(graph, method, target) {
+	if !errors.As(err, &graph) || !outlookAgain(graph, method, target, etag != "") {
 		return response, err
 	}
 	timer := time.NewTimer(max(time.Until(graph.retry), outlookRetryGap))
@@ -143,10 +143,11 @@ func (s *Service) openOutlookResponse(ctx context.Context, token, method, target
 
 // outlookAgain is whether a failed request is asked once more: Microsoft
 // asked HyPlug to slow down (429: it did nothing), or was busy (503) with a
-// request that does the same when made twice (reading, setting fields,
-// deleting, moving: ids stay as they are); and only when its wait is short.
-// One refused here, as the mailbox waits a longer wait, is not.
-func outlookAgain(err *outlookGraphError, method, target string) bool {
+// request that does the same when made twice (reading, setting a message's
+// fields, moving it: ids stay as they are; not one made only if the item is
+// unchanged, which would then be refused as changed); and only when its wait
+// is short. One refused here, as the mailbox waits a longer wait, is not.
+func outlookAgain(err *outlookGraphError, method, target string, conditional bool) bool {
 	if err.paused || time.Until(err.retry) > graphlimit.Patience {
 		return false
 	}
@@ -155,8 +156,10 @@ func outlookAgain(err *outlookGraphError, method, target string) bool {
 		return true
 	case http.StatusServiceUnavailable:
 		switch method {
-		case http.MethodGet, http.MethodPatch, http.MethodDelete:
+		case http.MethodGet:
 			return true
+		case http.MethodPatch:
+			return !conditional
 		case http.MethodPost:
 			return strings.HasSuffix(target, "/move")
 		}
