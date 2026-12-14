@@ -114,7 +114,7 @@ func (s *Service) changeDraftAttachment(ctx context.Context, p authz.Principal, 
 		providerChanged = true
 		remote, err := s.readRemoteDraft(remoteCtx, draft.token, draft.row.RemoteID)
 		if err != nil || !remote.IsDraft {
-			providerErr = outlookFailure(err, true)
+			providerErr = outlookFailure(afterChange(err), true) // the file is attached (or removed) already
 			return nil
 		}
 		row, err := saveOutlookDraftIndex(ctx, q, draft.box.ID, draft.row.FolderID, remote)

@@ -14,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/calendars/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ical"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
@@ -80,9 +81,13 @@ type Module struct {
 }
 
 func New(pool *pgxpool.Pool) *Module {
-	s := &Service{pool: pool, now: time.Now, netSlots: make(chan struct{}, networkConns)}
+	s := &Service{pool: pool, now: time.Now, netSlots: make(chan struct{}, networkConns), turns: graphlimit.New(graphlimit.Share)}
 	return &Module{service: s, HTTP: &HTTP{svc: s}}
 }
+
+// LimitGraphWith shares each Outlook mailbox's turns with Microsoft with the
+// mail's requests, which count towards the same limits (graphlimit).
+func (m *Module) LimitGraphWith(l *graphlimit.Limiter) { m.service.turns = l }
 func (m *Module) ConnectOutlookWith(deps Deps, c Config) {
 	if c.HTTP == nil {
 		c.HTTP = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}

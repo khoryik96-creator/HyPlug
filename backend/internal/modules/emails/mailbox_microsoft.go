@@ -139,7 +139,7 @@ func (s *Service) putMicrosoftAttachment(ctx context.Context, endpoint OAuthProv
 	if !s.trustedUploadURL(session.UploadURL, endpoint.SendURL) {
 		return errors.New("mail provider returned an invalid attachment upload address")
 	}
-	return s.uploadMicrosoftPart(ctx, session.UploadURL, part.Data)
+	return s.uploadMicrosoftPart(ctx, token, session.UploadURL, part.Data)
 }
 func (s *Service) trustedUploadURL(address, sendURL string) bool {
 	parsed, err := url.Parse(address)
@@ -154,25 +154,41 @@ func (s *Service) trustedUploadURL(address, sendURL string) bool {
 	origin, err := url.Parse(sendURL)
 	return s.connections.AllowPrivate && err == nil && origin.Host == parsed.Host && origin.Scheme == parsed.Scheme
 }
-func (s *Service) uploadMicrosoftPart(ctx context.Context, address string, data []byte) error {
+
+// uploadMicrosoftPart sends a large file in pieces to its upload session,
+// each in the mailbox's turn (token names the mailbox; it is never sent).
+func (s *Service) uploadMicrosoftPart(ctx context.Context, token, address string, data []byte) error {
 	const chunk = 10 * 320 * 1024
 	for start := 0; start < len(data); start += chunk {
 		end := min(start+chunk, len(data))
-		req, err := http.NewRequestWithContext(ctx, "PUT", address, strings.NewReader(string(data[start:end])))
-		if err != nil {
-			return errors.New("attachment upload could not be created")
+		if err := s.uploadMicrosoftPiece(ctx, token, address, data, start, end); err != nil {
+			return err
 		}
-		req.Header.Set("Content-Type", "application/octet-stream")
-		req.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end-1, len(data)))
-		// uploadUrl is already authorized; a bearer token must never be sent there.
-		response, err := s.connections.HTTPClient.Do(req)
-		if err != nil {
-			return errors.New("attachment upload could not reach the mail provider")
-		}
-		_ = response.Body.Close()
-		if response.StatusCode/100 != 2 {
-			return fmt.Errorf("attachment upload was refused (HTTP %d)", response.StatusCode)
-		}
+	}
+	return nil
+}
+
+func (s *Service) uploadMicrosoftPiece(ctx context.Context, token, address string, data []byte, start, end int) error {
+	req, err := http.NewRequestWithContext(ctx, "PUT", address, strings.NewReader(string(data[start:end])))
+	if err != nil {
+		return errors.New("attachment upload could not be created")
+	}
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end-1, len(data)))
+	release, err := s.graph.Take(ctx, token)
+	if err != nil {
+		return errors.New("mail provider is temporarily unavailable (HTTP 429)")
+	}
+	defer release()
+	// uploadUrl is already authorized; a bearer token must never be sent there.
+	response, err := s.connections.HTTPClient.Do(req)
+	if err != nil {
+		return errors.New("attachment upload could not reach the mail provider")
+	}
+	_ = response.Body.Close()
+	if response.StatusCode/100 != 2 {
+		s.graph.Heed(token, response.StatusCode, response.Header)
+		return fmt.Errorf("attachment upload was refused (HTTP %d)", response.StatusCode)
 	}
 	return nil
 }

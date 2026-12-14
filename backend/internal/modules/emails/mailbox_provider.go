@@ -43,6 +43,12 @@ func (s *Service) mailboxRequest(ctx context.Context, method, target, contentTyp
 	req.Header.Set("Content-Type", contentType)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+		// The mailbox's turn (graphlimit): nothing is sent until it comes.
+		release, err := s.graph.Take(ctx, token)
+		if err != nil {
+			return nil, errors.New("mail provider is temporarily unavailable (HTTP 429)")
+		}
+		defer release()
 	}
 	response, err := s.connections.HTTPClient.Do(req)
 	if err != nil {
@@ -60,6 +66,9 @@ func (s *Service) mailboxRequest(ctx context.Context, method, target, contentTyp
 		return nil, errors.New("mail provider response could not be read")
 	}
 	if response.StatusCode/100 != 2 {
+		if token != "" {
+			s.graph.Heed(token, response.StatusCode, response.Header)
+		}
 		if submitting && response.StatusCode >= 500 {
 			return nil, mail.ErrUncertain
 		}
@@ -141,6 +150,7 @@ func (s *Service) mailboxAccessIn(ctx context.Context, tx pgx.Tx, row store.Emai
 		return "", fmt.Errorf("%w: reconnect the mailbox after its encryption settings changed", mail.ErrPermanent)
 	}
 	if time.Until(secret.ExpiresAt) > time.Minute {
+		s.graph.Name(secret.AccessToken, row.Address)
 		return secret.AccessToken, nil
 	}
 	if secret.RefreshToken == "" {
@@ -166,6 +176,7 @@ func (s *Service) mailboxAccessIn(ctx context.Context, tx pgx.Tx, row store.Emai
 	if err = store.New(tx).RefreshMailboxSecret(ctx, store.RefreshMailboxSecretParams{ID: row.ID, SealedSecret: sealed}); err != nil {
 		return "", err
 	}
+	s.graph.Name(refreshed.AccessToken, row.Address)
 	return refreshed.AccessToken, nil
 }
 
@@ -211,6 +222,7 @@ func (s *Service) mailboxAccess(ctx context.Context, row store.EmailMailbox) (st
 		return "", fmt.Errorf("%w: reconnect the mailbox after its encryption settings changed", mail.ErrPermanent)
 	}
 	if time.Until(secret.ExpiresAt) > time.Minute {
+		s.graph.Name(secret.AccessToken, row.Address) // its requests take the mailbox's turns (graphlimit)
 		return secret.AccessToken, nil
 	}
 	config := s.pool.Config()

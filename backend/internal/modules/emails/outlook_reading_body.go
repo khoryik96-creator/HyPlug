@@ -3,7 +3,6 @@ package emails
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"net/http"
 	"net/url"
 	"path"
@@ -137,8 +136,9 @@ func person(r outlookRecipient) api.OutlookPerson {
 }
 
 // inlineImagesAtOnce is how many pictures sent with a message are fetched
-// from Outlook at the same time: two, as Microsoft lets a mailbox answer only
-// four requests at once and the sync and the page's loading ahead use it too.
+// from Outlook at the same time: two, the mailbox's turns in the API
+// (graphlimit.Share, of the four Microsoft lets it have at once); more would
+// only wait for theirs.
 const inlineImagesAtOnce = 2
 
 // inlineImages are the pictures sent with a message that its HTML shows
@@ -211,23 +211,13 @@ type inlinePicture struct {
 }
 
 // inlineImage is one picture sent with a message, if its HTML shows it. A
-// "too busy" answer is tried once more after the wait Outlook asks (at most 2 s).
+// "too busy" answer is tried once more after a short wait Outlook asks
+// (openOutlookResponse).
 func (s *Service) inlineImage(ctx context.Context, token, path, attachmentID string, wanted map[string]bool) inlinePicture {
 	var file struct {
 		ContentID, ContentType, ContentBytes string
 	}
-	err := s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments/"+url.PathEscape(attachmentID), nil, &file)
-	var graph *outlookGraphError
-	if errors.As(err, &graph) && graph.status == http.StatusTooManyRequests {
-		wait := min(max(time.Until(graph.retry), 200*time.Millisecond), 2*time.Second)
-		select {
-		case <-ctx.Done():
-			return inlinePicture{failed: true}
-		case <-time.After(wait):
-		}
-		err = s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments/"+url.PathEscape(attachmentID), nil, &file)
-	}
-	if err != nil {
+	if err := s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments/"+url.PathEscape(attachmentID), nil, &file); err != nil {
 		return inlinePicture{failed: true}
 	}
 	id := contentID(file.ContentID)

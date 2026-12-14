@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.2
+- Outlook mail no longer gets HyPlug slowed down by Microsoft: HyPlug keeps to Microsoft's limit of requests at a time for each mailbox, waits when asked, and tries a change again once. If Outlook is still busy it says so plainly and that nothing was changed.
+
 ## 1.196.1
 - CVs that set out each job as Position, Duration and the company's address now get the company and job title right, and Read again no longer puts a wrong job at the top of the work history. Check: press Read again on a CV that was read wrong.
 - Merging duplicates and undoing a merge lose nothing; a call's outcome and Call back day stay through a reload; notes brought in from JobAdder keep their own date, marked From JobAdder, and never count as today's work; On Hold jobs stay on hold.

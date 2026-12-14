@@ -4438,7 +4438,14 @@ the Inbox (before, such a folder waited its turn: two minutes at best, a few
 folders a run, so 3 to 5 minutes behind Outlook). A run checks six folders at
 most, so it stays well inside its time even when new mail is in many folders
 at once; when Outlook asks HyPlug to slow down, the run stops there and waits
-as asked. **Refresh** (and the Outlook
+as asked, the mailbox saying so plainly (*Outlook asked HyPlug to slow down;
+HyPlug will carry on in 2 minutes.*). HyPlug never asks Microsoft about one
+mailbox more than four things at once, its limit (mail and calendar together:
+two from the server's API, two from its worker), and a wait Microsoft asks
+for holds the whole mailbox; a change it was too busy for is asked once more,
+then says *Outlook is busy right now and did not make the change. Try again
+in a minute.* (see [mailbox-connections.md](mailbox-connections.md)).
+**Refresh** (and the Outlook
 icon, and opening the dock) always asks Outlook now, even while a folder is
 still loading; its icon spins, named *Checking for new mail…*, and the mail
 says *Checking Outlook for new mail…* until that check is done, the new mail
@@ -4495,8 +4502,8 @@ whose file has gone is made again. A CV attached from HyPlug still shows
 HyPlug's own PDF copy at once.
 **Opening an email ✅ (1.87.0)** takes no wait for the mailbox's sync (which
 holds the mailbox while it fetches from Microsoft, up to 45 seconds; reading
-used to wait behind it); its pictures load two at a time (Microsoft answers a
-mailbox four at once, shared with the sync), a busy one asked once more, the
+used to wait behind it); its pictures load two at a time (the API's two turns
+of the four Microsoft lets a mailbox have at once), a busy one asked once more, the
 rest not fetched once every picture shown is found; the message below
 the open one, and one the pointer rests on, load ahead of the click; and a
 message shown is kept five minutes, so going back to it is instant.
