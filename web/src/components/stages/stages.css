@@ -30,9 +30,10 @@
 .job-stages-panel form { display: grid; gap: 0.6rem; }
 
 @media (max-width: 640px) {
-  /* A phone: the panel spans the screen under its button (it ran off the right edge from the button's left). */
-  .job-stages-panel { position: fixed; top: auto; left: 16px; right: 16px; width: auto; margin-top: 6px;
-    max-height: 75vh; overflow-y: auto; }
+  /* A phone: the open panel takes a full-width row of the page under its button, scrolling with it
+     (from the button's left edge it ran off the screen's right edge). */
+  .job-stages:has(> .job-stages-panel) { flex: 1 1 100%; width: 100%; }
+  .job-stages-panel { position: static; width: auto; margin-top: 6px; }
   .steps-row { grid-template-columns: 10px 1fr; }
   .steps-row select, .steps-actions, .steps-error { grid-column: 2; }
 }
