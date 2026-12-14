@@ -21,6 +21,17 @@ func (s *Service) outlookMessagePath(row store.EmailOutlookMessage) string {
 	return s.outlookRoot() + "/messages/" + url.PathEscape(row.RemoteID)
 }
 
+// What a person is told when Outlook is busy: it asked HyPlug to slow down
+// (429, when it makes no change) or was busy (503), and asking once more
+// after its wait did not help (openOutlookResponse).
+const (
+	outlookBusy       = "Outlook is busy right now. Try again in a minute."
+	outlookBusyChange = "Outlook is busy right now and did not make the change. Try again in a minute."
+)
+
+// outlookFailure is a failed request to Outlook in words. A change whose
+// outcome is not known (no answer, or a server error on a send) is "did not
+// confirm": it may have been made.
 func outlookFailure(err error, write bool) error {
 	var graph *outlookGraphError
 	if errors.As(err, &graph) {
@@ -31,6 +42,15 @@ func outlookFailure(err error, write bool) error {
 			return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, "Outlook denied mailbox access. Reconnect in Email connection.")
 		case 400, 405, 409, 412:
 			return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, "Outlook refused the change. Refresh the mailbox and try again.")
+		case http.StatusTooManyRequests:
+			if write {
+				return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, outlookBusyChange)
+			}
+			return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, outlookBusy)
+		case http.StatusServiceUnavailable:
+			if !write {
+				return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, outlookBusy)
+			}
 		}
 	}
 	message := "Could not reach Outlook. Check the mailbox connection and try again."
@@ -38,6 +58,17 @@ func outlookFailure(err error, write bool) error {
 		message = "Outlook did not confirm the change. Check Outlook before trying again."
 	}
 	return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, message)
+}
+
+// outlookChangeFailure is outlookFailure for a change that does the same
+// when made twice (read, flag, move): Outlook busy (503) is said plainly, as
+// trying it again is safe.
+func outlookChangeFailure(err error) error {
+	var graph *outlookGraphError
+	if errors.As(err, &graph) && graph.status == http.StatusServiceUnavailable {
+		return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, outlookBusy)
+	}
+	return outlookFailure(err, true)
 }
 
 func (s *Service) changeOutlook(ctx context.Context, p authz.Principal, id string, in api.OutlookMessageChange) error {
@@ -71,14 +102,14 @@ func (s *Service) changeOutlook(ctx context.Context, p authz.Principal, id strin
 				status = "flagged"
 			}
 			if err := s.outlookRequest(ctx, token, http.MethodPatch, path, map[string]any{"flag": map[string]string{"flagStatus": status}}, &remote); err != nil {
-				return outlookFailure(err, true)
+				return outlookChangeFailure(err)
 			}
 			if err := q.SetOutlookFlag(ctx, store.SetOutlookFlagParams{ID: id, Flagged: *in.Flagged, ChangedAt: remote.LastModifiedDateTime}); err != nil {
 				return err
 			}
 		} else if in.FolderId == nil {
 			if err := s.outlookRequest(ctx, token, http.MethodPatch, path, map[string]bool{"isRead": *in.IsRead}, &remote); err != nil {
-				return outlookFailure(err, true)
+				return outlookChangeFailure(err)
 			}
 			if err := q.SetOutlookRead(ctx, store.SetOutlookReadParams{ID: id, IsRead: *in.IsRead, ChangedAt: remote.LastModifiedDateTime}); err != nil {
 				return err
@@ -95,7 +126,7 @@ func (s *Service) changeOutlook(ctx context.Context, p authz.Principal, id strin
 				return nil
 			}
 			if err := s.outlookRequest(ctx, token, http.MethodPost, path+"/move", map[string]string{"destinationId": folder.RemoteID}, &remote); err != nil {
-				return outlookFailure(err, true)
+				return outlookChangeFailure(err)
 			}
 			if remote.ID != row.RemoteID {
 				return outlookFailure(nil, true)

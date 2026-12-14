@@ -10,9 +10,10 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 )
 
 type outlookGraphError struct {
@@ -25,6 +26,9 @@ type outlookGraphError struct {
 	// why: what in Microsoft's answer could not be read (a 502 made here),
 	// shown and logged so a failing mailbox can be told apart from another.
 	why string
+	// paused: refused here, without asking Microsoft, as it asked HyPlug
+	// to wait for the mailbox until retry (a 429 of its own).
+	paused bool
 }
 
 // unreadable is Microsoft's answer that could not be read, and why.
@@ -92,7 +96,7 @@ func (s *Service) outlookConditional(ctx context.Context, token, method, target 
 			return err
 		}
 	}
-	response, err := s.openOutlookResponse(ctx, token, method, target, bytes.NewReader(data), etag)
+	response, err := s.openOutlookResponse(ctx, token, method, target, data, etag)
 	if err != nil {
 		return err
 	}
@@ -114,9 +118,65 @@ func (s *Service) outlookConditional(ctx context.Context, token, method, target 
 	return nil
 }
 
-func (s *Service) openOutlookResponse(ctx context.Context, token, method, target string, body io.Reader, etag string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, method, target, body)
+// outlookRetryGap is the least time before a request is asked again.
+const outlookRetryGap = time.Second
+
+// openOutlookResponse is Microsoft's answer to a request: a 2xx, whose body
+// holds the mailbox's turn (s.graph) until it is closed; anything else is an
+// *outlookGraphError. Told to slow down, or busy, it is asked once more after
+// the wait Microsoft asked, when that is short (outlookAgain).
+func (s *Service) openOutlookResponse(ctx context.Context, token, method, target string, data []byte, etag string) (*http.Response, error) {
+	response, err := s.outlookAttempt(ctx, token, method, target, data, etag)
+	var graph *outlookGraphError
+	if !errors.As(err, &graph) || !outlookAgain(graph, method, target) {
+		return response, err
+	}
+	timer := time.NewTimer(max(time.Until(graph.retry), outlookRetryGap))
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return nil, err
+	case <-timer.C:
+	}
+	return s.outlookAttempt(ctx, token, method, target, data, etag)
+}
+
+// outlookAgain is whether a failed request is asked once more: Microsoft
+// asked HyPlug to slow down (429: it did nothing), or was busy (503) with a
+// request that does the same when made twice (reading, setting fields,
+// deleting, moving: ids stay as they are); and only when its wait is short.
+// One refused here, as the mailbox waits a longer wait, is not.
+func outlookAgain(err *outlookGraphError, method, target string) bool {
+	if err.paused || time.Until(err.retry) > graphlimit.Patience {
+		return false
+	}
+	switch err.status {
+	case http.StatusTooManyRequests:
+		return true
+	case http.StatusServiceUnavailable:
+		switch method {
+		case http.MethodGet, http.MethodPatch, http.MethodDelete:
+			return true
+		case http.MethodPost:
+			return strings.HasSuffix(target, "/move")
+		}
+	}
+	return false
+}
+
+// outlookAttempt asks Microsoft once, in the mailbox's turn.
+func (s *Service) outlookAttempt(ctx context.Context, token, method, target string, data []byte, etag string) (*http.Response, error) {
+	release, err := s.graph.Take(ctx, token)
+	var paused *graphlimit.Paused
+	if errors.As(err, &paused) {
+		return nil, &outlookGraphError{status: http.StatusTooManyRequests, retry: paused.Until, paused: true}
+	}
 	if err != nil {
+		return nil, &outlookGraphError{}
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(data))
+	if err != nil {
+		release()
 		return nil, &outlookGraphError{}
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -129,18 +189,30 @@ func (s *Service) openOutlookResponse(ctx context.Context, token, method, target
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(req)
 	if err != nil {
+		release()
 		return nil, &outlookGraphError{}
 	}
 	if response.StatusCode/100 != 2 {
 		code := outlookCode(response.Body)
 		_ = response.Body.Close()
-		retry, _ := http.ParseTime(response.Header.Get("Retry-After"))
-		if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds > 0 && seconds <= 86400 {
-			retry = time.Now().Add(time.Duration(seconds) * time.Second)
-		}
+		release()
+		retry := s.graph.Heed(token, response.StatusCode, response.Header)
 		return nil, &outlookGraphError{status: response.StatusCode, retry: retry, code: code}
 	}
+	response.Body = &turnBody{ReadCloser: response.Body, release: release}
 	return response, nil
+}
+
+// turnBody is an answer's body that gives the mailbox's turn back once closed.
+type turnBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b *turnBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.release()
+	return err
 }
 
 func outlookContinuation(initial, next string) bool {

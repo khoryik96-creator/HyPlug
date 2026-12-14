@@ -111,6 +111,7 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 		}
 		if secret.ExpiresAt.Sub(s.now()) > time.Minute {
 			token = secret.AccessToken
+			s.turns.Name(token, row.Address) // its requests take the mailbox's turns (graphlimit)
 			return nil
 		}
 		if secret.RefreshToken == "" {
@@ -141,6 +142,7 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 			return err
 		}
 		token = next.AccessToken
+		s.turns.Name(token, row.Address)
 		return nil
 	})
 	return token, err

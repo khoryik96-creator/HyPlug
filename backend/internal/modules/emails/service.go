@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
@@ -29,6 +30,7 @@ type Service struct {
 	files       *blob.Store         // banners and attachments
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	zips        *zipSlots           // Download all zips being made (outlook_attachments_zip.go)
+	graph       *graphlimit.Limiter // each mailbox's turns with Microsoft, shared with the calendar (LimitGraphWith)
 }
 
 const templateNameIndex = "email_template_name_idx"

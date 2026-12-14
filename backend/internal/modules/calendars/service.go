@@ -17,6 +17,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
@@ -27,6 +28,8 @@ type Service struct {
 	now    func() time.Time
 	// Slots for Outlook work holding a database connection (see network).
 	netSlots chan struct{}
+	// Each mailbox's turns with Microsoft, shared with its mail (LimitGraphWith).
+	turns *graphlimit.Limiter
 }
 
 func personal(ctx context.Context) (authz.Principal, error) {

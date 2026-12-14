@@ -3,8 +3,10 @@ package emails
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,16 +99,13 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 				last = &now
 				next = now.Add(20 * time.Second)
 			} else if errors.As(err, &graph) {
-				logx.From(ctx).Warn("outlook mail: sync failed", "mailbox_id", box.ID, "status", graph.status, "reason", outlookReason(graph))
-				message := "Outlook could not sync (" + outlookReason(graph) + "). HyPlug will retry."
-				if graph.status == 401 || graph.status == 403 {
-					message = "Outlook denied mailbox access. Reconnect in Email connection."
-				}
-				failure = &message
+				logx.From(ctx).Warn("outlook mail: sync failed", "mailbox_id", box.ID, "status", graph.status, "reason", outlookReason(graph), "held_here", graph.paused)
 				next = time.Now().Add(2 * time.Minute)
 				if graph.retry.After(next) {
-					next = graph.retry
+					next = graph.retry // never sooner than Microsoft asked
 				}
+				message := outlookSyncFailure(graph, time.Until(next))
+				failure = &message
 			} else if err != nil {
 				return err
 			}
@@ -180,6 +179,33 @@ func (s *Service) pullOutlook(ctx context.Context, q *store.Queries, state store
 		return false, inboxFailed
 	}
 	return len(due) > 0, nil
+}
+
+// outlookSyncFailure is why a sync run failed, in words for the mailbox;
+// wait is the time until the next run. Outlook busy (it asked HyPlug to slow
+// down, or was busy) passes by itself: said as what happens next.
+func outlookSyncFailure(err *outlookGraphError, wait time.Duration) string {
+	switch err.status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return "Outlook denied mailbox access. Reconnect in Email connection."
+	case http.StatusTooManyRequests:
+		return "Outlook asked HyPlug to slow down; HyPlug will carry on in " + inMinutes(wait) + "."
+	case http.StatusServiceUnavailable:
+		return "Outlook is busy right now; HyPlug will carry on in " + inMinutes(wait) + "."
+	}
+	return "Outlook could not sync (" + outlookReason(err) + "). HyPlug will retry."
+}
+
+// inMinutes is a wait as people say it: "a minute", "2 minutes", "about 3 hours".
+func inMinutes(wait time.Duration) string {
+	minutes := max(1, int(math.Ceil(wait.Minutes())))
+	switch {
+	case minutes == 1:
+		return "a minute"
+	case minutes <= 90:
+		return strconv.Itoa(minutes) + " minutes"
+	}
+	return "about " + strconv.Itoa(int(math.Round(float64(minutes)/60))) + " hours"
 }
 
 // outlookFolderOnly is whether a failure concerns that one folder, not the

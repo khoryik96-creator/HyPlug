@@ -56,6 +56,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/graphlimit"
 	// scaffold:imports
 )
 
@@ -264,6 +265,11 @@ func NewModules(d Deps) *Modules {
 		Recipients:   calendarRecipients{m.Pipeline, m.Candidates, m.Privacy},
 		ReminderMail: calendarReminderMail{m}, Interviews: calendarInterviews{m.Interviews},
 	}, calendars.Config{KeysSecret: d.Config.MailConnections.KeysSecret, PublicURL: d.Config.PublicURL, TimeZone: d.Config.TimeZone})
+	// One mailbox's mail and calendar share its turns with Microsoft, at most
+	// graphlimit.Share at once in this process (the API, or the worker).
+	graph := graphlimit.New(graphlimit.Share)
+	m.Emails.LimitGraphWith(graph)
+	m.Calendars.LimitGraphWith(graph)
 	m.Identity.ConnectOutlookWith(outlookAtSignIn{m.Emails, m.Calendars}) // one Microsoft consent signs in and connects Outlook
 	m.Interviews.UseCalendar(m.Calendars)
 	m.Scheduling.UseCalendar(m.Calendars)
