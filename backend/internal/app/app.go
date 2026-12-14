@@ -280,7 +280,7 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	// Merged duplicates whose 30 days to undo the merge are over go for good (1.192.0).
 	if n, err := m.Candidates.PurgeExpiredMerges(ctx, 500); err != nil {
 		if ctx.Err() == nil {
-			d.Logger.Warn("merged duplicates not purged", "error", err)
+			d.Logger.Warn("merged duplicates not all purged", "error", err, "purged", n)
 		}
 	} else if n > 0 {
 		d.Logger.Info("merged duplicates purged", "count", n)

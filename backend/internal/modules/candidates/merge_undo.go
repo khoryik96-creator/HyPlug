@@ -52,6 +52,17 @@ func (s *Service) UndoMerge(ctx context.Context, p authz.Principal, mergeID stri
 			return err
 		}
 		keptID, dupID = m.KeptID, m.DuplicateID
+		if err := lockMerging(ctx, q, keptID, dupID); err != nil {
+			return err
+		}
+		// A duplicate the user may not see is not theirs to bring back (their
+		// list of merges leaves it out): restoring would leave them hidden for
+		// good, with what was theirs moved back to them.
+		if dup, err := q.GetCandidate(ctx, dupID); database.IsNoRows(err) || (err == nil && dup.BinnedAt == nil) {
+			return apperr.NotFound("merge")
+		} else if err != nil {
+			return err
+		}
 		keep, err := q.GetCandidate(ctx, m.KeptID)
 		if database.IsNoRows(err) || (err == nil && keep.BinnedAt != nil) {
 			return mergeChanged("the candidate kept was put in the Bin or merged into another")
@@ -91,8 +102,8 @@ func (s *Service) UndoMerge(ctx context.Context, p authz.Principal, mergeID stri
 }
 
 // unfill empties again the fields the merge filled on the candidate kept,
-// unless one was changed since (refused): who set them is forgotten with
-// them when they were empty before.
+// unless one was changed since (refused): who set them is as it was before
+// the merge (a field a person emptied stays theirs, so a CV does not fill it).
 func (s *Service) unfill(ctx context.Context, q *store.Queries, keep store.Candidate, m store.CandidateMerge) error {
 	if len(m.Filled) == 0 {
 		return nil
@@ -112,7 +123,14 @@ func (s *Service) unfill(ctx context.Context, q *store.Queries, keep store.Candi
 	if _, err := q.UpdateCandidate(ctx, updateParams(keep.ID, int(keep.Version), restored)); err != nil {
 		return err
 	}
-	return q.ForgetFieldSources(ctx, store.ForgetFieldSourcesParams{CandidateID: keep.ID, Fields: m.Filled})
+	if err := q.ForgetFieldSources(ctx, store.ForgetFieldSourcesParams{CandidateID: keep.ID, Fields: m.Filled}); err != nil {
+		return err
+	}
+	var own mergeOwn
+	if err := json.Unmarshal(m.Own, &own); err != nil || len(own.Sources) == 0 {
+		return err
+	}
+	return q.RestoreFieldSources(ctx, own.Sources)
 }
 
 // moveOthersBack has every module that kept what it moved put it back, the
@@ -196,15 +214,21 @@ func moveOwnBack(ctx context.Context, q *store.Queries, dupID, keptID, keptName 
 
 // PurgeExpiredMerges deletes for good, in every company, the duplicates
 // whose merge can no longer be undone (UndoMergeFor has passed), at most
-// limit of them, each in its own transaction (the upkeep). It returns how
-// many went.
+// limit of them, each in its own transaction (the upkeep). One that fails
+// is reported and the rest still go: the oldest first, a failing one would
+// otherwise hold back every other company's for good. It returns how many
+// went.
 func (m *Module) PurgeExpiredMerges(ctx context.Context, limit int) (int, error) {
 	due, err := store.New(m.service.pool).MergesExpired(ctx, int32(min(limit, 10000))) //nolint:gosec // capped
 	if err != nil {
 		return 0, fmt.Errorf("finding merges to purge: %w", err)
 	}
 	purged := 0
+	var failed []error
 	for _, d := range due {
+		if ctx.Err() != nil {
+			return purged, errors.Join(append(failed, ctx.Err())...)
+		}
 		gone := false
 		err := database.InTx(ctx, m.service.pool, authz.System(d.TenantID), func(tx pgx.Tx) error {
 			q := store.New(tx)
@@ -227,11 +251,12 @@ func (m *Module) PurgeExpiredMerges(ctx context.Context, limit int) (int, error)
 				Changes: map[string]any{"keptId": mg.KeptID, "mergeId": mg.ID}})
 		})
 		if err != nil {
-			return purged, fmt.Errorf("purging merge %s: %w", d.ID, err)
+			failed = append(failed, fmt.Errorf("purging merge %s: %w", d.ID, err))
+			continue
 		}
 		if gone {
 			purged++
 		}
 	}
-	return purged, nil
+	return purged, errors.Join(failed...)
 }

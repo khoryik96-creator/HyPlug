@@ -64,8 +64,36 @@ type mergeMoved struct {
 }
 
 // MoveCandidateKeeping moves as MoveCandidate does and returns what moved
-// and what was dropped (candidates.UndoableMover).
+// and what was dropped (candidates.UndoableMover). Places on jobs in the Bin
+// (hidden with their job) move too: left with the duplicate, they would be
+// lost from the job when it is restored, and keep the duplicate from being
+// deleted for good once the merge can no longer be undone.
 func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error) {
+	var out json.RawMessage
+	err := withBinned(ctx, store.New(tx), func() error {
+		var err error
+		out, err = m.moveKeeping(ctx, tx, fromID, toID)
+		return err
+	})
+	return out, err
+}
+
+// withBinned runs fn seeing applications in the Bin too, then sees as before.
+func withBinned(ctx context.Context, q *store.Queries, fn func() error) error {
+	was, err := q.ShowBinnedSetting(ctx)
+	if err != nil {
+		return err
+	}
+	if err := q.SetShowBinned(ctx, "on"); err != nil {
+		return err
+	}
+	if err := fn(); err != nil {
+		return err
+	}
+	return q.SetShowBinned(ctx, was)
+}
+
+func (m *Module) moveKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error) {
 	q := store.New(tx)
 	drop, err := m.dropOverlaps(ctx, tx, fromID, toID)
 	if err != nil {

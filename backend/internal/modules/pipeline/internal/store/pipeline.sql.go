@@ -1609,6 +1609,29 @@ func (q *Queries) SetApplicationsBinned(ctx context.Context, arg SetApplications
 	return err
 }
 
+const setShowBinned = `-- name: SetShowBinned :exec
+SELECT set_config('app.show_binned', $1::text, true)
+`
+
+func (q *Queries) SetShowBinned(ctx context.Context, value string) error {
+	_, err := q.db.Exec(ctx, setShowBinned, value)
+	return err
+}
+
+const showBinnedSetting = `-- name: ShowBinnedSetting :one
+SELECT coalesce(current_setting('app.show_binned', true), '')::text AS value
+`
+
+// A candidate merge moves the duplicate's places on jobs in the Bin too
+// (hidden with their job), or they would stay with the duplicate: what
+// app.show_binned is, to set it for the move and back after.
+func (q *Queries) ShowBinnedSetting(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, showBinnedSetting)
+	var value string
+	err := row.Scan(&value)
+	return value, err
+}
+
 const stageCategoryUse = `-- name: StageCategoryUse :one
 SELECT
   ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s
