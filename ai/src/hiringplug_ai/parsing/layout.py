@@ -283,6 +283,25 @@ _FURNITURE = re.compile(
     r"^(?:created with jobstreet profile|page \d+ of \d+|-?\s*\d{1,3}\s*-?)$", re.IGNORECASE
 )
 _PAGE_FOOTER = re.compile(r"^page \d+ of \d+$", re.IGNORECASE)
+# A two-column page's sidebar headings (LinkedIn's): after a footer, they end no main column's section.
+_SIDEBAR_HEADINGS = frozenset(
+    [
+        "contact",
+        "top skills",
+        "skills",
+        "languages",
+        "certifications",
+        "licenses and certifications",
+        "honors awards",
+        "honors and awards",
+        "honours awards",
+        "honours and awards",
+        "awards",
+        "publications",
+        "patents",
+        "interests",
+    ]
+)
 # JobStreet profile exports put a heading and its first line together, without a
 # colon: "Career history Senior Engineer at Acme", "Skills Excel, SAP".
 _JOBSTREET_INLINE = re.compile(
@@ -320,6 +339,8 @@ def read_lines(text: str) -> list[Line]:
             continue
         kind = _heading_of(stripped)
         if kind:
+            if at_footer is not None and heading_key(stripped.rstrip(":：")) not in _SIDEBAR_HEADINGS:
+                at_footer = None  # the main column goes on in a section of its own ("Education")
             section = kind
             lines.append(Line(stripped, section, heading=True))
             continue

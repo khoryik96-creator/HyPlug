@@ -103,7 +103,7 @@ def test_the_trainer_learns_a_layout_the_fixed_rules_read_wrong() -> None:
     assert got.phone.value == right.phone
     assert got.email is not None
     assert got.email.value == right.email
-    assert got.parser == "rules@16+learned@3"
+    assert got.parser == "rules@17+learned@3"
     assert got.confidence is not None
     assert (got.confidence.phone or 0) > 0.5
     assert rules.confidence is None, "the rules alone give no confidence"
@@ -216,7 +216,7 @@ def test_without_learned_weights_the_rules_read_as_they_always_did() -> None:
     got = parse_cv(text)
     assert got.email is not None
     assert got.email.value == "aiman@majufoods.com.my"
-    assert got.parser == "rules@16"
+    assert got.parser == "rules@17"
 
 
 def test_a_held_out_cv_the_reader_could_not_read_right_counts_against_being_sure() -> None:
@@ -239,3 +239,11 @@ def test_a_held_out_cv_the_reader_could_not_read_right_counts_against_being_sure
     assert done.learned_right == 60
     assert done.fixed_right == 0
     assert done.sure_from == NEVER_SURE, "two picks in three right is not sure"
+
+
+def test_a_location_corrected_without_its_country_is_the_same_reading() -> None:
+    assert same_reading("location", "Shah Alam, Selangor, Malaysia", "Shah Alam, Selangor")
+    assert same_reading("location", "tampines", "Tampines, Singapore")
+    assert not same_reading("location", "Shah Alam, Selangor, Kajang", "Shah Alam, Selangor")
+    assert not same_reading("location", "Shah Alam, Selangor, Malaysia", "Shah Alam")
+    assert not same_reading("currentTitle", "Manager, Malaysia", "Manager")

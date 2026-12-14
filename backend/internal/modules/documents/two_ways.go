@@ -16,6 +16,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currentjob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/quote"
 )
 
@@ -76,8 +77,9 @@ func twoWayKey(f api.TwoWayField) string {
 // SameReading reports whether two readings of a CV field (a Review details
 // field: name, email, phone, ...) say the same: a name's words in any order
 // and case, an email in any case, a phone's digits with or without its
-// country code or leading 0, anything else ignoring case, spacing and
-// typographic quotes and dashes. Two empty readings are the same.
+// country code or leading 0, a location with or without a country the other
+// leaves out, anything else ignoring case, spacing and typographic quotes and
+// dashes. Two empty readings are the same.
 func SameReading(field, a, b string) bool {
 	switch field {
 	case "name":
@@ -89,8 +91,24 @@ func SameReading(field, a, b string) bool {
 		return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
 	case "phone":
 		return samePhone(a, b)
+	case "location":
+		return samePlace(string(quote.Prepare(a)), string(quote.Prepare(b)))
 	}
 	return quote.Prepare(a) == quote.Prepare(b)
+}
+
+// samePlace: the same place, or one with a country the other leaves out
+// ("Shah Alam, Selangor" is "Shah Alam, Selangor, Malaysia": a location
+// corrected before the reader added countries).
+func samePlace(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	rest, country, ok := strings.Cut(strings.TrimPrefix(b, a), ",")
+	return ok && a != "" && strings.TrimSpace(rest) == "" && aCountry.MatchString(strings.TrimSpace(country))
 }
 
 func nameWords(s string) []string {
@@ -177,7 +195,8 @@ func otherReadingOf(p api.ParsedProfile, field string) string {
 }
 
 // latestJob is the job the candidate has now: the one the server picked,
-// else the one marked current, else the first listed (as Review details).
+// else the one marked current, else the latest by its dates, else the first
+// listed (as Review details and the profile, by currentjob.Shown).
 func latestJob(p api.ParsedProfile) *api.ParsedJob {
 	if p.SelectedEmployerIndex != nil {
 		if i := *p.SelectedEmployerIndex; i >= 0 && i < len(p.Experience) {
@@ -185,13 +204,14 @@ func latestJob(p api.ParsedProfile) *api.ParsedJob {
 		}
 		return nil
 	}
-	for i := range p.Experience {
-		if p.Experience[i].Current {
-			return &p.Experience[i]
-		}
+	jobs := make([]currentjob.Job, 0, len(p.Experience))
+	for _, j := range p.Experience {
+		start, _ := j.StartDate.Get()
+		end, _ := j.EndDate.Get()
+		jobs = append(jobs, currentjob.Job{Current: j.Current, Start: start, End: end})
 	}
-	if len(p.Experience) > 0 {
-		return &p.Experience[0]
+	if i := currentjob.Shown(jobs, -1); i >= 0 {
+		return &p.Experience[i]
 	}
 	return nil
 }

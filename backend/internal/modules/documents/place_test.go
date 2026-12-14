@@ -33,6 +33,16 @@ func TestAPlaceIsReadFromItsQuoteWithItsCountryAdded(t *testing.T) {
 		{"Selangor, Shah Alam", "Shah Alam, Selangor", false},
 		{"Malaysia", "Shah Alam, Selangor", false}, // a country alone is no place read
 		{"", "Shah Alam, Selangor", false},
+		// Never a country besides one the place names, nor from a street named after a town or state.
+		{"United Kingdom, Singapore", "14 Woodlands Road, Leeds, United Kingdom", false},
+		{"Napier, New Zealand, Singapore", "12 Marine Parade, Napier, New Zealand", false},
+		{"UK, Singapore", "88 Jurong Street, Manchester M1 2AB, UK", false},
+		{"3 Bedok Close, Perth WA 6000, Singapore", "3 Bedok Close, Perth WA 6000", false},
+		{"1 Malacca Street, Raffles Place, Malaysia", "1 Malacca Street, Raffles Place", false},
+		{"Perth WA, Singapore", "3 Bedok Close, Perth WA 6000", false},
+		{"Kuala Lumpur, Malaysia", "Jalan Ipoh, Kuala Lumpur", true},
+		{"Bedok Reservoir, Singapore", "Bedok Reservoir", true},
+		{"Puchong, Malaysia", "No 3, Jalan Kenari, 47100 Puchong", true},
 	} {
 		assert.Equal(t, c.ok, ValueFromQuote(FieldPlace, c.value, c.quote), "%q from %q", c.value, c.quote)
 	}

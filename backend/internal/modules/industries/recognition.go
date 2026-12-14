@@ -10,6 +10,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currentjob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
@@ -29,30 +30,14 @@ var enterpriseRole = regexp.MustCompile(`(?i)\b(sap|s/?4\s*hana|abap|amdp|bpc|er
 
 // DateBound handles ISO dates and partial dates without locale guesses.
 func DateBound(value string, end bool) (time.Time, bool) {
-	layout := "2006-01-02"
-	if len(value) == 4 {
-		layout = "2006"
-	} else if len(value) == 7 {
-		layout = "2006-01"
-	}
-	t, e := time.Parse(layout, value)
-	if e != nil {
-		return time.Time{}, false
-	}
-	if end {
-		if len(value) == 4 {
-			t = t.AddDate(1, 0, 0).Add(-time.Nanosecond)
-		} else if len(value) == 7 {
-			t = t.AddDate(0, 1, 0).Add(-time.Nanosecond)
-		}
-	}
-	return t, true
+	return currentjob.Bound(value, end)
 }
 
 // SelectEmployer prefers an unambiguous current employer, otherwise latest ended employment.
 // An unrelated undated historical job cannot invalidate a clear current job. A job that
 // names no employer still counts by its dates: when it is the one the candidate has now
-// (current, or the latest ended), no employer is selected, never an older one in its place.
+// (current, or the latest ended), no employer is selected, never an older one in its place;
+// beside a current job that names its employer, an unnamed current one is a side job.
 func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	current := []int{}
 	ended := []int{}
@@ -84,6 +69,17 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 			bounds[i] = end
 		} else if named {
 			incomplete = true
+		}
+	}
+	if len(current) > 1 { // a side job beside the main one ("Part-time Lecturer | 2022 - Present"): the named one
+		named := []int{}
+		for _, i := range current {
+			if strings.TrimSpace(jobs[i].Name) != "" {
+				named = append(named, i)
+			}
+		}
+		if len(named) > 0 {
+			current = named
 		}
 	}
 	if len(current) == 1 && !uncertain {

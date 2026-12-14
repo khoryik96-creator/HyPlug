@@ -23,7 +23,9 @@ var placeCountries = []struct {
 	{"Malaysia", regexp.MustCompile(`(?i)\b(?:johor|kedah|kelantan|melaka|malacca|negeri\s+sembilan|pahang|penang|` +
 		`pulau\s+pinang|perak|perlis|sabah|sarawak|selangor|terengganu|kuala\s+lumpur|putrajaya|labuan|petaling\s+jaya|` +
 		`shah\s+alam|subang\s+jaya|klang|cyberjaya|ipoh|seremban|kuching|kota\s+kinabalu|kuantan|kota\s+bharu|` +
-		`alor\s+setar|miri)\b`)},
+		`alor\s+setar|miri|puchong|cheras|kajang|bangi|ampang|bangsar|mont\s+kiara|damansara|seri\s+kembangan|` +
+		`semenyih|rawang|sepang|setapak|kepong|wangsa\s+maju|bukit\s+jalil|butterworth|bukit\s+mertajam|taiping|` +
+		`sungai\s+petani|kangar|sandakan|tawau|bintulu|sibu|muar|kluang|batu\s+pahat|skudai|nilai|port\s+dickson)\b`)},
 	{"Singapore", regexp.MustCompile(`(?i)\b(?:tampines|jurong|woodlands|punggol|sengkang|bedok|yishun|hougang|` +
 		`serangoon|clementi|bishan|sembawang|ang\s+mo\s+kio|toa\s+payoh|bukit\s+(?:batok|panjang|timah)|pasir\s+ris|` +
 		`choa\s+chu\s+kang|marine\s+parade|tiong\s+bahru)(?:\s+(?:north|south|east|west|central))?\b`)},
@@ -39,10 +41,12 @@ func placeFromQuote(value, quote string) bool {
 	parts := strings.Split(value, ",")
 	whole := squash(quote)
 	if last := squash(parts[len(parts)-1]); last != "" && !strings.Contains(whole, last) {
-		if !addedCountry(strings.TrimSpace(parts[len(parts)-1]), quote) {
+		kept := parts[:len(parts)-1]
+		if len(kept) == 0 || aCountry.MatchString(strings.TrimSpace(kept[len(kept)-1])) ||
+			!addedCountry(strings.TrimSpace(parts[len(parts)-1]), strings.Join(kept, ",")) {
 			return false
 		}
-		parts = parts[:len(parts)-1]
+		parts = kept
 	}
 	at := 0
 	for _, part := range parts {
@@ -56,13 +60,34 @@ func placeFromQuote(value, quote string) bool {
 	return len(parts) > 0
 }
 
-// addedCountry reports whether country may be added to a place read from
-// quote: the quote names one of its states or towns.
-func addedCountry(country, quote string) bool {
+// addedCountry reports whether country may be added to a place's own parts
+// (its town and state, as read): they name one of its states or towns, not
+// only a street named after one ("Woodlands Road", "Jalan Ipoh").
+func addedCountry(country, kept string) bool {
 	for _, c := range placeCountries {
-		if c.name == country && c.places.MatchString(quote) {
-			return true
+		if c.name != country {
+			continue
+		}
+		for _, m := range c.places.FindAllStringIndex(kept, -1) {
+			if !streetAfter.MatchString(kept[m[1]:]) && !streetBefore.MatchString(kept[:m[0]]) {
+				return true
+			}
 		}
 	}
 	return false
 }
+
+// A street's words after or before a place's name: "Woodlands Road", "Jalan Ipoh".
+var (
+	streetAfter = regexp.MustCompile(`(?i)^\s+(?:road|rd|street|st|close|avenue|ave|drive|dr|lane|ln|crescent|cres|` +
+		`way|walk|link|terrace|boulevard|highway|hwy)\b`)
+	streetBefore = regexp.MustCompile(`(?i)\b(?:jalan|jln|lorong|lrg|lebuh|lebuhraya|persiaran|lengkok|changkat|` +
+		`lintang|solok)\s+$`)
+	// A country of its own before the one added ("Napier, New Zealand, Singapore"): nothing is added to it.
+	aCountry = regexp.MustCompile(`(?i)^(?:malaysia|singapore|indonesia|philippines|thailand|viet\s?nam|india|brunei|` +
+		`hong\s+kong|australia|china|japan|south\s+korea|korea|taiwan|united\s+kingdom|uk|u\.k\.|england|scotland|wales|` +
+		`united\s+states|usa|us|u\.s\.a?\.?|america|united\s+arab\s+emirates|uae|qatar|saudi\s+arabia|ksa|bangladesh|` +
+		`pakistan|sri\s+lanka|nepal|myanmar|cambodia|laos|new\s+zealand|canada|germany|france|netherlands|ireland|` +
+		`switzerland|italy|spain|portugal|belgium|austria|sweden|norway|denmark|finland|poland|russia|turkey|egypt|` +
+		`south\s+africa|nigeria|kenya|mexico|brazil|argentina|oman|kuwait|bahrain|macau|mauritius|maldives)$`)
+)

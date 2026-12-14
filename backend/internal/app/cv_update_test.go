@@ -186,3 +186,66 @@ func getCandidate(t *testing.T, a *testApp, token, id string) api.Candidate {
 	res.JSON(&c)
 	return c
 }
+
+// An oldest-first CV whose latest job names no employer ("Freelance
+// Bookkeeper | Jan 2021 - Jun 2025"): the profile's current title is that
+// job's, never the oldest job's, listed first.
+func TestAnOldestFirstCVsLatestJobIsTheOneShownEvenWithoutItsEmployer(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	c := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Sample"})
+	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(ctx) }()
+	const text = "SITI SAMPLE\nShah Alam\nEXPERIENCE\nAccount Clerk | Contoh Trading Sdn Bhd | 2012 - 2015\n" +
+		"Account Executive | Sampel Holdings Berhad | 2016 - 2020\nFreelance Bookkeeper | 2021 - 2025\n"
+	oldest := cvJob("Account Clerk", "Contoh Trading Sdn Bhd", "2012 - 2015", "2012", false)
+	oldest.EndDate = nullable.NewNullableWithValue("2015")
+	middle := cvJob("Account Executive", "Sampel Holdings Berhad", "2016 - 2020", "2016", false)
+	middle.EndDate = nullable.NewNullableWithValue("2020")
+	latest := cvJob("Freelance Bookkeeper", "", "2021 - 2025", "2021", false)
+	latest.EndDate = nullable.NewNullableWithValue("2025")
+	latest.Company = nullable.NewNullNullable[api.SourcedText]()
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "cv.pdf", minimalPDF)
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var doc api.Document
+	res.JSON(&doc)
+	readNewCV(t, a, conn, doc.Id, text, cvProfile("Shah Alam", oldest, middle, latest))
+
+	got := getCandidate(t, a, token, c.Id)
+	assert.Equal(t, "Freelance Bookkeeper", got.CurrentTitle.MustGet(), "the latest job by its dates")
+	assert.True(t, got.CurrentCompany.IsNull() || !got.CurrentCompany.IsSpecified(), "not the oldest employer: %+v", got.CurrentCompany)
+}
+
+// A side job beside the main one, naming no employer ("Part-time Lecturer |
+// 2022 - Present"): the employer and its industry are still the named
+// current job's.
+func TestASideJobWithoutItsEmployerLeavesTheCurrentEmployerPicked(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	c := a.createCandidate(token, map[string]any{"firstName": "Ahmad", "lastName": "Sample"})
+	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(ctx) }()
+	const text = "AHMAD SAMPLE\nKajang\nEXPERIENCE\nOperations Manager | Contoh Bank Berhad | 2019 - Present\n" +
+		"Part-time Lecturer | 2022 - Present\n"
+	side := cvJob("Part-time Lecturer", "", "2022 - Present", "2022", true)
+	side.Company = nullable.NewNullNullable[api.SourcedText]()
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "cv.pdf", minimalPDF)
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var doc api.Document
+	res.JSON(&doc)
+	readNewCV(t, a, conn, doc.Id, text, cvProfile("Kajang", cvJob("Operations Manager", "Contoh Bank Berhad", "2019 - Present", "2019", true), side))
+
+	parsed := a.getDocument(token, doc.Id).ParsedProfile.MustGet()
+	require.NotNil(t, parsed.SelectedEmployerIndex, "the named current employer")
+	assert.Equal(t, 0, *parsed.SelectedEmployerIndex)
+	assert.True(t, parsed.Industry.IsSpecified() && !parsed.Industry.IsNull(), "its industry")
+	got := getCandidate(t, a, token, c.Id)
+	assert.Equal(t, "Operations Manager", got.CurrentTitle.MustGet())
+	assert.Equal(t, "Contoh Bank Berhad", got.CurrentCompany.MustGet())
+}

@@ -6,7 +6,8 @@ The CV is read by the same code as any reading (parsing.read_people, the
 rules alone), so the numbers are those a reading sees. Values are compared
 as the server compares readings (Go's SameReading): a name's words in any
 order and case, an email in any case, a phone's digits with or without its
-country code, anything else ignoring case and spacing. Only numbers leave:
+country code, a location with or without a country the other leaves out,
+anything else ignoring case and spacing. Only numbers leave:
 never the CV's text, a value or a name.
 """
 
@@ -17,6 +18,7 @@ import re
 from ..contracts import CvReaderExample
 from ..parsing import read_people
 from ..parsing.layout import read_lines
+from ..parsing.location import is_country
 from .features import FIELDS, vector
 from .train import Row
 
@@ -46,7 +48,17 @@ def same_reading(field: str, a: str, b: str) -> bool:
         x, y = sorted((x.lstrip("0"), y.lstrip("0")), key=len)
         return len(x) >= 8 and y.endswith(x)
     plain = _SPACES.sub(" ", a.translate(_TYPOGRAPHIC).lower()).strip()
-    return plain == _SPACES.sub(" ", b.translate(_TYPOGRAPHIC).lower()).strip()
+    other = _SPACES.sub(" ", b.translate(_TYPOGRAPHIC).lower()).strip()
+    return plain == other or (field == "location" and _same_place(plain, other))
+
+
+def _same_place(a: str, b: str) -> bool:
+    """One place with a country the other leaves out ("Shah Alam, Selangor"
+    is "Shah Alam, Selangor, Malaysia": corrected before the reader added
+    countries), as Go's samePlace."""
+    a, b = sorted((a, b), key=len)
+    rest = b.removeprefix(a) if a and b.startswith(a) else ""
+    return rest.startswith(",") and is_country(rest[1:].strip())
 
 
 def rows_of(example: CvReaderExample) -> dict[str, list[Row]]:

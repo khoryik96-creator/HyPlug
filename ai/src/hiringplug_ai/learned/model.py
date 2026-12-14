@@ -5,7 +5,7 @@ chance it is right is sigmoid(weights · features + bias). The reader takes
 the likeliest (learned weights for a field are only sent when they did at
 least as well as the fixed scores on CVs held out). Go sends the server's
 current weights with every reading; the reader's name then says so
-("rules@16+learned@3"), and a newer version reads no CV again by itself.
+("rules@17+learned@3"), and a newer version reads no CV again by itself.
 """
 
 from __future__ import annotations

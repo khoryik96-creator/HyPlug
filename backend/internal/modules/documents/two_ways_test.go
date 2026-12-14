@@ -71,6 +71,12 @@ func TestSameReading(t *testing.T) {
 		{"currentTitle", "Finance  Manager", "finance manager", true},
 		{"location", "", "", true},
 		{"location", "Ipoh", "", false},
+		// Corrected before the reader added countries: the same place.
+		{"location", "Shah Alam, Selangor", "Shah Alam, Selangor, Malaysia", true},
+		{"location", "tampines, singapore", "Tampines", true},
+		{"location", "Shah Alam, Selangor", "Shah Alam, Selangor, Kajang", false},
+		{"location", "Shah Alam", "Shah Alam, Selangor, Malaysia", false},
+		{"location", "Shah Alam, Sel", "Shah Alam, Selangor", false},
 	} {
 		assert.Equal(t, c.same, SameReading(c.field, c.a, c.b), "%s: %q vs %q", c.field, c.a, c.b)
 	}
@@ -127,4 +133,24 @@ func TestTheLearnedConfidenceGoesWithTheReadersValueOnly(t *testing.T) {
 	require.NotNil(t, got.Confidence)
 	assert.Nil(t, got.Confidence.Phone, "the scorer was sure of another number")
 	assert.Equal(t, &sure, got.Confidence.Email, "the email kept as read")
+}
+
+// With no employer picked, the job the candidate has now is the one marked
+// current, else the latest by its dates (an oldest-first CV), else the first.
+func TestTheLatestJobIsCurrentThenLatestByDatesThenFirst(t *testing.T) {
+	job := func(title, start, end string, current bool) api.ParsedJob {
+		j := api.ParsedJob{Title: src(title, title), Current: current, StartDate: nullable.NewNullableWithValue(start)}
+		if end != "" {
+			j.EndDate = nullable.NewNullableWithValue(end)
+		}
+		return j
+	}
+	oldestFirst := api.ParsedProfile{Experience: []api.ParsedJob{job("Clerk", "2012", "2015", false), job("Bookkeeper", "2021", "2025-06", false)}}
+	assert.Equal(t, "Bookkeeper", latestJob(oldestFirst).Title.MustGet().Value)
+	current := api.ParsedProfile{Experience: []api.ParsedJob{job("Clerk", "2012", "2015", false), job("Manager", "2019", "", true), job("Bookkeeper", "2016", "2018", false)}}
+	assert.Equal(t, "Manager", latestJob(current).Title.MustGet().Value)
+	picked := 0
+	current.SelectedEmployerIndex = &picked
+	assert.Equal(t, "Clerk", latestJob(current).Title.MustGet().Value, "the employer the server picked")
+	assert.Nil(t, latestJob(api.ParsedProfile{}))
 }

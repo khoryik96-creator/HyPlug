@@ -14,7 +14,9 @@ from .choice import Choice, first, ordered
 from .contacts import _CONTACTS_SPLIT, EMAIL_RE, referee_lines
 from .dates import RANGE_RE
 from .job_groups import role_title
-from .layout import Line
+from .layout import Line, heading_key
+from .linkedin_pdf import linkedin_marked
+from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE
 from .vocab import COMPANY_RE, INSTITUTION_RE, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
 
 # "Address:", "Home Address :", "Alamat Rumah:", "Address | : | ..." (a Word
@@ -47,10 +49,11 @@ _SG_ESTATE = re.compile(
 )
 _POSTCODE = re.compile(r"\b\d{5,6}\b")
 # An address's own words: a house, unit or street ("No. 8", "Jalan ...", "Blk 123").
-_STREET = re.compile(
+_STREET_WORDS = re.compile(
     r"(?i)\b(?:no\.?|lot|unit|blk|block|jalan|jln|lorong|lrg|taman|tmn|persiaran|lebuh|lebuhraya|street|st|"
-    r"road|rd|avenue|ave|lane|drive|condo(?:minium)?|apartment|residen[cs]\w*|kampung|kg|presint|precinct)\b|\d"
+    r"road|rd|avenue|ave|lane|drive|close|crescent|condo(?:minium)?|apartment|residen[cs]\w*|kampung|kg|presint|precinct)\b"
 )
+_STREET = re.compile(_STREET_WORDS.pattern + r"|\d")
 _SEP = re.compile(r"\s+(?:darul\s+\w+|d\.?\s?e\.?)$", re.I)  # "Selangor Darul Ehsan"
 _FT = re.compile(r"(?i)^(?:federal\s+territory(?:\s+of)?|wilayah\s+persekutuan|w\.\s?p\.?|wp)(?:\s+|$)")
 # A part that is only a number: "#05-67", "No. 12", "A-12-3", "Lot 123", "Level 5".
@@ -79,6 +82,21 @@ def _known(part: str) -> bool:
     return is_town(part) or bool(_STATE.match(part))
 
 
+def is_country(part: str) -> bool:
+    """A country alone ("Australia", "United Kingdom", "UK")."""
+    return bool(COUNTRY_RE.fullmatch(part) or _COUNTRY_TAIL.fullmatch(part)) or part.lower() in ABROAD
+
+
+def _abroad_country(part: str) -> bool:
+    """A country, but not Singapore: a city and a country, its town in its streets."""
+    return is_country(part) and part.lower() != "singapore"
+
+
+def _tidy4(part: str) -> str:
+    """A part without its four-digit postcode ("Sydney NSW 2000": "Sydney NSW")."""
+    return re.sub(r"(?<=[^\W\d])\s+\d{4}$", "", part)
+
+
 def _squash(text: str) -> str:
     """Letters and digits only, as the server compares a value with its quote."""
     return "".join(c for c in text.lower() if c.isalnum())
@@ -90,21 +108,52 @@ def _squash(text: str) -> str:
 _MY_PLACE = re.compile(
     r"(?i)\b(?:johor|kedah|kelantan|melaka|malacca|negeri\s+sembilan|pahang|penang|pulau\s+pinang|perak|perlis|"
     r"sabah|sarawak|selangor|terengganu|kuala\s+lumpur|putrajaya|labuan|petaling\s+jaya|shah\s+alam|"
-    r"subang\s+jaya|klang|cyberjaya|ipoh|seremban|kuching|kota\s+kinabalu|kuantan|kota\s+bharu|alor\s+setar|miri)\b"
+    r"subang\s+jaya|klang|cyberjaya|ipoh|seremban|kuching|kota\s+kinabalu|kuantan|kota\s+bharu|alor\s+setar|miri|"
+    r"puchong|cheras|kajang|bangi|ampang|bangsar|mont\s+kiara|damansara|seri\s+kembangan|semenyih|rawang|sepang|"
+    r"setapak|kepong|wangsa\s+maju|bukit\s+jalil|butterworth|bukit\s+mertajam|taiping|sungai\s+petani|kangar|"
+    r"sandakan|tawau|bintulu|sibu|muar|kluang|batu\s+pahat|skudai|nilai|port\s+dickson)\b"
 )
 _COUNTRY_OF = (("Malaysia", _MY_PLACE), ("Singapore", _SG_ESTATE))
+# A place's name inside a street's ("Woodlands Road", "1 Malacca Street", "Jalan Ipoh"): no town.
+_STREET_AFTER = re.compile(
+    r"(?i)^\s+(?:road|rd|street|st|close|avenue|ave|drive|dr|lane|ln|crescent|cres|way|walk|link|terrace|"
+    r"boulevard|highway|hwy)\b"
+)
+_STREET_BEFORE = re.compile(
+    r"(?i)\b(?:jalan|jln|lorong|lrg|lebuh|lebuhraya|persiaran|lengkok|changkat|lintang|solok)\s+$"
+)
+
+
+def names_a_country(text: str) -> bool:
+    """Whether text names a country, or a city abroad ("Leeds, United
+    Kingdom", "Manchester, UK", "Napier, New Zealand")."""
+    return bool(COUNTRY_RE.search(text) or ELSEWHERE_RE.search(text))
+
+
+def country_of(text: str) -> str | None:
+    """The country a place's own parts belong to, from one of its states or
+    towns ("Shah Alam, Selangor": Malaysia; "Bedok Reservoir": Singapore);
+    never from a street named after one ("Woodlands Road", "Jalan Ipoh"),
+    nor when the parts name a country already."""
+    if names_a_country(text):
+        return None
+    for name, place in _COUNTRY_OF:
+        for m in place.finditer(text):
+            if not (_STREET_AFTER.match(text[m.end() :]) or _STREET_BEFORE.search(text[: m.start()])):
+                return name
+    return None
 
 
 def grounded(value: str, quote: str) -> bool:
     """Whether the server keeps a place read from a quote: each of its parts
     is the quote's text, in order (a postcode, a unit or "Federal Territory
     of" left out between them), the last perhaps a country the quote leaves
-    out but one of its states or towns belongs to."""
+    out but one of the other parts' states or towns belongs to."""
     parts = [_squash(p) for p in value.split(",")]
     whole = _squash(quote)
     if parts and parts[-1] not in whole:
-        added = value.rsplit(",", 1)[-1].strip()
-        if not any(added == name and place.search(quote) for name, place in _COUNTRY_OF):
+        kept, added = (p.strip() for p in value.rsplit(",", 1)) if "," in value else ("", value)
+        if names_a_country(quote) or country_of(kept) != added:
             return False
         parts = parts[:-1]
     at = 0
@@ -127,14 +176,18 @@ def _short_place(address: str) -> str:
     parts = _parts(address)
     if not parts:
         return address[:_ABOUT]
-    country = next((p for p in reversed(parts) if _COUNTRY_TAIL.fullmatch(p)), None)
-    if country is None and not _COUNTRY_TAIL.search(address):
-        country = next((name for name, place in _COUNTRY_OF if place.search(address)), None)
-    # The town is the part after the postcode ("47300 Petaling Jaya"), else the first HyPlug knows.
+    country = next((p for p in reversed(parts) if is_country(p)), None)
+    # The town is the part after the postcode ("47300 Petaling Jaya"), else the first HyPlug
+    # knows that is no country but Singapore ("Sydney NSW 2000, Australia": Sydney).
     led = next((_tidy(p) for p in address.split(",") if re.match(r"\s*\d{5}\s+\D", p)), "")
-    at = parts.index(led) if led in parts else next((i for i, p in enumerate(parts) if _known(p)), None)
-    if at is None:
-        tries = [parts[-2:], parts[-1:]]
+    at = (
+        parts.index(led)
+        if led in parts
+        else next((i for i, p in enumerate(parts) if _known(p) and not _abroad_country(p)), None)
+    )
+    if at is None:  # a street's part last of all ("3 Bedok Close, Perth WA 6000": Perth WA)
+        towns = [p for p in parts if not _STREET_WORDS.search(p)] or parts
+        tries = [[_tidy4(p) for p in towns[-2:]], [_tidy4(towns[-1])]]
     else:
         town, rest = parts[at], [p for p in parts[at + 1 :] if p != country]
         estate = _SG_ESTATE.search(", ".join(parts[:at])) if town.lower() == "singapore" else None
@@ -142,7 +195,8 @@ def _short_place(address: str) -> str:
         tries = [[estate.group(0).strip()]] if estate else []
         tries += [[town, state], [town]] if state else [[town]]
     for t in tries:
-        whole = [*t, country] if country and t[-1].lower() != country.lower() else t
+        add = country or country_of(", ".join(t))
+        whole = [*t, add] if add and t[-1].lower() != add.lower() else t
         if grounded(value := ", ".join(whole), address):
             return value[:_ABOUT]
     return address[:_ABOUT]
@@ -163,7 +217,7 @@ def _a_place(text: str, header: bool) -> bool:
         return (
             header
             and len(parts) == 1
-            and (is_town(text) or (bool(_POSTCODE.search(text)) and _known(parts[0])))
+            and (is_town(text) or (bool(_POSTCODE.search(text)) and _known(parts[0])) or _estate(text))
         )
     countries = [p for p in parts if _COUNTRY_TAIL.fullmatch(p)]
     states = [p for p in parts if _STATE.match(p) or _COUNTRY_TAIL.fullmatch(p)]
@@ -174,6 +228,17 @@ def _a_place(text: str, header: bool) -> bool:
         return _known(parts[-1]) or street
     towns = len(parts) <= 4 and all(_known(p) for p in parts) and bool(_STATE.match(parts[-1]))
     return towns or (street and _known(parts[-1]))
+
+
+def _estate(text: str) -> bool:
+    """A Singapore town and its part ("Bedok Reservoir", "Jurong West"), not a street ("Bedok Close")."""
+    words = text.split()
+    return (
+        bool(_SG_ESTATE.match(text))
+        and len(words) <= 3
+        and country_of(text) == "Singapore"
+        and (all(w[:1].isupper() for w in words))
+    )
 
 
 def _with_next_lines(lines: list[Line], n: int, text: str) -> str:
@@ -231,11 +296,35 @@ def location_choices(lines: list[Line]) -> list[Choice]:
                 quote = _with_next_lines(lines, n, text) if text == line.text and text.endswith(",") else text
                 tier = 1 if "," in quote else 3  # a town alone after the places with their state
                 out.append(Choice(_value(quote), quote, n, tier, _place_clues(quote)))
+    out.extend(_linkedin_city(lines))
     # "Data Analyst, Kuala Lumpur, Malaysia": only when the header gives no
     # address, even one HyPlug cannot place ("No 12, Jalan Contoh, Petaling Jaya").
     if titled and not any(_an_address(p.strip()) for x in lines[:12] for p in _CONTACTS_SPLIT.split(x.text)):
         out.extend(titled)
     return ordered(out)
+
+
+def _linkedin_city(lines: list[Line]) -> list[Choice]:
+    """A LinkedIn profile's place, the line before its Summary or Experience
+    (after the sidebar, the name and the headline): "Singapore"."""
+    if not linkedin_marked(lines):
+        return []
+    at = next(
+        (
+            n
+            for n, x in enumerate(lines[:40])
+            if x.heading
+            and x.section in ("experience", "other")
+            and heading_key(x.text) in ("summary", "about", "experience")
+        ),
+        None,
+    )
+    if not at or lines[at - 1].heading:
+        return []
+    text = lines[at - 1].text.strip()
+    if len(text) > _ABOUT or not all(_known(p) for p in _parts(text)):
+        return []
+    return [Choice(_value(text), text, at - 1, 3, _place_clues(text))]
 
 
 def _place_clues(text: str, labelled: bool = False, titled: bool = False) -> dict[str, float]:

@@ -248,9 +248,18 @@ old .doc files):
   from a Blk address), without postcodes, units, "Federal Territory of" or
   "Darul Ehsan"; the country is added when the CV leaves it out and names a
   Malaysian state or main town or a Singapore estate ("Shah Alam, Selangor"
-  reads "Shah Alam, Selangor, Malaysia"); the server keeps such a value
-  (documents `FieldPlace`, place.go: the value's parts are the quote's text in
-  order, and only that country may be added). Read from a labelled address
+  reads "Shah Alam, Selangor, Malaysia"; "Puchong" reads "Puchong,
+  Malaysia"; "Bedok Reservoir" reads "Bedok Reservoir, Singapore"). No
+  country is added to an address that names one, or a city abroad ("14
+  Woodlands Road, Leeds, United Kingdom" reads "Leeds, United Kingdom"), nor
+  from a street named after a town or state ("1 Malacca Street", "Jalan
+  Ipoh"); an address abroad keeps its town before its country ("Sydney NSW,
+  Australia"). The server keeps such a value (documents `FieldPlace`,
+  place.go: the value's parts are the quote's text in order, and only the
+  country of the value's own town or state may be added). A LinkedIn
+  profile's city line before its Summary or Experience is read too.
+  Corrections compare a location with or without a country the other leaves
+  out (Go's `SameReading`, the learned examples' `same_reading`). Read from a labelled address
   ("Home/Current/Mailing Address:", "Alamat Rumah:", a Word table's
   "Address | : | ...", one over several lines, "Based in Penang"), a place
   among the header's contacts ("Pune, Maharashtra, India | 98604 70944";

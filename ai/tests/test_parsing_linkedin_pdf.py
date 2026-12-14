@@ -107,3 +107,132 @@ def test_dates_with_durations_without_a_linkedin_link_are_read_as_any_cv() -> No
     text = "Experience\nSampel Bank Berhad\nAccountant\nMarch 2022 - August 2025 (3 years 6 months)\n"
     p = parse_cv(text)
     assert [(t, c) for t, c, *_ in jobs(p)] == [("Accountant", "Sampel Bank Berhad")]
+
+
+def test_a_cv_with_a_linkedin_link_and_durations_is_read_as_any_cv() -> None:
+    text = """Aaron Sample
+Petaling Jaya, Selangor
+aaron@example.com | 017-000 0000 | linkedin.com/in/aaron-sample
+
+EXPERIENCE
+Senior Software Engineer
+Awan Contoh Sdn Bhd
+Jan 2022 - Present (2 years)
+- Built payment APIs in Go
+Software Engineer
+Bintang Sampel Sdn Bhd
+Jun 2019 - Dec 2021 (2 years 6 months)
+- Mobile backend in Node.js
+"""
+    p = parse_cv(text)
+    assert [(t, c) for t, c, *_ in jobs(p)] == [
+        ("Senior Software Engineer", "Awan Contoh Sdn Bhd"),
+        ("Software Engineer", "Bintang Sampel Sdn Bhd"),
+    ]
+
+
+_HEAD = """Contact
+jane@example.com
+www.linkedin.com/in/jane-sample-0000 (LinkedIn)
+Jane Sample
+Manager at Sampel Bank
+Experience
+"""
+
+
+def test_a_linkedin_title_wrapped_without_a_mark_is_read_whole_under_its_company() -> None:
+    body = """Contoh Bank Berhad
+Executive Director, Enterprise Architecture
+Group Technology Office
+March 2022 - Present (2 years 9 months)
+Contoh Pharma Asia Pte Ltd
+Director, Regional Supply Chain Planning and
+Analytics for the Asia Pacific Consumer Health and
+Wellness Division, covering Southeast Asia and
+Greater China Markets
+May 2016 - February 2022 (5 years 10 months)
+"""
+    p = parse_cv(_HEAD + body)
+    assert [(t, c) for t, c, *_ in jobs(p)] == [
+        ("Executive Director, Enterprise Architecture Group Technology Office", "Contoh Bank Berhad"),
+        (
+            "Director, Regional Supply Chain Planning and Analytics for the Asia Pacific Consumer Health "
+            "and Wellness Division, covering Southeast Asia and Greater China Markets",
+            "Contoh Pharma Asia Pte Ltd",
+        ),
+    ]
+
+
+def test_a_linkedin_roles_description_in_a_phrase_is_no_company() -> None:
+    body = """Sampel Bank Berhad
+6 years
+Senior Manager
+January 2022 - Present (3 years)
+Kuala Lumpur, Malaysia
+Digital transformation programme
+Manager
+January 2019 - December 2021 (3 years)
+Contoh Insurance
+Executive
+March 2015 - December 2018 (3 years 10 months)
+"""
+    p = parse_cv(_HEAD + body)
+    assert [(t, c) for t, c, *_ in jobs(p)] == [
+        ("Senior Manager", "Sampel Bank Berhad"),
+        ("Manager", "Sampel Bank Berhad"),
+        ("Executive", "Contoh Insurance"),
+    ]
+
+
+def test_a_linkedin_marked_cv_listing_titles_before_companies_is_read_as_any_cv() -> None:
+    body = """Senior Software Engineer
+Awan Contoh Sdn Bhd
+Jan 2022 - Present (2 years)
+Software Engineer
+Bintang Sampel Sdn Bhd
+Jun 2019 - Dec 2021 (2 years 6 months)
+"""
+    p = parse_cv(_HEAD + body)
+    assert [(t, c) for t, c, *_ in jobs(p)] == [
+        ("Senior Software Engineer", "Awan Contoh Sdn Bhd"),
+        ("Software Engineer", "Bintang Sampel Sdn Bhd"),
+    ]
+
+
+def test_a_main_heading_after_a_page_footer_keeps_its_own_section_past_a_blank_line() -> None:
+    text = """Tan Sample
+Penang | tan@example.com | 012-555 1212
+
+WORK EXPERIENCE
+Senior Engineer | Contoh Semiconductor Sdn Bhd | 2019 - Present
+- Yield improvement
+Page 1 of 2
+EDUCATION
+Master of Engineering, Universiti Sampel, 2016
+
+Bachelor of Engineering, Universiti Sampel, 2012
+"""
+    lines = read_lines(text)
+    assert next(x for x in lines if x.text.startswith("Bachelor")).section == "education"
+    p = parse_cv(text)
+    assert len(jobs(p)) == 1
+    assert len(p.education) == 2
+
+
+def test_a_linkedin_profiles_city_after_its_headline_is_where_they_live() -> None:
+    text = """Contact
+rajesh@example.com
+www.linkedin.com/in/rajesh-sample (LinkedIn)
+Top Skills
+Supply Chain
+Rajesh Sample
+Director at Contoh Pharma Asia
+Singapore
+Experience
+Contoh Pharma Asia Pte Ltd
+Director
+May 2021 - Present (3 years 7 months)
+"""
+    p = parse_cv(text)
+    assert v(p.location) == "Singapore"
+    assert_grounded(text, p)

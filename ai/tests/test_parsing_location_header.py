@@ -160,8 +160,40 @@ def test_the_country_added_is_only_the_one_the_place_belongs_to() -> None:
         assert _read(text)[0] == want, place
         assert _read(text)[1] in (code, "SG"), place  # her phone is Singapore's
     # A town HyPlug knows no country of keeps none, rather than a guess.
-    text = f"Aina Rahman\nNo 9, Jalan Contoh, 43650 Bandar Baru Bangi\n{JOB}"
-    assert _read(text)[0] == "Bandar Baru Bangi"
+    text = f"Aina Rahman\nAddress: No 9, Jalan Contoh, 43650 Bandar Contoh\n{JOB}"
+    assert _read(text)[0] == "Bandar Contoh"
+
+
+def test_a_town_alone_has_its_country() -> None:
+    for place, want in (
+        ("Puchong", "Puchong, Malaysia"),
+        ("Cheras", "Cheras, Malaysia"),
+        ("Bedok Reservoir", "Bedok Reservoir, Singapore"),  # a Singapore town and its part
+        ("No 3, Jalan Kenari, 47100 Puchong", "Puchong, Malaysia"),
+    ):
+        assert _read(f"Aina Rahman\n{place}\naina@example.com | 012-345 6789\n{JOB}")[0] == want, place
+
+
+def test_no_country_is_added_to_an_address_abroad_nor_from_a_street_named_after_a_place() -> None:
+    for place, want, code in (
+        ("14 Woodlands Road, Leeds, United Kingdom", "Leeds, United Kingdom", "GB"),
+        ("12 Marine Parade, Napier, New Zealand", "Napier, New Zealand", "NZ"),
+        ("88 Jurong Street, Manchester M1 2AB, UK", "Manchester M1 2AB, UK", "GB"),
+        ("3 Bedok Close, Perth WA 6000", "Perth WA", None),
+        ("1 Malacca Street, Raffles Place", "Raffles Place", None),
+    ):
+        text = f"John Sample\nAddress: {place}\njohn@example.com\n{JOB}"
+        assert _read(text)[0] == want, place
+        assert code is None or _read(text)[1] == code, place
+
+
+def test_an_address_abroad_keeps_its_town_before_its_country() -> None:
+    for place, want in (
+        ("25 Woodlands Avenue, Sydney NSW 2000, Australia", "Sydney NSW, Australia"),
+        ("5 Clementi Road, Kowloon Tong, Hong Kong", "Kowloon Tong, Hong Kong"),
+        ("Sydney, Australia", "Sydney, Australia"),
+    ):
+        assert _read(f"John Sample\nAddress: {place}\njohn@example.com\n{JOB}")[0] == want, place
 
 
 def test_the_servers_check_allows_only_a_country_of_the_place() -> None:
@@ -173,3 +205,8 @@ def test_the_servers_check_allows_only_a_country_of_the_place() -> None:
     assert not grounded("Pune, Maharashtra, India", "Pune, Maharashtra")
     assert not grounded("Selangor, Shah Alam", "Shah Alam, Selangor")
     assert not grounded("Malaysia", "Shah Alam, Selangor")
+    # Never a country besides the one the quote names, nor from a street's name.
+    assert not grounded("United Kingdom, Singapore", "14 Woodlands Road, Leeds, United Kingdom")
+    assert not grounded("Napier, New Zealand, Singapore", "12 Marine Parade, Napier, New Zealand")
+    assert not grounded("1 Malacca Street, Raffles Place, Malaysia", "1 Malacca Street, Raffles Place")
+    assert not grounded("Kuala Lumpur, Malaysia", "Jalan Ipoh, Kuala Lumpur, Australia")

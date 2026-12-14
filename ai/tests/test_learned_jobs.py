@@ -80,7 +80,7 @@ def test_training_jobs_send_numbers_only_and_fit_weights_that_read_better() -> N
     assert profile is not None
     assert profile.phone is not None
     assert profile.phone.value == right.phone
-    assert profile.parser == "rules@16+learned@2"
+    assert profile.parser == "rules@17+learned@2"
 
 
 def test_rows_for_other_clues_are_not_fitted() -> None:

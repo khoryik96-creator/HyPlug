@@ -30,13 +30,30 @@ export function noticeFrom(text: string): Notice | null {
   return m ? { value: Number(m[1]), unit: m[2] as Notice["unit"] } : null;
 }
 
+/** A date's first moment, or for an end its last ("2024" ends with 2024): a number to compare. */
+function bound(value: string | null, end: boolean): number | undefined {
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(value ?? "");
+  if (!m) return undefined;
+  const [y, mo, d] = [Number(m[1]), m[2] ? Number(m[2]) : end ? 12 : 1, m[3] ? Number(m[3]) : end ? 31 : 1];
+  return y * 10000 + mo * 100 + d;
+}
+
 /**
  * The job the candidate has now: the employer the server identified, else the
- * one marked current, else the first listed (CVs list the newest first).
+ * one marked current, else the latest by its dates (an oldest-first CV), else
+ * the first listed. As the server's currentjob.Shown: keep the two alike.
  */
 export function latestJob(p: Profile): Profile["experience"][number] | undefined {
   if (p.selectedEmployerIndex !== undefined) return p.experience[p.selectedEmployerIndex];
-  return p.experience.find((j) => j.current) ?? p.experience[0];
+  const current = p.experience.find((j) => j.current);
+  if (current) return current;
+  let latest: Profile["experience"][number] | undefined;
+  let at = -1;
+  for (const j of p.experience) {
+    const t = bound(j.endDate, true) ?? bound(j.startDate, false);
+    if (t !== undefined && t > at) [latest, at] = [j, t];
+  }
+  return latest ?? p.experience[0];
 }
 
 const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
