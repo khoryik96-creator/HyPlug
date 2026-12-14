@@ -60,8 +60,9 @@ _CONTINUE_END = (
     rf"(?:(?:{_AFTER_DASH}){_CONTINUE}(?:{_FIELD_END}|(?=[ \t]{{2,}}\S))"
     rf"|(?:{_AFTER_TO})(?-i:C)ontinu(?:e|es|ing|ous){_FIELD_END})"
 )
+# "October 15, 2014, to Present": a comma may come before the word between the dates.
 RANGE_RE = re.compile(
-    rf"(?<![\w/])(?P<start>{DATE})\s*(?:[-–—~]+|\bto\b|\buntil\b|\btill\b|\bhingga\b"
+    rf"(?<![\w/])(?P<start>{DATE})\s*(?:[-–—~]+|(?:,\s*)?(?:\bto\b|\buntil\b|\btill\b|\bhingga\b)"
     # "2022-Oct 2023-May": two year-first dates side by side
     rf"|(?<=[a-z.])\s+(?=(?:19|20)\d\d\s*[-/ ]\s*[a-z]))\s*(?P<end>{DATE}|{_NOW}|{_CONTINUE_END})(?![\w/])",
     re.IGNORECASE,

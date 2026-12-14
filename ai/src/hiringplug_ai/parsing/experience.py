@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 
 from .dates import DateRange, find_range
+from .job_blocks import block_employer, contact_or_address, job_dates
 from .job_groups import with_employers, without_projects
 from .job_parts import department, is_school, kind, scope, tidied
 from .layout import BULLET, Line, is_bullet
@@ -48,7 +49,8 @@ _COMPANY_LABEL = re.compile(
 )
 _TITLE_LABEL = re.compile(r"^(?:role|position|designation|job\s*title|title|jawatan)\s*[:：]\s*(.+)$", re.I)
 _OTHER_LABEL = re.compile(
-    r"^(?:client|customer|project(?:\s+name)?|duration|period|location|team|reporting\s+to|industry|"
+    r"^(?:client|customer|project(?:\s+name)?|(?:duration|period|tenure)(?:\s+of\s+(?:employment|service))?|"
+    r"employment\s+(?:period|duration|dates?)|location|team|reporting\s+to|industry|"
     r"responsibilit\w*|achievements?|key\s+\w+|scope|environment|technolog\w*|tools?)\s*[:：]",
     re.I,
 )
@@ -308,11 +310,11 @@ def _clear_job(text: str) -> bool:
 def experience(lines: list[Line]) -> list[Job]:
     tagged = _unwrap_dates([(x.text, x.section) for x in lines if not x.heading and x.section != "education"])
     anchors = [
-        i for i, (t, sec) in enumerate(tagged) if find_range(t) and (sec == "experience" or _clear_job(t))
+        i for i, (t, sec) in enumerate(tagged) if job_dates(t) and (sec == "experience" or _clear_job(t))
     ]
     if not any(tagged[i][1] == "experience" for i in anchors):  # no dated work-history section
         tagged = [(t, sec) for t, sec in tagged if sec in ("", "other")]
-        anchors = [i for i, (t, _) in enumerate(tagged) if find_range(t)]
+        anchors = [i for i, (t, _) in enumerate(tagged) if job_dates(t)]
     if not anchors:
         return []
     section = [t for t, _ in tagged]
@@ -339,6 +341,8 @@ def _headlines(section: list[str], indexes: range) -> list[str]:
     out: list[str] = []
     for j in indexes:
         text = section[j]
+        if contact_or_address(text):
+            continue  # an employer's address or phone: never its title or name
         if not headline(text):
             # "Head of Sales - Lead and develop the key account team": the title before the duty.
             first = _STRONG_SPLIT.split(text)[0]
@@ -464,6 +468,8 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     ft, fc = _labelled(far) if not table_row else (None, None)
     lt, lc = lt or ft, lc or fc
     title, company = title or lt, company or lc
+    if lt and not (lc or company or below_dates):  # "Position:" under the employer's name, address and phone
+        company = block_employer(section, i, start)
     above = _joined(_headlines(section, range(i - 1, start - 1, -1))[::-1])[::-1]  # nearest first
     below = _joined(_headlines(section, range(i + 1, end)))
     # A table row ("Duration:" first) is its own lines below, never the row above.
