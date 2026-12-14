@@ -1,0 +1,136 @@
+package app_test
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
+)
+
+// Each person's Today holds their own agenda and work only (1.196.4): what
+// someone else made, owns or follows up is not on it, for an owner as for a
+// recruiter, whichever candidates the Recruiter role sees. Approvals stay
+// with who must give them.
+func TestTodayHoldsOnlyEachPersonsOwnWork(t *testing.T) {
+	t.Parallel()
+	emails := func(n int, job string) string {
+		return fmt.Sprintf(`%d emails from "Application received" wait for your OK (%s)`, n, job)
+	}
+	want := map[string]map[api.TodayKind][]string{
+		"owner": {
+			// Offers on their job: their own and the one Ben sent.
+			api.TodayKindOfferEnds: {"Opal Wong's offer for Head of Finance · Owner Holdings ends tomorrow",
+				"Pia Kaur's offer for Head of Finance · Owner Holdings ends in 2 days"},
+			api.TodayKindClientAnswer: {"Owner Holdings approved Otto Lim for Head of Finance on the shortlist link"},
+			api.TodayKindNewApplicant: {"Olivia Tan applied for Head of Finance · Owner Holdings"},
+			api.TodayKindInterview:    {"Amir Daud · 1st interview for Accountant · Aina Trading"}, // they arranged it
+			// The approval asked of them (they may approve offers; Aina may not).
+			api.TodayKindOfferApproval: {"Offer to Ahmad Faiz for Accountant · Aina Trading waits for your approval"},
+			api.TodayKindClientQuiet:   {"Kim Goh (Owner Holdings) opened the Head of Finance shortlist 4 days ago and hasn't answered"},
+			api.TodayKindNoFeedback:    {"Omar Aziz has been at Submitted for 9 days · Head of Finance · Owner Holdings"},
+			api.TodayKindMention:       {"You tagged yourself in a note on Olivia Tan"},
+			api.TodayKindTask:          {"Reminder: Chase her references. · Olivia Tan"},
+			// The emails on their job only: Aina approves those on hers.
+			api.TodayKindAutomationApproval: {emails(7, "Head of Finance · Owner Holdings")},
+			api.TodayKindLeadFollowUp:       {"Follow up Kayu Jati about Controller"},
+			api.TodayKindWaiting:            {"1 candidate waiting over 7 days on Head of Finance · Owner Holdings"},
+		},
+		"aina": {
+			api.TodayKindInterview:          {"Amir Daud · 1st interview for Accountant · Aina Trading"}, // she interviews
+			api.TodayKindMention:            {"Test owner tagged you in a note on Ali Hassan"},
+			api.TodayKindAutomationApproval: {emails(3, "Accountant · Aina Trading")},
+			api.TodayKindWaiting:            {"1 candidate waiting over 7 days on Accountant · Aina Trading"},
+		},
+		"ben": {
+			api.TodayKindOfferEnds:    {"Pia Kaur's offer for Head of Finance · Owner Holdings ends in 2 days"}, // he sent it
+			api.TodayKindLeadFollowUp: {"Follow up Sinar Kapital about Controller"},                            // he contacted it (Aina saved it)
+		},
+	}
+	counts := map[string]api.TodayCounts{
+		"owner": {All: 13, Candidates: 6, Clients: 4, Approvals: 2, Tasks: 1},
+		"aina":  {All: 4, Candidates: 3, Approvals: 1},
+		"ben":   {All: 2, Candidates: 1, Clients: 1},
+	}
+	for _, scope := range []string{"all", "own"} {
+		t.Run("recruiters see "+scope+" candidates", func(t *testing.T) {
+			t.Parallel()
+			a := newTestApp(t)
+			s := newTodayTeam(t, a, scope)
+			people := map[string]testutil.User{"owner": s.owner, "aina": s.aina, "ben": s.ben}
+			for who, u := range people {
+				l := a.today(u.Token, "")
+				got := todayTitles(l)
+				for _, kind := range allTodayKinds {
+					assert.Equal(t, want[who][kind], got[kind], "%s's %s rows", who, kind)
+				}
+				assert.Equal(t, counts[who], l.Counts, "%s's counts are their rows'", who)
+				assert.Equal(t, l.Counts.All, l.Total)
+				assert.Equal(t, l.Counts.All, l.TotalToday, "%s: nothing done yet", who)
+			}
+
+			// Done today counts the person's own rows done.
+			waiting := todayItem(t, a.today(s.aina.Token, ""), api.TodayKindWaiting)
+			require.Equal(t, http.StatusOK, a.markToday(s.aina.Token, waiting.Key, "done").Status)
+			aina := a.today(s.aina.Token, "")
+			assert.Equal(t, 1, aina.DoneToday)
+			assert.Equal(t, 4, aina.TotalToday, "done and still to do: her own 4")
+			for _, u := range []testutil.User{s.owner, s.ben} {
+				assert.Equal(t, 0, a.today(u.Token, "").DoneToday, u.ID)
+			}
+		})
+	}
+}
+
+var allTodayKinds = []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindClientAnswer, api.TodayKindNewApplicant, api.TodayKindInterview,
+	api.TodayKindOfferApproval, api.TodayKindClientQuiet, api.TodayKindNoFeedback, api.TodayKindInterviewQuiet, api.TodayKindFeedbackDue,
+	api.TodayKindMention, api.TodayKindTask, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp, api.TodayKindWaiting}
+
+// An automation's emails wait for the OK of who must give it: the person
+// the run is for (the job's owner), else the automation's maker (whose
+// mailbox it would go from), the first of them who may approve emails; only
+// when neither may is it every approver's.
+func TestTodayAsksForAnEmailsOKOnlyOfWhoMustGiveIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter, api.RoleHiringManager)
+	owner, admin, rec, mgr := tenant.Users[api.RoleOwner], tenant.Users[api.RoleAdmin], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleHiringManager]
+	automation := a.switchOn(admin.Token, preset(t, a.automations(admin.Token), "application_received"), api.AutomationSendModeApprove)
+
+	company := a.createCompany(rec.Token, map[string]any{"name": "Maju Foods"})
+	jobs := map[string]api.JobOrder{}
+	for _, title := range []string{"Accountant", "Clerk", "Driver"} {
+		jobs[title] = a.createJob(rec.Token, map[string]any{"companyId": company.Id, "title": title})
+		c := a.createCandidate(rec.Token, map[string]any{"firstName": title, "lastName": "Applicant"})
+		a.addToJob(rec.Token, jobs[title].Id, c.Id)
+	}
+	// The Clerk job is the hiring manager's (who may not approve emails); the Driver job is nobody's.
+	todaySQL(t, `UPDATE job_order SET owner_id = $2 WHERE id = $1`, jobs["Clerk"].Id, mgr.ID)
+	todaySQL(t, `UPDATE job_order SET owner_id = NULL WHERE id = $1`, jobs["Driver"].Id)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	okRows := func(u testutil.User) []string {
+		out := todayTitles(a.today(u.Token, ""))[api.TodayKindAutomationApproval]
+		slices.Sort(out)
+		return out
+	}
+	email := func(job string) string {
+		return `1 email from "Application received" waits for your OK (` + job + ` · Maju Foods)`
+	}
+	assert.Equal(t, []string{email("Accountant")}, okRows(rec), "the job's owner")
+	assert.Equal(t, []string{email("Clerk"), email("Driver")}, okRows(admin), "the maker, when the job's owner may not approve or there is none")
+	assert.Empty(t, okRows(owner), "nobody else's: the owner is not asked")
+	assert.Empty(t, okRows(mgr), "may not approve emails")
+
+	// The maker has left: those two are every approver's.
+	todaySQL(t, `UPDATE automation SET created_by = 'usr_00000000000000000000000000' WHERE id = $1`, automation.Id)
+	assert.Equal(t, []string{email("Accountant"), email("Clerk"), email("Driver")}, okRows(rec))
+	for _, u := range []testutil.User{owner, admin} {
+		assert.Equal(t, []string{email("Clerk"), email("Driver")}, okRows(u), u.Role)
+	}
+}
