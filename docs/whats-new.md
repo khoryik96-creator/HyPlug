@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.197.0
+- CVs are read better: names (with s/o, d/o, anak or a Chinese name in brackets), the location as town, state and country (Malaysia or Singapore added when the CV leaves it out), and each job's title and company, LinkedIn profile PDFs included.
+- CVs already in HyPlug are read again with the new rules when you next review their details.
+
 ## 1.196.5
 - On a candidate's page, Move to… and each job's stage now follow that job's own stage template, as on the job (Shortlisted, Sent to client and the like), for every job. Stage history, client links and client emails name the job's own stages too, and record moves such as Screening to Shortlisted.
 
