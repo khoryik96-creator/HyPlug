@@ -69,26 +69,35 @@ func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile
 	if p.WorkPass.IsSpecified() { // left out by readers before 1.194.0: the CV's text is read for passes (work_auth)
 		out.WorkPass = g.one(p.WorkPass, FieldPass)
 	}
-	out.Confidence = keptConfidence(p.Confidence, out)
+	out.Confidence = keptConfidence(p.Confidence, p, out)
 	out.Dropped = g.dropped
 	return out
 }
 
-// keptConfidence is the learned scorer's confidence in the values kept
-// (none for a value dropped, or one the AI's reading replaced).
-func keptConfidence(c *api.CvReadingConfidence, kept api.ParsedProfile) *api.CvReadingConfidence {
+// keptConfidence is the learned scorer's confidence in the values kept:
+// only for a value kept as the reader read it (none for a value dropped, or
+// one the AI's reading replaced when the reader's was not in the CV).
+func keptConfidence(c *api.CvReadingConfidence, read, kept api.ParsedProfile) *api.CvReadingConfidence {
 	if c == nil {
 		return nil
 	}
-	only := func(v *float32, field nullable.Nullable[api.SourcedText]) *float32 {
-		if isSet(field) {
+	only := func(v *float32, read, kept nullable.Nullable[api.SourcedText]) *float32 {
+		r, errRead := read.Get()
+		k, errKept := kept.Get()
+		if errRead == nil && errKept == nil && r == k {
 			return v
 		}
 		return nil
 	}
-	out := api.CvReadingConfidence{FullName: only(c.FullName, kept.FullName), Email: only(c.Email, kept.Email),
-		Phone: only(c.Phone, kept.Phone), Location: only(c.Location, kept.Location), Nationality: only(c.Nationality, kept.Nationality),
-		ResidenceCountry: only(c.ResidenceCountry, kept.ResidenceCountry), WorkPass: only(c.WorkPass, kept.WorkPass)}
+	out := api.CvReadingConfidence{
+		FullName:         only(c.FullName, read.FullName, kept.FullName),
+		Email:            only(c.Email, read.Email, kept.Email),
+		Phone:            only(c.Phone, read.Phone, kept.Phone),
+		Location:         only(c.Location, read.Location, kept.Location),
+		Nationality:      only(c.Nationality, read.Nationality, kept.Nationality),
+		ResidenceCountry: only(c.ResidenceCountry, read.ResidenceCountry, kept.ResidenceCountry),
+		WorkPass:         only(c.WorkPass, read.WorkPass, kept.WorkPass),
+	}
 	if out == (api.CvReadingConfidence{}) {
 		return nil
 	}
