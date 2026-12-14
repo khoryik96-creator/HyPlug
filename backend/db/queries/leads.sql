@@ -143,12 +143,14 @@ WHERE id = @id
 RETURNING *;
 
 -- Marked contacted (1.180.0): when, and the follow-ups sent since start
--- again; who marked it follows it up (1.196.4).
+-- again. Who marks it contacted or following up follows it up, as does
+-- whoever edits one being followed up by nobody (1.196.4).
 -- name: UpdateLead :one
 UPDATE job_lead SET status = @status, notes = sqlc.narg(notes), company_id = sqlc.narg(company_id), follow_up_on = sqlc.narg(follow_up_on),
   contacted_at = CASE WHEN @status = 'contacted' AND status <> 'contacted' THEN now() ELSE contacted_at END,
   nudges = CASE WHEN @status = 'contacted' AND status <> 'contacted' THEN 0 ELSE nudges END,
-  followed_by = CASE WHEN @status = 'contacted' AND status <> 'contacted' THEN app_current_user() ELSE followed_by END,
+  followed_by = CASE WHEN @status IN ('contacted', 'follow_up') AND (status <> @status OR followed_by IS NULL)
+    THEN app_current_user() ELSE followed_by END,
   version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version
 RETURNING *;

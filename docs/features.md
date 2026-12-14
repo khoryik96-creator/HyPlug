@@ -3700,7 +3700,7 @@ yours. In order:
   credited with, else of an automation you made, when you are the first of
   them who may approve emails; only when neither may, every approver's),
   follow-ups due of the leads you follow up (you marked the lead contacted
-  or sent its last follow-up; with their own Done, Later and Stop, as on
+  or following up, or sent its last follow-up; with their own Done, Later and Stop, as on
   Leads › Today, which still lists everyone's) and your open jobs where
   someone has waited over 7 days (how many and at which stage; Submitted is
   its chaser row above).

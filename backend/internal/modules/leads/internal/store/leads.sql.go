@@ -2310,7 +2310,8 @@ const updateLead = `-- name: UpdateLead :one
 UPDATE job_lead SET status = $1, notes = $2, company_id = $3, follow_up_on = $4,
   contacted_at = CASE WHEN $1 = 'contacted' AND status <> 'contacted' THEN now() ELSE contacted_at END,
   nudges = CASE WHEN $1 = 'contacted' AND status <> 'contacted' THEN 0 ELSE nudges END,
-  followed_by = CASE WHEN $1 = 'contacted' AND status <> 'contacted' THEN app_current_user() ELSE followed_by END,
+  followed_by = CASE WHEN $1 IN ('contacted', 'follow_up') AND (status <> $1 OR followed_by IS NULL)
+    THEN app_current_user() ELSE followed_by END,
   version = version + 1, updated_at = now()
 WHERE id = $5 AND version = $6
 RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on, company_page, company_key, job_key, people_at, people_asked_at, contacted_at, nudges, nudged_at, job_id, followed_by
@@ -2326,7 +2327,8 @@ type UpdateLeadParams struct {
 }
 
 // Marked contacted (1.180.0): when, and the follow-ups sent since start
-// again; who marked it follows it up (1.196.4).
+// again. Who marks it contacted or following up follows it up, as does
+// whoever edits one being followed up by nobody (1.196.4).
 func (q *Queries) UpdateLead(ctx context.Context, arg UpdateLeadParams) (JobLead, error) {
 	row := q.db.QueryRow(ctx, updateLead,
 		arg.Status,

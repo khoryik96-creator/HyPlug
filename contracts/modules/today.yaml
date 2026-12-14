@@ -119,7 +119,7 @@ components:
         automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's:
         its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither
         may, every approver's (automations:approve);
-        lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or sent its last follow-up;
+        lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up;
         Leads › Today lists everyone's) (leads:read);
         waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own
         (pipeline:read; those at Submitted are no_feedback).

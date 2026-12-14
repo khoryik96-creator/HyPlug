@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -92,9 +93,9 @@ var allTodayKinds = []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindClientA
 	api.TodayKindMention, api.TodayKindTask, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp, api.TodayKindWaiting}
 
 // An automation's emails wait for the OK of who must give it: the person
-// the run is for (the job's owner), else the automation's maker (whose
-// mailbox it would go from), the first of them who may approve emails; only
-// when neither may is it every approver's.
+// the run is for (the job's owner, or a placement's credited recruiter),
+// else the automation's maker (whose mailbox it would go from), the first of
+// them who may approve emails; only when neither may is it every approver's.
 func TestTodayAsksForAnEmailsOKOnlyOfWhoMustGiveIt(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -103,11 +104,11 @@ func TestTodayAsksForAnEmailsOKOnlyOfWhoMustGiveIt(t *testing.T) {
 	automation := a.switchOn(admin.Token, preset(t, a.automations(admin.Token), "application_received"), api.AutomationSendModeApprove)
 
 	company := a.createCompany(rec.Token, map[string]any{"name": "Maju Foods"})
-	jobs := map[string]api.JobOrder{}
+	jobs, apps := map[string]api.JobOrder{}, map[string]api.Application{}
 	for _, title := range []string{"Accountant", "Clerk", "Driver"} {
 		jobs[title] = a.createJob(rec.Token, map[string]any{"companyId": company.Id, "title": title})
 		c := a.createCandidate(rec.Token, map[string]any{"firstName": title, "lastName": "Applicant"})
-		a.addToJob(rec.Token, jobs[title].Id, c.Id)
+		apps[title] = a.addToJob(rec.Token, jobs[title].Id, c.Id)
 	}
 	// The Clerk job is the hiring manager's (who may not approve emails); the Driver job is nobody's.
 	todaySQL(t, `UPDATE job_order SET owner_id = $2 WHERE id = $1`, jobs["Clerk"].Id, mgr.ID)
@@ -127,9 +128,20 @@ func TestTodayAsksForAnEmailsOKOnlyOfWhoMustGiveIt(t *testing.T) {
 	assert.Empty(t, okRows(owner), "nobody else's: the owner is not asked")
 	assert.Empty(t, okRows(mgr), "may not approve emails")
 
+	// A placement's check-in is for its credited recruiter, not the job's owner.
+	a.switchOn(admin.Token, preset(t, a.automations(admin.Token), "checkin_30"), api.AutomationSendModeApprove)
+	a.placement(http.MethodPost, "/v1/applications/"+apps["Clerk"].Id+"/placement", rec.Token,
+		map[string]any{"startDate": time.Now().Format(time.DateOnly), "recruiterId": rec.ID}, http.StatusCreated)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	dueNow(t, tenant.ID)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	checkIn := `1 email from "Placement check-in, 30 days" waits for your OK (Clerk · Maju Foods)`
+	assert.Equal(t, []string{email("Accountant"), checkIn}, okRows(rec), "the placement's recruiter")
+	assert.Equal(t, []string{email("Clerk"), email("Driver")}, okRows(admin), "not the maker's: the recruiter may approve it")
+
 	// The maker has left: those two are every approver's.
 	todaySQL(t, `UPDATE automation SET created_by = 'usr_00000000000000000000000000' WHERE id = $1`, automation.Id)
-	assert.Equal(t, []string{email("Accountant"), email("Clerk"), email("Driver")}, okRows(rec))
+	assert.Equal(t, []string{email("Accountant"), email("Clerk"), email("Driver"), checkIn}, okRows(rec))
 	for _, u := range []testutil.User{owner, admin} {
 		assert.Equal(t, []string{email("Clerk"), email("Driver")}, okRows(u), u.Role)
 	}
@@ -159,8 +171,9 @@ func TestTodayOfferSentByItsApproverIsTheirsToo(t *testing.T) {
 }
 
 // A lead's follow-ups are on the Today of who follows it up: who marked it
-// contacted, and then who sent its last follow-up (someone covering for a
-// colleague from Leads › Today's takes it on). Leads › Today's lists them all.
+// contacted or following up, and then who sent its last follow-up (someone
+// covering for a colleague from Leads › Today's takes it on). Leads › Today's
+// lists them all.
 func TestTodayLeadFollowUpsAreWhoFollowsThemUp(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -187,4 +200,11 @@ func TestTodayLeadFollowUpsAreWhoFollowsThemUp(t *testing.T) {
 	dueToday()
 	assert.Equal(t, row, followUps(owner))
 	assert.Empty(t, followUps(ben))
+
+	// Set to "Following up" by hand, without marking it contacted first: hers.
+	kenanga := a.saveLead(owner.Token, map[string]any{"companyName": "Kenanga Bank", "title": "Auditor"})
+	a.patchLead(aina.Token, kenanga.Id, map[string]any{"status": "follow_up", "followUpOn": "2099-01-01"})
+	todaySQL(t, `UPDATE job_lead SET follow_up_on = (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date WHERE id = $1`, kenanga.Id)
+	assert.Equal(t, []string{"Follow up Kenanga Bank about Auditor"}, followUps(aina))
+	assert.Equal(t, row, followUps(owner), "not the owner's, who saved it")
 }

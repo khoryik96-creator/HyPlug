@@ -217,11 +217,12 @@ the status to follow-up, counts it, and sets the next four days on (none
 after the third); **In 2 days** and **Stop** change the follow-up day. The
 dashboard's Today list has a row for each (1.191.0), with the same Sent,
 In 2 days and Stop, on the list of whoever follows the lead up (1.196.4):
-`job_lead.followed_by` (00308), set to whoever marks it contacted or sends a
-follow-up (someone covering for a colleague takes it on by sending one from
-Leads › Today). Leads followed up before it got whoever last did either
-(the audit log), else whoever saved the lead, while they are a user of the
-company; otherwise nobody, until someone sends the next.
+`job_lead.followed_by` (00308), set to whoever marks it contacted or
+following up or sends a follow-up (someone covering for a colleague takes it
+on by sending one from Leads › Today), or edits a lead followed up by nobody.
+Leads followed up before it got whoever last did one of these (the audit
+log), else whoever saved the lead, while they are a user of the company;
+otherwise nobody, until someone sends the next or edits the lead.
 
 ## Deleting a lead (1.181.0)
 

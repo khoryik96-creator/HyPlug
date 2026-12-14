@@ -17,8 +17,8 @@ import (
 )
 
 // The lead_followed_by migration (1.196.4) on the leads being followed up
-// before it: each is followed up by whoever last marked it contacted or sent
-// a follow-up (the audit log), else whoever saved it, while they are a user
+// before it: each is followed up by whoever last marked it contacted or
+// following up or sent a follow-up (the audit log), else whoever saved it, while they are a user
 // of the company; otherwise by nobody. A lead not being followed up waits
 // until someone marks it contacted.
 func TestLeadsFollowedUpBeforeAreFollowedByWhoLastContactedThem(t *testing.T) {
@@ -76,6 +76,8 @@ func TestLeadsFollowedUpBeforeAreFollowedByWhoLastContactedThem(t *testing.T) {
 	fromAFeed := lead("Cahaya Retail", "contacted", "system")
 	savedBySomeoneGone := lead("Tenaga Jaya", "follow_up", "usr_01jbz6w0m0k8q9x2r3s4t5v6w7")
 	notContacted := lead("Bumi Hijau", "new", aina)
+	setByBen := lead("Delima Labs", "follow_up", aina) // set to following up by hand
+	logged(setByBen, ben, "job_lead.updated", `{"status": {"from": "to_contact", "to": "follow_up"}}`, "1 day")
 
 	_, err = migrations.UpTo(ctx, version)
 	require.NoError(t, err)
@@ -92,6 +94,7 @@ func TestLeadsFollowedUpBeforeAreFollowedByWhoLastContactedThem(t *testing.T) {
 	require.NoError(t, rows.Err())
 	assert.Equal(t, sql.NullString{String: ben, Valid: true}, followedBy[contactedByBen], "who marked it contacted, not who saved it")
 	assert.Equal(t, sql.NullString{String: aina, Valid: true}, followedBy[followedUpByAina], "who sent the last follow-up")
+	assert.Equal(t, sql.NullString{String: ben, Valid: true}, followedBy[setByBen], "who set it to following up")
 	assert.Equal(t, sql.NullString{String: aina, Valid: true}, followedBy[savedByAina], "the system or another company's user: who saved it")
 	assert.False(t, followedBy[fromAFeed].Valid, "saved by the system, contacted by nobody known: nobody")
 	assert.False(t, followedBy[savedBySomeoneGone].Valid, "someone no longer a user: nobody")
