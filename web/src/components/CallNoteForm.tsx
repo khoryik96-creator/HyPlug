@@ -59,7 +59,12 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
   const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
   const [attendees, setAttendees] = useState<string[]>(start?.attendees ?? []);
-  const parts = { answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null };
+  // What was spoken and not sorted yet is kept with the other notes.
+  const written = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n")) || (call?.keep ? keptLine : "");
+  // How it ended, in one tap (a contact's or candidate's update call, a business development call; 1.195.0): kept through a reload too.
+  const ended = useCallOutcome({ kind, text: written, initial: start?.outcome ?? null, initialDay: start?.remindOn ?? null });
+  const parts = { answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null,
+    outcome: ended.outcome, remindOn: ended.remindOn };
   const empty = noCallParts(parts) && attendees.length === 0; // a call's words waiting to be sorted are in the call notes (spoken)
   const forget = useCallDraft(page, subjectId, () => {
     const now = { ...parts, waits: waits.current }; // as the call notes told it, just before
@@ -74,10 +79,6 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   useEffect(() => {
     if (saveNext.current && busy === null) { saveNext.current = false; form.current?.requestSubmit(); }
   });
-  // What was spoken and not sorted yet is kept with the other notes.
-  const written = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n")) || (call?.keep ? keptLine : "");
-  // How it ended, in one tap (a contact's or candidate's update call, a business development call; 1.195.0).
-  const ended = useCallOutcome({ kind, text: written });
   const body = written || ended.label; // only an outcome tapped: its name is the note
   const sorted = (got: SortedCall) => {
     const byKey = new Map(got.sections.map((s) => [s.key, s.text]));

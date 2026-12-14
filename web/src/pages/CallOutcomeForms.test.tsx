@@ -3,16 +3,24 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Permission } from "../api/client";
+import { api, type Candidate, type Permission } from "../api/client";
+import { setToken } from "../auth";
 import { ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings, testMe } from "../test-utils";
 import { localDay } from "../components/noteDates";
 import { ContactCall } from "./ContactCall";
 import { ScreeningCall } from "./ScreeningCall";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); window.location.hash = ""; });
 
 const CALLER: Permission[] = [...RECRUITER, "notes:create", "automations.tasks:read"];
 const contact = { id: "cont_01jbz6w0m0k8q9x2r3s4t5v6w7", fullName: "Aisyah Rahman", companyName: "Maju Foods", version: 1 };
+
+const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ tid: "tnt_1", sub, jti: `sess_${sub}`, exp: 4_000_000_000 })).replace(/=+$/, "")}.s`;
+const reads = (c: Candidate) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+  path === "/v1/settings/fields" ? testFieldSettings() : path === "/v1/me" ? testMe(CALLER)
+    : path === "/v1/candidates/{candidateId}" ? c : path === "/v1/contacts/{contactId}" ? contact : { items: [] },
+))) as never);
+const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
 
 function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): Record<string, unknown> | undefined {
   const call = post.mock.calls.find((c) => c[0] === path);
@@ -53,5 +61,41 @@ describe("a call's outcome on the call pages", () => {
     renderWithClient(<ContactCall contactId={contact.id} type="meeting" permissions={["notes:create"]} />);
     await screen.findByRole("heading", { level: 2 });
     expect(screen.queryByRole("group", { name: "How did it end? (optional)" })).toBeNull();
+  });
+
+  it("is kept, with Call back's day, through a reload of a screening call and of a contact's call", async () => {
+    setToken(tokenOf("usr_aina"));
+    const c = testCandidate({ compensation: null });
+    const tomorrow = localDay(1, new Date(), "Asia/Kuala_Lumpur");
+    reads(c);
+    renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
+    let form = await screen.findByRole("form", { name: "Screening call" });
+    fireEvent.change(within(form).getByLabelText("Other notes"), { target: { value: "Driving, ring after lunch" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Call back" }));
+    fireEvent.click(within(await within(form).findByRole("group", { name: "Remind me on" })).getByRole("button", { name: "Tomorrow" }));
+    cleanup(); // the page reloaded
+    reads(c);
+    renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
+    form = await screen.findByRole("form", { name: "Screening call" });
+    expect(pressed("Call back")).toBe("true");
+    expect(within(await within(form).findByRole("group", { name: "Remind me on" })).getByRole("button", { name: "Tomorrow" })
+      .getAttribute("aria-pressed")).toBe("true");
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidate: c, noteId: "note_1", sourceKept: false, salaryApplied: true,
+      call: { id: "scl_1", calledOn: "2026-12-13", calledBy: "usr_1", calledByName: "Demo", noteId: "note_1", salaryRecorded: false, createdAt: "2026-12-13T00:00:00Z" } }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
+    await waitFor(() => { expect(bodyFor(post, "/v1/candidates/{candidateId}/screening-calls")).toBeDefined(); });
+    expect(bodyFor(post, "/v1/candidates/{candidateId}/screening-calls")).toMatchObject({ outcome: "call_back", reminders: [tomorrow] });
+    cleanup();
+    vi.restoreAllMocks();
+
+    reads(c);
+    renderWithClient(<ContactCall contactId={contact.id} type="bd" permissions={["notes:create"]} />);
+    await screen.findByRole("heading", { level: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Voicemail" })); // only how it ended: kept all the same
+    cleanup();
+    reads(c);
+    renderWithClient(<ContactCall contactId={contact.id} type="bd" permissions={["notes:create"]} />);
+    await screen.findByRole("heading", { level: 2 });
+    expect(pressed("Voicemail")).toBe("true");
   });
 });

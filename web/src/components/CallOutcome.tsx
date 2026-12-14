@@ -85,12 +85,15 @@ function CallBackDay({ day, onDay, zone }: { day: string | null; onDay: (d: stri
  * A call's outcome, as chosen on its form: the picker (none for a kind
  * without one), the outcome, and Call back's reminder day when one is
  * picked (for a role that sees tasks). text is the note so far, read for a
- * suggestion while no outcome is chosen.
+ * suggestion while no outcome is chosen; initial and initialDay are what
+ * the form starts with (a note edited, or a draft brought back after a reload).
  */
-export function useCallOutcome({ kind, text, initial = null }: { kind: Kind; text: string; initial?: Outcome | null }) {
+export function useCallOutcome({ kind, text, initial = null, initialDay = null }: {
+  kind: Kind; text: string; initial?: Outcome | null; initialDay?: string | null;
+}) {
   const takes = OUTCOME_KINDS.has(kind);
   const [outcome, setOutcome] = useState<Outcome | null>(initial);
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(initialDay);
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 5 * 60_000 });
   const permissions: unknown = me.data?.permissions; // read defensively: an answer of another shape grants nothing
   const remind = Array.isArray(permissions) && permissions.includes("automations.tasks:read");
@@ -101,6 +104,8 @@ export function useCallOutcome({ kind, text, initial = null }: { kind: Kind; tex
     outcome: chosen,
     /** Call back's day, to send as the note's reminder. */
     reminders: chosen === "call_back" && remind && day ? [day] : [],
+    /** Call back's day as picked (kept in a call page's draft), whether or not this role is reminded. */
+    remindOn: chosen === "call_back" ? day : null,
     /** What the note says when nothing else was written: the outcome's name. */
     label: chosen ? CALL_OUTCOME[chosen] : "",
     picker: takes ? (

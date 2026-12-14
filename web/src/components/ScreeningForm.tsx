@@ -107,7 +107,12 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     if (saveNext.current && busy === null) { saveNext.current = false; form.current?.requestSubmit(); }
   });
   useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
-  const kept = { base, profile, availability: status, salary, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call };
+  // What was spoken and not sorted yet is kept with the other notes.
+  const noteText = callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n"));
+  // How it ended, in one tap (1.195.0), and Call back's day: kept through a reload too.
+  const ended = useCallOutcome({ kind: "screening", text: noteText, initial: start?.outcome ?? null, initialDay: start?.remindOn ?? null });
+  const kept = { base, profile, availability: status, salary, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call,
+    outcome: canNote ? ended.outcome : null, remindOn: canNote ? ended.remindOn : null };
   const empty = noScreeningDraft({ ...kept, waits: null }); // a call's words waiting to be sorted are in the call notes (spoken)
   const forget = useCallDraft(SCREENING_PAGE, candidate.id, () => {
     const d = { ...kept, waits: waits.current }; // as the call notes told it, just before
@@ -123,9 +128,6 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     setSalary(next.salary);
   };
 
-  // What was spoken and not sorted yet is kept with the other notes.
-  const noteText = callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n"));
-  const ended = useCallOutcome({ kind: "screening", text: noteText }); // how it ended, in one tap (1.195.0)
   const save = useMutation({
     mutationFn: async (draft: CallDraft) => {
       const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
