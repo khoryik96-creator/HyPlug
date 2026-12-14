@@ -162,6 +162,8 @@ SECTION_NAMES["other"] += (
     "strengths",
     "projects handled",
     "project pool",
+    "achievement",
+    "referee",
 )
 _LOOKUP = {name: kind for kind, names in SECTION_NAMES.items() for name in names}
 # Letter-spaced headings ("P R OFIL E", "CON TA CT") are matched without spaces.
@@ -196,6 +198,7 @@ _AMBIGUOUS = {
     "highlights",
     "strengths",
     "achievements",
+    "achievement",
     "interests",
     "competencies",
 }
@@ -214,6 +217,22 @@ def section_of(text: str) -> str | None:
         return "experience"  # "IT Experience", "Relevant Work Experience", "Oil & Gas Experience"
     if found is None and _project_heading(text, key.split()):
         return "other"  # "SELECTED ARCHITECTURE & DELIVERY ENGAGEMENTS", "Key Client Projects:"
+    return found
+
+
+# "Current Employer and Job Scopes", "Previous Employers:": headings over the jobs they name, on a
+# line of their own ("Current Employer: Contoh Berhad" is a detail, not a heading).
+_EMPLOYERS_HEADING = re.compile(
+    r"^(?:current|present|previous|past|former|prior|other)\s+(?:employers?|employments?)"
+    r"(?:\s+and\s+job\s+scopes?|\s+details|\s+history)?$"
+)
+
+
+def _heading_of(text: str) -> str | None:
+    """The section a line of its own starts, or None if it is not a heading."""
+    found = section_of(text)
+    if found is None and len(text) <= 45 and _EMPLOYERS_HEADING.match(heading_key(text.rstrip(":："))):
+        return "experience"
     return found
 
 
@@ -287,7 +306,7 @@ def read_lines(text: str) -> list[Line]:
             section = kind
             lines.append(Line(m.group(2).strip(), section))
             continue
-        kind = section_of(stripped)
+        kind = _heading_of(stripped)
         if kind:
             section = kind
             lines.append(Line(stripped, section, heading=True))

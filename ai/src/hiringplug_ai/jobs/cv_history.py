@@ -19,6 +19,7 @@ from typing import Any
 
 from ..contracts import ParsedJob, ParsedProfile, SourcedText
 from ..cvstudio import answer_json
+from ..parsing.vocab import LEGAL_SUFFIX_RE, is_place
 from ..providers import Provider, ProviderError
 from . import cv_contacts
 from .ai_answers import Answers
@@ -169,6 +170,29 @@ def _same_text(left: SourcedText | None, right: SourcedText | None) -> bool:
     return bool(left and right and _plain(left.value) == _plain(right.value))
 
 
+_WORDS = re.compile(r"[^\W_]+")
+_ASIDE = re.compile(r"\([^)]*\)?")
+_TRAILING_PART = re.compile(r",\s*([^,]+)$")
+
+
+def _employer(text: SourcedText | None) -> str:
+    """An employer's name without its place, legal suffix or aside, to compare two readings:
+    "CONTOH TELCO BERHAD, MALAYSIA" and "Contoh Telco Bhd" are one employer."""
+    name = _ASIDE.sub(" ", _plain(text.value)) if text else ""
+    while (m := _TRAILING_PART.search(name)) and is_place(m.group(1)):
+        name = name[: m.start()]
+    return " ".join(_WORDS.findall(LEGAL_SUFFIX_RE.sub(" ", name)))
+
+
+def _same_employer(left: SourcedText | None, right: SourcedText | None) -> bool:
+    return _same_text(left, right) or bool(_employer(left) and _employer(left) == _employer(right))
+
+
+def _same_words(left: SourcedText | None, right: SourcedText | None) -> bool:
+    """The same title, its punctuation aside: "Senior Manager, SAP" and "Senior Manager SAP"."""
+    return bool(left and right and _WORDS.findall(_plain(left.value)) == _WORDS.findall(_plain(right.value)))
+
+
 def _match_score(job: ParsedJob, old: ParsedJob) -> int:
     dates = _same_text(job.dates, old.dates)
     company = _same_text(job.company, old.company)
@@ -182,31 +206,63 @@ def _match_score(job: ParsedJob, old: ParsedJob) -> int:
     # The rules sometimes included the title in the employer's name.
     if dates and job.company and old.company and _plain(job.company.value) in _plain(old.company.value):
         return 2
-    return 0
+    return _by_employer(job, old, company=company)
+
+
+def _by_employer(job: ParsedJob, old: ParsedJob, *, company: bool) -> int:
+    """An AI job whose dates are not copied exactly from the CV ("October 15, 2014 to Present"
+    for "October 15, 2014, to Present") matched to a dated rules job: the same role at one
+    employer (its place or legal suffix aside), else the same employer's name."""
+    if job.dates is not None or old.dates is None:
+        return 0
+    if _same_employer(job.company, old.company) and _same_words(job.title, old.title):
+        return 2
+    return int(company)
+
+
+def _dated(job: ParsedJob) -> bool:
+    return job.startDate is not None or (job.current and job.dates is not None)
+
+
+def _newness(job: ParsedJob) -> tuple[bool, str]:
+    return job.current and job.dates is not None, job.startDate or ""
+
+
+def _ordered(found: list[ParsedJob], rules_only: list[ParsedJob]) -> list[ParsedJob]:
+    """The AI's jobs newest first by their dates (one without dates keeps the place the AI gave
+    it), then each rules-only job by its dates: never ahead of the AI's newest job, the one the
+    candidate's current employer and title come from, unless it is current with quoted dates."""
+    dated = iter(sorted((j for j in found if _dated(j)), key=_newness, reverse=True))
+    out = [next(dated) if _dated(j) else j for j in found]
+    for job in sorted(rules_only, key=_newness, reverse=True):
+        key = _newness(job)
+        if out and key[0] and _newness(out[0]) < key:
+            out.insert(0, job)
+            continue
+        at = next((n for n, o in enumerate(out) if n and _dated(o) and _newness(o) < key), len(out))
+        out.insert(at, job)
+    return out
 
 
 def merged_jobs(found: list[ParsedJob], existing: list[ParsedJob]) -> list[ParsedJob]:
-    """Keep rules-only jobs, replacing each matching employment at most once."""
+    """Keep rules-only jobs, replacing each matching employment at most once. An AI job whose
+    dates are not quoted from the CV takes the dates of the rules job it matches."""
     unmatched = existing.copy()
-    merged = []
     for job in found:
         score = partial(_match_score, job)
         match = max(unmatched, key=score, default=None)
         if match is not None and score(match):
             unmatched.remove(match)
-            if _same_text(job.company, match.company):
-                if not job.title:
-                    job.title = match.title
-                if not job.dates:
-                    job.dates, job.startDate, job.endDate, job.current = (
-                        match.dates,
-                        match.startDate,
-                        match.endDate,
-                        match.current,
-                    )
-        merged.append(job)
-    merged.extend(unmatched)
-    return sorted(merged, key=lambda j: (j.current, j.startDate or ""), reverse=True)[:30]
+            if not job.title and _same_employer(job.company, match.company):
+                job.title = match.title
+            if not job.dates:  # matched by its employer: the dates the CV gives that job
+                job.dates, job.startDate, job.endDate, job.current = (
+                    match.dates,
+                    match.startDate,
+                    match.endDate,
+                    match.current,
+                )
+    return _ordered(found, unmatched)[:30]
 
 
 def read(
