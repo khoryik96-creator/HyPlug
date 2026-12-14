@@ -9,7 +9,7 @@ COPY backend/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/hp ./cmd/hp
 
 # rclone copies each backup off the server (HP_OFFSITE_*).
-FROM rclone/rclone:1.76.0 AS rclone
+FROM rclone/rclone:1.76.1 AS rclone
 
 FROM postgres:16
 # Debian's security fixes released since the base image was made (without
