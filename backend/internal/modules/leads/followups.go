@@ -88,9 +88,9 @@ type DueFollowUp struct {
 }
 
 // DueFollowUps returns the follow-ups due today of the leads p follows up
-// (who marked them contacted or sent their last follow-up; Leads › Today's
-// lists everyone's), the oldest first, in the caller's transaction (the
-// dashboard's Today list).
+// (who marked them contacted or following up, or sent their last follow-up;
+// Leads › Today's lists everyone's), the oldest first, in the caller's
+// transaction (the dashboard's Today list).
 func (m *Module) DueFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]DueFollowUp, error) {
 	rows, err := m.service.followUpsIn(ctx, tx, p, m.service.today(time.Now()), &p.UserID)
 	if err != nil {

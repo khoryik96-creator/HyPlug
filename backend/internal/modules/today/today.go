@@ -156,9 +156,9 @@ type Task struct {
 type AutomationRun struct {
 	AutomationID, Automation     string
 	JobID, JobTitle, CompanyName string
-	// Approver is who must give the OK (the job's owner, else the
-	// automation's maker, whoever of them may); "" when neither may: then
-	// it is every approver's.
+	// Approver is who must give the OK (the job's owner or a placement's
+	// credited recruiter, else the automation's maker, whoever of them
+	// may); "" when neither may: then it is every approver's.
 	Approver string
 	At       time.Time
 }
