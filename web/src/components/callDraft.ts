@@ -152,9 +152,9 @@ export function callPartsOf(d: CallDraftData, may: CallMay): CallParts {
   const call = isDraftObject(c) && typeof c.text === "string" && typeof c.seconds === "number"
     ? { text: c.text, seconds: c.seconds, keep: c.keep === true && may.keep } : null;
   const outcome = typeof d.outcome === "string" && Object.hasOwn(CALL_OUTCOME, d.outcome) ? d.outcome as Schemas["CallOutcome"] : null;
-  // Call back's day, unless it has gone by meanwhile (none is set in the past).
+  // Call back's day, unless it has gone by meanwhile (the server takes none before yesterday: time zones).
   const remindOn = outcome === "call_back" && typeof d.remindOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.remindOn)
-    && d.remindOn >= localDay(0) ? d.remindOn : null;
+    && d.remindOn >= localDay(-1) ? d.remindOn : null;
   return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits,
     outcome, remindOn };
 }
