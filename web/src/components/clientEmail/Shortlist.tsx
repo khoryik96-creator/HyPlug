@@ -11,7 +11,7 @@ import { EmailCandidateSearch } from "./EmailCandidateSearch";
 import { salaryValues } from "./useFieldValues";
 import { IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
-import { stageLabel, useColumnsOfJobs } from "../stages/columns";
+import { stageLabel, useJobColumns } from "../stages/columns";
 import type { AttachedProfile } from "./AttachedProfiles";
 import { blocksHtml, choiceKey, type CvChoice, DEFAULT_DETAILS, DETAILS, type Layout, missingDetails, type Person, type Profile, profilesOf, tableHtml } from "./shortlistHtml";
 
@@ -144,7 +144,7 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
     queryFn: ({ signal }) => loadApplications("job", jobId ?? "", signal),
   });
   // The job's own stage names (its template's); without a job, the standard ones.
-  const columns = useColumnsOfJobs(onJob.data?.items, jobId !== undefined)(jobId ?? "");
+  const columns = useJobColumns(jobId, onJob.data?.items);
   const more = (onJob.data?.items ?? []).filter((a) => a.stage !== "rejected" && a.stage !== "withdrawn" && !people.some((p) => p.candidateId === a.candidateId));
   const available = DETAILS.filter((d) => !d.salary || canSeeSalary);
   const chosen = available.filter((d) => details.includes(d.id));

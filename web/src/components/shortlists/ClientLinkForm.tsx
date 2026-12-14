@@ -9,7 +9,7 @@ import { copyText } from "../CopyButton";
 import { ErrorMessage } from "../ErrorMessage";
 import { clientShortlistsKey } from "../../api/keys";
 import { NoteFields } from "./NoteFields";
-import { stageLabel, useColumnsOfJobs } from "../stages/columns";
+import { stageLabel, useJobColumns } from "../stages/columns";
 
 /** A candidate on the job, to put on a link. */
 export type LinkCandidate = {
@@ -32,7 +32,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
 }) {
   const queryClient = useQueryClient();
   const [people, setPeople] = useState(chosen);
-  const columns = useColumnsOfJobs(people.map((p) => ({ jobId, stage: p.stage })))(jobId); // the job's own stage names
+  const columns = useJobColumns(jobId, people); // the job's own stage names
   // Approved goes to the job's first interview stage (as the server moves them).
   const interview = columns?.find((c) => c.stage === "interview")?.label ?? "Interview";
   const [cvOf, setCvOf] = useState<Record<string, string>>({});

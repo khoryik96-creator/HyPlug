@@ -8,6 +8,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { clientShortlistsKey } from "../../api/keys";
 import { formatWhen } from "../../labels";
 import { ErrorMessage } from "../ErrorMessage";
+import { useJobStages } from "../stages/columns";
 import { ClientLinkForm, type LinkCandidate } from "./ClientLinkForm";
 
 type Link = Schemas["ClientShortlist"];
@@ -38,6 +39,9 @@ export function ClientShortlists({ jobId, contactName, canEmail, start, onStarte
     queryFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/client-shortlists", { params: { path: { jobId } } })).items,
   });
   const [making, setMaking] = useState<LinkCandidate[] | null>(null);
+  // Those at the submitted kind: named as the job names it when it has one such stage ("Sent to client").
+  const sentSteps = (useJobStages(jobId).data?.steps ?? []).filter((s) => s.stage === "submitted");
+  const sent = sentSteps.length === 1 && sentSteps[0] ? sentSteps[0].label : "Submitted";
   const submitted = useMutation({
     mutationFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/applications", { params: { path: { jobId }, query: { stage: "submitted" } } })).items,
     onSuccess: (apps) => { setMaking(apps.map((a) => ({ applicationId: a.id, candidateId: a.candidateId, name: a.candidateName, stage: a.stage, step: a.step, category: a.category }))); },
@@ -48,7 +52,7 @@ export function ClientShortlists({ jobId, contactName, canEmail, start, onStarte
     <section className="panel client-links" aria-label="Client links" id="client-links">
       <div className="row spread">
         <h3>Client links <span className="count-chip">{links.data?.length ?? 0}</span></h3>
-        {!people && <button type="button" disabled={submitted.isPending} onClick={() => { submitted.mutate(); }}>New link for those at Submitted</button>}
+        {!people && <button type="button" disabled={submitted.isPending} onClick={() => { submitted.mutate(); }}>New link for those at {sent}</button>}
       </div>
       <ErrorMessage error={links.error ?? submitted.error} />
       {people && <ClientLinkForm key={people.map((p) => p.applicationId).join()} jobId={jobId} people={people}
@@ -56,7 +60,7 @@ export function ClientShortlists({ jobId, contactName, canEmail, start, onStarte
       {links.data?.length === 0 && !people && (
         <p className="muted small">
           No links yet. Send the client a link to the candidates you put forward: they read each CV and approve or reject them,
-          and their answers move the candidates here. Choose candidates on the pipeline, or start from those at Submitted.
+          and their answers move the candidates here. Choose candidates on the pipeline, or start from those at {sent}.
         </p>
       )}
       {links.data?.map((l) => <LinkCard key={l.id} link={l} jobId={jobId} />)}

@@ -107,6 +107,15 @@ describe("client links", () => {
     expect(screen.getByText(/approved candidates move to Client interview, rejected ones/)).toBeTruthy();
   });
 
+  it("starts a link from those at the job's own submitted stage, by its name", async () => {
+    const steps: Schemas["StageStep"][] = [{ key: "s_screen", label: "Screening", stage: "screening", category: "screening" },
+      { key: "s_sent", label: "Sent to client", stage: "submitted", category: "submitted" }];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobs/{jobId}/stages"
+      ? { jobId: JOB, version: 1, source: "template", templateId: null, templateName: "Shortlist first", steps } : { items: [] }))) as never);
+    renderWithClient(<ClientShortlists jobId={JOB} contactName="Aisyah Rahman" canEmail />);
+    expect(await screen.findByRole("button", { name: "New link for those at Sent to client" })).toBeTruthy();
+  });
+
   it("asks for a formatted CV first", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [doc("d1", "CV - Siti.pdf", "original", "2026-11-01")] }));
     renderWithClient(<ClientLinkForm jobId={JOB} canEmail={false} onClose={() => undefined}

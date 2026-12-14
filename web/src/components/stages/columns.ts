@@ -42,7 +42,16 @@ type OnJob = Pick<Application, "jobId" | "stage">;
  * the job's stages load; the standard stages when they cannot be read.
  */
 export function useColumnsOfJobs(apps: OnJob[] | undefined, enabled = true): (jobId: string) => Column[] | undefined {
-  const jobs = [...new Set((apps ?? []).map((a) => a.jobId))];
+  return useColumnsOf([...new Set((apps ?? []).map((a) => a.jobId))], apps, enabled);
+}
+
+/** One job's columns (its client link and email lists), as useColumnsOfJobs; none without a job. */
+export function useJobColumns(jobId: string | undefined, apps: Pick<Application, "stage">[] = []): Column[] | undefined {
+  const onJob = jobId === undefined ? [] : apps.map((a) => ({ jobId, stage: a.stage }));
+  return useColumnsOf(jobId === undefined ? [] : [jobId], onJob, jobId !== undefined)(jobId ?? "");
+}
+
+function useColumnsOf(jobs: string[], apps: OnJob[] | undefined, enabled: boolean): (jobId: string) => Column[] | undefined {
   const stages = useQueries({ queries: jobs.map((id) => jobStagesQuery(id, enabled)) });
   return (jobId) => {
     const read = stages[jobs.indexOf(jobId)];
