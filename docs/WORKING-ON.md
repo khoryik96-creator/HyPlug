@@ -19,6 +19,14 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Today list: each person's own agenda and work only
+- Who: Claude (account A), session "HyPlug product review" (14 Dec)
+- Branch: claude/today-own
+- Touches: the today module (backend/internal/modules/today), its sources in internal/app, web/src/components/today
+- Started: 14 Dec 2026    Last update: 14 Dec 2026
+- State: in progress
+- Next: leave out of a person's Today what is someone else's (their jobs, offers, notes, activity); ship as 1.196.4.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
