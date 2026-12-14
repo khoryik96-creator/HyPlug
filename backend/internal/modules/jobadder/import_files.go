@@ -115,7 +115,7 @@ func (im *importer) describe(ctx context.Context, f *served) error {
 // listings are a candidate's attachment listings, newest first.
 func (im *importer) listings(ctx context.Context, base string) ([]located, error) {
 	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(base) + `?%`
-	rows, err := im.stage.tx.Query(ctx, `
+	rows, err := im.stage.db.Query(ctx, `
 		SELECT '', f.blob_id, '', o.part, o.sha256, o.bytes
 		FROM ja_task t JOIN ja_fetch f ON f.task_id = t.id JOIN ja_object o ON o.blob_id = f.blob_id
 		WHERE t.route = $1 AND (t.path = $2 OR t.path LIKE $3)
@@ -128,7 +128,7 @@ func (im *importer) listings(ctx context.Context, base string) ([]located, error
 
 // noteRecordAt is where a note's record is.
 func (im *importer) noteRecordAt(ctx context.Context, noteID string) (located, bool, error) {
-	rows, err := im.stage.tx.Query(ctx, `
+	rows, err := im.stage.db.Query(ctx, `
 		SELECT r.source_id, r.blob_id, r.pointer, o.part, o.sha256, o.bytes
 		FROM ja_record r JOIN ja_fetch f ON f.blob_id = r.blob_id JOIN ja_task t ON t.id = f.task_id JOIN ja_object o ON o.blob_id = r.blob_id
 		WHERE r.entity = 'notes' AND r.source_id = $1
@@ -233,7 +233,7 @@ func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, no
 	if !im.opts.DryRun {
 		return out, nil
 	}
-	rows, err := im.stage.tx.Query(ctx, `
+	rows, err := im.stage.db.Query(ctx, `
 		SELECT 'candidates/' || source_id FROM ja_profile WHERE source_id = ANY($1)
 		UNION ALL SELECT 'notes/' || source_id FROM ja_note_kept WHERE source_id = ANY($2)`, candidates, notes)
 	if err != nil {
@@ -279,7 +279,7 @@ func (im *importer) keepFile(ctx context.Context, q *store.Queries, f served, ow
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-	params := store.InsertJobadderFileParams{ID: id, SourceKey: cut(f.key, 300), FileName: FileName(f.listed, f.disposition, f.attachment),
+	params := store.InsertJobadderFileParams{ID: id, SourceKey: f.key, FileName: FileName(f.listed, f.disposition, f.attachment),
 		ContentType: cut(contentType, 200), SizeBytes: int64(len(data)), Sha256: hex.EncodeToString(sum[:]), StorageKey: key, ImportID: im.run}
 	if f.note != "" {
 		params.NoteID = &owner

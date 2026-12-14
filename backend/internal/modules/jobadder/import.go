@@ -155,7 +155,7 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts,
 	if err := im.checkCompany(ctx); err != nil {
 		return ImportCounts{}, err
 	}
-	im.stage, err = openStage(ctx, s.pool)
+	im.stage, err = openStage(ctx, s.pool, opts.Tenant, !opts.DryRun)
 	if err != nil {
 		return ImportCounts{}, err
 	}

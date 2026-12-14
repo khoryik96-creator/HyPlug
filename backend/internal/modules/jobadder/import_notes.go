@@ -75,7 +75,7 @@ func (im *importer) notes(ctx context.Context) error {
 // noteLinks is who each of these notes is about (JobAdder candidate ids
 // with a whole profile here).
 func (im *importer) noteLinks(ctx context.Context, ids []string) (map[string][]string, error) {
-	rows, err := im.stage.tx.Query(ctx, `SELECT l.from_id, l.to_id FROM (`+noteLinksQuery+`) l(from_id, to_id)
+	rows, err := im.stage.db.Query(ctx, `SELECT l.from_id, l.to_id FROM (`+noteLinksQuery+`) l(from_id, to_id)
 		JOIN ja_profile p ON p.source_id = l.to_id ORDER BY 1, 2`, ids)
 	if err != nil {
 		return nil, err
@@ -166,7 +166,7 @@ func (im *importer) writeNotes(ctx context.Context, tx pgx.Tx, notes []note) err
 			}
 		}
 	}
-	if _, err := im.stage.tx.Exec(ctx, `INSERT INTO ja_note_kept SELECT unnest($1::text[]) ON CONFLICT DO NOTHING`, kept); err != nil {
+	if _, err := im.stage.db.Exec(ctx, `INSERT INTO ja_note_kept SELECT unnest($1::text[]) ON CONFLICT DO NOTHING`, kept); err != nil {
 		return err
 	}
 	if len(added)+len(updated) == 0 {
