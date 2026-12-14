@@ -31,7 +31,7 @@ const (
 // ai/src/hiringplug_ai/parsing/__init__.py, checked by a test): a CV read by
 // another was read by older rules (or its text taken out by an older reader),
 // and reviewing it reads it again first.
-const CVReader = "rules@16"
+const CVReader = "rules@17"
 
 // ReadByOlderRules reports whether a CV's reading (its parser, e.g.
 // rules@16+ai-history+ai-contacts) was made by older CV-reading rules than

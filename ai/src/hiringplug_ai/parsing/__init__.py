@@ -27,7 +27,7 @@ from .work_pass import work_pass_choices
 if TYPE_CHECKING:  # learned/ reads with parsing/, so parsing/ does not import it
     from ..learned.model import Learned
 
-PARSER = "rules@16"
+PARSER = "rules@17"
 
 
 def _sourced(found: tuple[str, str] | None) -> SourcedText | None:
