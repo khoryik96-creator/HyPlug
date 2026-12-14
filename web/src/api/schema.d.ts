@@ -6332,7 +6332,7 @@ export interface paths {
         put?: never;
         /**
          * Suggest how a call ended, from what its note says
-         * @description Once the server has learned from enough calls saved with an outcome (200 across its companies), the note's words (salary, money and numbers taken out) are read by the meaning model on this server and weighed by what was learned: ask for the suggestion until it is done or none. Below that, for a kind of note without an outcome, or with no model learned, it is none at once. A suggestion is only shown: the call is saved with an outcome only when its writer taps one. Nothing is kept of the words.
+         * @description Once the server has learned from enough calls saved with an outcome (200 across its companies), the note's words (salary, money and numbers taken out) are read by the meaning model on this server and weighed by what was learned: ask for the suggestion until it is done or none. Below that, for a kind of note without an outcome, with no model learned, or past 20 a minute (1,000 a day) for one person, it is none at once. A suggestion is only shown: the call is saved with an outcome only when its writer taps one. Nothing is kept of the words.
          */
         post: operations["suggestCallOutcome"];
         delete?: never;
