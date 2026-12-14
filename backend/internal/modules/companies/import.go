@@ -33,8 +33,12 @@ var (
 	keptScheme = regexp.MustCompile(`^https?://`)     // as the database keeps a website: in lower case
 )
 
+// MatchedInBin is ImportCompany's matchedBy for a company in HyPlug's Bin
+// (id ""): it is not used, and no other is made beside it.
+const MatchedInBin = "in_bin"
+
 // ImportCompany is the company a JobAdder company is: matched (matchedBy
-// "website" or "name") or made ("").
+// "website" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompany) (id, matchedBy string, err error) {
 	q := store.New(tx)
 	var site *string
@@ -45,7 +49,7 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 		}
 		site = &s
 	}
-	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // a binned company keeps its name
+	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // one in the Bin is seen: none is made beside it
 		return "", "", err
 	}
 	match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
@@ -53,6 +57,8 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 		err = herr
 	}
 	switch {
+	case err == nil && match.Binned:
+		return "", MatchedInBin, nil
 	case err == nil && match.ByWebsite:
 		return match.ID, "website", nil
 	case err == nil:

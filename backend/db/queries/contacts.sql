@@ -425,16 +425,24 @@ SELECT count(*)::integer FROM contact WHERE touched_at < @since;
 
 -- Imported from JobAdder (1.196.0): the contact already here by the
 -- duplicate rules' exact keys only: the same email (any case), else the
--- same name words (two or more) at the same company; binned ones too. The
--- email first; the oldest of several.
+-- same name words (two or more) at the same company. Binned ones too: one
+-- in the Bin is not used, and no other is made beside them (a contact of
+-- their email would stop their restore). The email first, then one not in
+-- the Bin, then the oldest.
 -- name: MatchImportedContact :one
-SELECT id, (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text))::boolean AS by_email
+SELECT id, (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text))::boolean AS by_email,
+  (binned_at IS NOT NULL)::boolean AS binned
 FROM contact
 WHERE (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text))
    OR (company_id = @company_id AND cardinality(app_person_name_words(@full_name::text)) >= 2
        AND name_words = app_person_name_words(@full_name::text))
-ORDER BY (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text)) DESC, id
+ORDER BY (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text)) DESC, binned_at IS NULL DESC, id
 LIMIT 1;
+
+-- Which of these contacts are in the Bin (with app.show_binned on): the
+-- JobAdder import puts nothing on one.
+-- name: ContactsInBin :many
+SELECT id FROM contact WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL;
 
 -- name: ShowBinnedContactsForImport :exec
 SELECT set_config('app.show_binned', 'on', true);

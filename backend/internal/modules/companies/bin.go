@@ -45,6 +45,20 @@ func (m *Module) Restore(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
+// InBin returns which of ids are in the Bin (the JobAdder import puts
+// nothing on one).
+func (m *Module) InBin(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
+	q := store.New(tx)
+	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil {
+		return nil, err
+	}
+	out, err := q.CompaniesInBin(ctx, ids)
+	if herr := q.HideBinnedCompaniesAfterImport(ctx); err == nil {
+		err = herr
+	}
+	return out, err
+}
+
 // Purge deletes a binned company for good (its terms, benefits and documents
 // with it); after commits, its stored files are removed.
 func (m *Module) Purge(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {

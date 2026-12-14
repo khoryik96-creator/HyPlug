@@ -91,17 +91,30 @@ type ContactIn struct {
 // Clients finds a JobAdder company or contact in HyPlug by the duplicate
 // rules' exact keys only (matchedBy says which: website, name or email),
 // else makes it, marked as from JobAdder, in the caller's transaction (the
-// companies and contacts modules). Nothing is queued.
+// companies and contacts modules). Nothing is queued. One found in HyPlug's
+// Bin is matchedBy InBin (id ""): it is not used, and none is made beside it.
 type Clients interface {
 	Company(ctx context.Context, tx pgx.Tx, in CompanyIn) (id, matchedBy string, err error)
 	Contact(ctx context.Context, tx pgx.Tx, in ContactIn) (id, matchedBy string, err error)
+}
+
+// InBin is a company or contact found in HyPlug's Bin (Clients' matchedBy),
+// and why a record is only in the archive: it, or the company, contact or
+// job it hangs off, is in HyPlug's Bin (until restored: a later run brings
+// it in then).
+const InBin = "in_bin"
+
+// Bin says which of some HyPlug companies, contacts and jobs are in
+// HyPlug's Bin (those modules): the import puts nothing on one.
+type Bin interface {
+	InBin(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 }
 
 // JobIn is a JobAdder job as the jobs module takes it.
 type JobIn struct {
 	CompanyID                           string
 	ContactID                           *string
-	Title, Status                       string // Status: open, closed or filled
+	Title, Status                       string // Status: open, on_hold, filled or closed
 	SourceStatus, Location, Description *string
 	CreatedAt                           *time.Time
 }
@@ -142,6 +155,7 @@ type Deps struct {
 	Clients    Clients
 	Jobs       Jobs
 	Placements Placements
+	Bin        Bin
 	// Zone is the agency's time zone (HP_TIME_ZONE): the day and year a
 	// JobAdder job was made there, as JobAdder's own reports count them.
 	Zone *time.Location

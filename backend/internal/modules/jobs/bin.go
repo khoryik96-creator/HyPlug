@@ -27,6 +27,20 @@ func (m *Module) Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string,
 	return store.New(tx).BinnedJobs(ctx, ids)
 }
 
+// InBin returns which of ids are in the Bin, seen for that alone (the
+// JobAdder import puts nothing on one).
+func (m *Module) InBin(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
+	q := store.New(tx)
+	if err := q.ShowBinnedJobsForImport(ctx); err != nil {
+		return nil, err
+	}
+	out, err := q.BinnedJobs(ctx, ids)
+	if herr := q.HideBinnedJobsAfterImport(ctx); err == nil {
+		err = herr
+	}
+	return out, err
+}
+
 // MoveToCompany moves a company's jobs to another company.
 func (m *Module) MoveToCompany(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
 	_, err := store.New(tx).MoveJobsToCompany(ctx, store.MoveJobsToCompanyParams{FromID: fromID, ToID: toID})

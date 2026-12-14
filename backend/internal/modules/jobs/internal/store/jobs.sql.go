@@ -525,6 +525,15 @@ func (q *Queries) GetPublishedAd(ctx context.Context, arg GetPublishedAdParams) 
 	return i, err
 }
 
+const hideBinnedJobsAfterImport = `-- name: HideBinnedJobsAfterImport :exec
+SELECT set_config('app.show_binned', '', true)
+`
+
+func (q *Queries) HideBinnedJobsAfterImport(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, hideBinnedJobsAfterImport)
+	return err
+}
+
 const insertBlindRewrite = `-- name: InsertBlindRewrite :one
 INSERT INTO job_ad_blind_rewrite (tenant_id, ad_id, tone, strength, source_hash, created_by)
 VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user())
@@ -1726,6 +1735,17 @@ func (q *Queries) SetJobOwner(ctx context.Context, arg SetJobOwnerParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const showBinnedJobsForImport = `-- name: ShowBinnedJobsForImport :exec
+SELECT set_config('app.show_binned', 'on', true)
+`
+
+// The JobAdder import asks which of its jobs are in the Bin (it puts
+// nothing on one): it sees binned jobs only for that.
+func (q *Queries) ShowBinnedJobsForImport(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, showBinnedJobsForImport)
+	return err
 }
 
 const updateImportedJob = `-- name: UpdateImportedJob :one

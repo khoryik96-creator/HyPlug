@@ -361,6 +361,32 @@ func (q *Queries) ContactsForLinkedin(ctx context.Context, arg ContactsForLinked
 	return items, nil
 }
 
+const contactsInBin = `-- name: ContactsInBin :many
+SELECT id FROM contact WHERE id = ANY($1::text[]) AND binned_at IS NOT NULL
+`
+
+// Which of these contacts are in the Bin (with app.show_binned on): the
+// JobAdder import puts nothing on one.
+func (q *Queries) ContactsInBin(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, contactsInBin, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactsLike = `-- name: ContactsLike :many
 WITH person AS (
   SELECT u.i::int AS i, ($1::text[])[u.i] AS url, app_person_name_words(u.name) AS words
@@ -1265,12 +1291,13 @@ func (q *Queries) MarkMailboxBounced(ctx context.Context, arg MarkMailboxBounced
 }
 
 const matchImportedContact = `-- name: MatchImportedContact :one
-SELECT id, ($1::text IS NOT NULL AND email = lower($1::text))::boolean AS by_email
+SELECT id, ($1::text IS NOT NULL AND email = lower($1::text))::boolean AS by_email,
+  (binned_at IS NOT NULL)::boolean AS binned
 FROM contact
 WHERE ($1::text IS NOT NULL AND email = lower($1::text))
    OR (company_id = $2 AND cardinality(app_person_name_words($3::text)) >= 2
        AND name_words = app_person_name_words($3::text))
-ORDER BY ($1::text IS NOT NULL AND email = lower($1::text)) DESC, id
+ORDER BY ($1::text IS NOT NULL AND email = lower($1::text)) DESC, binned_at IS NULL DESC, id
 LIMIT 1
 `
 
@@ -1283,16 +1310,19 @@ type MatchImportedContactParams struct {
 type MatchImportedContactRow struct {
 	ID      string
 	ByEmail bool
+	Binned  bool
 }
 
 // Imported from JobAdder (1.196.0): the contact already here by the
 // duplicate rules' exact keys only: the same email (any case), else the
-// same name words (two or more) at the same company; binned ones too. The
-// email first; the oldest of several.
+// same name words (two or more) at the same company. Binned ones too: one
+// in the Bin is not used, and no other is made beside them (a contact of
+// their email would stop their restore). The email first, then one not in
+// the Bin, then the oldest.
 func (q *Queries) MatchImportedContact(ctx context.Context, arg MatchImportedContactParams) (MatchImportedContactRow, error) {
 	row := q.db.QueryRow(ctx, matchImportedContact, arg.Email, arg.CompanyID, arg.FullName)
 	var i MatchImportedContactRow
-	err := row.Scan(&i.ID, &i.ByEmail)
+	err := row.Scan(&i.ID, &i.ByEmail, &i.Binned)
 	return i, err
 }
 

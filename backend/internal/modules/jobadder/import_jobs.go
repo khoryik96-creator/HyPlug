@@ -6,6 +6,8 @@ package jobadder
 // on its job, about its archive person (the live candidate once brought
 // in), with its salary and fee in HyPlug's placement tables, behind the fee
 // and salary permissions. Nothing is queued, sent or reminded for either.
+// Neither is put on a company, contact or job in HyPlug's Bin: it stays in
+// the archive until that is restored.
 
 import (
 	"context"
@@ -35,7 +37,7 @@ func (im *importer) jobs(ctx context.Context) error {
 				contactIDs = append(contactIDs, read[i].Contact.ID)
 			}
 		}
-		contacts, err := targets(ctx, q, "contacts", contactIDs)
+		contacts, contactInBin, err := im.targets(ctx, tx, q, "contacts", contactIDs)
 		if err != nil {
 			return err
 		}
@@ -55,13 +57,18 @@ func (im *importer) jobs(ctx context.Context) error {
 					version = int(*r.old.TargetVersion)
 				}
 			}
-			companyID, err := im.companyOf(ctx, tx, q, j.Company, known)
+			companyID, companyInBin, err := im.companyOf(ctx, tx, q, j.Company, known)
 			if err != nil {
 				return err
 			}
+			inBin := companyInBin || contactInBin[j.Contact.ID]
+			if inBin && id != "" { // made by an earlier run: left as it is, its newer extraction for a run after the restore
+				c.InBin++
+				continue
+			}
 			out := outcome{}
 			newID, newVersion, changed := id, version, false
-			if companyID != "" {
+			if companyID != "" && !inBin {
 				title := "JobAdder job " + r.jobadderID // a job must have a title
 				if j.Title != nil {
 					title = cut(*j.Title, 200)
@@ -73,6 +80,9 @@ func (im *importer) jobs(ctx context.Context) error {
 				}
 			}
 			switch {
+			case inBin:
+				out.leftOut = InBin
+				c.InBin++
 			case newID == "":
 				out.leftOut = "no_company"
 				c.NoCompany++
@@ -147,7 +157,7 @@ func (im *importer) placements(ctx context.Context) error {
 			}
 			jobIDs, personIDs = append(jobIDs, p.Job.ID), append(personIDs, p.Person.ID)
 		}
-		jobs, err := targets(ctx, q, "jobs", jobIDs)
+		jobs, jobInBin, err := im.targets(ctx, tx, q, "jobs", jobIDs)
 		if err != nil {
 			return err
 		}
@@ -177,6 +187,9 @@ func (im *importer) placements(ctx context.Context) error {
 			case jobID == "" && old != nil: // its job left as it was: so is it
 				out.target = old
 				c.Unchanged++
+			case jobInBin[p.Job.ID]:
+				out.leftOut = InBin
+				c.InBin++
 			case jobID == "":
 				out.leftOut = "no_job"
 				c.NoJob++

@@ -134,17 +134,39 @@ func (r rec) unchanged() bool {
 	return r.old != nil && r.old.RecordSha256 == r.sha && r.old.LeftOut == nil
 }
 
-// targets are the HyPlug records of some JobAdder ids of an entity.
-func targets(ctx context.Context, q *store.Queries, entity string, ids []string) (map[string]string, error) {
-	out := map[string]string{}
+// targets are the HyPlug records of some JobAdder ids of an entity, and
+// which are in HyPlug's Bin or hang off one there (only in the archive as
+// such this run, or brought over by an earlier run and binned since):
+// nothing is put on those.
+func (im *importer) targets(ctx context.Context, tx pgx.Tx, q *store.Queries, entity string, ids []string) (map[string]string, map[string]bool, error) {
+	found, inBin := map[string]string{}, map[string]bool{}
 	if len(ids) == 0 {
-		return out, nil
+		return found, inBin, nil
 	}
 	rows, err := q.JobadderTargets(ctx, store.JobadderTargetsParams{Entity: entity, JobadderIds: ids})
-	for _, r := range rows {
-		out[r.JobadderID] = r.TargetID
+	if err != nil {
+		return nil, nil, err
 	}
-	return out, err
+	var made []string
+	for _, r := range rows {
+		if r.TargetID == nil {
+			inBin[r.JobadderID] = true
+			continue
+		}
+		found[r.JobadderID] = *r.TargetID
+		made = append(made, *r.TargetID)
+	}
+	binned, err := im.s.deps.Bin.InBin(ctx, tx, made)
+	if err != nil {
+		return nil, nil, err
+	}
+	for jobadderID, id := range found {
+		if binned[id] {
+			delete(found, jobadderID)
+			inBin[jobadderID] = true
+		}
+	}
+	return found, inBin, nil
 }
 
 // audited records what a batch made or changed (ids only).

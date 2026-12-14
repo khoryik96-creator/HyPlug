@@ -807,8 +807,8 @@ func (q *Queries) JobadderRecordsByJobadderIDs(ctx context.Context, arg Jobadder
 }
 
 const jobadderTargets = `-- name: JobadderTargets :many
-SELECT jobadder_id, target_id::text AS target_id FROM jobadder_record
-WHERE entity = $1 AND jobadder_id = ANY($2::text[]) AND target_id IS NOT NULL
+SELECT jobadder_id, target_id FROM jobadder_record
+WHERE entity = $1 AND jobadder_id = ANY($2::text[]) AND (target_id IS NOT NULL OR left_out = 'in_bin')
 `
 
 type JobadderTargetsParams struct {
@@ -818,11 +818,12 @@ type JobadderTargetsParams struct {
 
 type JobadderTargetsRow struct {
 	JobadderID string
-	TargetID   string
+	TargetID   *string
 }
 
-// The HyPlug records of some JobAdder ids (a job's company and contact, a
-// placement's job), those brought over.
+// The HyPlug records of some JobAdder ids (a job's contact, a placement's
+// or invoice's job): those brought over, and those only in the archive as
+// they, or what they hang off, are in HyPlug's Bin (no target).
 func (q *Queries) JobadderTargets(ctx context.Context, arg JobadderTargetsParams) ([]JobadderTargetsRow, error) {
 	rows, err := q.db.Query(ctx, jobadderTargets, arg.Entity, arg.JobadderIds)
 	if err != nil {

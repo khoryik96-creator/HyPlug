@@ -36,8 +36,12 @@ func fits(s *string, n int) *string {
 	return s
 }
 
+// MatchedInBin is ImportContact's matchedBy for a contact in HyPlug's Bin
+// (id ""): they are not used, and no other is made beside them.
+const MatchedInBin = "in_bin"
+
 // ImportContact is the contact a JobAdder contact is: matched (matchedBy
-// "email" or "name") or made ("").
+// "email" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContact) (id, matchedBy string, err error) {
 	q := store.New(tx)
 	email := fits(in.Email, 254)
@@ -45,7 +49,7 @@ func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContac
 		lower := strings.ToLower(strings.TrimSpace(*email)) // HyPlug keeps addresses in lower case
 		email = &lower
 	}
-	if err := q.ShowBinnedContactsForImport(ctx); err != nil { // a binned contact keeps their email
+	if err := q.ShowBinnedContactsForImport(ctx); err != nil { // one in the Bin is seen: none is made beside them
 		return "", "", err
 	}
 	match, err := q.MatchImportedContact(ctx, store.MatchImportedContactParams{Email: email, CompanyID: in.CompanyID,
@@ -54,6 +58,8 @@ func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContac
 		err = herr
 	}
 	switch {
+	case err == nil && match.Binned:
+		return "", MatchedInBin, nil
 	case err == nil && match.ByEmail:
 		return match.ID, "email", nil
 	case err == nil:

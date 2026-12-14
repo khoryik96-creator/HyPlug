@@ -119,7 +119,7 @@ func (im *importer) writeInvoices(ctx context.Context, tx pgx.Tx, batch []invoic
 	for _, r := range rows {
 		have[r.JobadderID] = r
 	}
-	jobs, err := targets(ctx, q, "jobs", jobIDs)
+	jobs, jobInBin, err := im.targets(ctx, tx, q, "jobs", jobIDs)
 	if err != nil {
 		return err
 	}
@@ -133,7 +133,10 @@ func (im *importer) writeInvoices(ctx context.Context, tx pgx.Tx, batch []invoic
 			c.Unchanged++
 			continue
 		}
-		if jobID == nil {
+		switch {
+		case jobID == nil && jobInBin[inv.jobID]: // on its job once that is back from HyPlug's Bin
+			c.InBin++
+		case jobID == nil:
 			c.NoJob++
 		}
 		r := inv.read

@@ -21,8 +21,13 @@ func TestJobStatusReadsJobAdderStatusesIntoHyPlugs(t *testing.T) {
 		{s("Open"), &no, "open"},
 		{s("Cancelled by client"), &yes, "closed"},
 		{s("Lost"), nil, "closed"},
-		{s("On Hold"), &yes, "open"},
-		{s("On Hold"), &no, "closed"},
+		{s("On Hold"), &yes, "on_hold"}, // HyPlug's own on hold, in any case or spacing
+		{s("On Hold"), &no, "on_hold"},
+		{s("on hold"), nil, "on_hold"},
+		{s("OnHold"), nil, "on_hold"},
+		{s("ONHOLD"), nil, "on_hold"},
+		{s("Open - On Hold"), &yes, "on_hold"},
+		{s("Holding pattern"), &yes, "open"}, // not on hold: by the flag
 		{s("Inactive"), &yes, "closed"},
 		{nil, nil, "closed"}, // an old job with no status is not worked on
 	} {

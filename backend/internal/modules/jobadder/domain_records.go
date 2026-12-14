@@ -3,9 +3,9 @@ package jobadder
 // What is read from JobAdder's companies, contacts, jobs, placements and
 // invoices (part 2 of the import) to make or find them in HyPlug: taken
 // from the fields as written, never cleaned. A status is read into HyPlug's
-// few (a job open, closed or filled; a placement standing or cancelled) and
-// kept as written beside it; an amount is kept only when HyPlug can hold it
-// exactly as written, never worked out from others.
+// few (a job open, on hold, filled or closed; a placement standing or
+// cancelled) and kept as written beside it; an amount is kept only when
+// HyPlug can hold it exactly as written, never worked out from others.
 
 import (
 	"encoding/json"
@@ -158,13 +158,18 @@ func ReadJob(record []byte) Job {
 }
 
 // JobStatus is HyPlug's reading of a JobAdder job status: filled when it
-// says so, closed when it says so, open when it says so, else by its
-// "active" flag (closed when not given: an old job is not worked on).
+// says so, closed when it says so, on hold when it says so (in any case or
+// spacing), open when it says so, else by its "active" flag (closed when
+// not given: an old job is not worked on).
 func JobStatus(name *string, active *bool) string {
 	w := map[string]bool{}
 	if name != nil {
-		for _, word := range words(*name) {
+		ws := words(*name)
+		for i, word := range ws {
 			w[word] = true
+			if word == "on" && i+1 < len(ws) && ws[i+1] == "hold" {
+				w["onhold"] = true
+			}
 		}
 	}
 	switch {
@@ -172,6 +177,8 @@ func JobStatus(name *string, active *bool) string {
 		return "filled"
 	case w["closed"] || w["cancelled"] || w["canceled"] || w["lost"] || w["withdrawn"] || w["expired"] || w["inactive"] || w["dead"]:
 		return "closed"
+	case w["onhold"]:
+		return "on_hold"
 	case w["open"] || w["active"] || w["current"] || w["live"]:
 		return "open"
 	case active != nil && *active:
