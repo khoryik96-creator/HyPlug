@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .job_parts import department, kind, scope
+from .job_parts import department, kind, names_an_area, scope
 from .layout import BULLET, is_bullet
 from .vocab import (
     COMPANY_RE,
@@ -17,6 +17,7 @@ from .vocab import (
     TABLE_HEADER_RE,
     is_place,
     is_sentence,
+    is_town,
     strip_duration,
 )
 
@@ -30,7 +31,7 @@ NUMBERING = re.compile(r"^\(?\d{1,2}[.)]\s+")
 _CLIENT = re.compile(
     r"\s*[-–(]?\s*\bclients?\s*[:：][^|]*", re.I
 )  # "Coforge client :UOB | DBA" -> employer Coforge
-STRONG_SPLIT = re.compile(r"\s*\|\s*|\s+[-–—]\s+|\s+·\s+|\s*•\s*|\s{3,}")
+STRONG_SPLIT = re.compile(r"\s*\|\s*|\s+[-–—]\s+|\s+·\s+|\s*•\s*|\s*\t\s*|\s{3,}")  # a tab too
 _SEPARATED = re.compile(f"({STRONG_SPLIT.pattern})")
 _DASHED = re.compile(r"\s[-–—]\s")
 _DASHES = ("-", "–", "—")
@@ -108,10 +109,12 @@ def from_text(text: str) -> Found:
         head = clean(text[: m[-1].start()])
         employer = without_places(STRONG_SPLIT.split(text[m[-1].end() :])[0])  # "Acme · Bangalore" -> "Acme"
         return head or None, employer or None, []
-    pieces = _pieces(text)
+    pieces = [p for p in _pieces(text) if not _town_line(p)]
     segments = [x for x in (without_places(seg) for seg in pieces) if len(x) >= 2]
     # A name with its place after a comma ("Mara Innovation Labs, India"): an employer.
     placed = {without_places(seg) for seg in pieces if "," in seg and without_places(seg) != clean(seg)}
+    if len(segments) == 1 and (pair := _comma_pair(segments[0])):
+        return pair[0], pair[1], []  # "Sales Engineer, Contoh Sdn Bhd", "Maybank, Finance Manager"
     if len(segments) == 1 and kind(segments[0]) == "":  # one segment, maybe "Title, Company"
         segments = [x for x in (clean(p) for p in _COMMA_SPLIT.split(segments[0])) if len(x) >= 2]
     if len(segments) > 1 and kind(segments[0]) == "title" and all(scope(seg) for seg in segments[1:]):
@@ -137,6 +140,25 @@ def from_text(text: str) -> Found:
         ):
             title, unknown = whole, []
     return title, company, unknown
+
+
+# Malaysia's states: a name before one, then the country, is a town ("Gebeng, Pahang, Malaysia").
+_STATE = re.compile(
+    r"(?i)(?:selangor|johor|kedah|kelantan|terengganu|pahang|perak|perlis|penang|pulau pinang|melaka|malacca|"
+    r"negeri sembilan|sabah|sarawak|labuan)"
+)
+
+
+def _town_line(piece: str) -> bool:
+    """Where a job was, its town not in PLACES: "Bayan Lepas, Penang, Malaysia" (a town, its state
+    and country), "Tampines, Singapore"; never an employer with its place ("Mara Labs, India",
+    "Sampel Pay, Kuala Lumpur, Malaysia")."""
+    parts = [clean(p) for p in _COMMA_SPLIT.split(piece)]
+    if len(parts) < 2 or not all(is_place(p) for p in parts[1:]) or is_place(parts[0]):
+        return False
+    return is_town(parts[0]) or (
+        len(parts) >= 3 and kind(parts[0]) == "" and bool(_STATE.fullmatch(parts[1]))
+    )
 
 
 def _unplaced(text: str) -> str:
@@ -204,6 +226,52 @@ def _assign(segments: list[str]) -> Found:
         if company is None and "title" in kinds and "company" in kinds:
             title, company = parts[kinds.index("title")], parts[kinds.index("company")]
     return title, company, unknown
+
+
+# What follows a title after a comma without being its employer: a region, a
+# team or a project, a level ("Head of Sales, Asia Pacific", "Engineer, Backend").
+_NO_EMPLOYER = re.compile(
+    r"\b(?:pacific|south\s*east|emea|americas?|europe|middle\s+east|africa|latam|regional|worldwide|"
+    r"north|south|east|west|central|projects?|teams?|backend|back-end|frontend|front-end|full[\s-]?stack|"
+    r"cloud|ui|ux|qa|sr|jr|i{1,3}|iv)\b",
+    re.IGNORECASE,
+)
+
+
+def _employer(piece: str) -> int:
+    """How surely piece is an employer's name after or before a title: 3 with a
+    legal name ("Contoh Sdn Bhd"), 2 with a company word ("Contoh Bank"), 1 a
+    capitalised name with neither ("Shopee", "Kedai Bunga Contoh"), 0 none (a
+    department, "Human Resources", "Market Risk"; a region; a title)."""
+    k = kind(piece)
+    if k == "company":
+        return 3 if LEGAL_SUFFIX_RE.search(piece) else 2
+    if (
+        k == ""
+        and re.match(r"[A-Z0-9]", piece)
+        and not names_an_area(piece)
+        and not _NO_EMPLOYER.search(piece)
+    ):
+        return 1
+    return 0
+
+
+def _comma_pair(segment: str) -> tuple[str, str] | None:
+    """A title and its employer written as one piece with a comma between them,
+    either way round: "Sales Engineer, Kawalan Sampel Sdn Bhd", "Senior
+    Recruiter, Shopee", "Sinar Contoh Berhad, Procurement Executive". Not a
+    title with its department ("Executive, Human Resources") or region."""
+    parts = [clean(p) for p in _COMMA_SPLIT.split(segment)]
+    best: tuple[int, int, str, str] | None = None
+    for k in range(1, len(parts)):
+        left, right = ", ".join(parts[:k]), ", ".join(parts[k:])
+        for title, company in ((left, right), (right, left)):
+            sure = _employer(company)
+            if sure and kind(title) == "title" and len(title) >= 2:
+                score = (sure, -company.count(","))  # the surest employer, then the shortest
+                if best is None or score > best[:2]:
+                    best = (*score, title, company)
+    return (best[2], best[3]) if best else None
 
 
 def _whole_title(text: str, title: str, company: str) -> str:

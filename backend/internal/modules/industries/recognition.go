@@ -50,7 +50,9 @@ func DateBound(value string, end bool) (time.Time, bool) {
 }
 
 // SelectEmployer prefers an unambiguous current employer, otherwise latest ended employment.
-// An unrelated undated historical job cannot invalidate a clear current job.
+// An unrelated undated historical job cannot invalidate a clear current job. A job that
+// names no employer still counts by its dates: when it is the one the candidate has now
+// (current, or the latest ended), no employer is selected, never an older one in its place.
 func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	current := []int{}
 	ended := []int{}
@@ -58,16 +60,14 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	uncertain := false
 	incomplete := false
 	for i, j := range jobs {
-		if strings.TrimSpace(j.Name) == "" {
-			continue
-		}
+		named := strings.TrimSpace(j.Name) != ""
 		start, startOK := DateBound(j.Start, false)
 		end, endOK := DateBound(j.End, true)
 		if j.Start != "" && !startOK || j.End != "" && !endOK || startOK && endOK && start.After(end) {
-			if j.Current {
-				uncertain = true
+			if named {
+				uncertain = uncertain || j.Current
+				incomplete = true
 			}
-			incomplete = true
 			continue
 		}
 		if startOK && start.After(now) {
@@ -75,18 +75,21 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 		}
 		if j.Current {
 			if endOK && end.Before(now) {
-				uncertain = true
+				uncertain = uncertain || named
 				continue
 			}
 			current = append(current, i)
 		} else if endOK && !end.After(now) {
 			ended = append(ended, i)
 			bounds[i] = end
-		} else {
+		} else if named {
 			incomplete = true
 		}
 	}
 	if len(current) == 1 && !uncertain {
+		if strings.TrimSpace(jobs[current[0]].Name) == "" {
+			return -1, unnamed
+		}
 		return current[0], "Current employer"
 	}
 	if len(current) > 0 {
@@ -120,8 +123,15 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	if latest < 0 || tied {
 		return -1, "Choose an employer to classify; the dates do not identify one latest employer."
 	}
+	if strings.TrimSpace(jobs[latest].Name) == "" {
+		return -1, unnamed
+	}
 	return latest, "Latest ended employer"
 }
+
+// unnamed is why no employer is selected when the job the candidate has now names none.
+const unnamed = "Choose an employer; the latest job names none."
+
 func (s *Service) Suggest(ctx context.Context, p authz.Principal, id string, chosen *int) (api.IndustrySuggestion, error) {
 	var out api.IndustrySuggestion
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

@@ -46,7 +46,11 @@ SCOPE_WORD = re.compile(
     r"ecommerce|e-commerce|consumer|enterprise|sme|b2b|b2c)\b",
     re.IGNORECASE,
 )
-_FUNCTION = re.compile(r"it|admin(?:istration)?|legal|accounts?|audit|tax|strategy|quality|research", re.I)
+_FUNCTION = re.compile(
+    r"it|ict|admin(?:istration)?|legal|accounts?|audit|tax|strategy|quality|research|human|resources|"
+    r"solutions|shared|business|information|technical|professional|support|facilities|ops|markets?",
+    re.I,
+)
 
 
 def kind(piece: str) -> str:
@@ -62,7 +66,9 @@ def kind(piece: str) -> str:
     if LEGAL_SUFFIX_RE.search(piece):
         return "company"
     firm = is_firm_name(piece)
-    company = firm or bool(COMPANY_RE.search(piece))
+    # A department named with a company word ("Human Resources", "IT Services", "Customer
+    # Solutions"): part of a title, never an employer.
+    company = firm or (bool(COMPANY_RE.search(piece)) and not department(piece))
     role = bool(ROLE_RE.search(FIRM_NAME_RE.sub(" ", piece) if firm else piece))
     if not (company or role) and (INSTITUTION_RE.search(piece) or QUALIFICATION_RE.search(piece)):
         return "skip"
@@ -97,6 +103,12 @@ def department(segment: str) -> bool:
     "- HR", "- Risk & Compliance"): part of the title, never the employer."""
     words = [w for w in segment.split() if w.lower() not in ("&", "and")]
     return 0 < len(words) <= 2 and all(SCOPE_WORD.fullmatch(w) or _FUNCTION.fullmatch(w) for w in words)
+
+
+def names_an_area(segment: str) -> bool:
+    """Whether a word of segment names an area of work ("Market Risk", "Retail Banking"): a
+    title's department more likely than an employer, when nothing else marks it as one."""
+    return any(SCOPE_WORD.fullmatch(w) or _FUNCTION.fullmatch(w) for w in re.findall(r"[\w-]+", segment))
 
 
 def tidied(

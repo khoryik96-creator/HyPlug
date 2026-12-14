@@ -237,6 +237,25 @@ _EMPTIED = re.compile(r"\(\s*\)")  # the brackets the dates were in
 _DESCRIBED = re.compile(r":\s+[a-z]")  # ": architected the app": what was done, not who for
 
 
+def _from_sides(
+    sides: list[list[str]], title: str | None, company: str | None, unknown: list[str]
+) -> tuple[str | None, str | None]:
+    """The title and company still missing, from the lines on the job's own side of its dates, then
+    the other side's; unknown gathers the names that could be either."""
+    for side in sides:
+        for text in side:
+            if title and company:
+                break
+            t, c, u = from_text(text)
+            title, company = title or t, company or c
+            unknown += u
+        if title and company is None:
+            # A name on the job's own side of its dates is its employer before a company the other
+            # side names (the next job's): "Sampel Pay" above "Product Manager" and its dates.
+            company = next((n for n in (_label_off(u) or u for u in unknown) if n != title), None)
+    return title, company
+
+
 def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool) -> Job | None:
     dates = find_range(section[i])
     if dates is None:
@@ -277,13 +296,8 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     above = _joined(_headlines(section, range(i - 1, start - 1, -1))[::-1])[::-1]  # nearest first
     below = _joined(_headlines(section, range(i + 1, end)))
     # A table row ("Duration:" first) is its own lines below, never the row above.
-    candidates = below if table_row else ([*below, *above] if dates_first else [*above, *below])
-    for text in candidates:
-        if title and company:
-            break
-        t, c, u = from_text(text)
-        title, company = title or t, company or c
-        unknown += u
+    own, other = (below, above) if dates_first else (above, below)
+    title, company = _from_sides([below] if table_row else [own, other], title, company, unknown)
     # Names without a title or company word fill what is still missing:
     # "ExxonMobil IT | Jan 2025 - Present" under a line with the title.
     for name in (
