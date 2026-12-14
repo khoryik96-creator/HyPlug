@@ -163,6 +163,40 @@ May 2016 - February 2022 (5 years 10 months)
     ]
 
 
+def test_a_linkedin_description_whose_lines_wrap_like_titles_is_no_title_or_company() -> None:
+    """A description's lines, cut where the PDF's column ends, can start with a
+    capital and end mid-sentence: the next job is still read up from its dates."""
+    body = """Contoh Consulting Asia
+Director, Data Transformation
+January 2026 - August 2026 (8 months)
+Singapore
+Lead the regional data practice for banks and insurers
+Cross-Cloud Partnerships: Partner with two hyperscalers and
+Joint Go-To-Market, building production systems
+Sampel Bank Berhad
+Executive Director (Enterprise Architecture + Cloud Engineering) -
+Group Technology Architecture
+March 2022 - August 2025 (3 years 6 months)
+Kuala Lumpur, Malaysia
+Ran the bank's architecture board and
+Cloud Migration of the core systems
+Contoh Cloud APAC
+Director of Solutions Architecture
+February 2021 - March 2022 (1 year 2 months)
+"""
+    p = parse_cv(_HEAD + body)
+    assert [(t, c) for t, c, *_ in jobs(p)] == [
+        ("Director, Data Transformation", "Contoh Consulting Asia"),
+        (
+            "Executive Director (Enterprise Architecture + Cloud Engineering) - "
+            "Group Technology Architecture",
+            "Sampel Bank Berhad",
+        ),
+        ("Director of Solutions Architecture", "Contoh Cloud APAC"),
+    ]
+    assert_grounded(_HEAD + body, p)
+
+
 def test_a_linkedin_roles_description_in_a_phrase_is_no_company() -> None:
     body = """Sampel Bank Berhad
 6 years

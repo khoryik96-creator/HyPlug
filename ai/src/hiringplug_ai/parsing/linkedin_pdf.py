@@ -146,6 +146,27 @@ def _title_after(block: list[str], group: str | None) -> tuple[str | None, str |
     return _joined(block[1:]), block[0].strip(), True
 
 
+def _title_before(
+    section: list[str], after: int, i: int, group: str | None
+) -> tuple[str | None, str | None, bool]:
+    """The title and company of a job read up from its dates, when the lines
+    before them end with the previous job's description (whose lines can look
+    like anything): the title is the line above the dates (with the lines it
+    wraps from, up to three), its company the line above that, or, under a
+    company's total time, the line above that; below a description, a role at
+    the company before. Also whether a new company starts here."""
+    first = i - 1
+    while first - 1 > after and _wrapped(section[first - 1]) and i - first < 3:
+        first -= 1
+    title = _joined(section[first:i]) if first > after else None
+    above = first - 1
+    if above > after and _IN_TOTAL.match(section[above].strip()):
+        return title, (section[above - 1].strip() if above - 1 > after else None), True
+    if above > after and not _described(section[above]):
+        return title, section[above].strip(), True
+    return title, group, False
+
+
 def _joined(block: list[str]) -> str | None:
     if not block:
         return None
@@ -184,9 +205,10 @@ def linkedin_jobs(lines: list[Line]) -> list[tuple[str | None, str | None, DateR
         if not _dated(text) or (dates := find_range(text)) is None:
             continue
         block = section[after + 1 : i]
-        while block and _described(block[0]):  # the previous job's description
-            block = block[1:]
-        title, company, new = _title_after(block, group)
+        if any(_described(t) for t in block):  # the previous job's description: read up from the dates
+            title, company, new = _title_before(section, after, i, group)
+        else:  # only this job's lines: the first its company, the rest its title
+            title, company, new = _title_after(block, group)
         if new:
             group = company
         jobs.append((title, company, dates))
