@@ -32,6 +32,8 @@ class FakeAudioContext {
 class FakeMediaStream { constructor(public tracks: unknown[]) {} getTracks() { return this.tracks; } }
 const track = (kind: string) => ({ kind, stop: vi.fn(), addEventListener: vi.fn() });
 
+// React's scheduler reads the clock it found when it loaded, not the one faked for each test.
+const reactClock = performance;
 const MAY: Permission[] = ["notes:read", "notes:create", "dictations:create"];
 const NOTES = "- They want two CVs by Friday.\n- Interviews next week.";
 
@@ -109,6 +111,21 @@ describe("a call recorded into a note", () => {
     await waitFor(() => { expect((post.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/dictations/sorts")).toHaveLength(2); }, { timeout: 8000 });
     expect(sentBody(post, 1), "only the second recording is written as notes").toEqual({ text: "Interviews next week.", sections: [], kind: "note" });
     await waitFor(() => { expect(note().value).toBe(`Called Siti.\n${NOTES}\n${NOTES}`); }, { timeout: 8000 });
+  }, 20000);
+
+  it("records after the written notes when Record call is pressed the moment they land, on a slow computer", async () => {
+    const post = server(["They want two CVs by Friday.", "", "Interviews next week."]);
+    let now = reactClock.now();
+    vi.spyOn(reactClock, "now").mockImplementation(() => (now += 10)); // every step slow: React's after-render work comes later
+    await recordAMinute("Called Siti.");
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await waitFor(() => { // the notes just shown: pressed at once, before React has caught up
+      expect(note().value).toBe(`Called Siti.\n${NOTES}`);
+      screen.getByRole("button", { name: "Record call" }).click();
+    }, { timeout: 8000 });
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect((post.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/dictations/sorts")).toHaveLength(2); }, { timeout: 8000 });
+    expect(sentBody(post, 1), "only the second recording, from where it began").toEqual({ text: "Interviews next week.", sections: [], kind: "note" });
   }, 20000);
 
   it("says when nothing was heard on the call, and asks the AI nothing", async () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { notesKey } from "../api/keys";
@@ -48,7 +48,9 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   const [sensitive, setSensitive] = useState(false);
   const spoken = useSpokenNote(body, setBody);
   const latest = useRef(body); // the note as it is (a call's minutes come in between renders)
-  useEffect(() => { latest.current = body; });
+  // As the note is shown, never after: Record call pressed the moment written notes land
+  // (a slow computer runs effects later) began its call where the notes were before them.
+  useLayoutEffect(() => { latest.current = body; });
   const callFrom = useRef(0); // where a recorded call's words begin in the note
   const [callSays, setCallSays] = useState<string | null>(null);
   const [recorded, setRecorded] = useState(false); // a call recorded into the note, not saved yet
