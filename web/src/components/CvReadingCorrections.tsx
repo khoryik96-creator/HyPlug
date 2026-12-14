@@ -40,6 +40,9 @@ function Reader({ name }: { name: string }) {
   return <code>{name.split("+").map((part, i) => <Fragment key={i}>{i > 0 && <><wbr />+</>}{part}</Fragment>)}</code>;
 }
 
+/** "1 correction", "260 corrections". */
+const corrections = (n: number) => `${String(n)} correction${n === 1 ? "" : "s"}`;
+
 /** One plain line on what the CV reader learned from corrections, and what it saved. */
 export function learnedLine(l: Schemas["CvReaderStatus"]): string {
   const saved = l.aiChecksSaved > 0
@@ -48,9 +51,9 @@ export function learnedLine(l: Schemas["CvReaderStatus"]): string {
   if (!l.version || !l.trainedAt) {
     return `The CV reader starts learning from corrections once the server has ${String(l.minimum)} (every company's; where details sit in a CV, never the values).${saved}`;
   }
-  const learned = `learned from ${String(l.corrections)} corrections on ${formatDay(l.trainedAt.slice(0, 10))} (${l.version})`;
+  const learned = `learned from ${corrections(l.corrections)} on ${formatDay(l.trainedAt.slice(0, 10))} (${l.version})`;
   if (l.active) return `CVs are read with what the reader ${learned}.${saved}`;
-  const why = l.corrections < l.minimum ? `it needs ${String(l.minimum)} corrections` : "it did not read CVs better than the fixed rules";
+  const why = l.corrections < l.minimum ? `it needs ${corrections(l.minimum)}` : "it did not read CVs better than the fixed rules";
   return `What the reader ${learned} is not used yet: ${why}.${saved}`;
 }
 
