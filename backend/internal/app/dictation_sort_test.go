@@ -192,6 +192,38 @@ func TestASortInProgressHoldsTheAILimit(t *testing.T) {
 	}
 }
 
+// A rough sort asks no AI provider, so it holds none of the AI limits while
+// it waits: with room for one sort, the next goes to the AI once the AI's
+// sort is answered, though a rough one is still waiting.
+func TestARoughSortHoldsNoAILimit(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, bigAllowance)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	res := a.request(http.MethodPut, "/v1/ai-usage/settings", tenant.Users[api.RoleOwner].Token, tokenLimit(1000, 0)) // room for one
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	token := tenant.Users[api.RoleRecruiter].Token
+	roughOf := func(res *response) bool {
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+		var started api.DictationSort
+		res.JSON(&started)
+		var asked api.DictationSortJob
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT payload FROM job WHERE payload->>'sortId' = $1`, started.Id).Scan(&asked))
+		return asked.Rough != nil && *asked.Rough
+	}
+	first := a.sortNotes(token, "Expects 9k.")
+	require.False(t, roughOf(first), "sent to the AI")
+	require.True(t, roughOf(a.sortNotes(token, "Notice 1 month.")), "the first holds the limit: sorted roughly")
+	var started api.DictationSort
+	first.JSON(&started)
+	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "sortId", started.Id), api.JobKindDictationSorted, api.DictationSortedJob{
+		SortId: started.Id, Sections: []api.DictationSortedText{{Key: "expected_salary", Text: "Expects ⟨1⟩k."}},
+		Other: nullable.NewNullNullable[string](), Error: nullable.NewNullNullable[string](), Model: nullable.NewNullNullable[string](),
+	})
+	assert.False(t, roughOf(a.sortNotes(token, "Wants a hybrid role.")), "the rough sort still waiting holds no limit")
+}
+
 // Notes with more numbers than a sort hides at once are refused with why, not an error.
 func TestNotesWithTooManyNumbersAreSortedInParts(t *testing.T) {
 	t.Parallel()
