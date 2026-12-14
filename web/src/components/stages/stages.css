@@ -30,6 +30,9 @@
 .job-stages-panel form { display: grid; gap: 0.6rem; }
 
 @media (max-width: 640px) {
+  /* A phone: the panel spans the screen under its button (it ran off the right edge from the button's left). */
+  .job-stages-panel { position: fixed; top: auto; left: 16px; right: 16px; width: auto; margin-top: 6px;
+    max-height: 75vh; overflow-y: auto; }
   .steps-row { grid-template-columns: 10px 1fr; }
   .steps-row select, .steps-actions, .steps-error { grid-column: 2; }
 }
