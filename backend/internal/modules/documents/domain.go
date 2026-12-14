@@ -221,6 +221,8 @@ func ValueFromQuote(kind, value, quote string) bool {
 		if wordsFromQuote(value, quote) {
 			return true
 		}
+	case FieldPlace:
+		return placeFromQuote(value, quote)
 	}
 	v := squash(value)
 	return v != "" && strings.Contains(squash(quote), v)

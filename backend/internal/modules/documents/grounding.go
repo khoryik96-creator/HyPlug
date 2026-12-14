@@ -28,7 +28,7 @@ func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile
 		Email:            g.one(p.Email, FieldText),
 		Phone:            g.one(p.Phone, FieldText),
 		LinkedinUrl:      g.one(p.LinkedinUrl, FieldURL),
-		Location:         g.one(p.Location, FieldText),
+		Location:         g.one(p.Location, FieldPlace),
 		Nationality:      g.one(p.Nationality, FieldCountry),
 		ResidenceCountry: g.one(p.ResidenceCountry, FieldCountry),
 		Industry:         g.one(p.Industry, FieldInferred),

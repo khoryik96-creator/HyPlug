@@ -16,7 +16,7 @@ def test_a_title_then_a_town_and_its_country_is_the_location_when_no_address_is_
     kl, pj = "Kuala Lumpur, Malaysia", "Petaling Jaya, Selangor, Malaysia"
     for top, place in (
         (f"Data Analyst, {kl} | {contacts}", kl),
-        (f"Senior Software Engineer, {pj}\n{contacts}", "Selangor, Malaysia"),
+        (f"Senior Software Engineer, {pj}\n{contacts}", "Petaling Jaya, Selangor, Malaysia"),
         (f"India Sales Manager, {kl} | {contacts}", kl),
     ):
         p = parse_cv(f"Aina Rahman\n{top}\n")
@@ -26,19 +26,23 @@ def test_a_title_then_a_town_and_its_country_is_the_location_when_no_address_is_
         assert v(p.residenceCountry) == "MY", top  # not India, from the title
     # The towns and states of the countries HyPlug serves are places all the same.
     for top, place, code in (
-        ("Nurse, Pune, Maharashtra, India", "Maharashtra, India", "IN"),
-        ("Software Engineer, Bengaluru, Karnataka, India", "Karnataka, India", "IN"),
-        ("Data Analyst, Hyderabad, Telangana, India", "Telangana, India", "IN"),
-        ("Engineer, Gurgaon, Haryana, India", "Haryana, India", "IN"),
+        ("Nurse, Pune, Maharashtra, India", "Pune, Maharashtra, India", "IN"),
+        ("Software Engineer, Bengaluru, Karnataka, India", "Bengaluru, Karnataka, India", "IN"),
+        ("Data Analyst, Hyderabad, Telangana, India", "Hyderabad, Telangana, India", "IN"),
+        ("Engineer, Gurgaon, Haryana, India", "Gurgaon, Haryana, India", "IN"),
         ("Engineer, Makati City, Philippines", "Makati City, Philippines", "PH"),
         ("Engineer, Tampines, Singapore", "Tampines, Singapore", "SG"),
-        ("Data Analyst, Bangsar South, Kuala Lumpur, Malaysia", "Kuala Lumpur, Malaysia", "MY"),
-        ("Engineer, Chennai, Tamil Nadu, India", "Tamil Nadu, India", "IN"),
-        ("Engineer, Quezon City, Metro Manila, Philippines", "Metro Manila, Philippines", "PH"),
+        (
+            "Data Analyst, Bangsar South, Kuala Lumpur, Malaysia",
+            "Bangsar South, Kuala Lumpur, Malaysia",
+            "MY",
+        ),
+        ("Engineer, Chennai, Tamil Nadu, India", "Chennai, Tamil Nadu, India", "IN"),
+        ("Engineer, Quezon City, Metro Manila, Philippines", "Quezon City, Metro Manila, Philippines", "PH"),
         ("Engineer, Jurong West, Singapore", "Jurong West, Singapore", "SG"),
         ("Engineer, Surabaya, Indonesia", "Surabaya, Indonesia", "ID"),
         ("Engineer, Jakarta Selatan, Indonesia", "Jakarta Selatan, Indonesia", "ID"),
-        ("Engineer, Bukit Jalil, Kuala Lumpur, Malaysia", "Kuala Lumpur, Malaysia", "MY"),
+        ("Engineer, Bukit Jalil, Kuala Lumpur, Malaysia", "Bukit Jalil, Kuala Lumpur, Malaysia", "MY"),
     ):
         p = parse_cv(f"Vinod Kumar\n{top} | vinod@example.com | 98604 70944\n")
         assert (v(p.location), v(p.residenceCountry)) == (place, code), top
@@ -77,10 +81,13 @@ def test_a_title_then_a_town_and_its_country_is_the_location_when_no_address_is_
     for top in ("Head of Sales, Singapore", "Country Manager, Indonesia", "Engineer, Tampines, Singapore"):
         for header in (f"{top}\n{mobile}\n{pj}", f"{top}\n{pj} | {mobile}", f"{mobile} | {pj}\n{top}"):
             p = parse_cv(f"Aina Rahman\n{header}\n{job}")
-            assert (v(p.location), v(p.residenceCountry)) == ("Selangor, Malaysia", "MY"), header
+            assert (v(p.location), v(p.residenceCountry)) == ("Petaling Jaya, Selangor, Malaysia", "MY"), (
+                header
+            )
     for address in ("No 12, Jalan Contoh 3/4, 47810 Petaling Jaya", "Jalan Contoh 3, Petaling Jaya"):
         p = parse_cv(f"Aina Rahman\nEngineer, Tampines, Singapore\n{contacts}\n{address}\n{job}")
-        assert v(p.location) is None, address  # her address, though HyPlug cannot place it
+        # Her address, not the title's places: its town, which HyPlug knows.
+        assert v(p.location) == "Petaling Jaya, Malaysia", address
     # Nor is a job's line near the top: it has dates, or it is in the work history.
     for line in (
         "Data Analyst, Kontoh, Jakarta, Indonesia | 2016 \u2013 2018",

@@ -56,6 +56,12 @@ def _place(text: str) -> tuple[str, str] | None:
     return None
 
 
+def _added(location: tuple[str, str]) -> tuple[str, str] | None:
+    """The country a location read adds to its quote, quoted by the quote."""
+    found = _place(location[0])
+    return (found[0], location[1]) if found else None
+
+
 def is_place_name(text: str) -> bool:
     """Whether text is only a country, a Malaysian place or "KL" ("Kuala Lumpur", "Penang")."""
     t = text.strip(" .")
@@ -165,7 +171,9 @@ def residence_choices(
     header's address-like lines; the phone number's country code (or a
     Malaysian mobile's shape)."""
     out: list[Choice] = []
-    if location and (found := _place(location[1])):
+    # The place's quote, else the country the location adds to it ("Tampines": "Tampines,
+    # Singapore"), quoted as the CV has it.
+    if location and (found := _place(location[1]) or _added(location)):
         at = next((n for n, x in enumerate(lines) if location[1] in x.text), 0)
         out.append(Choice(*found, at, 0, {"from_location": 1.0}))
     for n, line in enumerate(lines[:12]):  # the CV's header, where people put their address

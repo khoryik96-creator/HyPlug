@@ -75,7 +75,7 @@ def test_reads_a_typical_cv_with_quotes_from_the_text() -> None:
     assert v(p.email) == "siti.aisyah@example.com"
     assert v(p.phone) == "+60 12-345 6789"
     assert v(p.linkedinUrl) == "https://linkedin.com/in/siti-aisyah"
-    assert v(p.location) == "Petaling Jaya, Selangor"
+    assert v(p.location) == "Petaling Jaya, Selangor, Malaysia"
     assert v(p.nationality) == "MY"
     assert v(p.noticePeriod) == "1 month"
     assert [s.value for s in p.skills] == ["SAP FICO", "Excel", "Power BI"]  # not languages or nationality
