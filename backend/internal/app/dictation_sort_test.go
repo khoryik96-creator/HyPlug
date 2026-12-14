@@ -119,6 +119,30 @@ func TestASortThatLostANumberLeavesTheNotesAsSpoken(t *testing.T) {
 	assert.Empty(t, got.Sections)
 }
 
+// A rough sort (no AI) that lost a number is not used either, and says so
+// without blaming the AI.
+func TestARoughSortThatLostANumberDoesNotBlameTheAI(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t) // no AI provider: sorted roughly
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	res := a.request(http.MethodPost, "/v1/dictations/sorts", token, map[string]any{
+		"text": "No growth since the merger. Expects RM 9,500.", "kind": "call", "sections": []map[string]string{{"key": "rfl", "label": "RFL"}}})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var started api.DictationSort
+	res.JSON(&started)
+	rough := true
+	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "sortId", started.Id), api.JobKindDictationSorted, api.DictationSortedJob{
+		SortId: started.Id, Sections: []api.DictationSortedText{{Key: "rfl", Text: "No growth since the merger."}},
+		Other: nullable.NewNullableWithValue("Expects RM"), Error: nullable.NewNullNullable[string](), Model: nullable.NewNullNullable[string](), Rough: &rough,
+	})
+	got := a.notesSort(token, started.Id)
+	assert.Equal(t, api.DictationSortStatusFailed, got.Status)
+	assert.Contains(t, got.Error.MustGet(), "the notes stay as spoken")
+	assert.NotContains(t, got.Error.MustGet(), "AI", "no AI sorted them")
+}
+
 // Without the AI, a note said aloud (no sections to sort into) says so at
 // once: it stays as spoken. A call's notes are sorted roughly instead
 // (TestWithoutTheAICallNotesAreSortedRoughlyAndFree).
