@@ -15010,8 +15010,16 @@ export interface components {
             sensitive: boolean;
             authorId: components["schemas"]["UserId"];
             authorName: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was written; for a note copied from JobAdder (importedFrom), when it was written there (when it was copied, if JobAdder gave no date).
+             */
             createdAt: string;
+            /**
+             * @description Copied from JobAdder by Bring into HyPlug (absent for a note written here): history, so it never counts as what its author did (reports, the dashboard, Catch me up). authorName is who brought it in.
+             * @enum {string}
+             */
+            importedFrom?: "jobadder";
             /** @description The teammates tagged with @ in the note (each was told in their bell). */
             mentions: components["schemas"]["NoteMention"][];
             /** @description Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes. */

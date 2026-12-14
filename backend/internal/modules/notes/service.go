@@ -90,12 +90,12 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	}
 	row, err := store.New(tx).InsertNote(ctx, store.InsertNoteParams{
 		SubjectType: d.SubjectType, SubjectID: d.SubjectID, Kind: d.Kind, Body: d.Body, Sensitive: d.Sensitive, AuthorName: author,
-		Outcome: optional(d.Outcome),
+		Outcome: optional(d.Outcome), ImportedFrom: optional(d.ImportedFrom), WrittenAt: d.WrittenAt,
 	})
 	if err != nil {
 		return Note{}, err
 	}
-	if touch := s.touch[d.SubjectType]; touch != nil {
+	if touch := s.touch[d.SubjectType]; touch != nil && d.ImportedFrom == "" { // a copied note is no new work on the record
 		if err := touch(ctx, tx, d.SubjectID); err != nil {
 			return Note{}, err
 		}
@@ -113,6 +113,9 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	}
 	// The note's text is not copied into the audit log (it may be sensitive).
 	changes := map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive}
+	if d.ImportedFrom != "" { // copied from there (Bring into HyPlug), dated as it was written there
+		changes["importedFrom"] = d.ImportedFrom
+	}
 	if d.Outcome != "" { // how the call ended: the outcome only
 		changes["outcome"] = d.Outcome
 	}
@@ -260,7 +263,7 @@ func fromRow(r store.Note) Note {
 	n := Note{
 		ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Body: r.Body,
 		Sensitive: r.Sensitive, AuthorID: r.AuthorID, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt,
-		Version: r.Version, EditedAt: r.EditedAt, Outcome: deref(r.Outcome),
+		Version: r.Version, EditedAt: r.EditedAt, Outcome: deref(r.Outcome), ImportedFrom: deref(r.ImportedFrom),
 	}
 	if r.EditedBy != nil && r.EditedByName != nil {
 		n.EditedBy = &Mention{UserID: *r.EditedBy, Name: *r.EditedByName}

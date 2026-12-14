@@ -199,6 +199,22 @@ describe("timeline", () => {
     expect(time?.getAttribute("title")).toMatch(/^Monday 2 November 2026, /);
   });
 
+  it("marks a note copied from JobAdder and sorts it by when it was written there", async () => {
+    const copied: Note = { ...note, id: "note_01h0000000000000000000000a", kind: "general", importedFrom: "jobadder", authorName: "Daniel Lee",
+      createdAt: "2023-02-01T03:00:00Z", body: "From JobAdder · Phone call · Siti Example · 1 Feb 2023\n\nCalled about a CFO role." };
+    mockReads(0, [copied, { ...note, kind: "general" }]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read"]} />);
+    const list = await screen.findByRole("list", { name: "Notes and changes" });
+    const rows = (await within(list).findAllByRole("button")).map((b) => b.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("Strong IFRS.");
+    expect(rows[1]).toMatch(/^NoteFrom JobAdder · Daniel/); // the oldest, with its mark
+    fireEvent.click(within(list).getAllByRole("button")[1] as HTMLElement);
+    const reader = screen.getByRole("article", { name: "Note" });
+    expect(within(reader).getByText("From JobAdder")).toBeTruthy();
+    expect(within(reader).getByText("brought in by Daniel Lee")).toBeTruthy();
+  });
+
   it("says how many sensitive notes are hidden", async () => {
     mockReads(2);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);

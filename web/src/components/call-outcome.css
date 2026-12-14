@@ -20,6 +20,9 @@
 .call-back-day button[aria-pressed="true"] { border-color: var(--accent, #6d4ae8); background: var(--accent-soft, #efeafd); color: var(--accent-dark, #4c2fc0); font-weight: 600; }
 .outcome-tag { display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.5;
   color: color-mix(in srgb, var(--o) 70%, #000); background: color-mix(in srgb, var(--o) 13%, #fff); white-space: nowrap; }
+/* A note copied from JobAdder (Bring into HyPlug): a quiet grey tag beside its kind. */
+.imported-tag { display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+  color: #4b5060; background: #eceef3; white-space: nowrap; }
 @media (max-width: 480px) {
   .outcome-choice { min-height: 40px; padding: 0.3rem 0.75rem; }
 }

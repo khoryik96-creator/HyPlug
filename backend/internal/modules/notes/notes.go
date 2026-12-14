@@ -111,6 +111,19 @@ func (m *Module) AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subj
 	return n.ID, err
 }
 
+// ImportNote writes a note copied from elsewhere (from: "jobadder", Bring
+// into HyPlug) as a plain note for p in the caller's transaction: history,
+// not new work, so it keeps the date it was written there (writtenAt; now
+// when nil, never later), is marked as imported, and is never counted as
+// p's activity (reports, Catch me up) nor touches its record. No one is
+// tagged or reminded. It returns its id.
+func (m *Module) ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, from string,
+	writtenAt *time.Time) (string, error) {
+	n, err := m.service.createIn(ctx, tx, p, Draft{SubjectType: subjectType, SubjectID: subjectID, Kind: "general", Body: body,
+		ImportedFrom: from, WrittenAt: writtenAt})
+	return n.ID, err
+}
+
 // LearnFrom tells the module which records' calls the outcome model may
 // learn from (1.195.0): not in the Bin, no candidate who withdrew consent.
 func (m *Module) LearnFrom(f Learnable) { m.service.learnable = f }

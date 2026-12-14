@@ -60,10 +60,11 @@ type Candidates interface {
 	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming) (Brought, error)
 }
 
-// Notes writes a note in the caller's transaction (the notes module).
+// Notes writes a note copied from JobAdder in the caller's transaction (the
+// notes module): a plain note marked as from JobAdder, dated as JobAdder
+// dated it (writtenAt; today when nil), never counted as anyone's activity.
 type Notes interface {
-	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
-		outcome string, reminders []time.Time) (string, error) // a JobAdder note copies with no outcome or reminder
+	ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, from string, writtenAt *time.Time) (string, error)
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the

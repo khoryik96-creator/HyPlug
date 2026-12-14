@@ -34,6 +34,11 @@ const PATHS: Record<Kind, ReactNode> = {
   whatsapp: <path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z" />,
 };
 
+/** "From JobAdder" on a note Bring into HyPlug copied from there: history, dated as it was written there. */
+export function ImportedTag({ note }: { note: Note }) {
+  return note.importedFrom === "jobadder" ? <span className="imported-tag" title="Copied from JobAdder, dated as it was written there">From JobAdder</span> : null;
+}
+
 /** The kind's round icon, in its colour. */
 export function KindIcon({ kind }: { kind: Kind }) {
   return <span className={`activity-icon k-${kind}`} aria-hidden="true"><svg viewBox="0 0 24 24">{PATHS[kind]}</svg></span>;
@@ -52,7 +57,7 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
         <KindIcon kind={note.kind} />
         <span className="activity-row-text">
           <span className="activity-row-top">
-            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} />
+            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} /><ImportedTag note={note} />
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
                 {note.attendees.length > 0 && <>
                   <span aria-hidden="true" title={withNames(note.attendees)}> +{note.attendees.length}</span>
@@ -100,7 +105,8 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
         <KindIcon kind={note.kind} />
         <strong className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}</strong>
         <OutcomeTag outcome={note.outcome} />
-        <span className="muted">by {held?.by ?? note.authorName}</span>
+        <ImportedTag note={note} />
+        <span className="muted">{note.importedFrom ? `brought in by ${note.authorName}` : `by ${held?.by ?? note.authorName}`}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
         {actions && <span className="activity-reader-actions">{actions}</span>}
       </header>

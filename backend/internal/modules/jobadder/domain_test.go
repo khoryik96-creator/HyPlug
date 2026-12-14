@@ -164,3 +164,10 @@ func TestSearchTermsAndCVKinds(t *testing.T) {
 	}
 	assert.True(t, TakenAsCV(nil))
 }
+
+func TestTheNotesALongNoteBecomesKeepItsDateAndOrder(t *testing.T) {
+	assert.Nil(t, PartWritten(nil, 0), "no date in JobAdder: today's")
+	at := time.Date(2023, 2, 1, 3, 0, 0, 0, time.UTC)
+	assert.Equal(t, at, *PartWritten(&at, 0))
+	assert.Equal(t, at.Add(2*time.Millisecond), *PartWritten(&at, 2), "each later part a moment later, so they stay in order")
+}

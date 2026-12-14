@@ -2,9 +2,14 @@
 -- row-level security limits every query to the current tenant, and sensitive
 -- notes to users with notes.sensitive:read.
 
+-- A note copied from elsewhere (imported_from: Bring into HyPlug from
+-- JobAdder) keeps the date it was written there, if it had one and it is not
+-- still to come, with an id made from that date (new_id_at) so it sorts there.
 -- name: InsertNote :one
-INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome)
-VALUES (app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, app_current_user(), @author_name, sqlc.narg(outcome))
+INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, created_at)
+VALUES (CASE WHEN sqlc.narg(written_at)::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least(sqlc.narg(written_at)::timestamptz, now())) END,
+  app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, app_current_user(), @author_name, sqlc.narg(outcome),
+  sqlc.narg(imported_from), least(sqlc.narg(written_at)::timestamptz, now()))
 RETURNING *;
 
 -- name: ListNotes :many
@@ -12,10 +17,11 @@ SELECT * FROM note WHERE subject_type = @subject_type AND subject_id = @subject_
 
 -- A record's notes since a moment that are not sensitive (never a call's
 -- transcript), newest first: what the assistant's Catch me up reads (1.189.0).
+-- Never one copied from JobAdder: history, not what happened since.
 -- name: RecentPlainNotes :many
 SELECT id, kind, body, created_at, outcome FROM note
 WHERE subject_type = @subject_type AND subject_id = @subject_id AND NOT sensitive AND kind <> 'transcript'
-  AND created_at >= @since
+  AND imported_from IS NULL AND created_at >= @since
 ORDER BY created_at DESC, id DESC
 LIMIT @max_rows::integer;
 
@@ -57,13 +63,15 @@ SELECT app_move_subject_notes(@subject_type::text, @from_id::text, @to_id::text)
 -- with a client's contact, internal interviews with a candidate, and
 -- meetings with a client's contact; by these people (everyone's when none):
 -- written by one of them, or one of them joined it (note_attendee, 1.155.0),
--- with everyone who joined, so each is credited.
+-- with everyone who joined, so each is credited. Never a note copied from
+-- JobAdder: history, not what anyone here did.
 -- The Go side treats a full read (LIMIT) as too much to count at once.
 -- name: CallNotesBetween :many
 SELECT n.id, n.kind, n.author_id, n.created_at, n.subject_type, n.subject_id,
   coalesce((SELECT array_agg(a.user_id ORDER BY a.position, a.user_id) FROM note_attendee a WHERE a.note_id = n.id), '{}')::text[] AS attendee_ids
 FROM note n
 WHERE n.kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND n.created_at >= @from_time AND n.created_at < @to_time
+  AND n.imported_from IS NULL
   AND (coalesce(cardinality(@author_ids::text[]), 0) = 0 OR n.author_id = ANY(@author_ids::text[])
        OR EXISTS (SELECT 1 FROM note_attendee a WHERE a.note_id = n.id AND a.user_id = ANY(@author_ids::text[])))
 LIMIT 200000;

@@ -2177,6 +2177,7 @@ type Note struct {
 	EditedBy     *string
 	EditedByName *string
 	Outcome      *string
+	ImportedFrom *string
 }
 
 type NoteAttendee struct {
