@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.1
+- CVs that set out each job as Position, Duration and the company's address now get the company and job title right, and Read again no longer puts a wrong job at the top of the work history. Check: press Read again on a CV that was read wrong.
+- Merging duplicates and undoing a merge lose nothing; a call's outcome and Call back day stay through a reload; notes brought in from JobAdder keep their own date, marked From JobAdder, and never count as today's work; On Hold jobs stay on hold.
+
 ## 1.196.0
 - Your JobAdder history can be brought in: people as a read-only archive (under candidate search, From JobAdder · last active and the year, with Bring into HyPlug to add or join them), and their companies, contacts, jobs and placements with fees, marked From JobAdder.
 - Reports and a client's all-time billing include JobAdder placements; on Placements they are read-only and show Invoiced in JobAdder. Salaries and fees from JobAdder show only to roles that see them.
