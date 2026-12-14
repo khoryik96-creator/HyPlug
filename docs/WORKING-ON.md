@@ -19,6 +19,14 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Candidate page: Move to... uses the job's own stages
+- Who: Claude (account A), session "HyPlug product review" (14 Dec)
+- Branch: claude/candidate-job-stages
+- Touches: the candidate page's Jobs tab (Move to...), the pipeline stages a job's template gives
+- Started: 14 Dec 2026    Last update: 14 Dec 2026
+- State: in progress
+- Next: offer each job's own template stages (e.g. Shortlisted) on the candidate page as on the job; ship as 1.196.5.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
