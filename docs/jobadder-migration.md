@@ -109,6 +109,20 @@ or create), copies their notes and résumés and links the archive row to the
 candidate. Imported dates never send an email or start an automation,
 reminder or invoice (see [features](features.md#3-candidates)).
 
+A copied note is history, not new work. It keeps the date JobAdder gave it
+(today's when JobAdder gave none, never a date still to come), so the
+timeline shows it where it happened and "Last contact" says "Note from
+JobAdder" with that date, not today and not by whoever brought it in. It is
+marked `imported_from = 'jobadder'` and shows a small **From JobAdder** tag
+("brought in by" its bringer in the reader). Its id is made from that date
+(`new_id_at`), so notes listed by id stay in date order; a note too long for
+one HyPlug note is split into parts a millisecond apart, so they keep their
+order. It never counts as the bringer's activity: reports and the
+dashboard's call counts, Catch me up and the companies' and contacts' last
+touch leave it out, and it tags or reminds no one (the Today list).
+Viewing an archive person's pay counts in the log of who was shown a salary
+(Settings › Audit log › Salary views: "Opened a JobAdder record with pay").
+
 The link follows the candidate: merged into another, their archive row (and
 the placements about it) moves to the one kept, and back if the merge is
 undone. Deleted for good from the Bin, their archive row is emptied for good

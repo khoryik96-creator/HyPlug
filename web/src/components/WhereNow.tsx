@@ -81,7 +81,7 @@ export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
           )}
         </ul>
       )}
-      {contact && <p className="now-contact">Last contact: {contact.kind} {timeAgo(contact.at, now)}, by {contact.by}</p>}
+      {contact && <p className="now-contact">Last contact: {contact.kind} {timeAgo(contact.at, now)}{contact.by && `, by ${contact.by}`}</p>}
     </div>
   );
 }

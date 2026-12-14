@@ -30,6 +30,8 @@ type Note struct {
 	EditedAt    *time.Time // when it was last edited; nil when never
 	EditedBy    *Mention   // who last edited it; nil when never
 	Outcome     string     // how a call ended (Outcomes); "" when none was chosen
+	// ImportedFrom is where a copied note came from ("jobadder"); "" for one written here.
+	ImportedFrom string
 }
 
 // Draft is a note being written.
@@ -43,6 +45,10 @@ type Draft struct {
 	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
 	Attendees   []string    // who else joined a client meeting or internal interview (CheckAttendees)
 	Outcome     string      // how a call ended (CheckOutcome); "" for none
+	// ImportedFrom marks a note copied from elsewhere ("jobadder"; ImportNote),
+	// dated WrittenAt (nil: now); "" for one written here.
+	ImportedFrom string
+	WrittenAt    *time.Time
 }
 
 // KindTranscript is a whole call as recorded (both sides), kept beside the

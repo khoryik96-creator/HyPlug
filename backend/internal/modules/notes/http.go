@@ -102,6 +102,10 @@ func toAPI(n Note) api.Note {
 		o := api.CallOutcome(n.Outcome)
 		out.Outcome = &o
 	}
+	if n.ImportedFrom != "" {
+		from := api.NoteImportedFrom(n.ImportedFrom)
+		out.ImportedFrom = &from
+	}
 	return out
 }
 

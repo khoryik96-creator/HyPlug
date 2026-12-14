@@ -341,6 +341,17 @@ func LiveNotes(n Note, files int) []string {
 	return out
 }
 
+// PartWritten is when the part-th HyPlug note an archive note becomes was
+// written: when JobAdder says the note was (nil when it gave no date), a
+// millisecond later for each further part, so its parts keep their order.
+func PartWritten(at *time.Time, part int) *time.Time {
+	if at == nil {
+		return nil
+	}
+	t := at.Add(time.Duration(part) * time.Millisecond)
+	return &t
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return one

@@ -13143,7 +13143,18 @@ class Note(BaseModel):
     sensitive: Annotated[bool, Field(description="Only readable with notes.sensitive:read.")]
     authorId: UserId
     authorName: str
-    createdAt: AwareDatetime
+    createdAt: Annotated[
+        AwareDatetime,
+        Field(
+            description="When it was written; for a note copied from JobAdder (importedFrom), when it was written there (when it was copied, if JobAdder gave no date).\n"
+        ),
+    ]
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Copied from JobAdder by Bring into HyPlug (absent for a note written here): history, so it never counts as what its author did (reports, the dashboard, Catch me up). authorName is who brought it in.\n"
+        ),
+    ] = None
     mentions: Annotated[
         list[NoteMention],
         Field(description="The teammates tagged with @ in the note (each was told in their bell)."),

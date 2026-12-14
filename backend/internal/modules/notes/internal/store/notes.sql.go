@@ -15,6 +15,7 @@ SELECT n.id, n.kind, n.author_id, n.created_at, n.subject_type, n.subject_id,
   coalesce((SELECT array_agg(a.user_id ORDER BY a.position, a.user_id) FROM note_attendee a WHERE a.note_id = n.id), '{}')::text[] AS attendee_ids
 FROM note n
 WHERE n.kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND n.created_at >= $1 AND n.created_at < $2
+  AND n.imported_from IS NULL
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR n.author_id = ANY($3::text[])
        OR EXISTS (SELECT 1 FROM note_attendee a WHERE a.note_id = n.id AND a.user_id = ANY($3::text[])))
 LIMIT 200000
@@ -41,7 +42,8 @@ type CallNotesBetweenRow struct {
 // with a client's contact, internal interviews with a candidate, and
 // meetings with a client's contact; by these people (everyone's when none):
 // written by one of them, or one of them joined it (note_attendee, 1.155.0),
-// with everyone who joined, so each is credited.
+// with everyone who joined, so each is credited. Never a note copied from
+// JobAdder: history, not what anyone here did.
 // The Go side treats a full read (LIMIT) as too much to count at once.
 func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenParams) ([]CallNotesBetweenRow, error) {
 	rows, err := q.db.Query(ctx, callNotesBetween, arg.FromTime, arg.ToTime, arg.AuthorIds)
@@ -134,7 +136,7 @@ func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotes
 const editNote = `-- name: EditNote :one
 UPDATE note SET body = $1, outcome = $2, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $3
 WHERE id = $4 AND version = $5
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from
 `
 
 type EditNoteParams struct {
@@ -174,6 +176,7 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 		&i.EditedBy,
 		&i.EditedByName,
 		&i.Outcome,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
@@ -194,7 +197,7 @@ func (q *Queries) FinishOutcomeSuggestion(ctx context.Context, arg FinishOutcome
 }
 
 const getNote = `-- name: GetNote :one
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome FROM note WHERE id = $1
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from FROM note WHERE id = $1
 `
 
 func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
@@ -216,6 +219,7 @@ func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
 		&i.EditedBy,
 		&i.EditedByName,
 		&i.Outcome,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
@@ -279,26 +283,34 @@ func (q *Queries) InsertMentions(ctx context.Context, arg InsertMentionsParams) 
 
 const insertNote = `-- name: InsertNote :one
 
-INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user(), $6, $7)
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome
+INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, created_at)
+VALUES (CASE WHEN $1::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least($1::timestamptz, now())) END,
+  app_current_tenant(), $2, $3, $4, $5, $6, app_current_user(), $7, $8,
+  $9, least($1::timestamptz, now()))
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from
 `
 
 type InsertNoteParams struct {
-	SubjectType string
-	SubjectID   string
-	Kind        string
-	Body        string
-	Sensitive   bool
-	AuthorName  string
-	Outcome     *string
+	WrittenAt    *time.Time
+	SubjectType  string
+	SubjectID    string
+	Kind         string
+	Body         string
+	Sensitive    bool
+	AuthorName   string
+	Outcome      *string
+	ImportedFrom *string
 }
 
 // Queries owned by the notes module. Run inside a tenant-scoped transaction:
 // row-level security limits every query to the current tenant, and sensitive
 // notes to users with notes.sensitive:read.
+// A note copied from elsewhere (imported_from: Bring into HyPlug from
+// JobAdder) keeps the date it was written there, if it had one and it is not
+// still to come, with an id made from that date (new_id_at) so it sorts there.
 func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, error) {
 	row := q.db.QueryRow(ctx, insertNote,
+		arg.WrittenAt,
 		arg.SubjectType,
 		arg.SubjectID,
 		arg.Kind,
@@ -306,6 +318,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		arg.Sensitive,
 		arg.AuthorName,
 		arg.Outcome,
+		arg.ImportedFrom,
 	)
 	var i Note
 	err := row.Scan(
@@ -324,6 +337,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		&i.EditedBy,
 		&i.EditedByName,
 		&i.Outcome,
+		&i.ImportedFrom,
 	)
 	return i, err
 }
@@ -360,7 +374,7 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 }
 
 const listNotes = `-- name: ListNotes :many
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `
 
 type ListNotesParams struct {
@@ -393,6 +407,7 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 			&i.EditedBy,
 			&i.EditedByName,
 			&i.Outcome,
+			&i.ImportedFrom,
 		); err != nil {
 			return nil, err
 		}
@@ -787,7 +802,7 @@ func (q *Queries) OutcomeTenants(ctx context.Context) ([]string, error) {
 const recentPlainNotes = `-- name: RecentPlainNotes :many
 SELECT id, kind, body, created_at, outcome FROM note
 WHERE subject_type = $1 AND subject_id = $2 AND NOT sensitive AND kind <> 'transcript'
-  AND created_at >= $3
+  AND imported_from IS NULL AND created_at >= $3
 ORDER BY created_at DESC, id DESC
 LIMIT $4::integer
 `
@@ -809,6 +824,7 @@ type RecentPlainNotesRow struct {
 
 // A record's notes since a moment that are not sensitive (never a call's
 // transcript), newest first: what the assistant's Catch me up reads (1.189.0).
+// Never one copied from JobAdder: history, not what happened since.
 func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesParams) ([]RecentPlainNotesRow, error) {
 	rows, err := q.db.Query(ctx, recentPlainNotes,
 		arg.SubjectType,
