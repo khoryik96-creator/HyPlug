@@ -1818,13 +1818,14 @@ button.activity-cell[aria-expanded="true"] { background: color-mix(in srgb, var(
   background: var(--surface, #fff); border-bottom: 1px solid var(--line, #ded8eb); }
 /* Wrapping, never scrolling: the "+N" lists open below their button. */
 .open-tab-groups { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1.1rem; flex: 1 1 auto; min-width: 0; }
-.open-tab-group { display: inline-flex; align-items: center; gap: .25rem; flex: 0 0 auto; padding-left: .6rem; border-left: 3px solid var(--kind); }
+/* A group and its tabs may shrink (the name then ends in "…"), so a long name on a phone never runs under Select all. */
+.open-tab-group { display: inline-flex; align-items: center; gap: .25rem; flex: 0 1 auto; min-width: 0; padding-left: .6rem; border-left: 3px solid var(--kind); }
 .open-tab-group.kind-candidate { --kind: #6d4ae0; }
 .open-tab-group.kind-contact { --kind: #0f766e; }
 .open-tab-group.kind-company { --kind: #b45309; }
 .open-tab-group.kind-job { --kind: #1d4ed8; }
 .open-tab-group-name { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--kind); margin-right: .2rem; }
-.open-tab { display: inline-flex; align-items: center; flex: 0 0 auto; max-width: 15rem; padding: .15rem .15rem .15rem .5rem; border-radius: 7px; user-select: none; }
+.open-tab { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 15rem; padding: .15rem .15rem .15rem .5rem; border-radius: 7px; user-select: none; }
 .open-tab:hover { background: color-mix(in srgb, var(--kind) 8%, transparent); }
 .open-tab a { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; color: inherit; text-decoration: none; font-size: .84rem; }
 .open-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
