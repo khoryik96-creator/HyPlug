@@ -48,18 +48,21 @@ DELETE FROM lead_morning WHERE day < @before;
 
 -- Follow-ups that run themselves (1.180.0): the open leads being followed up
 -- whose follow-up day has come, the oldest first; a closed ad drops off.
+-- With followed_by, only the leads that person follows up (1.196.4).
 -- name: DueFollowUps :many
 SELECT sqlc.embed(l), (f.lead_id IS NOT NULL)::boolean AS favorite,
   (SELECT count(*) FROM lead_person p WHERE p.lead_id = l.id)::int AS people
 FROM job_lead l
 LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
 WHERE l.status IN ('contacted', 'follow_up') AND l.closed_at IS NULL AND l.follow_up_on IS NOT NULL AND l.follow_up_on <= @day
+  AND (sqlc.narg(followed_by)::text IS NULL OR l.followed_by = sqlc.narg(followed_by))
 ORDER BY l.follow_up_on, l.id
 LIMIT @row_limit;
 
--- A follow-up sent: the lead is being followed up, and the next is set (or none).
+-- A follow-up sent: the lead is being followed up, and the next is set (or
+-- none); who sent it follows it up from now on (1.196.4).
 -- name: NudgeLead :one
-UPDATE job_lead SET status = 'follow_up', nudges = nudges + 1, nudged_at = now(), follow_up_on = sqlc.narg(next_on),
+UPDATE job_lead SET status = 'follow_up', nudges = nudges + 1, nudged_at = now(), follow_up_on = sqlc.narg(next_on), followed_by = app_current_user(),
   version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version
 RETURNING *;

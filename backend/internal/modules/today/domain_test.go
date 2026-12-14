@@ -247,52 +247,80 @@ func TestTasksAndTheirButtons(t *testing.T) {
 	assert.Equal(t, []string{Later}, taskRows(in, now, kl)[0].Choices, "who may not tick tasks off only puts them off")
 }
 
-// As Needs you today did (1.191.0 replaced it): every offer the user may
-// see that lapses within 2 days, whoever's job it is.
-func TestOffersLapsingOnEveryJobTheUserSees(t *testing.T) {
+// An offer about to lapse is the user's (1.196.4) when it is on a job they
+// own, or they made it, asked for its approval or sent it as its approver:
+// not every offer they may see, as Needs you today listed them.
+func TestOffersLapsingOnlyOnTheUsersJobsOrThatTheySent(t *testing.T) {
 	today := Day(now, kl)
 	sent := now.AddDate(0, 0, -5)
 	in := Inputs{
+		User: "usr_me",
 		Lapsing: []Offer{
-			{ID: "off_1", ApplicationID: "appl_1", Due: today.AddDate(0, 0, 1), At: &sent},
-			{ID: "off_2", ApplicationID: "appl_2", Due: today},
-			{ID: "off_3", ApplicationID: "appl_3", Due: today.AddDate(0, 0, 3)},
-			{ID: "off_4", ApplicationID: "appl_hidden", Due: today},
+			{ID: "off_1", ApplicationID: "appl_1", Due: today.AddDate(0, 0, 1), At: &sent, By: []string{"usr_boss"}},
+			{ID: "off_2", ApplicationID: "appl_2", Due: today, By: []string{"usr_boss", "usr_me"}},
+			{ID: "off_3", ApplicationID: "appl_3", Due: today.AddDate(0, 0, 3), By: []string{"usr_me"}},
+			{ID: "off_4", ApplicationID: "appl_hidden", Due: today, By: []string{"usr_me"}},
+			{ID: "off_5", ApplicationID: "appl_5", Due: today, By: []string{"usr_boss"}},
+			{ID: "off_6", ApplicationID: "appl_6", Due: today, By: []string{"usr_boss"}},
 		},
-		Yours: map[string]bool{"job_1": true},
 		Apps: map[string]Application{
-			"appl_1": {ID: "appl_1", JobID: "job_1", CandidateName: "Nurul Huda", FirstName: "Nurul", JobTitle: "Finance Manager", Company: "Maju Foods"},
-			"appl_2": {ID: "appl_2", JobID: "job_2", CandidateName: "Wei Jie", FirstName: "Wei", JobTitle: "Auditor"},
-			"appl_3": {ID: "appl_3", JobID: "job_1", CandidateName: "Aina"},
+			"appl_1": {ID: "appl_1", JobID: "job_mine", CandidateName: "Nurul Huda", FirstName: "Nurul", JobTitle: "Finance Manager", Company: "Maju Foods"},
+			"appl_2": {ID: "appl_2", JobID: "job_boss", CandidateName: "Wei Jie", FirstName: "Wei", JobTitle: "Auditor"},
+			"appl_3": {ID: "appl_3", JobID: "job_mine", CandidateName: "Aina"},
+			"appl_5": {ID: "appl_5", JobID: "job_boss", CandidateName: "Farid Hassan"},
+			"appl_6": {ID: "appl_6", JobID: "job_nobody", CandidateName: "Siti Aminah"},
+		},
+		Jobs: map[string]Job{
+			"job_mine": {ID: "job_mine", OwnerID: "usr_me"}, "job_boss": {ID: "job_boss", OwnerID: "usr_boss"}, "job_nobody": {ID: "job_nobody"},
 		},
 	}
 	rows := offerRows(in, now, kl)
-	require.Len(t, rows, 2, "an offer lapsing in 3 days, and one on an application the user does not see, are not listed")
-	assert.Equal(t, "Nurul Huda's offer for Finance Manager · Maju Foods ends tomorrow", text(rows[0].Title))
+	require.Len(t, rows, 2, "lapsing in 3 days, on an application the user does not see, or someone else's: not listed")
+	assert.Equal(t, "Nurul Huda's offer for Finance Manager · Maju Foods ends tomorrow", text(rows[0].Title), "on their job, sent by their boss")
 	assert.Equal(t, "Sent 5 days ago, no answer yet", rows[0].Why)
 	assert.Equal(t, "Call Nurul", rows[0].Action.Label)
-	assert.Equal(t, "Wei Jie's offer for Auditor ends today", text(rows[1].Title), "a colleague's job too")
+	assert.Equal(t, "Wei Jie's offer for Auditor ends today", text(rows[1].Title), "on their boss's job, theirs")
+
+	in.User = "usr_boss"
+	assert.Len(t, offerRows(in, now, kl), 4, "the boss's: on their job or theirs, wherever")
+	in.User = ""
+	assert.Empty(t, offerRows(in, now, kl), "nobody's list holds a job of nobody's")
 }
 
-// Who waits: on the user's own jobs Submitted has its chaser row; on the
-// team's it is counted with the rest, as Needs you today did.
-func TestWaitingCountsSubmittedOnlyOnOthersJobs(t *testing.T) {
+// Who waits on the user's jobs: Submitted has its own row, with a chaser.
+func TestWaitingLeavesSubmittedToItsChaserRow(t *testing.T) {
 	in := Inputs{
 		Waiting: []JobWaiting{
-			{JobID: "job_mine", InStage: map[string]int{"screening": 1, "submitted": 2}},
-			{JobID: "job_team", InStage: map[string]int{"submitted": 3, "interview": 1}},
+			{JobID: "job_1", InStage: map[string]int{"screening": 1, "submitted": 2}},
+			{JobID: "job_2", InStage: map[string]int{"applied": 3, "interview": 1}},
 			{JobID: "job_only_submitted", InStage: map[string]int{"submitted": 1}},
 		},
-		Yours: map[string]bool{"job_mine": true, "job_only_submitted": true},
 		Jobs: map[string]Job{
-			"job_mine":           {ID: "job_mine", Title: "Finance Manager", Company: "Maju Foods"},
-			"job_team":           {ID: "job_team", Title: "Auditor", Company: "Maybank"},
+			"job_1":              {ID: "job_1", Title: "Finance Manager", Company: "Maju Foods"},
+			"job_2":              {ID: "job_2", Title: "Auditor", Company: "Maybank"},
 			"job_only_submitted": {ID: "job_only_submitted", Title: "Clerk"},
 		},
 	}
 	rows := waitingRows(in, now)
-	require.Len(t, rows, 2, "a job of the user's with only Submitted waiting has its no_feedback row instead")
+	require.Len(t, rows, 2, "a job with only Submitted waiting has its no_feedback row instead")
 	assert.Equal(t, "4 candidates waiting over 7 days on Auditor · Maybank", text(rows[0].Title), "most waiting first")
-	assert.Equal(t, "Submitted 3, Interview 1", rows[0].Why)
+	assert.Equal(t, "Applied 3, Interview 1", rows[0].Why)
 	assert.Equal(t, "Screening 1", rows[1].Why)
+}
+
+// The emails waiting for an OK are the user's to approve when they must
+// give it, or when nobody narrower may (every approver's then).
+func TestEmailsWaitForTheOKOfWhoMustGiveIt(t *testing.T) {
+	at := now.Add(-time.Hour)
+	in := Inputs{User: "usr_me", Runs: []AutomationRun{
+		{AutomationID: "aut_1", Automation: "Application received", JobID: "job_mine", JobTitle: "Clerk", Approver: "usr_me", At: at},
+		{AutomationID: "aut_1", Automation: "Application received", JobID: "job_mine", JobTitle: "Clerk", Approver: "usr_me", At: at},
+		{AutomationID: "aut_1", Automation: "Application received", JobID: "job_boss", JobTitle: "Driver", Approver: "usr_boss", At: at},
+		{AutomationID: "aut_1", Automation: "Application received", JobID: "job_nobody", JobTitle: "Cook", At: at},
+	}}
+	rows := runRows(in)
+	require.Len(t, rows, 2)
+	assert.Equal(t, `2 emails from "Application received" wait for your OK`, text(rows[0].Title))
+	assert.Equal(t, "Clerk", rows[0].Why)
+	assert.Equal(t, "Cook", rows[1].Why, "nobody narrower may approve it: every approver's")
 }

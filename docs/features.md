@@ -3671,17 +3671,22 @@ what needs you today, best first, at most 30 rows with how many there are in
 all and in each filter (**Candidates**, **Clients**, **Approvals**,
 **Tasks**). Nothing is copied: each row is worked out from what the other
 modules keep, through their public functions, and shows only what you may
-see. In order:
+see. Of that, it holds only your own agenda and work (1.196.4), the same for
+an owner or admin as for a recruiter: what a teammate made, owns or follows
+up is on their list, not yours, even when you may see it (row-level security
+says what you may see, not whose work it is). The approvals asked of you are
+yours. In order:
 
-- an offer that lapses within 2 days, any you may see, as Needs you today
-  listed them (**Call**);
+- an offer that lapses within 2 days on a job you own, or that you made,
+  asked approval for or sent as its approver (**Call**);
 - a client's answer on a shortlist link (approved or rejected, with their
   comment) until the candidate is moved or an interview is arranged
   (**Tell**);
 - new applicants of the last 3 days from the careers page or a job board
   (**Screen**, or **Not a fit**, which closes the application);
 - your interviews today (and the next 14 days, ranked last);
-- offers waiting for your approval (no salary shown);
+- offers waiting for your approval (no salary shown; every approver is
+  asked, as no approver is named, except whoever asked for it);
 - **nothing happened** rows, each with a plain chaser draft to change and
   send from the composer (nothing is sent by itself): a shortlist link the
   client opened 3 or more days ago and has not answered; a job whose
@@ -3690,12 +3695,20 @@ see. In order:
   while the candidate is still at Interview;
 - feedback you owe, mentions of you in a note (who and where, never the
   note's words), your tasks and reminders (a task that starts with "call",
-  "ring" or "phone", or a note's reminder that does, says **Call back**), emails waiting for an OK (one row
-  per automation and job), lead follow-ups that are due (with their own
-  Done, Later and Stop, as on Leads › Today) and jobs where someone has
-  waited over 7 days (how many and at which stage), on your open jobs and
-  the 50 newest open jobs, as Needs you today looked at them (on your own
-  jobs, Submitted is its chaser row above).
+  "ring" or "phone", or a note's reminder that does, says **Call back**), emails waiting for your OK (one row
+  per automation and job: those about a job you own, or a placement you are
+  credited with, else of an automation you made, when you are the first of
+  them who may approve emails; only when neither may, every approver's),
+  follow-ups due of the leads you follow up (you marked the lead contacted
+  or following up, or sent its last follow-up; with their own Done, Later and Stop, as on
+  Leads › Today, which still lists everyone's) and your open jobs where
+  someone has waited over 7 days (how many and at which stage; Submitted is
+  its chaser row above).
+
+Your notes, applicants, interviews, links and tasks were already yours: a
+note tags you (written by someone else, or you tagging yourself as a
+reminder), an applicant applied to your job, you interview on or arranged
+the interview, you sent the link, the task or reminder is yours.
 
 Each row says why it is there, has one main action and offers some of
 **Done** (hidden for good; a task row ticks the task off, and undoing it

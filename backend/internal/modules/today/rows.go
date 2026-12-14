@@ -11,8 +11,11 @@ import (
 )
 
 // Inputs is what the list is made from (each part only when the user may
-// see that kind of row).
+// see that kind of row). Of it, only User's own work makes rows: an offer
+// that lapses on their job or that they sent, and the emails they must
+// approve (the rest is read for them alone).
 type Inputs struct {
+	User                                     string // whose list it is
 	Lapsing, ToApprove                       []Offer
 	Answers                                  []Answer
 	Arranged                                 map[string]time.Time // application -> an interview last arranged
@@ -25,7 +28,6 @@ type Inputs struct {
 	Tasks                                    []Task
 	Runs                                     []AutomationRun
 	FollowUps                                []FollowUp
-	Yours                                    map[string]bool // the open jobs the user owns (their Submitted are no_feedback rows)
 	Apps                                     map[string]Application
 	Jobs                                     map[string]Job
 	Contacts                                 map[string]Contact
@@ -54,6 +56,15 @@ func Build(in Inputs, now time.Time, loc *time.Location) []Item {
 	return out
 }
 
+// ownOffer reports whether an offer is the user's: on a job they own, or
+// they made it, asked for its approval or sent it as its approver.
+func (in Inputs) ownOffer(o Offer, a Application) bool {
+	if j, ok := in.Jobs[a.JobID]; ok && j.OwnerID != "" && j.OwnerID == in.User {
+		return true
+	}
+	return in.User != "" && slices.Contains(o.By, in.User)
+}
+
 func appRefs(a Application) Refs {
 	return Refs{CandidateID: a.CandidateID, ApplicationID: a.ID, JobID: a.JobID, CompanyID: a.CompanyID}
 }
@@ -63,7 +74,7 @@ func offerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	today := Day(now, loc)
 	for _, o := range in.Lapsing {
 		a, ok := in.Apps[o.ApplicationID]
-		if !ok { // every offer the user may see, as Needs you today listed them
+		if !ok || !in.ownOffer(o, a) { // someone else's: not the user's to chase
 			continue
 		}
 		days := int(o.Due.Sub(today).Hours() / 24)
@@ -256,9 +267,8 @@ var stageWords = []struct{ key, word string }{
 	{"applied", "Applied"}, {"screening", "Screening"}, {"submitted", "Submitted"}, {"interview", "Interview"}, {"offer", "Offer"},
 }
 
-// waitingRows: per job, who waits over 7 days in one stage (on the user's
-// own jobs, Submitted has its own row, with a chaser; on the team's, it is
-// counted here, as Needs you today did).
+// waitingRows: per job of the user's, who waits over 7 days in one stage
+// (but Submitted, which has its own row, with a chaser).
 func waitingRows(in Inputs, now time.Time) []Item {
 	var out []Item
 	counts := make([]int, 0, len(in.Waiting))
@@ -269,7 +279,7 @@ func waitingRows(in Inputs, now time.Time) []Item {
 		}
 		n, parts := 0, []string{}
 		for _, st := range stageWords {
-			if st.key == "submitted" && in.Yours[w.JobID] {
+			if st.key == "submitted" { // a no_feedback row
 				continue
 			}
 			if c := w.InStage[st.key]; c > 0 {

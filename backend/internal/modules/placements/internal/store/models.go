@@ -1632,6 +1632,7 @@ type JobLead struct {
 	Nudges        int16
 	NudgedAt      *time.Time
 	JobID         *string
+	FollowedBy    *string
 }
 
 type JobLeadEvidence struct {

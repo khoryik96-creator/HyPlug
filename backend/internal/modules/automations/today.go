@@ -2,7 +2,7 @@ package automations
 
 // What the dashboard's Today list reads and does (1.191.0): a user's open
 // tasks (ticked off from the list too), and the automation emails waiting
-// for an OK.
+// for an OK, with who must give it (1.196.4).
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/automations/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
@@ -34,12 +35,13 @@ type Waiting struct {
 	ID, AutomationID, Automation string // the automation's name
 	ApplicationID                string
 	JobID, JobTitle, CompanyName string
+	Approver                     string // who must give the OK (Approver); "" for any approver
 	At                           time.Time
 }
 
 // WaitingForOK returns the automation runs whose emails wait for an OK,
-// about candidates the user sees, newest first (at most 200), in the
-// caller's transaction.
+// about candidates the user sees, newest first (at most 200), each with who
+// must give it, in the caller's transaction.
 func (m *Module) WaitingForOK(ctx context.Context, tx pgx.Tx) ([]Waiting, error) {
 	status := ToApprove
 	rows, err := store.New(tx).ListRuns(ctx, &status)
@@ -50,10 +52,39 @@ func (m *Module) WaitingForOK(ctx context.Context, tx pgx.Tx) ([]Waiting, error)
 	if err != nil {
 		return nil, err
 	}
+	may := map[string]bool{} // who may approve, each asked once
+	var failed error
+	mayApprove := func(id string) bool {
+		ok, seen := may[id]
+		if !seen && failed == nil {
+			p, active, err := m.service.deps.Users.PrincipalFor(ctx, tx, id)
+			ok, failed = active && p.Can(api.PermissionAutomationsApprove), err
+			may[id] = ok
+		}
+		return ok
+	}
 	out := make([]Waiting, len(views))
 	for i, v := range views {
+		forWhom, err := m.service.runFor(ctx, tx, v)
+		if err != nil {
+			return nil, err
+		}
 		out[i] = Waiting{ID: v.ID, AutomationID: v.AutomationID, Automation: v.AutomationName, ApplicationID: v.ApplicationID,
-			JobID: v.App.JobID, JobTitle: v.App.JobTitle, CompanyName: v.App.CompanyName, At: v.CreatedAt}
+			JobID: v.App.JobID, JobTitle: v.App.JobTitle, CompanyName: v.App.CompanyName,
+			Approver: Approver([]*string{forWhom, &v.AutomationBy}, mayApprove), At: v.CreatedAt}
 	}
-	return out, nil
+	return out, failed
+}
+
+// runFor is whom a run is for, as when it runs (recheck): the job's owner,
+// or for a placement's run its credited recruiter; nil for nobody.
+func (s *Service) runFor(ctx context.Context, tx pgx.Tx, v RunView) (*string, error) {
+	if v.SubjectType != OnPlacement {
+		return v.App.RecruiterID, nil
+	}
+	pl, ok, err := s.deps.Placements.Placement(ctx, tx, v.SubjectID)
+	if err != nil || !ok || pl.RecruiterID == nil {
+		return v.App.RecruiterID, err
+	}
+	return pl.RecruiterID, nil
 }

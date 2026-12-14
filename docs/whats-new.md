@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.4
+- The Today list on the dashboard shows only your own work: your tasks and reminders, notes that tag you, your interviews, the links you sent, and the applicants, offers, follow-ups and emails to approve on your own jobs and leads. Someone else's work no longer shows on yours.
+
 ## 1.196.3
 - Record call opens the share window again every time: pick the call's tab and tick Also share tab audio, so the other person is recorded too. A tab shared without its sound is said at once. A Call sound device is used only when you choose it.
 - After End, Record call is there again: a second recording is added after the first in the call notes.

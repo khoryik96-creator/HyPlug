@@ -91,7 +91,8 @@ func (a todaySources) Jobs(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 		return nil, err
 	}
 	for id, b := range briefs {
-		out[id] = today.Job{ID: id, Title: b.Title, CompanyID: b.CompanyID, Company: names[b.CompanyID], ContactID: deref(b.ContactID)}
+		out[id] = today.Job{ID: id, Title: b.Title, CompanyID: b.CompanyID, Company: names[b.CompanyID], ContactID: deref(b.ContactID),
+			OwnerID: deref(b.OwnerID)}
 	}
 	return out, nil
 }

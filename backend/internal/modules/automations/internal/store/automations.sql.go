@@ -454,7 +454,7 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT r.id, r.tenant_id, r.automation_id, r.subject_type, r.subject_id, r.application_id, r.due_at, r.status, r.detail, r.created_at, r.finished_at, r.finished_by, a.name AS automation_name, a.actions
+SELECT r.id, r.tenant_id, r.automation_id, r.subject_type, r.subject_id, r.application_id, r.due_at, r.status, r.detail, r.created_at, r.finished_at, r.finished_by, a.name AS automation_name, a.actions, a.created_by AS automation_by
 FROM automation_run r JOIN automation a ON a.tenant_id = r.tenant_id AND a.id = r.automation_id
 WHERE ($1::text IS NULL OR r.status = $1::text)
 ORDER BY CASE WHEN r.status = 'scheduled' THEN r.due_at END, r.id DESC
@@ -476,6 +476,7 @@ type ListRunsRow struct {
 	FinishedBy     *string
 	AutomationName string
 	Actions        []byte
+	AutomationBy   string
 }
 
 func (q *Queries) ListRuns(ctx context.Context, status *string) ([]ListRunsRow, error) {
@@ -502,6 +503,7 @@ func (q *Queries) ListRuns(ctx context.Context, status *string) ([]ListRunsRow, 
 			&i.FinishedBy,
 			&i.AutomationName,
 			&i.Actions,
+			&i.AutomationBy,
 		); err != nil {
 			return nil, err
 		}

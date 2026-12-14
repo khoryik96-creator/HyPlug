@@ -154,7 +154,9 @@ func (q *Queries) InsertOffer(ctx context.Context, arg InsertOfferParams) (Offer
 }
 
 const lapsingOffers = `-- name: LapsingOffers :many
-SELECT id, application_id, expires_on::date AS expires_on, sent_at FROM offer
+SELECT id, application_id, expires_on::date AS expires_on, sent_at,
+  array_remove(ARRAY[created_by, requested_by, CASE WHEN decided_at = sent_at THEN decided_by END], NULL)::text[] AS people
+FROM offer
 WHERE status = 'sent' AND expires_on BETWEEN $1::date AND $2::date
 ORDER BY expires_on, id
 LIMIT 50
@@ -170,10 +172,14 @@ type LapsingOffersRow struct {
 	ApplicationID string
 	ExpiresOn     time.Time
 	SentAt        *time.Time
+	People        []string
 }
 
 // The Today list (1.191.0): offers sent that lapse between two days, the
-// soonest first.
+// soonest first, with whose each is (1.196.4): who made it, asked for its
+// approval, or sent it as its approver (who sends a draft without asking
+// approves it by sending it: decided then, decided_at = sent_at). Who sent
+// an approved offer is not kept: it is who made it or asked for it.
 func (q *Queries) LapsingOffers(ctx context.Context, arg LapsingOffersParams) ([]LapsingOffersRow, error) {
 	rows, err := q.db.Query(ctx, lapsingOffers, arg.FromDay, arg.ToDay)
 	if err != nil {
@@ -188,6 +194,7 @@ func (q *Queries) LapsingOffers(ctx context.Context, arg LapsingOffersParams) ([
 			&i.ApplicationID,
 			&i.ExpiresOn,
 			&i.SentAt,
+			&i.People,
 		); err != nil {
 			return nil, err
 		}

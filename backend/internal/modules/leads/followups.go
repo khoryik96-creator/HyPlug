@@ -36,7 +36,7 @@ func (s *Service) FollowUps(ctx context.Context, p authz.Principal) (time.Time, 
 	var out []FollowUp
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
-		if out, err = s.followUpsIn(ctx, tx, p, day); err != nil {
+		if out, err = s.followUpsIn(ctx, tx, p, day, nil); err != nil {
 			return err
 		}
 		views := make([]*LeadView, len(out))
@@ -48,8 +48,10 @@ func (s *Service) FollowUps(ctx context.Context, p authz.Principal) (time.Time, 
 	return day, out, err
 }
 
-func (s *Service) followUpsIn(ctx context.Context, tx pgx.Tx, p authz.Principal, day time.Time) ([]FollowUp, error) {
-	rows, err := store.New(tx).DueFollowUps(ctx, store.DueFollowUpsParams{Day: &day, RowLimit: followUpsShown})
+// followUpsIn is the follow-ups due on day: everyone's, or with followedBy
+// only those of the leads that person follows up.
+func (s *Service) followUpsIn(ctx context.Context, tx pgx.Tx, p authz.Principal, day time.Time, followedBy *string) ([]FollowUp, error) {
+	rows, err := store.New(tx).DueFollowUps(ctx, store.DueFollowUpsParams{Day: &day, RowLimit: followUpsShown, FollowedBy: followedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -85,10 +87,12 @@ type DueFollowUp struct {
 	Draft                      Draft
 }
 
-// DueFollowUps returns the follow-ups due today (Leads › Today's), the
-// oldest first, in the caller's transaction (the dashboard's Today list).
+// DueFollowUps returns the follow-ups due today of the leads p follows up
+// (who marked them contacted or following up, or sent their last follow-up;
+// Leads › Today's lists everyone's), the oldest first, in the caller's
+// transaction (the dashboard's Today list).
 func (m *Module) DueFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]DueFollowUp, error) {
-	rows, err := m.service.followUpsIn(ctx, tx, p, m.service.today(time.Now()))
+	rows, err := m.service.followUpsIn(ctx, tx, p, m.service.today(time.Now()), &p.UserID)
 	if err != nil {
 		return nil, err
 	}

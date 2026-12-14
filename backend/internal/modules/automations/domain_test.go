@@ -75,3 +75,12 @@ func TestPresets(t *testing.T) {
 	}
 	assert.Equal(t, "Call Siti", FillTitle("Call {{candidate.firstName}}", map[string]string{"candidate.firstName": "Siti"}))
 }
+
+func TestApproverIsTheNarrowestWhoMayApprove(t *testing.T) {
+	may := map[string]bool{"usr_rec": true, "usr_maker": true}
+	mayApprove := func(id string) bool { return may[id] }
+	assert.Equal(t, "usr_rec", Approver([]*string{ptr("usr_rec"), ptr("usr_maker")}, mayApprove), "whom the run is for")
+	assert.Equal(t, "usr_maker", Approver([]*string{nil, ptr("usr_maker")}, mayApprove), "nobody's job: the maker")
+	assert.Equal(t, "usr_maker", Approver([]*string{ptr("usr_mgr"), ptr("usr_maker")}, mayApprove), "the job's owner may not approve")
+	assert.Equal(t, "", Approver([]*string{ptr("usr_gone"), ptr("usr_left")}, mayApprove), "neither may: every approver's")
+}
