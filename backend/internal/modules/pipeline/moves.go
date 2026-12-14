@@ -70,15 +70,9 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 			return nil, err
 		}
 	}
-	steps := map[string][]Step{} // each job's stages, read once
-	for _, r := range rows {
-		if _, ok := steps[r.JobOrderID]; !ok && (r.FromStep != nil || r.ToStep != nil) {
-			js, err := s.jobStages(ctx, tx, r.JobOrderID)
-			if err != nil {
-				return nil, err
-			}
-			steps[r.JobOrderID] = js.Steps
-		}
+	steps, err := s.stepsOfJobs(ctx, tx, rows)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]StageMove, len(rows))
 	for i, r := range rows {
@@ -96,6 +90,32 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 				out[i].ByName = &n
 			}
 		}
+	}
+	return out, nil
+}
+
+// stepsOfJobs reads the stages of each job some moves recorded one of, once
+// each (the company's categories once, for those on the standard stages).
+func (s *Service) stepsOfJobs(ctx context.Context, tx pgx.Tx, rows []store.StageMovesRow) (map[string][]Step, error) {
+	out := map[string][]Step{}
+	var cats []Category
+	for _, r := range rows {
+		if _, ok := out[r.JobOrderID]; ok || (r.FromStep == nil && r.ToStep == nil) {
+			continue
+		}
+		js, err := s.jobStagesSaved(ctx, tx, r.JobOrderID)
+		if err != nil {
+			return nil, err
+		}
+		if js.Source == FromStandard { // one stage per category, named by it
+			if cats == nil {
+				if cats, _, err = categories(ctx, tx); err != nil {
+					return nil, err
+				}
+			}
+			js.Steps = StandardStepsOf(cats)
+		}
+		out[r.JobOrderID] = js.Steps
 	}
 	return out, nil
 }

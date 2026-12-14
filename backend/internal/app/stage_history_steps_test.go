@@ -76,6 +76,12 @@ func TestStageHistoryNamesEachJobsOwnStages(t *testing.T) {
 	res = a.move(recruiter, app, map[string]any{"stage": "screening", "step": stepKey(t, onDeveloper, "Phone screen")})
 	assert.Equal(t, http.StatusBadRequest, res.Status, "another job's stage")
 
+	standard := a.createJob(recruiter, map[string]any{"companyId": company.Id, "title": "Clerk"}) // no template: one stage per category
+	onStandard := a.jobStages(recruiter, standard.Id)
+	clerk := a.addToJob(recruiter, standard.Id, siti.Id)
+	res = a.move(recruiter, clerk, map[string]any{"stage": "interview", "step": stepKey(t, onStandard, "2nd Interview")})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
 	var moves api.StageMoveList
 	a.request(http.MethodGet, "/v1/pipeline/moves?candidateId="+siti.Id, recruiter, nil).JSON(&moves)
 	type named struct{ job, from, to string }
@@ -87,6 +93,7 @@ func TestStageHistoryNamesEachJobsOwnStages(t *testing.T) {
 		got = append(got, named{m.JobTitle, m.FromStepName.GetOrEmpty(), m.ToStepName.GetOrEmpty()})
 	}
 	assert.Equal(t, []named{
+		{"Clerk", "", "2nd Interview"},
 		{"Developer", "", "Phone screen"},
 		{"Auditor", "Screening", "Shortlisted"}, // the same category (Screening): recorded all the same
 		{"Auditor", "", "Screening"},
