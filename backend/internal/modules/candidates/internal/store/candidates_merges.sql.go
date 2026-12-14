@@ -31,6 +31,26 @@ func (q *Queries) EducationSnapshot(ctx context.Context, candidateID string) ([]
 	return rows, err
 }
 
+const fieldSourcesSnapshot = `-- name: FieldSourcesSnapshot :one
+SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.field), '[]'::jsonb)::jsonb AS rows
+FROM candidate_field_source s WHERE s.candidate_id = $1 AND s.field = ANY($2::text[])
+`
+
+type FieldSourcesSnapshotParams struct {
+	CandidateID string
+	Fields      []string
+}
+
+// Who set the fields a merge fills on the candidate kept, as it was before (a
+// field a person emptied, a CV's suggestion, a "Keep mine"): an undo puts it
+// back. (jsonb_populate_record(...)).*, as RestoreApplications does.
+func (q *Queries) FieldSourcesSnapshot(ctx context.Context, arg FieldSourcesSnapshotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, fieldSourcesSnapshot, arg.CandidateID, arg.Fields)
+	var rows []byte
+	err := row.Scan(&rows)
+	return rows, err
+}
+
 const forgetFieldSources = `-- name: ForgetFieldSources :exec
 DELETE FROM candidate_field_source WHERE candidate_id = $1 AND field = ANY($2::text[])
 `
@@ -137,6 +157,18 @@ func (q *Queries) ListMerges(ctx context.Context, keptID *string) ([]ListMergesR
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockCandidateMerging = `-- name: LockCandidateMerging :exec
+SELECT pg_advisory_xact_lock(hashtextextended('candidate merge ' || app_current_tenant() || ' ' || $1::text, 0))
+`
+
+// Merges and undos of the same candidates take turns: each holds the
+// candidates (in id order) until its transaction ends, so a second merge of a
+// duplicate waits, then finds them merged away.
+func (q *Queries) LockCandidateMerging(ctx context.Context, candidateID string) error {
+	_, err := q.db.Exec(ctx, lockCandidateMerging, candidateID)
+	return err
 }
 
 const lockMerge = `-- name: LockMerge :one
@@ -330,6 +362,15 @@ type MoveWorkParams struct {
 
 func (q *Queries) MoveWork(ctx context.Context, arg MoveWorkParams) error {
 	_, err := q.db.Exec(ctx, moveWork, arg.ToID, arg.FromID)
+	return err
+}
+
+const restoreFieldSources = `-- name: RestoreFieldSources :exec
+INSERT INTO candidate_field_source SELECT (jsonb_populate_record(NULL::candidate_field_source, x)).* FROM jsonb_array_elements($1::jsonb) AS x
+`
+
+func (q *Queries) RestoreFieldSources(ctx context.Context, rows []byte) error {
+	_, err := q.db.Exec(ctx, restoreFieldSources, rows)
 	return err
 }
 
