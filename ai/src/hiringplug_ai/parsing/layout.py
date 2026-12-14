@@ -282,6 +282,7 @@ _EXPERIENCE_SKILLS = frozenset(
 _FURNITURE = re.compile(
     r"^(?:created with jobstreet profile|page \d+ of \d+|-?\s*\d{1,3}\s*-?)$", re.IGNORECASE
 )
+_PAGE_FOOTER = re.compile(r"^page \d+ of \d+$", re.IGNORECASE)
 # JobStreet profile exports put a heading and its first line together, without a
 # colon: "Career history Senior Engineer at Acme", "Skills Excel, SAP".
 _JOBSTREET_INLINE = re.compile(
@@ -298,9 +299,20 @@ def read_lines(text: str) -> list[Line]:
     jobstreet = "created with jobstreet profile" in text.lower() or bool(
         re.search(r"^career history \S", text, re.IGNORECASE | re.MULTILINE)
     )
+    # A two-column page can put its sidebar's rest after the main column's "Page 1 of 5"
+    # (LinkedIn's profile PDFs: Top Skills, Languages); the next page goes on with the
+    # main column, in the section it was in at that footer.
+    at_footer: str | None = None
     for raw in text.splitlines():
         stripped = raw.strip()
-        if not stripped or _FURNITURE.match(stripped):
+        if not stripped:  # a page break
+            if at_footer is not None:
+                section, at_footer = at_footer, None
+            continue
+        if _PAGE_FOOTER.match(stripped):
+            at_footer = section
+            continue
+        if _FURNITURE.match(stripped):
             continue
         if jobstreet and (m := _JOBSTREET_INLINE.match(stripped)) and (kind := section_of(m.group(1))):
             section = kind

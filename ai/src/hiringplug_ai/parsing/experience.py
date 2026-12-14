@@ -24,6 +24,7 @@ from .job_blocks import block_employer, contact_or_address, job_dates
 from .job_groups import with_employers, without_projects
 from .job_parts import department, is_school, kind, scope, tidied
 from .layout import BULLET, Line, is_bullet
+from .linkedin_pdf import linkedin_jobs
 from .table_rows import by_columns, header_above
 from .vocab import (
     COMPANY_RE,
@@ -308,6 +309,8 @@ def _clear_job(text: str) -> bool:
 
 
 def experience(lines: list[Line]) -> list[Job]:
+    if (linkedin := linkedin_jobs(lines)) is not None:  # LinkedIn's own layout, read as such
+        return [Job(title=t, company=c, dates=d) for t, c, d in linkedin[:30]]
     tagged = _unwrap_dates([(x.text, x.section) for x in lines if not x.heading and x.section != "education"])
     anchors = [
         i for i, (t, sec) in enumerate(tagged) if job_dates(t) and (sec == "experience" or _clear_job(t))

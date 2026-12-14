@@ -7,6 +7,7 @@ reader added later (an AI model, a better rule) is checked the same way.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from ..contracts import CvReadingConfidence, ParsedEducation, ParsedJob, ParsedProfile, SourcedText
@@ -37,6 +38,15 @@ def _sourced(found: tuple[str, str] | None) -> SourcedText | None:
 
 def _text(value: str | None) -> SourcedText | None:
     return _sourced((value, value)) if value else None
+
+
+# A word hyphenated over two lines: "AI Forward- Deployed" reads "AI Forward-Deployed".
+_HYPHEN_WRAP = re.compile(r"(?<=[^\W\d_])- (?=[^\W\d_])")
+
+
+def _title(value: str | None) -> SourcedText | None:
+    """A job title, a word hyphenated over two lines made whole again (its quote as written)."""
+    return _sourced((_HYPHEN_WRAP.sub("-", value), value)) if value else None
 
 
 def newest(jobs: list[ParsedJob]) -> ParsedJob:
@@ -91,7 +101,7 @@ def parse_cv(text: str, file_name: str | None = None, learned: Learned | None = 
     found = experience(lines)
     jobs = [
         ParsedJob(
-            title=_text(job.title),
+            title=_title(job.title),
             company=_text(job.company),
             dates=_text(job.dates.quote),
             startDate=job.dates.start,

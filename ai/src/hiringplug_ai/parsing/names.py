@@ -56,7 +56,8 @@ _HONORIFIC = re.compile(
     re.IGNORECASE,
 )
 _POST_NOMINALS = re.compile(r",\s*[A-Z][\w®&.\- ,]*$")
-_NICKNAME = re.compile(r"\s*\([^)]{1,30}\)")
+# Brackets ASCII or full-width (U+FF08, U+FF09: a Chinese name before LinkedIn's), as "(Jason)".
+_NICKNAME = re.compile("\\s*[(\uff08][^)\uff09]{1,30}[)\uff09]")
 _LABEL = re.compile(
     r"^(?:(?:full\s+)?name|contact|curriculum\s+vitae\s+(?:for|of)|resume\s+of|cv\s+of)\b\s*[:：]?\s*", re.I
 )
