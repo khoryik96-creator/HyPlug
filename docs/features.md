@@ -3089,9 +3089,15 @@ sourcers, hiring managers): speak instead of typing.
   sorted* (`dictations:create`).
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
   this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks
-  what to share (the ⓘ beside it says so): a call in a browser tab, that tab
-  with *Also share tab audio*; a desktop app on Windows, the *Entire screen*
-  with *Share system audio*. The call's sound and the microphone are mixed (never played back)
+  what to share, every time (the ⓘ beside it says so): a call in a browser tab, that tab
+  with *Also share tab audio* (Chrome's window opens on the tabs, never
+  HyPlug's own; *Share this tab instead* switches tabs while sharing); a desktop app on Windows, the *Entire screen*
+  with *Share system audio*. Only the sound is recorded: a tab's picture is let
+  go at once. Shared without its sound, it says so at once, by what was shared
+  (*The tab was shared without its sound: choose Record call again, then tick
+  "Also share tab audio".*; a window, which cannot share its sound; a screen
+  without *Share system audio*), and records nothing rather than only your side.
+  The call's sound and the microphone are mixed (never played back)
   and sent in short pieces (see *Words while you speak*); each is written
   into the box in the call's order (a piece read early waits for the one
   before). The call's words go **into this box only** (1.105.0; from 1.71.0 to
@@ -3099,7 +3105,14 @@ sourcers, hiring managers): speak instead of typing.
   moved text under the cursor of someone typing there), so the other boxes
   are free to type in while the call goes on. **End** in the red *Recording*
   bar (or the browser's *Stop sharing*) writes in the last piece and says
-  "N-min call is in the call notes"; **Sort into the boxes**, pressed when
+  "N-min call is in the call notes". **● Record call is offered again after
+  End** (and the companion's shortcut records there again): more of the same
+  call, or the call again after it dropped; its words go after what is already
+  in the call notes (recorded, spoken or typed: nothing is overwritten), and the
+  full call kept holds every recording, in order, its minutes added up (up to
+  95,000 characters in all; then it says to save and record the rest in a new
+  call). Recordings not sorted yet are sorted together; Save pressed during the
+  next recording ends it and saves them all in the one note, as for one. **Sort into the boxes**, pressed when
   ready, then takes the call out of the box and sorts it into **short notes per section**
   (no greetings, small talk or the recruiter's questions); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
@@ -3196,23 +3209,29 @@ sourcers, hiring managers): speak instead of typing.
   once on this computer, the recording device that carries the computer's own
   sound (Windows' *Stereo Mix*, or *CABLE Output* of the free VB-Audio Cable;
   *BlackHole 2ch* on a Mac, with a Multi-Output Device so the call is still
-  heard); its panel shows how to turn one on, for Windows and for a Mac. Then
-  **● Record call** records that device and the microphone at once, with no
-  share window (the browser asks only once, as for the microphone). The device
+  heard); its panel shows how to turn one on, for Windows and for a Mac. It is
+  then offered beside Record call, **or with Stereo Mix** (the device's name):
+  chosen there, that device and the microphone are recorded at once, with no
+  share window (the browser asks only once, as for the microphone). **● Record
+  call itself always opens the share window**: from 1.166.0 it used the device
+  instead without a word, and a device that carried nothing (Stereo Mix with
+  earphones in, VB-Cable not set as the call app's speaker) recorded only the
+  recruiter. The device
   is found by its name if the browser gave it a new id; when it is not there
-  (unplugged, turned off), the share window opens as before and HyPlug says why.
+  (unplugged, turned off), the share window opens instead and HyPlug says why.
   Kept on this computer only (`hyplug.call.sound`).
-  With it chosen, the **🎤 in the call box** records the call too, you and the
-  other person, in one click (1.170.1; without it, the box says the mic writes
-  down only you). With **earphones**, Stereo Mix hears nothing (it carries only
+  The **🎤 in the call box** writes down only you (from 1.170.1 it recorded the
+  call with the device when one was chosen, unasked); the box says to use
+  Record call for you and the other person. With **earphones**, Stereo Mix hears nothing (it carries only
   the computer's own speakers): the steps lead with VB-Audio Cable, the call
   app's Speakers set to CABLE Input and CABLE Output's *Listen to this device*
   set to **Default Playback Device**, one setup for earphones and speakers
   alike; on a Mac, a Multi-Output Device with the earphones and BlackHole.
   **Only your side?** (1.173.2): when the other side stays silent for 12
   seconds while you talk (a device that carries nothing, or a tab or screen
-  shared without its sound), the call box says so at once, naming the device
-  and what to change, and clears once the other side is heard.
+  whose call is silent), the call box says so at once, naming the device
+  and what to change (or to End and choose Record call to share the call's
+  tab), and clears once the other side is heard.
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the
