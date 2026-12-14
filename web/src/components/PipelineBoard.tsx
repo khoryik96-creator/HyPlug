@@ -127,7 +127,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
     const chosen = columns.flatMap((c) => inColumn(c.key).filter((a) => picked.includes(a.id)).sort(shownOrder));
     // One candidate: the email about their application, with their own fields filled in.
     if (chosen.length === 1 && chosen[0]) { setEmailing(chosen[0]); return; }
-    setShortlist(chosen.map((a) => ({ candidateId: a.candidateId, applicationId: a.id, name: a.candidateName, title: a.candidateTitle, stage: a.stage })));
+    setShortlist(chosen.map((a) => ({ candidateId: a.candidateId, applicationId: a.id, name: a.candidateName, title: a.candidateTitle, stage: a.stage, step: a.step, category: a.category })));
   };
   const [view, setView] = usePipelineView();
   // Steps opens where most people have waited 7+ days (else the first stage with anyone).
@@ -204,7 +204,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
                 : "Client link: the client approves or rejects them"} icon={<LinkIcon />}
               className="icon-outline" disabled={chosenApps.some((a) => a.stage === "rejected" || a.stage === "withdrawn") || picked.length > 20}
               onClick={() => {
-                onClientLink(chosenApps.map((a) => ({ applicationId: a.id, candidateId: a.candidateId, name: a.candidateName, stage: a.stage })));
+                onClientLink(chosenApps.map((a) => ({ applicationId: a.id, candidateId: a.candidateId, name: a.candidateName, stage: a.stage, step: a.step, category: a.category })));
                 setPicked([]);
               }} />
           )}
@@ -219,7 +219,8 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
         </div>
       )}
       {askingNow && (askingNow.stage === "offer" || askingNow.stage === "placed") && (
-        <StagePrompt key={`${askingNow.app.id}-${askingNow.stage}`} app={askingNow.app} stage={askingNow.stage} step={askingNow.step} permissions={permissions}
+        <StagePrompt key={`${askingNow.app.id}-${askingNow.stage}`} app={askingNow.app} stage={askingNow.stage} step={askingNow.step}
+          here={columnOf(askingNow.app, columns)?.label} permissions={permissions}
           onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking((q) => q.slice(1)); }} />
       )}
       {dates.prompt}

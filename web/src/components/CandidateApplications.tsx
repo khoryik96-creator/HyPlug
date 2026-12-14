@@ -9,7 +9,8 @@ import { IconButton, MailIcon, PlusIcon } from "./ActionIcons";
 import { MoveMenu, timeInStage } from "./ApplicationCard";
 import { ApplicationPlacement } from "./ApplicationPlacement";
 import { ApplicationFit } from "./Fit";
-import { stageName, useStageCategories } from "./stages/categories";
+import { useStageCategories } from "./stages/categories";
+import { stageLabel, useColumnsOfJobs } from "./stages/columns";
 import { ApplicationOffers } from "./Offers";
 import { ClientEmail } from "./clientEmail/ClientEmail";
 import { ErrorMessage } from "./ErrorMessage";
@@ -27,6 +28,8 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
     queryFn: ({ signal }) => loadApplications("candidate", candidateId, signal),
   });
   const cats = useStageCategories().data?.items;
+  // Each job's own stages (its template's), as its board has them: the badge and "Move to…" follow them.
+  const columnsOf = useColumnsOfJobs(list.data?.items);
   const move = useMoveApplication();
   // Offer and Placed ask for the offer or the placement report first.
   const [asking, setAsking] = useState<MoveRequest | null>(null);
@@ -34,7 +37,7 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
   const dates = useInterviewDates(permissions, undefined, (id) => {
     if (!list.data) return undefined;
     const a = list.data.items.find((x) => x.id === id);
-    return a?.stage === "interview" ? stageName(a.stage, a.category, cats) : null; // moved on, or off this candidate
+    return a?.stage === "interview" ? stageLabel(a, columnsOf(a.jobId), cats) : null; // moved on, or off this candidate
   });
   const requestMove = (m: MoveRequest) => {
     if (needsDetails(m, permissions)) setAsking(m);
@@ -50,7 +53,7 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
       <ErrorMessage error={list.error ?? move.error} />
       {list.data && list.data.items.length === 0 && <p className="muted">Not on any job yet.</p>}
       <ul className="app-cards">
-        {list.data?.items.map((a) => (
+        {list.data?.items.map((a) => { const columns = columnsOf(a.jobId); return (
           <li key={a.id} className="app-card">
             <div className="app-card-head">
               <div className="app-card-title">
@@ -58,18 +61,18 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
                 <span className="muted small">{a.companyName}</span>
               </div>
               <div className="app-card-stage">
-                <span className={`badge ${a.stage}`}>{stageName(a.stage, a.category, cats)}</span>
+                <span className={`badge ${a.stage}`}>{stageLabel(a, columns, cats)}</span>
                 <span className="muted small">{a.reason ? CLOSE_REASON[a.reason] : `${timeInStage(a)} in this stage`}</span>
               </div>
               <div className="app-card-actions">
-                {canUpdate && <MoveMenu app={a} busy={move.isPending} onMove={requestMove} />}
+                {canUpdate && <MoveMenu app={a} busy={move.isPending} onMove={requestMove} columns={columns} />}
                 {permissions.includes("emails:send") && (
                   <IconButton label="Email client" icon={<MailIcon />} onClick={() => { setEmailing(a.id); }} />
                 )}
               </div>
             </div>
             {asking?.app.id === a.id && (asking.stage === "offer" || asking.stage === "placed") && (
-              <StagePrompt app={a} stage={asking.stage} permissions={permissions} onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking(null); }} />
+              <StagePrompt app={a} stage={asking.stage} step={asking.step} here={stageLabel(a, columns, cats)} permissions={permissions} onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking(null); }} />
             )}
             {dates.current === a.id && dates.prompt}
             <div className="app-card-body candidate-application-actions">
@@ -81,7 +84,7 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
               )}
             </div>
           </li>
-        ))}
+        ); })}
       </ul>
       {emailing && (
         <ClientEmail key={emailing} candidateId={candidateId} applicationId={emailing} permissions={permissions} onClose={() => { setEmailing(null); }} />

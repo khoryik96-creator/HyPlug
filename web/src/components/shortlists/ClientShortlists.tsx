@@ -40,7 +40,7 @@ export function ClientShortlists({ jobId, contactName, canEmail, start, onStarte
   const [making, setMaking] = useState<LinkCandidate[] | null>(null);
   const submitted = useMutation({
     mutationFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/applications", { params: { path: { jobId }, query: { stage: "submitted" } } })).items,
-    onSuccess: (apps) => { setMaking(apps.map((a) => ({ applicationId: a.id, candidateId: a.candidateId, name: a.candidateName, stage: a.stage }))); },
+    onSuccess: (apps) => { setMaking(apps.map((a) => ({ applicationId: a.id, candidateId: a.candidateId, name: a.candidateName, stage: a.stage, step: a.step, category: a.category }))); },
   });
   const people = start ?? making;
   const close = () => { setMaking(null); submitted.reset(); onStarted?.(); };

@@ -151,7 +151,7 @@ describe("pipeline board", () => {
     await screen.findByRole("link", { name: "Siti Aisyah" });
     choose("Siti Aisyah");
     fireEvent.click(screen.getByRole("button", { name: "Client link for 1" }));
-    expect(onClientLink).toHaveBeenCalledWith([{ applicationId: siti.id, candidateId: siti.candidateId, name: "Siti Aisyah", stage: "screening" }]);
+    expect(onClientLink).toHaveBeenCalledWith([{ applicationId: siti.id, candidateId: siti.candidateId, name: "Siti Aisyah", stage: "screening", step: siti.step, category: siti.category }]);
     expect(screen.queryByText(/chosen$/)).toBeNull();
   });
 

@@ -83,3 +83,12 @@ func TestMovingBetweenTwoStagesOfOneKindIsAChange(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, m.Step, "closing leaves the job's stages")
 }
+
+func TestStepNameIsTheJobsOwnNameNow(t *testing.T) {
+	steps := []Step{{Key: "s1", Label: "Screening", Stage: Screening}, {Key: "s2", Label: "Shortlisted", Stage: Screening}}
+	key := func(k string) *string { return &k }
+	assert.Equal(t, "Shortlisted", *StepName(steps, Screening, key("s2")))
+	assert.Nil(t, StepName(steps, Interview, key("s2")), "of another kind")
+	assert.Nil(t, StepName(steps, Screening, key("gone")), "no longer on the job: its category names it")
+	assert.Nil(t, StepName(steps, Screening, nil), "none recorded")
+}

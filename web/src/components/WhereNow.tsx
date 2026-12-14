@@ -11,7 +11,8 @@ import { applicationInterviewsKey, candidateApplicationsKey, candidateEmailsKey,
 import { timeAgo } from "../labels";
 import { CalendarIcon } from "./ActionIcons";
 import { daysInStage, timeInStage, waitTone, when } from "./ApplicationCard";
-import { stageName, useStageCategories } from "./stages/categories";
+import { useStageCategories } from "./stages/categories";
+import { stageLabel, useColumnsOfJobs } from "./stages/columns";
 import { justQueued, lastContact, liveApplications, nextInterview, SHOWN_JOBS } from "./whereNowRules";
 
 const QUEUED_LOOK_AGAIN = 3000; // ms
@@ -34,6 +35,7 @@ export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
   const cats = useStageCategories(canPipeline).data?.items;
   const live = canPipeline ? liveApplications(apps.data?.items ?? []) : [];
   const shown = live.slice(0, SHOWN_JOBS);
+  const columnsOf = useColumnsOfJobs(shown, canPipeline); // each job's own stage names (its template's)
   const interviews = useQueries({
     queries: shown.map((a) => ({
       queryKey: applicationInterviewsKey(a.id),
@@ -69,7 +71,7 @@ export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
               <li key={a.id}>
                 <a className="now-chip" href={`#/jobs/${a.jobId}`} title="Open the job's pipeline">
                   <span className="now-job"><strong>{a.jobTitle}</strong> · {a.companyName}</span>
-                  <span className="now-stage">{stageName(a.stage, a.category, cats)}</span>
+                  <span className="now-stage">{stageLabel(a, columnsOf(a.jobId), cats)}</span>
                   <span className={`now-days${waitTone(a, daysInStage(a, now))}`}>{timeInStage(a, now)}</span>
                   {at && <span className="now-when"><CalendarIcon /><span className="visually-hidden">Interview </span>{when.format(new Date(at))}</span>}
                 </a>

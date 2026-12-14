@@ -96,6 +96,17 @@ describe("client links", () => {
     expect(done).toHaveBeenCalled();
   });
 
+  it("names the job's own stages (its template's): where each one is, and where approved ones go", async () => {
+    const steps: Schemas["StageStep"][] = [{ key: "s_screen", label: "Screening", stage: "screening", category: "screening" },
+      { key: "s_short", label: "Shortlisted", stage: "screening", category: "screening" }, { key: "s_intv", label: "Client interview", stage: "interview", category: "interview" }];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobs/{jobId}/stages"
+      ? { jobId: JOB, version: 1, source: "template", templateId: null, templateName: "Shortlist first", steps } : { items: [] }))) as never);
+    renderWithClient(<ClientLinkForm jobId={JOB} canEmail={false} onClose={() => undefined}
+      people={[{ applicationId: "appl_1", candidateId: "cand_1", name: "Siti Tan", stage: "screening", step: "s_short", category: "screening" }]} />);
+    expect(await screen.findByText("Shortlisted")).toHaveProperty("className", "badge screening");
+    expect(screen.getByText(/approved candidates move to Client interview, rejected ones/)).toBeTruthy();
+  });
+
   it("asks for a formatted CV first", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [doc("d1", "CV - Siti.pdf", "original", "2026-11-01")] }));
     renderWithClient(<ClientLinkForm jobId={JOB} canEmail={false} onClose={() => undefined}

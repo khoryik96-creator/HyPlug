@@ -29,6 +29,7 @@ type StageMove struct {
 	From                                                                        *string
 	To                                                                          string
 	FromCategory, ToCategory                                                    *string // the rounds (category keys), when recorded
+	FromStepName, ToStepName                                                    *string // the job's own stages, by their names now, when recorded and still on the job
 	At                                                                          time.Time
 	ByName                                                                      *string // nil when the app moved it
 }
@@ -69,6 +70,16 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 			return nil, err
 		}
 	}
+	steps := map[string][]Step{} // each job's stages, read once
+	for _, r := range rows {
+		if _, ok := steps[r.JobOrderID]; !ok && (r.FromStep != nil || r.ToStep != nil) {
+			js, err := s.jobStages(ctx, tx, r.JobOrderID)
+			if err != nil {
+				return nil, err
+			}
+			steps[r.JobOrderID] = js.Steps
+		}
+	}
 	out := make([]StageMove, len(rows))
 	for i, r := range rows {
 		v := views[i]
@@ -76,6 +87,10 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 			ID: r.ID, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, CandidateName: v.CandidateName,
 			JobID: r.JobOrderID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, From: r.FromStage, To: r.ToStage, FromCategory: r.FromCategory, ToCategory: r.ToCategory, At: r.ChangedAt,
 		}
+		if r.FromStage != nil {
+			out[i].FromStepName = StepName(steps[r.JobOrderID], *r.FromStage, r.FromStep)
+		}
+		out[i].ToStepName = StepName(steps[r.JobOrderID], r.ToStage, r.ToStep)
 		if r.ChangedBy != nil {
 			if n, ok := names[*r.ChangedBy]; ok {
 				out[i].ByName = &n
@@ -101,6 +116,7 @@ func (h *HTTP) ListStageMoves(ctx context.Context, req api.ListStageMovesRequest
 			Id: m.ID, ApplicationId: m.ApplicationID, CandidateId: m.CandidateID, CandidateName: m.CandidateName,
 			JobId: m.JobID, JobTitle: m.JobTitle, CompanyName: m.CompanyName, ToStage: api.Stage(m.To),
 			ChangedAt: m.At, ChangedByName: c.OrNull(m.ByName), FromCategory: c.OrNull(m.FromCategory), ToCategory: c.OrNull(m.ToCategory),
+			FromStepName: c.OrNull(m.FromStepName), ToStepName: c.OrNull(m.ToStepName),
 		}
 		item.FromStage = c.OrNull(c.Convert[api.Stage](m.From))
 		out.Items[i] = item

@@ -23,8 +23,10 @@ export function needsDetails(m: MoveRequest, permissions: Permission[]): boolean
   return false;
 }
 
-export function StagePrompt({ app, stage, step, permissions, onMove, onClose }: {
+export function StagePrompt({ app, stage, step, here, permissions, onMove, onClose }: {
   app: Application; stage: "offer" | "placed"; permissions: Permission[];
+  /** What the job calls the stage they are in now (its own stages); the standard name without. */
+  here?: string;
   /** The job's own stage it goes to, when the job has custom stages. */
   step?: string;
   /** A plain move (an offer already open, or back to Offer). */
@@ -49,7 +51,7 @@ export function StagePrompt({ app, stage, step, permissions, onMove, onClose }: 
     return (
       <section className="stage-prompt" aria-label={`Offer for ${app.candidateName}`}>
         <h4>Moving {app.candidateName} to Offer: the offered salary and terms</h4>
-        <p className="muted small">Saving the offer moves them to Offer. Cancel leaves them in {STAGE[app.stage]}.</p>
+        <p className="muted small">Saving the offer moves them to Offer. Cancel leaves them in {here ?? STAGE[app.stage]}.</p>
         <OfferForm applicationId={app.id} permissions={permissions} onDone={onClose} onCancel={onClose} />
       </section>
     );

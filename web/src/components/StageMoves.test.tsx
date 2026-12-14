@@ -18,7 +18,7 @@ afterEach(() => {
 
 const move = (over: Partial<Schemas["StageMove"]>): Schemas["StageMove"] => ({
   id: "stg_1", applicationId: "appl_1", candidateId: "cand_1", candidateName: "Siti Aisyah", jobId: "job_1", jobTitle: "Auditor",
-  companyName: "Maybank", fromStage: "applied", toStage: "screening", fromCategory: null, toCategory: null, changedAt: new Date().toISOString(), changedByName: "Aina", ...over,
+  companyName: "Maybank", fromStage: "applied", toStage: "screening", fromCategory: null, toCategory: null, fromStepName: null, toStepName: null, changedAt: new Date().toISOString(), changedByName: "Aina", ...over,
 });
 
 describe("stage move timeline", () => {
@@ -62,6 +62,14 @@ describe("stage move timeline", () => {
     renderWithClient(<StageMoves />);
     const panel = await screen.findByRole("region", { name: "Recent moves" });
     await waitFor(() => { expect(within(panel).getByRole("listitem").textContent).toMatch(/1st Interview → 2nd Interview on Auditor/); });
+  });
+
+  it("names each job's own stages (its template's): a move between two under one category too", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/stage-categories" ? { version: "0", items: [] }
+      : { items: [move({ fromStage: "screening", toStage: "screening", fromCategory: "screening", toCategory: "screening", fromStepName: "Screening", toStepName: "Shortlisted" })] }))) as never);
+    renderWithClient(<StageMoves />);
+    const panel = await screen.findByRole("region", { name: "Recent moves" });
+    await waitFor(() => { expect(within(panel).getByRole("listitem").textContent).toMatch(/Screening → Shortlisted on Auditor/); });
   });
 
   it("on a candidate's page, lists only theirs without repeating their name", async () => {

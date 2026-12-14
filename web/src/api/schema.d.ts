@@ -15574,6 +15574,10 @@ export interface components {
             fromCategory: string | null;
             /** @description The category moved to (a move between rounds keeps the stage); null when closed or not recorded. */
             toCategory: string | null;
+            /** @description The name of the job's own stage moved from (its template's, e.g. Screening), as the job names it now; null when none was recorded (closed, or moved before 1.196.5) or the job no longer has it: then the category names it. */
+            fromStepName: string | null;
+            /** @description The name of the job's own stage moved to (e.g. Shortlisted); null as for fromStepName. */
+            toStepName: string | null;
             /** Format: date-time */
             changedAt: string;
             /** @description Who moved them; null when the app did (or before this was recorded). */

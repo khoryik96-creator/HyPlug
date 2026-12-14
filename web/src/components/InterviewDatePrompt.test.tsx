@@ -152,11 +152,14 @@ describe("on the candidate's jobs", () => {
   it("names the job's own interview stage the candidate went to (1st Interview)", async () => {
     let moved = false;
     const cats = { version: "0", items: [{ key: "interview", label: "1st Interview", kind: "interview" }, { key: "interview_2", label: "2nd Interview", kind: "interview" }] };
+    // A job with no template: one stage per category, as the server gives them.
+    const stages = { jobId: siti.jobId, version: 0, source: "standard", templateId: null, templateName: null,
+      steps: cats.items.map((c) => ({ key: c.key, label: c.label, stage: c.kind, category: c.key })) };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/me" ? me : path === "/v1/stage-categories" ? cats
-        : { items: [moved ? { ...siti, stage: "interview", category: "interview", version: 4 } : siti] },
+      path === "/v1/me" ? me : path === "/v1/stage-categories" ? cats : path === "/v1/jobs/{jobId}/stages" ? stages
+        : { items: [moved ? { ...siti, stage: "interview", category: "interview", step: "interview", version: 4 } : siti] },
     ))) as never);
-    vi.spyOn(api, "POST").mockImplementation((() => { moved = true; return Promise.resolve(ok({ ...siti, stage: "interview", category: "interview", version: 4 })); }) as never);
+    vi.spyOn(api, "POST").mockImplementation((() => { moved = true; return Promise.resolve(ok({ ...siti, stage: "interview", category: "interview", step: "interview", version: 4 })); }) as never);
     renderWithClient(<CandidateApplications candidateId={siti.candidateId} canUpdate permissions={RECRUITER} />);
     fireEvent.change(await screen.findByRole("combobox", { name: "Move Siti Aisyah on Auditor" }), { target: { value: "interview" } });
     const prompt = await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
