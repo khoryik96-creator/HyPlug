@@ -199,6 +199,15 @@ func TestTheCVReaderLearnsFromEveryCompanysCorrections(t *testing.T) {
 	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
 		VALUES (999999, $1, 'features@1', '{"phone": {"weights": [1], "bias": 0, "note": "AIMAN ROSLI"}}', 1, 1, 1, false)`, queued.Run)
 	require.Error(t, err, "a string in the weights")
+	// A key is text too: only the names the numbers are kept under.
+	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
+		VALUES (999998, $1, 'features@1', '{"phone": {"weights": [1], "bias": 0, "AIMAN ROSLI +60 12-111 0001": 1}}', 1, 1, 1, false)`, queued.Run)
+	require.ErrorContains(t, err, "cv_reader_model_fields_keys", "a name in a key of the weights")
+	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_batch (run_id, batch, features, rows)
+		VALUES ($1, 99, 'features@1', '{"phone": [{"group": 0, "label": true, "fixed": true, "features": [1], "aiman.rosli@example.com": 1}]}')`, queued.Run)
+	require.ErrorContains(t, err, "cv_reader_batch_rows_keys", "an email in a key of a batch's numbers")
+	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_batch (run_id, batch, features, rows) VALUES ($1, 98, 'features@1', '{"AIMAN ROSLI": 1}')`, queued.Run)
+	require.ErrorContains(t, err, "cv_reader_batch_rows_keys", "a name as a batch's field")
 
 	// The next reading, in either company, brings the weights in use (the phone's only).
 	c := a.createCandidate(tokenTwo, map[string]any{"firstName": "Dina"})
@@ -290,6 +299,12 @@ func TestTheCVReaderLearnsFromEveryCompanysCorrections(t *testing.T) {
 // assertReadsWithoutLearned: a new CV's reading brings no learned scorer.
 func assertReadsWithoutLearned(t *testing.T, a *testApp, conn *pgx.Conn, token string) {
 	t.Helper()
+	assert.Nil(t, newReadingAsked(t, a, conn, token).Learned, "the rules alone")
+}
+
+// newReadingAsked is what a new CV's reading asks the AI worker (its job then set aside).
+func newReadingAsked(t *testing.T, a *testApp, conn *pgx.Conn, token string) api.DocumentParseCvJob {
+	t.Helper()
 	c := a.createCandidate(token, map[string]any{"firstName": "Eko"})
 	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "eko-cv.pdf", minimalPDF)
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
@@ -299,9 +314,43 @@ func assertReadsWithoutLearned(t *testing.T, a *testApp, conn *pgx.Conn, token s
 	parse := claimAIJobFor(t, conn, doc.Id)
 	var asked api.DocumentParseCvJob
 	require.NoError(t, json.Unmarshal(parse.Payload, &asked))
-	assert.Nil(t, asked.Learned, "the rules alone")
 	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE job SET status = 'done' WHERE id = $1`, parse.ID)
 	require.NoError(t, err)
+	return asked
+}
+
+// A learned field whose weights the contract refuses (none, or a "sure"
+// chance past 2) is read by the rules alone: sent, every CV reading's job
+// would be refused and no CV read. Not parallel: the scorer is the whole
+// server's.
+func TestMalformedLearnedWeightsAreReadByTheRulesAlone(t *testing.T) {
+	ctx := context.Background()
+	admin := testutil.Current.Admin
+	t.Cleanup(func() { _, _ = admin.Exec(ctx, `DELETE FROM cv_reader_model`) })
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	conn := aiConnFor(t)
+	keep := func(fields string) {
+		t.Helper()
+		_, err := admin.Exec(ctx, `INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
+			SELECT coalesce(max(version), 0) + 1, 'MadeUpRun0001', 'features@1', $1, 300, 300, 200, true FROM cv_reader_model`, fields)
+		require.NoError(t, err)
+	}
+	fit := func(weights string, sureFrom float64) string {
+		return `{"weights": ` + weights + `, "bias": 0, "sureFrom": ` + strconv.FormatFloat(sureFrom, 'f', -1, 64) +
+			`, "examples": 300, "heldOut": 60, "learnedRight": 55, "fixedRight": 40, "use": true}`
+	}
+
+	keep(`{"phone": ` + fit(`[]`, 0.9) + `, "email": ` + fit(`[0.5, -1]`, 0.9) + `, "fullName": ` + fit(`[1]`, 7) + `}`)
+	asked := newReadingAsked(t, a, conn, token)
+	require.NotNil(t, asked.Learned, "the email's weights are fine")
+	assert.Nil(t, asked.Learned.Fields.Phone, "no weights")
+	assert.Nil(t, asked.Learned.Fields.FullName, "sure from a chance of 7")
+	require.NotNil(t, asked.Learned.Fields.Email)
+	assert.Equal(t, []float32{0.5, -1}, asked.Learned.Fields.Email.Weights)
+
+	keep(`{"phone": ` + fit(`null`, 0.9) + `}`)
+	assert.Nil(t, newReadingAsked(t, a, conn, token).Learned, "none readable: the rules alone")
 }
 
 // The weekly run waits for the server to have enough corrections (every
@@ -315,6 +364,39 @@ func TestTheWeeklyTrainingWaitsForEnoughCorrections(t *testing.T) {
 	queued, err := app.QueueCVLearning(ctx, testutil.Current.Admin, app.CVLearnOptions{By: documents.LearnWeekly, Companies: []string{tenant.ID}})
 	require.NoError(t, err)
 	assert.Empty(t, queued.Run, "1 correction of the 200 needed")
+}
+
+// A candidate with two corrected CVs is learned from once, by their newest:
+// the values they hold now are its, and the other (often much the same),
+// held out, would check the scorer on what it was trained on.
+func TestATrainingRunLearnsFromEachCandidatesNewestCVOnly(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	conn := aiConnFor(t)
+	c := correctedCV(t, a, token, bella)
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "bella-cv-2026.pdf", pdfWith("Bella Tan 2026"))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var newer api.Document
+	res.JSON(&newer)
+	readNewCV(t, a, conn, newer.Id, bella.cv(), bella.profile())
+	_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, field, kind, reader)
+		VALUES ($1, $2, $3, 'phone', 'corrected', $4)`, tenant.ID, newer.Id, c.Id, documents.CVReader)
+	require.NoError(t, err)
+
+	queued, err := app.QueueCVLearning(ctx, testutil.Current.Admin, app.CVLearnOptions{By: documents.LearnByHand, MinCorrections: 1, Companies: []string{tenant.ID}})
+	require.NoError(t, err)
+	assert.Equal(t, 1, queued.CVs, "one candidate, two corrected CVs")
+	job := claimAIJobWhere(t, conn, "runId", queued.Run)
+	var asked api.CvReaderFeaturesJob
+	require.NoError(t, json.Unmarshal(job.Payload, &asked))
+	require.Len(t, asked.Examples, 1)
+	require.NotNil(t, asked.Examples[0].FileName)
+	assert.Equal(t, "bella-cv-2026.pdf", *asked.Examples[0].FileName, "the newest")
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job SET status = 'done' WHERE id = $1`, job.ID)
+	require.NoError(t, err)
 }
 
 // hp cv-accuracy: per field, how often the reading says what the candidate

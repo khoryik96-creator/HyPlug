@@ -4055,7 +4055,7 @@ counted later with `hp cv-recheck -batch ID`.
 all companies"): once a week (the background worker's upkeep, once the
 server has 200 corrections in all) and whenever **`hp cv-learn [-min 200]
 [-wait 10m]`** is run, the corrected CVs of every company on the server (each
-company's newest, 5000 at most in a run), with the values their candidates
+company's newest, one per candidate, 5000 at most in a run), with the values their candidates
 hold now, are read by the AI worker's rules and turned into numbers: for each
 name, email, phone, location, nationality, country of residence and work pass
 (an RP-T, a spouse or dependant's pass, permanent residency) the rules found,

@@ -3,9 +3,10 @@ package app
 // The CV reader learns from corrections (1.194.0), from every company on
 // the server: a training run (the worker's upkeep, once a week once the
 // server has enough corrections; hp cv-learn any time) gathers each
-// company's reviewed CVs with the values their candidates hold now, leaving
-// out candidates who withdrew consent and anything in the Bin, and queues
-// them for the AI worker to turn into numbers (documents/learning.go).
+// company's reviewed CVs (each candidate's newest) with the values their
+// candidates hold now, leaving out candidates who withdrew consent and
+// anything in the Bin, and queues them for the AI worker to turn into
+// numbers (documents/learning.go).
 // hp cv-accuracy counts how often readings say what candidates hold now.
 
 import (
@@ -96,11 +97,16 @@ func queueCompanyExamples(ctx context.Context, tx pgx.Tx, tenant string, per int
 		return err
 	}
 	var examples []api.CvReaderExample
+	seen := map[string]bool{}
 	for _, cv := range cvs {
 		values, ok := holds[cv.CandidateID]
-		if !ok || withdrawn[cv.CandidateID] {
+		if !ok || withdrawn[cv.CandidateID] || seen[cv.CandidateID] {
 			continue
 		}
+		// One CV per candidate, their newest: the values they hold now are its,
+		// and another of their CVs (often much the same) held out to check the
+		// scorer would be checked on what it was trained on.
+		seen[cv.CandidateID] = true
 		values[documents.HoldsWorkAuthorization] = values[candidates.LearnWorkAuthorization]
 		ex, corrections, ok := documents.LearningExample(cv, values, out.CVs+len(examples))
 		if !ok {
@@ -134,8 +140,9 @@ type CVAccuracyReport = documents.AccuracyReport
 
 // CVAccuracy counts, over a company's reviewed CVs (tenant; "" for every
 // company's), how often their readings say what the candidates hold now.
+// Each company's are counted in its own transaction: only the counts leave it.
 func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccuracyReport, error) {
-	var items []documents.AccuracyItem
+	var report CVAccuracyReport
 	err := eachCompany(ctx, admin, tenant, func(_ string, tx pgx.Tx) error {
 		read, err := documents.AccuracyItems(ctx, tx)
 		if err != nil || len(read) == 0 {
@@ -149,6 +156,7 @@ func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccu
 		if err != nil {
 			return err
 		}
+		var items []documents.AccuracyItem
 		for _, it := range read {
 			if v, ok := values[it.CandidateID]; ok {
 				v[documents.HoldsWorkAuthorization] = v[candidates.LearnWorkAuthorization]
@@ -156,7 +164,8 @@ func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccu
 				items = append(items, it)
 			}
 		}
+		report.Add(documents.CountAccuracy(items))
 		return nil
 	})
-	return documents.CountAccuracy(items), err
+	return report, err
 }

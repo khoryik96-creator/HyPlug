@@ -91,6 +91,10 @@ describe("Settings › System › CV readings corrected", () => {
       .toBe("What the reader learned from 40 corrections on 7 Dec 2026 (learned@3) is not used yet: it needs 200 corrections.");
     expect(learnedLine(learned({ active: false, aiChecksSaved: 1 })))
       .toBe("What the reader learned from 260 corrections on 7 Dec 2026 (learned@3) is not used yet: it did not read CVs better than the fixed rules. 1 AI double-check of a name, email or phone saved here.");
+    expect(learnedLine(learned({ active: false, corrections: 1, minimum: 200, aiChecksSaved: 0 })))
+      .toBe("What the reader learned from 1 correction on 7 Dec 2026 (learned@3) is not used yet: it needs 200 corrections.");
+    expect(learnedLine(learned({ active: false, corrections: 0, minimum: 1, aiChecksSaved: 0 })))
+      .toBe("What the reader learned from 0 corrections on 7 Dec 2026 (learned@3) is not used yet: it needs 1 correction.");
     expect(learnedLine(learned({ version: null, trainedAt: null, active: false, corrections: 0, aiChecksSaved: 0 })))
       .toBe("The CV reader starts learning from corrections once the server has 200 (every company's; where details sit in a CV, never the values).");
   });

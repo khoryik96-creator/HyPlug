@@ -111,3 +111,20 @@ func TestCountRecheck(t *testing.T) {
 	assert.Zero(t, report.WrongNowNew, "read the same as before")
 	assert.Equal(t, map[string][]string{"phone": {"doc_b"}, "currentTitle": {"doc_a"}}, report.StillOff)
 }
+
+// The learned scorer's confidence stays only with the value it was given
+// for: when the reader's phone is not in the CV and the AI's takes its
+// place, the AI's comes without it. Every number here is invented.
+func TestTheLearnedConfidenceGoesWithTheReadersValueOnly(t *testing.T) {
+	sure := float32(0.99)
+	read := api.ParsedProfile{
+		Email: src("siti@example.com", "siti@example.com"), Phone: src("+60 19-000 0000", "+60 19-000 0000"),
+		ReadTwoWays: twoWays(api.TwoWayFieldPhone, "+60 12-345 6789"),
+		Confidence:  &api.CvReadingConfidence{Email: &sure, Phone: &sure},
+	}
+	got := groundProfile(twoEmailsCV, "", read)
+	assert.Equal(t, "+60 12-345 6789", got.Phone.MustGet().Value, "the AI's reading is the value")
+	require.NotNil(t, got.Confidence)
+	assert.Nil(t, got.Confidence.Phone, "the scorer was sure of another number")
+	assert.Equal(t, &sure, got.Confidence.Email, "the email kept as read")
+}
