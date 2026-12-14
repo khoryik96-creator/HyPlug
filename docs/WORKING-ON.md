@@ -19,14 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Record call: the share window (tab and its sound) back, and Record again after Stop
-- Who: Claude (account A), session "HyPlug product review" (14 Dec)
-- Branch: claude/record-call
-- Touches: web/src/components/dictation/ (Record call, Call sound), the call boxes on screening, update, BD and contact calls
-- Started: 14 Dec 2026    Last update: 14 Dec 2026
-- State: in progress
-- Next: Record call opens the share window (pick the tab, Share audio) every time, Call sound only as an option; Record call shows again after Stop.
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
