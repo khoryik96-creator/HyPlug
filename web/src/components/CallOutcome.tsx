@@ -100,18 +100,20 @@ export function useCallOutcome({ kind, text, initial = null, initialDay = null }
   const zone = typeof me.data?.timeZone === "string" ? me.data.timeZone : undefined;
   const suggested = useOutcomeSuggestion(takes && outcome === null ? kind : null, text);
   const chosen = takes ? outcome : null;
+  // A day gone by since it was picked (past midnight, or a draft brought back) is no longer one: none is set in the past.
+  const upcoming = day !== null && day >= localDay(0, new Date(), zone) ? day : null;
   return {
     outcome: chosen,
     /** Call back's day, to send as the note's reminder. */
-    reminders: chosen === "call_back" && remind && day ? [day] : [],
+    reminders: chosen === "call_back" && remind && upcoming ? [upcoming] : [],
     /** Call back's day as picked (kept in a call page's draft), whether or not this role is reminded. */
-    remindOn: chosen === "call_back" ? day : null,
+    remindOn: chosen === "call_back" ? upcoming : null,
     /** What the note says when nothing else was written: the outcome's name. */
     label: chosen ? CALL_OUTCOME[chosen] : "",
     picker: takes ? (
       <>
         <OutcomePicker value={outcome} onChange={setOutcome} suggested={suggested} />
-        {outcome === "call_back" && remind && <CallBackDay day={day} onDay={setDay} zone={zone} />}
+        {outcome === "call_back" && remind && <CallBackDay day={upcoming} onDay={setDay} zone={zone} />}
       </>
     ) : null,
     /** Back to none (a new call, once one is saved). */

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Candidate, type Permission } from "../api/client";
 import { setToken } from "../auth";
+import { writeCallDraft } from "../components/callDraft";
 import { ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings, testMe } from "../test-utils";
 import { localDay } from "../components/noteDates";
 import { ContactCall } from "./ContactCall";
@@ -97,5 +98,22 @@ describe("a call's outcome on the call pages", () => {
     renderWithClient(<ContactCall contactId={contact.id} type="bd" permissions={["notes:create"]} />);
     await screen.findByRole("heading", { level: 2 });
     expect(pressed("Voicemail")).toBe("true");
+  });
+
+  it("brings back no Call back day that has gone by, and sends none", async () => {
+    setToken(tokenOf("usr_aina"));
+    writeCallDraft("contact.bd_call", contact.id, { answers: { next_steps: "Busy, ring on Monday" }, other: "", spoken: "", sensitive: false,
+      call: null, waits: null, outcome: "call_back", remindOn: localDay(-1, new Date(), "Asia/Kuala_Lumpur") });
+    reads(testCandidate());
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+    renderWithClient(<ContactCall contactId={contact.id} type="bd" permissions={["notes:create"]} />);
+    await screen.findByRole("heading", { level: 2 });
+    expect(pressed("Call back")).toBe("true");
+    const day = await screen.findByRole("group", { name: "Remind me on" });
+    expect(within(day).getByLabelText<HTMLInputElement>("Day to call back").value, "yesterday is gone").toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Save the business development call" }));
+    await waitFor(() => { expect(bodyFor(post, "/v1/notes")).toBeDefined(); });
+    expect(bodyFor(post, "/v1/notes")).toMatchObject({ kind: "bd_call", outcome: "call_back" });
+    expect(bodyFor(post, "/v1/notes")?.reminders).toBeUndefined();
   });
 });
