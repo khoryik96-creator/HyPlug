@@ -6,9 +6,12 @@
 // person signed in (another person signing in in this tab never sees it), and
 // gone when they sign out. Storage refused (a private window, full): the page
 // works as before, without it.
+import type { Schemas } from "../api/client";
 import { getToken, signedInAs } from "../auth";
+import { CALL_OUTCOME } from "../labels";
 import type { CallAnswers } from "./CallItems";
 import type { CallWaits, KeptCall } from "./dictation/RecordCall";
+import { localDay } from "./noteDates";
 
 const PREFIX = "hiringplug.callDraft:";
 /** A draft written by another shape of the form is not read. */
@@ -110,7 +113,8 @@ export function setDraftsOwner(person: string): void {
 
 // What every call page keeps: its sections, other notes, the call notes not
 // sorted yet, the sensitive tick and the recorded call (its words as text:
-// the sound itself is never kept).
+// the sound itself is never kept), and how the call ended with Call back's
+// day (1.195.0).
 export interface CallParts {
   answers: CallAnswers;
   other: string;
@@ -118,6 +122,8 @@ export interface CallParts {
   sensitive: boolean;
   call: KeptCall | null;
   waits: CallWaits | null;
+  outcome?: Schemas["CallOutcome"] | null;
+  remindOn?: string | null; // Call back's day (YYYY-MM-DD)
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -145,7 +151,12 @@ export function callPartsOf(d: CallDraftData, may: CallMay): CallParts {
   const c = d.call;
   const call = isDraftObject(c) && typeof c.text === "string" && typeof c.seconds === "number"
     ? { text: c.text, seconds: c.seconds, keep: c.keep === true && may.keep } : null;
-  return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits };
+  const outcome = typeof d.outcome === "string" && Object.hasOwn(CALL_OUTCOME, d.outcome) ? d.outcome as Schemas["CallOutcome"] : null;
+  // Call back's day, unless it has gone by meanwhile (the server takes none before yesterday: time zones).
+  const remindOn = outcome === "call_back" && typeof d.remindOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.remindOn)
+    && d.remindOn >= localDay(-1) ? d.remindOn : null;
+  return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits,
+    outcome, remindOn };
 }
 
 /** Who else joined a client meeting or internal interview, as kept in a draft (1.155.0): user ids, at most ten. */
@@ -161,8 +172,8 @@ export function shownAnswers(answers: CallAnswers, keys: string[] | null): CallA
   return keys ? Object.fromEntries(Object.entries(answers).filter(([k]) => keys.includes(k))) : answers;
 }
 
-/** Whether nothing was typed, spoken or recorded. */
+/** Whether nothing was typed, spoken, recorded or tapped (how it ended). */
 export function noCallParts(p: CallParts): boolean {
-  return !p.other.trim() && !p.spoken.trim() && !p.call && !p.waits && Object.values(p.answers).every((a) => !a.trim());
+  return !p.other.trim() && !p.spoken.trim() && !p.call && !p.waits && !p.outcome && Object.values(p.answers).every((a) => !a.trim());
 }
 

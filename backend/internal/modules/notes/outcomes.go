@@ -9,6 +9,7 @@ package notes
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ratelimit"
 )
 
 // Suggestion is an outcome suggested for a call being saved.
@@ -34,10 +36,24 @@ const (
 	suggestNone    = "none"
 )
 
+// SuggestPerMinute and SuggestPerDay are the most suggestions one person has
+// read by the meaning model: the app asks only once the words grew by a few,
+// so more is a script, which would hold up searches on the AI worker's
+// meaning slot. Beyond them, nothing is suggested (it is only a help).
+const (
+	SuggestPerMinute = 20
+	SuggestPerDay    = 1000
+)
+
+func suggestionLimiter(now func() time.Time) *ratelimit.Limiter {
+	return ratelimit.New(now, ratelimit.Limit{Window: time.Minute, Max: SuggestPerMinute}, ratelimit.Limit{Window: 24 * time.Hour, Max: SuggestPerDay})
+}
+
 // Suggest asks for the outcome of a call being saved, from its note so far:
 // none at once for a kind of note without an outcome, with too few words,
-// or while the server has no usable outcome model (too few calls learned
-// from); else it is read by the meaning model (ask for it until done or none).
+// while the server has no usable outcome model (too few calls learned
+// from), or once p asked for more than SuggestPerMinute (SuggestPerDay);
+// else it is read by the meaning model (ask for it until done or none).
 func (s *Service) Suggest(ctx context.Context, p authz.Principal, kind, text string) (Suggestion, error) {
 	none := Suggestion{Status: suggestNone}
 	words := SuggestText(text)
@@ -50,6 +66,9 @@ func (s *Service) Suggest(ctx context.Context, p authz.Principal, kind, text str
 		m, err := loadOutcomeModel(ctx, q)
 		if err != nil || !m.Usable() {
 			return err
+		}
+		if s.suggestions != nil && !s.suggestions.Allow(p.TenantID+"/"+p.UserID) {
+			return nil // asked too often: nothing read, nothing suggested
 		}
 		if err := q.DeleteOldOutcomeSuggestions(ctx); err != nil {
 			return err

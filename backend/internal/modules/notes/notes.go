@@ -96,7 +96,7 @@ type Module struct {
 
 // New wires the module.
 func New(pool *pgxpool.Pool, subjects Subjects, users Users) *Module {
-	svc := &Service{pool: pool, subjects: subjects, users: users}
+	svc := &Service{pool: pool, subjects: subjects, users: users, suggestions: suggestionLimiter(time.Now)}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
@@ -147,6 +147,22 @@ func (m *Module) ScheduleOutcomeGather(ctx context.Context) (bool, error) {
 		return err
 	})
 	return queued, err
+}
+
+// ForgetOldSuggestions deletes the outcome suggestions over an hour old at
+// every company (called by the worker's upkeep): asking for one deletes the
+// company's old ones, and this does it where no one asked again.
+func (m *Module) ForgetOldSuggestions(ctx context.Context) error {
+	tenants, err := store.New(m.service.pool).OutcomeTenants(ctx)
+	for _, tenant := range tenants {
+		if err != nil {
+			break
+		}
+		err = database.InTx(ctx, m.service.pool, authz.System(tenant), func(tx pgx.Tx) error {
+			return store.New(tx).DeleteOldOutcomeSuggestions(ctx)
+		})
+	}
+	return err
 }
 
 // LearnOutcomesNow queues a gather of calls with an outcome now (hp

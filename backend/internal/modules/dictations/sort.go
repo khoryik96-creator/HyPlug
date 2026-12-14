@@ -246,6 +246,9 @@ func (s *Service) saveSorted(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		// The person's own notes come back whole, as a rough sort does; a call's or a note's short notes may leave numbers out.
 		sorted, problem := Restore(asked, got, other, row.Amounts, row.Kind == string(api.DictationNotesKindNotes) || rough)
 		sorted.Rough = rough
+		if problem == lost && rough {
+			problem = roughLost // no AI sorted them
+		}
 		if problem != "" {
 			why = &problem
 		} else {
