@@ -150,18 +150,19 @@ ON CONFLICT (record_id) DO UPDATE SET fields = excluded.fields, original = exclu
 -- name: DeleteJobadderRecordPay :exec
 DELETE FROM jobadder_record_pay WHERE record_id = @record_id;
 
--- The HyPlug records of some JobAdder ids (a job's company and contact, a
--- placement's job), those brought over.
+-- The HyPlug records of some JobAdder ids (a job's contact, a placement's
+-- or invoice's job): those brought over, and those only in the archive as
+-- they, or what they hang off, are in HyPlug's Bin (no target).
 -- name: JobadderTargets :many
-SELECT jobadder_id, target_id::text AS target_id FROM jobadder_record
-WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]) AND target_id IS NOT NULL;
+SELECT jobadder_id, target_id FROM jobadder_record
+WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]) AND (target_id IS NOT NULL OR left_out = 'in_bin');
 
 -- Archive people of some JobAdder candidate ids (a placement's person).
 -- name: JobadderPeopleIDs :many
 SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY(@jobadder_ids::text[]) AND erased_at IS NULL;
 
 -- name: JobadderInvoicesByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+SELECT id, jobadder_id, record_sha256, job_order_id FROM jobadder_invoice WHERE jobadder_id = ANY(@jobadder_ids::text[]);
 
 -- name: InsertJobadderInvoice :one
 INSERT INTO jobadder_invoice (tenant_id, jobadder_id, job_jobadder_id, job_order_id, record, record_sha256, invoice_number,

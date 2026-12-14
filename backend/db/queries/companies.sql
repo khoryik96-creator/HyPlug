@@ -339,18 +339,26 @@ SELECT id, name, created_at FROM company
  LIMIT 50;
 
 -- Imported from JobAdder (1.196.0): the company already here by the
--- duplicate rules' exact keys only, its website's address (site_key) or its
--- name (any case or accents), never a lookalike; binned ones too (they hold
--- the name). The website first, then the name; the oldest of several.
+-- duplicate rules' exact keys only, its website's address (site_key) or
+-- its name (any case or accents), never a lookalike. Binned ones too: one
+-- in the Bin is not used, and no other is made beside it (a company of its
+-- name would stop its restore). The website first, then one not in the
+-- Bin, then the oldest.
 -- name: MatchImportedCompany :one
-SELECT id, (site_key IS NOT DISTINCT FROM app_site_key(sqlc.narg(website)::text) AND sqlc.narg(website)::text IS NOT NULL)::boolean AS by_website
+SELECT id, (site_key IS NOT DISTINCT FROM app_site_key(sqlc.narg(website)::text) AND sqlc.narg(website)::text IS NOT NULL)::boolean AS by_website,
+  (binned_at IS NOT NULL)::boolean AS binned
 FROM company
 WHERE (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text))
    OR name_key = app_normalize_text(@name::text)
-ORDER BY (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)) DESC, id
+ORDER BY (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)) DESC, binned_at IS NULL DESC, id
 LIMIT 1;
 
--- Matching sees binned companies too, for the rest of the transaction.
+-- Which of these companies are in the Bin (with app.show_binned on): the
+-- JobAdder import puts nothing on one.
+-- name: CompaniesInBin :many
+SELECT id FROM company WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL;
+
+-- Matching sees binned companies too, until hidden again.
 -- name: ShowBinnedCompaniesForImport :exec
 SELECT set_config('app.show_binned', 'on', true);
 

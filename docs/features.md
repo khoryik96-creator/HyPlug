@@ -516,9 +516,12 @@ of 2). The same import brings JobAdder's companies and contacts, found among
 HyPlug's by the duplicate rules' exact keys only (a company's website address,
 else its name in any case or accents; a contact's email, else the same name at
 the same company; never a lookalike) and left as they are, else made and marked
-**From JobAdder** on their page. Its jobs are made on their company and contact
-with JobAdder's status kept as written ("From JobAdder · Closed - Filled" on the
-job's page) beside HyPlug's reading of it (open, closed or filled). Its
+**From JobAdder** on their page. One found in the **Bin** is not used and none
+is made beside it: it waits in the archive, with its contacts, jobs,
+placements and invoices, until it is restored and the import run again. Its
+jobs are made on their company and contact with JobAdder's status kept as
+written ("From JobAdder · Closed - Filled" on the job's page) beside HyPlug's
+reading of it (open, on hold, filled or closed). Its
 placements appear on **Placements** with a **From JobAdder** tag and JobAdder's
 status: on their job, about the person in the archive (their link opens the
 archive page, or the candidate once brought in), with the salary and fee as

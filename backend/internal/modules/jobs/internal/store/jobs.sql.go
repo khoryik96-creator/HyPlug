@@ -525,6 +525,15 @@ func (q *Queries) GetPublishedAd(ctx context.Context, arg GetPublishedAdParams) 
 	return i, err
 }
 
+const hideBinnedJobsAfterImport = `-- name: HideBinnedJobsAfterImport :exec
+SELECT set_config('app.show_binned', '', true)
+`
+
+func (q *Queries) HideBinnedJobsAfterImport(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, hideBinnedJobsAfterImport)
+	return err
+}
+
 const insertBlindRewrite = `-- name: InsertBlindRewrite :one
 INSERT INTO job_ad_blind_rewrite (tenant_id, ad_id, tone, strength, source_hash, created_by)
 VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user())
@@ -1396,7 +1405,7 @@ func (q *Queries) MadeFromJdSince(ctx context.Context, arg MadeFromJdSinceParams
 }
 
 const moveCompanyJobs = `-- name: MoveCompanyJobs :execrows
-UPDATE job_order SET company_id = $1 WHERE company_id = $2
+UPDATE job_order SET company_id = $1, version = version + 1, updated_at = now() WHERE company_id = $2
 `
 
 type MoveCompanyJobsParams struct {
@@ -1404,7 +1413,9 @@ type MoveCompanyJobsParams struct {
 	FromID string
 }
 
-// Merging duplicates: the duplicate company's or contact's jobs go to the one kept.
+// Merging duplicates: the duplicate company's or contact's jobs go to the one
+// kept. A change to the job like any other (its version moves on), so a later
+// JobAdder import leaves a job that came from there as it is now.
 func (q *Queries) MoveCompanyJobs(ctx context.Context, arg MoveCompanyJobsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, moveCompanyJobs, arg.ToID, arg.FromID)
 	if err != nil {
@@ -1414,7 +1425,7 @@ func (q *Queries) MoveCompanyJobs(ctx context.Context, arg MoveCompanyJobsParams
 }
 
 const moveContactJobs = `-- name: MoveContactJobs :execrows
-UPDATE job_order SET contact_id = $1 WHERE contact_id = $2
+UPDATE job_order SET contact_id = $1, version = version + 1, updated_at = now() WHERE contact_id = $2
 `
 
 type MoveContactJobsParams struct {
@@ -1724,6 +1735,17 @@ func (q *Queries) SetJobOwner(ctx context.Context, arg SetJobOwnerParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const showBinnedJobsForImport = `-- name: ShowBinnedJobsForImport :exec
+SELECT set_config('app.show_binned', 'on', true)
+`
+
+// The JobAdder import asks which of its jobs are in the Bin (it puts
+// nothing on one): it sees binned jobs only for that.
+func (q *Queries) ShowBinnedJobsForImport(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, showBinnedJobsForImport)
+	return err
 }
 
 const updateImportedJob = `-- name: UpdateImportedJob :one

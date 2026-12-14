@@ -81,6 +81,11 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 		j.Added, j.Updated, j.Unchanged, j.Kept, j.NoCompany)
 	_, _ = fmt.Fprintf(w, "placements        %d added, %d updated, %d unchanged, %d with no job, %d with no start date (archive only)\n",
 		pl.Added, pl.Updated, pl.Unchanged, pl.NoJob, pl.NoStartDate)
+	if n := co.InBin + ct.InBin + j.InBin + pl.InBin + inv.InBin; n > 0 {
+		_, _ = fmt.Fprintf(w, "in HyPlug's Bin   %d companies, %d contacts (or their company is), %d jobs, %d placements and %d invoices whose company or contact is\n",
+			co.InBin, ct.InBin, j.InBin, pl.InBin, inv.InBin)
+		_, _ = fmt.Fprintf(w, "                  (archive only: restore it from the Bin and run the import again to bring them in)\n")
+	}
 	if pl.FeesUnread > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d with a salary or fee HyPlug cannot hold as written (kept in the archive, not counted)\n", pl.FeesUnread)
 	}

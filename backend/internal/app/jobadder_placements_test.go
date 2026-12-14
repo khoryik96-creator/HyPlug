@@ -155,7 +155,7 @@ func TestJobAdderImportBringsClientsJobsPlacementsAndInvoicesOnce(t *testing.T) 
 	assert.Equal(t, "Closed - Filled", finance.SourceStatus.MustGet())
 	assert.Equal(t, here.contoh, finance.CompanyId)
 	assert.Equal(t, here.mei, finance.ContactId.MustGet())
-	assert.Equal(t, "open", adminText(t, `SELECT status FROM job_order WHERE id = $1`, recordTarget(t, tenant.ID, "jobs", "704")), "On Hold, active")
+	assert.Equal(t, "on_hold", adminText(t, `SELECT status FROM job_order WHERE id = $1`, recordTarget(t, tenant.ID, "jobs", "704")), "On Hold: HyPlug's own")
 	assert.Empty(t, recordTarget(t, tenant.ID, "jobs", "703"), "a job of no company stays in the archive")
 
 	// Placements: on their job, about their archive person, with their fee.

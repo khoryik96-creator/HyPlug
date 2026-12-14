@@ -21,8 +21,13 @@ func TestJobStatusReadsJobAdderStatusesIntoHyPlugs(t *testing.T) {
 		{s("Open"), &no, "open"},
 		{s("Cancelled by client"), &yes, "closed"},
 		{s("Lost"), nil, "closed"},
-		{s("On Hold"), &yes, "open"},
-		{s("On Hold"), &no, "closed"},
+		{s("On Hold"), &yes, "on_hold"}, // HyPlug's own on hold, in any case or spacing
+		{s("On Hold"), &no, "on_hold"},
+		{s("on hold"), nil, "on_hold"},
+		{s("OnHold"), nil, "on_hold"},
+		{s("ONHOLD"), nil, "on_hold"},
+		{s("Open - On Hold"), &yes, "on_hold"},
+		{s("Holding pattern"), &yes, "open"}, // not on hold: by the flag
 		{s("Inactive"), &yes, "closed"},
 		{nil, nil, "closed"}, // an old job with no status is not worked on
 	} {
@@ -111,4 +116,22 @@ func TestInvoices(t *testing.T) {
 	assert.Len(t, InvoiceItems([]byte(`{"invoiceId":4,"number":"INV-4"}`), true), 1)
 	assert.True(t, Exact("-120.50"), "a credit")
 	assert.False(t, Exact("1,200"))
+}
+
+func TestDatesAreTheDaysAsWrittenWhateverTheirZone(t *testing.T) {
+	p := ReadPlacement([]byte(`{"startDate":"2022-05-02T00:00:00+08:00","endDate":"2022-11-01T00:00:00+08:00",` +
+		`"guaranteeEndDate":"2022-07-31T00:00:00+08:00"}`))
+	require.NotNil(t, p.StartDate)
+	require.NotNil(t, p.EndDate)
+	assert.Equal(t, "2022-05-02", p.StartDate.Format("2006-01-02"), "midnight in Kuala Lumpur is still 2 May, not 1 May in UTC")
+	assert.Equal(t, "2022-11-01", p.EndDate.Format("2006-01-02"))
+	assert.Equal(t, 90, p.GuaranteeDays)
+
+	inv := ReadInvoice([]byte(`{"invoiceId":1,"invoiceDate":"2023-01-01T00:00:00+08:00"}`))
+	require.NotNil(t, inv.On)
+	assert.Equal(t, 2023, inv.On.Year(), "an invoice of New Year's Day counts in its own year")
+	assert.Equal(t, "2023-01-01", inv.On.Format("2006-01-02"))
+
+	p = ReadPlacement([]byte(`{"startDate":"2022-05-02"}`))
+	assert.Equal(t, "2022-05-02", p.StartDate.Format("2006-01-02"))
 }

@@ -253,6 +253,14 @@ UPDATE job_order SET binned_at = NULL WHERE id = ANY(@ids::text[]) AND binned_at
 -- name: BinnedJobs :many
 SELECT id FROM job_order WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL;
 
+-- The JobAdder import asks which of its jobs are in the Bin (it puts
+-- nothing on one): it sees binned jobs only for that.
+-- name: ShowBinnedJobsForImport :exec
+SELECT set_config('app.show_binned', 'on', true);
+
+-- name: HideBinnedJobsAfterImport :exec
+SELECT set_config('app.show_binned', '', true);
+
 -- name: MoveJobsToCompany :execrows
 UPDATE job_order SET company_id = @to_id, version = version + 1, updated_at = now()
 WHERE company_id = @from_id AND binned_at IS NULL;
@@ -267,12 +275,14 @@ WITH files AS (DELETE FROM job_description_file
      gone AS (DELETE FROM job_order WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL RETURNING id)
 SELECT storage_key, pdf_key FROM files;
 
--- Merging duplicates: the duplicate company's or contact's jobs go to the one kept.
+-- Merging duplicates: the duplicate company's or contact's jobs go to the one
+-- kept. A change to the job like any other (its version moves on), so a later
+-- JobAdder import leaves a job that came from there as it is now.
 -- name: MoveCompanyJobs :execrows
-UPDATE job_order SET company_id = @to_id WHERE company_id = @from_id;
+UPDATE job_order SET company_id = @to_id, version = version + 1, updated_at = now() WHERE company_id = @from_id;
 
 -- name: MoveContactJobs :execrows
-UPDATE job_order SET contact_id = @to_id WHERE contact_id = @from_id;
+UPDATE job_order SET contact_id = @to_id, version = version + 1, updated_at = now() WHERE contact_id = @from_id;
 
 -- The jobs a recruiter owns (notifications: new applicants on them).
 -- name: JobOrderIDsOwnedBy :many
