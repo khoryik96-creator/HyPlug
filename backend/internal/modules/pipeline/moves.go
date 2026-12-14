@@ -94,30 +94,59 @@ func (s *Service) moves(ctx context.Context, tx pgx.Tx, params store.StageMovesP
 	return out, nil
 }
 
-// stepsOfJobs reads the stages of each job some moves recorded one of, once
-// each (the company's categories once, for those on the standard stages).
+// stepsOfJobs reads the stages of the jobs some moves recorded one of, in
+// one query for all of them: a job without a plan of its own has the
+// default template's (read once), else the standard stages.
 func (s *Service) stepsOfJobs(ctx context.Context, tx pgx.Tx, rows []store.StageMovesRow) (map[string][]Step, error) {
 	out := map[string][]Step{}
-	var cats []Category
+	var ids []string
 	for _, r := range rows {
 		if _, ok := out[r.JobOrderID]; ok || (r.FromStep == nil && r.ToStep == nil) {
 			continue
 		}
-		js, err := s.jobStagesSaved(ctx, tx, r.JobOrderID)
-		if err != nil {
-			return nil, err
+		out[r.JobOrderID], ids = nil, append(ids, r.JobOrderID)
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	plans, err := store.New(tx).JobStagePlans(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	planned := make(map[string]bool, len(plans))
+	for _, p := range plans {
+		out[p.JobOrderID], planned[p.JobOrderID] = decodeSteps(p.Steps), true
+	}
+	var fallback []Step
+	for _, id := range ids {
+		if planned[id] {
+			continue
 		}
-		if js.Source == FromStandard { // one stage per category, named by it
-			if cats == nil {
-				if cats, _, err = categories(ctx, tx); err != nil {
-					return nil, err
-				}
+		if fallback == nil {
+			if fallback, err = stepsWithoutPlan(ctx, tx); err != nil {
+				return nil, err
 			}
-			js.Steps = StandardStepsOf(cats)
 		}
-		out[r.JobOrderID] = js.Steps
+		out[id] = fallback
 	}
 	return out, nil
+}
+
+// stepsWithoutPlan are the stages of a job without a plan of its own: the
+// default template's, else one per category, named by it.
+func stepsWithoutPlan(ctx context.Context, tx pgx.Tx) ([]Step, error) {
+	def, err := store.New(tx).DefaultStageTemplate(ctx)
+	if err == nil {
+		return decodeSteps(def.Steps), nil
+	}
+	if !database.IsNoRows(err) {
+		return nil, err
+	}
+	cats, _, err := categories(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return StandardStepsOf(cats), nil
 }
 
 // ListStageMoves handles GET /v1/pipeline/moves.

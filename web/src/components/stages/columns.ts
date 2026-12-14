@@ -39,7 +39,8 @@ type OnJob = Pick<Application, "jobId" | "stage">;
 /**
  * The columns of each job some applications are on (a candidate's page), as
  * each job's board has them: its own stages, in its order. Undefined while
- * the job's stages load; the standard stages when they cannot be read.
+ * the job's stages load or when they cannot be read (then the company's
+ * category names, and the standard stages to move to).
  */
 export function useColumnsOfJobs(apps: OnJob[] | undefined, enabled = true): (jobId: string) => Column[] | undefined {
   return useColumnsOf([...new Set((apps ?? []).map((a) => a.jobId))], apps, enabled);
@@ -55,9 +56,9 @@ function useColumnsOf(jobs: string[], apps: OnJob[] | undefined, enabled: boolea
   const stages = useQueries({ queries: jobs.map((id) => jobStagesQuery(id, enabled)) });
   return (jobId) => {
     const read = stages[jobs.indexOf(jobId)];
-    if (!read || read.isPending) return undefined;
+    if (!read?.data?.steps) return undefined;
     const open = (apps ?? []).filter((a) => a.jobId === jobId && a.stage !== "rejected" && a.stage !== "withdrawn");
-    return columnsFor(read.data?.steps ?? STANDARD, open, read.data !== undefined);
+    return columnsFor(read.data.steps, open);
   };
 }
 

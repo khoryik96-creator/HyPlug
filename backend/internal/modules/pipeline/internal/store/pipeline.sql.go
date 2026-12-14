@@ -782,6 +782,36 @@ func (q *Queries) JobActivity(ctx context.Context, jobIds []string) ([]JobActivi
 	return items, nil
 }
 
+const jobStagePlans = `-- name: JobStagePlans :many
+SELECT job_order_id, steps FROM job_stage_plan WHERE job_order_id = ANY($1::text[])
+`
+
+type JobStagePlansRow struct {
+	JobOrderID string
+	Steps      []byte
+}
+
+// The stage plans of several jobs at once (those without one are left out).
+func (q *Queries) JobStagePlans(ctx context.Context, jobIds []string) ([]JobStagePlansRow, error) {
+	rows, err := q.db.Query(ctx, jobStagePlans, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobStagePlansRow
+	for rows.Next() {
+		var i JobStagePlansRow
+		if err := rows.Scan(&i.JobOrderID, &i.Steps); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobsMovedToBefore = `-- name: JobsMovedToBefore :many
 SELECT DISTINCT a.job_order_id FROM application a
 WHERE a.job_order_id = ANY($1::text[]) AND EXISTS (SELECT 1 FROM application_stage_change e

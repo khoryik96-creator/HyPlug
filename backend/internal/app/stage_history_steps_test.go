@@ -99,3 +99,38 @@ func TestStageHistoryNamesEachJobsOwnStages(t *testing.T) {
 		{"Auditor", "", "Screening"},
 	}, got)
 }
+
+// Jobs without a plan of their own have the company's default template's
+// stages, and the stage history names them so: several such jobs, read at once.
+func TestStageHistoryNamesTheDefaultTemplatesStages(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin, api.RoleRecruiter)
+	admin, recruiter := tenant.Users[api.RoleAdmin].Token, tenant.Users[api.RoleRecruiter].Token
+	res := a.request(http.MethodPost, "/v1/stage-templates", admin, map[string]any{"name": "House way", "isDefault": true, "steps": []map[string]any{
+		{"label": "Applied", "stage": "applied"}, {"label": "Called", "stage": "screening"}, {"label": "Vetted", "stage": "screening"},
+		{"label": "Sent", "stage": "submitted"}, {"label": "Interview", "stage": "interview"}, {"label": "Offer", "stage": "offer"}, {"label": "Placed", "stage": "placed"},
+	}})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	company := a.createCompany(recruiter, map[string]any{"name": "Maju"})
+	siti := a.createCandidate(recruiter, map[string]any{"firstName": "Siti"})
+	for _, title := range []string{"Clerk", "Cashier"} {
+		job := a.createJob(recruiter, map[string]any{"companyId": company.Id, "title": title})
+		stages := a.jobStages(recruiter, job.Id)
+		app := a.addToJob(recruiter, job.Id, siti.Id)
+		for _, label := range []string{"Called", "Vetted"} {
+			res := a.move(recruiter, app, map[string]any{"stage": "screening", "step": stepKey(t, stages, label)})
+			require.Equal(t, http.StatusOK, res.Status, "%s: %s", label, res.Body)
+			res.JSON(&app)
+		}
+	}
+	var moves api.StageMoveList
+	a.request(http.MethodGet, "/v1/pipeline/moves?candidateId="+siti.Id, recruiter, nil).JSON(&moves)
+	var got []string
+	for _, m := range moves.Items {
+		if !m.FromStage.IsNull() {
+			got = append(got, m.JobTitle+": "+m.FromStepName.GetOrEmpty()+" > "+m.ToStepName.GetOrEmpty())
+		}
+	}
+	assert.Equal(t, []string{"Cashier: Called > Vetted", "Cashier:  > Called", "Clerk: Called > Vetted", "Clerk:  > Called"}, got)
+}

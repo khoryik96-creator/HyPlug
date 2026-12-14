@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Application, type Permission, type Schemas } from "../api/client";
-import { ok, renderWithClient, testMe } from "../test-utils";
+import { failure, ok, renderWithClient, testMe } from "../test-utils";
 import { CandidateApplications } from "./CandidateApplications";
 
 // The candidate's Jobs tab follows each job's own stages (its template's), as
@@ -75,5 +75,20 @@ describe("the candidate's jobs", () => {
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(post.mock.calls[0]?.[1]).toMatchObject({ body: { stage: "screening", step: "s_short", version: 3 } });
     expect(await within(cardOf("Auditor")).findByText("Shortlisted")).toHaveProperty("className", "badge screening");
+  });
+
+  it("keep the company's names for its stages when a job's stages cannot be read", async () => {
+    const cats: Schemas["StageCategories"] = { version: "1", items: [{ key: "screening", label: "First screen", kind: "screening" }] };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path === "/v1/me") return Promise.resolve(ok(testMe(RECRUITER)));
+      if (path === "/v1/candidates/{candidateId}/applications") return Promise.resolve(ok({ items: [auditor] }));
+      if (path === "/v1/stage-categories") return Promise.resolve(ok(cats));
+      if (path === "/v1/jobs/{jobId}/stages") return Promise.resolve(failure("NOT_FOUND", "Job not found.", undefined, 404));
+      return Promise.resolve(ok({ items: [] }));
+    }) as never);
+    renderWithClient(<CandidateApplications candidateId={auditor.candidateId} canUpdate permissions={RECRUITER} />);
+    expect(await within(await waitFor(() => cardOf("Auditor"))).findByText("First screen")).toHaveProperty("className", "badge screening");
+    const menu = screen.getByRole("combobox", { name: "Move Siti Aisyah on Auditor" });
+    expect(options(menu)).toContain("Submitted"); // the standard stages to move to
   });
 });

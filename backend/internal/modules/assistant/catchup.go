@@ -60,9 +60,10 @@ type OnJob struct {
 // HistoryMove is an application added (From nil) or moved to a stage.
 type HistoryMove struct {
 	OnJob
-	From *string
-	To   string
-	At   time.Time
+	From                     *string
+	To                       string
+	FromStepName, ToStepName *string // the job's own stages, when recorded
+	At                       time.Time
 }
 
 // HistoryInterview is an interview, with the feedback the user may see.

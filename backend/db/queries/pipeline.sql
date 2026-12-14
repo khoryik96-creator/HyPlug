@@ -245,6 +245,10 @@ UPDATE job_stage_plan SET template_id = NULL, customized = true WHERE template_i
 -- name: GetJobStagePlan :one
 SELECT * FROM job_stage_plan WHERE job_order_id = @job_order_id;
 
+-- The stage plans of several jobs at once (those without one are left out).
+-- name: JobStagePlans :many
+SELECT job_order_id, steps FROM job_stage_plan WHERE job_order_id = ANY(@job_ids::text[]);
+
 -- name: UpsertJobStagePlan :one
 INSERT INTO job_stage_plan (tenant_id, job_order_id, template_id, steps, customized, updated_by)
 VALUES (app_current_tenant(), @job_order_id, sqlc.narg(template_id), @steps, @customized, app_current_user())
