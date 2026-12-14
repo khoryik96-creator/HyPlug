@@ -112,12 +112,31 @@ func learnedForReading(ctx context.Context, q *store.Queries) (model api.CvReade
 		if f == nil || !f.Use {
 			return nil
 		}
+		if !weightsReadable(f) {
+			logx.From(ctx).Warn("a field's learned weights could not be read: it is read by the rules alone", "version", row.Version)
+			return nil
+		}
 		return &api.CvReaderWeights{Weights: f.Weights, Bias: f.Bias, SureFrom: f.SureFrom}
 	}
-	return api.CvReaderModel{Version: int(row.Version), Features: row.Features, Fields: api.CvReaderWeightsByField{
+	fields := api.CvReaderWeightsByField{
 		FullName: weights(fits.FullName), Email: weights(fits.Email), Phone: weights(fits.Phone), Location: weights(fits.Location),
 		Nationality: weights(fits.Nationality), ResidenceCountry: weights(fits.ResidenceCountry), WorkPass: weights(fits.WorkPass),
-	}}, true, nil
+	}
+	if fields == (api.CvReaderWeightsByField{}) {
+		return model, false, nil
+	}
+	return api.CvReaderModel{Version: int(row.Version), Features: row.Features, Fields: fields}, true, nil
+}
+
+// maxLearnedWeights is how many weights a field may bring (the contract's CvReaderWeights).
+const maxLearnedWeights = 64
+
+// weightsReadable reports whether a field's weights are as the contract
+// says (1 to 64 weights, a "sure" chance from 0 to 2): a reading's job that
+// brings any other is refused by the job queue (and the AI worker), so no
+// CV could be read.
+func weightsReadable(f *api.CvReaderFieldFit) bool {
+	return len(f.Weights) > 0 && len(f.Weights) <= maxLearnedWeights && f.SureFrom >= 0 && f.SureFrom <= 2
 }
 
 // learnStatus is the line beside "CV readings corrected": the newest

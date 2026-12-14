@@ -299,6 +299,12 @@ func TestTheCVReaderLearnsFromEveryCompanysCorrections(t *testing.T) {
 // assertReadsWithoutLearned: a new CV's reading brings no learned scorer.
 func assertReadsWithoutLearned(t *testing.T, a *testApp, conn *pgx.Conn, token string) {
 	t.Helper()
+	assert.Nil(t, newReadingAsked(t, a, conn, token).Learned, "the rules alone")
+}
+
+// newReadingAsked is what a new CV's reading asks the AI worker (its job then set aside).
+func newReadingAsked(t *testing.T, a *testApp, conn *pgx.Conn, token string) api.DocumentParseCvJob {
+	t.Helper()
 	c := a.createCandidate(token, map[string]any{"firstName": "Eko"})
 	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "eko-cv.pdf", minimalPDF)
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
@@ -308,9 +314,43 @@ func assertReadsWithoutLearned(t *testing.T, a *testApp, conn *pgx.Conn, token s
 	parse := claimAIJobFor(t, conn, doc.Id)
 	var asked api.DocumentParseCvJob
 	require.NoError(t, json.Unmarshal(parse.Payload, &asked))
-	assert.Nil(t, asked.Learned, "the rules alone")
 	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE job SET status = 'done' WHERE id = $1`, parse.ID)
 	require.NoError(t, err)
+	return asked
+}
+
+// A learned field whose weights the contract refuses (none, or a "sure"
+// chance past 2) is read by the rules alone: sent, every CV reading's job
+// would be refused and no CV read. Not parallel: the scorer is the whole
+// server's.
+func TestMalformedLearnedWeightsAreReadByTheRulesAlone(t *testing.T) {
+	ctx := context.Background()
+	admin := testutil.Current.Admin
+	t.Cleanup(func() { _, _ = admin.Exec(ctx, `DELETE FROM cv_reader_model`) })
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	conn := aiConnFor(t)
+	keep := func(fields string) {
+		t.Helper()
+		_, err := admin.Exec(ctx, `INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
+			SELECT coalesce(max(version), 0) + 1, 'MadeUpRun0001', 'features@1', $1, 300, 300, 200, true FROM cv_reader_model`, fields)
+		require.NoError(t, err)
+	}
+	fit := func(weights string, sureFrom float64) string {
+		return `{"weights": ` + weights + `, "bias": 0, "sureFrom": ` + strconv.FormatFloat(sureFrom, 'f', -1, 64) +
+			`, "examples": 300, "heldOut": 60, "learnedRight": 55, "fixedRight": 40, "use": true}`
+	}
+
+	keep(`{"phone": ` + fit(`[]`, 0.9) + `, "email": ` + fit(`[0.5, -1]`, 0.9) + `, "fullName": ` + fit(`[1]`, 7) + `}`)
+	asked := newReadingAsked(t, a, conn, token)
+	require.NotNil(t, asked.Learned, "the email's weights are fine")
+	assert.Nil(t, asked.Learned.Fields.Phone, "no weights")
+	assert.Nil(t, asked.Learned.Fields.FullName, "sure from a chance of 7")
+	require.NotNil(t, asked.Learned.Fields.Email)
+	assert.Equal(t, []float32{0.5, -1}, asked.Learned.Fields.Email.Weights)
+
+	keep(`{"phone": ` + fit(`null`, 0.9) + `}`)
+	assert.Nil(t, newReadingAsked(t, a, conn, token).Learned, "none readable: the rules alone")
 }
 
 // The weekly run waits for the server to have enough corrections (every
