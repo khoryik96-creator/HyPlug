@@ -13,6 +13,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ratelimit"
 )
 
 const activityLimit = 200
@@ -30,6 +31,8 @@ type Service struct {
 	files    ReferenceFiles // where a reference check's file is kept (1.158.0)
 	// learnable says which records' calls the outcome model may learn from (1.195.0).
 	learnable Learnable
+	// suggestions counts the outcome suggestions each person had read (SuggestPerMinute, SuggestPerDay).
+	suggestions *ratelimit.Limiter
 }
 
 // Create writes a note on an existing record, and with it the whole call it

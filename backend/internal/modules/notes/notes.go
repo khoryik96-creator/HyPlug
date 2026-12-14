@@ -96,7 +96,7 @@ type Module struct {
 
 // New wires the module.
 func New(pool *pgxpool.Pool, subjects Subjects, users Users) *Module {
-	svc := &Service{pool: pool, subjects: subjects, users: users}
+	svc := &Service{pool: pool, subjects: subjects, users: users, suggestions: suggestionLimiter(time.Now)}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
