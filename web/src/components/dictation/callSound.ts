@@ -2,9 +2,11 @@
 // app (WhatsApp, Teams, Zoom) plays through the computer's speakers, and a
 // recording device that carries what they play (Windows' Stereo Mix, VB-Audio
 // Cable; BlackHole on a Mac) is recorded like a microphone. Chosen once on
-// this computer (Record call › Call sound), Record call then records both
-// sides at once, with no share window: the browser asks only once, as for
-// the microphone. Without it, or with it gone, the share window opens as before.
+// this computer (Record call › Call sound), it is offered beside Record call
+// ("or with Stereo Mix"): chosen there, both sides are recorded with no share
+// window. Record call itself always opens the share window: a device that
+// carries nothing (Stereo Mix with earphones in) once recorded only the
+// recruiter, without a word. With it gone, the share window opens instead.
 
 const KEY = "hyplug.call.sound";
 

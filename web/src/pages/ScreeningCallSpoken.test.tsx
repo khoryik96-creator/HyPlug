@@ -90,7 +90,7 @@ describe("screening call spoken in any order", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }, { timeout: 4000 })); // written in first, sorted when asked
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth since the merger."); }, { timeout: 4000 });
     expect(screen.getByText(/14-min call sorted/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Record call" })).toBeNull(); // one call at a time, until saved
+    expect(screen.getByRole("button", { name: "Record call" }), "offered again after End: more of the same call").toBeTruthy();
     fireEvent.click(await saveEnabled());
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(true); });
     const sent = sentBody(post, 1) as Record<string, unknown>; // after the sort

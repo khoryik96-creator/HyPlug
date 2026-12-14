@@ -1,6 +1,7 @@
-// Recording a call, both sides: the call's sound (a shared browser tab, or the
-// whole screen's sound on Windows, for desktop apps) mixed with the
-// microphone, sent to HyPlug's server in short pieces cut at pauses (read by
+// Recording a call, both sides: the call's sound (a browser tab shared in the
+// share window, every time; or the whole screen's sound on Windows, for
+// desktop apps; or the Call sound device, only when chosen for the call)
+// mixed with the microphone, sent to HyPlug's server in short pieces cut at pauses (read by
 // the speech model there, then deleted; see pieces.ts) and written in, in
 // order, as each piece is read: the words follow the call a few seconds
 // behind, and after End only the last piece is left to read. The call's
@@ -13,6 +14,7 @@ import { useHoldPage, usePageHidden, usePageKept } from "../keptPages";
 import { useTabHidden } from "../tabHidden";
 import { CLICK_FIRST, type CallSource, ENDED_STARTING, registerRecorder, tellCallEnded, tellCallStarted } from "./callShortcuts";
 import { useSilenceWatch } from "./callSilence";
+import { CANNOT_MIX, noSoundShared, NOTHING_SHARED, SHARE_CALL, sharedSurface, shareStopped } from "./callShare";
 import { callSoundMissing, openCallSound, savedCallSound } from "./callSound";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
@@ -32,11 +34,6 @@ const GIVE_UP_MS = 15 * 60 * 1000;
  * its words go in when they come.
  */
 export const LATE_MS = 20 * 1000;
-
-export const NO_CALL_SOUND = "No call sound was shared. Start again and tick “Also share tab audio” (a call in a browser tab) "
-  + "or “Share system audio” (the entire screen, on Windows). On a Mac, a desktop app’s sound cannot be shared: "
-  + "open the call in the browser instead (Teams, Zoom or Google Meet on the web). Firefox cannot share a call’s sound: "
-  + "use Chrome or Edge.";
 
 export const NO_SCREEN_SOUND = "No call sound was shared. Press the shortcut again and tick “Share system audio” in Chrome’s share window.";
 
@@ -59,8 +56,10 @@ interface Parts {
   next: number; sent: number; texts: Map<number, string>; pending: number; ending: boolean; seconds: number;
   late: Set<number>; // passed over (LATE_MS): written in when they come
   behindSince: number | null; // since when a newer piece waits on the next one
+  abandoned: boolean; // Stop waiting: the pieces still being read are given up (this recording's only: the next one starts afresh)
 }
-const fresh = (): Parts => ({ next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0, late: new Set(), behindSince: null });
+const fresh = (): Parts => ({ next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0, late: new Set(), behindSince: null,
+  abandoned: false });
 
 const stopAll = (...streams: (MediaStream | null)[]) => {
   for (const s of streams) for (const t of s?.getTracks() ?? []) t.stop();
@@ -88,7 +87,6 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const parts = useRef<Parts>(fresh());
   const lateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gone = useRef(false);
-  const abandoned = useRef(false); // Stop waiting: the pieces still being read are given up
   const starting = useRef(false); // asking for the call's sound and the microphone
   const stopAsked = useRef(false); // ended while starting
 
@@ -148,18 +146,20 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   };
 
   const send = async (blob: Blob, index: number, language: ReturnType<typeof savedLanguage>) => {
-    const p = parts.current;
+    const p = parts.current; // this recording's: a piece given up (Stop waiting) never counts in the next one
+    const givenUp = () => gone.current || p.abandoned;
+    const shown = () => !gone.current && p === parts.current && !p.abandoned;
     try {
       if (blob.size === 0) throw new Error("empty");
-      const d = await uploadPiece(blob, language, () => gone.current || abandoned.current, GIVE_UP_MS);
-      p.texts.set(index, (await readText(d.id, () => gone.current || abandoned.current, GIVE_UP_MS)) ?? "");
+      const d = await uploadPiece(blob, language, givenUp, GIVE_UP_MS);
+      p.texts.set(index, (await readText(d.id, givenUp, GIVE_UP_MS)) ?? "");
     } catch {
       p.texts.set(index, ""); // the rest of the call still comes in
-      if (!gone.current && blob.size > 0) setLost((n) => n + 1);
+      if (shown() && blob.size > 0) setLost((n) => n + 1);
     } finally {
       p.pending -= 1;
-      if (!gone.current) setWaiting(p.pending);
-      if (flush() && live.current) end(); // as long as a whole call may be
+      if (shown()) setWaiting(p.pending);
+      if (p === parts.current && flush() && live.current) end(); // as long as a whole call may be
     }
   };
 
@@ -168,7 +168,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const stopWaiting = () => {
     const p = parts.current;
     if (!p.ending) return;
-    abandoned.current = true;
+    p.abandoned = true;
     let missed = 0;
     for (const i of [...p.late, ...Array.from({ length: Math.max(0, p.sent - p.next) }, (_, k) => p.next + k)]) {
       if (!p.texts.has(i)) { p.texts.set(i, ""); missed += 1; }
@@ -177,19 +177,19 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     flush();
   };
 
-  // Record call (source null: the share window, within the click), or the
-  // sound a shortcut handed over. The reason it did not start, or null.
-  const begin = async (source: CallSource | null): Promise<string | null> => {
-    if (state !== "idle") return "A call is being recorded already.";
+  // Record call (source null: the share window, within the click; withCallSound: the Call sound device
+  // instead, chosen for this call), or the sound a shortcut handed over. The reason it did not start, or null.
+  const begin = async (source: CallSource | null, withCallSound = false): Promise<string | null> => {
+    if (state !== "idle" || starting.current) return "A call is being recorded already.";
     [starting.current, stopAsked.current] = [true, false];
-    return opening(source).finally(() => { starting.current = false; });
+    return opening(source, withCallSound).finally(() => { starting.current = false; });
   };
-  const askedToStop = () => stopAsked.current; // read afresh after each wait
-  const opening = async (source: CallSource | null): Promise<string | null> => {
+  const askedToStop = () => stopAsked.current || gone.current; // read afresh after each wait (gone: the page closed)
+  const opening = async (source: CallSource | null, withCallSound: boolean): Promise<string | null> => {
     setError(null);
     setLost(0);
     setSeconds(0);
-    abandoned.current = false;
+    setWaiting(0);
     setState("starting");
     // Made now, within the click: a sound context made after the share picker
     // may stay suspended (no longer the person's gesture), recording silence.
@@ -210,10 +210,11 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       setError(why);
       return why;
     };
-    // Ended (the shortcut pressed again) while it was starting: nothing is recorded.
+    // Ended (the shortcut pressed again) while it was starting, or the page closed: nothing is recorded.
     const ended = (...streams: MediaStream[]) => {
       stopAll(...streams);
       void audio.close();
+      if (gone.current) return "Closed.";
       setState("idle");
       return ENDED_STARTING;
     };
@@ -231,45 +232,48 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
         return fail("The call’s sound could not be taken: press the shortcut again.");
       }
     } else {
-      // The call sound device chosen on this computer (callSound.ts): both sides with no share window.
-      const opened = await openCallSound();
+      // Record call: the share window, every time (callShare.ts). The Call sound device (callSound.ts) only when
+      // chosen for this call ("or with …" beside Record call), never in its place without a word.
+      const opened: Awaited<ReturnType<typeof openCallSound>> = withCallSound ? await openCallSound() : {};
       if (opened.missing) missing = opened.missing;
       if (opened.stream) {
         display = opened.stream;
         device = savedCallSound()?.label || "the Call sound device";
       } else try {
-        const share: DisplayMediaStreamOptions & { systemAudio: string; selfBrowserSurface: string } = {
-          video: { frameRate: { ideal: 1, max: 5 } }, // needed to share; never recorded
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          // Chrome and Edge: offer the screen's sound, and other tabs before this one.
-          systemAudio: "include", selfBrowserSurface: "exclude",
-        };
-        display = await navigator.mediaDevices.getDisplayMedia(share);
+        display = await navigator.mediaDevices.getDisplayMedia(SHARE_CALL);
       } catch {
-        return fail(missing ? callSoundMissing(missing) : "Nothing was shared: start again and pick the call (its tab, or the entire screen).");
+        return fail(missing ? callSoundMissing(missing) : NOTHING_SHARED);
       }
     }
     if (askedToStop()) return ended(display);
-    if (display.getAudioTracks().length === 0) return fail(source ? NO_SCREEN_SOUND : NO_CALL_SOUND, display);
+    const surface = source !== null || device !== null ? undefined : sharedSurface(display); // what the share window shared
+    // Shared without its sound (its box not ticked): said at once, nothing recorded (never only the recruiter's side).
+    if (display.getAudioTracks().length === 0) return fail(source ? NO_SCREEN_SOUND : noSoundShared(surface), display);
     let mic: MediaStream;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
       return fail(micProblem(e), display);
     }
-    if (gone.current) { stopAll(display, mic); void audio.close(); return "Closed."; }
-    if (askedToStop()) return ended(display, mic);
+    // Stop sharing pressed meanwhile: nothing is recorded (never the microphone alone).
+    if (askedToStop() || shareStopped(display)) return ended(display, mic);
     // Both sides into one sound; the microphone never played back (no echo on the call).
-    const out = audio.createMediaStreamDestination();
-    const call = audio.createMediaStreamSource(new MediaStream(display.getAudioTracks()));
-    call.connect(out);
-    // A tab the companion hears goes silent for the recruiter: its sound is played here instead.
-    if (source?.kind === "tab") call.connect(audio.destination);
-    audio.createMediaStreamSource(mic).connect(out);
+    let out: MediaStreamAudioDestinationNode;
+    try {
+      out = audio.createMediaStreamDestination();
+      const call = audio.createMediaStreamSource(new MediaStream(display.getAudioTracks()));
+      call.connect(out);
+      // A tab the companion hears goes silent for the recruiter: its sound is played here instead.
+      if (source?.kind === "tab") call.connect(audio.destination);
+      audio.createMediaStreamSource(mic).connect(out);
+    } catch {
+      return fail(CANNOT_MIX, display, mic); // never left "Starting…", the share and the microphone on
+    }
     void audio.resume();
     // "Stop sharing" in the browser's bar ends the recording, as End does.
     for (const t of display.getTracks()) t.addEventListener("ended", () => { end(); });
-    parts.current = fresh();
+    parts.current = fresh(); // a recording after another starts afresh: the last one's pieces never count in it
+    if (lateTimer.current) { clearTimeout(lateTimer.current); lateTimer.current = null; }
     const language = savedLanguage();
     const type = recorderType();
     const recording = recordPieces(out.stream, {
@@ -277,7 +281,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       busy: () => parts.current.pending > 0, // the last piece not read yet: the next one grows
       onStart: () => { parts.current.sent += 1; }, // counted as it starts: End waits for it
       onPiece: (blob, index) => {
-        if (gone.current || abandoned.current) return;
+        if (gone.current || parts.current.abandoned) return;
         parts.current.pending += 1;
         setWaiting(parts.current.pending);
         void send(blob, index, language);
@@ -291,7 +295,8 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     if (missing) setError(callSoundMissing(missing));
     return null;
   };
-  const start = async () => { await begin(null); };
+  /** Record call: the share window; withCallSound: the Call sound device chosen on this computer instead. */
+  const start = async (withCallSound = false) => { await begin(null, withCallSound); };
 
   // Said while recording when the call's side stays silent as the recruiter talks (callSilence.ts).
   const listenForSilence = useSilenceWatch(setError, () => live.current !== null && !gone.current);

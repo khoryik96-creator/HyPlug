@@ -7,7 +7,9 @@
 //
 // A call can be recorded too, both sides (onCall): its words come in a few
 // seconds behind the call; on End the whole call is handed back to be kept as
-// a sensitive note.
+// a sensitive note. Record call is offered again after End: another
+// recording (more of the same call, or after it dropped) is added after the
+// words already there, in the box and in the kept call, never over them.
 //
 // Written first, sorted when asked (1.105.0): words spoken (with the mic, or a
 // recorded call's) go into this box only, so the other boxes are the
@@ -18,8 +20,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { CheckIcon, MicIcon, SparkIcon } from "../ActionIcons";
-import { useCallSoundChoice } from "./CallSoundSetup";
+import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { PART_LIMITS, partsOf } from "./callParts";
 import { DictationTextarea } from "./Dictate";
 import { type CallWaits, clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
@@ -60,6 +61,14 @@ export function addTo(current: string | undefined, text: string): string {
 
 /** A call's next minute, after the words before it. */
 const addSpoken = (current: string, text: string) => (current.trim() ? `${current.trim()} ${text}` : text);
+/** The text with part (its first time) taken out. */
+const without = (text: string, part: string) => {
+  const at = text.indexOf(part);
+  return at < 0 ? text : (text.slice(0, at) + text.slice(at + part.length)).trim();
+};
+/** A recording after another, in the kept call: after the last one's words. */
+const keptAfter = (before: KeptCall | null, whole: string, seconds: number, keep: boolean): KeptCall =>
+  (before ? { text: `${before.text}\n\n${whole}`, seconds: before.seconds + seconds, keep: before.keep } : { text: whole, seconds, keep });
 
 async function sortedCall(text: string, sections: CallSection[], kind: Kind, gone: () => boolean): Promise<SortedCall | null> {
   const started = unwrap(await api.POST("/v1/dictations/sorts", { body: { text, sections, kind } }));
@@ -118,6 +127,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
   const endingNow = useRef(endNow);
   useEffect(() => { endingNow.current = endNow; }, [endNow]);
+  const callNow = useRef(call ?? null); // the call kept so far: a recording after it is added to it
+  useEffect(() => { callNow.current = call ?? null; }, [call]);
   useEffect(() => { latest.current = value; }, [value]);
   useEffect(() => {
     gone.current = false;
@@ -188,25 +199,32 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     if (sorted.ok) setCallSorted(minutesOf(seconds));
   };
 
+  const room = !call || call.text.length < CALL_TEXT_LIMIT; // room left in the kept call for another recording
   const rec = useCallRecording((text) => {
     const box = addSpoken(latest.current, text); // two pieces may come in at once
     callWords.current = addSpoken(callWords.current, text);
     latest.current = box;
     onValue(box); // into this box only: the others stay as the person has them
-    return callWords.current.length >= CALL_TEXT_LIMIT; // as long as a whole call may be: ended here
+    const before = callNow.current ? callNow.current.text.length + 2 : 0; // a recording after another: kept with it
+    return before + callWords.current.length >= CALL_TEXT_LIMIT; // as long as a whole call may be: ended here
   }, (seconds) => {
-    // The whole call is kept in its own place; its words wait in the box for Sort.
+    // The whole call is kept in its own place (after the recordings before it); its words wait in the box for Sort.
     const whole = callWords.current.trim();
     callWords.current = "";
     const saving = endingNow.current;
     if (!whole) { setProblem(NOTHING_HEARD); if (saving) onEndedNow?.(false); return; }
-    onCall?.({ text: whole, seconds, keep: canKeep });
+    const kept = keptAfter(callNow.current, whole, seconds, canKeep);
+    onCall?.(kept);
     const at = latest.current.indexOf(whole);
-    const left = at < 0 ? "" : (latest.current.slice(0, at) + latest.current.slice(at + whole.length)).trim();
+    let left = at < 0 ? "" : without(latest.current, whole);
+    // The last recording's words still waiting as they came, kept in the call too: they leave the box with these.
+    const waited = callWaits.current;
+    const keptWaiting = waited !== null && (callNow.current?.text.includes(waited.words) ?? false) && left.includes(waited.words);
+    if (keptWaiting) left = without(left, waited.words);
     // A call's words from before a reload still in the box (the call recorded on after it) are sorted first, never
     // saved as notes: anything else left in the box then, even words of it edited since (1.146.1).
-    const earlier = callWaits.current !== null && left !== "";
-    if (saving && canKeep && at >= 0 && !earlier) {
+    const earlier = callToSort !== null && !keptWaiting && left !== "";
+    if (saving && canKeep && kept.keep && at >= 0 && !earlier) {
       // Saved as it is: the whole call is kept; its words leave the box unsorted.
       latest.current = left;
       onValue(left);
@@ -218,13 +236,13 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     if (saving) onEndedNow?.(false);
     setCallSorted(null);
     setCallFailed(false);
-    callWaits.current = { seconds, words: whole };
-    setCallToSort(latest.current.trim() ? seconds : null); // the box emptied meanwhile: nothing waits (until its words come back)
-  }, { offered: Boolean(onCall) && !call && canRecordCall() }); // the companion's shortcut records here too
+    const total = (callToSort ?? 0) + seconds; // a recording before it still waiting: both are sorted together
+    callWaits.current = { seconds: total, words: whole };
+    setCallToSort(latest.current.trim() ? total : null); // the box emptied meanwhile: nothing waits (until its words come back)
+  }, { offered: Boolean(onCall) && room && canRecordCall() }); // the companion's shortcut records here too, again after End
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
-  const offerRecording = onCall && !call && !recording && canRecordCall();
-  const [sound] = useCallSoundChoice(); // the computer's call sound, chosen beside Record call
+  const offerRecording = onCall && room && !recording && canRecordCall();
   const callWaiting = callToSort !== null && value.trim() !== ""; // a recorded call in the box, not sorted yet
   const busy = recording ? END_FIRST : sorting ? "Sorting… save when done."
     : callWaiting ? (call?.keep ? "Sort the call into the boxes first (or empty the call notes: the full call is kept)."
@@ -234,7 +252,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const told = useRef<CallWaits | null>(waits);
   useEffect(() => { // before the form's own effect keeps its draft (a child's effects run first)
     const words = recording ? callWords.current.trim() : "";
-    const now = words ? { seconds: rec.seconds, words } : callWaiting ? callWaits.current : null;
+    const now = words ? { seconds: rec.seconds + (callWaiting ? callToSort : 0), words } : callWaiting ? callWaits.current : null;
     if (now?.words !== told.current?.words || now?.seconds !== told.current?.seconds) { told.current = now; onWaits?.(now); }
   });
 
@@ -264,23 +282,15 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
             else if (waits && callToSort === null && v.includes(waits.words)) setCallToSort(waits.seconds); // its words back (undone, pasted): sorted first again
             onValue(v);
           }}
-          dictate={dictate && !recording} what="the call notes"
-          // The owner: the mic in a call should hear both ends at once (1.170.1). With the computer's call sound
-          // chosen (Call sound), it records the call, you and the other person, as Record call does.
-          mic={offerRecording && sound ? (
-            <span className="dictate">
-              <button type="button" className="dictate-mic both" aria-label="Record the call: you and the other person"
-                data-tip={`Records you and the other person (${sound.label || "the call sound"})`} disabled={rec.state === "starting"}
-                onClick={() => { void rec.start(); }}><MicIcon /></button>
-            </span>
-          ) : undefined} />
-        {offerRecording && !sound && dictate && (
-          <p className="muted small call-mic-hint">The mic writes down only you. To record you and the other person with one click, set <b>Call sound</b> beside Record call (once on this computer).</p>
+          dictate={dictate && !recording} what="the call notes" />
+        {offerRecording && dictate && ( // the mic never records the call with a Call sound device unasked (it once recorded only you)
+          <p className="muted small call-mic-hint">The mic writes down only you. To record you and the other person, use <b>Record call</b>.</p>
         )}
+        {onCall && call && !room && !recording && <p className="muted small">The full call is as long as one call may keep: save it, then record more in a new call.</p>}
       </div>
       {(sorting || !recording) && ( // while recording, the red bar says how it goes
         <div className="row call-transcript-bar">
-          {offerRecording && <RecordCallButton starting={rec.state === "starting"} onStart={() => { void rec.start(); }} />}
+          {offerRecording && <RecordCallButton starting={rec.state === "starting"} onStart={(withCallSound) => { void rec.start(withCallSound); }} />}
           {sorting
             ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes…{part ? ` ${part}` : ""} {clock(sortingFor)}</span>
             : (

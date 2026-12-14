@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.196.3
+- Record call opens the share window again every time: pick the call's tab and tick Also share tab audio, so the other person is recorded too. A tab shared without its sound is said at once. A Call sound device is used only when you choose it.
+- After End, Record call is there again: a second recording is added after the first in the call notes.
+
 ## 1.196.2
 - Outlook mail no longer gets HyPlug slowed down by Microsoft: HyPlug keeps to Microsoft's limit of requests at a time for each mailbox, waits when asked, and tries a change again once. If Outlook is still busy it says so plainly and that nothing was changed.
 
