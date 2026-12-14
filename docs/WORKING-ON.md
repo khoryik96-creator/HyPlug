@@ -19,6 +19,15 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Code review of 1.192.0-1.196.0 and its fixes
+- Who: Claude (account A), session "HyPlug product review" (14 Dec)
+- Branch: claude/review-dup, claude/review-cv, claude/review-co, claude/review-ja1, claude/review-ja2 (combined into one 1.196.1)
+- Touches: the duplicate check and candidates list sort, the CV reader's learning, call outcomes, the JobAdder import,
+  archive and imported placements.
+- Started: 14 Dec 2026    Last update: 14 Dec 2026
+- State: in progress
+- Next: finish the five reviews, combine their fixes as 1.196.1, verify and merge.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
