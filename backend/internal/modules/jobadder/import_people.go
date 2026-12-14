@@ -123,7 +123,7 @@ func (im *importer) people(ctx context.Context) error {
 		return err
 	}
 	var all int
-	if err := im.stage.tx.QueryRow(ctx, `SELECT count(DISTINCT source_id) FROM ja_record WHERE entity = 'candidates'`).Scan(&all); err != nil {
+	if err := im.stage.db.QueryRow(ctx, `SELECT count(DISTINCT source_id) FROM ja_record WHERE entity = 'candidates'`).Scan(&all); err != nil {
 		return err
 	}
 	c := &im.counts.People
@@ -148,14 +148,15 @@ func (im *importer) writePeople(ctx context.Context, tx pgx.Tx, people []person)
 	var added, updated []string
 	c := &im.counts.People
 	for _, p := range people {
+		old, found := have[p.jobadderID]
+		if found && old.ErasedAt != nil {
+			c.Erased++ // deleted for good in HyPlug: never brought back (nor their pay kept)
+			continue
+		}
 		if len(p.pay) > 0 {
 			c.WithPay++
 		}
-		old, found := have[p.jobadderID]
 		switch {
-		case found && old.ErasedAt != nil:
-			c.Erased++ // deleted for good in HyPlug: never brought back
-			continue
 		case found && old.RecordSha256 == p.sha:
 			c.Unchanged++
 			continue

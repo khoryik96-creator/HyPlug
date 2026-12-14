@@ -25,10 +25,11 @@ const (
 	Offer         = "offer"          // an offer's salary
 	Placement     = "placement"      // a placement's salary
 	ClientLink    = "client_link"    // a client link sent with the salary in a candidate's note
+	JobAdder      = "jobadder"       // a JobAdder archive person's page with their pay (the id is theirs, jap_...)
 )
 
 // Kinds are every kind, in the order they are offered.
-var Kinds = []string{Candidate, CandidateList, Export, EmailFields, EmailSent, EmailRead, CV, Screening, Offer, Placement, ClientLink}
+var Kinds = []string{Candidate, CandidateList, Export, EmailFields, EmailSent, EmailRead, CV, Screening, Offer, Placement, ClientLink, JobAdder}
 
 // Grouped kinds are one line a day for many candidates; the others one line
 // per candidate.

@@ -140,6 +140,7 @@ describe("Settings › Audit log", () => {
       view({}),
       view({ id: "sv_02", kind: "export", userName: "Priya Nair", candidateId: null, candidateName: null, candidates: 212, count: 1 }),
       view({ id: "sv_03", day: "2026-11-23", kind: "candidate_list", candidateId: null, candidateName: null, candidates: 1, count: 6 }),
+      view({ id: "sv_04", day: "2026-11-23", kind: "jobadder", candidateId: "jap_01mei", candidateName: "Mei Ling Tan", count: 1 }),
     ], nextCursor: null }));
     renderWithClient(<AuditLog canSeeSalaryViews />);
     fireEvent.click(await screen.findByRole("tab", { name: "Salary views" }));
@@ -149,9 +150,11 @@ describe("Settings › Audit log", () => {
       ["Aina Rahman", "Opened the candidate", "Daniel Lim", "3 times"], // "times" shows only on a phone, where the heading is hidden
       ["Priya Nair", "Exported with salary", "212 candidates", "1 time"],
       ["Aina Rahman", "Candidate list with salary", "1 candidate", "6 times"],
+      ["Aina Rahman", "Opened a JobAdder record with pay", "Mei Ling Tan", "1 time"],
     ]);
     expect(within(table).getAllByRole("row")[3]?.textContent).toMatch(/^Yesterday/);
     expect(within(table).getByRole("link", { name: "Daniel Lim" }).getAttribute("href")).toBe("#/candidates/cand_01daniel");
+    expect(within(table).getByRole("link", { name: "Mei Ling Tan" }).getAttribute("href")).toBe("#/jobadder/jap_01mei");
     fireEvent.change(screen.getAllByLabelText("Saw")[0] as HTMLElement, { target: { value: "email_sent" } });
     await waitFor(() => { expect(calls(get, "/v1/salary-views").at(-1)).toMatchObject({ kind: "email_sent" }); });
   });

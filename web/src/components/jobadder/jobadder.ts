@@ -18,5 +18,8 @@ export async function findArchive(q: string, limit: number): Promise<Schemas["Jo
   return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { q, limit } } }));
 }
 
+/** A day as the archive shows it: 1 Feb 2023. */
+export const archiveDay = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 /** A field's place in the record, as a line: employment › current › position. */
 export const fieldPath = (path: string[]) => path.join(" › ");

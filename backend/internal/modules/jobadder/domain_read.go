@@ -5,6 +5,8 @@ package jobadder
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"mime"
@@ -27,14 +29,20 @@ func object(raw []byte) map[string]json.RawMessage {
 	return out
 }
 
-// text is a string member as written; nil when missing, not a string or empty.
+// text is a string member as written; nil when missing, not a string or
+// empty. A NUL character (\u0000 in the JSON) is left out of it: the
+// database cannot hold one in a text, and one would stop every run at that
+// record (the record itself keeps it, as the escape it was written as).
 func text(o map[string]json.RawMessage, key string) *string {
 	raw, ok := o[key]
 	if !ok {
 		return nil
 	}
 	var s string
-	if json.Unmarshal(raw, &s) != nil || strings.TrimSpace(s) == "" {
+	if json.Unmarshal(raw, &s) != nil {
+		return nil
+	}
+	if s = strings.ReplaceAll(s, "\x00", ""); strings.TrimSpace(s) == "" {
 		return nil
 	}
 	return &s
@@ -189,13 +197,23 @@ func PathIDs(route, path string) (map[string]string, bool) {
 	return ids, true
 }
 
+// maxSourceKey is the longest source key kept (jobadder_file.source_key).
+const maxSourceKey = 300
+
 // SourceKey is where JobAdder served a file: its path without the query
-// ("candidates/7/attachments/99").
+// ("candidates/7/attachments/99"). One longer than a key holds keeps its
+// start and the SHA-256 of the whole, so that it is still the same key on
+// every run and no other path's.
 func SourceKey(path string) string {
 	if i := strings.IndexByte(path, '?'); i >= 0 {
 		path = path[:i]
 	}
-	return strings.TrimPrefix(path, "/")
+	key := strings.TrimPrefix(path, "/")
+	if utf8.RuneCountInString(key) <= maxSourceKey {
+		return key
+	}
+	sum := sha256.Sum256([]byte(key))
+	return cut(key, maxSourceKey-65) + "#" + hex.EncodeToString(sum[:])
 }
 
 // DownloadName is the file name a download's Content-Disposition gives.
@@ -272,6 +290,14 @@ func FileKind(listed json.RawMessage) *string {
 // maxLiveNote is the most a HyPlug note holds (a general note's 10,000).
 const maxLiveNote = 10000
 
+// The most of a note's type, author and subject its HyPlug notes repeat at
+// their head (the archive keeps them whole): what is left of a note is
+// always room for its text.
+const (
+	maxNoteLabel   = 200
+	maxNoteSubject = 1000
+)
+
 // LiveNotes are the HyPlug notes an archive note becomes when its person is
 // brought in: a line saying where it came from (its type, subject, author
 // and date in JobAdder), then its text exactly; a text too long for one note
@@ -280,7 +306,7 @@ func LiveNotes(n Note, files int) []string {
 	head := []string{"From JobAdder"}
 	for _, s := range []*string{n.Kind, n.Author} {
 		if s != nil {
-			head = append(head, strings.TrimSpace(*s))
+			head = append(head, cutWords(strings.TrimSpace(*s), maxNoteLabel))
 		}
 	}
 	if n.At != nil {
@@ -288,7 +314,7 @@ func LiveNotes(n Note, files int) []string {
 	}
 	header := strings.Join(head, " · ")
 	if n.Subject != nil {
-		header += "\n" + strings.TrimSpace(*n.Subject)
+		header += "\n" + cutWords(strings.TrimSpace(*n.Subject), maxNoteSubject)
 	}
 	if files > 0 {
 		header += fmt.Sprintf("\n(%d %s kept on the JobAdder record)", files, plural(files, "file", "files"))
@@ -328,6 +354,14 @@ func cut(s string, n int) string {
 		return string(r[:n])
 	}
 	return s
+}
+
+// cutWords is s at most n characters long, ending "…" when cut.
+func cutWords(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return cut(s, n-1) + "…"
 }
 
 // SearchTerms are what a search looks for: a phone number's digits (its last

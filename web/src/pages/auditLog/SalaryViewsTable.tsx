@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { archiveHref } from "../../components/jobadder/jobadder";
 import { type Filters, PAGE_SIZE, SALARY_KIND, salaryQuery, salaryViewsKey } from "./filters";
 import { ListHead } from "./FilterBar";
 import { dayText, fullWhen, timeText } from "./when";
@@ -65,9 +66,13 @@ export function SalaryViewsTable({ filters }: { filters: Filters }) {
   );
 }
 
-/** The candidate whose salary it was, or "48 candidates" for a list, search or export. */
+/** The candidate whose salary it was (a JobAdder archive person's, for
+ * jobadder), or "48 candidates" for a list, search or export. */
 function Candidate({ view: v }: { view: SalaryView }) {
-  if (v.candidateId && v.candidateName) return <a href={`#/candidates/${v.candidateId}`}>{v.candidateName}</a>;
-  if (v.candidateId) return <span className="muted">A candidate</span>;
+  const archive = v.kind === "jobadder";
+  if (v.candidateId && v.candidateName) {
+    return <a href={archive ? archiveHref(v.candidateId) : `#/candidates/${v.candidateId}`}>{v.candidateName}</a>;
+  }
+  if (v.candidateId) return <span className="muted">{archive ? "A JobAdder record" : "A candidate"}</span>;
   return <>{v.candidates.toLocaleString("en")} candidate{v.candidates === 1 ? "" : "s"}</>;
 }

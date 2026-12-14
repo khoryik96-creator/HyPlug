@@ -6,34 +6,48 @@ package jobadder
 // memory. These tables are the import's own, gone when it ends; they hold
 // ids, routes and object locations only, never a record's values. The
 // queries here are on them (not on the module's tables, whose SQL is in
-// db/queries/jobadder.sql).
+// db/queries/jobadder.sql). No transaction is held open on the staging
+// connection while the import runs (it can take hours): one held open would
+// keep the database from cleaning up after every other change meanwhile.
+// The connection is closed at the end, its tables and cursors with it.
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/export"
 )
 
-// stage is the staging connection, in one transaction (its cursors live as
-// long as it).
+// stageDB is the staging connection as its queries use it.
+type stageDB interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	CopyFrom(ctx context.Context, table pgx.Identifier, columns []string, rows pgx.CopyFromSource) (int64, error)
+}
+
+// stage is the staging connection: its own session, each statement its own
+// transaction (its cursors are held across them).
 type stage struct {
-	conn *pgxpool.Conn
-	tx   pgx.Tx
+	conn   *pgxpool.Conn
+	db     stageDB
+	locked bool // holds the company's import lock
 }
 
 const stageTables = `
-CREATE TEMP TABLE ja_task (id bigint PRIMARY KEY, route text NOT NULL, path text NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE ja_task (id bigint PRIMARY KEY, route text NOT NULL, path text NOT NULL);
 CREATE TEMP TABLE ja_fetch (id bigint NOT NULL, task_id bigint NOT NULL, blob_id text NOT NULL, native boolean NOT NULL,
-  content_type text NOT NULL, disposition text NOT NULL) ON COMMIT DROP;
-CREATE TEMP TABLE ja_record (entity text NOT NULL, source_id text NOT NULL, blob_id text NOT NULL, pointer text NOT NULL) ON COMMIT DROP;
-CREATE TEMP TABLE ja_edge (from_entity text NOT NULL, from_id text NOT NULL, to_entity text NOT NULL, to_id text NOT NULL) ON COMMIT DROP;
-CREATE TEMP TABLE ja_object (blob_id text PRIMARY KEY, part integer NOT NULL, sha256 text NOT NULL, bytes bigint NOT NULL) ON COMMIT DROP;
-CREATE TEMP TABLE ja_profile (source_id text PRIMARY KEY) ON COMMIT DROP;    -- candidates with a whole profile
-CREATE TEMP TABLE ja_note_kept (source_id text PRIMARY KEY) ON COMMIT DROP;  -- notes about someone kept`
+  content_type text NOT NULL, disposition text NOT NULL);
+CREATE TEMP TABLE ja_record (entity text NOT NULL, source_id text NOT NULL, blob_id text NOT NULL, pointer text NOT NULL);
+CREATE TEMP TABLE ja_edge (from_entity text NOT NULL, from_id text NOT NULL, to_entity text NOT NULL, to_id text NOT NULL);
+CREATE TEMP TABLE ja_object (blob_id text PRIMARY KEY, part integer NOT NULL, sha256 text NOT NULL, bytes bigint NOT NULL);
+CREATE TEMP TABLE ja_profile (source_id text PRIMARY KEY);    -- candidates with a whole profile
+CREATE TEMP TABLE ja_note_kept (source_id text PRIMARY KEY);  -- notes about someone kept`
 
 const stageIndexes = `
 CREATE INDEX ON ja_task (route, path text_pattern_ops);
@@ -44,29 +58,48 @@ CREATE INDEX ON ja_edge (from_entity, from_id);
 CREATE INDEX ON ja_edge (to_entity, to_id);
 ANALYZE ja_task; ANALYZE ja_fetch; ANALYZE ja_record; ANALYZE ja_edge; ANALYZE ja_object;`
 
-// openStage takes a connection of its own and makes the staging tables.
-func openStage(ctx context.Context, pool *pgxpool.Pool) (*stage, error) {
+// ErrImportRunning is a run refused because another run of the importer
+// for the same company has not finished.
+var ErrImportRunning = errors.New("another JobAdder import for this company is running: wait for it to finish")
+
+// openStage takes a connection of its own and makes the staging tables. A
+// run that writes (not a dry run) holds the company's import lock for as
+// long as the connection is open: two runs at once would each find the
+// other's companies missing and make them twice.
+func openStage(ctx context.Context, pool *pgxpool.Pool, tenantID string, write bool) (*stage, error) {
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		conn.Release()
-		return nil, err
+	s := &stage{conn: conn, db: conn}
+	if write {
+		var locked bool
+		if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('hp.jobadder-import:' || $1::text, 0))`, tenantID).Scan(&locked); err != nil {
+			s.close(ctx)
+			return nil, err
+		}
+		if !locked {
+			s.close(ctx)
+			return nil, ErrImportRunning
+		}
+		s.locked = true
 	}
-	if _, err := tx.Exec(ctx, stageTables); err != nil {
-		_ = tx.Rollback(ctx)
-		conn.Release()
+	if _, err := conn.Exec(ctx, stageTables); err != nil {
+		s.close(ctx)
 		return nil, fmt.Errorf("staging the export: %w", err)
 	}
-	return &stage{conn: conn, tx: tx}, nil
+	return s, nil
 }
 
-// close drops the staging tables and gives the connection back.
+// close ends the staging session: its temporary tables, cursors and lock go
+// with it (the connection is not given back to the pool with them). The lock
+// is let go first, so that a run started right after finds it free.
 func (s *stage) close(ctx context.Context) {
-	_ = s.tx.Rollback(context.WithoutCancel(ctx))
-	s.conn.Release()
+	ctx = context.WithoutCancel(ctx)
+	if s.locked {
+		_, _ = s.conn.Exec(ctx, `SELECT pg_advisory_unlock_all()`)
+	}
+	_ = s.conn.Hijack().Close(ctx)
 }
 
 // routes are the requests whose answers the archive reads.
@@ -141,7 +174,7 @@ func (s *stage) load(ctx context.Context, m *export.Manifest) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.tx.CopyFrom(ctx, pgx.Identifier{step.table}, step.columns, &linesSource{lines: lines, row: step.row})
+		_, err = s.db.CopyFrom(ctx, pgx.Identifier{step.table}, step.columns, &linesSource{lines: lines, row: step.row})
 		_ = lines.Close()
 		if err != nil {
 			return fmt.Errorf("reading %s: %w", step.member, err)
@@ -152,17 +185,17 @@ func (s *stage) load(ctx context.Context, m *export.Manifest) error {
 
 // objects copies the verified objects' locations (VerifyParts tells each).
 func (s *stage) objects(ctx context.Context, rows [][]any) error {
-	_, err := s.tx.CopyFrom(ctx, pgx.Identifier{"ja_object"}, []string{"blob_id", "part", "sha256", "bytes"}, pgx.CopyFromRows(rows))
+	_, err := s.db.CopyFrom(ctx, pgx.Identifier{"ja_object"}, []string{"blob_id", "part", "sha256", "bytes"}, pgx.CopyFromRows(rows))
 	return err
 }
 
 // index indexes the staging tables once loaded, and notes which candidates
 // have a whole profile (those an archive row is kept for).
 func (s *stage) index(ctx context.Context) error {
-	if _, err := s.tx.Exec(ctx, stageIndexes); err != nil {
+	if _, err := s.db.Exec(ctx, stageIndexes); err != nil {
 		return err
 	}
-	_, err := s.tx.Exec(ctx, `INSERT INTO ja_profile SELECT source_id FROM (`+peopleQuery+`) p`)
+	_, err := s.db.Exec(ctx, `INSERT INTO ja_profile SELECT source_id FROM (`+peopleQuery+`) p`)
 	return err
 }
 
@@ -170,7 +203,7 @@ func (s *stage) index(ctx context.Context) error {
 // objects no part holds: an export missing them is refused.
 func (s *stage) missing(ctx context.Context) (int, error) {
 	var n int
-	err := s.tx.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM ja_record r WHERE NOT EXISTS (SELECT 1 FROM ja_object o WHERE o.blob_id = r.blob_id))
 		     + (SELECT count(*) FROM ja_fetch f JOIN ja_task t ON t.id = f.task_id
 		        WHERE NOT EXISTS (SELECT 1 FROM ja_object o WHERE o.blob_id = f.blob_id))`).Scan(&n)
@@ -193,14 +226,14 @@ func (s *linesSource) Values() ([]any, error) { return s.cur, nil }
 func (s *linesSource) Err() error             { return s.err }
 
 // cursor reads a staging query a batch at a time (other staging queries
-// may run between batches: it is a cursor of the staging transaction).
+// may run between batches: it is held across the session's transactions).
 type cursor struct {
 	s    *stage
 	name string
 }
 
 func (s *stage) cursor(ctx context.Context, name, query string, args ...any) (*cursor, error) {
-	if _, err := s.tx.Exec(ctx, "DECLARE "+name+" NO SCROLL CURSOR FOR "+query, args...); err != nil {
+	if _, err := s.db.Exec(ctx, "DECLARE "+name+" NO SCROLL CURSOR WITH HOLD FOR "+query, args...); err != nil {
 		return nil, err
 	}
 	return &cursor{s: s, name: name}, nil
@@ -208,9 +241,9 @@ func (s *stage) cursor(ctx context.Context, name, query string, args ...any) (*c
 
 // fetch reads the next n rows (none at the end).
 func (c *cursor) fetch(ctx context.Context, n int) (pgx.Rows, error) {
-	return c.s.tx.Query(ctx, fmt.Sprintf("FETCH %d FROM %s", n, c.name))
+	return c.s.db.Query(ctx, fmt.Sprintf("FETCH %d FROM %s", n, c.name))
 }
 
 func (c *cursor) close(ctx context.Context) {
-	_, _ = c.s.tx.Exec(ctx, "CLOSE "+c.name)
+	_, _ = c.s.db.Exec(ctx, "CLOSE "+c.name)
 }

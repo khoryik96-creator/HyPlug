@@ -111,6 +111,7 @@ func TestACandidateBroughtInFromJobAdderAndDeletedForGoodIsNotFoundThereAgain(t 
 	again, err := a.importJobAdder(tenant.ID, jobAdderAccount(), false)
 	require.NoError(t, err)
 	assert.Equal(t, 1, again.People.Erased)
+	assert.Zero(t, again.People.WithPay, "her pay is not kept again: not counted as kept apart")
 	assert.Zero(t, again.People.Added+again.People.Updated+again.Notes.Added+again.Files.Added)
 	assert.Empty(t, a.searchArchive(admin, "aina").Items)
 	assert.Equal(t, "{}", adminText(t, `SELECT record FROM jobadder_person WHERE id = $1`, aina))

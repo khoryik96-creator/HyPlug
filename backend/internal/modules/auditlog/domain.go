@@ -166,6 +166,17 @@ var KindLabels = map[string]string{
 	"candidate": "Candidate page", "candidate_list": "Candidate list or search", "export": "Export",
 	"email_fields": "Email being written", "email_sent": "Email sent", "email_read": "Email read", "cv": "Formatted CV",
 	"screening": "Screening call", "offer": "Offer", "placement": "Placement", "client_link": "Client link",
+	"jobadder": "JobAdder archive",
+}
+
+// viewRecordType is the record type (Deps.Records) that names whose salary
+// a line of this kind showed: the archive person for jobadder (jap_...),
+// else the candidate.
+func viewRecordType(kind string) string {
+	if kind == "jobadder" {
+		return "jobadder_person"
+	}
+	return "candidate"
 }
 
 // Grouped kinds are one line a day for many candidates (salaryview.Grouped).

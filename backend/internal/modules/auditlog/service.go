@@ -3,6 +3,7 @@ package auditlog
 import (
 	"context"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -251,11 +252,13 @@ func (s *Service) viewPage(ctx context.Context, tx pgx.Tx, f ViewFilter, cursor 
 		next := ViewCursor(last.Day.Time, last.ID)
 		out.NextCursor = &next
 	}
-	who, candidates := make([]string, len(rows)), []string{}
+	// Whose salary, by the record type that names them: a JobAdder archive
+	// person for a jobadder line, else a candidate.
+	who, whose := make([]string, len(rows)), map[string][]string{}
 	for i, r := range rows {
 		who[i] = r.UserID
 		if r.CandidateID != nil {
-			candidates = append(candidates, *r.CandidateID)
+			whose[viewRecordType(r.Kind)] = append(whose[viewRecordType(r.Kind)], *r.CandidateID)
 		}
 	}
 	users, keys, err := s.actorNames(ctx, tx, who)
@@ -263,10 +266,16 @@ func (s *Service) viewPage(ctx context.Context, tx pgx.Tx, f ViewFilter, cursor 
 		return ViewPage{}, err
 	}
 	names := map[string]string{}
-	if lookup, ok := s.deps.Records["candidate"]; ok && len(candidates) > 0 {
-		if names, err = lookup.Names(ctx, tx, Distinct(candidates)); err != nil {
+	for recordType, ids := range whose {
+		lookup, ok := s.deps.Records[recordType]
+		if !ok {
+			continue
+		}
+		named, err := lookup.Names(ctx, tx, Distinct(ids))
+		if err != nil {
 			return ViewPage{}, err
 		}
+		maps.Copy(names, named)
 	}
 	out.Items = make([]View, len(rows))
 	for i, r := range rows {

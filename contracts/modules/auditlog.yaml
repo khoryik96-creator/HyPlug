@@ -283,8 +283,9 @@ components:
         CV with it made, opened, downloaded or attached), screening (a
         screening call's salary), offer (an offer's salary), placement (a
         placement's salary), client_link (a client link sent with it in a
-        candidate's note).
-      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link]
+        candidate's note), jobadder (a JobAdder archive person's page with
+        their pay).
+      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link, jobadder]
     SalaryView:
       type: object
       required: [id, day, userId, userName, kind, candidateId, candidateName, candidates, count, firstAt, lastAt]
@@ -295,8 +296,11 @@ components:
         userName: { type: string, description: 'Their name; an API key''s name, or "API key".' }
         kind: { $ref: '#/components/schemas/SalaryViewKind' }
         candidateId:
-          description: Whose salary (null for a list, search or export).
-          allOf: [{ $ref: '#/components/schemas/CandidateId' }]
+          type: string
+          description: >
+            Whose salary: a candidate, or for jobadder a JobAdder archive
+            person (jap_...); null for a list, search or export.
+          pattern: '^(cand|jap)_[0-9a-hjkmnp-tv-z]{26}$'
           nullable: true
         candidateName: { type: string, nullable: true }
         candidates: { type: integer, description: 'How many different candidates'' salaries a list, search or export showed that day (1 for one candidate).' }
