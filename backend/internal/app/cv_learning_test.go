@@ -199,6 +199,15 @@ func TestTheCVReaderLearnsFromEveryCompanysCorrections(t *testing.T) {
 	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
 		VALUES (999999, $1, 'features@1', '{"phone": {"weights": [1], "bias": 0, "note": "AIMAN ROSLI"}}', 1, 1, 1, false)`, queued.Run)
 	require.Error(t, err, "a string in the weights")
+	// A key is text too: only the names the numbers are kept under.
+	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_model (version, run_id, features, fields, examples, corrections, min_corrections, active)
+		VALUES (999998, $1, 'features@1', '{"phone": {"weights": [1], "bias": 0, "AIMAN ROSLI +60 12-111 0001": 1}}', 1, 1, 1, false)`, queued.Run)
+	require.ErrorContains(t, err, "cv_reader_model_fields_keys", "a name in a key of the weights")
+	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_batch (run_id, batch, features, rows)
+		VALUES ($1, 99, 'features@1', '{"phone": [{"group": 0, "label": true, "fixed": true, "features": [1], "aiman.rosli@example.com": 1}]}')`, queued.Run)
+	require.ErrorContains(t, err, "cv_reader_batch_rows_keys", "an email in a key of a batch's numbers")
+	_, err = admin.Exec(ctx, `INSERT INTO cv_reader_batch (run_id, batch, features, rows) VALUES ($1, 98, 'features@1', '{"AIMAN ROSLI": 1}')`, queued.Run)
+	require.ErrorContains(t, err, "cv_reader_batch_rows_keys", "a name as a batch's field")
 
 	// The next reading, in either company, brings the weights in use (the phone's only).
 	c := a.createCandidate(tokenTwo, map[string]any{"firstName": "Dina"})
