@@ -33,7 +33,7 @@ _NOT_A_JOB_PART = re.compile(
 )
 _ACCOUNT_PREFIX = re.compile(r"^(?:clients?|customers?|vendors?)\b", re.I)
 _TEAM_SIZE = re.compile(r"\s*[·|•,-]?\s*\bteam\s*(?:size)?\s*:?\s*[\[(]?\s*\d+\s*[\])]?\s*$", re.IGNORECASE)
-_SHOUTED = re.compile(r"^(?=.*[A-Z]{2})[A-Z0-9&.,()'/ -]+$")  # "IBM GDC MALAYSIA": an employer's name
+SHOUTED = re.compile(r"^(?=.*[A-Z]{2})[A-Z0-9&.,()'/ -]+$")  # "IBM GDC MALAYSIA": an employer's name
 _PROMOTED = re.compile(r"^(?:promoted|appointed|transferred|elevated)\s+(?:to|as)\s+", re.IGNORECASE)
 
 
@@ -115,7 +115,7 @@ def tidied(
     if title:
         # "Promoted to X · Team:[4]" -> X
         title = _TEAM_SIZE.sub("", _PROMOTED.sub("", title)).strip() or None
-    if title and company is None and not ROLE_RE.search(title) and _SHOUTED.match(title):
+    if title and company is None and not ROLE_RE.search(title) and SHOUTED.match(title):
         title, company = None, title  # "IBM GDC MALAYSIA | Mar 2018 - May 2021": a name, not a role
     return title, company
 

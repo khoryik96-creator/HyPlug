@@ -382,3 +382,12 @@ DELETE FROM application_stage_change WHERE application_id = ANY(@ids::text[]);
 
 -- name: RestoreStageChanges :exec
 INSERT INTO application_stage_change SELECT (jsonb_populate_record(NULL::application_stage_change, x)).* FROM jsonb_array_elements(@changes::jsonb) AS x;
+
+-- A candidate merge moves the duplicate's places on jobs in the Bin too
+-- (hidden with their job), or they would stay with the duplicate: what
+-- app.show_binned is, to set it for the move and back after.
+-- name: ShowBinnedSetting :one
+SELECT coalesce(current_setting('app.show_binned', true), '')::text AS value;
+
+-- name: SetShowBinned :exec
+SELECT set_config('app.show_binned', @value::text, true);

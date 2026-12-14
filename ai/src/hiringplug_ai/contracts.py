@@ -1167,6 +1167,37 @@ class SalaryViewKind(StrEnum):
     offer = "offer"
     placement = "placement"
     client_link = "client_link"
+    jobadder = "jobadder"
+
+
+class SalaryView(BaseModel):
+    id: SalaryViewId
+    day: Annotated[date_aliased, Field(description="The day, in the agency's time zone.")]
+    userId: Annotated[str, Field(description="Who was shown it (a user id or an API key id).")]
+    userName: Annotated[str, Field(description='Their name; an API key\'s name, or "API key".')]
+    kind: SalaryViewKind
+    candidateId: Annotated[
+        str | None,
+        Field(
+            description="Whose salary: a candidate, or for jobadder a JobAdder archive person (jap_...); null for a list, search or export.\n",
+            pattern="^(cand|jap)_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ]
+    candidateName: Annotated[str | None, Field(...)]
+    candidates: Annotated[
+        int,
+        Field(
+            description="How many different candidates' salaries a list, search or export showed that day (1 for one candidate)."
+        ),
+    ]
+    count: Annotated[int, Field(description="How often that day.")]
+    firstAt: AwareDatetime
+    lastAt: AwareDatetime
+
+
+class SalaryViewPage(BaseModel):
+    items: list[SalaryView]
+    nextCursor: Annotated[AuditCursor | None, Field(...)]
 
 
 class AutomationId(RootModel[str]):
@@ -10830,32 +10861,6 @@ class AuditLogPage(BaseModel):
     nextCursor: Annotated[AuditCursor | None, Field(...)]
 
 
-class SalaryView(BaseModel):
-    id: SalaryViewId
-    day: Annotated[date_aliased, Field(description="The day, in the agency's time zone.")]
-    userId: Annotated[str, Field(description="Who was shown it (a user id or an API key id).")]
-    userName: Annotated[str, Field(description='Their name; an API key\'s name, or "API key".')]
-    kind: SalaryViewKind
-    candidateId: Annotated[
-        CandidateId | None, Field(description="Whose salary (null for a list, search or export).")
-    ]
-    candidateName: Annotated[str | None, Field(...)]
-    candidates: Annotated[
-        int,
-        Field(
-            description="How many different candidates' salaries a list, search or export showed that day (1 for one candidate)."
-        ),
-    ]
-    count: Annotated[int, Field(description="How often that day.")]
-    firstAt: AwareDatetime
-    lastAt: AwareDatetime
-
-
-class SalaryViewPage(BaseModel):
-    items: list[SalaryView]
-    nextCursor: Annotated[AuditCursor | None, Field(...)]
-
-
 class SalaryViewExport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -13138,7 +13143,18 @@ class Note(BaseModel):
     sensitive: Annotated[bool, Field(description="Only readable with notes.sensitive:read.")]
     authorId: UserId
     authorName: str
-    createdAt: AwareDatetime
+    createdAt: Annotated[
+        AwareDatetime,
+        Field(
+            description="When it was written; for a note copied from JobAdder (importedFrom), when it was written there (when it was copied, if JobAdder gave no date).\n"
+        ),
+    ]
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Copied from JobAdder by Bring into HyPlug (absent for a note written here): history, so it never counts as what its author did (reports, the dashboard, Catch me up). authorName is who brought it in.\n"
+        ),
+    ] = None
     mentions: Annotated[
         list[NoteMention],
         Field(description="The teammates tagged with @ in the note (each was told in their bell)."),

@@ -3,9 +3,9 @@ package jobadder
 // What is read from JobAdder's companies, contacts, jobs, placements and
 // invoices (part 2 of the import) to make or find them in HyPlug: taken
 // from the fields as written, never cleaned. A status is read into HyPlug's
-// few (a job open, closed or filled; a placement standing or cancelled) and
-// kept as written beside it; an amount is kept only when HyPlug can hold it
-// exactly as written, never worked out from others.
+// few (a job open, on hold, filled or closed; a placement standing or
+// cancelled) and kept as written beside it; an amount is kept only when
+// HyPlug can hold it exactly as written, never worked out from others.
 
 import (
 	"encoding/json"
@@ -34,6 +34,25 @@ const (
 	routeJobInvoices      = "/jobs/{jobId}/invoices"
 	routeJobInvoice       = "/jobs/{jobId}/invoices/{invoiceId}"
 )
+
+// day is the first of keys that reads as a calendar day, the day as
+// written (at midnight UTC): "2022-05-02T00:00:00+08:00" is 2 May, not the
+// 1 May it is in UTC. Start, end, guarantee and invoice dates are days.
+func day(o map[string]json.RawMessage, keys ...string) *time.Time {
+	for _, k := range keys {
+		s := text(o, k)
+		if s == nil {
+			continue
+		}
+		for _, layout := range timeLayouts {
+			if t, err := time.Parse(layout, strings.TrimSpace(*s)); err == nil {
+				d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+				return &d
+			}
+		}
+	}
+	return nil
+}
 
 // Ref is a short reference inside a record (a contact's company, a job's
 // contact): its JobAdder id and the name given.
@@ -139,13 +158,18 @@ func ReadJob(record []byte) Job {
 }
 
 // JobStatus is HyPlug's reading of a JobAdder job status: filled when it
-// says so, closed when it says so, open when it says so, else by its
-// "active" flag (closed when not given: an old job is not worked on).
+// says so, closed when it says so, on hold when it says so (in any case or
+// spacing), open when it says so, else by its "active" flag (closed when
+// not given: an old job is not worked on).
 func JobStatus(name *string, active *bool) string {
 	w := map[string]bool{}
 	if name != nil {
-		for _, word := range words(*name) {
+		ws := words(*name)
+		for i, word := range ws {
 			w[word] = true
+			if word == "on" && i+1 < len(ws) && ws[i+1] == "hold" {
+				w["onhold"] = true
+			}
 		}
 	}
 	switch {
@@ -153,6 +177,8 @@ func JobStatus(name *string, active *bool) string {
 		return "filled"
 	case w["closed"] || w["cancelled"] || w["canceled"] || w["lost"] || w["withdrawn"] || w["expired"] || w["inactive"] || w["dead"]:
 		return "closed"
+	case w["onhold"]:
+		return "on_hold"
 	case w["open"] || w["active"] || w["current"] || w["live"]:
 		return "open"
 	case active != nil && *active:
@@ -266,7 +292,7 @@ func ReadPlacement(record []byte) Placement {
 	job := object(o["job"])
 	p := Placement{Job: refOf(o, "job", "jobId"), Person: refOf(o, "candidate", "candidateId"), Company: refOf(job, "company", "companyId"),
 		JobTitle: firstText(job, "jobTitle", "title"), SourceStatus: named(o, "status"),
-		StartDate: moment(o, "startDate"), EndDate: moment(o, "endDate"), CreatedAt: moment(o, "createdAt", "dateCreated"), Money: ReadMoney(record)}
+		StartDate: day(o, "startDate"), EndDate: day(o, "endDate"), CreatedAt: moment(o, "createdAt", "dateCreated"), Money: ReadMoney(record)}
 	if p.Company.ID == "" {
 		p.Company = refOf(o, "company", "companyId")
 	}
@@ -309,9 +335,9 @@ func guaranteeDays(o map[string]json.RawMessage, start *time.Time) int {
 		}
 	}
 	if days < 0 && start != nil {
-		if end := moment(o, "guaranteeEndDate", "guaranteeExpiryDate", "guaranteeDate"); end != nil {
+		if end := day(o, "guaranteeEndDate", "guaranteeExpiryDate", "guaranteeDate"); end != nil {
 			days = int(end.Sub(*start).Hours() / 24)
-		} else if end := moment(g, "endDate", "expiryDate"); end != nil {
+		} else if end := day(g, "endDate", "expiryDate"); end != nil {
 			days = int(end.Sub(*start).Hours() / 24)
 		}
 	}
@@ -330,7 +356,7 @@ type Invoice struct {
 func ReadInvoice(record []byte) Invoice {
 	o := object(record)
 	inv := Invoice{ID: scalar(o, "invoiceId"), Number: firstText(o, "invoiceNumber", "number", "reference"), Currency: text(o, "currency"),
-		Status: named(o, "status"), On: moment(o, "invoiceDate", "date", "issuedDate", "dateIssued", "createdAt")}
+		Status: named(o, "status"), On: day(o, "invoiceDate", "date", "issuedDate", "dateIssued", "createdAt")}
 	if inv.ID == "" {
 		inv.ID = scalar(o, "id")
 	}

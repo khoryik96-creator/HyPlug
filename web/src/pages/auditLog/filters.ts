@@ -50,6 +50,7 @@ export const SALARY_KIND: Record<SalaryKind, string> = {
   screening: "Screening call salary",
   offer: "Offer salary",
   placement: "Placement salary",
+  jobadder: "Opened a JobAdder record with pay",
 };
 
 const isSalaryKind = (k: string): k is SalaryKind => k in SALARY_KIND;

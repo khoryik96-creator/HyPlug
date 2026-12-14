@@ -10,6 +10,8 @@ when, over all fields, it reads them better and it was trained on enough
 corrections. `sureFrom` is how likely a value must be for the AI's
 double-check to be skipped: the lowest chance at which the held-out picks
 were right 98 times in 100 or more (at least 30 of them); 2 (never) else.
+A held-out CV whose right value is none of the reader's counts as a wrong
+pick there: the weights still pick one of its values when it is read.
 """
 
 from __future__ import annotations
@@ -101,11 +103,16 @@ def fit(rows: list[Row], may_be_none: bool = False) -> Fit | None:
     picks: list[tuple[float, bool]] = []
     for group in _groups([r for r in rows if held_out(r.group)]).values():
         truth = any(r.label for r in group)
-        if not truth and not may_be_none:
-            continue  # the right value is none of the reader's: neither could read it
-        checked += 1
         chances = sigmoid(np.asarray([r.features for r in group]) @ weights + bias)
         best = int(chances.argmax())
+        if not truth and not may_be_none:
+            # The right value is none of the reader's: neither the rules nor the
+            # weights could read it, so neither is counted. But the weights still
+            # pick one, wrong, and the AI's double-check (which can find a value
+            # the rules missed) must not be skipped for a pick that often wrong.
+            picks.append((float(chances[best]), False))
+            continue
+        checked += 1
         if may_be_none and chances[best] < 0.5:
             learned_right += int(not truth)
         else:

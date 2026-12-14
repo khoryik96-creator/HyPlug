@@ -424,7 +424,9 @@ without bin/binti/bt/b., a/l or a/p, Mohd or Muhammad, and initials for
 words ("Tan Mei Ling", "Mei Ling Tan", "M. L. Tan"); when both names say
 whose child they are, own names are compared with own names and fathers'
 with fathers' (Ahmad bin Ismail is not his father Ismail bin Ahmad, who may
-share the number). With another name a new
+share the number); when only one says it, the other must agree with the
+own name, not only the father's ("Ismail" sending Ahmad bin Ismail's CV is
+most likely his father). With another name a new
 candidate is made, and the two are put on a list of possible duplicates to
 review (`candidate_duplicate_review`, both candidates seen by the database
 only by those who may see them; listed on Possible duplicates, below). A CV
@@ -463,12 +465,17 @@ education, salary) and the applications dropped on a job both were on, whole
 with their stage history. **Undo merge** on the kept candidate's history
 ("merged in a duplicate record"), or in Settings › Merged candidates, puts the
 duplicate back with their own records as they were and empties again what the
-merge filled in on the candidate kept, all in one transaction. When something
+merge filled in on the candidate kept (who set each field is as before: one a
+recruiter emptied stays theirs, and a CV's suggestion on it is offered again),
+all in one transaction. Only someone who may see the duplicate can undo the
+merge; merges and undos of the same candidates take turns. Places on jobs in
+the Bin move with the rest, so a job restored has the candidate kept. When something
 changed since (a note or CV that moved was deleted, a filled-in field was
 changed, the kept candidate went to the Bin, another candidate was given the
 duplicate's email) the undo is refused, saying what changed, and nothing
 changes. After 30 days the hourly upkeep deletes the duplicate for good; what
-moved stays with the candidate kept. A candidate kept who is deleted for good
+moved stays with the candidate kept (one it cannot delete is reported, and the
+others still go). A candidate kept who is deleted for good
 from the Bin takes the duplicates merged into them (and into those) with them
 at once, the same way. Merging, undoing, "Not the same person"
 and the purge are audited with ids only. A Lead finder run and salary views
@@ -509,9 +516,12 @@ of 2). The same import brings JobAdder's companies and contacts, found among
 HyPlug's by the duplicate rules' exact keys only (a company's website address,
 else its name in any case or accents; a contact's email, else the same name at
 the same company; never a lookalike) and left as they are, else made and marked
-**From JobAdder** on their page. Its jobs are made on their company and contact
-with JobAdder's status kept as written ("From JobAdder · Closed - Filled" on the
-job's page) beside HyPlug's reading of it (open, closed or filled). Its
+**From JobAdder** on their page. One found in the **Bin** is not used and none
+is made beside it: it waits in the archive, with its contacts, jobs,
+placements and invoices, until it is restored and the import run again. Its
+jobs are made on their company and contact with JobAdder's status kept as
+written ("From JobAdder · Closed - Filled" on the job's page) beside HyPlug's
+reading of it (open, on hold, filled or closed). Its
 placements appear on **Placements** with a **From JobAdder** tag and JobAdder's
 status: on their job, about the person in the archive (their link opens the
 archive page, or the candidate once brought in), with the salary and fee as
@@ -4048,7 +4058,7 @@ counted later with `hp cv-recheck -batch ID`.
 all companies"): once a week (the background worker's upkeep, once the
 server has 200 corrections in all) and whenever **`hp cv-learn [-min 200]
 [-wait 10m]`** is run, the corrected CVs of every company on the server (each
-company's newest, 5000 at most in a run), with the values their candidates
+company's newest, one per candidate, 5000 at most in a run), with the values their candidates
 hold now, are read by the AI worker's rules and turned into numbers: for each
 name, email, phone, location, nationality, country of residence and work pass
 (an RP-T, a spouse or dependant's pass, permanent residency) the rules found,

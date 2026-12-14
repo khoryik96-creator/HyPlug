@@ -55,26 +55,33 @@ type ImportCounts struct {
 
 	// Part 2: JobAdder's companies and contacts (found in HyPlug by the
 	// duplicate rules' exact keys, else made), jobs, placements and invoices.
+	// InBin counts those only in the archive as they, or the company,
+	// contact or job they hang off, are in HyPlug's Bin (until restored).
 	Companies struct {
 		Added, Matched, Unchanged int
+		InBin                     int // one in HyPlug's Bin: not used, none made beside it
 	}
 	Contacts struct {
 		Added, Matched, Unchanged int
 		NoCompany                 int // their company not in HyPlug: kept in the archive only
+		InBin                     int // they or their company in HyPlug's Bin: kept in the archive only
 	}
 	Jobs struct {
 		Added, Updated, Unchanged int
 		Kept                      int // changed in HyPlug since: left as they are
 		NoCompany                 int // kept in the archive only
+		InBin                     int // their company or contact in HyPlug's Bin: kept in the archive only (one made before: left as it is)
 	}
 	Placements struct {
 		Added, Updated, Unchanged int
 		NoJob, NoStartDate        int // kept in the archive only
+		InBin                     int // their job's company or contact in HyPlug's Bin: kept in the archive only
 		FeesUnread                int // a salary or fee given that HyPlug cannot hold as written: none recorded for it
 	}
 	Invoices struct {
 		Added, Updated, Unchanged int
 		NoJob                     int // of a job not in HyPlug (kept, on no job)
+		InBin                     int // of a job whose company or contact is in HyPlug's Bin (kept, on no job)
 		AmountsUnread             int // not added to the totals (not an amount as written)
 	}
 	// Years are the export's jobs (by when made), placements (by start) and
@@ -138,7 +145,10 @@ type importer struct {
 	run     string // the jobadder_import row ("" on a dry run)
 	counts  ImportCounts
 	cache   blobCache
-	dry     pgx.Tx // a dry run's one transaction (rolled back at the end)
+	// companyInBin are the JobAdder companies found in HyPlug's Bin this
+	// run (by JobAdder id): nothing is put on them.
+	companyInBin map[string]bool
+	dry          pgx.Tx // a dry run's one transaction (rolled back at the end)
 }
 
 // Import runs the importer.
@@ -151,11 +161,11 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts,
 		return ImportCounts{}, err
 	}
 	defer func() { _ = m.Close() }()
-	im := &importer{s: s, opts: opts, who: authz.System(opts.Tenant)}
+	im := &importer{s: s, opts: opts, who: authz.System(opts.Tenant), companyInBin: map[string]bool{}}
 	if err := im.checkCompany(ctx); err != nil {
 		return ImportCounts{}, err
 	}
-	im.stage, err = openStage(ctx, s.pool)
+	im.stage, err = openStage(ctx, s.pool, opts.Tenant, !opts.DryRun)
 	if err != nil {
 		return ImportCounts{}, err
 	}
@@ -302,17 +312,18 @@ func (im *importer) summary() map[string]any {
 			"kept": c.People.Kept, "erased": c.People.Erased, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
 		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
 			"notAboutPeople": c.Notes.NotAboutPeople},
-		"files":     map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
-		"objects":   c.Objects,
-		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged},
+		"files":   map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
+		"objects": c.Objects,
+		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged,
+			"inBin": c.Companies.InBin},
 		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,
-			"noCompany": c.Contacts.NoCompany},
+			"noCompany": c.Contacts.NoCompany, "inBin": c.Contacts.InBin},
 		"jobs": map[string]int{"added": c.Jobs.Added, "updated": c.Jobs.Updated, "unchanged": c.Jobs.Unchanged, "kept": c.Jobs.Kept,
-			"noCompany": c.Jobs.NoCompany},
+			"noCompany": c.Jobs.NoCompany, "inBin": c.Jobs.InBin},
 		"placements": map[string]int{"added": c.Placements.Added, "updated": c.Placements.Updated, "unchanged": c.Placements.Unchanged,
-			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "feesUnread": c.Placements.FeesUnread},
+			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "inBin": c.Placements.InBin, "feesUnread": c.Placements.FeesUnread},
 		"invoices": map[string]int{"added": c.Invoices.Added, "updated": c.Invoices.Updated, "unchanged": c.Invoices.Unchanged,
-			"noJob": c.Invoices.NoJob},
+			"noJob": c.Invoices.NoJob, "inBin": c.Invoices.InBin},
 	}
 }
 

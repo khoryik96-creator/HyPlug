@@ -217,3 +217,25 @@ def test_without_learned_weights_the_rules_read_as_they_always_did() -> None:
     assert got.email is not None
     assert got.email.value == "aiman@majufoods.com.my"
     assert got.parser == "rules@16"
+
+
+def test_a_held_out_cv_the_reader_could_not_read_right_counts_against_being_sure() -> None:
+    # Made-up rows: a clue that marks the right value. On 60 held-out CVs one of the
+    # reader's values is right; on 30 none is (the rules missed the candidate's own),
+    # yet the weights still pick one of them as surely: 60 right picks in 90.
+    def group(g: int, any_right: bool) -> list[Row]:
+        return [
+            Row(group=g, label=False, fixed=True, features=[0.0, 1.0]),
+            Row(group=g, label=any_right, fixed=False, features=[1.0, 0.0]),
+        ]
+
+    train = [g for g in range(2000) if not held_out(g)][:200]
+    out = [g for g in range(2000) if held_out(g)][:90]
+    rows = [r for g in train for r in group(g, True)]
+    rows += [r for n, g in enumerate(out) for r in group(g, n < 60)]
+    done = fit(rows)
+    assert done is not None
+    assert done.held_out == 60, "a CV none of whose values is right is not counted for either"
+    assert done.learned_right == 60
+    assert done.fixed_right == 0
+    assert done.sure_from == NEVER_SURE, "two picks in three right is not sure"

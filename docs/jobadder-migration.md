@@ -109,6 +109,20 @@ or create), copies their notes and résumés and links the archive row to the
 candidate. Imported dates never send an email or start an automation,
 reminder or invoice (see [features](features.md#3-candidates)).
 
+A copied note is history, not new work. It keeps the date JobAdder gave it
+(today's when JobAdder gave none, never a date still to come), so the
+timeline shows it where it happened and "Last contact" says "Note from
+JobAdder" with that date, not today and not by whoever brought it in. It is
+marked `imported_from = 'jobadder'` and shows a small **From JobAdder** tag
+("brought in by" its bringer in the reader). Its id is made from that date
+(`new_id_at`), so notes listed by id stay in date order; a note too long for
+one HyPlug note is split into parts a millisecond apart, so they keep their
+order. It never counts as the bringer's activity: reports and the
+dashboard's call counts, Catch me up and the companies' and contacts' last
+touch leave it out, and it tags or reminds no one (the Today list).
+Viewing an archive person's pay counts in the log of who was shown a salary
+(Settings › Audit log › Salary views: "Opened a JobAdder record with pay").
+
 The link follows the candidate: merged into another, their archive row (and
 the placements about it) moves to the one kept, and back if the merge is
 undone. Deleted for good from the Bin, their archive row is emptied for good
@@ -127,39 +141,54 @@ keeps each as extracted in `jobadder_record` (pay fields apart in
 through each module's own import function in the batch's transaction:
 
 - **Companies and contacts** are found among HyPlug's by the duplicate rules'
-  exact keys only: a company by its website's address (its key, as the
-  company search's), else its name in any case or accents; a contact by their
-  email in any case, else the same name words at the same company. Never a
-  lookalike, never merged. One found is left exactly as it is; otherwise one is
-  made from the record, marked `imported_from = jobadder` (a website kept only
-  when written with `http(s)://`; an email marked not checked yet, no mail
-  server asked). A company JobAdder only names inside a contact or job is made
-  from that name. Either way it is found or made once: later runs keep the
-  newer extraction in the archive and leave the HyPlug record alone. A contact
-  of no company stays in the archive.
-- **Jobs** are made on their company and contact with JobAdder's status kept
-  as written (`source_status`) beside HyPlug's reading of it: filled when it
-  says filled or placed, closed when it says closed, cancelled, lost and the
-  like, open when it says open or active, else by its "active" flag (closed
-  when there is none). A newer extraction changes a job only if no one has
-  changed it in HyPlug since (its version is the one the import left). A job
-  of no company stays in the archive.
+  exact keys only: a company by its website's address (its key, as the company
+  search's), else its name in any case or accents; a contact by their email in
+  any case, else the same name words at the same company. Never a lookalike,
+  never merged. One found is left exactly as it is; otherwise one is made from
+  the record, marked `imported_from = jobadder` (a website kept only when
+  written with `http://` or `https://` in lower case, as HyPlug holds one; an
+  email marked not checked yet, no mail server asked). A company JobAdder only
+  names inside a contact or job is made from that name. Either way it is found
+  or made once: later runs keep the newer extraction in the archive and leave
+  the HyPlug record alone. A contact of no company stays in the archive.
+- **HyPlug's Bin.** A company or contact found in HyPlug's Bin is not used, and
+  none is made beside it (one of the same name or email would stop its
+  restore). It stays in the archive with what hangs off it: a company's
+  contacts, a job of that company or contact, and the job's placements and
+  invoices (kept, on no job). So does what a run would put on a company,
+  contact or job brought over by an earlier run and binned since; a job made
+  before is left as it is. They are counted ("in HyPlug's Bin") and wait: once
+  it is restored, a later run brings them in; deleted for good after its 30
+  days, it goes as anything else in the Bin does.
+- **Jobs** are made on their company and contact (only one who works at that
+  company in HyPlug: one found by email may work elsewhere) with JobAdder's
+  status kept as written (`source_status`) beside HyPlug's reading of it:
+  filled when it says filled or placed, closed when it says closed, cancelled,
+  lost and the like, on hold when it says on hold (in any case or spacing: "On
+  Hold", "OnHold"), open when it says open or active, else by its "active" flag
+  (closed when there is none). A newer extraction changes a job only if no one
+  has changed it in HyPlug since (its version is the one the import left; a
+  merge that moved it is a change). Its intake day is the day it was made in
+  the agency's time zone. A job of no company stays in the archive.
 - **Placements** are made on their job, about their archive person (the live
   candidate once brought in; the name JobAdder gave when the export has no
-  profile), with their start and end, guarantee (its days, or its end day less
-  the start; at most 365), permanent or contract, standing or cancelled (and
-  JobAdder's status as written). Their salary (`rate`, `ratePer`, `currency`)
-  and fee (`fee.amount`, `fee.percent`, `fee.currency`, or `feeAmount` beside
-  them; a fee with no currency is in the salary's) go to `placement_money`
-  only as HyPlug can hold them exactly as written: an amount with at most two
-  decimals, a three-letter currency, a percentage only beside its amount and
-  a salary. Nothing is worked out; one that cannot be kept stays in the
-  archive and is counted ("a salary or fee HyPlug cannot hold as written").
-  A placement of no job, or with no start date, stays in the archive.
+  profile), with their start and end (the days as written, whatever zone they
+  carry; an end before the start stays in the archive), guarantee (its days, or
+  its end day less the start; at most 365), permanent or contract, standing or
+  cancelled (and JobAdder's status as written). Their salary (`rate`,
+  `ratePer`, `currency`) and fee (`fee.amount`, `fee.percent`, `fee.currency`,
+  or `feeAmount` beside them; a fee with no currency is in the salary's) go to
+  `placement_money` only as HyPlug can hold them exactly as written: an amount
+  with at most two decimals, a three-letter currency, a percentage only beside
+  its amount and a salary. Nothing is worked out; one that cannot be kept stays
+  in the archive and is counted ("a salary or fee HyPlug cannot hold as
+  written"). A placement of no job, or with no start date, stays in the
+  archive.
 - **Invoices.** HyPlug has no invoices of its own (a placement carries its
   invoice's number, date and status), so each of a job's JobAdder invoices is
   kept in `jobadder_invoice` with its number, date, amount and currency as
-  written, on its job, behind `placements.fees:read`.
+  written, on its job (put there by a later run when the job came later),
+  behind `placements.fees:read`.
 - **Nothing fires.** The importer audits as `jobadder.*` (ids and counts only),
   which no webhook or automation listens for; it queues nothing. Imported
   placements are read-only in HyPlug (no change, no invoice, no invoice
@@ -175,9 +204,10 @@ through each module's own import function in the batch's transaction:
   Bin (deleting it for good would delete its jobs and their placements),
   just as one with placements made in HyPlug.
 - **Practice run.** `-dry-run` runs the whole import in one transaction rolled
-  back at the end (so its counts are the run's) and prints, besides the
-  counts, every year's jobs (by when made), placements (by start) and
-  invoices (by date), with the fees of the placements not cancelled and the
+  back at the end (so its counts are the run's) and prints, besides the counts
+  (with a line for those waiting on HyPlug's Bin, when there are any), every
+  year's jobs (by when made, in the agency's time zone), placements (by start)
+  and invoices (by date), with the fees of the placements not cancelled and the
   amounts invoiced per currency, to set beside JobAdder's own reports. Fees
   appear only in this output, never in a log or the audit trail.
 

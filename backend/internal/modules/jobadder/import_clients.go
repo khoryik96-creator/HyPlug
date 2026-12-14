@@ -5,7 +5,10 @@ package jobadder
 // name, a contact's email or their name at the company; never a
 // lookalike), left as it is, else one made from it, marked as from
 // JobAdder. Either way it is found or made once: a later run keeps the
-// newer extraction in the archive and leaves the HyPlug record alone.
+// newer extraction in the archive and leaves the HyPlug record alone. One
+// found in HyPlug's Bin is not used and none is made beside it: it stays in
+// the archive with what hangs off it until restored, and a later run brings
+// them in then.
 
 import (
 	"context"
@@ -42,10 +45,15 @@ func (im *importer) companies(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				out.target, out.matchedBy = &id, by
-				if by == "" {
+				switch by {
+				case InBin:
+					out.leftOut = InBin
+					im.companyInBin[r.jobadderID] = true
+				case "":
+					out.target = &id
 					added = append(added, id)
-				} else {
+				default:
+					out.target, out.matchedBy = &id, by
 					matched = append(matched, id)
 				}
 			}
@@ -67,9 +75,12 @@ func (im *importer) company(ctx context.Context, tx pgx.Tx, c Company, jobadderI
 	if err != nil {
 		return "", "", fmt.Errorf("company %s: %w", jobadderID, err)
 	}
-	if by == "" {
+	switch by {
+	case "":
 		im.counts.Companies.Added++
-	} else {
+	case InBin:
+		im.counts.Companies.InBin++
+	default:
 		im.counts.Companies.Matched++
 	}
 	return id, by, nil
@@ -77,42 +88,64 @@ func (im *importer) company(ctx context.Context, tx pgx.Tx, c Company, jobadderI
 
 // companyOf is the HyPlug company of a reference (a contact's, a job's):
 // the one its record was, else (JobAdder gave no record of it) the one its
-// name finds or makes, kept as its record.
-func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ref Ref, known map[string]string) (string, error) {
+// name finds or makes, kept as its record. inBin: it is in HyPlug's Bin
+// (found there now, or found or made by an earlier run and binned since),
+// and nothing is put on it.
+func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, ref Ref, known map[string]string) (id string, inBin bool, err error) {
 	if ref.ID == "" {
-		return "", nil
+		return "", false, nil
+	}
+	if im.companyInBin[ref.ID] {
+		return "", true, nil
 	}
 	if id, ok := known[ref.ID]; ok {
-		return id, nil
+		return id, false, nil
 	}
 	rows, err := q.JobadderRecordsByJobadderIDs(ctx, store.JobadderRecordsByJobadderIDsParams{Entity: "companies", JobadderIds: []string{ref.ID}})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	r := rec{jobadderID: ref.ID, raw: ref.Raw, kept: ref.Raw, sha: sha256Hex(ref.Raw)}
 	if len(rows) > 0 {
-		if rows[0].TargetID != nil {
-			known[ref.ID] = *rows[0].TargetID
-			return *rows[0].TargetID, nil
+		if t := rows[0].TargetID; t != nil {
+			binned, err := im.s.deps.Bin.InBin(ctx, tx, []string{*t})
+			if err != nil {
+				return "", false, err
+			}
+			if binned[*t] {
+				im.companyInBin[ref.ID] = true
+				return "", true, nil
+			}
+			known[ref.ID] = *t
+			return *t, false, nil
 		}
 		r.old = &rows[0]
 	}
 	if ref.Name == nil {
-		return "", nil
+		return "", false, nil
 	}
 	id, by, err := im.company(ctx, tx, Company{Name: ref.Name}, ref.ID)
 	if err != nil {
-		return "", err
+		return "", false, err
+	}
+	if by == InBin { // kept once as such (one kept before is left as it is)
+		im.companyInBin[ref.ID] = true
+		if r.old == nil {
+			if _, err := im.keep(ctx, q, "companies", r, outcome{leftOut: InBin}); err != nil {
+				return "", false, err
+			}
+		}
+		return "", true, nil
 	}
 	if _, err := im.keep(ctx, q, "companies", r, outcome{target: &id, matchedBy: by}); err != nil {
-		return "", err
+		return "", false, err
 	}
 	known[ref.ID] = id
 	how := "added"
 	if by != "" {
 		how = "matched"
 	}
-	return id, im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{how: {id}})
+	return id, false, im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{how: {id}})
 }
 
 func (im *importer) contacts(ctx context.Context) error {
@@ -133,7 +166,7 @@ func (im *importer) contacts(ctx context.Context) error {
 				c.Unchanged++
 			default:
 				ct := ReadContact(r.raw)
-				companyID, err := im.companyOf(ctx, tx, q, ct.Company, known)
+				companyID, companyInBin, err := im.companyOf(ctx, tx, q, ct.Company, known)
 				if err != nil {
 					return err
 				}
@@ -145,6 +178,9 @@ func (im *importer) contacts(ctx context.Context) error {
 					}
 				}
 				switch {
+				case companyInBin || by == InBin: // they or their company in HyPlug's Bin: until restored
+					out.leftOut = InBin
+					c.InBin++
 				case id == "":
 					out.leftOut = "no_company"
 					c.NoCompany++

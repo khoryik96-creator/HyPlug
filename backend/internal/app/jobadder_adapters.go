@@ -62,12 +62,44 @@ type jobadderClients struct {
 }
 
 func (j jobadderClients) Company(ctx context.Context, tx pgx.Tx, in jobadder.CompanyIn) (string, string, error) {
-	return j.co.ImportCompany(ctx, tx, companies.ImportedCompany{Name: in.Name, Website: in.Website, Phone: in.Phone, CreatedAt: in.CreatedAt})
+	id, by, err := j.co.ImportCompany(ctx, tx, companies.ImportedCompany{Name: in.Name, Website: in.Website, Phone: in.Phone, CreatedAt: in.CreatedAt})
+	if by == companies.MatchedInBin {
+		by = jobadder.InBin
+	}
+	return id, by, err
 }
 
 func (j jobadderClients) Contact(ctx context.Context, tx pgx.Tx, in jobadder.ContactIn) (string, string, error) {
-	return j.ct.ImportContact(ctx, tx, contacts.ImportedContact{CompanyID: in.CompanyID, FirstName: in.FirstName, LastName: in.LastName,
+	id, by, err := j.ct.ImportContact(ctx, tx, contacts.ImportedContact{CompanyID: in.CompanyID, FirstName: in.FirstName, LastName: in.LastName,
 		Title: in.Title, Email: in.Email, Phone: in.Phone, Mobile: in.Mobile, CreatedAt: in.CreatedAt})
+	if by == contacts.MatchedInBin {
+		by = jobadder.InBin
+	}
+	return id, by, err
+}
+
+// jobadderBin says which companies, contacts and jobs are in HyPlug's Bin.
+type jobadderBin struct {
+	co *companies.Module
+	ct *contacts.Module
+	j  *jobs.Module
+}
+
+func (b jobadderBin) InBin(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	for _, binned := range []func(context.Context, pgx.Tx, []string) ([]string, error){b.co.InBin, b.ct.InBin, b.j.InBin} {
+		found, err := binned(ctx, tx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range found {
+			out[id] = true
+		}
+	}
+	return out, nil
 }
 
 type jobadderJobs struct{ j *jobs.Module }

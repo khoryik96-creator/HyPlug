@@ -119,7 +119,7 @@ func (im *importer) writeInvoices(ctx context.Context, tx pgx.Tx, batch []invoic
 	for _, r := range rows {
 		have[r.JobadderID] = r
 	}
-	jobs, err := targets(ctx, q, "jobs", jobIDs)
+	jobs, jobInBin, err := im.targets(ctx, tx, q, "jobs", jobIDs)
 	if err != nil {
 		return err
 	}
@@ -128,12 +128,15 @@ func (im *importer) writeInvoices(ctx context.Context, tx pgx.Tx, batch []invoic
 	for _, inv := range batch {
 		sha := sha256Hex(inv.raw)
 		old, found := have[inv.key]
-		if found && old.RecordSha256 == sha {
+		jobID := opt(jobs[inv.jobID])
+		if found && old.RecordSha256 == sha && (old.JobOrderID != nil || jobID == nil) { // one of no job is put on it once it is made
 			c.Unchanged++
 			continue
 		}
-		jobID := opt(jobs[inv.jobID])
-		if jobID == nil {
+		switch {
+		case jobID == nil && jobInBin[inv.jobID]: // on its job once that is back from HyPlug's Bin
+			c.InBin++
+		case jobID == nil:
 			c.NoJob++
 		}
 		r := inv.read

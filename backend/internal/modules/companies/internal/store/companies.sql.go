@@ -105,6 +105,32 @@ func (q *Queries) CompaniesFromLeadsSince(ctx context.Context, arg CompaniesFrom
 	return items, nil
 }
 
+const companiesInBin = `-- name: CompaniesInBin :many
+SELECT id FROM company WHERE id = ANY($1::text[]) AND binned_at IS NOT NULL
+`
+
+// Which of these companies are in the Bin (with app.show_binned on): the
+// JobAdder import puts nothing on one.
+func (q *Queries) CompaniesInBin(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, companiesInBin, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companiesNamedLike = `-- name: CompaniesNamedLike :many
 SELECT c.id, c.name, c.city, c.website, c.linkedin_url, c.industry,
        (c.name_core = me.core)::boolean AS same_name
@@ -1105,11 +1131,12 @@ func (q *Queries) MarkCompanyTouched(ctx context.Context, id string) error {
 }
 
 const matchImportedCompany = `-- name: MatchImportedCompany :one
-SELECT id, (site_key IS NOT DISTINCT FROM app_site_key($1::text) AND $1::text IS NOT NULL)::boolean AS by_website
+SELECT id, (site_key IS NOT DISTINCT FROM app_site_key($1::text) AND $1::text IS NOT NULL)::boolean AS by_website,
+  (binned_at IS NOT NULL)::boolean AS binned
 FROM company
 WHERE ($1::text IS NOT NULL AND site_key = app_site_key($1::text))
    OR name_key = app_normalize_text($2::text)
-ORDER BY ($1::text IS NOT NULL AND site_key = app_site_key($1::text)) DESC, id
+ORDER BY ($1::text IS NOT NULL AND site_key = app_site_key($1::text)) DESC, binned_at IS NULL DESC, id
 LIMIT 1
 `
 
@@ -1121,16 +1148,19 @@ type MatchImportedCompanyParams struct {
 type MatchImportedCompanyRow struct {
 	ID        string
 	ByWebsite bool
+	Binned    bool
 }
 
 // Imported from JobAdder (1.196.0): the company already here by the
-// duplicate rules' exact keys only, its website's address (site_key) or its
-// name (any case or accents), never a lookalike; binned ones too (they hold
-// the name). The website first, then the name; the oldest of several.
+// duplicate rules' exact keys only, its website's address (site_key) or
+// its name (any case or accents), never a lookalike. Binned ones too: one
+// in the Bin is not used, and no other is made beside it (a company of its
+// name would stop its restore). The website first, then one not in the
+// Bin, then the oldest.
 func (q *Queries) MatchImportedCompany(ctx context.Context, arg MatchImportedCompanyParams) (MatchImportedCompanyRow, error) {
 	row := q.db.QueryRow(ctx, matchImportedCompany, arg.Website, arg.Name)
 	var i MatchImportedCompanyRow
-	err := row.Scan(&i.ID, &i.ByWebsite)
+	err := row.Scan(&i.ID, &i.ByWebsite, &i.Binned)
 	return i, err
 }
 
@@ -1477,7 +1507,7 @@ const showBinnedCompaniesForImport = `-- name: ShowBinnedCompaniesForImport :exe
 SELECT set_config('app.show_binned', 'on', true)
 `
 
-// Matching sees binned companies too, for the rest of the transaction.
+// Matching sees binned companies too, until hidden again.
 func (q *Queries) ShowBinnedCompaniesForImport(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, showBinnedCompaniesForImport)
 	return err

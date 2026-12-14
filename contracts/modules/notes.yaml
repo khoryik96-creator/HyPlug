@@ -203,8 +203,9 @@ paths:
         (200 across its companies), the note's words (salary, money and
         numbers taken out) are read by the meaning model on this server and
         weighed by what was learned: ask for the suggestion until it is done
-        or none. Below that, for a kind of note without an outcome, or with
-        no model learned, it is none at once. A suggestion is only shown:
+        or none. Below that, for a kind of note without an outcome, with
+        no model learned, or past 20 a minute (1,000 a day) for one person,
+        it is none at once. A suggestion is only shown:
         the call is saved with an outcome only when its writer taps one.
         Nothing is kept of the words.
       x-permission: notes:create
@@ -389,7 +390,19 @@ components:
         sensitive: { type: boolean, description: Only readable with notes.sensitive:read. }
         authorId: { $ref: '#/components/schemas/UserId' }
         authorName: { type: string }
-        createdAt: { type: string, format: date-time }
+        createdAt:
+          type: string
+          format: date-time
+          description: >
+            When it was written; for a note copied from JobAdder (importedFrom),
+            when it was written there (when it was copied, if JobAdder gave no date).
+        importedFrom:
+          type: string
+          enum: [jobadder]
+          description: >
+            Copied from JobAdder by Bring into HyPlug (absent for a note written
+            here): history, so it never counts as what its author did (reports,
+            the dashboard, Catch me up). authorName is who brought it in.
         mentions:
           type: array
           description: The teammates tagged with @ in the note (each was told in their bell).

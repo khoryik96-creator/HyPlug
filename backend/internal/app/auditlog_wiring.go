@@ -35,6 +35,15 @@ func newAuditLog(d Deps, m *Modules) *auditlog.Module {
 				}
 				return out, err
 			}),
+			// Whose pay a jobadder salary view showed (salary views only).
+			"jobadder_person": auditlog.NamesFunc(func(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+				people, err := m.Jobadder.People(ctx, tx, ids)
+				out := make(map[string]string, len(people))
+				for id, p := range people {
+					out[id] = p.Name
+				}
+				return out, err
+			}),
 			"job": jobTitles, "job_order": jobTitles,
 			"company":  auditlog.NamesFunc(m.Companies.Names),
 			"job_lead": auditlog.NamesFunc(m.Leads.Names),

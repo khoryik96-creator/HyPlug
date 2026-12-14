@@ -106,6 +106,15 @@ describe("where they are now", () => {
     expect(lastContact([], [both], [candidate.email, candidate.altEmail])?.kind).toBe("Email");
   });
 
+  it("dates a note copied from JobAdder as it was written there, made by no one here", async () => {
+    const copied = { ...note("general", ago(400), "Daniel Lee"), importedFrom: "jobadder" as const };
+    reads({ notes: [copied], emails: [] });
+    renderWithClient(<WhereNow candidate={candidate} permissions={ALL} onMore={() => {}} now={NOW} />);
+    expect(await screen.findByText(/^Last contact: Note from JobAdder /)).toBeTruthy();
+    expect(screen.getByText(/^Last contact:/).textContent).not.toContain("Daniel Lee");
+    expect(lastContact([copied, note("call", ago(500))], [], [candidate.email])).toEqual({ kind: "Note from JobAdder", at: ago(400), by: null });
+  });
+
   it("is not there with no live job and no contact, nor reads what the role may not", async () => {
     const get = reads({ apps: [app(1, "rejected", 2), app(2, "placed", 30)], notes: [note("transcript", ago(1))] });
     const { client } = renderWithClient(<CandidateBanner candidate={candidate} canEdit={false}

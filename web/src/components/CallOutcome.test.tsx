@@ -112,6 +112,21 @@ describe("a call's outcome, in one tap (1.195.0)", () => {
     expect(screen.queryByRole("button", { name: /^Suggested/ })).toBeNull();
   });
 
+  it("still shows the suggestion being read when a word is typed meanwhile, without asking again", async () => {
+    mockGets(["automations.tasks:read"], { id: "cos_1", status: "done", outcome: "interested" });
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/notes/outcome-suggestions" ? { id: "cos_1", status: "reading" } : {},
+    ))) as never);
+    renderWithClient(<NoteForm subjectType="candidate" subjectId="cand_1" canSensitive={false} canSpeak={false} />);
+    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "call" } });
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Keen on the Finance Manager role, send the JD" } });
+    await waitFor(() => { expect(post).toHaveBeenCalled(); }, { timeout: 4000 });
+    // Read on the server (asked again after a moment): one more word typed in the meantime.
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Keen on the Finance Manager role, send the JD today" } });
+    expect(await screen.findByRole("button", { name: "Suggested: Interested" }, { timeout: 4000 })).toBeTruthy();
+    expect(post.mock.calls.filter((c) => c[0] === "/v1/notes/outcome-suggestions")).toHaveLength(1);
+  });
+
   it("drops the suggestion once the call is saved and the form cleared, and reads the next call afresh", async () => {
     mockGets(["automations.tasks:read"], { id: "cos_1", status: "done", outcome: "call_back" });
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(

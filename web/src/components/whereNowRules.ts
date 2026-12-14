@@ -47,7 +47,8 @@ const CONTACT_KIND: Partial<Record<Schemas["NoteKind"], string>> = {
 export interface Contact {
   kind: string;
   at: string;
-  by: string;
+  /** Who made it; null for a note copied from JobAdder (made there, by someone the note itself names). */
+  by: string | null;
 }
 
 /**
@@ -59,8 +60,10 @@ export function lastContact(notes: readonly Note[] | undefined, emails: readonly
   addresses: readonly (string | null | undefined)[]): Contact | null {
   const theirs = new Set(addresses.flatMap((a) => (a ? [a.trim().toLowerCase()] : [])));
   const all: Contact[] = [
-    ...(notes ?? []).flatMap((n) => {
+    ...(notes ?? []).flatMap((n): Contact[] => {
       const kind = CONTACT_KIND[n.kind];
+      // A note copied from JobAdder: dated as it was written there; whoever brought it in made no contact.
+      if (kind && n.importedFrom === "jobadder") return [{ kind: `${kind} from JobAdder`, at: n.createdAt, by: null }];
       return kind ? [{ kind, at: n.createdAt, by: n.authorName }] : [];
     }),
     ...(emails ?? []).flatMap((e) => {

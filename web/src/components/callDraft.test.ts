@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearToken, setToken } from "../auth";
 import { callPartsOf, clearCallDraft, clearCallDrafts, noCallParts, readCallDraft, setDraftsOwner, shownAnswers, writeCallDraft } from "./callDraft";
+import { localDay } from "./noteDates";
 
 const ALL = { keep: true, dictate: true, sensitive: true };
 
@@ -101,8 +102,17 @@ describe("a call page's draft", () => {
 describe("the parts of a call kept", () => {
   it("takes only what it can use", () => {
     expect(callPartsOf({ answers: { a: "yes", b: 3 }, other: 5, spoken: "said", sensitive: "yes", call: { text: 1 } }, ALL))
-      .toEqual({ answers: { a: "yes" }, other: "", spoken: "said", sensitive: false, call: null, waits: null });
+      .toEqual({ answers: { a: "yes" }, other: "", spoken: "said", sensitive: false, call: null, waits: null, outcome: null, remindOn: null });
     expect(callPartsOf({ call: { text: "the call", seconds: 60, keep: true } }, { ...ALL, keep: false }).call, "kept only by a role that may").toEqual({ text: "the call", seconds: 60, keep: false });
+  });
+
+  it("brings back how the call ended, and Call back's day unless it has gone by (1.195.0)", () => {
+    const day = localDay(1);
+    expect(callPartsOf({ outcome: "call_back", remindOn: day }, ALL)).toMatchObject({ outcome: "call_back", remindOn: day });
+    expect(callPartsOf({ outcome: "call_back", remindOn: "2020-01-01" }, ALL).remindOn, "a day gone by").toBeNull();
+    expect(callPartsOf({ outcome: "interested", remindOn: day }, ALL)).toMatchObject({ outcome: "interested", remindOn: null });
+    expect(callPartsOf({ outcome: "maybe" }, ALL).outcome, "not an outcome").toBeNull();
+    expect(noCallParts({ ...callPartsOf({}, ALL), outcome: "voicemail" }), "only how it ended: kept").toBe(false);
   });
 
   it("brings back a call being recorded as its words so far, to sort before saving: the rest of the call can still be recorded", () => {

@@ -28,10 +28,17 @@ type ImportedCompany struct {
 	CreatedAt      *time.Time
 }
 
-var webScheme = regexp.MustCompile(`(?i)^https?://`)
+var (
+	webScheme  = regexp.MustCompile(`(?i)^https?://`) // a web address's key is the same in any case
+	keptScheme = regexp.MustCompile(`^https?://`)     // as the database keeps a website: in lower case
+)
+
+// MatchedInBin is ImportCompany's matchedBy for a company in HyPlug's Bin
+// (id ""): it is not used, and no other is made beside it.
+const MatchedInBin = "in_bin"
 
 // ImportCompany is the company a JobAdder company is: matched (matchedBy
-// "website" or "name") or made ("").
+// "website" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompany) (id, matchedBy string, err error) {
 	q := store.New(tx)
 	var site *string
@@ -42,7 +49,7 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 		}
 		site = &s
 	}
-	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // a binned company keeps its name
+	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // one in the Bin is seen: none is made beside it
 		return "", "", err
 	}
 	match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
@@ -50,6 +57,8 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 		err = herr
 	}
 	switch {
+	case err == nil && match.Binned:
+		return "", MatchedInBin, nil
 	case err == nil && match.ByWebsite:
 		return match.ID, "website", nil
 	case err == nil:
@@ -58,8 +67,8 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 		return "", "", err
 	}
 	var website *string
-	if in.Website != nil && webScheme.MatchString(*in.Website) && utf8.RuneCountInString(*in.Website) <= 300 {
-		website = in.Website // kept as written when it is a web address
+	if in.Website != nil && keptScheme.MatchString(*in.Website) && utf8.RuneCountInString(*in.Website) <= 300 {
+		website = in.Website // kept as written when it is a web address HyPlug can hold (HTTPS://… stays in the archive)
 	}
 	phone := in.Phone
 	if phone != nil && utf8.RuneCountInString(*phone) > 40 {

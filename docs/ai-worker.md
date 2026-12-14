@@ -165,7 +165,8 @@ batch's numbers (`cv_reader_batch`) and, with every batch in, queues
 field in numpy (`learned/train.py`: Newton's method with a small L2 penalty;
 one CV in five held out by its number, the same each time), compares it with
 the rules on the held-out CVs, works out how likely a pick must be to be
-right 98 times in 100 (`sureFrom`), and sends the weights back
+right 98 times in 100 (`sureFrom`; a held-out CV none of whose values is
+right counts as a wrong pick), and sends the weights back
 (`cv_reader.fitted`); Go keeps them in `cv_reader_model`. Each
 `document.parse_cv` and `document.recheck_cv` then brings the newest weights
 in use (`learned`); the reader takes the likeliest value by them

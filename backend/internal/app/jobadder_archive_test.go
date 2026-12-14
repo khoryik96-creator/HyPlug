@@ -11,7 +11,9 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -113,6 +115,91 @@ func TestJobAdderPayIsHiddenWithoutCompensationReadAndFromTheAIRole(t *testing.T
 		require.True(t, errors.As(err, &pgErr), "%s: %v", table, err)
 		assert.Equal(t, "42501", pgErr.Code, "the AI role has no grant on %s", table)
 	}
+}
+
+func TestOpeningArchivePayCountsInTheLogOfWhoWasShownASalary(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	a.sameSalaryDay()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer)
+	_, err := a.importJobAdder(tenant.ID, syntheticJobAdder(), false)
+	require.NoError(t, err)
+	aina, ben := archivePerson(t, tenant.ID, "7"), archivePerson(t, tenant.ID, "8")
+	owner, recruiter, sourcer := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	open := func(token, id string) {
+		res := a.request(http.MethodGet, "/v1/jobadder/people/"+id, token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	open(recruiter.Token, aina)
+	open(recruiter.Token, aina)
+	open(recruiter.Token, ben) // no pay kept: nothing shown
+	open(sourcer.Token, aina)  // pay hidden from them
+
+	seen := a.seen(owner.Token, recruiter.ID)
+	require.Len(t, seen, 1, "%v", seen)
+	line := seen["jobadder:"+aina]
+	assert.Equal(t, 2, line.Count)
+	assert.Equal(t, "Aina Rahman", line.CandidateName.MustGet(), "named as the archive names her")
+	assert.Empty(t, a.seen(owner.Token, sourcer.ID))
+
+	res := a.request(http.MethodPost, "/v1/salary-views/export", owner.Token, map[string]any{"format": "csv", "kind": "jobadder"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Contains(t, string(res.Body), "JobAdder archive")
+	assert.Contains(t, string(res.Body), "Aina Rahman")
+	assertNoAmount(t, string(res.Body), "187654", "never an amount")
+}
+
+func TestBroughtInJobAdderNotesAreHistoryNotNewWork(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	e := syntheticJobAdder() // her call note of 1 Feb 2023
+	recent := time.Now().UTC().AddDate(0, 0, -3).Truncate(time.Second)
+	e.Note("11111111-0000-4000-8000-000000000002", `{"noteId":"11111111-0000-4000-8000-000000000002","type":"Phone call",`+
+		`"text":"Made-up call three days ago.","createdAt":"`+recent.Format(time.RFC3339)+`","candidates":[{"candidateId":7}]}`, "7")
+	e.Note("11111111-0000-4000-8000-000000000003", `{"noteId":"11111111-0000-4000-8000-000000000003","type":"Email",`+
+		`"text":"Made-up note JobAdder gave no date.","candidates":[{"candidateId":7}]}`, "7")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+
+	// She is already here, with a note written here first; Bring joins her.
+	here := a.createCandidate(recruiter, map[string]any{"firstName": "Aina", "lastName": "Rahman", "email": "aina.rahman@example.test"})
+	res := a.request(http.MethodPost, "/v1/notes", recruiter, map[string]any{"subjectType": "candidate", "subjectId": here.Id, "body": "Made-up note written here."})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	before := time.Now()
+	res = a.request(http.MethodPost, "/v1/jobadder/people/"+archivePerson(t, tenant.ID, "7")+"/bring", recruiter, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	var notes api.NoteList
+	a.request(http.MethodGet, "/v1/notes?subjectType=candidate&subjectId="+here.Id, recruiter, nil).JSON(&notes)
+	type line struct {
+		text     string
+		imported bool
+	}
+	got := make([]line, len(notes.Items))
+	for i, n := range notes.Items {
+		got[i] = line{strings.TrimSpace(n.Body[strings.LastIndex(n.Body, "\n")+1:]), n.ImportedFrom != nil} // its last line
+		if n.ImportedFrom != nil {
+			assert.Equal(t, api.NoteImportedFromJobadder, *n.ImportedFrom)
+		}
+	}
+	assert.Equal(t, []line{
+		{"Made-up note JobAdder gave no date.", true}, // dated when it was brought in
+		{"Made-up note written here.", false},
+		{"Made-up call three days ago.", true},
+		{"Keep  the spacing; 15/3 follow up.", true},
+	}, got, "newest first, each where it happened")
+	require.Len(t, notes.Items, 4)
+	assert.False(t, notes.Items[0].CreatedAt.Before(before.Add(-time.Second)), "no date in JobAdder: today")
+	assert.True(t, recent.Equal(notes.Items[2].CreatedAt), "%s", notes.Items[2].CreatedAt)
+	assert.True(t, time.Date(2023, 2, 1, 3, 0, 0, 0, time.UTC).Equal(notes.Items[3].CreatedAt), "%s", notes.Items[3].CreatedAt)
+
+	// History, not what anyone here did: Catch me up reads only the note
+	// written here.
+	caught := a.plainCatchUp(recruiter, "candidate", here.Id, http.StatusOK)
+	assert.Equal(t, 1, caught.Read.Notes)
+	assert.True(t, caught.LastContact.MustGet().At.Before(before), "the last contact is the note written here")
 }
 
 func fieldValue(fields []api.JobadderField, path ...string) string {

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"path"
 	"reflect"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,8 @@ type mergeOwn struct {
 	Work                json.RawMessage `json:"work,omitempty"`
 	Education           json.RawMessage `json:"education,omitempty"`
 	CompensationVersion *int32          `json:"compensationVersion,omitempty"`
+	// Who set the fields the merge filled, as it was on the candidate kept.
+	Sources json.RawMessage `json:"sources,omitempty"`
 }
 
 // moverName names a module's part of a merge's record: its package
@@ -131,6 +134,19 @@ func keepMerge(ctx context.Context, q *store.Queries, keepID, dupID string, befo
 		KeptID: keepID, DuplicateID: dupID, KeptBefore: enc[0], KeptAfter: enc[1], Filled: filled,
 		Own: enc[2], Moved: enc[3], UndoUntil: time.Now().Add(UndoMergeFor),
 	})
+}
+
+// lockMerging holds candidates for a merge or an undo until the transaction
+// ends, always in id order (two never wait on each other): a second merge of
+// the same duplicate waits for the first, then finds them merged away.
+func lockMerging(ctx context.Context, q *store.Queries, ids ...string) error {
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	for _, id := range ids {
+		if err := q.LockCandidateMerging(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // hide hides a merged duplicate as the Bin hides a record (seeing the Bin

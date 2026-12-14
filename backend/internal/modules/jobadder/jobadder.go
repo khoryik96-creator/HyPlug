@@ -29,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
 // Files is the file store the archive's files are kept in (each checked for
@@ -59,10 +60,11 @@ type Candidates interface {
 	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming) (Brought, error)
 }
 
-// Notes writes a note in the caller's transaction (the notes module).
+// Notes writes a note copied from JobAdder in the caller's transaction (the
+// notes module): a plain note marked as from JobAdder, dated as JobAdder
+// dated it (writtenAt; today when nil), never counted as anyone's activity.
 type Notes interface {
-	AddNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, kind, body string, sensitive bool,
-		outcome string, reminders []time.Time) (string, error) // a JobAdder note copies with no outcome or reminder
+	ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID, body, from string, writtenAt *time.Time) (string, error)
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the
@@ -91,17 +93,30 @@ type ContactIn struct {
 // Clients finds a JobAdder company or contact in HyPlug by the duplicate
 // rules' exact keys only (matchedBy says which: website, name or email),
 // else makes it, marked as from JobAdder, in the caller's transaction (the
-// companies and contacts modules). Nothing is queued.
+// companies and contacts modules). Nothing is queued. One found in HyPlug's
+// Bin is matchedBy InBin (id ""): it is not used, and none is made beside it.
 type Clients interface {
 	Company(ctx context.Context, tx pgx.Tx, in CompanyIn) (id, matchedBy string, err error)
 	Contact(ctx context.Context, tx pgx.Tx, in ContactIn) (id, matchedBy string, err error)
+}
+
+// InBin is a company or contact found in HyPlug's Bin (Clients' matchedBy),
+// and why a record is only in the archive: it, or the company, contact or
+// job it hangs off, is in HyPlug's Bin (until restored: a later run brings
+// it in then).
+const InBin = "in_bin"
+
+// Bin says which of some HyPlug companies, contacts and jobs are in
+// HyPlug's Bin (those modules): the import puts nothing on one.
+type Bin interface {
+	InBin(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 }
 
 // JobIn is a JobAdder job as the jobs module takes it.
 type JobIn struct {
 	CompanyID                           string
 	ContactID                           *string
-	Title, Status                       string // Status: open, closed or filled
+	Title, Status                       string // Status: open, on_hold, filled or closed
 	SourceStatus, Location, Description *string
 	CreatedAt                           *time.Time
 }
@@ -142,6 +157,10 @@ type Deps struct {
 	Clients    Clients
 	Jobs       Jobs
 	Placements Placements
+	Bin        Bin
+	// Zone is the agency's time zone (HP_TIME_ZONE): the day and year a
+	// JobAdder job was made there, as JobAdder's own reports count them.
+	Zone *time.Location
 }
 
 // Module is the jobadder module.
@@ -160,6 +179,11 @@ func New(pool *pgxpool.Pool, files Files, deps Deps) *Module {
 func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
 	return m.service.Import(ctx, opts)
 }
+
+// RecordSalaryViewsWith counts each opening of an archive person's page
+// that shows their pay in the log of who was shown a salary (the auditlog
+// module).
+func (m *Module) RecordSalaryViewsWith(r salaryview.Recorder) { m.service.salaryViews = r }
 
 // PersonName is an archive person as an imported placement names them.
 type PersonName struct {

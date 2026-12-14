@@ -172,6 +172,10 @@ func TestSameName(t *testing.T) {
 		{"Nurulhuda binti Ismail", "Nurul Huda bt. Ismail"}, // one word or two, beside binti
 		{"M. Farid bin Hassan", "Muhammad Farid b. Hassan"}, // an initial, beside bin
 		{"Siti binti Ahmad", "Siti Aminah binti Ahmad"},     // a first name left out
+		{"Ravi", "Ravi a/l Kumar"},                          // the given name alone, beside a/l
+		{"M. Hassan", "Muhammad Farid bin Hassan"},          // an initial for the given name
+		{"Nurulhuda Ismail", "Nurul Huda binti Ismail"},     // one word or two, one side with binti
+		{"Nurul Huda Ismail", "Nurulhuda binti Ismail"},     // and the other way
 	}
 	for _, c := range agree {
 		assert.True(t, SameName(c[0], c[1]), "%q and %q", c[0], c[1])
@@ -192,6 +196,12 @@ func TestSameName(t *testing.T) {
 		{"Ahmad bin Ismail", "Ismail bin Ahmad"},
 		{"Ravi a/l Kumar", "Kumar a/l Ravi"},
 		{"Ahmad bin Ismail", "Ahmad Ismail bin Yusof"}, // another father
+		// Only the father's part agrees, said by one name alone: a father
+		// sending his child's CV, or keeping the family's number.
+		{"Ismail", "Ahmad bin Ismail"},
+		{"Ahmad", "Siti Aminah binti Ahmad"},
+		{"Kumar", "Ravi a/l Kumar"},
+		{"Encik Ismail", "Ahmad b. Ismail"},
 	}
 	for _, c := range differ {
 		assert.False(t, SameName(c[0], c[1]), "%q and %q", c[0], c[1])

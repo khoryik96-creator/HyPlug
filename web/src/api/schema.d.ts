@@ -6332,7 +6332,7 @@ export interface paths {
         put?: never;
         /**
          * Suggest how a call ended, from what its note says
-         * @description Once the server has learned from enough calls saved with an outcome (200 across its companies), the note's words (salary, money and numbers taken out) are read by the meaning model on this server and weighed by what was learned: ask for the suggestion until it is done or none. Below that, for a kind of note without an outcome, or with no model learned, it is none at once. A suggestion is only shown: the call is saved with an outcome only when its writer taps one. Nothing is kept of the words.
+         * @description Once the server has learned from enough calls saved with an outcome (200 across its companies), the note's words (salary, money and numbers taken out) are read by the meaning model on this server and weighed by what was learned: ask for the suggestion until it is done or none. Below that, for a kind of note without an outcome, with no model learned, or past 20 a minute (1,000 a day) for one person, it is none at once. A suggestion is only shown: the call is saved with an outcome only when its writer taps one. Nothing is kept of the words.
          */
         post: operations["suggestCallOutcome"];
         delete?: never;
@@ -8642,10 +8642,10 @@ export interface components {
             to?: string;
         };
         /**
-         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note).
+         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note), jobadder (a JobAdder archive person's page with their pay).
          * @enum {string}
          */
-        SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link";
+        SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link" | "jobadder";
         SalaryView: {
             id: components["schemas"]["SalaryViewId"];
             /**
@@ -8658,8 +8658,8 @@ export interface components {
             /** @description Their name; an API key's name, or "API key". */
             userName: string;
             kind: components["schemas"]["SalaryViewKind"];
-            /** @description Whose salary (null for a list, search or export). */
-            candidateId: components["schemas"]["CandidateId"] | null;
+            /** @description Whose salary: a candidate, or for jobadder a JobAdder archive person (jap_...); null for a list, search or export. */
+            candidateId: string | null;
             candidateName: string | null;
             /** @description How many different candidates' salaries a list, search or export showed that day (1 for one candidate). */
             candidates: number;
@@ -15010,8 +15010,16 @@ export interface components {
             sensitive: boolean;
             authorId: components["schemas"]["UserId"];
             authorName: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was written; for a note copied from JobAdder (importedFrom), when it was written there (when it was copied, if JobAdder gave no date).
+             */
             createdAt: string;
+            /**
+             * @description Copied from JobAdder by Bring into HyPlug (absent for a note written here): history, so it never counts as what its author did (reports, the dashboard, Catch me up). authorName is who brought it in.
+             * @enum {string}
+             */
+            importedFrom?: "jobadder";
             /** @description The teammates tagged with @ in the note (each was told in their bell). */
             mentions: components["schemas"]["NoteMention"][];
             /** @description Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes. */

@@ -8,6 +8,12 @@ VALUES (app_current_tenant(), @kept_id, @duplicate_id, @kept_before, @kept_after
         coalesce(app_current_user(), 'system'), @undo_until)
 RETURNING id;
 
+-- Merges and undos of the same candidates take turns: each holds the
+-- candidates (in id order) until its transaction ends, so a second merge of a
+-- duplicate waits, then finds them merged away.
+-- name: LockCandidateMerging :exec
+SELECT pg_advisory_xact_lock(hashtextextended('candidate merge ' || app_current_tenant() || ' ' || @candidate_id::text, 0));
+
 -- The merge to undo or purge, held until the transaction ends.
 -- name: LockMerge :one
 SELECT * FROM candidate_merge WHERE id = @id FOR UPDATE;
@@ -76,6 +82,16 @@ UPDATE candidate_compensation SET candidate_id = @to_id WHERE candidate_id = @fr
 -- Fields an undo empties again: who set them is forgotten.
 -- name: ForgetFieldSources :exec
 DELETE FROM candidate_field_source WHERE candidate_id = @candidate_id AND field = ANY(@fields::text[]);
+
+-- Who set the fields a merge fills on the candidate kept, as it was before (a
+-- field a person emptied, a CV's suggestion, a "Keep mine"): an undo puts it
+-- back. (jsonb_populate_record(...)).*, as RestoreApplications does.
+-- name: FieldSourcesSnapshot :one
+SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.field), '[]'::jsonb)::jsonb AS rows
+FROM candidate_field_source s WHERE s.candidate_id = @candidate_id AND s.field = ANY(@fields::text[]);
+
+-- name: RestoreFieldSources :exec
+INSERT INTO candidate_field_source SELECT (jsonb_populate_record(NULL::candidate_field_source, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x;
 
 -- The duplicates merged into a candidate, and into those, and so on, still
 -- kept hidden for an undo: they go with the candidate when the candidate is

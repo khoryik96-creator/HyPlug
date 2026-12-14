@@ -114,6 +114,21 @@ func TestLiveNotesSayWhereTheyCameFromAndSplitLongText(t *testing.T) {
 	assert.Equal(t, long, joined.String(), "the whole text, in order")
 }
 
+// A note's subject, type or author as extracted can be of any length: the
+// notes it becomes still hold its text (none too long, none lost).
+func TestLiveNotesWithAHugeSubjectStillHoldTheirText(t *testing.T) {
+	subject, kind, body := strings.Repeat("s", 20000), strings.Repeat("k", 5000), "Called about a made-up role."
+	var notes []string
+	require.NotPanics(t, func() { notes = LiveNotes(Note{Kind: &kind, Author: &kind, Subject: &subject, Body: &body}, 0) })
+	require.Len(t, notes, 1)
+	assert.LessOrEqual(t, utf8.RuneCountInString(notes[0]), maxLiveNote)
+	assert.True(t, strings.HasSuffix(notes[0], "\n\n"+body), "the text whole")
+	assert.Contains(t, notes[0], strings.Repeat("s", 100)+"…", "the subject cut, saying so")
+
+	empty := ""
+	require.Len(t, LiveNotes(Note{Subject: &subject, Body: &empty}, 0), 1, "a note of no text is still one note")
+}
+
 func TestPathsAndFileNames(t *testing.T) {
 	ids, ok := PathIDs(routeCandidateFile, "/candidates/7/attachments/99?x=1")
 	require.True(t, ok)
@@ -121,6 +136,10 @@ func TestPathsAndFileNames(t *testing.T) {
 	_, ok = PathIDs(routeCandidateFile, "/candidates/7/attachments")
 	assert.False(t, ok)
 	assert.Equal(t, "candidates/7/attachments/99", SourceKey("/candidates/7/attachments/99?x=1"))
+	long, other := "/candidates/7/attachments/"+strings.Repeat("9", 400), "/candidates/7/attachments/"+strings.Repeat("9", 399)+"8"
+	assert.Equal(t, maxSourceKey, utf8.RuneCountInString(SourceKey(long)), "a long one as long as a key holds")
+	assert.Equal(t, SourceKey(long), SourceKey(long+"?again=1"), "the same on every run")
+	assert.NotEqual(t, SourceKey(long), SourceKey(other), "and no other path's")
 
 	listed := Listed([]byte(`{"items":[{"attachmentId":98},{"attachmentId":99,"fileName":"../CV\u0007.pdf","type":"Resume"}]}`), "99")
 	assert.Equal(t, "CV.pdf", FileName(listed, "", "99"), "no folders, no control characters")
@@ -144,4 +163,11 @@ func TestSearchTermsAndCVKinds(t *testing.T) {
 		assert.Equal(t, want, TakenAsCV(&k), kind)
 	}
 	assert.True(t, TakenAsCV(nil))
+}
+
+func TestTheNotesALongNoteBecomesKeepItsDateAndOrder(t *testing.T) {
+	assert.Nil(t, PartWritten(nil, 0), "no date in JobAdder: today's")
+	at := time.Date(2023, 2, 1, 3, 0, 0, 0, time.UTC)
+	assert.Equal(t, at, *PartWritten(&at, 0))
+	assert.Equal(t, at.Add(2*time.Millisecond), *PartWritten(&at, 2), "each later part a moment later, so they stay in order")
 }

@@ -120,6 +120,11 @@ func (s *Service) Merge(ctx context.Context, p authz.Principal, keepID, dupID st
 			}
 		}
 		q := store.New(tx)
+		// Another merge or undo of either goes first: then the duplicate
+		// merged away meanwhile is not found, and nothing moves twice.
+		if err := lockMerging(ctx, q, keepID, dupID); err != nil {
+			return err
+		}
 		keepRow, err := q.GetCandidate(ctx, keepID)
 		if database.IsNoRows(err) {
 			return apperr.NotFound("candidate")
@@ -182,10 +187,16 @@ func (s *Service) mergeRows(ctx context.Context, tx pgx.Tx, keepRow, dupRow stor
 	}
 	before, dup := fromRow(keepRow).Profile, fromRow(dupRow).Profile
 	after, filled := FillFrom(before, dup)
-	// Who set the duplicate's values, read before it goes.
+	// Who set the duplicate's values, read before it goes; and who set the
+	// kept candidate's fields that fill, for an undo to put back.
 	dupSources, err := loadSources(ctx, q, dupID)
 	if err != nil {
 		return keepRow, err
+	}
+	if len(filled) > 0 {
+		if own.Sources, err = q.FieldSourcesSnapshot(ctx, store.FieldSourcesSnapshotParams{CandidateID: keepID, Fields: filled}); err != nil {
+			return keepRow, err
+		}
 	}
 	// The duplicate is hidden first: its email may be moving to the kept
 	// candidate (one hidden as the Bin hides holds none).
@@ -229,6 +240,9 @@ func (s *Service) mergeRows(ctx context.Context, tx pgx.Tx, keepRow, dupRow stor
 // belongs to keepID joins them.
 func (m *Module) MergeInto(ctx context.Context, tx pgx.Tx, keepID, dupID string) error {
 	q := store.New(tx)
+	if err := lockMerging(ctx, q, keepID, dupID); err != nil {
+		return err
+	}
 	keepRow, err := q.GetCandidate(ctx, keepID)
 	if err != nil {
 		return err

@@ -23,7 +23,10 @@ import (
 // part (Muhammad, Nur, Siti alone are too many people). When both names say
 // whose child they are (bin, binti, a/l...), each part is compared with the
 // same part only: Ahmad bin Ismail and Ismail bin Ahmad are a son and his
-// father, who may share a number. An empty name agrees with none.
+// father, who may share a number. When only one says it, the other must
+// agree with the given name too, not with the father's alone: "Ismail"
+// sending Ahmad bin Ismail's CV is most likely his father. An empty name
+// agrees with none.
 func SameName(a, b string) bool {
 	x, xFather := nameParts(a)
 	y, yFather := nameParts(b)
@@ -32,8 +35,26 @@ func SameName(a, b string) bool {
 		father, strongFather := wordsAgree(xFather, yFather)
 		return given && father && (strongGiven || strongFather)
 	}
+	if len(xFather) > 0 && len(x) > 0 && len(yFather) == 0 && !agreesWithGiven(y, x) ||
+		len(yFather) > 0 && len(y) > 0 && len(xFather) == 0 && !agreesWithGiven(x, y) {
+		return false
+	}
 	same, strong := wordsAgree(append(x, xFather...), append(y, yFather...))
 	return same && strong
+}
+
+// agreesWithGiven reports whether a word of a name written without the
+// father's is one of the given name's (whole, or an initial for it).
+func agreesWithGiven(plain, given []string) bool {
+	plain, given = joinSplitWords(plain, given), joinSplitWords(given, plain)
+	for _, w := range plain {
+		for _, v := range given {
+			if w == v || initialOf(w, v) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // wordsAgree reports whether every word of the shorter of two names is one

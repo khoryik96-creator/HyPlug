@@ -59,13 +59,20 @@ def sentences(text: str) -> list[str]:
 
 
 def _cut(text: str) -> int:
-    """Where to cut a long stretch: after a comma near the limit, else between words."""
+    """Where to cut a long stretch: after a comma near the limit, else between
+    words, else (a script written without spaces) at the limit, never inside a
+    number's placeholder, which Go would not find to put the number back."""
     for mark in (", ", "; "):
         at = text.rfind(mark, LONGEST // 2, LONGEST)
         if at > 0:
             return at + 1  # the comma stays with the words before it
     at = text.rfind(" ", LONGEST // 2, LONGEST)
-    return at if at > 0 else LONGEST
+    if at > 0:
+        return at
+    for placeholder in _PLACEHOLDER.finditer(text, 0, LONGEST + 8):
+        if placeholder.start() < LONGEST < placeholder.end():
+            return placeholder.start() or placeholder.end()
+    return LONGEST
 
 
 def anchors(section: DictationSection) -> list[str]:

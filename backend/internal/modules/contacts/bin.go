@@ -57,6 +57,20 @@ func (m *Module) MoveToCompany(ctx context.Context, tx pgx.Tx, fromID, toID stri
 	return err
 }
 
+// InBin returns which of ids are in the Bin (the JobAdder import puts
+// nothing on one).
+func (m *Module) InBin(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
+	q := store.New(tx)
+	if err := q.ShowBinnedContactsForImport(ctx); err != nil {
+		return nil, err
+	}
+	out, err := q.ContactsInBin(ctx, ids)
+	if herr := q.HideBinnedContactsAfterImport(ctx); err == nil {
+		err = herr
+	}
+	return out, err
+}
+
 // Purge deletes binned contacts for good (their checks go with them).
 func (m *Module) Purge(ctx context.Context, tx pgx.Tx, ids []string) error {
 	_, err := store.New(tx).PurgeContacts(ctx, ids)

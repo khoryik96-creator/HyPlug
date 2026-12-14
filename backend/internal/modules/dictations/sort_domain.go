@@ -71,6 +71,9 @@ type SortedText struct {
 // made one up): nothing is filled in, the notes stay as spoken.
 const lost = "The AI did not keep every number in the notes: nothing was sorted, the notes stay as spoken."
 
+// roughLost is lost for a rough sort, which no AI made (1.195.0).
+const roughLost = "Not every number in the notes came back from sorting them roughly: nothing was sorted, the notes stay as spoken."
+
 // Restore puts the numbers back into the AI's sorting, keeping only the
 // sections asked for, in their order. None may be made up and, for a
 // person's own notes (every), every number must come back at least once;
