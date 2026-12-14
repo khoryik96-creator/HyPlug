@@ -93,6 +93,8 @@ _PLACE_FILLER = {"of", "and", "&", "the", "/", "-", "–", "·", "|", "(", ")"}
 # where someone lives (is_town): the work-history and name readers keep PLACES.
 _TOWN_GROUPS = (
     "setapak sentul kepong",
+    "kulim bayan lepas prai butterworth senai pasir gudang sepang kemaman bintulu sibu sandakan tawau",
+    "semenyih dickson",
     "tampines jurong woodlands punggol sengkang bedok yishun hougang serangoon",
     "makati taguig pasig cebu davao mandaluyong pasay",
     "surabaya bandung medan batam yogyakarta semarang tangerang bekasi",
@@ -109,7 +111,7 @@ _TOWN_NAMES = re.compile(
 )
 # A part of a town, beside its name: "Bangsar South", "Jurong West", "Metro
 # Manila", "Jakarta Selatan".
-_TOWN_SIDE = {"north", "south", "east", "west", "central", "metro"}
+_TOWN_SIDE = {"north", "south", "east", "west", "central", "metro", "port"}  # "Port Klang"
 _TOWN_SIDE |= {"utara", "selatan", "barat", "timur", "pusat"}  # in Malay and Indonesian
 # Places in PLACES that are no town: how or across which region someone works.
 _NO_TOWN = {"remote", "hybrid", "onsite", "wfh", "asia", "apac", "asean", "region"}

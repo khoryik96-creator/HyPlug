@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 from .dates import RANGE_RE, YEAR_RE, find_range
-from .experience import trim
+from .job_line import trim
 from .layout import BULLET, Line
 from .vocab import INSTITUTION_RE, QUALIFICATION_RE, strip_duration
 

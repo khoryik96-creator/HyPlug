@@ -105,6 +105,35 @@ func TestANewCVBringsTheProfileUpToDate(t *testing.T) {
 	})
 }
 
+// The current job names no employer ("Finance Manager, 2019 - Present"): the
+// profile's current title is still that job's, never an older job's with its
+// employer, and no employer is selected for the industry.
+func TestACurrentJobWithoutItsEmployerIsStillTheCurrentOne(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	c := a.createCandidate(token, map[string]any{"firstName": "Hafiz", "lastName": "Hassan"})
+	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(ctx) }()
+	const text = "MOHD HAFIZ BIN HASSAN\nCheras\nWORK HISTORY\nFinance Executive | Sampel Trading Sdn Bhd | 2014 - 2019\nFinance Manager | 2019 - Present\n"
+	current := cvJob("Finance Manager", "", "2019 - Present", "2019", true)
+	current.Company = nullable.NewNullNullable[api.SourcedText]()
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "cv.pdf", minimalPDF)
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var doc api.Document
+	res.JSON(&doc)
+	older := cvJob("Finance Executive", "Sampel Trading Sdn Bhd", "2014 - 2019", "2014", false)
+	older.EndDate = nullable.NewNullableWithValue("2019")
+	readNewCV(t, a, conn, doc.Id, text, cvProfile("Cheras", older, current))
+
+	assert.Nil(t, a.getDocument(token, doc.Id).ParsedProfile.MustGet().SelectedEmployerIndex, "no employer is picked in its place")
+	got := getCandidate(t, a, token, c.Id)
+	assert.Equal(t, "Finance Manager", got.CurrentTitle.MustGet(), "the job they have now")
+	assert.True(t, got.CurrentCompany.IsNull() || !got.CurrentCompany.IsSpecified(), "not the old employer: %+v", got.CurrentCompany)
+}
+
 func TestTheProfileUpdateNeverCostsTheCVsDetails(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)

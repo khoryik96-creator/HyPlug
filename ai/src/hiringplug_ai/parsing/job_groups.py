@@ -35,14 +35,14 @@ def with_employers(jobs: list[Job]) -> list[Job]:
     i = 0
     while i < len(jobs):
         head = jobs[i]
-        span = (head.dates.start, head.dates.end, head.dates.current)
         roles = []
         j = i + 1
         while (
             j < len(jobs)
             and jobs[j].title
             and jobs[j].company in (None, head.company)  # a role naming the same employer continues the run
-            and _within(jobs[j].dates.start, span)
+            # from its start to its end: a role going on after the employer's span is a later job
+            and _span_within(jobs[j], head)
         ):
             roles.append(jobs[j])
             j += 1
