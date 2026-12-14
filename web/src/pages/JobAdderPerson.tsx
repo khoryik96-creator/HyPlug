@@ -9,15 +9,13 @@ import { downloadFrom } from "../api/files";
 import { jobadderPersonKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BringIn } from "../components/jobadder/BringIn";
-import { archiveBadge, fieldPath } from "../components/jobadder/jobadder";
+import { archiveBadge, archiveDay, fieldPath } from "../components/jobadder/jobadder";
 import { useTabName } from "../components/openRecords";
 import { fileSize } from "./Backups";
 import "../components/jobadder/archive.css";
 
 type Person = Schemas["JobadderPerson"];
 type File = Schemas["JobadderFile"];
-
-const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function Fields({ fields }: { fields: Schemas["JobadderField"][] }) {
   return (
@@ -54,7 +52,7 @@ function Notes({ person }: { person: Person }) {
         const files = person.files.filter((f) => f.noteId === n.id);
         return (
           <article key={n.id} className="archive-note">
-            <div className="muted small">{[n.kind, n.author, n.notedAt && day(n.notedAt)].filter(Boolean).join(" · ")}</div>
+            <div className="muted small">{[n.kind, n.author, n.notedAt && archiveDay(n.notedAt)].filter(Boolean).join(" · ")}</div>
             {n.subject && <strong>{n.subject}</strong>}
             <p className="archive-note-body">{n.body ?? ""}</p>
             {files.length > 0 && <Files personId={person.id} files={files} />}
@@ -84,13 +82,9 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
         {work && <div>{work}</div>}
         {contact && <div className="muted">{contact}</div>}
       </header>
-      {p.candidateId ? (
-        <p className="panel" role="status">
-          Brought into HyPlug{p.broughtAt ? ` on ${day(p.broughtAt)}` : ""}. <a href={`#/candidates/${p.candidateId}`}>Open {p.fullName} in HyPlug</a>
-        </p>
-      ) : permissions.includes("candidates:create") && <BringIn personId={p.id} name={p.fullName} />}
+      <BringIn person={p} canBring={permissions.includes("candidates:create")} />
       <p className="panel archive-readonly small">
-        Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {day(p.importedAt)}): nothing here can be changed.
+        Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {archiveDay(p.importedAt)}): nothing here can be changed.
       </p>
       <section className="panel" aria-label="Their record">
         <h3>Their record</h3>

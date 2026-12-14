@@ -9,6 +9,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { candidatesKey, jobadderKey } from "../../api/keys";
 import { fieldName } from "../activityText";
 import { ErrorMessage } from "../ErrorMessage";
+import { archiveDay } from "./jobadder";
 
 const BY: Record<string, string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
 const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
@@ -23,7 +24,12 @@ export function broughtText(b: Schemas["JobadderBrought"]): string {
   return `${how} ${kept} brought in.${left}`;
 }
 
-export function BringIn({ personId, name }: { personId: string; name: string }) {
+/**
+ * Bring into HyPlug, or who they are in HyPlug once brought in. What bringing them in did stays said
+ * after the page reloads them as brought in (it is kept here, not in the page's data).
+ */
+export function BringIn({ person, canBring }: { person: Schemas["JobadderPerson"]; canBring: boolean }) {
+  const { id: personId, fullName: name } = person;
   const client = useQueryClient();
   const bring = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/jobadder/people/{personId}/bring", { params: { path: { personId } } })),
@@ -41,6 +47,14 @@ export function BringIn({ personId, name }: { personId: string; name: string }) 
       </p>
     );
   }
+  if (person.candidateId) {
+    return (
+      <p className="panel" role="status">
+        Brought into HyPlug{person.broughtAt ? ` on ${archiveDay(person.broughtAt)}` : ""}. <a href={`#/candidates/${person.candidateId}`}>Open {name} in HyPlug</a>
+      </p>
+    );
+  }
+  if (!canBring) return null;
   return (
     <div className="panel archive-bring">
       <div className="row spread">

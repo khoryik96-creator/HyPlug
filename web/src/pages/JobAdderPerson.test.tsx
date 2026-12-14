@@ -60,7 +60,8 @@ describe("a JobAdder archive page", () => {
   });
 
   it("brings them into HyPlug and says what it did, with a link to the candidate", async () => {
-    serve(aina());
+    // The page is read again once they are brought in: what was done stays said.
+    vi.spyOn(api, "GET").mockResolvedValueOnce(ok(aina())).mockResolvedValue(ok(aina({ candidateId: "cand_9", broughtAt: "2026-12-10T00:00:00Z" })));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidateId: "cand_9", joined: true, by: "email", filled: ["phone"], notesAdded: 1, filesAdded: 1, filesLeft: 1 }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Bring into HyPlug" }));
@@ -68,6 +69,9 @@ describe("a JobAdder archive page", () => {
     expect(said.textContent).toContain("They were in HyPlug already (the same email): joined to that candidate, filling in phone. 1 note and 1 CV brought in. 1 file stays on this page.");
     expect(within(said).getByRole("link", { name: "Open Aina Rahman in HyPlug" }).getAttribute("href")).toBe("#/candidates/cand_9");
     expect(post).toHaveBeenCalledWith("/v1/jobadder/people/{personId}/bring", { params: { path: { personId: "jap_1" } } });
+    await vi.waitFor(() => { expect(api.GET).toHaveBeenCalledTimes(2); });
+    await new Promise((r) => { setTimeout(r, 0); });
+    expect(screen.getByRole("status").textContent).toContain("joined to that candidate, filling in phone. 1 note and 1 CV brought in.");
   });
 
   it("says who already has their email when someone who may not change candidates brings them in", async () => {
