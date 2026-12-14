@@ -42,6 +42,15 @@ func fitsIn(s *string, n int) *string {
 // job's version now.
 func (m *Module) ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in ImportedJob) (string, int, bool, error) {
 	q := store.New(tx)
+	if in.ContactID != nil { // as a job made here: its contact works at its company (one found by email may work elsewhere)
+		info, err := m.service.contacts.Info(ctx, tx, []string{*in.ContactID})
+		if err != nil {
+			return "", 0, false, err
+		}
+		if c, ok := info[*in.ContactID]; !ok || c.CompanyID != in.CompanyID {
+			in.ContactID = nil
+		}
+	}
 	location, description, status := fitsIn(in.Location, 200), fitsIn(in.Description, 20000), fitsIn(in.SourceStatus, 200)
 	if id == "" {
 		intake := time.Now().UTC()

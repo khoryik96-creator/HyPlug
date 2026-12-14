@@ -142,6 +142,9 @@ type Deps struct {
 	Clients    Clients
 	Jobs       Jobs
 	Placements Placements
+	// Zone is the agency's time zone (HP_TIME_ZONE): the day and year a
+	// JobAdder job was made there, as JobAdder's own reports count them.
+	Zone *time.Location
 }
 
 // Module is the jobadder module.

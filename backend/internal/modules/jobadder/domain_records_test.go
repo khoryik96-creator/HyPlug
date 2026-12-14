@@ -112,3 +112,21 @@ func TestInvoices(t *testing.T) {
 	assert.True(t, Exact("-120.50"), "a credit")
 	assert.False(t, Exact("1,200"))
 }
+
+func TestDatesAreTheDaysAsWrittenWhateverTheirZone(t *testing.T) {
+	p := ReadPlacement([]byte(`{"startDate":"2022-05-02T00:00:00+08:00","endDate":"2022-11-01T00:00:00+08:00",` +
+		`"guaranteeEndDate":"2022-07-31T00:00:00+08:00"}`))
+	require.NotNil(t, p.StartDate)
+	require.NotNil(t, p.EndDate)
+	assert.Equal(t, "2022-05-02", p.StartDate.Format("2006-01-02"), "midnight in Kuala Lumpur is still 2 May, not 1 May in UTC")
+	assert.Equal(t, "2022-11-01", p.EndDate.Format("2006-01-02"))
+	assert.Equal(t, 90, p.GuaranteeDays)
+
+	inv := ReadInvoice([]byte(`{"invoiceId":1,"invoiceDate":"2023-01-01T00:00:00+08:00"}`))
+	require.NotNil(t, inv.On)
+	assert.Equal(t, 2023, inv.On.Year(), "an invoice of New Year's Day counts in its own year")
+	assert.Equal(t, "2023-01-01", inv.On.Format("2006-01-02"))
+
+	p = ReadPlacement([]byte(`{"startDate":"2022-05-02"}`))
+	assert.Equal(t, "2022-05-02", p.StartDate.Format("2006-01-02"))
+}

@@ -128,11 +128,11 @@ func (im *importer) writeInvoices(ctx context.Context, tx pgx.Tx, batch []invoic
 	for _, inv := range batch {
 		sha := sha256Hex(inv.raw)
 		old, found := have[inv.key]
-		if found && old.RecordSha256 == sha {
+		jobID := opt(jobs[inv.jobID])
+		if found && old.RecordSha256 == sha && (old.JobOrderID != nil || jobID == nil) { // one of no job is put on it once it is made
 			c.Unchanged++
 			continue
 		}
-		jobID := opt(jobs[inv.jobID])
 		if jobID == nil {
 			c.NoJob++
 		}

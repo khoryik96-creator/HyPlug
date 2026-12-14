@@ -292,6 +292,7 @@ func NewModules(d Deps) *Modules {
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
 		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs}, Placements: jobadderPlacements{m.Placements},
+		Zone: d.Config.TimeZone,
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	// scaffold:constructors

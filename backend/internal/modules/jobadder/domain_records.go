@@ -35,6 +35,25 @@ const (
 	routeJobInvoice       = "/jobs/{jobId}/invoices/{invoiceId}"
 )
 
+// day is the first of keys that reads as a calendar day, the day as
+// written (at midnight UTC): "2022-05-02T00:00:00+08:00" is 2 May, not the
+// 1 May it is in UTC. Start, end, guarantee and invoice dates are days.
+func day(o map[string]json.RawMessage, keys ...string) *time.Time {
+	for _, k := range keys {
+		s := text(o, k)
+		if s == nil {
+			continue
+		}
+		for _, layout := range timeLayouts {
+			if t, err := time.Parse(layout, strings.TrimSpace(*s)); err == nil {
+				d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+				return &d
+			}
+		}
+	}
+	return nil
+}
+
 // Ref is a short reference inside a record (a contact's company, a job's
 // contact): its JobAdder id and the name given.
 type Ref struct {
@@ -266,7 +285,7 @@ func ReadPlacement(record []byte) Placement {
 	job := object(o["job"])
 	p := Placement{Job: refOf(o, "job", "jobId"), Person: refOf(o, "candidate", "candidateId"), Company: refOf(job, "company", "companyId"),
 		JobTitle: firstText(job, "jobTitle", "title"), SourceStatus: named(o, "status"),
-		StartDate: moment(o, "startDate"), EndDate: moment(o, "endDate"), CreatedAt: moment(o, "createdAt", "dateCreated"), Money: ReadMoney(record)}
+		StartDate: day(o, "startDate"), EndDate: day(o, "endDate"), CreatedAt: moment(o, "createdAt", "dateCreated"), Money: ReadMoney(record)}
 	if p.Company.ID == "" {
 		p.Company = refOf(o, "company", "companyId")
 	}
@@ -309,9 +328,9 @@ func guaranteeDays(o map[string]json.RawMessage, start *time.Time) int {
 		}
 	}
 	if days < 0 && start != nil {
-		if end := moment(o, "guaranteeEndDate", "guaranteeExpiryDate", "guaranteeDate"); end != nil {
+		if end := day(o, "guaranteeEndDate", "guaranteeExpiryDate", "guaranteeDate"); end != nil {
 			days = int(end.Sub(*start).Hours() / 24)
-		} else if end := moment(g, "endDate", "expiryDate"); end != nil {
+		} else if end := day(g, "endDate", "expiryDate"); end != nil {
 			days = int(end.Sub(*start).Hours() / 24)
 		}
 	}
@@ -330,7 +349,7 @@ type Invoice struct {
 func ReadInvoice(record []byte) Invoice {
 	o := object(record)
 	inv := Invoice{ID: scalar(o, "invoiceId"), Number: firstText(o, "invoiceNumber", "number", "reference"), Currency: text(o, "currency"),
-		Status: named(o, "status"), On: moment(o, "invoiceDate", "date", "issuedDate", "dateIssued", "createdAt")}
+		Status: named(o, "status"), On: day(o, "invoiceDate", "date", "issuedDate", "dateIssued", "createdAt")}
 	if inv.ID == "" {
 		inv.ID = scalar(o, "id")
 	}

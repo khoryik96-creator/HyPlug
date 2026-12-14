@@ -10,6 +10,7 @@ package jobadder
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,6 +29,7 @@ func (im *importer) jobs(ctx context.Context) error {
 		var contactIDs []string
 		for i, r := range batch {
 			read[i] = ReadJob(r.raw)
+			read[i].CreatedAt = im.local(read[i].CreatedAt) // its intake day and year are the agency's
 			im.counts.year(read[i].CreatedAt).Jobs++
 			if read[i].Contact.ID != "" {
 				contactIDs = append(contactIDs, read[i].Contact.ID)
@@ -93,6 +95,15 @@ func (im *importer) jobs(ctx context.Context) error {
 		}
 		return im.audited(ctx, tx, "jobadder.jobs_imported", map[string][]string{"added": added, "updated": updated})
 	})
+}
+
+// local is a moment in the agency's time zone (unchanged when none is set).
+func (im *importer) local(t *time.Time) *time.Time {
+	if t == nil || im.s.deps.Zone == nil {
+		return t
+	}
+	l := t.In(im.s.deps.Zone)
+	return &l
 }
 
 // importJob makes or updates the job; one whose company or contact has
@@ -204,6 +215,9 @@ func (im *importer) placementIn(p Placement, jobID string, people map[string]sto
 	in := PlacementIn{JobID: jobID, SourceStatus: p.SourceStatus, Status: "active", StartDate: *p.StartDate, EndDate: p.EndDate,
 		GuaranteeDays: p.GuaranteeDays, JobTitle: p.JobTitle, CompanyName: p.CompanyName, JobType: "permanent", CreatedAt: p.CreatedAt,
 		Money: p.Money}
+	if in.EndDate != nil && in.EndDate.Before(in.StartDate) {
+		in.EndDate = nil // an end before the start HyPlug cannot hold: it stays in the archive
+	}
 	if p.Cancelled {
 		in.Status = "cancelled"
 	}

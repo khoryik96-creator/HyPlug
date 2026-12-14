@@ -449,13 +449,14 @@ func (q *Queries) JobadderFilesToErase(ctx context.Context, personIds []string) 
 }
 
 const jobadderInvoicesByJobadderIDs = `-- name: JobadderInvoicesByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY($1::text[])
+SELECT id, jobadder_id, record_sha256, job_order_id FROM jobadder_invoice WHERE jobadder_id = ANY($1::text[])
 `
 
 type JobadderInvoicesByJobadderIDsRow struct {
 	ID           string
 	JobadderID   string
 	RecordSha256 string
+	JobOrderID   *string
 }
 
 func (q *Queries) JobadderInvoicesByJobadderIDs(ctx context.Context, jobadderIds []string) ([]JobadderInvoicesByJobadderIDsRow, error) {
@@ -467,7 +468,12 @@ func (q *Queries) JobadderInvoicesByJobadderIDs(ctx context.Context, jobadderIds
 	var items []JobadderInvoicesByJobadderIDsRow
 	for rows.Next() {
 		var i JobadderInvoicesByJobadderIDsRow
-		if err := rows.Scan(&i.ID, &i.JobadderID, &i.RecordSha256); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobadderID,
+			&i.RecordSha256,
+			&i.JobOrderID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

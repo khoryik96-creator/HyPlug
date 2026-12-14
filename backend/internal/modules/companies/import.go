@@ -28,7 +28,10 @@ type ImportedCompany struct {
 	CreatedAt      *time.Time
 }
 
-var webScheme = regexp.MustCompile(`(?i)^https?://`)
+var (
+	webScheme  = regexp.MustCompile(`(?i)^https?://`) // a web address's key is the same in any case
+	keptScheme = regexp.MustCompile(`^https?://`)     // as the database keeps a website: in lower case
+)
 
 // ImportCompany is the company a JobAdder company is: matched (matchedBy
 // "website" or "name") or made ("").
@@ -58,8 +61,8 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 		return "", "", err
 	}
 	var website *string
-	if in.Website != nil && webScheme.MatchString(*in.Website) && utf8.RuneCountInString(*in.Website) <= 300 {
-		website = in.Website // kept as written when it is a web address
+	if in.Website != nil && keptScheme.MatchString(*in.Website) && utf8.RuneCountInString(*in.Website) <= 300 {
+		website = in.Website // kept as written when it is a web address HyPlug can hold (HTTPS://… stays in the archive)
 	}
 	phone := in.Phone
 	if phone != nil && utf8.RuneCountInString(*phone) > 40 {

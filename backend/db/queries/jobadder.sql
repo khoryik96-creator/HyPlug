@@ -161,7 +161,7 @@ WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]) AND target_i
 SELECT id, jobadder_id, first_name, last_name FROM jobadder_person WHERE jobadder_id = ANY(@jobadder_ids::text[]) AND erased_at IS NULL;
 
 -- name: JobadderInvoicesByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256 FROM jobadder_invoice WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+SELECT id, jobadder_id, record_sha256, job_order_id FROM jobadder_invoice WHERE jobadder_id = ANY(@jobadder_ids::text[]);
 
 -- name: InsertJobadderInvoice :one
 INSERT INTO jobadder_invoice (tenant_id, jobadder_id, job_jobadder_id, job_order_id, record, record_sha256, invoice_number,
