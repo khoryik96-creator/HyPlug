@@ -60,6 +60,7 @@ export function RecordCallButton({ onStart, starting }: { onStart: (withCallSoun
             or with {shortName(sound.label)}
           </button>
         )}
+        {sound && <span className="muted small" aria-hidden="true">·</span>}
         <CallSoundLink chosen={sound} open={soundOpen} onToggle={() => { setSoundOpen(!soundOpen); }} />
       </span>
       {soundOpen && <CallSoundPanel chosen={sound} onChosen={setSound} />}
