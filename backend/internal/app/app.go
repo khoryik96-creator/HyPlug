@@ -232,9 +232,9 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // jobqueue.KeepFinished, and problems people hit not seen for 30 days, ends the reading of documents left "being read"
 // with no job to finish it (a crash, a restore), deletes for good the
 // duplicates merged more than 30 days ago (no longer undone), queues the CV
-// reader's weekly training when due, and queues the exchange rates' fetch and
+// reader's weekly training when due, queues the exchange rates' fetch and
 // the weekly gather of calls with an outcome when none is waiting (none done
-// yet, or one given up).
+// yet, or one given up), and forgets call outcome suggestions over an hour old.
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -308,6 +308,10 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if queued {
 		d.Logger.Info("call outcomes gather queued")
+	}
+	// Outcome suggestions are kept an hour, also where no one asked for one since.
+	if err := m.Notes.ForgetOldSuggestions(ctx); err != nil && ctx.Err() == nil {
+		d.Logger.Warn("old call outcome suggestions not forgotten", "error", err)
 	}
 }
 

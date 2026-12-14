@@ -59,3 +59,31 @@ func TestOutcomeSuggestionsAreLimitedPerPerson(t *testing.T) {
 	assert.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/notes/outcome-suggestions/"+*a.suggestOutcome(teammate, "call",
 		"Busy in a meeting, ring again after lunch tomorrow").Id, teammate, nil).Status)
 }
+
+// A suggestion is kept an hour, also at a company where no one asks for
+// another (asking deletes the company's old ones): the worker's upkeep
+// forgets it there too.
+func TestOldOutcomeSuggestionsAreForgottenEverywhere(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	add := func(age string) string {
+		var id string
+		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `INSERT INTO call_outcome_suggestion (tenant_id, created_by, status, created_at)
+			VALUES ($1, $2, 'none', now() - $3::interval) RETURNING id`, tenant.ID, tenant.Users[api.RoleRecruiter].ID, age).Scan(&id))
+		return id
+	}
+	old, recent := add("2 hours"), add("5 minutes")
+	require.NoError(t, a.modules.Notes.ForgetOldSuggestions(ctx))
+	var left []string
+	rows, err := testutil.Current.Admin.Query(ctx, `SELECT id FROM call_outcome_suggestion WHERE tenant_id = $1`, tenant.ID)
+	require.NoError(t, err)
+	for rows.Next() {
+		var id string
+		require.NoError(t, rows.Scan(&id))
+		left = append(left, id)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []string{recent}, left, "the one over an hour old (%s) is gone", old)
+}

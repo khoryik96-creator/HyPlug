@@ -149,6 +149,22 @@ func (m *Module) ScheduleOutcomeGather(ctx context.Context) (bool, error) {
 	return queued, err
 }
 
+// ForgetOldSuggestions deletes the outcome suggestions over an hour old at
+// every company (called by the worker's upkeep): asking for one deletes the
+// company's old ones, and this does it where no one asked again.
+func (m *Module) ForgetOldSuggestions(ctx context.Context) error {
+	tenants, err := store.New(m.service.pool).OutcomeTenants(ctx)
+	for _, tenant := range tenants {
+		if err != nil {
+			break
+		}
+		err = database.InTx(ctx, m.service.pool, authz.System(tenant), func(tx pgx.Tx) error {
+			return store.New(tx).DeleteOldOutcomeSuggestions(ctx)
+		})
+	}
+	return err
+}
+
 // LearnOutcomesNow queues a gather of calls with an outcome now (hp
 // call-outcomes learn), in tenantID's queue ("" for the first company's),
 // whether or not the weekly one is waiting; it returns its job's id.
