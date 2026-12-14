@@ -3092,8 +3092,9 @@ sourcers, hiring managers): speak instead of typing.
   what to share, every time (the ⓘ beside it says so): a call in a browser tab, that tab
   with *Also share tab audio* (Chrome's window opens on the tabs, never
   HyPlug's own; *Share this tab instead* switches tabs while sharing); a desktop app on Windows, the *Entire screen*
-  with *Share system audio*. Only the sound is recorded: a tab's picture is let
-  go at once. Shared without its sound, it says so at once, by what was shared
+  with *Share system audio*. Only the sound is recorded (the picture is kept
+  at one frame a second until End: Chrome silences a tab's sound once its
+  picture is stopped). Shared without its sound, it says so at once, by what was shared
   (*The tab was shared without its sound: choose Record call again, then tick
   "Also share tab audio".*; a window, which cannot share its sound; a screen
   without *Share system audio*), and records nothing rather than only your side.

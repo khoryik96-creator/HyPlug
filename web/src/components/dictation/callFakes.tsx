@@ -31,7 +31,7 @@ export const played = vi.fn(); // sound sent to the speakers (a tab the companio
 export const events: string[] = []; // what happened, in order
 /** Chrome keeps a page's sound off until it was clicked (a shortcut's call then cannot be recorded). */
 export const sound = { blocked: false };
-class FakeAudioContext {
+export class FakeAudioContext {
   destination = { speakers: true };
   get state() { return sound.blocked ? "suspended" : "running"; }
   constructor() { events.push("sound context"); }
@@ -43,7 +43,7 @@ class FakeAudioContext {
 class FakeMediaStream { constructor(public tracks: unknown[]) {} getTracks() { return this.tracks; } }
 
 type Track = {
-  kind: string; stop: () => void; addEventListener: (e: string, f: () => void) => void; ended?: () => void;
+  kind: string; stop: () => void; addEventListener: (e: string, f: () => void) => void; ended?: () => void; readyState?: string;
   getSettings?: () => { displaySurface?: string };
 };
 const track = (kind: string, surface?: string): Track => {

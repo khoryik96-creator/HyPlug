@@ -14,7 +14,7 @@ import { useHoldPage, usePageHidden, usePageKept } from "../keptPages";
 import { useTabHidden } from "../tabHidden";
 import { CLICK_FIRST, type CallSource, ENDED_STARTING, registerRecorder, tellCallEnded, tellCallStarted } from "./callShortcuts";
 import { useSilenceWatch } from "./callSilence";
-import { dropTabPicture, noSoundShared, NOTHING_SHARED, SHARE_CALL, sharedSurface } from "./callShare";
+import { CANNOT_MIX, noSoundShared, NOTHING_SHARED, SHARE_CALL, sharedSurface, shareStopped } from "./callShare";
 import { callSoundMissing, openCallSound, savedCallSound } from "./callSound";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
@@ -249,21 +249,26 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const surface = source !== null || device !== null ? undefined : sharedSurface(display); // what the share window shared
     // Shared without its sound (its box not ticked): said at once, nothing recorded (never only the recruiter's side).
     if (display.getAudioTracks().length === 0) return fail(source ? NO_SCREEN_SOUND : noSoundShared(surface), display);
-    dropTabPicture(display, surface);
     let mic: MediaStream;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
       return fail(micProblem(e), display);
     }
-    if (askedToStop()) return ended(display, mic);
+    // Stop sharing pressed meanwhile: nothing is recorded (never the microphone alone).
+    if (askedToStop() || shareStopped(display)) return ended(display, mic);
     // Both sides into one sound; the microphone never played back (no echo on the call).
-    const out = audio.createMediaStreamDestination();
-    const call = audio.createMediaStreamSource(new MediaStream(display.getAudioTracks()));
-    call.connect(out);
-    // A tab the companion hears goes silent for the recruiter: its sound is played here instead.
-    if (source?.kind === "tab") call.connect(audio.destination);
-    audio.createMediaStreamSource(mic).connect(out);
+    let out: MediaStreamAudioDestinationNode;
+    try {
+      out = audio.createMediaStreamDestination();
+      const call = audio.createMediaStreamSource(new MediaStream(display.getAudioTracks()));
+      call.connect(out);
+      // A tab the companion hears goes silent for the recruiter: its sound is played here instead.
+      if (source?.kind === "tab") call.connect(audio.destination);
+      audio.createMediaStreamSource(mic).connect(out);
+    } catch {
+      return fail(CANNOT_MIX, display, mic); // never left "Starting…", the share and the microphone on
+    }
     void audio.resume();
     // "Stop sharing" in the browser's bar ends the recording, as End does.
     for (const t of display.getTracks()) t.addEventListener("ended", () => { end(); });

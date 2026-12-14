@@ -2,13 +2,15 @@
 // what was shared has no sound, and nothing left running when it is cancelled
 // or the page closes while it is open.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithClient } from "../../test-utils";
-import { browser, events, fakeCallBrowser, Screen, server, shared } from "./callFakes";
-import { NO_SYSTEM_SOUND, NO_TAB_SOUND, NO_WINDOW_SOUND, NOTHING_SHARED } from "./callShare";
+import { browser, events, FakeAudioContext, fakeCallBrowser, Screen, server, shared } from "./callFakes";
+import { CANNOT_MIX, NO_CALL_SOUND, NO_SYSTEM_SOUND, NO_TAB_SOUND, NO_WINDOW_SOUND, NOTHING_SHARED } from "./callShare";
 
 fakeCallBrowser();
+const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+beforeEach(() => { vi.spyOn(navigator, "userAgent", "get").mockReturnValue(CHROME); });
 
 const [picture, sound] = [0, 1]; // the shared tracks: its picture, its sound
 
@@ -26,25 +28,16 @@ describe("Record call's share window", () => {
     });
   });
 
-  it("lets a tab's picture go at once, recording its sound; a screen's picture is kept until End", async () => {
+  it("keeps the shared tab's picture until End: in Chrome its sound stops with it (only the recruiter would be recorded)", async () => {
     browser({ surface: "browser" });
     server(["Hello"]);
     renderWithClient(<Screen />);
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     await screen.findByRole("button", { name: "End" });
-    expect(shared[picture]?.stop, "the tab's picture let go").toHaveBeenCalled();
-    expect(shared[sound]?.stop, "its sound recorded on").not.toHaveBeenCalled();
+    expect(shared[picture]?.stop, "the tab's picture kept while recording").not.toHaveBeenCalled();
+    expect(shared[sound]?.stop).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "End" }));
-    await waitFor(() => { expect(shared[sound]?.stop).toHaveBeenCalled(); });
-  });
-
-  it("keeps a screen's picture while its sound is recorded (it may end with it)", async () => {
-    browser({ surface: "monitor" });
-    server(["Hello"]);
-    renderWithClient(<Screen />);
-    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
-    await screen.findByRole("button", { name: "End" });
-    expect(shared[picture]?.stop).not.toHaveBeenCalled();
+    await waitFor(() => { for (const t of shared) expect(t.stop).toHaveBeenCalled(); });
   });
 
   it.each([
@@ -60,6 +53,43 @@ describe("Record call's share window", () => {
     expect(shared[picture]?.stop).toHaveBeenCalled();
     expect(screen.queryByText(/Recording ·/)).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Record call" }).disabled, "ready to try again").toBe(false);
+  });
+
+  it("in Firefox or Safari, which never share a call's sound, says to use Chrome or Edge", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0");
+    browser({ sound: false, surface: "window" });
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(NO_CALL_SOUND);
+  });
+
+  it("Stop sharing pressed while the microphone was asked for: nothing is recorded, not the microphone alone", async () => {
+    const { mic } = browser({ surface: "browser" });
+    const micTrack = { kind: "audio", stop: vi.fn() };
+    mic.mockImplementationOnce(() => {
+      const callSound = shared[sound];
+      if (callSound) callSound.readyState = "ended";
+      return Promise.resolve({ getTracks: () => [micTrack] });
+    });
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await waitFor(() => { expect(micTrack.stop).toHaveBeenCalled(); });
+    expect(screen.queryByText(/Recording ·/)).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Record call" }).disabled).toBe(false);
+    expect(events).toContain("sound context closed");
+  });
+
+  it("the sound cannot be mixed on this computer: says so, stops the share and the microphone, ready again", async () => {
+    const { mic } = browser({ surface: "browser" });
+    const micTrack = { kind: "audio", stop: vi.fn() };
+    mic.mockResolvedValueOnce({ getTracks: () => [micTrack] });
+    vi.spyOn(FakeAudioContext.prototype, "createMediaStreamSource").mockImplementationOnce(() => { throw new DOMException("closed", "InvalidStateError"); });
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(CANNOT_MIX);
+    for (const t of shared) expect(t.stop).toHaveBeenCalled();
+    expect(micTrack.stop).toHaveBeenCalled();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Record call" }).disabled, "never left at Starting…").toBe(false);
   });
 
   it("says the tab's sound was not ticked in plain words", () => {

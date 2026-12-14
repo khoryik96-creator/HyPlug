@@ -4,13 +4,16 @@
 // recorded). The browser asks what to share, the call's tab first (WhatsApp
 // Web, Google Meet or Teams on the web) with "Also share tab audio", or for a
 // desktop app on Windows the entire screen with "Share system audio". Only the
-// sound is recorded: a tab's picture is let go at once.
+// sound is recorded, but the picture is kept until End (at one frame a
+// second): in Chrome, a shared tab's sound goes silent once its picture is
+// stopped (measured: the call would be recorded with only the recruiter).
 
 /** What Record call asks the browser for. */
 export const SHARE_CALL: DisplayMediaStreamOptions & {
   preferCurrentTab: boolean; selfBrowserSurface: string; systemAudio: string; surfaceSwitching: string;
 } = {
-  video: { displaySurface: "browser", frameRate: { ideal: 1, max: 5 } }, // needed to share (tabs shown first); never recorded
+  // Needed to share (tabs shown first); never recorded, but kept until End: a tab's sound stops with it.
+  video: { displaySurface: "browser", frameRate: { ideal: 1, max: 5 } },
   audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   // Chrome and Edge: other tabs, never HyPlug's own; the screen's sound offered; "Share this tab instead" while sharing.
   preferCurrentTab: false, selfBrowserSurface: "exclude", systemAudio: "include", surfaceSwitching: "include",
@@ -37,8 +40,14 @@ export function sharedSurface(display: MediaStream): string | undefined {
   return typeof picture?.getSettings === "function" ? picture.getSettings().displaySurface : undefined;
 }
 
+export const CANNOT_MIX = "The call’s sound could not be recorded on this computer: choose Record call again (or reload the page first).";
+
+/** Chrome and Edge share a tab's or the screen's sound; Firefox and Safari never do. */
+const sharesSound = () => /Chrome\/|Edg\//.test(navigator.userAgent);
+
 /** Said at once when what was shared came without its sound (nothing is recorded then). */
 export function noSoundShared(surface: string | undefined): string {
+  if (!sharesSound()) return NO_CALL_SOUND; // it says to use Chrome or Edge
   switch (surface) {
     case "browser": return NO_TAB_SOUND;
     case "window": return NO_WINDOW_SOUND;
@@ -48,9 +57,5 @@ export function noSoundShared(surface: string | undefined): string {
   }
 }
 
-/** A shared tab's picture is not needed: let go at once, its sound going on. A screen's is kept (at one frame a
- *  second), as its sound may end with it on some computers. */
-export function dropTabPicture(display: MediaStream, surface: string | undefined) {
-  if (surface !== "browser") return;
-  for (const t of display.getTracks()) if (t.kind === "video") t.stop();
-}
+/** "Stop sharing" pressed while the microphone was being asked for: the call's sound has ended already. */
+export const shareStopped = (display: MediaStream) => display.getAudioTracks().every((t) => t.readyState === "ended");

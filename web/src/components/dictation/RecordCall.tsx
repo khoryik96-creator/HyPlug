@@ -33,7 +33,7 @@ export function useElapsed(on: boolean): number {
 }
 
 /** "Stereo Mix (Realtek(R) Audio)" said as "Stereo Mix": the whole name is in the tip. */
-export const shortName = (label: string) => label.split(" (")[0] || "the Call sound device";
+const shortName = (label: string) => label.split(" (")[0] || "the Call sound device";
 
 /**
  * Record call (the share window, every time: the call's tab and its sound), (i) for how to share it, and,
