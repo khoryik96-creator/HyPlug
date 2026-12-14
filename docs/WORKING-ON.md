@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### CV reader: names, locations, companies and job titles
+- Who: Claude (account B), session "HyPlug"
+- Branch: claude/cv-fields
+- Touches: ai/src/hiringplug_ai/parsing (names, layout, experience), their tests
+- Started: 14 Dec 2026    Last update: 14 Dec 2026
+- State: in progress
+- Next: LinkedIn PDF exports (full-width bracketed Chinese names; the sidebar after page 1 cutting off later jobs), then the patterns a probe with made-up CVs finds
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
