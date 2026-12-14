@@ -35,10 +35,10 @@ import (
 //
 // scope is the Recruiter role's candidates: all (the default) or own.
 type todayTeam struct {
-	tenant           testutil.Tenant
-	owner, aina, ben testutil.User
+	tenant            testutil.Tenant
+	owner, aina, ben  testutil.User
 	ownerJob, ainaJob api.JobOrder
-	apps             map[string]api.Application
+	apps              map[string]api.Application
 }
 
 func (s todayTeam) app(name string) string { return s.apps[name].Id }

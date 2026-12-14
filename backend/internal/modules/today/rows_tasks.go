@@ -1,7 +1,7 @@
 package today
 
 // Notes that tag the user, their tasks (and their notes' reminders), the
-// automation emails waiting for an OK and the lead follow-ups due.
+// automation emails waiting for their OK and their lead follow-ups due.
 
 import (
 	"fmt"
@@ -125,7 +125,8 @@ func taskRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	return append(out, followUpRows(in, now, loc)...)
 }
 
-// runRows: per automation and job, the emails waiting for an OK.
+// runRows: per automation and job, the emails waiting for the user's OK:
+// those they must approve, and those nobody narrower may (every approver's).
 func runRows(in Inputs) []Item {
 	type group struct {
 		run AutomationRun
@@ -134,6 +135,9 @@ func runRows(in Inputs) []Item {
 	var keys []string
 	groups := map[string]*group{}
 	for _, r := range in.Runs {
+		if r.Approver != "" && r.Approver != in.User {
+			continue
+		}
 		key := KindAutomation + ":" + r.AutomationID + ":" + r.JobID
 		g, ok := groups[key]
 		if !ok {

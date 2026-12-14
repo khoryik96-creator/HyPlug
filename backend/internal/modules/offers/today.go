@@ -14,6 +14,9 @@ type Lapsing struct {
 	ID, ApplicationID string
 	ExpiresOn         time.Time // a day (midnight UTC)
 	SentAt            *time.Time
+	// By is who made it, asked for its approval or sent it as its approver
+	// (who sent an approved offer is not kept).
+	By []string
 }
 
 // LapsingBetween returns the offers sent (not yet answered) that lapse on
@@ -26,7 +29,7 @@ func (m *Module) LapsingBetween(ctx context.Context, tx pgx.Tx, from, to time.Ti
 	}
 	out := make([]Lapsing, len(rows))
 	for i, r := range rows {
-		out[i] = Lapsing{ID: r.ID, ApplicationID: r.ApplicationID, ExpiresOn: r.ExpiresOn, SentAt: r.SentAt}
+		out[i] = Lapsing{ID: r.ID, ApplicationID: r.ApplicationID, ExpiresOn: r.ExpiresOn, SentAt: r.SentAt, By: r.People}
 	}
 	return out, nil
 }

@@ -2,7 +2,9 @@ package today
 
 // Reading what the list is made from: each kind only when the user may see
 // it (their permissions), from the modules that own the records, in the
-// user's transaction (so the records' own visibility rules apply too).
+// user's transaction (so the records' own visibility rules apply too). Of
+// what they may see, only their own work makes rows (rows*.go): row-level
+// security says what they may see, not whose work it is.
 
 import (
 	"context"
@@ -34,7 +36,7 @@ func (x *ids) add(id string) {
 }
 
 func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time) (Inputs, error) {
-	in := Inputs{May: May{
+	in := Inputs{User: p.UserID, May: May{
 		TickTasks: p.Can(api.PermissionAutomationsTasksUpdate), Move: p.Can(api.PermissionPipelineUpdate), FollowLeads: p.Can(api.PermissionLeadsManage),
 	}}
 	var apps, jobs ids
@@ -60,8 +62,8 @@ func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now 
 			return in, err
 		}
 	}
-	for _, iv := range in.QuietInterviews {
-		if a, ok := in.Apps[iv.ApplicationID]; ok {
+	for _, id := range lapsingAndQuiet(in) { // whose job each offer is on; each chaser's hiring contact
+		if a, ok := in.Apps[id]; ok {
 			jobs.add(a.JobID)
 		}
 	}
@@ -80,6 +82,19 @@ func (s *Service) gather(ctx context.Context, tx pgx.Tx, p authz.Principal, now 
 	}
 	in.Contacts, err = s.src.Contacts(ctx, tx, contacts.list)
 	return in, err
+}
+
+// lapsingAndQuiet is the applications of the offers that lapse and of the
+// interviews gone quiet.
+func lapsingAndQuiet(in Inputs) []string {
+	out := make([]string, 0, len(in.Lapsing)+len(in.QuietInterviews))
+	for _, o := range in.Lapsing {
+		out = append(out, o.ApplicationID)
+	}
+	for _, iv := range in.QuietInterviews {
+		out = append(out, iv.ApplicationID)
+	}
+	return out
 }
 
 // noContact is which of the answered candidates withdrew consent.
@@ -103,9 +118,8 @@ func (s *Service) noContact(ctx context.Context, tx pgx.Tx, in Inputs) (map[stri
 }
 
 // gatherPipeline reads offers, the client's answers and links, and the
-// jobs: new applicants and who sits at Submitted on the user's own jobs,
-// and who waits on those and on the dashboard's open jobs (lapsing offers
-// and who waits are what the dashboard's Needs you today showed, 1.191.0).
+// user's own open jobs: new applicants, who sits at Submitted and who waits
+// on them.
 func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, in *Inputs, apps, jobs *ids) error {
 	today := Day(now, s.zone)
 	var yours []string
@@ -115,11 +129,7 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 			return err
 		}
 	}
-	in.Yours = make(map[string]bool, len(yours))
-	for _, id := range yours {
-		in.Yours[id] = true
-	}
-	if p.Can(api.PermissionOffersRead) { // every offer the user may see, as Needs you today listed them
+	if p.Can(api.PermissionOffersRead) { // those on the user's jobs or that they sent make rows
 		if in.Lapsing, err = s.src.LapsingOffers(ctx, tx, today, today.AddDate(0, 0, OfferDays)); err != nil {
 			return err
 		}
@@ -149,28 +159,14 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 	if !p.Can(api.PermissionPipelineRead) {
 		return nil
 	}
-	if len(yours) > 0 {
+	if len(yours) > 0 { // on the user's own jobs only (1.196.4: no longer the team's newest too)
 		if in.Applicants, err = s.src.NewApplicants(ctx, tx, yours, now.Add(-ApplicantDays*day)); err != nil {
 			return err
 		}
 		if in.Submitted, err = s.src.AtStage(ctx, tx, yours, "submitted", now.Add(-SubmittedDays*day)); err != nil {
 			return err
 		}
-	}
-	// Who waits: on the user's jobs and on the dashboard's open jobs (the team's newest).
-	var watched ids
-	for _, id := range yours {
-		watched.add(id)
-	}
-	dashboard, err := s.src.DashboardJobs(ctx, tx)
-	if err != nil {
-		return err
-	}
-	for _, id := range dashboard {
-		watched.add(id)
-	}
-	if len(watched.list) > 0 {
-		if in.Waiting, err = s.src.Waiting(ctx, tx, watched.list); err != nil {
+		if in.Waiting, err = s.src.Waiting(ctx, tx, yours); err != nil {
 			return err
 		}
 	}
@@ -220,12 +216,12 @@ func (s *Service) gatherPeople(ctx context.Context, tx pgx.Tx, p authz.Principal
 			apps.add(t.ApplicationID)
 		}
 	}
-	if p.Can(api.PermissionAutomationsApprove) {
+	if p.Can(api.PermissionAutomationsApprove) { // those the user must approve make rows
 		if in.Runs, err = s.src.WaitingForOK(ctx, tx); err != nil {
 			return err
 		}
 	}
-	if p.Can(api.PermissionLeadsRead) {
+	if p.Can(api.PermissionLeadsRead) { // the leads the user follows up
 		in.FollowUps, err = s.src.LeadFollowUps(ctx, tx, p)
 	}
 	return err

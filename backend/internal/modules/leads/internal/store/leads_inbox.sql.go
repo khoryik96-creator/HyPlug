@@ -21,18 +21,20 @@ func (q *Queries) DeleteOldMornings(ctx context.Context, before time.Time) error
 }
 
 const dueFollowUps = `-- name: DueFollowUps :many
-SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, l.company_page, l.company_key, l.job_key, l.people_at, l.people_asked_at, l.contacted_at, l.nudges, l.nudged_at, l.job_id, (f.lead_id IS NOT NULL)::boolean AS favorite,
+SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, l.company_page, l.company_key, l.job_key, l.people_at, l.people_asked_at, l.contacted_at, l.nudges, l.nudged_at, l.job_id, l.followed_by, (f.lead_id IS NOT NULL)::boolean AS favorite,
   (SELECT count(*) FROM lead_person p WHERE p.lead_id = l.id)::int AS people
 FROM job_lead l
 LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
 WHERE l.status IN ('contacted', 'follow_up') AND l.closed_at IS NULL AND l.follow_up_on IS NOT NULL AND l.follow_up_on <= $1
+  AND ($2::text IS NULL OR l.followed_by = $2)
 ORDER BY l.follow_up_on, l.id
-LIMIT $2
+LIMIT $3
 `
 
 type DueFollowUpsParams struct {
-	Day      *time.Time
-	RowLimit int32
+	Day        *time.Time
+	FollowedBy *string
+	RowLimit   int32
 }
 
 type DueFollowUpsRow struct {
@@ -43,8 +45,9 @@ type DueFollowUpsRow struct {
 
 // Follow-ups that run themselves (1.180.0): the open leads being followed up
 // whose follow-up day has come, the oldest first; a closed ad drops off.
+// With followed_by, only the leads that person follows up (1.196.4).
 func (q *Queries) DueFollowUps(ctx context.Context, arg DueFollowUpsParams) ([]DueFollowUpsRow, error) {
-	rows, err := q.db.Query(ctx, dueFollowUps, arg.Day, arg.RowLimit)
+	rows, err := q.db.Query(ctx, dueFollowUps, arg.Day, arg.FollowedBy, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -84,6 +87,7 @@ func (q *Queries) DueFollowUps(ctx context.Context, arg DueFollowUpsParams) ([]D
 			&i.JobLead.Nudges,
 			&i.JobLead.NudgedAt,
 			&i.JobLead.JobID,
+			&i.JobLead.FollowedBy,
 			&i.Favorite,
 			&i.People,
 		); err != nil {
@@ -173,7 +177,7 @@ func (q *Queries) GetMorningSetting(ctx context.Context) (LeadMorningSetting, er
 
 const inboxLeads = `-- name: InboxLeads :many
 
-SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, l.company_page, l.company_key, l.job_key, l.people_at, l.people_asked_at, l.contacted_at, l.nudges, l.nudged_at, l.job_id, (f.lead_id IS NOT NULL)::boolean AS favorite,
+SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, l.company_page, l.company_key, l.job_key, l.people_at, l.people_asked_at, l.contacted_at, l.nudges, l.nudged_at, l.job_id, l.followed_by, (f.lead_id IS NOT NULL)::boolean AS favorite,
   (SELECT count(*) FROM lead_person p WHERE p.lead_id = l.id)::int AS people
 FROM job_lead l
 LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
@@ -239,6 +243,7 @@ func (q *Queries) InboxLeads(ctx context.Context, arg InboxLeadsParams) ([]Inbox
 			&i.JobLead.Nudges,
 			&i.JobLead.NudgedAt,
 			&i.JobLead.JobID,
+			&i.JobLead.FollowedBy,
 			&i.Favorite,
 			&i.People,
 		); err != nil {
@@ -288,10 +293,10 @@ func (q *Queries) InsertMorning(ctx context.Context, arg InsertMorningParams) (L
 }
 
 const nudgeLead = `-- name: NudgeLead :one
-UPDATE job_lead SET status = 'follow_up', nudges = nudges + 1, nudged_at = now(), follow_up_on = $1,
+UPDATE job_lead SET status = 'follow_up', nudges = nudges + 1, nudged_at = now(), follow_up_on = $1, followed_by = app_current_user(),
   version = version + 1, updated_at = now()
 WHERE id = $2 AND version = $3
-RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on, company_page, company_key, job_key, people_at, people_asked_at, contacted_at, nudges, nudged_at, job_id
+RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on, company_page, company_key, job_key, people_at, people_asked_at, contacted_at, nudges, nudged_at, job_id, followed_by
 `
 
 type NudgeLeadParams struct {
@@ -300,7 +305,8 @@ type NudgeLeadParams struct {
 	ExpectedVersion int32
 }
 
-// A follow-up sent: the lead is being followed up, and the next is set (or none).
+// A follow-up sent: the lead is being followed up, and the next is set (or
+// none); who sent it follows it up from now on (1.196.4).
 func (q *Queries) NudgeLead(ctx context.Context, arg NudgeLeadParams) (JobLead, error) {
 	row := q.db.QueryRow(ctx, nudgeLead, arg.NextOn, arg.ID, arg.ExpectedVersion)
 	var i JobLead
@@ -336,6 +342,7 @@ func (q *Queries) NudgeLead(ctx context.Context, arg NudgeLeadParams) (JobLead, 
 		&i.Nudges,
 		&i.NudgedAt,
 		&i.JobID,
+		&i.FollowedBy,
 	)
 	return i, err
 }

@@ -17,24 +17,11 @@ import (
 
 type todaySources struct{ m *Modules }
 
-// todayJobs is how many of the user's open jobs the list looks at;
-// dashboardJobs how many of the team's newest (as the dashboard lists them).
-const (
-	todayJobs     = 100
-	dashboardJobs = 50
-)
+// todayJobs is how many of the user's open jobs the list looks at.
+const todayJobs = 100
 
 func (a todaySources) YourJobs(ctx context.Context, tx pgx.Tx, userID string) ([]string, error) {
 	open, err := a.m.Jobs.Open(ctx, tx, todayJobs, []string{userID})
-	out := make([]string, len(open))
-	for i, j := range open {
-		out[i] = j.ID
-	}
-	return out, err
-}
-
-func (a todaySources) DashboardJobs(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	open, err := a.m.Jobs.Open(ctx, tx, dashboardJobs, nil)
 	out := make([]string, len(open))
 	for i, j := range open {
 		out[i] = j.ID
@@ -46,7 +33,7 @@ func (a todaySources) LapsingOffers(ctx context.Context, tx pgx.Tx, from, to tim
 	rows, err := a.m.Offers.LapsingBetween(ctx, tx, from, to)
 	out := make([]today.Offer, len(rows))
 	for i, r := range rows {
-		out[i] = today.Offer{ID: r.ID, ApplicationID: r.ApplicationID, Due: r.ExpiresOn, At: r.SentAt}
+		out[i] = today.Offer{ID: r.ID, ApplicationID: r.ApplicationID, Due: r.ExpiresOn, At: r.SentAt, By: r.By}
 	}
 	return out, err
 }
@@ -174,7 +161,7 @@ func (a todaySources) WaitingForOK(ctx context.Context, tx pgx.Tx) ([]today.Auto
 	out := make([]today.AutomationRun, len(rows))
 	for i, r := range rows {
 		out[i] = today.AutomationRun{AutomationID: r.AutomationID, Automation: r.Automation, JobID: r.JobID, JobTitle: r.JobTitle,
-			CompanyName: r.CompanyName, At: r.At}
+			CompanyName: r.CompanyName, Approver: r.Approver, At: r.At}
 	}
 	return out, err
 }

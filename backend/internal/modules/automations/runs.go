@@ -413,7 +413,7 @@ func (s *Service) decide(ctx context.Context, p authz.Principal, id string, d de
 		views, err := s.runViews(ctx, tx, []store.ListRunsRow{{
 			ID: done.ID, TenantID: done.TenantID, AutomationID: done.AutomationID, SubjectType: done.SubjectType, SubjectID: done.SubjectID,
 			ApplicationID: done.ApplicationID, DueAt: done.DueAt, Status: done.Status, Detail: done.Detail, CreatedAt: done.CreatedAt,
-			FinishedAt: done.FinishedAt, FinishedBy: done.FinishedBy, AutomationName: row.Name, Actions: row.Actions,
+			FinishedAt: done.FinishedAt, FinishedBy: done.FinishedBy, AutomationName: row.Name, Actions: row.Actions, AutomationBy: row.CreatedBy,
 		}})
 		if err != nil || len(views) == 0 {
 			return err

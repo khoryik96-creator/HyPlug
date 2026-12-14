@@ -80,18 +80,15 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	assert.NotEmpty(t, follow.Draft.Body, "Leads › Today's drafted note")
 
 	t.Run("each user sees only their own rows, as they may", func(t *testing.T) {
-		// What Needs you today showed everyone stays: an offer about to lapse and who waits, on any job they see.
+		// Only their own work (1.196.4): the recruiter's job, offer, emails and lead are on no one else's list.
 		owner := a.today(s.owner.Token, "")
-		assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindOfferApproval, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp,
-			api.TodayKindWaiting}, todayKinds(owner), "the owner approves offers and emails; no job of theirs (no applicant, chaser or task)")
-		assert.Equal(t, "waiting | 2 candidates waiting over 7 days on Finance Manager · Maju Foods Bhd | Screening 1, Submitted 1", todayRows(owner)[4],
-			"on someone else's job, Submitted is counted with the rest (the chaser is the job owner's)")
+		assert.Equal(t, []api.TodayKind{api.TodayKindOfferApproval}, todayKinds(owner),
+			"the owner is asked to approve the offer; the job, its offers, its emails and the lead are the recruiter's")
 		mgr := a.today(s.mgr.Token, "")
-		assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindInterview, api.TodayKindOfferApproval, api.TodayKindFeedbackDue,
-			api.TodayKindWaiting}, todayKinds(mgr), "on the panel: today's interview and the feedback they owe (no chaser while they owe it)")
-		assert.Equal(t, "Offer to Wei Jie for Finance Manager · Maju Foods Bhd waits for your approval", strings.SplitN(todayRows(mgr)[2], " | ", 3)[1])
-		assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindWaiting}, todayKinds(a.today(s.viewer.Token, "")),
-			"a viewer approves nothing and has no tasks; Needs you today's offer and who waits stay")
+		assert.Equal(t, []api.TodayKind{api.TodayKindInterview, api.TodayKindOfferApproval, api.TodayKindFeedbackDue}, todayKinds(mgr),
+			"on the panel: today's interview and the feedback they owe (no chaser while they owe it), and the approval asked of them")
+		assert.Equal(t, "Offer to Wei Jie for Finance Manager · Maju Foods Bhd waits for your approval", strings.SplitN(todayRows(mgr)[1], " | ", 3)[1])
+		assert.Empty(t, a.today(s.viewer.Token, "").Items, "a viewer approves nothing and has no work of their own")
 		other := testutil.Current.NewTenant(t, api.RoleOwner)
 		assert.Empty(t, a.today(other.Users[api.RoleOwner].Token, "").Items, "companies never see each other's")
 	})

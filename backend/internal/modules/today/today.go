@@ -8,8 +8,11 @@
 // template. Nothing is copied: the list is worked out from the other
 // modules' records when asked, as the user (so they see only what they may
 // see), and nothing is sent from here (a chaser is a draft for the email
-// composer). This module keeps only each user's marks on the rows: done,
-// later (until a time) and stop (no more chasers for that item).
+// composer). It holds only the user's own work (1.196.4), for an owner as
+// for a recruiter: their jobs, offers, links, interviews, notes, tasks and
+// leads, and the approvals asked of them; never a teammate's. This module
+// keeps only each user's marks on the rows: done, later (until a time) and
+// stop (no more chasers for that item).
 //
 // Layout (the same in every module):
 //
@@ -37,10 +40,8 @@ import (
 type Sources interface {
 	// YourJobs is the open jobs the user owns (at most 100).
 	YourJobs(ctx context.Context, tx pgx.Tx, userID string) ([]string, error)
-	// DashboardJobs is the newest open jobs the user may see (at most 50), as
-	// the dashboard lists them: where Needs you today looked for who waits.
-	DashboardJobs(ctx context.Context, tx pgx.Tx) ([]string, error)
-	// LapsingOffers is the offers sent that lapse on a day from from to to (days), all the user may see.
+	// LapsingOffers is the offers sent that lapse on a day from from to to
+	// (days), all the user may see, with who made, asked for or sent each.
 	LapsingOffers(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Offer, error)
 	// OffersToApprove is the offers waiting for an approval the user did not ask for.
 	OffersToApprove(ctx context.Context, tx pgx.Tx, userID string) ([]Offer, error)
@@ -71,9 +72,11 @@ type Sources interface {
 	Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error)
 	// TickTask ticks one of the user's tasks off or back on (false: not theirs).
 	TickTask(ctx context.Context, tx pgx.Tx, userID, taskID string, done bool) (bool, error)
-	// WaitingForOK is the automation emails waiting for an OK.
+	// WaitingForOK is the automation emails waiting for an OK (all the user
+	// may see), each with who must give it.
 	WaitingForOK(ctx context.Context, tx pgx.Tx) ([]AutomationRun, error)
-	// LeadFollowUps is the lead follow-ups due today (Leads › Today's).
+	// LeadFollowUps is the follow-ups due today of the leads the user
+	// follows up (Leads › Today's lists everyone's).
 	LeadFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]FollowUp, error)
 	// Applications names applications (missing ones are left out).
 	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
@@ -90,6 +93,9 @@ type Offer struct {
 	ID, ApplicationID string
 	Due               time.Time  // the day it lapses (midnight UTC)
 	At                *time.Time // sent, or sent for approval
+	// By is who made it, asked for its approval or sent it as its approver
+	// (a lapsing offer: whose it is, besides the job's owner).
+	By []string
 }
 
 // Answer is a client's answer on a shortlist link.
@@ -150,7 +156,11 @@ type Task struct {
 type AutomationRun struct {
 	AutomationID, Automation     string
 	JobID, JobTitle, CompanyName string
-	At                           time.Time
+	// Approver is who must give the OK (the job's owner, else the
+	// automation's maker, whoever of them may); "" when neither may: then
+	// it is every approver's.
+	Approver string
+	At       time.Time
 }
 
 // FollowUp is a lead's follow-up due today.
@@ -175,6 +185,7 @@ type Application struct {
 type Job struct {
 	ID, Title, CompanyID, Company string
 	ContactID                     string // the hiring contact, "" for none
+	OwnerID                       string // the recruiter it belongs to, "" for none
 }
 
 // Contact is a client's contact, for a chaser.

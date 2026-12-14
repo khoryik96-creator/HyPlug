@@ -218,3 +218,17 @@ func Presets(sendMode string) []Preset {
 			task("Invoice overdue: chase {{company.name}} for {{candidate.fullName}}'s placement")),
 	}
 }
+
+// Approver is who must approve a run's emails (the dashboard's Today list,
+// 1.196.4): of whom the run is for (the job's owner, or a placement's
+// credited recruiter) and the automation's maker (who it goes from when the
+// run is for nobody), in that order, the first who may approve emails; ""
+// when neither may (it is then every approver's, nobody narrower being).
+func Approver(people []*string, mayApprove func(userID string) bool) string {
+	for _, id := range people {
+		if id != nil && *id != "" && mayApprove(*id) {
+			return *id
+		}
+	}
+	return ""
+}

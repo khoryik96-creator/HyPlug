@@ -64,7 +64,7 @@ WHERE id = @id
 RETURNING *;
 
 -- name: ListRuns :many
-SELECT r.*, a.name AS automation_name, a.actions
+SELECT r.*, a.name AS automation_name, a.actions, a.created_by AS automation_by
 FROM automation_run r JOIN automation a ON a.tenant_id = r.tenant_id AND a.id = r.automation_id
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
 ORDER BY CASE WHEN r.status = 'scheduled' THEN r.due_at END, r.id DESC

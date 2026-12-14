@@ -49,7 +49,7 @@ func TestTodayHoldsOnlyEachPersonsOwnWork(t *testing.T) {
 		},
 		"ben": {
 			api.TodayKindOfferEnds:    {"Pia Kaur's offer for Head of Finance · Owner Holdings ends in 2 days"}, // he sent it
-			api.TodayKindLeadFollowUp: {"Follow up Sinar Kapital about Controller"},                            // he contacted it (Aina saved it)
+			api.TodayKindLeadFollowUp: {"Follow up Sinar Kapital about Controller"},                             // he contacted it (Aina saved it)
 		},
 	}
 	counts := map[string]api.TodayCounts{
@@ -133,4 +133,58 @@ func TestTodayAsksForAnEmailsOKOnlyOfWhoMustGiveIt(t *testing.T) {
 	for _, u := range []testutil.User{owner, admin} {
 		assert.Equal(t, []string{email("Clerk"), email("Driver")}, okRows(u), u.Role)
 	}
+}
+
+// An offer an approver sent without asking (sending is then their approval)
+// is theirs too, besides the job's owner's who made it; nobody else's.
+func TestTodayOfferSentByItsApproverIsTheirsToo(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, rec := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter]
+	ben := addTeammate(t, tenant, "Ben Lim", api.RoleRecruiter)
+	company := a.createCompany(rec.Token, map[string]any{"name": "Maju Foods"})
+	job := a.createJob(rec.Token, map[string]any{"companyId": company.Id, "title": "Accountant"})
+	c := a.createCandidate(rec.Token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	o := a.offer(http.MethodPost, "/v1/applications/"+a.addToJob(rec.Token, job.Id, c.Id).Id+"/offers", rec.Token, map[string]any{}, http.StatusCreated)
+	o = a.offer(http.MethodPatch, "/v1/offers/"+o.Id, rec.Token, map[string]any{"version": o.Version,
+		"salary": map[string]any{"amount": "5200.00", "currency": "MYR", "period": "month"}, "startDate": "2027-02-01"}, http.StatusOK)
+	a.offer(http.MethodPost, "/v1/offers/"+o.Id+"/steps", owner.Token, map[string]any{"version": o.Version, "step": "send"}, http.StatusOK)
+	todaySQL(t, `UPDATE offer SET expires_on = (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + 1 WHERE id = $1`, o.Id)
+
+	ends := []string{"Nurul Huda's offer for Accountant · Maju Foods ends tomorrow"}
+	assert.Equal(t, ends, todayTitles(a.today(owner.Token, ""))[api.TodayKindOfferEnds], "the owner sent it")
+	assert.Equal(t, ends, todayTitles(a.today(rec.Token, ""))[api.TodayKindOfferEnds], "on the recruiter's job, made by them")
+	assert.Empty(t, a.today(ben.Token, "").Items)
+}
+
+// A lead's follow-ups are on the Today of who follows it up: who marked it
+// contacted, and then who sent its last follow-up (someone covering for a
+// colleague from Leads › Today's takes it on). Leads › Today's lists them all.
+func TestTodayLeadFollowUpsAreWhoFollowsThemUp(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, aina := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter]
+	ben := addTeammate(t, tenant, "Ben Lim", api.RoleRecruiter)
+	lead := a.saveLead(aina.Token, map[string]any{"companyName": "Sinar Kapital", "title": "Accountant"})
+	a.patchLead(ben.Token, lead.Id, map[string]any{"status": "contacted"})
+	dueToday := func() {
+		todaySQL(t, `UPDATE job_lead SET follow_up_on = (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date WHERE id = $1`, lead.Id)
+	}
+	followUps := func(u testutil.User) []string { return todayTitles(a.today(u.Token, ""))[api.TodayKindLeadFollowUp] }
+	row := []string{"Follow up Sinar Kapital about Accountant"}
+	dueToday()
+	assert.Equal(t, row, followUps(ben), "he contacted them")
+	assert.Empty(t, followUps(aina), "she only saved the lead")
+	assert.Empty(t, followUps(owner))
+	for _, u := range []testutil.User{owner, aina, ben} {
+		assert.Len(t, a.leadFollowUps(u.Token).Items, 1, "Leads › Today's: everyone's")
+	}
+
+	// The owner sends the follow-up while Ben is away: the next is theirs.
+	require.Equal(t, http.StatusOK, a.nudge(owner.Token, a.jobLead(owner.Token, lead.Id)).Status)
+	dueToday()
+	assert.Equal(t, row, followUps(owner))
+	assert.Empty(t, followUps(ben))
 }
