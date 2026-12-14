@@ -50,3 +50,8 @@ def test_zip_bombs_are_rejected() -> None:
     with pytest.raises(DocumentRejectedError, match="compression ratio"):
         validate_zip(zip_bytes({"word/document.xml": b"\0" * (9 * 1024 * 1024)}), Limits())
     validate_zip(zip_bytes({"word/document.xml": b"<ok/>"}), limits)  # a normal file passes
+
+
+def test_clean_text_keeps_a_word_tab_as_a_column_gap_only_when_asked() -> None:
+    assert clean_text("NAME \t\t TITLE\n\tindented\t") == "NAME TITLE\nindented"
+    assert clean_text("NAME \t\t TITLE\n\tindented\t", columns=True) == "NAME   TITLE\nindented"

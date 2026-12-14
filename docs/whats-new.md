@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.197.0
+- CVs are read better: names (with s/o, d/o, anak or a Chinese name in brackets), the location as town, state and country (Malaysia or Singapore added when the CV leaves it out), and each job's title and company, LinkedIn profile PDFs included.
+- CVs already in HyPlug are read again with the new rules when you next review their details.
+
 ## 1.196.6
 - A button that opens a panel, such as Stages above a job's candidates, now stays lit while its panel is open, so you can see it is the one to click again to close it.
 - On a phone, the Stages panel fits the screen, and a long name in the open-records strip ends in "…" instead of running under Select all.

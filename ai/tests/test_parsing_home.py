@@ -64,7 +64,7 @@ VINOD_LIKE = "\n".join(
 
 def test_the_place_among_the_contacts_line_is_the_location() -> None:
     p = parse_cv(VINOD_LIKE)
-    assert v(p.location) == "Maharashtra, India"
+    assert v(p.location) == "Pune, Maharashtra, India"  # the town, its state and its country
     assert v(p.residenceCountry) == "IN"
     assert v(p.phone) == "9800000002"  # without its country code: the app reads it in India
 
@@ -80,7 +80,9 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
         assert v(parse_cv(f"Aina Rahman\n{top}\n").location) is None, top
     # An address with a title word in it is an address all the same.
     office = "Damansara Commercial Centre, 47810 Petaling Jaya, Selangor, Malaysia"
-    assert v(parse_cv(f"Aina Rahman\n{office} | {contacts}\n").location) == "Selangor, Malaysia"
+    assert (
+        v(parse_cv(f"Aina Rahman\n{office} | {contacts}\n").location) == "Petaling Jaya, Selangor, Malaysia"
+    )
 
 
 def test_an_address_with_a_titles_word_and_no_postcode_is_the_location() -> None:
@@ -88,9 +90,9 @@ def test_an_address_with_a_titles_word_and_no_postcode_is_the_location() -> None
     # places too; only a piece that starts with a title is a headline.
     contacts = "aina@example.com | 012-345 6789"
     places = {
-        "Subang Commercial Square, Subang Jaya, Selangor, Malaysia": "Selangor, Malaysia",
+        "Subang Commercial Square, Subang Jaya, Selangor, Malaysia": "Subang Jaya, Selangor, Malaysia",
         "Damansara Commercial Centre, Petaling Jaya, Malaysia": "Petaling Jaya, Malaysia",
-        "Head Street, George Town, Penang, Malaysia": "Penang, Malaysia",
+        "Head Street, George Town, Penang, Malaysia": "George Town, Penang, Malaysia",
     }
     for address, place in places.items():
         for top in (f"{address} | {contacts}", f"{address}\n{contacts}"):

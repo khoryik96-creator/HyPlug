@@ -32,7 +32,7 @@ MY_PLACES = (
     "damansara", "kajang", "seri kembangan", "bukit jalil", "setapak", "wangsa maju",
 )  # fmt: skip
 
-_COUNTRY_RE = re.compile(
+COUNTRY_RE = re.compile(
     r"\b(" + "|".join(sorted(map(re.escape, COUNTRIES), key=len, reverse=True)) + r")\b", re.I
 )
 _MY_RE = re.compile(
@@ -49,17 +49,23 @@ _MY_MOBILE = re.compile(r"^\(?0?1\d\)?[\s-]?\d{3,4}[\s-]?\d{4}$")
 
 
 def _place(text: str) -> tuple[str, str] | None:
-    if m := _COUNTRY_RE.search(text):
+    if m := COUNTRY_RE.search(text):
         return COUNTRIES[m.group(1).lower()], m.group(1)
     if m := _MY_RE.search(text) or _KL_RE.search(text):
         return "MY", m.group(0)
     return None
 
 
+def _added(location: tuple[str, str]) -> tuple[str, str] | None:
+    """The country a location read adds to its quote, quoted by the quote."""
+    found = _place(location[0])
+    return (found[0], location[1]) if found else None
+
+
 def is_place_name(text: str) -> bool:
     """Whether text is only a country, a Malaysian place or "KL" ("Kuala Lumpur", "Penang")."""
     t = text.strip(" .")
-    return bool(t) and bool(_COUNTRY_RE.fullmatch(t) or _MY_RE.fullmatch(t) or _KL_RE.fullmatch(t))
+    return bool(t) and bool(COUNTRY_RE.fullmatch(t) or _MY_RE.fullmatch(t) or _KL_RE.fullmatch(t))
 
 
 _LIVES = re.compile(r"(?i)\b(?:based in|lives? in|living in|located in|resides? in|address|alamat)\b")
@@ -76,27 +82,39 @@ def _address_like(text: str) -> bool:
 
 # Other ways a CV names a country, and cities abroad: only to tell that a CV
 # names another country than where the person lives (no nationality guessed).
-_ELSEWHERE = {
-    "uk": "GB", "u.k.": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "london": "GB",
-    "manchester": "GB",
-    "u.s.": "US", "u.s.a.": "US", "america": "US", "new york": "US", "california": "US", "texas": "US",
+ABROAD = {
+    "uk": "GB", "u.k.": "GB", "england": "GB", "scotland": "GB", "wales": "GB",
+    "u.s.": "US", "u.s.a.": "US", "america": "US",
     "germany": "DE", "france": "FR", "netherlands": "NL", "ireland": "IE", "switzerland": "CH", "italy": "IT",
     "spain": "ES", "portugal": "PT", "belgium": "BE", "austria": "AT", "sweden": "SE", "norway": "NO",
     "denmark": "DK", "finland": "FI", "poland": "PL", "russia": "RU", "turkey": "TR", "egypt": "EG",
     "south africa": "ZA", "nigeria": "NG", "kenya": "KE", "mexico": "MX", "brazil": "BR", "argentina": "AR",
-    "oman": "OM", "kuwait": "KW", "bahrain": "BH", "ksa": "SA", "dubai": "AE", "abu dhabi": "AE",
+    "oman": "OM", "kuwait": "KW", "bahrain": "BH", "ksa": "SA", "laos": "LA", "mauritius": "MU",
+    "maldives": "MV", "macau": "MO",
+}  # fmt: skip
+_ELSEWHERE = {
+    **ABROAD, "london": "GB", "manchester": "GB", "new york": "US", "california": "US", "texas": "US",
+    "dubai": "AE", "abu dhabi": "AE",
     "sharjah": "AE", "doha": "QA", "riyadh": "SA", "jeddah": "SA", "dammam": "SA", "muscat": "OM",
     "sydney": "AU", "melbourne": "AU", "brisbane": "AU", "auckland": "NZ", "toronto": "CA", "vancouver": "CA",
     "tokyo": "JP", "osaka": "JP", "seoul": "KR", "shanghai": "CN", "beijing": "CN", "shenzhen": "CN",
-    "guangzhou": "CN", "macau": "MO", "laos": "LA", "mauritius": "MU", "maldives": "MV", "jakarta": "ID",
+    "guangzhou": "CN", "jakarta": "ID",
     "bangkok": "TH", "manila": "PH", "hanoi": "VN", "ho chi minh": "VN",
     "bangalore": "IN", "bengaluru": "IN", "hyderabad": "IN", "chennai": "IN", "mumbai": "IN", "pune": "IN",
     "delhi": "IN", "noida": "IN", "gurgaon": "IN", "gurugram": "IN", "kolkata": "IN", "coimbatore": "IN",
     "karachi": "PK", "lahore": "PK", "dhaka": "BD", "colombo": "LK", "kathmandu": "NP", "yangon": "MM",
 }  # fmt: skip
-_ELSEWHERE_RE = re.compile(
+ELSEWHERE_RE = re.compile(
     r"(?<![\w.])(" + "|".join(sorted(map(re.escape, _ELSEWHERE), key=len, reverse=True)) + r")(?![\w])", re.I
 )
+
+
+def _abroad(text: str) -> tuple[str, str] | None:
+    """A country elsewhere an address names, or one of its cities ("Manchester, UK")."""
+    m = ELSEWHERE_RE.search(text)
+    return (_ELSEWHERE[m.group(1).lower()], m.group(1)) if m else None
+
+
 # Calling codes HyPlug knows a country by (_CALLING), and any other "+" code: from elsewhere.
 _PLUS_CODE = re.compile(r"\+\s?(\d{1,3})")
 
@@ -104,8 +122,8 @@ _PLUS_CODE = re.compile(r"\+\s?(\d{1,3})")
 def _countries_in(text: str) -> set[str]:
     """The countries a line names, its places and phone codes ("?" for a code
     from a country not known here)."""
-    found = {COUNTRIES[m.group(1).lower()] for m in _COUNTRY_RE.finditer(text)}
-    found |= {_ELSEWHERE[m.group(1).lower()] for m in _ELSEWHERE_RE.finditer(text)}
+    found = {COUNTRIES[m.group(1).lower()] for m in COUNTRY_RE.finditer(text)}
+    found |= {_ELSEWHERE[m.group(1).lower()] for m in ELSEWHERE_RE.finditer(text)}
     if _MY_RE.search(text) or _KL_RE.search(text):
         found.add("MY")
     for m in _PLUS_CODE.finditer(text):
@@ -153,7 +171,7 @@ def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[
     if len(named) < 2:
         return None
     for text in named:
-        if (said := _COUNTRY_RE.search(text)) and COUNTRIES[said.group(1).lower()] == code:
+        if (said := COUNTRY_RE.search(text)) and COUNTRIES[said.group(1).lower()] == code:
             return code, said.group(1)
     return None
 
@@ -165,7 +183,9 @@ def residence_choices(
     header's address-like lines; the phone number's country code (or a
     Malaysian mobile's shape)."""
     out: list[Choice] = []
-    if location and (found := _place(location[1])):
+    # The place's quote, else the country the location adds to it ("Tampines": "Tampines,
+    # Singapore"), quoted as the CV has it.
+    if location and (found := _place(location[1]) or _abroad(location[1]) or _added(location)):
         at = next((n for n, x in enumerate(lines) if location[1] in x.text), 0)
         out.append(Choice(*found, at, 0, {"from_location": 1.0}))
     for n, line in enumerate(lines[:12]):  # the CV's header, where people put their address

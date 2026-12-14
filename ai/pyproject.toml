@@ -68,6 +68,7 @@ ignore = [
 "src/hiringplug_ai/meaning/**" = ["RUF001", "RUF002"]
 "tests/test_parsing.py" = ["RUF001"]
 "tests/test_parsing_layouts.py" = ["RUF001", "E501"]  # whole CV lines as test data
+"tests/test_parsing_job_lines.py" = ["RUF001", "E501"]  # whole CV lines as test data
 "tests/meaning_bench_*.py" = ["E501"]  # one candidate or search per line
 
 [tool.mypy]

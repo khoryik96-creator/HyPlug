@@ -1,5 +1,5 @@
-"""Contact details and personal facts: email, phone, LinkedIn, name, location,
-nationality and notice period.
+"""Contact details and personal facts: email, phone, LinkedIn, nationality
+and notice period (where someone lives: location.py).
 
 Rules come from Kano's CV scanner, where each was added after a real CV broke
 the simpler version (noted next to the rule).
@@ -10,10 +10,7 @@ from __future__ import annotations
 import re
 
 from .choice import Choice, first, ordered
-from .dates import RANGE_RE
-from .job_groups import role_title
 from .layout import Line, heading_key
-from .vocab import WANTS, is_town
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -252,102 +249,8 @@ def phone(lines: list[Line]) -> tuple[str, str] | None:
     return first(phone_choices(lines))
 
 
-LOCATION_LABEL_RE = re.compile(
-    r"^(?:address|location|current\s+location|based\s+in|alamat)\s*[:：]\s*(.+)$", re.I
-)
-_COUNTRY_TAIL = re.compile(
-    r"\b(?:malaysia|singapore|indonesia|philippines|thailand|vietnam|india|brunei|hong kong|australia)\b",
-    re.I,
-)
-
-
-def location_choices(lines: list[Line]) -> list[Choice]:
-    """In order: labelled addresses ("Address: ..."); a place among the
-    header's contacts; places after a title in the header."""
-    out: list[Choice] = []
-    for n, line in enumerate(lines[:60]):
-        if m := LOCATION_LABEL_RE.match(line.text):
-            quote = m.group(1).strip()
-            out.append(Choice(_short_place(quote), quote, n, 0, _place_clues(quote, labelled=True)))
-    titled: list[Choice] = []
-    for n, line in enumerate(lines[:8]):
-        # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
-        for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
-            if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
-                if _headline(text):
-                    if places := _places_after_title(text, line):
-                        clues = _place_clues(places, titled=True)
-                        titled.append(Choice(_short_place(places), places, n, 2, clues))
-                    continue
-                out.append(Choice(_short_place(text), text, n, 1, _place_clues(text)))
-    # "Data Analyst, Kuala Lumpur, Malaysia": only when the header gives no
-    # address, even one HyPlug cannot place ("No 12, Jalan Contoh, Petaling Jaya").
-    if titled and not any(_an_address(p.strip()) for x in lines[:12] for p in _CONTACTS_SPLIT.split(x.text)):
-        out.extend(titled)
-    return ordered(out)
-
-
-def _place_clues(text: str, labelled: bool = False, titled: bool = False) -> dict[str, float]:
-    return {
-        "labelled": float(labelled),
-        "titled": float(titled),
-        "postcode": float(bool(re.search(r"\b\d{4,6}\b", text))),
-        "country": float(bool(_COUNTRY_TAIL.search(text))),
-        "parts": min(text.count(",") + 1, 6) / 6,
-    }
-
-
-def location(lines: list[Line]) -> tuple[str, str] | None:
-    return first(location_choices(lines))
-
-
+# Pieces of a contacts line: "a | b", "a • b", columns three spaces apart, tabs.
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
-
-
-def _an_address(text: str) -> bool:
-    """A piece with a comma and an address's number ("No 12, Jalan Contoh,
-    47810 Petaling Jaya"), or one naming a country that no title leads."""
-    if "," not in text or EMAIL_RE.search(text):
-        return False
-    return bool(re.search(r"\d", text)) or (bool(_COUNTRY_TAIL.search(text)) and not _headline(text))
-
-
-def _places_after_title(text: str, line: Line) -> str | None:
-    """The places after a title ("Data Analyst, Kuala Lumpur, Malaysia",
-    "Nurse, Pune, Maharashtra, India"): a town or state and then its country,
-    every part one HyPlug knows. Not a title with a country alone ("Head of
-    Sales, Singapore": often the market covered), nor an employer ("Engineer,
-    Grab, Singapore", "Engineer at Grab, Singapore"), a field, a wish or a
-    second country, nor a job's line (in the work history, or dated), nor a
-    wish or a label before the title ("Seeking: Data Analyst, Kuala Lumpur,
-    Malaysia", "Aspiring Data Analyst, ...", "Objective: ..."): the job she
-    would like or applies for, and where."""
-    if re.search(r"\s(?:at|@)\s", text) or line.section == "experience" or RANGE_RE.search(line.text):
-        return None
-    title, *towns, country = (p.strip() for p in text.split(","))
-    # "Aspiring" here only: where she lives still reads the line's places, as before (residence.py).
-    if ":" in title or WANTS.search(text) or re.search(r"(?i)\baspiring\b", text):
-        return None
-    if not towns or not (_COUNTRY_TAIL.search(country) and is_town(country)):
-        return None
-    if any(_COUNTRY_TAIL.search(p) or not is_town(p) for p in towns):
-        return None
-    return text.split(",", 1)[1].strip()
-
-
-def _headline(text: str) -> bool:
-    """A title and employer ("Regional Manager, Grab Singapore", "Engineer at
-    Grab, Singapore"), not an address: it starts with a title, and has none of
-    an address's numbers. A title's word inside a place's name ("Damansara
-    Commercial Centre, Petaling Jaya", "Head Street, George Town") is no title."""
-    return role_title(re.split(r",|\s(?:at|@)\s", text)[0]) and not re.search(r"\d", text)
-
-
-def _short_place(address: str) -> str:
-    """The last two parts of an address, without postcodes: "..., 47301 Petaling Jaya, Selangor"."""
-    parts = [re.sub(r"\b\d{4,6}\b", "", p).strip(" .") for p in address.split(",")]
-    parts = [p for p in parts if p]
-    return ", ".join(parts[-2:])[:120] if parts else address[:120]
 
 
 DEMONYMS = {

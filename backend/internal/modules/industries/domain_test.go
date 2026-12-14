@@ -81,6 +81,14 @@ func TestEmployerSelectionUsesDatesAndAllowsHistoricalGaps(t *testing.T) {
 		{"tied end", []Employment{{Name: "One", End: "2025"}, {Name: "Two", End: "2025"}}, -1},
 		{"reversed dates", []Employment{{Name: "One", Start: "2025", End: "2020", Current: true}}, -1},
 		{"future start", []Employment{{Name: "One", Start: "2028", Current: true}}, -1},
+		// The current job names no employer: never an older one in its place ("Finance Manager, 2019 - Present").
+		{"current names none", []Employment{{Name: "Sampel Trading", Start: "2010", End: "2014"}, {Start: "2019", Current: true}}, -1},
+		{"latest ended names none", []Employment{{Name: "Old", End: "2019"}, {Start: "2019", End: "2025-06"}}, -1},
+		{"older unnamed job", []Employment{{Start: "2010", End: "2014"}, {Name: "Recent", End: "2025-06"}}, 1},
+		{"undated unnamed job", []Employment{{Title: "Volunteer"}, {Name: "Bank", Current: true, Start: "2024"}}, 1},
+		// A side job beside the main one, naming no employer: the named current job.
+		{"current named beside current unnamed", []Employment{{Name: "Contoh Logistics", Current: true, Start: "2019-01"}, {Title: "Part-time Lecturer", Current: true, Start: "2022"}}, 0},
+		{"two current unnamed", []Employment{{Title: "Tutor", Current: true, Start: "2019"}, {Title: "Lecturer", Current: true, Start: "2022"}}, -1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) { got, _ := SelectEmployer(c.jobs, now); assert.Equal(t, c.want, got) })

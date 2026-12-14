@@ -20,7 +20,7 @@ from .choice import Choice, first
 from .contacts import DEMONYMS
 from .layout import Line, is_bullet, section_of
 from .residence import is_place_name
-from .vocab import COMPANY_RE, PLACES, ROLE_RE
+from .vocab import COMPANY_RE, PLACES, ROLE_RE, is_town
 
 _PARTICLES = {
     "bin",
@@ -29,6 +29,9 @@ _PARTICLES = {
     "bte",
     "a/l",
     "a/p",
+    "s/o",  # son of, daughter of: "Saravanan s/o Krishnan"
+    "d/o",
+    "anak",  # Sarawak's "child of": "Jimmy anak Jengok"
     "al",
     "el",
     "de",
@@ -49,17 +52,23 @@ _ADDRESS = re.compile(
     r"website|portfolio|passport|nric|ic)\b",
     re.IGNORECASE,
 )
-_WORD = re.compile(r"^[^\W\d_](?:[^\W\d_]|['’.\-/])*$")
+# A word of a name, which may start with an apostrophe (an Arabic letter, as in "Nur 'Aisyah").
+_WORD = re.compile(r"^['’]?[^\W\d_](?:[^\W\d_]|['’.\-/])*$")
 _HONORIFIC = re.compile(
     r"^(?:(?:ts|dr|ir|mr|ms|mrs|mdm|madam|en|encik|pn|puan|cik|prof|dato'?|datuk|datin|tan\s+sri|sr|hj|haji)"
     r"\.?\s+)+",
     re.IGNORECASE,
 )
 _POST_NOMINALS = re.compile(r",\s*[A-Z][\w®&.\- ,]*$")
-_NICKNAME = re.compile(r"\s*\([^)]{1,30}\)")
+# Brackets ASCII or full-width (U+FF08, U+FF09: a Chinese name before LinkedIn's), as "(Jason)".
+_NICKNAME = re.compile("\\s*[(\uff08][^)\uff09]{1,30}[)\uff09]")
+# The label and what parts it from the name: ":", or a Word table's cells ("Name | : | Siti").
 _LABEL = re.compile(
-    r"^(?:(?:full\s+)?name|contact|curriculum\s+vitae\s+(?:for|of)|resume\s+of|cv\s+of)\b\s*[:：]?\s*", re.I
+    r"^(?:(?:full\s+)?name|contact|curriculum\s+vitae\s+(?:for|of)|resume\s+of|cv\s+of)\b(?:\s*[|:：])*\s*",
+    re.I,
 )
+# A column gap: the name's column ends there ("LIM MEI LING   PROFILE", a Word tab).
+_GAP = re.compile(r"\s{3,}|\t")
 _CONTACT_SPLIT = re.compile(
     r"\s*(?:[|•·,]|\s(?=\+?\(?\d)|\b(?:phone|mobile|email|e-mail|mail|tel|hp|h/p)\b\s*[:：]?|\s(?=\S+@))",
     re.IGNORECASE,
@@ -73,7 +82,7 @@ _TRAILING_LETTERS = re.compile(rf"(?:[\s,]+(?:{_LETTERS_AFTER})\.?)+$")
 # "TAN PEI YIN Senior ...", "THAM AH MENG (JORDAN) Curriculum Vitae", "TERRY GOH 60142002101",
 # "IZZUDDIN NOOR CONTACT:" (a label of the column beside it, read on the same line)
 _CAPS_RUN = re.compile(
-    r"^((?:[A-Z][A-Z'’.\-/]*\s+){1,5}[A-Z][A-Z'’.\-/]*)(?=\s+(?:[A-Z]?[a-z]|\(|\d|[A-Z]+\s*[:：])|\s*$)"
+    r"^((?:[A-Z][A-Z'’.\-/]*\s+){1,9}[A-Z][A-Z'’.\-/]*)(?=\s+(?:[A-Z]?[a-z]|\(|\d|[A-Z]+\s*[:：])|\s*$)"
 )
 _OCR_I = re.compile(r"(?<=[^\W\d_])[\]!](?=\s|$)")
 
@@ -129,7 +138,7 @@ def _value(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip(" ,.")
     text = _TRAILING_LETTERS.sub("", text).strip(" ,.") or text
     if text.isupper():
-        return " ".join(w if w in {"A/L", "A/P"} else w.capitalize() for w in text.split())
+        return " ".join(w if w in {"A/L", "A/P", "S/O", "D/O"} else w.capitalize() for w in text.split())
     return text
 
 
@@ -187,8 +196,8 @@ def _plausible(value: str, supported: bool) -> bool:
         return False
     if COMPANY_RE.search(value):
         return False
-    if all(w.lower().strip(".,") in PLACES for w in words) or section_of(value):
-        return False
+    if all(w.lower().strip(".,") in PLACES for w in words) or is_town(value) or section_of(value):
+        return False  # a town or an estate ("Jurong West"), never a name
     # "mindset to explore new frontiers", "outcomes with Capex/Opex ownership":
     # the end of a sentence, not a name (a name written in lowercase counts only
     # with the email's or link's backing; otherwise it starts with a capital or
@@ -247,11 +256,54 @@ def _overlap(value: str, hints: _Hints) -> int:
     )
 
 
+# Words that start a title after a name in capitals ("WONG KAR LEONG SENIOR ...").
+_RANKS = {
+    "senior",
+    "snr",
+    "junior",
+    "chief",
+    "deputy",
+    "assistant",
+    "asst",
+    "acting",
+    "vice",
+    "general",
+    "regional",
+}
+# Short words of a title before its role word ("IT MANAGER"); others that short are often surnames ("TAN").
+_SHORT_FIELDS = {"IT", "HR", "QA", "QC", "UI", "UX", "SAP", "AI", "PR"}
+
+
+def _caps_name(text: str) -> str | None:
+    """The name a run of capitals starts with, up to the title or heading
+    after it: "WONG KAR LEONG" of "WONG KAR LEONG SENIOR PROCUREMENT
+    EXECUTIVE", "YUSUF BIN SALLEH" of "YUSUF BIN SALLEH NETWORK ENGINEER"
+    (a title's ordinary English words before its role word go with it)."""
+    m = _CAPS_RUN.match(text)
+    if not m:
+        return None
+    spans = list(re.finditer(r"\S+", m.group(1)))
+    words = [w.group(0) for w in spans]
+
+    def titled(w: str) -> bool:
+        return bool(w.lower() in _RANKS or ROLE_RE.fullmatch(w) or _ADDRESS.fullmatch(w) or section_of(w))
+
+    cut = next((i for i, w in enumerate(words) if i and titled(w)), len(words))
+    if cut < len(words):
+        while cut > 2 and words[cut - 1].lower() not in _PARTICLES and ordinary_word(words[cut - 1]):
+            if len(words[cut - 1]) <= 3 and words[cut - 1] not in _SHORT_FIELDS:
+                break
+            cut -= 1
+    return m.group(1)[: spans[cut - 1].end()]
+
+
 def _shapes(text: str) -> list[str]:
     text = _LABEL.sub("", text).strip()
+    # Beside a column gap, only the first column: the name is never across it.
+    text = _GAP.split(text)[0].strip()
     out = [text, _CONTACT_SPLIT.split(text)[0]]
-    if m := _CAPS_RUN.match(text):
-        out.append(m.group(1))
+    if caps := _caps_name(text):
+        out.append(caps)
     return [s.strip() for s in out if s.strip()]
 
 

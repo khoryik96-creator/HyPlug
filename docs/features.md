@@ -4112,7 +4112,7 @@ five and checked on the fifth; its weights (numbers only, a few KB) are kept
 once for the whole server. Every CV reading then brings them, and the reader
 picks among the values the rules quote from the CV (never another, and never
 a nationality the CV does not state), its name saying so
-(`rules@16+learned@3`; a new version reads no CV again by itself). They are
+(`rules@17+learned@3`; a new version reads no CV again by itself). They are
 used only when trained on at least 200 corrections and better than the fixed
 rules on the CVs held out; otherwise readings keep to the rules. A pass named
 in a duty ("Processed Dependant's Pass renewals") is learned to be none of

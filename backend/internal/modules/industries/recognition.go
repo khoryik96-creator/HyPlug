@@ -10,6 +10,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currentjob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
@@ -29,28 +30,14 @@ var enterpriseRole = regexp.MustCompile(`(?i)\b(sap|s/?4\s*hana|abap|amdp|bpc|er
 
 // DateBound handles ISO dates and partial dates without locale guesses.
 func DateBound(value string, end bool) (time.Time, bool) {
-	layout := "2006-01-02"
-	if len(value) == 4 {
-		layout = "2006"
-	} else if len(value) == 7 {
-		layout = "2006-01"
-	}
-	t, e := time.Parse(layout, value)
-	if e != nil {
-		return time.Time{}, false
-	}
-	if end {
-		if len(value) == 4 {
-			t = t.AddDate(1, 0, 0).Add(-time.Nanosecond)
-		} else if len(value) == 7 {
-			t = t.AddDate(0, 1, 0).Add(-time.Nanosecond)
-		}
-	}
-	return t, true
+	return currentjob.Bound(value, end)
 }
 
 // SelectEmployer prefers an unambiguous current employer, otherwise latest ended employment.
-// An unrelated undated historical job cannot invalidate a clear current job.
+// An unrelated undated historical job cannot invalidate a clear current job. A job that
+// names no employer still counts by its dates: when it is the one the candidate has now
+// (current, or the latest ended), no employer is selected, never an older one in its place;
+// beside a current job that names its employer, an unnamed current one is a side job.
 func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	current := []int{}
 	ended := []int{}
@@ -58,16 +45,14 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	uncertain := false
 	incomplete := false
 	for i, j := range jobs {
-		if strings.TrimSpace(j.Name) == "" {
-			continue
-		}
+		named := strings.TrimSpace(j.Name) != ""
 		start, startOK := DateBound(j.Start, false)
 		end, endOK := DateBound(j.End, true)
 		if j.Start != "" && !startOK || j.End != "" && !endOK || startOK && endOK && start.After(end) {
-			if j.Current {
-				uncertain = true
+			if named {
+				uncertain = uncertain || j.Current
+				incomplete = true
 			}
-			incomplete = true
 			continue
 		}
 		if startOK && start.After(now) {
@@ -75,18 +60,32 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 		}
 		if j.Current {
 			if endOK && end.Before(now) {
-				uncertain = true
+				uncertain = uncertain || named
 				continue
 			}
 			current = append(current, i)
 		} else if endOK && !end.After(now) {
 			ended = append(ended, i)
 			bounds[i] = end
-		} else {
+		} else if named {
 			incomplete = true
 		}
 	}
+	if len(current) > 1 { // a side job beside the main one ("Part-time Lecturer | 2022 - Present"): the named one
+		named := []int{}
+		for _, i := range current {
+			if strings.TrimSpace(jobs[i].Name) != "" {
+				named = append(named, i)
+			}
+		}
+		if len(named) > 0 {
+			current = named
+		}
+	}
 	if len(current) == 1 && !uncertain {
+		if strings.TrimSpace(jobs[current[0]].Name) == "" {
+			return -1, unnamed
+		}
 		return current[0], "Current employer"
 	}
 	if len(current) > 0 {
@@ -120,8 +119,15 @@ func SelectEmployer(jobs []Employment, now time.Time) (int, string) {
 	if latest < 0 || tied {
 		return -1, "Choose an employer to classify; the dates do not identify one latest employer."
 	}
+	if strings.TrimSpace(jobs[latest].Name) == "" {
+		return -1, unnamed
+	}
 	return latest, "Latest ended employer"
 }
+
+// unnamed is why no employer is selected when the job the candidate has now names none.
+const unnamed = "Choose an employer; the latest job names none."
+
 func (s *Service) Suggest(ctx context.Context, p authz.Principal, id string, chosen *int) (api.IndustrySuggestion, error) {
 	var out api.IndustrySuggestion
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

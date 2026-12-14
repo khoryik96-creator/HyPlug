@@ -7,6 +7,7 @@ from docx import Document
 from docx.oxml import OxmlElement, parse_xml
 
 from hiringplug_ai.extraction import extract
+from hiringplug_ai.parsing import parse_cv
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 V = 'xmlns:v="urn:schemas-microsoft-com:vml"'
@@ -189,3 +190,50 @@ def test_a_layout_nested_too_deeply_fails_clearly() -> None:
     result = extract(out.getvalue(), ocr=None)
     assert result.status == "failed"
     assert "nested too deeply" in (result.error or "")
+
+
+def test_tabs_stay_column_gaps_and_soft_breaks_new_lines() -> None:
+    # Made-up CV: the name and title parted by a tab, and a two-column table whose
+    # cells are one paragraph each, broken into lines with Shift+Enter (w:br).
+    doc = Document()
+    doc.add_paragraph("YUSUF HAKIM BIN SALLEH\tNETWORK ENGINEER")
+    doc.add_paragraph("\tKuala Lumpur\t\t012-555 4545\t")
+    doc.add_paragraph("Configured routers\tfor 40 branches", style="List Bullet")
+    left, right = doc.add_table(rows=1, cols=2).rows[0].cells
+    left.text = "LIM MEI LING\nFinance Manager\nSKILLS\nSAP FI"
+    right.text = "EXPERIENCE\nFinance Manager\nGemilang Retail Sdn Bhd\nApr 2019 - Present"
+    box = (
+        f"<w:p {W} {V}><w:r><w:pict><v:shape><v:textbox><w:txbxContent>"
+        "<w:p><w:pPr><w:tabs><w:tab w:val='left' w:pos='2000'/></w:tabs></w:pPr>"
+        "<w:r><w:t>Email</w:t><w:tab/><w:t>yusuf@example.com</w:t><w:br/><w:t>Puchong</w:t></w:r></w:p>"
+        "</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"
+    )
+    doc.element.body.append(parse_xml(box))
+    out = io.BytesIO()
+    doc.save(out)
+    text = extract(out.getvalue(), ocr=None).text
+    assert text is not None
+    lines = text.split("\n")
+    assert lines[:3] == [
+        "YUSUF HAKIM BIN SALLEH   NETWORK ENGINEER",
+        "Kuala Lumpur   012-555 4545",
+        "• Configured routers   for 40 branches",
+    ]
+    assert lines[3:11] == [
+        "LIM MEI LING",
+        "Finance Manager",
+        "SKILLS",
+        "SAP FI",
+        "EXPERIENCE",
+        "Finance Manager",
+        "Gemilang Retail Sdn Bhd",
+        "Apr 2019 - Present",
+    ], "each soft line break is a line; each cell's lines stay together"
+    assert lines[11:] == ["Email   yusuf@example.com", "Puchong"], "a text box keeps its tabs and breaks too"
+
+    profile = parse_cv(text)
+    assert profile.fullName is not None
+    assert profile.fullName.value == "Yusuf Hakim Bin Salleh"
+    assert profile.fullName.quote in text
+    jobs = [(j.title and j.title.value, j.company and j.company.value) for j in profile.experience]
+    assert ("Finance Manager", "Gemilang Retail Sdn Bhd") in jobs

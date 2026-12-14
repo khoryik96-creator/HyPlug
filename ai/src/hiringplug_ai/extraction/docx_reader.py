@@ -14,6 +14,8 @@ Mechanism (from CV Studio):
   and tables without hiding them: they are read through (deleted text is not).
 - Text boxes (summary panels, sidebars) are read in place; Word stores each one
   twice (a modern copy and a fallback), so exact duplicates are dropped.
+- A tab stays a column gap ("NAME<tab>TITLE" is two columns, not one name) and
+  a soft line break (Shift+Enter) a new line, as a PDF of the same page reads.
 - A layout nested more than 32 levels deep fails with a clear message rather
   than being read partly.
 """
@@ -68,7 +70,7 @@ def extract_docx(data: bytes, limits: Limits) -> Extraction:
         )
         return Extraction("failed", None, None, f"python-docx@{version('python-docx')}", error=message)
 
-    text = clean_text("\n".join(lines))
+    text = clean_text("\n".join(lines), columns=True)
     extractor = f"python-docx@{version('python-docx')}"
     if not text:
         return Extraction("failed", None, None, extractor, error="The Word document has no readable text.")
@@ -114,9 +116,7 @@ class _Reader:
         for child, level in _blocks(element, depth):
             tag = _tag(child)
             if tag == "p":
-                line = _paragraph_line(self.paragraph(child, parent))
-                if line:
-                    out.append(line)
+                out.extend(_paragraph_lines(self.paragraph(child, parent)))
                 out.extend(_textbox_lines(child, self.seen_boxes))
             elif tag == "tbl":
                 for row in self.table(child, parent).rows:
@@ -145,11 +145,41 @@ class _Reader:
         return [line for g in groups for line in g]
 
 
-def _paragraph_line(paragraph: Any) -> str:
-    text = " ".join(paragraph.text.split())
-    if text and _numbering_id(paragraph) is not None and not text.startswith(_BULLETS):
-        return "• " + text
-    return text
+def _lines(text: str) -> list[str]:
+    """A paragraph's text as lines: one per soft line break, a tab kept
+    between columns (clean_text turns it into a column gap)."""
+    out = []
+    for piece in text.split("\n"):
+        cells = (" ".join(cell.split()) for cell in piece.split("\t"))
+        if line := "\t".join(cell for cell in cells if cell):
+            out.append(line)
+    return out
+
+
+def _bulleted(lines: list[str], numbered: bool) -> list[str]:
+    if lines and numbered and not lines[0].startswith(_BULLETS):
+        return ["• " + lines[0], *lines[1:]]
+    return lines
+
+
+def _paragraph_lines(paragraph: Any) -> list[str]:
+    lines = _lines(paragraph.text)  # python-docx reads w:tab as "\t", w:br and w:cr as "\n"
+    return _bulleted(lines, bool(lines) and _numbering_id(paragraph) is not None)
+
+
+def _box_text(p: Any) -> str:
+    """A text box paragraph's text, its tabs and soft line breaks as python-docx reads them."""
+    parts = []
+    for e in p.iter(f"{_W}t", f"{_W}tab", f"{_W}br", f"{_W}cr"):
+        tag = _tag(e)
+        if tag == "t":
+            parts.append(e.text or "")
+        elif _tag(e.getparent()) == "r":  # not a tab stop of the paragraph's style
+            if tag == "tab":
+                parts.append("\t")
+            elif tag == "cr" or e.get(f"{_W}type") in (None, "textWrapping"):
+                parts.append("\n")
+    return "".join(parts)
 
 
 def _numbering_id(paragraph: Any) -> str | None:
@@ -172,11 +202,8 @@ def _textbox_lines(paragraph_element: Any, seen: set[tuple[str, ...]]) -> list[s
     for box in paragraph_element.iter(f"{_W}txbxContent"):
         group: list[str] = []
         for p in box.iter(f"{_W}p"):
-            text = " ".join("".join(t.text or "" for t in p.iter(f"{_W}t")).split())
-            if not text:
-                continue
             numbered = p.find(f"{_W}pPr/{_W}numPr") is not None
-            group.append("• " + text if numbered and not text.startswith(_BULLETS) else text)
+            group.extend(_bulleted(_lines(_box_text(p)), numbered))
         if group and tuple(group) not in seen:
             seen.add(tuple(group))
             out.extend(group)

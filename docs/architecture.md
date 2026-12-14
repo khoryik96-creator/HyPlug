@@ -410,7 +410,7 @@ stateless and scale by running more copies:
 |---|---|
 | `contracts/` | API and job contract (one file per module) |
 | `backend/cmd/` | `api`, `worker`, `hp` (admin), `contracts` (merge), `scaffold` (new module) |
-| `backend/internal/platform/` | config, errors, auth, database, job queue, files, HTTP, logs, audit, Microsoft Graph's per-mailbox limits (`graphlimit`) |
+| `backend/internal/platform/` | config, errors, auth, database, job queue, files, HTTP, logs, audit, Microsoft Graph's per-mailbox limits (`graphlimit`), the job a CV's candidate has now (`currentjob`) |
 | `backend/internal/modules/` | the business modules |
 | `backend/internal/app/` | wiring and the integration tests |
 | `backend/db/` | migrations and SQL queries |

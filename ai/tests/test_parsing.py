@@ -75,7 +75,7 @@ def test_reads_a_typical_cv_with_quotes_from_the_text() -> None:
     assert v(p.email) == "siti.aisyah@example.com"
     assert v(p.phone) == "+60 12-345 6789"
     assert v(p.linkedinUrl) == "https://linkedin.com/in/siti-aisyah"
-    assert v(p.location) == "Petaling Jaya, Selangor"
+    assert v(p.location) == "Petaling Jaya, Selangor, Malaysia"
     assert v(p.nationality) == "MY"
     assert v(p.noticePeriod) == "1 month"
     assert [s.value for s in p.skills] == ["SAP FICO", "Excel", "Power BI"]  # not languages or nationality
@@ -194,7 +194,7 @@ def test_nothing_to_read_gives_an_empty_profile() -> None:
     p = parse_cv("")
     assert p.fullName is None
     assert p.experience == []
-    assert p.parser == "rules@16"  # raised with the rules: the app reads older CVs again
+    assert p.parser == "rules@17"  # raised with the rules: the app reads older CVs again
 
 
 def test_a_referees_labelled_phone_does_not_beat_the_candidates_own() -> None:

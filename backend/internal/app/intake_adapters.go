@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/industries"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/intake"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currentjob"
 )
 
 type intakeCandidates struct{ *candidates.Module }
@@ -90,13 +91,12 @@ func cvFromParsed(p api.ParsedProfile) candidates.FromCV {
 		cv.History.Work = append(cv.History.Work, job)
 		jobs = append(jobs, industries.Employment{Name: plainString(job.Company), Title: plainString(job.Title), Start: plainString(job.StartDate), End: plainString(job.EndDate), Current: job.Current})
 	}
-	latest, _ := industries.SelectEmployer(jobs, time.Now())
-	if latest < 0 {
-		// No clearly identified employer (undated jobs are common): the current
-		// title and company still come from the job marked current, else the
-		// first listed, as the CV review shows them. The industry is not guessed.
-		latest = fallbackJob(cv.History.Work)
-	}
+	selected, _ := industries.SelectEmployer(jobs, time.Now())
+	// No clearly identified employer (undated jobs are common): the current
+	// title and company still come from the job marked current, else the
+	// latest by its dates, else the first listed, as the CV review shows them.
+	// The industry is not guessed.
+	latest := currentjob.Shown(shownJobs(cv.History.Work), selected)
 	if latest >= 0 {
 		cv.Profile.CurrentTitle, cv.Profile.CurrentCompany = cv.History.Work[latest].Title, cv.History.Work[latest].Company
 	}
@@ -116,16 +116,11 @@ func (a documentCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) 
 	return intakeCandidates(a).Names(ctx, tx, ids)
 }
 
-// fallbackJob is the job marked current, else the first one listed (CVs list
-// the newest first); -1 when there is none.
-func fallbackJob(work []candidates.Job) int {
-	for i, j := range work {
-		if j.Current {
-			return i
-		}
+// shownJobs is what currentjob.Shown looks at in a work history.
+func shownJobs(work []candidates.Job) []currentjob.Job {
+	out := make([]currentjob.Job, 0, len(work))
+	for _, j := range work {
+		out = append(out, currentjob.Job{Current: j.Current, Start: plainString(j.StartDate), End: plainString(j.EndDate)})
 	}
-	if len(work) > 0 {
-		return 0
-	}
-	return -1
+	return out
 }
