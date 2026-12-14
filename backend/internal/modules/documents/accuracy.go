@@ -94,10 +94,41 @@ func passRead(p api.ParsedProfile) string {
 	return "none"
 }
 
+// accuracyFields are the details counted, in the order they are printed.
+func accuracyFields() []string { return append(slices.Clone(CVReadFields), "workPass") }
+
+// Add adds another company's counts to r: each company's CVs are counted in
+// its own transaction, and only the counts leave it.
+func (r *AccuracyReport) Add(o AccuracyReport) {
+	r.CVs += o.CVs
+	byField := map[string]AccuracyField{}
+	for _, f := range append(slices.Clone(r.Fields), o.Fields...) {
+		c := byField[f.Field]
+		c.Field = f.Field
+		c.Checked, c.Right, c.TwoWays, c.OtherChosen = c.Checked+f.Checked, c.Right+f.Right, c.TwoWays+f.TwoWays, c.OtherChosen+f.OtherChosen
+		byField[f.Field] = c
+	}
+	r.Fields = r.Fields[:0]
+	for _, name := range accuracyFields() {
+		if c, ok := byField[name]; ok {
+			r.Fields = append(r.Fields, c)
+		}
+	}
+	for _, x := range o.Readers {
+		i := slices.IndexFunc(r.Readers, func(y AccuracyReader) bool { return y.Reader == x.Reader })
+		if i < 0 {
+			r.Readers = append(r.Readers, x)
+			continue
+		}
+		r.Readers[i].Checked += x.Checked
+		r.Readers[i].Right += x.Right
+	}
+}
+
 // CountAccuracy counts how often the readings say what the candidates hold now.
 func CountAccuracy(items []AccuracyItem) AccuracyReport {
 	out := AccuracyReport{CVs: len(items)}
-	fields := append(slices.Clone(CVReadFields), "workPass")
+	fields := accuracyFields()
 	counts := map[string]*AccuracyField{}
 	readers := map[string]*AccuracyReader{}
 	var order []string

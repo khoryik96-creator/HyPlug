@@ -70,3 +70,21 @@ func TestATrainingRunLearnsFromAnEqualShareOfEachCompany(t *testing.T) {
 	assert.Equal(t, 5, LearnPerCompany(1000))
 	assert.Equal(t, 2000, LearnPerCompany(0))
 }
+
+// hp cv-accuracy counts each company's CVs in its own transaction and adds
+// up only the counts: per detail in the printed order, per reader as first met.
+func TestAccuracyCountsAddUpAcrossCompanies(t *testing.T) {
+	var all AccuracyReport
+	all.Add(AccuracyReport{CVs: 2,
+		Fields:  []AccuracyField{{Field: "phone", Checked: 2, Right: 1, TwoWays: 2, OtherChosen: 1}},
+		Readers: []AccuracyReader{{Reader: "rules@16", Checked: 2, Right: 1}}})
+	all.Add(AccuracyReport{CVs: 3,
+		Fields:  []AccuracyField{{Field: "name", Checked: 3, Right: 3}, {Field: "phone", Checked: 3, Right: 2}, {Field: "workPass", Checked: 1}},
+		Readers: []AccuracyReader{{Reader: "rules@16+learned@2", Checked: 4, Right: 4}, {Reader: "rules@16", Checked: 3, Right: 1}}})
+	all.Add(AccuracyReport{})
+	assert.Equal(t, AccuracyReport{CVs: 5,
+		Fields: []AccuracyField{{Field: "name", Checked: 3, Right: 3}, {Field: "phone", Checked: 5, Right: 3, TwoWays: 2, OtherChosen: 1},
+			{Field: "workPass", Checked: 1}},
+		Readers: []AccuracyReader{{Reader: "rules@16", Checked: 5, Right: 2}, {Reader: "rules@16+learned@2", Checked: 4, Right: 4}},
+	}, all)
+}

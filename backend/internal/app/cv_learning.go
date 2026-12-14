@@ -140,8 +140,9 @@ type CVAccuracyReport = documents.AccuracyReport
 
 // CVAccuracy counts, over a company's reviewed CVs (tenant; "" for every
 // company's), how often their readings say what the candidates hold now.
+// Each company's are counted in its own transaction: only the counts leave it.
 func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccuracyReport, error) {
-	var items []documents.AccuracyItem
+	var report CVAccuracyReport
 	err := eachCompany(ctx, admin, tenant, func(_ string, tx pgx.Tx) error {
 		read, err := documents.AccuracyItems(ctx, tx)
 		if err != nil || len(read) == 0 {
@@ -155,6 +156,7 @@ func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccu
 		if err != nil {
 			return err
 		}
+		var items []documents.AccuracyItem
 		for _, it := range read {
 			if v, ok := values[it.CandidateID]; ok {
 				v[documents.HoldsWorkAuthorization] = v[candidates.LearnWorkAuthorization]
@@ -162,7 +164,8 @@ func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccu
 				items = append(items, it)
 			}
 		}
+		report.Add(documents.CountAccuracy(items))
 		return nil
 	})
-	return documents.CountAccuracy(items), err
+	return report, err
 }
