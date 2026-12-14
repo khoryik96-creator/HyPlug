@@ -8642,10 +8642,10 @@ export interface components {
             to?: string;
         };
         /**
-         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note).
+         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note), jobadder (a JobAdder archive person's page with their pay).
          * @enum {string}
          */
-        SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link";
+        SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link" | "jobadder";
         SalaryView: {
             id: components["schemas"]["SalaryViewId"];
             /**
@@ -8658,8 +8658,8 @@ export interface components {
             /** @description Their name; an API key's name, or "API key". */
             userName: string;
             kind: components["schemas"]["SalaryViewKind"];
-            /** @description Whose salary (null for a list, search or export). */
-            candidateId: components["schemas"]["CandidateId"] | null;
+            /** @description Whose salary: a candidate, or for jobadder a JobAdder archive person (jap_...); null for a list, search or export. */
+            candidateId: string | null;
             candidateName: string | null;
             /** @description How many different candidates' salaries a list, search or export showed that day (1 for one candidate). */
             candidates: number;

@@ -15,13 +15,15 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
 // Service holds the archive's use cases.
 type Service struct {
-	pool  *pgxpool.Pool
-	files Files
-	deps  Deps
+	pool        *pgxpool.Pool
+	files       Files
+	deps        Deps
+	salaryViews salaryview.Recorder
 }
 
 // audit records a change (ids, counts and field names only: never a value
@@ -106,6 +108,11 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail
 		if !d.CompensationRestricted {
 			if d.Compensation, err = s.pay(ctx, q, id); err != nil {
 				return err
+			}
+			if len(d.Compensation) > 0 { // their pay leaves the server for this person
+				if err := salaryview.In(ctx, tx, s.salaryViews, salaryview.JobAdder, id); err != nil {
+					return err
+				}
 			}
 		}
 		if !d.NotesRestricted {

@@ -115,6 +115,38 @@ func TestJobAdderPayIsHiddenWithoutCompensationReadAndFromTheAIRole(t *testing.T
 	}
 }
 
+func TestOpeningArchivePayCountsInTheLogOfWhoWasShownASalary(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	a.sameSalaryDay()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer)
+	_, err := a.importJobAdder(tenant.ID, syntheticJobAdder(), false)
+	require.NoError(t, err)
+	aina, ben := archivePerson(t, tenant.ID, "7"), archivePerson(t, tenant.ID, "8")
+	owner, recruiter, sourcer := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	open := func(token, id string) {
+		res := a.request(http.MethodGet, "/v1/jobadder/people/"+id, token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	open(recruiter.Token, aina)
+	open(recruiter.Token, aina)
+	open(recruiter.Token, ben) // no pay kept: nothing shown
+	open(sourcer.Token, aina)  // pay hidden from them
+
+	seen := a.seen(owner.Token, recruiter.ID)
+	require.Len(t, seen, 1, "%v", seen)
+	line := seen["jobadder:"+aina]
+	assert.Equal(t, 2, line.Count)
+	assert.Equal(t, "Aina Rahman", line.CandidateName.MustGet(), "named as the archive names her")
+	assert.Empty(t, a.seen(owner.Token, sourcer.ID))
+
+	res := a.request(http.MethodPost, "/v1/salary-views/export", owner.Token, map[string]any{"format": "csv", "kind": "jobadder"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Contains(t, string(res.Body), "JobAdder archive")
+	assert.Contains(t, string(res.Body), "Aina Rahman")
+	assertNoAmount(t, string(res.Body), "187654", "never an amount")
+}
+
 func fieldValue(fields []api.JobadderField, path ...string) string {
 	for _, f := range fields {
 		if len(f.Path) == len(path) && (len(path) == 0 || f.Path[0] == path[0]) {

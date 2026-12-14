@@ -294,6 +294,7 @@ func NewModules(d Deps) *Modules {
 		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs}, Placements: jobadderPlacements{m.Placements},
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
+	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests, salary views and JobAdder archive rows follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads, m.Jobadder)

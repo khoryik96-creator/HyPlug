@@ -29,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
 // Files is the file store the archive's files are kept in (each checked for
@@ -160,6 +161,11 @@ func New(pool *pgxpool.Pool, files Files, deps Deps) *Module {
 func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
 	return m.service.Import(ctx, opts)
 }
+
+// RecordSalaryViewsWith counts each opening of an archive person's page
+// that shows their pay in the log of who was shown a salary (the auditlog
+// module).
+func (m *Module) RecordSalaryViewsWith(r salaryview.Recorder) { m.service.salaryViews = r }
 
 // PersonName is an archive person as an imported placement names them.
 type PersonName struct {
