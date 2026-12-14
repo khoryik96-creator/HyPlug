@@ -137,6 +137,9 @@ describe("a call page's draft", () => {
     expect(screen.getByText(/Full call · 2 min/)).toBeTruthy();
     expect(screen.getByText(/2-min call is in the call notes/)).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" }).disabled, "sorted first, as before the reload").toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" })); // offered again: the call goes on after the kept one
+    expect(await screen.findByText(/Full call · 3 min/)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value, "both recordings, to sort").toBe(`${SPOKEN} ${SPOKEN}`);
   });
 
   it("brings back a call being recorded when the page went as its words so far, to sort before saving, and the rest can be recorded", async () => {
