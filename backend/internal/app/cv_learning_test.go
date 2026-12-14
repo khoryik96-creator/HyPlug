@@ -366,6 +366,39 @@ func TestTheWeeklyTrainingWaitsForEnoughCorrections(t *testing.T) {
 	assert.Empty(t, queued.Run, "1 correction of the 200 needed")
 }
 
+// A candidate with two corrected CVs is learned from once, by their newest:
+// the values they hold now are its, and the other (often much the same),
+// held out, would check the scorer on what it was trained on.
+func TestATrainingRunLearnsFromEachCandidatesNewestCVOnly(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	conn := aiConnFor(t)
+	c := correctedCV(t, a, token, bella)
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "bella-cv-2026.pdf", pdfWith("Bella Tan 2026"))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var newer api.Document
+	res.JSON(&newer)
+	readNewCV(t, a, conn, newer.Id, bella.cv(), bella.profile())
+	_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO cv_reading_correction (tenant_id, document_id, candidate_id, field, kind, reader)
+		VALUES ($1, $2, $3, 'phone', 'corrected', $4)`, tenant.ID, newer.Id, c.Id, documents.CVReader)
+	require.NoError(t, err)
+
+	queued, err := app.QueueCVLearning(ctx, testutil.Current.Admin, app.CVLearnOptions{By: documents.LearnByHand, MinCorrections: 1, Companies: []string{tenant.ID}})
+	require.NoError(t, err)
+	assert.Equal(t, 1, queued.CVs, "one candidate, two corrected CVs")
+	job := claimAIJobWhere(t, conn, "runId", queued.Run)
+	var asked api.CvReaderFeaturesJob
+	require.NoError(t, json.Unmarshal(job.Payload, &asked))
+	require.Len(t, asked.Examples, 1)
+	require.NotNil(t, asked.Examples[0].FileName)
+	assert.Equal(t, "bella-cv-2026.pdf", *asked.Examples[0].FileName, "the newest")
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job SET status = 'done' WHERE id = $1`, job.ID)
+	require.NoError(t, err)
+}
+
 // hp cv-accuracy: per field, how often the reading says what the candidate
 // holds now, and of the fields read two ways, how often the AI's was kept.
 func TestCVAccuracyCountsHowOftenReadingsAreRight(t *testing.T) {
