@@ -198,8 +198,8 @@ func (s *Service) outlookAttempt(ctx context.Context, token, method, target stri
 	if response.StatusCode/100 != 2 {
 		code := outlookCode(response.Body)
 		_ = response.Body.Close()
+		retry := s.graph.Heed(token, response.StatusCode, response.Header) // before the turn passes on
 		release()
-		retry := s.graph.Heed(token, response.StatusCode, response.Header)
 		return nil, &outlookGraphError{status: response.StatusCode, retry: retry, code: code}
 	}
 	response.Body = &turnBody{ReadCloser: response.Body, release: release}
