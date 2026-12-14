@@ -243,21 +243,36 @@ old .doc files):
   number without a country code is then read in that country by Go, not the
   agency's (`candidates.cvPhone`). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).
+- `location.py`: where the candidate lives, as town, state and country
+  ("Ipoh, Perak, Malaysia"; "Pune, Maharashtra, India"; "Tampines, Singapore"
+  from a Blk address), without postcodes, units, "Federal Territory of" or
+  "Darul Ehsan"; the country is added when the CV leaves it out and names a
+  Malaysian state or main town or a Singapore estate ("Shah Alam, Selangor"
+  reads "Shah Alam, Selangor, Malaysia"); the server keeps such a value
+  (documents `FieldPlace`, place.go: the value's parts are the quote's text in
+  order, and only that country may be added). Read from a labelled address
+  ("Home/Current/Mailing Address:", "Alamat Rumah:", a Word table's
+  "Address | : | ...", one over several lines, "Based in Penang"), a place
+  among the header's contacts ("Pune, Maharashtra, India | 98604 70944";
+  "Shah Alam, Selangor" with no country; an address ending in a known town;
+  "58000 Kuala Lumpur" or a town alone at the very top), in the first 20
+  lines outside the work history and education, so after a LinkedIn sidebar
+  too. Not a part that starts with a title ("Regional Manager, Grab
+  Singapore"; a title's word inside a place's name, "Damansara Commercial
+  Centre", is no title, rules@9), nor a list of countries or states, an
+  employer's or a school's place, another field's label, a wish or a
+  referee's. With no address near the top, a "Title, Town, Country" header
+  whose parts after the title are all known places gives those places ("Data
+  Analyst, Kuala Lumpur, Malaysia"); a title with a country alone ("Head of
+  Sales, Singapore") or a job wish ("Seeking: Data Analyst, Kuala Lumpur,
+  Malaysia") never does (rules@10).
 - `contacts.py`: email (near the top, then labelled "Email:", then any);
   phone (labelled anywhere, including a label on the line above; never a year
   range; never joined across lines; bare 8-digit runs only as Singapore
   mobiles; never an IC, NRIC or passport number; a "+" written before a 0,
   which no country code starts with, is taken off: "(+016)4282034" is
-  (016)4282034, rules@13); LinkedIn; location;
-  nationality; notice period. A location among the contacts ("Pune, Maharashtra,
-  India | 98604 70944 | ...") is read from its part of the line, unless that
-  part starts with a title ("Regional Manager, Grab Singapore"); a title's
-  word inside a place's name ("Damansara Commercial Centre") is no title
-  (rules@9). With no address near the top, a "Title, Town, Country" header
-  whose parts after the title are all known places, two or more, gives those
-  places ("Data Analyst, Kuala Lumpur, Malaysia"); a title with a country
-  alone ("Head of Sales, Singapore") or a job wish ("Seeking: Data Analyst,
-  Kuala Lumpur, Malaysia") never does (rules@10). A stated "Singapore PR",
+  (016)4282034, rules@13); LinkedIn;
+  nationality; notice period. A stated "Singapore PR",
   "Singapore (P.R.)" or "Singapore Permanent Resident" is a status, not a
   nationality: none is read (rules@10). Never a referee's email, phone or LinkedIn:
   lines under a References / Referees heading are skipped until the next

@@ -17,6 +17,7 @@ from .education import education
 from .experience import experience
 from .file_title import title_from_file_name
 from .layout import Line, read_lines
+from .location import location_choices
 from .names import name_choices
 from .pick import Picker
 from .residence import home_country, residence_choices
@@ -67,7 +68,7 @@ def read_people(lines: list[Line], file_name: str | None, learned: Learned | Non
     email = pick("email", contacts.email_choices(lines))
     linkedin = contacts.linkedin(lines)
     phone = pick("phone", contacts.phone_choices(lines))
-    place = pick("location", contacts.location_choices(lines))
+    place = pick("location", location_choices(lines))
     stated = contacts.nationality_choices(lines)
     lives = pick("residenceCountry", residence_choices(lines, place, phone), nationality=_code(stated))
     nationality = pick("nationality", stated, residence=lives and lives[0])

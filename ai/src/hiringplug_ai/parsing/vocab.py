@@ -89,13 +89,17 @@ _PLACE_GROUPS = (
 )
 PLACES = frozenset(word for group in _PLACE_GROUPS for word in group.split())
 _PLACE_FILLER = {"of", "and", "&", "the", "/", "-", "–", "·", "|", "(", ")"}
+# Singapore's towns (estates), which its street names carry ("Blk 123 Tampines Street 11").
+SG_ESTATES = (
+    "tampines jurong woodlands punggol sengkang bedok yishun hougang serangoon clementi bishan sembawang"
+)
 # More states, towns and areas of the countries HyPlug serves, only to read
 # where someone lives (is_town): the work-history and name readers keep PLACES.
 _TOWN_GROUPS = (
-    "setapak sentul kepong",
-    "kulim bayan lepas prai butterworth senai pasir gudang sepang kemaman bintulu sibu sandakan tawau",
-    "semenyih dickson",
-    "tampines jurong woodlands punggol sengkang bedok yishun hougang serangoon",
+    "setapak sentul kepong taiping kangar perlis sandakan tawau bintulu sibu muar kluang segamat skudai",
+    "butterworth sitiawan lumut temerloh bentong kemaman semenyih banting sepang senawang kulai",
+    "kulim bayan lepas prai senai pasir gudang dickson",
+    SG_ESTATES,
     "makati taguig pasig cebu davao mandaluyong pasay",
     "surabaya bandung medan batam yogyakarta semarang tangerang bekasi",
     "maharashtra karnataka telangana haryana kerala gujarat rajasthan punjab bihar odisha goa assam bengal",
@@ -107,7 +111,9 @@ _TOWNS = frozenset(word for group in _TOWN_GROUPS for word in group.split())
 _TOWN_NAMES = re.compile(
     r"\b(?:tamil\s+nadu|(?:uttar|madhya|andhra|himachal)\s+pradesh|navi\s+mumbai|quezon\s+city|"
     r"bukit\s+(?:jalil|bintang|batok|panjang|timah)|wangsa\s+maju|ang\s+mo\s+kio|choa\s+chu\s+kang|"
-    r"toa\s+payoh|pasir\s+ris)\b"
+    r"toa\s+payoh|pasir\s+ris|marine\s+parade|tiong\s+bahru|port\s+(?:klang|dickson)|"
+    r"sungai\s+petani|bukit\s+mertajam|bayan\s+lepas|teluk\s+intan|pasir\s+gudang|seberang\s+perai|"
+    r"kota\s+tinggi|bandar\s+baru\s+bangi|ayer\s+keroh)\b"
 )
 # A part of a town, beside its name: "Bangsar South", "Jurong West", "Metro
 # Manila", "Jakarta Selatan".
