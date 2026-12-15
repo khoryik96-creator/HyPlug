@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.201.0
+- Add job: a company not in HyPlug yet is added from the Company box (+ Add company). It searches LinkedIn for the name at once: pick the right one and its details fill in. Once saved it is chosen, and what you typed in the job stays.
+- Under the Hiring contact list, + Add contact: add someone at the chosen company and they become the job's hiring contact. A company's country is now chosen from a list.
+
 ## 1.200.2
 - Call notes, screening calls and business development calls no longer ask "How did it end?". Calls saved with an outcome before keep its tag on the timeline.
 

@@ -21,11 +21,13 @@ type TextKey = "firstName" | "lastName" | "title" | "email" | "phone" | "mobile"
 
 /**
  * Add a contact (contact = null, optionally at `company`) or edit one. Edits
- * save with the version they were opened with.
+ * save with the version they were opened with. `companyFixed`: a new contact
+ * at `company` only (a job's hiring contact), with no company box.
  */
-export function ContactForm({ contact, company = null, onDone, onSaved }: {
+export function ContactForm({ contact, company = null, companyFixed = false, onDone, onSaved }: {
   contact: Contact | null;
   company?: PickedCompany | null;
+  companyFixed?: boolean;
   onDone: () => void;
   onSaved?: (contact: Contact) => void;
 }) {
@@ -86,9 +88,16 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
         save.mutate();
       }}
     >
-      <Field label={req("Company", "companyId")} error={errors[CONTACT_PATHS.company]}>
-        <CompanyPicker value={form.company} onChange={(c) => { set("company", c); }} />
-      </Field>
+      {companyFixed && form.company ? (
+        <div className="field">
+          <span className="field-label">Company</span>
+          <span>{form.company.name}</span>
+        </div>
+      ) : (
+        <Field label={req("Company", "companyId")} error={errors[CONTACT_PATHS.company]}>
+          <CompanyPicker value={form.company} onChange={(c) => { set("company", c); }} />
+        </Field>
+      )}
       {!opened.id && <>
         {text("linkedinUrl", "LinkedIn profile", { placeholder: "linkedin.com/in/name" })}
         <ContactFromLinkedin url={form.linkedinUrl} company={form.company}
@@ -96,7 +105,7 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
             setForm((f) => ({ ...f, firstName: f.firstName || fill.firstName, lastName: f.lastName || fill.lastName,
               title: f.title || fill.title, linkedinUrl: fill.linkedinUrl }));
           }}
-          onCompany={(c) => { set("company", c); }} />
+          onCompany={(c) => { if (!companyFixed) set("company", c); }} />
       </>}
       {text("firstName", "First name")}
       {text("lastName", "Last name")}
