@@ -70,9 +70,13 @@ var (
 	bonusNumberRE  = regexp.MustCompile(`\d+(?:\.\d+)?`)
 	sameRE         = regexp.MustCompile(`(?i)\b(same|similar|maintain|match|follow|lateral|horizontal)\b|no\s+(increment|increase|change)|as\s+current|current\s+(salary|package)`)
 	percentRE      = regexp.MustCompile(`(?i)(-?\d+(?:\.\d+)?)\s*(?:%|percent)?\s*(?:-|–|~|to)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent)|(-?\d+(?:\.\d+)?)\s*(?:%|percent)`)
-	rangeRE        = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\b`)
-	annualRE       = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?\s+(?:(?:gross|nett?|total|basic|base|fixed|salary|package|ctc)\s+)?(?:a|in\s+a|every|each)\s+year\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
-	nonMonthlyRE   = regexp.MustCompile(`(?i)hourly|per\s+hour|\ban\s+hour\b|p\.h\.|daily|per\s+day|\ba\s+day\b|p\.d\.|weekly|per\s+week|\ba\s+week\b|p\.w\.|fortnight|bi[- ]weekly|/\s*(?:h|hr|hour|d|day|w|wk|week)\b`)
+	// A bonus as a range of months ("1-2 months", "1 - 2 months"; a k or other amount word is no month count), and
+	// any word that calls a bonus guaranteed, in whatever order it is said ("bonus guaranteed").
+	monthsRangeRE    = regexp.MustCompile(`(?i)(?:^|[^\d.])\d{1,2}(?:\.\d+)?\s*(?:-|–|~|to)\s*\d{1,2}(?:\.\d+)?\s*months?\b`)
+	guaranteedWordRE = regexp.MustCompile(`(?i)\b(?:guaranteed|fixed|contractual|aws|thr)\b`)
+	rangeRE          = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\b`)
+	annualRE         = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?\s+(?:(?:gross|nett?|total|basic|base|fixed|salary|package|ctc)\s+)?(?:a|in\s+a|every|each)\s+year\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
+	nonMonthlyRE     = regexp.MustCompile(`(?i)hourly|per\s+hour|\ban\s+hour\b|p\.h\.|daily|per\s+day|\ba\s+day\b|p\.d\.|weekly|per\s+week|\ba\s+week\b|p\.w\.|fortnight|bi[- ]weekly|/\s*(?:h|hr|hour|d|day|w|wk|week)\b`)
 )
 
 func clean(raw string) string {
@@ -156,7 +160,11 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 			// The basic salary said as a range: its higher figure (the owner's rule).
 			// A bonus or allowance range still needs one figure.
 			// A bonus said as a range ("1-2 months bonuses") is performance-based: left out, as a variable one is (1.200.1).
-			if bonusRE.MatchString(part) && !guaranteedRE.MatchString(part) && !allowanceRE.MatchString(part) {
+			// Only the range of months on its own, with nothing calling it guaranteed or fixed in any order ("1-2 months
+			// bonus guaranteed" asks for one figure); a salary said with it ("25k-30k incl. bonus", "29.5k with 1-2
+			// months bonus") is asked too, never left out with it.
+			if bonusRE.MatchString(part) && monthsRangeRE.MatchString(part) && len(numberRE.FindAllString(part, -1)) == 2 &&
+				!guaranteedRE.MatchString(part) && !guaranteedWordRE.MatchString(part) && !allowanceRE.MatchString(part) {
 				out.Excluded = append(out.Excluded, part)
 				inform(&out, "A bonus given as a range of months is performance-based, so it is excluded.")
 				continue

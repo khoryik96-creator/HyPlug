@@ -27,6 +27,9 @@ class PageTaken extends Error {}
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "registrationNumber";
 
+/** The fields the quick form (the job form's Add company) folds under More details. */
+const FOLDED: (keyof CompanyFormState)[] = ["industry", "industrySelections", "size", "phone", "city", "registrationNumber", "address", "about"];
+
 /**
  * Add a company (company = null) or edit one. Saving a new company calls
  * onSaved with it; an edit saves with the version it was opened with, so a
@@ -193,7 +196,9 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
     </Field>
   );
   const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} first={quick} />;
-  // Quick (the job form's dialog): these fold away under More details.
+  // Quick (the job form's dialog): these fold away under More details, shown open when one of them is mandatory
+  // (Settings) or has a problem, so a save it stops says why where it can be seen.
+  const foldedOpen = FOLDED.some((k) => fs.mandatory("company", k) || errors[COMPANY_PATHS[k]] !== undefined);
   const details = <>
     <IndustryPicker required={fs.mandatory("company", "industry")} value={form.industrySelections} legacy={form.industry} onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
     <Field label={req("Size", "size")} error={errors[COMPANY_PATHS.size]}>
@@ -247,7 +252,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
         </p>
       )}
       {quick ? (
-        <details className="full company-more">
+        <details className="full company-more" open={foldedOpen || undefined}>
           <summary>More details</summary>
           <div className="form-grid">{details}</div>
         </details>

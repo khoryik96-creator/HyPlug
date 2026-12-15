@@ -11,7 +11,7 @@ type Kind = Schemas["NoteKind"];
 
 /**
  * A call's outcome on its form: only the one the note already had (a note
- * edited, or a draft brought back), never chosen there any more.
+ * edited), never chosen there any more, nor brought back from a draft (1.204.1).
  */
 export function useCallOutcome({ initial = null }: { kind: Kind; text: string; initial?: Outcome | null; initialDay?: string | null }) {
   return {

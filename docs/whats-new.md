@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.204.1
+- A current bonus of "1-2 months" is left out only when nothing calls it guaranteed or fixed, and a salary said with it is asked about, never dropped. "Rs. 25000 - Rs. 30000" reads as a range. A job opened from a mention in the bell shows its Notes & activity again.
+- The record you are on keeps its tab when many open behind it, and reopens on a tab a bell link opened. Add company from a job shows More details open when a field there is mandatory or stopped the save. An old unsaved call no longer brings back how it ended.
+
 ## 1.204.0
 - The open records under the top bar are tidier: each kind is one soft coloured group with its icon and count, and every record is a white chip. All the marks stay: the one on screen, picked, new, finished (green) and a call going on (red). A Find HR search going on shows orange, then green.
 - A company you leave while Find HR searches comes back on Find HR, and each record reopens on the tab you last had open. A record opened again from a list or search moves to the left of its group and glows blue.

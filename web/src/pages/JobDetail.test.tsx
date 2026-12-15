@@ -9,6 +9,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.location.hash = "";
+  sessionStorage.clear(); // the section last open on a job (1.204.0)
 });
 beforeEach(() => { localStorage.setItem("hp.pipelineView", "board"); }); // the cards to tick
 
@@ -63,6 +64,17 @@ describe("a job's Client links tab", () => {
     expect(await screen.findByRole("tab", { name: "AI assistant" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: /Client links/ })).toBeNull();
     expect(get.mock.calls.some((call) => (call as unknown[])[0] === "/v1/jobs/{jobId}/client-shortlists"), "nor asked for").toBe(false);
+  });
+
+  it("gives way to Activity named in the address (a note's mention or reminder in the bell), whatever tab was last open there", async () => {
+    mockApi();
+    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, "shortlists:share"]} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Client links 1" }));
+    cleanup();
+    window.location.hash = `#/jobs/${JOB}?tab=activity&note=note_01jbz6w0m0k8q9x2r3s4t5v6w7`;
+    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, "shortlists:share"]} />);
+    await screen.findByRole("tab", { name: "Client links 1" });
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Notes & activity");
   });
 
   it("opens from a client's answer in the bell", async () => {

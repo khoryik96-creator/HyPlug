@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Company } from "../api/client";
-import { fakeCompanion, ok, renderWithClient, sentBody } from "../test-utils";
+import { fakeCompanion, invalidField, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CompanyForm } from "./CompanyForm";
 
 let stopCompanion = () => {};
@@ -93,6 +93,25 @@ describe("Add company from the job form", () => {
       expect(more?.contains(screen.getByLabelText(label)), label).toBe(false);
     }
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Rya Logistik"); // typeable without the companion
+  });
+
+  it("shows More details open when a field in it is mandatory, or a save is stopped by one of them", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields"
+      ? testFieldSettings([{ form: "company", field: "size" }]) : path === "/v1/companies" ? { items: [], nextCursor: null } : { items: [], version: 1 }))) as never);
+    renderWithClient(<CompanyForm company={null} name="Rya Logistik" quick onDone={vi.fn()} />);
+    await screen.findByLabelText("Size *");
+    expect(screen.getByText("More details").closest("details")?.open, "a mandatory field is not hidden").toBe(true);
+    cleanup();
+    vi.restoreAllMocks();
+
+    noOtherCompanies();
+    vi.spyOn(api, "POST").mockResolvedValue(invalidField("city", "is mandatory in your company's settings"));
+    renderWithClient(<CompanyForm company={null} name="Rya Logistik" quick onDone={vi.fn()} />);
+    const more = screen.getByText("More details").closest("details");
+    expect(more?.open).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Add company" }));
+    await screen.findByText("is mandatory in your company's settings");
+    expect(more?.open, "why it was not saved is seen").toBe(true);
   });
 
   it("leaves the full Add company form as it was: no LinkedIn search first, nothing folded", () => {

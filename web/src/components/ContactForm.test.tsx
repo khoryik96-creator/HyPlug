@@ -9,6 +9,7 @@ import { ContactForm } from "./ContactForm";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  sessionStorage.clear(); // the section last open on a contact (1.204.0), as a link opened it too
 });
 
 const contact: Contact = {

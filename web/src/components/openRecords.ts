@@ -104,8 +104,10 @@ export function openTab(href: string, kind: TabKind, behind = false, again = fal
     return true;
   }
   const added = [...tabs, { href, kind, label: "", at, ...(behind && { unseen: true }) }];
-  // Over the cap: the one opened (or opened again) longest ago closes.
-  const oldest = added.length > MAX_TABS ? newestFirst(added).at(-1) : undefined;
+  // Over the cap: the one opened (or opened again) longest ago closes, never the one on screen (one opened behind
+  // it, Ctrl-clicked from its page, would otherwise close the tab of the page you are on).
+  const onScreen = behind ? recordOf(window.location.hash)?.href : undefined;
+  const oldest = added.length > MAX_TABS ? newestFirst(added).filter((t) => t.href !== onScreen).at(-1) : undefined;
   set(added.filter((t) => t !== oldest));
   return false;
 }

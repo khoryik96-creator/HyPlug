@@ -106,13 +106,11 @@ describe("the parts of a call kept", () => {
     expect(callPartsOf({ call: { text: "the call", seconds: 60, keep: true } }, { ...ALL, keep: false }).call, "kept only by a role that may").toEqual({ text: "the call", seconds: 60, keep: false });
   });
 
-  it("brings back how the call ended, and Call back's day unless it has gone by (1.195.0)", () => {
+  it("does not bring back how the call ended from a draft written before 1.200.2: the forms can no longer show or take it off", () => {
     const day = localDay(1);
-    expect(callPartsOf({ outcome: "call_back", remindOn: day }, ALL)).toMatchObject({ outcome: "call_back", remindOn: day });
-    expect(callPartsOf({ outcome: "call_back", remindOn: "2020-01-01" }, ALL).remindOn, "a day gone by").toBeNull();
-    expect(callPartsOf({ outcome: "interested", remindOn: day }, ALL)).toMatchObject({ outcome: "interested", remindOn: null });
-    expect(callPartsOf({ outcome: "maybe" }, ALL).outcome, "not an outcome").toBeNull();
-    expect(noCallParts({ ...callPartsOf({}, ALL), outcome: "voicemail" }), "only how it ended: kept").toBe(false);
+    expect(callPartsOf({ outcome: "call_back", remindOn: day }, ALL)).toMatchObject({ outcome: null, remindOn: null });
+    expect(callPartsOf({ outcome: "interested", other: "Keen on Penang" }, ALL)).toMatchObject({ other: "Keen on Penang", outcome: null });
+    expect(noCallParts(callPartsOf({ outcome: "voicemail" }, ALL)), "only how it ended: nothing to bring back").toBe(true);
   });
 
   it("brings back a call being recorded as its words so far, to sort before saving: the rest of the call can still be recorded", () => {

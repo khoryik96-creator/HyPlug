@@ -19,6 +19,13 @@ describe("the section a record opens on (1.204.0)", () => {
     expect(open("company:comp_1", "activity").current[0], "named in the address").toBe("activity");
   });
 
+  it("remembers the section the address opened: opened again without it, the record is back on it (1.204.1)", () => {
+    const first = open("company:comp_1");
+    act(() => { first.current[1]("jobs"); });
+    expect(open("company:comp_1", "activity").current[0], "the bell's link").toBe("activity");
+    expect(open("company:comp_1").current[0], "from its chip or a list: where it was last").toBe("activity");
+  });
+
   it("works without storage", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });

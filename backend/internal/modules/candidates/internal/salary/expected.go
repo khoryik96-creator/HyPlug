@@ -159,5 +159,5 @@ var (
 	decreaseRE = regexp.MustCompile(`\b(decrease|decrement|reduction|reduce|less|lower|cut)\b`)
 	anyTextRE  = regexp.MustCompile(`\S`)
 	// A currency code or sign between a range's dash (or "to") and its second amount.
-	rangeCurrencyRE = regexp.MustCompile(`(\d\s*(?:k|million|mil|m)?\s*(?:-|–|~|\bto\b))\s*((?:rm|myr|sgd|usd|hkd|aud|gbp|eur|inr|idr|rp|bnd|thb|khr|vnd|cny|rmb|lak|mmk|php|rs\.?)\b|(?:s|us|hk|a)?\$|£|€|₹)\s*(\d)`)
+	rangeCurrencyRE = regexp.MustCompile(`(\d\s*(?:k|million|mil|m)?\s*(?:-|–|~|\bto\b))\s*((?:rm|myr|sgd|usd|hkd|aud|gbp|eur|inr|idr|rp|bnd|thb|khr|vnd|cny|rmb|lak|mmk|php|rs)\b\.?|(?:s|us|hk|a)?\$|£|€|₹)\s*(\d)`)
 )
