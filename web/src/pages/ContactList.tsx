@@ -15,8 +15,9 @@ import { PickBar, SeparateEmail } from "../components/SeparateEmail";
 import { contactPerson, usePicked } from "../components/usePicked";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
-import { StaleFilter } from "../components/StaleTag";
-import { OwnerFilter, useOwners } from "../components/OwnerFilter";
+import { StaleCheck } from "../components/StaleTag";
+import { OwnerFilter, useOwners, useOwnersChip } from "../components/OwnerFilter";
+import { type FilterChip, FilterChips, FilterSelect, ListFilters } from "../components/search/ListFilters";
 
 /** "" any role; NOT_SET those without one; otherwise a role's key. */
 const NOT_SET = "-";
@@ -29,6 +30,8 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
   const [status, setStatus] = useState<Schemas["ContactStatus"] | "">("");
   const [stale, setStale] = useState(() => hashParam("stale") === "1"); // from the morning email's link
   const [owners, setOwners] = useOwners(); // whose: kept in the address
+  const ownerChip = useOwnersChip(owners, meId);
+  const [filtering, setFiltering] = useState(false); // the Filters panel is open
   const [adding, setAdding] = useState(false);
   const pick = usePicked();
   const folders = useFolderView("contact", canFolders, meId, pick.clear);
@@ -55,26 +58,35 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
   const contacts = list.data?.pages.flatMap((page) => page.items);
   const filtered = !!(q || role || status || stale || owners.length > 0);
   const inFolders = useInFolders(folders, contacts?.map((c) => c.id) ?? []);
+  // The filters on, as chips under the search bar; their number is on the Filters button.
+  const chips: FilterChip[] = [
+    ...(role ? [{ label: role === NOT_SET ? "Role not set" : `Role: ${fs.label("contact_role", role)}`, clear: () => { setRole(""); } }] : []),
+    ...(status ? [{ label: status === "left" ? "Has left" : "Still there", clear: () => { setStatus(""); } }] : []),
+    ...(ownerChip ? [{ label: ownerChip, clear: () => { setOwners([]); } }] : []),
+    ...(stale ? [{ label: "Not touched in a year", clear: () => { setStale(false); } }] : []),
+  ];
+  const clearAll = () => { setRole(""); setStatus(""); setOwners([]); setStale(false); };
 
   return (
     <main className="list-page">
       <h2 className="visually-hidden">Contacts</h2>
       <div className="list-top">
         <BooleanSearchBox value={q} onChange={setQ} label="Search contacts" placeholder="Search by name, email, title or phone, or AND, OR, NOT…">
-          <select aria-label="Role" className={`search-pill${role ? " on" : ""}`} value={role} onChange={(e) => { setRole(e.target.value); }}>
-            <option value="">All roles</option>
-            {fs.options("contact_role").map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-            <option value={NOT_SET}>Role not set</option>
-          </select>
-          <select aria-label="Status" className={`search-pill${status ? " on" : ""}`} value={status} onChange={(e) => { setStatus(e.target.value as Schemas["ContactStatus"] | ""); }}>
-            <option value="">Everyone</option>
-            <option value="active">Still there</option>
-            <option value="left">Has left</option>
-          </select>
-          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
-          <StaleFilter on={stale} onChange={setStale} />
+          <ListFilters on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
+            <FilterSelect label="Role" value={role} onChange={setRole}>
+              <option value="">All roles</option>
+              {fs.options("contact_role").map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+              <option value={NOT_SET}>Role not set</option>
+            </FilterSelect>
+            <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v as Schemas["ContactStatus"] | ""); }}>
+              <option value="">Everyone</option>
+              <option value="active">Still there</option>
+              <option value="left">Has left</option>
+            </FilterSelect>
+            <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
+            <StaleCheck on={stale} onChange={setStale} />
+          </ListFilters>
         </BooleanSearchBox>
-        <a className="dupes-link" href="#/contacts/duplicates">Possible duplicates</a>
         {canExport && <ExportButton what="contacts" run={(format) => {
           const query = new URLSearchParams({ format });
           if (typed.trim()) query.set(looksBoolean(typed) ? "boolean" : "q", typed.trim());
@@ -95,9 +107,10 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
           onSaved={(c) => { window.location.hash = `#/contacts/${c.id}`; }}
         />
       )}
+      {!filtering && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={list.error} />
       {emailing && <SeparateEmail people={pick.people} onClose={() => { setEmailing(false); pick.clear(); }} />}
-      <WithFolders view={folders}>
+      <WithFolders view={folders} tools={<a className="dupes-link" href="#/contacts/duplicates">Possible duplicates</a>}>
       {contacts && (
         <>
           <div className="list-meta">
