@@ -270,3 +270,13 @@ it("puts a tab just opened on the left once its kind's row is full (1.129.0)", (
   expect(names()[0], "the newest, beside the kind's name").toBe("Person 6");
   expect(names().slice(0, INLINE)).toEqual(["Person 6", "Person 5", "Person 4", "Person 3"]);
 });
+
+it("brings a tab opened again from under \"+N\" back to the left; one in the row stays put (1.197.3)", () => {
+  bell();
+  const view = openAll(Array.from({ length: 7 }, (_, n) => [`#/candidates/cand_0${String(n)}`, `Person ${String(n)}`] as [string, string]));
+  expect(names().slice(0, INLINE)).toEqual(["Person 6", "Person 5", "Person 4", "Person 3"]);
+  view.rerender(<OpenTabs hash="#/candidates/cand_01" />); // Person 1, under "+3"
+  expect(names().slice(0, INLINE), "on the left, as if just opened").toEqual(["Person 1", "Person 6", "Person 5", "Person 4"]);
+  view.rerender(<OpenTabs hash="#/candidates/cand_05" />); // in the row already
+  expect(names().slice(0, INLINE), "the row does not shuffle").toEqual(["Person 1", "Person 6", "Person 5", "Person 4"]);
+});

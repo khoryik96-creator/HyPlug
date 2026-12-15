@@ -1,6 +1,7 @@
 // The owner filter on the candidate, contact and company lists: anyone, me,
 // one or more teammates, or nobody's; kept in the page's address and sent
-// with every other filter (and with the exports).
+// with every other filter (and with the exports). It sits in each list's
+// Filters panel (1.198.0), and shows as a chip under the bar once chosen.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -42,8 +43,9 @@ function serve(items: unknown[]) {
   return { asked, get };
 }
 
-/** Opens the filter and ticks these, in order. */
+/** Opens the Filters panel (unless open) and the owner filter in it, and ticks these, in order. */
 async function choose(...labels: string[]) {
+  if (!screen.queryByRole("button", { name: /^Owner:/ })) fireEvent.click(await screen.findByRole("button", { name: /^Filters/ }));
   fireEvent.click(await screen.findByRole("button", { name: /^Owner:/ }));
   const list = await screen.findByRole("group", { name: "Whose to show" });
   await within(list).findByLabelText("Aina Rahman");
@@ -74,6 +76,8 @@ it("filters the contacts by two teammates, in the address and the export, with t
   expect(within(mei as HTMLElement).getByText("Aina Rahman"), "an Owner column").toBeTruthy();
   expect(within(screen.getByRole("link", { name: "Ali Hassan" }).closest("tr") as HTMLElement).getByText("Nobody")).toBeTruthy();
 
+  expect(screen.queryByRole("button", { name: /^Owner:/ }), "in the Filters panel, not the bar").toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value: "left" } });
   const list = await choose("Aina Rahman", "Wei Ling");
   expect(within(list).getByLabelText("Anyone")).toHaveProperty("checked", false);
@@ -100,7 +104,8 @@ it("filters the companies by me and those nobody owns, from the address too", as
   renderWithClient(<CompanyList canCreate={false} meId={ME} />);
   await screen.findByRole("link", { name: "Acme Foods" });
   expect(asked[0]?.query, "a link with an owner opens filtered").toEqual({ limit: 100, owner: [WEI] });
-  expect(await screen.findByRole("button", { name: "Owner: Wei Ling" })).toBeTruthy();
+  expect(await screen.findByText("Owner: Wei Ling"), "a chip under the bar").toBeTruthy();
+  expect(screen.getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
   await choose("Wei Ling", "Me", "No owner");
   fireEvent.change(screen.getByRole("combobox", { name: "Type" }), { target: { value: "prospect" } });
   await waitFor(() => { expect(asked.at(-1)?.query).toEqual({ limit: 100, type: "prospect", owner: ["me", "none"] }); });
@@ -112,10 +117,16 @@ it("filters the candidates by owner, in the plain list and the advanced search",
   const { asked, get } = serve([]);
   const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
   renderWithClient(<CandidateList meId={ME} />);
+  expect(screen.queryByRole("button", { name: /^Owner:/ }), "in the Filters panel, not the bar").toBeNull();
   await choose("Aina Rahman", "No owner");
+  fireEvent.click(screen.getByRole("button", { name: "Search" })); // the panel's choices count once searched
   await waitFor(() => { expect(asked.filter((a) => a.path === "/v1/candidates").at(-1)?.query).toEqual({ owner: [AINA, "none"] }); });
   expect(get).toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  expect(window.location.hash, "kept in the address").toBe(`#/candidates?owner=${AINA},none`);
+  expect(screen.getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
+  expect(await screen.findByText("Owner: Aina Rahman, No owner"), "a chip under the bar, with the others").toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Filters, 1 on" }));
+  expect(screen.getByRole("button", { name: "Owner: Aina Rahman, No owner" }), "shown as chosen in the panel").toBeTruthy();
   fireEvent.change(await screen.findByLabelText("Location"), { target: { value: "Penang" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await waitFor(() => { expect(post).toHaveBeenCalled(); });
@@ -138,7 +149,7 @@ it("shows your own id in a shared link as Me, ticked, to untick", async () => {
   window.location.hash = `#/contacts?owner=${ME}`;
   const { asked } = serve([]);
   renderWithClient(<ContactList canCreate={false} canExport={false} meId={ME} />);
-  expect(await screen.findByRole("button", { name: "Owner: Me" })).toBeTruthy();
+  expect(await screen.findByText("Owner: Me")).toBeTruthy();
   const list = await choose();
   const me = within(list).getByLabelText("Me");
   expect(me).toHaveProperty("checked", true);
@@ -159,7 +170,7 @@ it("takes up to 50 owners at once, what the lists accept", async () => {
   expect(within(list).getByLabelText("Aina Rahman")).toHaveProperty("disabled", false);
 });
 
-it("keeps its list on the screen wherever the pill sits: after Role and Status on a large phone", async () => {
+it("keeps its list on the screen wherever the pill sits: in the Filters panel on a large phone", async () => {
   const width = window.innerWidth;
   window.innerWidth = 412;
   // The pill starts 245px from the left; its list is 224px wide (14rem): rightwards it would end at 469px.

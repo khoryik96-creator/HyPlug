@@ -29,7 +29,8 @@ import { usePicked } from "../components/usePicked";
 import { useColumnMove } from "../components/useColumnMove";
 import { useColumnWidths } from "../components/useColumnWidths";
 import { hashParam } from "../hashQuery";
-import { OwnerFilter, useOwners } from "../components/OwnerFilter";
+import { useOwners, useOwnersChip } from "../components/OwnerFilter";
+import { type FilterChip, FilterChips, FiltersPill } from "../components/search/ListFilters";
 import { DictateButton } from "../components/dictation/Dictate";
 import { useCan } from "../components/useCan";
 import { SortHeader } from "../components/SortHeader";
@@ -141,7 +142,14 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const terms = found.data?.pages[0]?.terms ?? [];
   const hl = advanced && effective.boolean.trim() ? `?hl=${encodeURIComponent(effective.boolean.trim())}` : "";
   const industries = useIndustries();
-  const chips = activeChips(adv, (k) => cols.look.label("candidate_source", k), (k) => { const item = industries.data?.items.find((i) => i.id === k); return item && industries.data ? categoryLabel(item, industries.data.items) : k.startsWith("industry_") ? "Unavailable category" : k; });
+  const ownerChip = useOwnersChip(owners, meId);
+  const searchChips = activeChips(adv, (k) => cols.look.label("candidate_source", k), (k) => { const item = industries.data?.items.find((i) => i.id === k); return item && industries.data ? categoryLabel(item, industries.data.items) : k.startsWith("industry_") ? "Unavailable category" : k; });
+  // The owner is chosen in the Filters panel too (1.198.0), and shows as a chip with the others.
+  const chips: FilterChip[] = [
+    ...(ownerChip ? [{ label: ownerChip, clear: () => { setOwners([]); } }] : []),
+    ...searchChips.map((c) => ({ label: c.label, clear: () => { apply(c.clear(adv)); } })),
+  ];
+  const clearAll = () => { apply(EMPTY); setOwners([]); };
   const filtersOn = chips.length; // on the Filters button
   // Searching by meaning: why each candidate was found, in a column of its own beside the name.
   const matchCol = meaningText !== "";
@@ -182,33 +190,20 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
           placeholder={byMeaning ? "Who do you need? A role or the work, in your words: talent acquisition, someone who hired engineers…" : "Search by name, email, phone, title or company, or AND, OR, NOT…"}>
           <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
           {byMeaning && canSpeak && <DictateButton what="who you need" onText={said} />}
-          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
-          <button type="button" className={`search-pill${filtersOn > 0 ? " on" : ""}`} aria-expanded={panel} title="Filters"
-            aria-label={`Filters${filtersOn > 0 ? `, ${String(filtersOn)} on` : ""}`} onClick={() => { setPanel(!panel); }}>
-            <FunnelIcon />{filtersOn > 0 && <span className="badge">{filtersOn}</span>}
-          </button>
+          <FiltersPill on={filtersOn} open={panel} onClick={() => { setPanel(!panel); }} />
           {canAiSearch && <a className="search-pill" href="#/candidates/ai-search">✦ AI</a>}
         </BooleanSearchBox>
-        {canMerge && <a className="dupes-link" href="#/candidates/duplicates">Possible duplicates</a>}
         {canImport && !dropped && <DropHint accept={CV_TYPES} label="Drop CVs anywhere to upload" onPick={drop.take} skipped={drop.skipped} />}
       </div>
       {rulesTyped && <MeaningRulesHint id={rulesHint} />}
       {meaningText && <MeaningBanner outcome={meaning} text={meaningText} tooLong={tooLong} onWords={() => { setByMeaning(false); }}
         onAgain={() => { void found.refetch(); }} />}
-      {panel && <AdvancedSearch value={adv} canSeeSalary={canSeeSalary} onSearch={(s) => { apply(s); setPanel(false); }} onClose={() => { setPanel(false); }} />}
-      {!panel && filtersOn > 0 && (
-        <div className="active-filters" aria-label="Search filters">
-          {chips.map((c) => (
-            <span key={c.label} className="filter-chip">
-              {c.label}
-              <button type="button" aria-label={`Remove ${c.label}`} onClick={() => { apply(c.clear(adv)); }}>×</button>
-            </span>
-          ))}
-          <button type="button" className="link small" onClick={() => { apply(EMPTY); }}>Clear all</button>
-        </div>
-      )}
+      {panel && <AdvancedSearch value={adv} canSeeSalary={canSeeSalary} owners={owners} meId={meId}
+        onSearch={(s, whose) => { apply(s); setOwners(whose); setPanel(false); }} onClose={() => { setPanel(false); }} />}
+      {!panel && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={shownList.error ?? cols.save.error} />
       <WithFolders view={folders} tools={<>
+        {canMerge && <a className="dupes-link" href="#/candidates/duplicates">Possible duplicates</a>}
         {openAs === "profile" && <ColumnPicker columns={cols.columns} chosen={cols.chosen} onSave={(c) => { cols.save.mutate(c); }} />}
         <OpenAsSwitch compact value={openAs} onChange={setOpenAs} />
         {canExport && <ExportButton what="candidates" run={(format) => downloadExport("/v1/candidates/export", { format, search: searchBody() })} />}
@@ -302,7 +297,3 @@ type Hit = Schemas["CandidateSearchHit"];
 const SORT_KEY = "hiringplug.candidates.sort";
 function readSort(): CandidateSort { try { return (window.localStorage.getItem(SORT_KEY) ?? "newest") as CandidateSort; } catch { return "newest"; } }
 function keepSort(v: CandidateSort) { try { window.localStorage.setItem(SORT_KEY, v); } catch { /* only a convenience */ } }
-
-const FunnelIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M2 3h12l-4.6 5.6v4.2l-2.8 1.4V8.6z" /></svg>
-);

@@ -1,7 +1,8 @@
 // Whose records a list shows: anyone's, yours, some teammates', or those
 // nobody owns. A dropdown of ticks that stays open while choosing, like the
-// dashboard's people picker; the choice is kept in the page's address, so
-// going back to the list (or sharing its link) keeps it.
+// dashboard's people picker, in each list's Filters panel (1.198.0); the
+// choice is kept in the page's address, so going back to the list (or
+// sharing its link) keeps it.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -54,13 +55,34 @@ function asMe(value: Owners, meId?: string): Owners {
   return [...new Set(value.map((v) => (meId && v === meId ? "me" : v)))];
 }
 
+/**
+ * The teammates, and those who have left (who still own what they added), once
+ * there is someone to name or to choose (not on every list's first load).
+ */
+function useTeam(someone: boolean) {
+  const users = useQuery({ queryKey: usersKey, queryFn: async () => unwrap(await api.GET("/v1/users")).items, staleTime: 60_000, enabled: someone });
+  const former = useQuery({ queryKey: [...usersKey, "former"], staleTime: 60_000, enabled: someone,
+    queryFn: async () => unwrap(await api.GET("/v1/users", { params: { query: { former: true } } })).items });
+  return { users, former };
+}
+
+/** What a chosen owner filter says, for its chip under the search bar ("Owner: Me, Aina"); "" when it is Anyone. */
+export function useOwnersChip(given: Owners, meId?: string): string {
+  const value = asMe(given, meId);
+  const { users, former } = useTeam(value.some((v) => v !== "me" && v !== "none"));
+  if (value.length === 0) return "";
+  const names = new Map([...(former.data ?? []), ...(users.data ?? [])].map((u) => [u.id, u.name]));
+  return `Owner: ${ownersLabel(value, names)}`;
+}
+
+/** The owner filter: a labelled dropdown in a list's Filters panel, like the panel's others. */
 export function OwnerFilter({ value: given, onChange, meId }: { value: Owners; onChange: (o: Owners) => void; meId?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(0);
-  // The list opens rightwards from the pill, moved left as far as it must to stay on the screen
-  // (a 16px gutter): wherever the pill sits in its bar (after Role and Status on a phone's Contacts).
+  // The list opens rightwards from its button, moved left as far as it must to stay on the screen
+  // (a 16px gutter): wherever the Filters panel holding it sits.
   useLayoutEffect(() => {
     if (!open || !root.current || !list.current) return;
     const gutter = 16;
@@ -69,12 +91,7 @@ export function OwnerFilter({ value: given, onChange, meId }: { value: Owners; o
     setShift(over > 0 ? -Math.min(over, Math.max(0, pill - gutter)) : 0);
   }, [open]);
   const value = asMe(given, meId);
-  // The teammates, and those who have left (who still own what they added), once
-  // there is someone to name or to choose (not on every list's first load).
-  const someone = open || value.some((v) => v !== "me" && v !== "none");
-  const users = useQuery({ queryKey: usersKey, queryFn: async () => unwrap(await api.GET("/v1/users")).items, staleTime: 60_000, enabled: someone });
-  const former = useQuery({ queryKey: [...usersKey, "former"], staleTime: 60_000, enabled: someone,
-    queryFn: async () => unwrap(await api.GET("/v1/users", { params: { query: { former: true } } })).items });
+  const { users, former } = useTeam(open || value.some((v) => v !== "me" && v !== "none"));
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
@@ -96,11 +113,17 @@ export function OwnerFilter({ value: given, onChange, meId }: { value: Owners; o
     <label key={v}><input type="checkbox" checked={chosen.has(v)} disabled={full && !chosen.has(v)} onChange={() => { toggle(v); }} />{label}</label>
   );
   return (
-    <div className="people-picker owner-filter" ref={root}
-      onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); root.current?.querySelector("button")?.focus(); } }}>
-      <button type="button" className={`search-pill${value.length > 0 ? " on" : ""}`} aria-haspopup="true" aria-expanded={open}
+    <div className="people-picker owner-filter multi" ref={root}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.stopPropagation(); // closes this list only, not the Filters panel around it
+        setOpen(false);
+        root.current?.querySelector("button")?.focus();
+      }}>
+      <span className="multi-label" aria-hidden="true">Owner</span>
+      <button type="button" className={`multi-button${value.length > 0 ? " set" : ""}`} aria-haspopup="true" aria-expanded={open}
         aria-label={`Owner: ${ownersLabel(value, names)}`} onClick={() => { setOpen(!open); }}>
-        <span className="owner-filter-what">Owner:</span> {ownersLabel(value, names)} <span aria-hidden>▾</span>
+        <span>{ownersLabel(value, names)}</span><span aria-hidden className="multi-caret">▾</span>
       </button>
       {open && (
         <div ref={list} className="people-picker-list" role="group" aria-label="Whose to show" style={shift ? { left: shift } : undefined}>

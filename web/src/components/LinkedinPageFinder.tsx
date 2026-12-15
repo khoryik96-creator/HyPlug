@@ -17,13 +17,8 @@ export interface LinkedinCompanyFound { url: string; name: string; subtitle: str
 export const plainName = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")
   .replace(/\b(sdn|bhd|berhad|pte|pvt|ltd|limited|inc|plc|llc|corp|corporation|co|company|the|pt|tbk|gmbh)\b/g, " ").replace(/\s+/g, " ").trim();
 
-/** auto (1.169.0): with no page yet, it is looked for at once, and the one company of the same name is chosen. */
-export function LinkedinPageFinder({ name, value, onChange, disabled = false, auto = false }: {
-  name: string; value: string; onChange: (url: string) => void; disabled?: boolean; auto?: boolean;
-}) {
-  const companion = useCompanion();
-  const id = useId();
-  const canSearch = companion.ready === true && companionAtLeast(companion.version, SEARCH_NEEDS);
+/** The companion's search for companies by a name: up to five, each with its page (Leads › Find HR, Add company). */
+export function useLinkedinCompanySearch(name: string) {
   // The search running in the companion: stopped when the box goes away or
   // another starts, or the companion stays busy until it ends on its own.
   const running = useRef<string | null>(null);
@@ -55,7 +50,39 @@ export function LinkedinPageFinder({ name, value, onChange, disabled = false, au
     stop();
     reset();
   }, [searchedName, stop, reset]);
-  const found = search.data;
+  return { search, found: search.data };
+}
+
+/** The companies found, to pick one of; the one chosen (value) is pressed. */
+export function LinkedinFoundList({ found, value, disabled = false, onPick }: {
+  found: LinkedinCompanyFound[]; value: string; disabled?: boolean; onPick: (company: LinkedinCompanyFound) => void;
+}) {
+  return (
+    <ul className="linkedin-found" aria-label="Found on LinkedIn">
+      {found.map((c) => {
+        const chosen = companyPage(value) === c.url;
+        return (
+          <li key={c.url}>
+            <button type="button" aria-pressed={chosen} disabled={disabled} onClick={() => { onPick(c); }}>
+              <span className="linkedin-found-name">{c.name}</span>
+              {c.subtitle && <span className="muted small">{c.subtitle}</span>}
+            </button>
+            <a className="muted small" href={c.url} target="_blank" rel="noreferrer" aria-label={`Open ${c.name} on LinkedIn`}>↗</a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** auto (1.169.0): with no page yet, it is looked for at once, and the one company of the same name is chosen. */
+export function LinkedinPageFinder({ name, value, onChange, disabled = false, auto = false }: {
+  name: string; value: string; onChange: (url: string) => void; disabled?: boolean; auto?: boolean;
+}) {
+  const companion = useCompanion();
+  const id = useId();
+  const canSearch = companion.ready === true && companionAtLeast(companion.version, SEARCH_NEEDS);
+  const { search, found } = useLinkedinCompanySearch(name);
   const tried = useRef(false);
   useEffect(() => {
     if (!auto || tried.current || !canSearch || disabled || value.trim() || !name.trim()) return;
@@ -84,20 +111,7 @@ export function LinkedinPageFinder({ name, value, onChange, disabled = false, au
       <ErrorMessage error={search.error} />
       {found?.length === 0 && <p className="muted small">LinkedIn found no company by this name. Paste its page instead.</p>}
       {found && found.length > 0 && (
-        <ul className="linkedin-found" aria-label="Found on LinkedIn">
-          {found.map((c) => {
-            const chosen = companyPage(value) === c.url;
-            return (
-              <li key={c.url}>
-                <button type="button" aria-pressed={chosen} disabled={disabled} onClick={() => { onChange(c.url); }}>
-                  <span className="linkedin-found-name">{c.name}</span>
-                  {c.subtitle && <span className="muted small">{c.subtitle}</span>}
-                </button>
-                <a className="muted small" href={c.url} target="_blank" rel="noreferrer" aria-label={`Open ${c.name} on LinkedIn`}>↗</a>
-              </li>
-            );
-          })}
-        </ul>
+        <LinkedinFoundList found={found} value={value} disabled={disabled} onPick={(c) => { onChange(c.url); }} />
       )}
     </div>
   );

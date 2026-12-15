@@ -17,7 +17,7 @@ import { type MouseEvent, useEffect, useState } from "react";
 
 import { useNotifications } from "./Notifications";
 import { dropPages, useKeptPages } from "./keptPages";
-import { closeTabs, markTabDone, nameTab, openTab, recordOf, seenTab, type TabKind, useOpenTabs } from "./openRecords";
+import { closeTabs, INLINE, markTabDone, nameTab, openTab, recordOf, seenTab, type TabKind, useOpenTabs } from "./openRecords";
 import { useCan } from "./useCan";
 
 const KIND: Record<TabKind, { word: string; plural: string; list: string }> = {
@@ -217,8 +217,7 @@ export function OpenTabs({ hash }: { hash: string }) {
   );
 }
 
-/** How many tabs of a kind show in the row; the others are under "+N". */
-export const INLINE = 4;
+export { INLINE };
 
 /** A kind's tabs in the row (the latest opened, and the one you are on) and
  * the rest, for its "+N" list (newest first). A full row shows its newest on
