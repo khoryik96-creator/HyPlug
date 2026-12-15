@@ -160,15 +160,16 @@ test("on the messaging page, a file's conversation is its thread's, not another 
 
 test("the download LinkedIn's button starts is caught: stopped, taken off the list, its address handed to the page", async () => {
   const b = browser();
-  const caught = fromLinkedIn(b, {action: 'linkedinMessageCatch'});
-  await settle(); // the page presses LinkedIn's button 200 ms after asking
+  assert.deepEqual(plain(await fromLinkedIn(b, {action: 'linkedinMessageCatch'})), {armed: true}, 'ready before the page presses the button');
+  const caught = fromLinkedIn(b, {action: 'linkedinMessageCaught'});
   b.download({id: 50, url: 'https://elsewhere.test/x.pdf'}); // not LinkedIn's: left alone
   b.download({id: 51, url: FILE, filename: 'C:\\Users\\aina\\Downloads\\Daniel_Tan_CV.docx'});
   assert.deepEqual(plain(await caught), {url: FILE, name: 'Daniel_Tan_CV.docx'});
   await new Promise(resolve => { setTimeout(resolve, 0); });
   assert.deepEqual([b.done.cancelled, b.done.erased], [[51], [51]], 'nothing saved to Downloads');
-  const blob = fromLinkedIn(b, {action: 'linkedinMessageCatch'});
-  await settle();
+  assert.match((await fromLinkedIn(b, {action: 'linkedinMessageCaught'})).error, /did not hand over/, 'asked again with no catch ready');
+  await fromLinkedIn(b, {action: 'linkedinMessageCatch'});
+  const blob = fromLinkedIn(b, {action: 'linkedinMessageCaught'});
   b.download({id: 52, url: 'blob:' + LI + '/5f1c-77aa'});
   assert.equal((await blob).url, 'blob:' + LI + '/5f1c-77aa', "or the page's own copy");
 });
@@ -200,7 +201,13 @@ function buttonConversation(sendMessage, fetched) {
 
 test("Import CV is under a file LinkedIn shows as a Download button: LinkedIn's button is pressed and the caught file imported", async () => {
   const sent = [];
-  const w = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? {url: FILE, name: 'Daniel_Tan_CV.docx'} : {status: 'created', candidateName: 'Daniel Tan', url: app + '/#/candidates/cand_2'}; });
+  let pressedWhenAsked = -1;
+  const w = buttonConversation(async m => {
+    sent.push(m);
+    if (m.action === 'linkedinMessageCatch') return {armed: true};
+    if (m.action === 'linkedinMessageCaught') { pressedWhenAsked = pressed; return {url: FILE, name: 'Daniel_Tan_CV.docx'}; }
+    return {status: 'created', candidateName: 'Daniel Tan', url: app + '/#/candidates/cand_2'};
+  });
   const acts = [...w.document.querySelectorAll('.hyplug-li-acts')];
   assert.equal(acts.length, 1, 'under the file, not under the emoji button');
   let pressed = 0;
@@ -209,8 +216,9 @@ test("Import CV is under a file LinkedIn shows as a Download button: LinkedIn's 
   btn.click();
   await new Promise(resolve => { setTimeout(resolve, 300); });
   assert.equal(pressed, 1, "LinkedIn's own Download is pressed once");
-  assert.deepEqual(sent.map(m => m.action), ['linkedinMessageCatch', 'linkedinMessageImport'], 'the catch is asked for before the press');
-  assert.deepEqual(plain(sent[1]), {action: 'linkedinMessageImport', what: 'cv', name: 'Daniel_Tan_CV.docx', key: 'Daniel Tan|Daniel_Tan_CV.docx', chat: {name: 'Daniel Tan'}, url: FILE});
+  assert.deepEqual(sent.map(m => m.action), ['linkedinMessageCatch', 'linkedinMessageCaught', 'linkedinMessageImport'], 'ready before the press, the file after it');
+  assert.equal(pressedWhenAsked, 1);
+  assert.deepEqual(plain(sent[2]), {action: 'linkedinMessageImport', what: 'cv', name: 'Daniel_Tan_CV.docx', key: 'Daniel Tan|Daniel_Tan_CV.docx', chat: {name: 'Daniel Tan'}, url: FILE});
   assert.equal(btn.textContent, '✓ Uploaded · Daniel Tan ↗');
   assert.equal(w.document.documentElement.hasAttribute('data-hyplug-keep-until'), false, 'LinkedIn may let its copy go again');
 });
@@ -218,14 +226,14 @@ test("Import CV is under a file LinkedIn shows as a Download button: LinkedIn's 
 test("LinkedIn's own copy (blob:) is read by the page and sent as it is; a download never caught says so", async () => {
   const sent = [];
   let reply = {url: 'blob:' + LI + '/5f1c-77aa'};
-  const w = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? reply : {opened: true, url: app + '/#/jobs'}; },
+  const w = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? {armed: true} : m.action === 'linkedinMessageCaught' ? reply : {opened: true, url: app + '/#/jobs'}; },
     async url => (url === 'blob:' + LI + '/5f1c-77aa' ? {blob: async () => new w.Blob(['JD text'], {type: 'application/pdf'})} : Promise.reject(Error('no'))));
   const job = w.document.querySelector('[data-what="job"]');
   job.click();
   await new Promise(resolve => { setTimeout(resolve, 300); });
-  assert.deepEqual([sent[1].what, sent[1].type, atob(sent[1].data), sent[1].url], ['job', 'application/pdf', 'JD text', undefined]);
+  assert.deepEqual([sent[2].what, sent[2].type, atob(sent[2].data), sent[2].url], ['job', 'application/pdf', 'JD text', undefined]);
   assert.equal(job.dataset.state, 'done');
-  const w2 = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? reply : {}; });
+  const w2 = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? {armed: true} : m.action === 'linkedinMessageCaught' ? reply : {}; });
   reply = {error: 'LinkedIn did not hand over the file. Click its Download once, then try again.'};
   const cv = w2.document.querySelector('[data-what="cv"]');
   cv.click();

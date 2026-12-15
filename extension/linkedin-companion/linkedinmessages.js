@@ -13,8 +13,8 @@
  * - Only a file whose name is a CV's or a job description's (PDF, Word, ODT,
  *   RTF, text, a picture), on LinkedIn's own sites.
  * - Since December 2026 LinkedIn shows a file sent as a Download button with
- *   no link (companion 1.22.1): the click asks the worker to catch the
- *   download, presses LinkedIn's own button, and the worker stops the
+ *   no link (companion 1.22.1): the click asks the worker to get ready to
+ *   catch the download, then presses LinkedIn's own button, and the worker stops the
  *   download (nothing is saved) and hands back its address: a file on
  *   LinkedIn, which the worker fetches, or the page's own copy (blob:), read
  *   here and sent as it is (whatsappkeep.js keeps it readable meanwhile).
@@ -127,11 +127,11 @@
     if (!own) return {error: 'LinkedIn redrew the message. Try again.'};
     keep(true);
     try {
-      // The worker is told to catch the download first (not awaited: it answers once caught), then LinkedIn's button is pressed.
-      const caught = chrome.runtime.sendMessage({action: 'linkedinMessageCatch'});
-      await new Promise(resolve => { setTimeout(resolve, 200); });
+      // The worker gets ready to catch the download first, then LinkedIn's button is pressed, then what it caught is asked for.
+      const ready = await chrome.runtime.sendMessage({action: 'linkedinMessageCatch'});
+      if (!ready?.armed) return {error: ready?.error || 'LinkedIn did not hand over the file. Try again.'};
       own.click();
-      const got = await caught;
+      const got = await chrome.runtime.sendMessage({action: 'linkedinMessageCaught'});
       if (!got?.url) return {error: got?.error || 'LinkedIn did not hand over the file. Try again.'};
       if (!got.url.startsWith('blob:')) return {url: got.url};
       const blob = await (await fetch(got.url)).blob();

@@ -123,8 +123,9 @@ docs/playbooks/chrome-web-store.md.
 LinkedIn draws a file sent in messages as a Download button with no link, so
 `linkedinmessages.js` found nothing to put Import CV and Create job under. It
 now also takes that button (`messages.fileButton`): a click asks the worker to
-catch the download (`linkedinMessageCatch`, `linkedinmessagesimport.js`), then
-presses LinkedIn's button; the worker stops the download and takes it off the
+get ready to catch the download (`linkedinMessageCatch`,
+`linkedinmessagesimport.js`), and only once it is ready presses LinkedIn's
+button and asks what was caught (`linkedinMessageCaught`); the worker stops the download and takes it off the
 Downloads list (nothing saved) and hands back its address. A file on LinkedIn
 is fetched by the worker with the recruiter's sign-in, as before; the page's
 own copy (blob:) is read by the page and sent as it is, kept readable for a

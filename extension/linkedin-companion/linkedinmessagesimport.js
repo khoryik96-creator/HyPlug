@@ -32,6 +32,7 @@
   const CATCH_MS = 15000;
   const MAX_BASE64 = Math.ceil((MAX_BYTES * 4) / 3) + 4;
   let catching = null; // the download asked for: {timer, done}
+  let pending = null; // what the last catch brings, for the page's linkedinMessageCaught
 
   /** Waits for the download LinkedIn starts after the click (the click comes next). */
   function catchDownload() {
@@ -92,9 +93,17 @@
   }
 
   async function handle(message) {
+    // Two steps, so the page presses LinkedIn's button only once the catch is ready (the off switch can take
+    // up to 2 seconds to answer): ready, then what was caught.
     if (message?.action === 'linkedinMessageCatch') {
       if (await globalThis.hyplugPageLocations.off('linkedin_messages')) return {error: globalThis.hyplugPageLocations.OFF};
-      return catchDownload();
+      pending = catchDownload();
+      return {armed: true};
+    }
+    if (message?.action === 'linkedinMessageCaught') {
+      const waiting = pending;
+      pending = null;
+      return waiting ? waiting : {error: 'LinkedIn did not hand over the file. Try again.'};
     }
     if (message?.action === 'linkedinMessageImport') { // unless turned off by a HyPlug owner or admin (1.187.0)
       if (await globalThis.hyplugPageLocations.off('linkedin_messages')) return {error: globalThis.hyplugPageLocations.OFF};
