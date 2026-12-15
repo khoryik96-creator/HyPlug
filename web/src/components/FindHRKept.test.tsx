@@ -1,6 +1,6 @@
 // A Find HR search going on keeps its page (on the Find HR tab) when you go
 // to another record: its company's tab is orange meanwhile, green once it
-// ends unseen, and closing that tab stops the search (1.203.0).
+// ends unseen, and closing that tab stops the search (1.204.0).
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

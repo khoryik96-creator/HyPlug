@@ -6,7 +6,7 @@
 // people are added as contacts (their email guessed from colleagues', then
 // verified like every new address). A click on a name opens the profile.
 // While a search runs its page is kept as it was left when you go elsewhere,
-// its tab orange until the search ends (1.203.0); closing that tab stops it.
+// its tab orange until the search ends (1.204.0); closing that tab stops it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 

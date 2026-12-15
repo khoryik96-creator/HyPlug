@@ -128,7 +128,6 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {permissions.includes("notes.sensitive:read") && (
         <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
       )}
-      {ended.picker}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" disabled={save.isPending || ending || (busy === END_FIRST ? false : !body || busy !== null)}>{saveLabel}</button>

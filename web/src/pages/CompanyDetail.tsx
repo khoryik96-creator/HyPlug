@@ -35,7 +35,7 @@ type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
 export function CompanyDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  // The bell's "mentioned you": there to see it; else the section last open on it (1.203.0).
+  // The bell's "mentioned you": there to see it; else the section last open on it (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
   const company = useQuery({
     queryKey: companyKey(id),

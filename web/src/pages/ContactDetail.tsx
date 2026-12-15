@@ -37,7 +37,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const [editing, setEditing] = useState(false);
-  // A call just saved: there to see it; else the section last open on them (1.203.0).
+  // A call just saved: there to see it; else the section last open on them (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`contact:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
   const [writing, setWriting] = useState(false);
   const contact = useQuery({

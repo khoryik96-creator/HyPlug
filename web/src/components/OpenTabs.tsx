@@ -13,9 +13,9 @@
 // top as the page scrolls. A record's page kept behind the one shown (a call
 // still recorded or sorted there) is marked red on its tab, which goes back
 // to it; closing that tab asks first. Work that can be started again there
-// (Find HR reading LinkedIn) marks it orange instead (1.203.0). Each kind is
+// (Find HR reading LinkedIn) marks it orange instead (1.204.0). Each kind is
 // one soft group in its colour, starting with its icon and how many are open
-// (1.203.0).
+// (1.204.0).
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { useNotifications } from "./Notifications";
@@ -27,7 +27,7 @@ import { useCan } from "./useCan";
 /** Notifications that mean something finished on a record (its tab lights). */
 const FINISHED = new Set(["cv_formatted"]);
 
-/** How long a tab opened again glows sky blue (1.203.0). */
+/** How long a tab opened again glows sky blue (1.204.0). */
 export const AGAIN_MS = 2600;
 /** The record the strip itself is going to (its tab clicked): not "opened again", so it does not move. */
 let byBar: string | null = null;
@@ -47,7 +47,7 @@ export function OpenTabs({ hash }: { hash: string }) {
   const [find, setFind] = useState("");
   const bell = useNotifications(useCan("notifications:read"));
   // A record open already and opened again from elsewhere than its tab (a list, a search, a link): it moves to
-  // the left of its kind's row and glows sky blue a moment (1.203.0). Not as the app opens, nor from its tab.
+  // the left of its kind's row and glows sky blue a moment (1.204.0). Not as the app opens, nor from its tab.
   const [flash, setFlash] = useState<{ href: string; at: number } | null>(null);
   useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => { setFlash(null); }, AGAIN_MS); return () => { clearTimeout(t); }; }, [flash]);
   const was = useRef<string | null | undefined>(undefined); // the record shown before (undefined: none yet)
@@ -255,7 +255,7 @@ export { INLINE };
  * are on) and the rest, for its "+N" list (newest first). A full row shows its
  * tabs in their place reversed, so the newest (put last) is on the left, beside
  * the kind's icon, where a tab just opened is seen (1.129.0); which ones are in
- * it goes by when they were opened (1.203.0). Pure: unit tested. */
+ * it goes by when they were opened (1.204.0). Pure: unit tested. */
 export function inlineTabs<T extends { href: string; at?: number }>(list: T[], current?: string): { inline: T[]; more: T[] } {
   if (list.length <= INLINE + 1) return { inline: list, more: [] };
   const recent = newestFirst(list);

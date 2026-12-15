@@ -1467,6 +1467,18 @@ td.lead-find-hr .doc-btn[aria-pressed="true"] { background: var(--accent); borde
 dialog.hr-apollo-dialog { width: min(29rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
 .hr-apollo-dialog::backdrop { background: rgb(24 17 40 / 40%); }
 .hr-apollo-dialog h3 { margin: 0; }
+/* The job form's company or hiring contact, added in a dialog without leaving it (1.201.0) */
+dialog.quick-add-dialog { box-sizing: border-box; width: min(46rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
+.quick-add-dialog::backdrop { background: rgb(24 17 40 / 40%); }
+.quick-add-dialog h3 { margin: 0 0 0.75rem; }
+.quick-add-dialog > form.panel { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; }
+/* The job form's Add company: a search of LinkedIn leads it; the rest folds under More details */
+.form-grid > .company-linkedin-first { grid-column: 1 / -1; }
+.company-linkedin-first > label { color: var(--ink); font-weight: 600; font-size: 0.95rem; }
+.company-linkedin-first input { font-size: 1rem; }
+.company-more > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+.company-more > .form-grid { margin-top: 0.75rem; }
+.picker-results .picker-add { font-weight: 600; text-align: left; padding-left: 0; padding-right: 0; }
 .hr-apollo-person, .hr-apollo-address { overflow-wrap: anywhere; }
 .hr-apollo-actions { flex-wrap: wrap; }
 
@@ -1821,7 +1833,7 @@ button.activity-cell[aria-expanded="true"] { background: color-mix(in srgb, var(
 /* The strip of open records above the page (components/OpenTabs.tsx): a band
    under the top bar, a soft group per kind (its icon and count, then its tabs
    as white chips), the actions at its end. No line under it: a soft shadow
-   on the page, which starts right below (1.203.0). */
+   on the page, which starts right below (1.204.0). */
 .open-tabs { --kind: var(--accent, #6d4ae0); display: flex; align-items: center; gap: 1rem; margin: 0; padding: .45rem 1.5rem;
   position: sticky; z-index: 9; /* under the top bar (its height is set as top), over the page as it scrolls */
   background: var(--surface, #fff); box-shadow: 0 6px 14px -10px rgba(60, 30, 140, .45); }

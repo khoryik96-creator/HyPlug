@@ -725,7 +725,11 @@ recorded ("The whole call, as recorded"). Searching Activity opens a fold that
 holds the words searched for. Everywhere a call note is read: the update call's
 last screening call, the call notes beside a CV, and a record's Activity.
 
-**How a call ended, in one tap ✅ (1.195.0)**: a screening call, an update
+**How a call ended (1.195.0; no longer asked from 1.200.2)**: the call
+forms no longer show "How did it end?", Call back's "Remind me on" or the
+suggestion, at the owner's call ("not helpful"). A call saved with an outcome
+before keeps it: its tag shows on the timeline and in the note reader, and
+editing the note leaves it as it is. What it was: a screening call, an update
 call and a plain call (Kind *Call* on Add a note) with a candidate, and a
 business development call or an update call with a client's contact, offer
 "How did it end? (optional)": Interested · Not now · Not interested · Call
@@ -1931,7 +1935,14 @@ the ad you are viewing, and AI-suggested titles.
   company, hiring contact (must work at that company), title, status (open,
   on hold, filled, closed), location and country, work type, on site / hybrid /
   remote, openings, description and the **official intake date** (today
-  unless chosen), listed on the company's page. The status is a coloured
+  unless chosen), listed on the company's page. A company not in HyPlug yet is
+  added from the form's Company box (**+ Add company**: a short Add company in
+  a dialog, led by a search of LinkedIn for the name typed, run as it opens;
+  picking a result fills in its details, the rest folds under More details),
+  and a hiring contact from the end of the
+  Hiring contact dropdown (**+ Add contact** under it, at the chosen company); once
+  saved each is chosen, and what was typed in the job stays (1.201.0, for
+  those who may add companies or contacts). The status is a coloured
   dropdown next to the job's title, for those who may edit jobs. The **salary
   budget** follows the salary pattern: its own permissions (hiring managers
   may see it, sourcers and viewers may not), its own table that the database
@@ -2023,9 +2034,9 @@ the ad you are viewing, and AI-suggested titles.
 - **The job page** ✅: the pipeline comes first, across the width of the
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
-  JDs), **Job ads**, **Market map**, **Budget & retainer** and **Interview
-  insights**, with the AI
-  assistant folded at the bottom. The ads panel folds away, and each ad is a card (title, status, facts and
+  JDs), **Job ads**, **Market map**, **Budget & retainer**, **Interview
+  insights**, **Client links** (with its number of links; 1.202.0) and
+  **AI assistant**. The ads panel folds away, and each ad is a card (title, status, facts and
   its buttons) that opens to its versions, side by side or one at a time; the
   newest is open, older ones folded.
 - **Blind ads** ✅: every ad is shown in two columns, as written and blind.
@@ -2519,8 +2530,8 @@ answers on a page of their own (module `shortlists`, permission
 `shortlists:share`: owners, admins and recruiters).
 
 - **Making a link** (a job's page): tick cards on the pipeline and press
-  **Client link for N**, or **New link for those at Submitted** under
-  **Client links**. For each candidate choose one of their formatted CVs
+  **Client link for N** (it opens the job's **Client links** tab with the
+  link started), or **New link for those at Submitted** on that tab. For each candidate choose one of their formatted CVs
   (blind ones first) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
   the like, a line each; never their name, nor their current employer with a
@@ -2564,12 +2575,13 @@ answers on a page of their own (module `shortlists`, permission
   which stays) and clears a rejection's reason, and the client can answer
   again. After 30 minutes an approval or rejection stands
   (`SHORTLIST_ANSWER_FINAL`: the page says to contact the recruiter).
-- **What the recruiter sees** (Client links on the job): each link's status
+- **What the recruiter sees** (the **Client links** tab on the job, beside
+  AI assistant, with the number of links on it; 1.202.0): each link's status
   (open, expired, revoked), whether and when the client opened it, and each
   candidate's answer and comment (how many have a question, and "changed
   their answer: was …" after Change my answer). **Revoke** stops a link at
-  once. Whoever sent the link gets each answer in the bell, with the client's
-  comment or question, for seven days, and in the morning email (1.50.0); a
+  once. Whoever sent the link gets each answer in the bell (it opens the job
+  on its Client links tab), with the client's comment or question, for seven days, and in the morning email (1.50.0); a
   changed answer says so ("Client took back their approval of …", "Client
   changed their answer: rejected …").
 - **Tell the candidate** (1.184.0): an approval or rejection in the bell has

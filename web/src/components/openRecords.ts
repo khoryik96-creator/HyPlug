@@ -9,9 +9,9 @@ import { usePageTitle } from "../pageTitle";
 export type TabKind = "candidate" | "contact" | "company" | "job";
 /** done: something finished on it (a CV formatted) since you last had it open.
  * unseen: opened behind the page you were on, and not looked at yet.
- * at: when it was opened, or opened again, as a count (higher is later; none: before 1.203.0, the oldest).
+ * at: when it was opened, or opened again, as a count (higher is later; none: before 1.204.0, the oldest).
  * Where a tab is shown is its place in the list; which tabs go under "+N" and which one
- * closes at MAX_TABS go by at (1.203.0), so a tab opened again is never the first to go. */
+ * closes at MAX_TABS go by at (1.204.0), so a tab opened again is never the first to go. */
 export type OpenTab = { href: string; kind: TabKind; label: string; done?: boolean; unseen?: boolean; at?: number };
 
 /** At most this many tabs: opening another closes the one least recently opened. */
@@ -91,7 +91,7 @@ export const INLINE = 4;
 /** Opens a record's tab (at the end). One open already is left where it is, so
  * the row does not shuffle as you go between its tabs, unless it was opened
  * again from elsewhere than its tab (a list, a search, a link: `again`,
- * 1.203.0) or from under its kind's "+N" (1.197.3): then it moves to the left
+ * 1.204.0) or from under its kind's "+N" (1.197.3): then it moves to the left
  * of its kind's row. behind: opened without going to it, so a new tab is
  * marked until it is looked at. Returns whether it was open already. */
 export function openTab(href: string, kind: TabKind, behind = false, again = false): boolean {
@@ -110,7 +110,7 @@ export function openTab(href: string, kind: TabKind, behind = false, again = fal
   return false;
 }
 
-/** The tabs, the latest opened (or opened again) first; those from before 1.203.0
+/** The tabs, the latest opened (or opened again) first; those from before 1.204.0
  * (no at) by their place in the list. Pure: unit tested. */
 export function newestFirst<T extends { at?: number }>(list: T[]): T[] {
   return list.map((t, i) => ({ t, i })).sort((a, b) => (b.t.at ?? 0) - (a.t.at ?? 0) || b.i - a.i).map(({ t }) => t);

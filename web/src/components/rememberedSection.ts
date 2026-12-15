@@ -1,6 +1,6 @@
 // A record's page opens on the section you last had open on it (Find HR, Jobs,
 // Activity…), for as long as this browser tab is open, not always on Details:
-// going back to a company finds it as you left it (1.203.0). A section named
+// going back to a company finds it as you left it (1.204.0). A section named
 // in the address (?tab=activity, from the bell or a call just saved) still wins.
 import { useCallback, useState } from "react";
 

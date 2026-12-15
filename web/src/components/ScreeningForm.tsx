@@ -240,7 +240,6 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
           {permissions.includes("notes.sensitive:read") && (
             <label className="row"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
           )}
-          {ended.picker}
         </div>
       )}
       <NoticeButtons form={profile} onChange={change} label="Notice period" error={errors["noticePeriod.value"] ?? errors["noticePeriod.unit"]} />

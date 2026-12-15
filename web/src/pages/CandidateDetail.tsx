@@ -41,7 +41,7 @@ import { candidateShowsSalary } from "../api/salaryShown";
 export function CandidateDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
   const [editingSalary, setEditingSalary] = useState(false);
-  // A call just saved: there to see it; else the section last open on them (1.203.0).
+  // A call just saved: there to see it; else the section last open on them (1.204.0).
   const [active, setActive] = useRememberedSection<CandidateTab>(`candidate:${id}`,
     (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv" : hashParam("tab") === "activity" ? "activity" : null, "details");
   const [writing, setWriting] = useState(false);

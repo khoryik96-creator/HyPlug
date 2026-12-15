@@ -22,23 +22,26 @@ import { Owner } from "../components/Owner";
 import { PipelineBoard } from "../components/PipelineBoard";
 import { PossibleCandidates } from "../components/possible/PossibleCandidates";
 import type { LinkCandidate } from "../components/shortlists/ClientLinkForm";
-import { ClientShortlists } from "../components/shortlists/ClientShortlists";
+import { ClientShortlists, useClientShortlists } from "../components/shortlists/ClientShortlists";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { countryName, formatDay } from "../labels";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
 import { useRememberedSection } from "../components/rememberedSection";
 
-type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "assistant";
+type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "links" | "assistant";
+
+// Tabs a link may open (?tab=): the bell's "Blind ad ready" and "Ad published" open the ads, a client's answer the client links.
+const LINKED: JobTab[] = ["ads", "links"];
 
 /** One job: the pipeline on top, the rest in tabs. Render it with key={id} so edit state never carries over. */
 export function JobDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
-  // A link to the job's ads (the bell's "Blind ad ready", "Ad published"): there at once.
-  // Else the section last open on it (1.203.0).
-  const [tab, setTab] = useRememberedSection<JobTab>(`job:${id}`, hashParam("tab") === "ads" ? "ads" : null, "activity");
+  // A link to a tab (?tab=: the bell's ads, a client's answer): there at once. Else the section last open on it (1.204.0).
+  const [tab, setTab] = useRememberedSection<JobTab>(`job:${id}`, LINKED.find((t) => t === hashParam("tab")) ?? null, "activity");
   const [linkFor, setLinkFor] = useState<LinkCandidate[] | null>(null);
   const canShare = permissions.includes("shortlists:share");
+  const links = useClientShortlists(id, canShare); // their count on the tab
   const fs = useFieldSettings();
   const queryClient = useQueryClient();
   const job = useQuery({
@@ -76,6 +79,10 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
       <InterviewQuestions jobId={j.id} canManage={permissions.includes("interview_prep:manage")} />
       <InterviewPrepPanel jobId={j.id} jobTitle={j.title} canManage={permissions.includes("interview_prep:manage")} />
     </> }] : []),
+    // Beside the AI assistant; the pipeline's "Client link for N" opens it with those chosen.
+    ...(canShare ? [{ id: "links" as const, label: "Client links", count: links.data?.length || undefined,
+      content: <ClientShortlists jobId={j.id} contactName={j.contactName} canEmail={permissions.includes("emails:send")}
+        start={linkFor} onStarted={() => { setLinkFor(null); }} /> }] : []),
     // Kept mounted: it may be docked on the right whatever tab is open.
     ...(permissions.includes("assistant:use") ? [{ id: "assistant" as const, label: "AI assistant", keep: true,
       content: <Assistant subjectType="job" subjectId={j.id} permissions={permissions} /> }] : []),
@@ -119,14 +126,27 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
         <PipelineBoard jobId={j.id} canUpdate={permissions.includes("pipeline:update")} permissions={permissions}
           onClientLink={canShare ? (people) => {
             setLinkFor(people);
-            window.setTimeout(() => { document.getElementById("client-links")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
+            setTab("links");
+            window.setTimeout(() => { showUnderBars(document.getElementById("job-tab-links")); }, 0); // the link started under the tab row
           } : undefined}>
           <PossibleCandidates jobId={j.id} permissions={permissions} />
         </PipelineBoard>
       )}
-      {canShare && <ClientShortlists jobId={j.id} contactName={j.contactName} canEmail={permissions.includes("emails:send")}
-        start={linkFor} onStarted={() => { setLinkFor(null); }} />}
       <SectionTabs name="job" label="Job sections" sections={sections} active={tab} onChange={setTab} />
     </main>
   );
+}
+
+/**
+ * Scrolls a tab to just under the bars kept at the top (the top bar, the open records; taller on a phone),
+ * and the tab row sideways when it runs past the screen's edge (a phone), so the tab shows.
+ */
+function showUnderBars(el: HTMLElement | null) {
+  if (!el) return;
+  const tab = el.getBoundingClientRect();
+  const row = el.parentElement;
+  const edges = row?.getBoundingClientRect();
+  if (row && edges && (tab.right > edges.right || tab.left < edges.left)) row.scrollLeft += tab.left - edges.left;
+  const bars = [".topbar", ".open-tabs"].reduce((sum, s) => sum + (document.querySelector<HTMLElement>(s)?.offsetHeight ?? 0), 0);
+  window.scrollTo({ top: window.scrollY + tab.top - bars - 8, behavior: "smooth" });
 }

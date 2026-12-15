@@ -29,15 +29,20 @@ export function answeredText(l: Link): string {
     waiting > 0 ? `${String(waiting)} waiting` : ""].filter(Boolean).join(", ");
 }
 
+/** A job's client links (shared with the count on its Client links tab). */
+export function useClientShortlists(jobId: string, enabled = true) {
+  return useQuery({
+    queryKey: clientShortlistsKey(jobId), enabled,
+    queryFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/client-shortlists", { params: { path: { jobId } } })).items,
+  });
+}
+
 export function ClientShortlists({ jobId, contactName, canEmail, start, onStarted }: {
   jobId: string; contactName?: string | null; canEmail: boolean;
   /** Candidates chosen on the pipeline for a new link. */
   start?: LinkCandidate[] | null; onStarted?: () => void;
 }) {
-  const links = useQuery({
-    queryKey: clientShortlistsKey(jobId),
-    queryFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/client-shortlists", { params: { path: { jobId } } })).items,
-  });
+  const links = useClientShortlists(jobId);
   const [making, setMaking] = useState<LinkCandidate[] | null>(null);
   // Those at the submitted kind: named as the job names it when it has one such stage ("Sent to client").
   const sentSteps = (useJobStages(jobId).data?.steps ?? []).filter((s) => s.stage === "submitted");

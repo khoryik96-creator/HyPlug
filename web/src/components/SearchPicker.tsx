@@ -9,9 +9,10 @@ export interface Picked {
 /**
  * Choose a record by typing part of its name: shows up to `search` results as
  * buttons, then the choice with a "Change" button. `id` labels the search
- * input (for Field). `queryKey` identifies the search in the cache.
+ * input (for Field). `queryKey` identifies the search in the cache. With
+ * `add`, the last choice adds a record by what is typed (`add.label(text)`).
  */
-export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, ...aria }: {
+export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, ...aria }: {
   id?: string;
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
@@ -19,6 +20,7 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   queryKey: readonly unknown[];
   placeholder: string;
   noMatch: string;
+  add?: { label: (text: string) => string; onAdd: (text: string) => void } | undefined;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }) {
@@ -49,6 +51,9 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
             </button>
           ))}
           {results.data?.length === 0 && <span className="muted">{noMatch}</span>}
+          {add && results.data && (
+            <button type="button" className="link picker-add" onClick={() => { add.onAdd(text); }}>+ {add.label(text)}</button>
+          )}
         </div>
       )}
     </div>

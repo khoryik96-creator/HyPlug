@@ -1,4 +1,4 @@
-// The strip's look (1.203.0): a soft group per kind, starting with its icon
+// The strip's look (1.204.0): a soft group per kind, starting with its icon
 // and how many are open, the tabs white chips inside, every mark they had
 // still on them; work going on behind that can be started again (Find HR)
 // orange; a record open already and opened again from elsewhere moved to
@@ -89,7 +89,7 @@ describe("the open records strip, grouped", () => {
   });
 });
 
-describe("a record opened again (1.203.0)", () => {
+describe("a record opened again (1.204.0)", () => {
   it("moves to the left of its kind's row and glows sky blue a moment; gone to from its tab, it stays put", () => {
     vi.useFakeTimers();
     have([["#/candidates/cand_01a", "Aina"], ["#/candidates/cand_01b", "Badrul"], ["#/candidates/cand_01c", "Chong"], ["#/jobs/jo_01j", "Accountant"]]);
@@ -139,7 +139,7 @@ describe("a record opened again (1.203.0)", () => {
     expect(screen.getByText(`All open (${String(MAX_TABS)})`)).toBeTruthy();
   });
 
-  it("ranks tabs by when they were opened, the oldest kept before 1.203.0 by their place (pure)", () => {
+  it("ranks tabs by when they were opened, the oldest kept before 1.204.0 by their place (pure)", () => {
     const list = [{ h: "old1" }, { h: "late", at: 9 }, { h: "old2" }, { h: "mid", at: 3 }];
     expect(newestFirst(list).map((t) => t.h)).toEqual(["late", "mid", "old2", "old1"]);
   });

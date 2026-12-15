@@ -35,7 +35,7 @@ const answers: Record<string, unknown> = {
 };
 
 describe("company pages", () => {
-  it("opens on the section last open on it, unless the address names one (1.203.0)", async () => {
+  it("opens on the section last open on it, unless the address names one (1.204.0)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
     const selected = () => screen.getByRole("tab", { selected: true }).textContent;
     renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);

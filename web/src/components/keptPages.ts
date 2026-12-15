@@ -8,7 +8,7 @@
 // tab asks first. Leaving HyPlug itself (closing the browser tab) still
 // asks, as before. Work that can be started again (Find HR reading LinkedIn)
 // holds its page "busy": its tab is orange meanwhile, not red, and closing it
-// stops the work (1.203.0).
+// stops the work (1.204.0).
 import { createContext, useContext, useEffect, useId, useSyncExternalStore } from "react";
 
 /** live: work that cannot be redone (a call recorded, words typed): red. busy: work that can be started again (Find HR): orange. */

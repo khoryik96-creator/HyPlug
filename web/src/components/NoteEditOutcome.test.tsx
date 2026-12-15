@@ -1,4 +1,4 @@
-// A call's outcome changed or taken off when its note is edited (1.195.0).
+// A call's outcome saved before 1.200.2 stays when its note is edited; it is no longer changed there.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,42 +32,18 @@ async function editor(name: string) {
 beforeEach(() => { setToken(tokenOf(ME)); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe("editing a call's outcome", () => {
-  it("changes it with a tap, the words left as they are", async () => {
+describe("editing a call saved with an outcome", () => {
+  it("offers no outcome and keeps the one it has: only the words are sent", async () => {
     const call = noteOf({ outcome: "call_back" });
     serve([call]);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...call, outcome: "interested", version: 4 }));
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...call, body: "Ring after lunch", version: 4 }));
     renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
     const form = await editor("Edit the note");
-    expect(within(form).getByRole("button", { name: "Call back" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(within(form).getByRole("button", { name: "Interested" }));
+    expect(within(form).queryByRole("group", { name: "How did it end? (optional)" })).toBeNull();
+    expect(within(form).queryByRole("button", { name: "Interested" })).toBeNull();
+    fireEvent.change(within(form).getByLabelText("Note"), { target: { value: "Ring after lunch" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(patch).toHaveBeenCalled(); });
-    expect(sentBody(patch)).toEqual({ outcome: "interested", version: 3 });
-  });
-
-  it("takes it off, and leaves without saving when nothing changed", async () => {
-    const call = noteOf({ outcome: "no_answer" });
-    serve([call]);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...call, outcome: undefined, version: 4 }));
-    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
-    let form = await editor("Edit the note");
-    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
-    await waitFor(() => { expect(screen.queryByRole("form", { name: "Edit the note" })).toBeNull(); });
-    expect(patch, "nothing changed").not.toHaveBeenCalled();
-    form = await editor("Edit the note");
-    fireEvent.click(within(form).getByRole("button", { name: "No answer" }));
-    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
-    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
-    expect(sentBody(patch)).toEqual({ outcome: null, version: 3 });
-  });
-
-  it("offers none on a reference check", async () => {
-    serve([noteOf({ kind: "reference", body: "Strengths: reliable" })]);
-    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
-    const reader = await screen.findByRole("article", { name: "Note" });
-    fireEvent.click(await within(reader).findByRole("button", { name: "Edit" }));
-    await within(reader).findByRole("button", { name: "Save" });
-    expect(within(reader).queryByRole("group", { name: "How did it end? (optional)" })).toBeNull();
+    expect(sentBody(patch)).toEqual({ body: "Ring after lunch", version: 3 });
   });
 });
