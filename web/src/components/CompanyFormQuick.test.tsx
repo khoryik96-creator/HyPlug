@@ -57,6 +57,9 @@ describe("Add company from the job form", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Website").value).toBe("https://rya-logistik.example.my");
     expect(screen.getByLabelText<HTMLSelectElement>("Country").value).toBe("MY");
 
+    expect(within(list).getByRole("button", { name: /Rya Freight Pte Ltd/ }), "still shown, to pick another").toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Search LinkedIn for the company").value).toBe("rya");
+
     fireEvent.click(screen.getByRole("button", { name: "Add company" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toMatchObject({ name: "Rya Logistik Sdn Bhd", linkedinUrl: found[0]?.url, country: "MY", city: "Shah Alam", size: "medium" });

@@ -18,7 +18,8 @@ export function CompanyLinkedinFind({ name, value, onPick, disabled = false, fir
 }) {
   const companion = useCompanion();
   const id = useId();
-  const [typed, setTyped] = useState<string | null>(null);
+  // Leading the form, it keeps the name it opened with: a pick renaming the company leaves what was found shown, to pick another.
+  const [typed, setTyped] = useState<string | null>(first ? name : null);
   const query = typed ?? name;
   const canSearch = companion.ready === true && companionAtLeast(companion.version, SEARCH_NEEDS);
   const { search, found } = useLinkedinCompanySearch(query);
