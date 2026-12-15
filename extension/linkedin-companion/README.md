@@ -119,6 +119,16 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.23.1: an offered filter is not a chosen one.** 1.22.1 took every
+`<label>` in Find HR's filter bar for a chosen value, so the label of a box
+LinkedIn offers but nobody ticked (a company suggested in the bar) counted as
+the company filter. A label now counts only when its box or radio, if it has
+one, is ticked (`hrChosen`, `peopleCountrySelected`; `test/hrsearch.test.mjs`).
+A page sample is kept again where 1.23.0's was refused by the server: a long
+text is cut between words, never inside one (part of a word is no word the
+server takes), and a frame with no address has no `src`
+(`test/pagesample.test.mjs`).
+
 **1.22.1: Import CV under LinkedIn's file button.** Since December 2026
 LinkedIn draws a file sent in messages as a Download button with no link, so
 `linkedinmessages.js` found nothing to put Import CV and Create job under. It

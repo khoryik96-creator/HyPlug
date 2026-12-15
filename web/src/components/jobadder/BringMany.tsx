@@ -68,6 +68,7 @@ export function BringMany({ selected, q, show, onStarted }: { selected: string[]
   const b = batch.data;
   const busy = start.isPending || working(b);
   const ended = b && !working(b) ? b.id : null;
+  const over = selected.length - LIMIT; // one batch brings in at most LIMIT
   // Once it ends, the list and candidates show who came in.
   useEffect(() => {
     if (!ended) return;
@@ -77,13 +78,14 @@ export function BringMany({ selected, q, show, onStarted }: { selected: string[]
   return (
     <div className="panel archive-bring-many">
       <div className="row">
-        <button type="button" className="primary" disabled={busy || selected.length === 0}
+        <button type="button" className="primary" disabled={busy || selected.length === 0 || over > 0}
           onClick={() => { start.mutate({ personIds: selected }); }}>
           Bring in selected{selected.length > 0 ? ` (${String(selected.length)})` : ""}
         </button>
         <button type="button" disabled={busy} onClick={() => { start.mutate({ matching: { q, show } }); }}>
           Bring in all matching (up to {LIMIT})
         </button>
+        {over > 0 && <span className="small" role="alert">At most {LIMIT} at once: untick {over}.</span>}
         <span className="muted small">Each goes through the duplicate check: those already in HyPlug join their candidate, the rest are made.</span>
       </div>
       {start.error && <ErrorMessage error={start.error} />}

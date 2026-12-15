@@ -159,3 +159,33 @@ test('a failed Find HR page is sampled with what HyPlug asked for, kept as {{com
   assert.deepEqual(b.calls.sampled.map(s => s.asked), [{company: 'Maju Bank', country: 'Malaysia',
     keywords: 'talent acquisition,recruiter, "talent acquisition" OR "recruiter"'}]);
 });
+
+// HyPlug's server keeps a sample only when every word in it is one it takes (domain_sample.go keptWord); a part of a
+// word is none, so the whole sample was refused (1.207.1).
+const serverTakes = token => {
+  if (/^\{\{(?:company|country|keywords)\}\}$/.test(token)) return true;
+  const core = token.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '');
+  if (!core) return [...token].length <= 3;
+  const lower = core.toLowerCase();
+  return /^[Aa0L#]{1,4}·\d{1,3}$/.test(core) || serverWords.words.includes(lower) || serverWords.months.includes(lower) ||
+    serverWords.nameLike.includes(lower) || /^(?:19[5-9]\d|20[0-4]\d)$/.test(core) || /^\d{1,2}$/.test(core);
+};
+
+test('a long text is cut between words, never inside one, so the server keeps the sample (1.207.1)', () => {
+  const S = load('<main></main>').HyplugSample;
+  const long = 'Show all filters '.repeat(40);
+  const out = S.scrubText(long);
+  assert.ok(out.length <= S.MAX.text);
+  assert.ok(out.length > S.MAX.text - 20, 'as much as fits');
+  for (const token of out.split(' ')) assert.ok(serverTakes(token), `"${token}" is a word the server takes`);
+  const about = 'We are looking for a dedicated finance executive to join our growing team in the city. '.repeat(12);
+  for (const token of S.scrubText(about).split(' ')) assert.ok(serverTakes(token), `"${token}" is a word the server takes`);
+});
+
+test('a frame with no address keeps no src: the server takes only the kind of page it goes to (1.207.1)', () => {
+  const window = load('<main><iframe src="" title="Ad"></iframe><iframe src="https://www.linkedin.com/checkpoint/challenge/captcha"></iframe></main>');
+  const got = plain(window.HyplugSample.sample());
+  const frames = got.nodes.filter(n => n.tag === 'iframe');
+  assert.equal(frames[0].attrs?.src, undefined, 'no address: no src');
+  assert.equal(frames[1].attrs.src, 'https://www.linkedin.com/*#captcha');
+});

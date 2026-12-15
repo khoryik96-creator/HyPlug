@@ -290,3 +290,56 @@ func TestAnArchiveResumeThatCannotBeReadIsCountedAndReadAgainWhenAsked(t *testin
 	a.request(http.MethodGet, "/v1/jobadder/people/"+priya+"/cv-check", owner, nil).JSON(&got)
 	assert.Equal(t, api.JobadderCvReadingStatusExtracting, got.Status)
 }
+
+// Who an archive person already is in HyPlug is checked with the name,
+// email and phone their CV gave them (as accepted), as their bring-in will
+// be: on the archive's list and on their page (before 1.206.2 only with
+// JobAdder's, so someone their CV said was here already showed as new).
+func TestWhoIsInHyPlugAlreadyGoesByWhatTheirCVFixed(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	conn := aiConnection(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	hafiz := a.createCandidate(recruiter, map[string]any{"firstName": "Hafiz", "lastName": "Rahim", "email": "hafiz.r@example.test"})
+	siti := a.createCandidate(recruiter, map[string]any{"firstName": "Siti", "lastName": "Aminah", "phone": "+60125550199"})
+	e := jobaddertest.New()
+	e.Candidate("41", `{"candidateId":41,"firstName":"Hafiz","lastName":"Rahim","updatedAt":"2021-01-01T00:00:00Z"}`)
+	e.Candidate("42", `{"candidateId":42,"firstName":"CV","lastName":"Final","updatedAt":"2020-01-01T00:00:00Z"}`)
+	e.CandidateFile("41", "141", "Hafiz.txt", "text/plain", []byte("Hafiz Rahim\nhafiz.r@example.test\n"),
+		`{"attachmentId":141,"fileName":"Hafiz.txt","type":"Resume"}`)
+	e.CandidateFile("42", "142", "CV Final.txt", "text/plain", []byte("Siti Aminah\n+60 12-555 0199\n"),
+		`{"attachmentId":142,"fileName":"CV Final.txt","type":"Resume"}`)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	hafizRow, sitiRow := archivePerson(t, tenant.ID, "41"), archivePerson(t, tenant.ID, "42")
+	list := a.archiveList(recruiter, "")
+	require.Len(t, list.Items, 2)
+	assert.True(t, list.Items[0].InHyplug.IsNull(), "JobAdder has no email or phone for them")
+
+	assert.Equal(t, 2, a.readArchiveCVs(owner, map[string]any{}).Queued)
+	answerCVRead(t, a, conn, hafizRow, readProfile("Hafiz Rahim", "hafiz.r@example.test"), 0)
+	sitiCV := readProfile("Siti Aminah", "")
+	sitiCV.Email, sitiCV.Phone = nothing(), sourced("+60 12-555 0199", "+60 12-555 0199")
+	answerCVRead(t, a, conn, sitiRow, sitiCV, 0)
+
+	seen := map[string]api.JobadderMatch{}
+	for _, p := range a.archiveList(recruiter, "").Items {
+		if p.InHyplug.IsSpecified() && !p.InHyplug.IsNull() {
+			seen[p.FullName] = p.InHyplug.MustGet()
+		}
+	}
+	assert.Equal(t, map[string]api.JobadderMatch{
+		"Hafiz Rahim": {CandidateId: hafiz.Id, CandidateName: "Hafiz Rahim", By: "email"},
+		"Siti Aminah": {CandidateId: siti.Id, CandidateName: "Siti Aminah", By: "phone"},
+	}, seen, "by the email and the phone (with the name) their CV gave them")
+	assert.Equal(t, []string{"Hafiz Rahim", "Siti Aminah"}, archiveNames(a.archiveList(recruiter, "show=in_hyplug")))
+	for row, want := range map[string]string{hafizRow: hafiz.Id, sitiRow: siti.Id} {
+		page, _ := a.archivePage(recruiter, row)
+		require.False(t, page.InHyplug.IsNull(), "their page says it too")
+		assert.Equal(t, want, page.InHyplug.MustGet().CandidateId)
+	}
+
+	// And their bring-in joins that candidate, as said.
+	assert.Equal(t, siti.Id, a.bringIn(recruiter, sitiRow).CandidateId)
+}

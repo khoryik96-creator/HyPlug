@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { failure, ok, renderWithClient } from "../test-utils";
+import { BringMany } from "../components/jobadder/BringMany";
 import { JobAdderArchive } from "./JobAdderArchive";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -106,5 +107,18 @@ describe("names their CV fixed (1.206.0)", () => {
     expect(within(list).getByText("In HyPlug")).toBeTruthy();
     expect(within(list).queryByRole("checkbox", { name: "Select Priya a/p Subramaniam" })).toBeNull();
     expect(within(list).getByRole("checkbox", { name: "Select Nurul Huda binti Azman" })).toBeTruthy();
+  });
+});
+
+describe("more ticked than one bring-in takes (1.206.2)", () => {
+  it("says to untick some, instead of sending them to be refused", () => {
+    const post = vi.spyOn(api, "POST");
+    const ticked = Array.from({ length: 203 }, (_, i) => `jap_${String(i)}`);
+    renderWithClient(<BringMany selected={ticked} q="" show="all" onStarted={() => undefined} />);
+    const bring = screen.getByRole("button", { name: "Bring in selected (203)" });
+    expect((bring as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toBe("At most 200 at once: untick 3.");
+    fireEvent.click(bring);
+    expect(post).not.toHaveBeenCalled();
   });
 });

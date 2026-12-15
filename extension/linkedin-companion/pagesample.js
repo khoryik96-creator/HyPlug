@@ -121,7 +121,15 @@
       }
       return `${t.lead}${keep ? t.core : shape(t.core)}${t.tail}`;
     });
-    return out.filter(Boolean).join(' ').slice(0, MAX.text);
+    // Cut between words, never inside one: part of a word is no word HyPlug's server takes, and it would refuse the
+    // whole sample (1.207.1).
+    let kept = '';
+    for (const word of out.filter(Boolean)) {
+      const next = kept ? `${kept} ${word}` : word;
+      if (next.length > MAX.text) break;
+      kept = next;
+    }
+    return kept;
   }
 
   /** A link as the kind of page it goes to: never a person's address, a message or a query. */
@@ -180,7 +188,10 @@
       } else if (name === 'id' || name === 'for') kept = scrubId(value);
       else if (name === 'role') kept = /^[a-z]{1,30}(?: [a-z]{1,30}){0,2}$/.test(value) ? value : null;
       else if (name === 'href') kept = scrubHref(value) || null;
-      else if (name === 'src') kept = tag === 'iframe' ? scrubHref(value) + (/captcha/i.test(value) ? '#captcha' : '') : null;
+      else if (name === 'src') { // a frame's: the kind of page it goes to (none: no src, 1.207.1)
+        const where = tag === 'iframe' ? scrubHref(value) : '';
+        kept = where ? where + (/captcha/i.test(value) ? '#captcha' : '') : null;
+      }
       else if (LABELS.has(name)) kept = scrubText(value, asked) || (value === '' ? '' : null);
       else if (IDREFS.has(name)) kept = String(value).split(/\s+/).map(scrubId).filter(Boolean).slice(0, 4).join(' ') || null;
       else if (name.startsWith('aria-')) kept = /^[a-z0-9-]{0,30}$/.test(value) ? value : scrubText(value, asked);

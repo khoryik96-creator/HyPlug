@@ -10,6 +10,40 @@ import (
 	"time"
 )
 
+const acceptedJobadderCvContacts = `-- name: AcceptedJobadderCvContacts :many
+SELECT person_id, field, cv_value FROM jobadder_cv_fix
+WHERE person_id = ANY($1::text[]) AND state = 'accepted' AND field IN ('name', 'email', 'phone')
+`
+
+type AcceptedJobadderCvContactsRow struct {
+	PersonID string
+	Field    string
+	CvValue  string
+}
+
+// The name, email and phone Bring into HyPlug will use for these people
+// (accepted from their CV): who they already are in HyPlug is checked
+// with them, as their bring-in will be.
+func (q *Queries) AcceptedJobadderCvContacts(ctx context.Context, personIds []string) ([]AcceptedJobadderCvContactsRow, error) {
+	rows, err := q.db.Query(ctx, acceptedJobadderCvContacts, personIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AcceptedJobadderCvContactsRow
+	for rows.Next() {
+		var i AcceptedJobadderCvContactsRow
+		if err := rows.Scan(&i.PersonID, &i.Field, &i.CvValue); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const acceptedJobadderCvFixes = `-- name: AcceptedJobadderCvFixes :many
 SELECT field, cv_value FROM jobadder_cv_fix WHERE person_id = $1 AND state = 'accepted'
 `

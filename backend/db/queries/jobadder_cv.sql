@@ -121,3 +121,10 @@ SELECT field, cv_value FROM jobadder_cv_fix WHERE person_id = @person_id AND sta
 SELECT f.decided_by, r.reader, r.file_id FROM jobadder_cv_fix f JOIN jobadder_cv_reading r ON r.person_id = f.person_id
 WHERE f.person_id = @person_id AND f.field = 'name' AND f.kind = 'fix' AND f.state = 'skipped' AND f.decided_by IS NOT NULL
   AND r.status = 'read' AND r.reader IS NOT NULL;
+
+-- The name, email and phone Bring into HyPlug will use for these people
+-- (accepted from their CV): who they already are in HyPlug is checked
+-- with them, as their bring-in will be.
+-- name: AcceptedJobadderCvContacts :many
+SELECT person_id, field, cv_value FROM jobadder_cv_fix
+WHERE person_id = ANY(@person_ids::text[]) AND state = 'accepted' AND field IN ('name', 'email', 'phone');

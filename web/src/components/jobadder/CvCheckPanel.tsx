@@ -4,9 +4,10 @@
 // archive (the archive's CV check page has them all).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { jobadderKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { archiveDay } from "./jobadder";
-import { byField, CV_CHECK_HREF, type CvFix, cvCheckKey, decideCvFixes, fieldLabel, personCvCheckQuery, REASONS } from "./cvCheck";
+import { byField, CV_CHECK_HREF, type CvFix, decideCvFixes, fieldLabel, personCvCheckQuery, REASONS } from "./cvCheck";
 
 /** What happens with a field, in words. */
 export function fixState(f: CvFix, brought: boolean): string {
@@ -24,7 +25,8 @@ export function CvCheckPanel({ personId, brought, canManage }: { personId: strin
   const decide = useMutation({
     mutationFn: ({ f, accept }: { f: CvFix; accept: boolean }) =>
       decideCvFixes({ field: f.field, kind: f.kind, state: f.state, accept, personIds: [personId] }),
-    onSuccess: () => client.invalidateQueries({ queryKey: cvCheckKey }),
+    // The archive's list and pages too: who someone is in HyPlug goes by what their CV fixed (1.206.2).
+    onSuccess: () => client.invalidateQueries({ queryKey: jobadderKey }),
   });
   const c = check.data;
   const link = canManage ? <> <a href={CV_CHECK_HREF}>Archive CV check</a></> : null;

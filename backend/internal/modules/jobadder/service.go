@@ -168,7 +168,12 @@ func (s *Service) peopleNamed(ctx context.Context, tx pgx.Tx, ids []string) (map
 // in), and their other JobAdder records.
 func (s *Service) whoElse(ctx context.Context, tx pgx.Tx, d *Detail) error {
 	k := keyedRow(d.Row)
-	alike, err := s.alike(ctx, tx, []keyed{k})
+	people := []keyed{k}
+	if err := s.withCV(ctx, tx, people); err != nil {
+		return err
+	}
+	k = people[0]
+	alike, err := s.alike(ctx, tx, people)
 	if err != nil {
 		return err
 	}
