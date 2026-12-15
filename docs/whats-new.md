@@ -20,7 +20,7 @@ number is not the top one here.
   reaches the shared version with it.
 
 ## 1.197.3
-- The dashboard's Open jobs panel has its own "Showing" choice: you, any recruiters, or the whole team. Leads sits on the top bar now (no need to open More), with a shorter search box beside it.
+- The dashboard's Open jobs panel has its own "Showing" choice: you, recruiters or the whole team. Leads is on the top bar (not under More), beside a shorter search box. A record opened again from under "+7" in the open tabs comes back to the left.
 - On a job ad, the Blind / As written / Side by side choice is three icons beside Rewrite with AI, and the Word and PDF downloads sit beside Publish at the top of the card.
 
 ## 1.197.2

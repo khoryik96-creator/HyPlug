@@ -3997,7 +3997,8 @@ on hover and keyboard focus. The forms and their save actions keep visible label
 contact, company and job you opened (in this browser, up to 30), named after
 it (the candidate's or contact's name, the company, the job title and client)
 and grouped by kind; the one you are on is marked. Each kind shows its latest
-four (and the one you are on); **+N** lists the rest, and **All open (N)**
+four, newest on the left; **+N** lists the rest (one opened again from there
+comes back to the left, 1.197.3), and **All open (N)**
 finds any by typing a name (Enter opens it). Shift-click selects a run of
 tabs, Ctrl-click (Cmd on a Mac) picks several: **Close selected**, **Select
 all**, **Close all**; closing the one you are on opens the one beside it. A
