@@ -435,7 +435,7 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - **How the reads went.** Each read counts as worked or failed (by read:
   profile, experience, company page, people search, job search, job ad...,
   and companion version). HyPlug is told with the hourly ask and soon after a
-  failure. A failed read also sends a private **page sample** (1.207.0,
+  failure. A failed read also sends a private **page sample** (companion 1.23.0, HyPlug 1.207.0,
   `pagesample.js`, put into the tab only then): the page's elements (up to
   1500, 80 KB) with their roles, aria-*, componentkey, data-test* and class
   names, links reduced to the kind of page ("/in/*"), and only LinkedIn's own

@@ -1648,6 +1648,26 @@ for each of their jobs, with **Score fit** / **Score again**.
   disables it with *Turned off by your HyPlug admin for now.* until it is
   turned on again (asked again before a click when the last answer is over 5
   minutes old).
+- **Early warning when LinkedIn changes a page** ✅ (1.207.0, companion
+  1.23.0): a failed read sends a private **page sample** (`pagesample.js`):
+  the page's elements with their classes, roles and LinkedIn's own words, but
+  every name, number, email, phone, salary and link reduced to a shape
+  ("Aa·5", "/in/*") and the values HyPlug asked for to `{{company}}`,
+  `{{country}}`, `{{keywords}}`. The server checks it again word by word
+  (`samplewords.json`, the same list) before keeping the newest per read and
+  companion version, 30 days, audited with counts only. Owners and admins see
+  **LinkedIn changed <read>** in Settings › LinkedIn companion and on
+  Problems, with **Copy page sample** (as HTML, for a developer) and
+  **Suggest a fix**: the agency's AI (counted as *LinkedIn fixes*) proposes
+  new selectors only for the places that found nothing, the AI worker checks
+  each against the sample (soupsieve; none that finds nothing or an absurd
+  number) and HyPlug shows it plainly ("Find HR result cards: 0 found → 10
+  found in the sample") with **Apply** / **Dismiss**. Apply serves the
+  agency's page locations with the new selectors first and the old ones
+  after, at a version above the server's file, so every companion of the
+  agency uses it within the hour; **Undo** takes it back. When no selector
+  can fix it (every place is still found, or nothing safe was suggested), it
+  says *No safe fix found — copy the page sample for a developer*.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
