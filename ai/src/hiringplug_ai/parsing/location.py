@@ -202,10 +202,19 @@ def _short_place(address: str) -> str:
     return address[:_ABOUT]
 
 
+_SHOUTED_WORD = re.compile(r"[A-Z][A-Z']*")
+
+
 def _not_shouted(place: str) -> str:
     """A place's parts written in capitals as names are ("KUALA LUMPUR": "Kuala
-    Lumpur"); short ones ("NSW") stay."""
-    return ", ".join(p.title() if p.isupper() and len(p) > 3 else p for p in place.split(", "))
+    Lumpur", "KING'S LYNN": "King's Lynn"); short parts ("NSW") and
+    words of two letters ("WP KUALA LUMPUR": "WP Kuala Lumpur") stay."""
+
+    def word(m: re.Match[str]) -> str:
+        return m.group() if len(m.group()) <= 2 else m.group().capitalize()
+
+    parts = place.split(", ")
+    return ", ".join(_SHOUTED_WORD.sub(word, p) if p.isupper() and len(p) > 3 else p for p in parts)
 
 
 # An address on one line without commas, ending in a postcode and its town

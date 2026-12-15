@@ -79,11 +79,11 @@ export function forgetTabs() {
   notify();
 }
 
-/** Opens a record's tab (at the end), or keeps it where it is if open already.
- * behind: opened without going to it, so it is marked until it is looked at. */
 /** How many tabs of a kind show in the row; the others are under "+N" (OpenTabs). */
 export const INLINE = 4;
 
+/** Opens a record's tab (at the end), or keeps it where it is if open already.
+ * behind: opened without going to it, so it is marked until it is looked at. */
 export function openTab(href: string, kind: TabKind, behind = false) {
   const open = tabs.find((t) => t.href === href);
   if (open) {

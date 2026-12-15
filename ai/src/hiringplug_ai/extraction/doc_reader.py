@@ -8,9 +8,10 @@ also leaves out a page's header and text boxes, where many CVs put the name,
 email and phone: when its text has no email address, LibreOffice's is used
 if it has one. What antiword does print of a page's header or text boxes
 comes at the very end, after a line of dashes: that short block is put
-first, where a CV's name is looked for (1.197.4: a CV's name in its header
-was read as its file name). Each tool runs in its own temporary folder with
-a time limit; missing tools are skipped.
+first, where a CV's name is looked for, when it has a contact as a header
+does (1.199.1: a CV's name in its header was read as its file name). Each
+tool runs in its own temporary folder with a time limit; missing tools are
+skipped.
 """
 
 from __future__ import annotations
@@ -38,19 +39,22 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _ASIDE = re.compile(r"^-{23}$", re.MULTILINE)
 # At most this many lines after it are taken for a header (a name, an address, a phone, an email...).
 _ASIDE_LINES = 12
+# A header has a way to reach the person; a footnote or a footer does not.
+_CONTACT = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|\+?\d[\d ()-]{7,}\d")
 
 
 def aside_first(text: str) -> str:
     """antiword's text with the short block after its last line of dashes (a
     page's header, text boxes) put first: a CV's name and contacts are often
-    there. Text without one, or with a longer one, is as it was. Pure: unit tested."""
+    there. Text without one, with a longer one, or with one that has no email
+    or phone (a footnote, a footer), is as it was. Pure: unit tested."""
     ends = list(_ASIDE.finditer(text))
     if not ends:
         return text
     cut = ends[-1]
     aside = text[cut.end() :].strip("\n")
     lines = [line for line in aside.splitlines() if line.strip()]
-    if not lines or len(lines) > _ASIDE_LINES:
+    if not lines or len(lines) > _ASIDE_LINES or not _CONTACT.search(aside):
         return text
     return aside + "\n\n" + text[: cut.start()].rstrip("\n") + "\n"
 

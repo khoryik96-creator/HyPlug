@@ -6,7 +6,7 @@ number and address here is invented."""
 from __future__ import annotations
 
 from hiringplug_ai.parsing import parse_cv
-from hiringplug_ai.parsing.location import grounded
+from hiringplug_ai.parsing.location import _not_shouted, grounded
 
 from .test_parsing import assert_grounded, v
 
@@ -226,3 +226,9 @@ def test_an_address_on_one_line_without_commas_ends_in_its_town() -> None:
 def test_a_town_in_capitals_reads_as_names_are_written() -> None:
     cv = f"John Sample\nAddress: 12 Jalan Contoh, 31400 IPOH, PERAK\njohn@example.com\n{JOB}"
     assert _read(cv)[0] == "Ipoh, Perak, Malaysia"
+
+
+def test_capitals_read_word_by_word_keeping_two_letter_words() -> None:
+    assert _not_shouted("WP KUALA LUMPUR, Malaysia") == "WP Kuala Lumpur, Malaysia"
+    assert _not_shouted("KING'S LYNN, NSW") == "King's Lynn, NSW"
+    assert _not_shouted("PETALING JAYA-SELANGOR") == "Petaling Jaya-Selangor"

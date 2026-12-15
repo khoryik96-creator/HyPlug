@@ -108,4 +108,14 @@ def test_a_long_block_after_dashes_is_the_cv_itself_and_stays_where_it_is() -> N
     text = f"Top\n-----------------------\n{long_tail}\n"
     assert doc_reader.aside_first(text) == text
     assert doc_reader.aside_first("No dashes here\n") == "No dashes here\n"
-    assert doc_reader.aside_first("Body\n-----------------------\nName\n") == "Name\n\nBody\n"
+    header = "Name\nname@example.com"
+    assert doc_reader.aside_first(f"Body\n-----------------------\n{header}\n") == f"{header}\n\nBody\n"
+
+
+def test_a_short_block_after_dashes_without_an_email_or_phone_is_not_taken_for_a_header() -> None:
+    # A footnote or a footer: put first, its line would be read as the candidate's name.
+    body = "Willow Tan\nwillow@example.com\nSKILLS\n-----------------------\n"
+    text = f"{body}Dr Lee Wei Ming, referee\nAvailable on request\n"
+    assert doc_reader.aside_first(text) == text
+    with_phone = text.replace("Available on request", "+60 12-345 6789")
+    assert doc_reader.aside_first(with_phone).startswith("Dr Lee")
