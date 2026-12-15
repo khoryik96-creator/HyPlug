@@ -72,3 +72,16 @@ test('a chosen value drawn as a label (no button) counts: the people are read', 
   assert.equal(page([label('People', 'b1'), label('Malaysia', 'b2'), label('Sampel Bank', 'b3')]).readHRSearch('Contoh Verify Technology', 'Malaysia', 'talent acquisition').wait_stage, 'company_filter',
     'another company drawn as a label still stops the read');
 });
+
+// A <label> counts as a chosen value only when its control (if any) is chosen: a box LinkedIn offers
+// but nobody ticked (as it drew them before) is not the company filter (1.22.2; 1.22.1 took any label).
+test('the label of a box nobody ticked is not a chosen value', () => {
+  const box = (value, ticked) => `<label><input type="checkbox"${ticked ? ' checked' : ''} aria-label="Filter by ${value}">${value}</label>`;
+  assert.equal(page([box('Malaysia', true), box('Contoh Verify', false), box('Sampel Bank', true)]).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition').wait_stage,
+    'company_filter', 'a company offered, not chosen, never lets the people be read');
+  assert.equal(page([box('Malaysia', false), box('Contoh Verify', true)]).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition').wait_stage, 'country_filter');
+  assert.equal(page([box('Malaysia', true), box('Contoh Verify', true)]).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition').people.length, 1);
+  assert.equal(page([box('Malaysia', false)]).peopleCountrySelected('Malaysia'), false, 'nor is a country offered, not chosen');
+  assert.equal(page([box('Malaysia', true)]).peopleCountrySelected('Malaysia'), true);
+  assert.equal(page([label('Malaysia', 'c1')]).peopleCountrySelected('Malaysia'), true, 'a label pill (its control out of sight) still is');
+});
