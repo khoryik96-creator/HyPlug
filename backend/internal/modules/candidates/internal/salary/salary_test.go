@@ -151,3 +151,18 @@ func TestACurrentSalaryRangeUsesItsHigherFigure(t *testing.T) {
 		assert.True(t, Calculate(raw, "", DefaultRules()).ReviewRequired, "%s: a bonus or allowance range, years, or far-apart ends need one figure", raw)
 	}
 }
+
+// A bonus said as a range of months is not guaranteed: left out with a note, the salary read (1.200.1).
+func TestBonusRangeIsExcluded(t *testing.T) {
+	for _, raw := range []string{"RM 29,500  + 1-2 months bonuses", "29.5k + bonus 1 - 2 months"} {
+		r := Calculate(raw, "", DefaultRules())
+		assert.Equal(t, 29500.0, r.Monthly.Float64(), raw)
+		assert.Len(t, r.Excluded, 1, raw)
+		assert.Contains(t, r.Excluded[0], "bonus", raw)
+		assert.Equal(t, []string{"A bonus given as a range is not guaranteed, so it is excluded."}, r.Warnings, raw)
+	}
+	for _, raw := range []string{"29.5k + 2-3 months guaranteed bonus", "29.5k + 500-800 allowance"} {
+		r := Calculate(raw, "", DefaultRules())
+		assert.Contains(t, r.Warnings, "Choose one fixed salary or guaranteed bonus figure, not a range.", raw)
+	}
+}

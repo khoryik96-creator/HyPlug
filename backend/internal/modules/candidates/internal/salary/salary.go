@@ -155,6 +155,12 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 		if rangeRE.MatchString(part) {
 			// The basic salary said as a range: its higher figure (the owner's rule).
 			// A bonus or allowance range still needs one figure.
+			// A bonus said as a range ("1-2 months bonuses") is no guaranteed figure: left out, as a variable one is (1.200.1).
+			if bonusRE.MatchString(part) && !guaranteedRE.MatchString(part) && !allowanceRE.MatchString(part) {
+				out.Excluded = append(out.Excluded, part)
+				inform(&out, "A bonus given as a range is not guaranteed, so it is excluded.")
+				continue
+			}
 			higher, said, ok := higherOfRange(part)
 			if !ok || baseFound || allowanceRE.MatchString(part) || bonusRE.MatchString(part) || guaranteedRE.MatchString(part) {
 				review(&out, "Choose one fixed salary or guaranteed bonus figure, not a range.")

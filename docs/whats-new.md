@@ -21,6 +21,7 @@ number is not the top one here.
 
 ## 1.200.1
 - Expected salary written with the currency on both sides, such as "RM25,000 - RM30,000" or "SGD 8000 to SGD 9000", now reads as that range instead of asking you to enter one amount. Two different currencies ("RM 25k - SGD 30k") are still left for you to check.
+- A current salary with a bonus given as a range, such as "RM 29,500 + 1-2 months bonuses", now reads the RM 29,500 and leaves the bonus out (it is not guaranteed), with a note, instead of asking for one figure.
 
 ## 1.200.0
 - The LinkedIn companion from the Chrome Web Store now connects to HyPlug by itself: once Chrome updates it (to 1.22.0) and you allow hyplug.co when it asks, no more Connect this HyPlug. Disconnect in its popup still turns it off.
