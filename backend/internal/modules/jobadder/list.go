@@ -100,7 +100,7 @@ func (s *Service) list(ctx context.Context, tx pgx.Tx, q, show string, after, li
 	}
 	pos, read := after, 0
 	for read < scan {
-		rows, err := store.New(tx).ListJobadderPeople(ctx, store.ListJobadderPeopleParams{Words: words, Digits: digits,
+		rows, err := store.New(tx).ListJobadderPeople(ctx, store.ListJobadderPeopleParams{Words: nonNil(words), Digits: digits,
 			RowOffset: int32(pos), RowLimit: int32(min(page, scan-read))}) //nolint:gosec // bounded by the contract
 		if err != nil {
 			return nil, nil, err
