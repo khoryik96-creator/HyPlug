@@ -18,6 +18,16 @@ func TestSummaryTextTakesPayOutSentenceBySentence(t *testing.T) {
 		"Expecting [amount removed] or [amount removed]. I have 5 years in payroll since 2019. My notice is 1 month! Email me at [email removed].", got)
 }
 
+func TestSummaryTextIsNeverLongerThanAFullCall(t *testing.T) {
+	call := strings.Repeat("Expects 9k. ", notes.MaxBody(notes.KindTranscript)/12)
+	assert.LessOrEqual(t, len([]rune(call)), notes.MaxBody(notes.KindTranscript))
+	got := notes.SummaryText(call)
+	assert.NotContains(t, got, "9k")
+	n := len([]rune(got))
+	assert.LessOrEqual(t, n, notes.MaxBody(notes.KindTranscript), "cut to what a full call may be")
+	assert.Greater(t, n, notes.MaxBody(notes.KindTranscript)-20)
+}
+
 func TestCleanSummaryKeepsKnownHeadingsInOrderAsShortPlainPoints(t *testing.T) {
 	long := strings.Repeat("word ", 100)
 	got := notes.CleanSummary([]notes.SummarySection{

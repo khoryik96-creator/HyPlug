@@ -54,6 +54,7 @@ var (
 		api.JobKindAiproviderCheck, api.JobKindAssistantAsk, api.JobKindAssistantEmail, api.JobKindCompanyIndustry,
 		api.JobKindCvFormatStudio, api.JobKindInterviewPrepWrite, api.JobKindJdBlind, api.JobKindMatchScore,
 		api.JobKindTalentRank, api.JobKindDictationSort, api.JobKindTalentWriteSearch, api.JobKindLeadTitlesSuggest,
+		api.JobKindCallSummaryWrite,
 	}
 	PaidAIIfUsed = []api.JobKind{api.JobKindDocumentParseCv, api.JobKindJobReadJd}
 )

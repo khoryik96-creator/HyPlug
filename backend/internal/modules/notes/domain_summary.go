@@ -76,7 +76,8 @@ var sentenceEnd = regexp.MustCompile(`[.!?]+\s+`)
 // salary and money taken out (redact.WithoutMoney: from a salary word on,
 // currencies, k, thousands), amounts (redact.WithoutAmounts: four figures
 // that are no year, amounts in words), and in a sentence about pay every
-// figure. Counts and years stay ("1 month notice", "5 years", "2019").
+// figure. Counts and years stay ("1 month notice", "5 years", "2019"). It
+// is never longer than a full call may be (MaxBody).
 func SummaryText(body string) string {
 	text := heldLine.ReplaceAllString(strings.TrimSpace(body), "")
 	text = redact.Scrub(text, redact.Identity{})
@@ -92,7 +93,13 @@ func SummaryText(body string) string {
 		}
 		lines[i] = strings.Join(out, " ")
 	}
-	return strings.TrimSpace(strings.Join(lines, "\n"))
+	text = strings.TrimSpace(strings.Join(lines, "\n"))
+	// What was taken out may say more than it took ("9k" is "[amount removed]"):
+	// never longer than a full call may be.
+	if runes := []rune(text); len(runes) > MaxBody(KindTranscript) {
+		text = strings.TrimSpace(string(runes[:MaxBody(KindTranscript)]))
+	}
+	return text
 }
 
 // sentences splits a line into its sentences (each with its end mark).

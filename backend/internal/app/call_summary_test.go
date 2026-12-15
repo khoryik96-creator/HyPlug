@@ -89,6 +89,11 @@ func TestAFullCallIsSummarisedWithoutItsSalary(t *testing.T) {
 		assert.Contains(t, asked.Text, kept)
 	}
 	assert.Equal(t, 1, asked.Run)
+	var held int
+	require.NoError(t, database.InTx(context.Background(), a.deps.Pool, authz.System(tenant.ID), func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), `SELECT job_ai_inflight(ARRAY['call_summary.write', 'call_summary.written'])`).Scan(&held)
+	}))
+	assert.Equal(t, 1, held, "it holds part of the AI limits while it waits")
 
 	answerAIJob(t, a, aiConn, job, api.JobKindCallSummaryWritten, summaryWritten(call.Id, 1, []api.CallSummarySection{
 		{Heading: api.CallSummaryHeadingNextSteps, Points: []string{"- CV goes to the client on Friday."}},
