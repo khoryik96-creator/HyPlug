@@ -164,7 +164,7 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 }
 
 const getJobadderPerson = `-- name: GetJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
 `
 
 func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPerson, error) {
@@ -192,6 +192,10 @@ func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPer
 		&i.ErasedAt,
 		&i.ImportID,
 		&i.ImportedAt,
+		&i.EmailKey,
+		&i.LinkedinKey,
+		&i.PhoneKey,
+		&i.MobileKey,
 	)
 	return i, err
 }
@@ -866,7 +870,7 @@ func (q *Queries) LinkJobadderNotePerson(ctx context.Context, arg LinkJobadderNo
 }
 
 const lockJobadderPerson = `-- name: LockJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
 `
 
 // Bring into HyPlug: the row held until the transaction ends (two people
@@ -896,6 +900,10 @@ func (q *Queries) LockJobadderPerson(ctx context.Context, id string) (JobadderPe
 		&i.ErasedAt,
 		&i.ImportID,
 		&i.ImportedAt,
+		&i.EmailKey,
+		&i.LinkedinKey,
+		&i.PhoneKey,
+		&i.MobileKey,
 	)
 	return i, err
 }

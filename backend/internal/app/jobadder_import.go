@@ -25,3 +25,39 @@ func ImportJobAdder(ctx context.Context, getenv func(string) string, log io.Writ
 	defer closeDeps()
 	return NewModules(d).Jobadder.Import(ctx, opts)
 }
+
+// ReleaseJobAdder runs hp jobadder-release (1.205.0) with the server's settings.
+func ReleaseJobAdder(ctx context.Context, getenv func(string) string, log io.Writer, opts jobadder.ReleaseOptions) (jobadder.Released, error) {
+	var out jobadder.Released
+	err := withJobAdder(ctx, getenv, log, func(m *jobadder.Module) error {
+		var err error
+		out, err = m.Release(ctx, opts)
+		return err
+	})
+	return out, err
+}
+
+// ClearJobAdder runs hp jobadder-clear (1.205.0) with the server's
+// settings: its database and its file store (the files removed there too).
+func ClearJobAdder(ctx context.Context, getenv func(string) string, log io.Writer, opts jobadder.ClearOptions) (jobadder.Cleared, error) {
+	var out jobadder.Cleared
+	err := withJobAdder(ctx, getenv, log, func(m *jobadder.Module) error {
+		var err error
+		out, err = m.Clear(ctx, opts)
+		return err
+	})
+	return out, err
+}
+
+func withJobAdder(ctx context.Context, getenv func(string) string, log io.Writer, f func(*jobadder.Module) error) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	d, closeDeps, err := NewDeps(ctx, cfg, logx.New(log, "hp", cfg.LogFormat, cfg.LogLevel))
+	if err != nil {
+		return err
+	}
+	defer closeDeps()
+	return f(NewModules(d).Jobadder)
+}

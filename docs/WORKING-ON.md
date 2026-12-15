@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Archive clean-up bundle, part A (1.205.0)
+- Who: Claude, archive-holding session
+- Branch: claude/archive-holding
+- Touches: jobadder module (archive-only import, hp jobadder-release, hp jobadder-clear, list with "Already in HyPlug", JobAdder duplicates, bulk Bring into HyPlug), candidates/archive_match.go, web/src/components/jobadder, web/src/pages/JobAdder*; migration 00311
+- Started: 15 Dec 2026    Last update: 15 Dec 2026
+- State: in progress
+- Next: tests, the archive page, docs, review, PR (part B, CV re-reading, is claude/archive-cv-reread as 1.206.0)
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg

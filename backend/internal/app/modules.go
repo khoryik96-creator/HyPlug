@@ -299,7 +299,7 @@ func NewModules(d Deps) *Modules {
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},
 		Clients: jobadderClients{m.Companies, m.Contacts}, Jobs: jobadderJobs{m.Jobs}, Placements: jobadderPlacements{m.Placements},
-		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Zone: d.Config.TimeZone,
+		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 	})
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
