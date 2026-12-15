@@ -19,6 +19,17 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### LinkedIn early warning: a private page sample on a failed read, and an AI-suggested fix (1.207.0)
+- Who: Claude (account A), helper for the LinkedIn early warning
+- Branch: claude/linkedin-early-warning
+- Touches: companion module (+ contracts/modules/companion.yaml, migration 00313+), the AI worker (a new
+  companion fix job; beautifulsoup4 for checking selectors), extension/linkedin-companion (new pagesample.js;
+  small edits to linkedinfind.js, pagelocations.js, worker.js, manifest.json version), web: Settings › LinkedIn
+  companion and Settings › System › Problems
+- Started: 15 Dec 2026    Last update: 15 Dec 2026
+- State: in progress (claude/li-messages-button, 1.205.1, and claude/archive-cv-reread, 1.206.0, merge first)
+- Next: build, test, review, then merge origin/main and open the PR
+
 ### Archive clean-up bundle, part B: read the archive's CVs before bringing in (1.206.0)
 - Who: Claude (account A), helper for part B
 - Branch: claude/archive-cv-reread
