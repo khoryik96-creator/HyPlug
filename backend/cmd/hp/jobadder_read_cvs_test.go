@@ -22,9 +22,9 @@ func TestReadingTheArchivesCVsPrintsCountsAndGroups(t *testing.T) {
 	assert.Contains(t, s, "3 read before (left; -again reads them again), 40 with no résumé, 1 too large to read")
 	assert.Contains(t, s, "900 people, 700 with files of their own; résumés 150 read, 50 being read, 2 could not be read")
 	assert.Contains(t, s, "still being read")
-	assert.Contains(t, s, "names that don't match their CV 12\n")
-	assert.Contains(t, s, "names fixed from the CV 38\n")
-	assert.Contains(t, s, "job titles fixes skipped (JobAdder's kept) 2\n")
+	assert.Contains(t, s, " 12 names that don't match their CV\n")
+	assert.Contains(t, s, " 38 names fixed from the CV\n")
+	assert.Contains(t, s, " 2 job titles fixes undone: JobAdder's kept\n")
 
 	out.Reset()
 	printReadCVs(&out, true, jobadder.ReadCounts{Queued: 5}, jobadder.CheckSummary{Groups: []jobadder.CheckGroup{}})

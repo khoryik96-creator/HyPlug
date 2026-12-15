@@ -8272,7 +8272,8 @@ paths:
       operationId: getJobadderPersonCvCheck
       tags: ["jobadder"]
       summary: "What reading an archive person's résumé found: each field JobAdder's beside the CV's, and what Bring into HyPlug uses"
-      x-permission: candidates:read
+      description: "What their résumé says is read as their files are: with documents:read."
+      x-permission: documents:read
       responses:
         '200':
           description: OK

@@ -29,8 +29,12 @@ function aina(over: Partial<Schemas["JobadderPerson"]> = {}): Schemas["JobadderP
   };
 }
 
-function serve(person: Schemas["JobadderPerson"]) {
-  return vi.spyOn(api, "GET").mockResolvedValue(ok(person));
+const NOT_READ: Schemas["JobadderPersonCvCheck"] = { status: "not_read", fileName: null, readAt: null, error: null, reader: null, fixes: [] };
+
+/** The archive page's calls: the person, then what their résumé said (the CV check, 1.206.0). */
+function serve(person: Schemas["JobadderPerson"], check = NOT_READ) {
+  return vi.spyOn(api, "GET").mockImplementation(((path: string) =>
+    Promise.resolve(ok(path.endsWith("/cv-check") ? check : person))) as never);
 }
 
 describe("a JobAdder archive page", () => {
@@ -61,7 +65,12 @@ describe("a JobAdder archive page", () => {
 
   it("brings them into HyPlug and says what it did, with a link to the candidate", async () => {
     // The page is read again once they are brought in: what was done stays said.
-    vi.spyOn(api, "GET").mockResolvedValueOnce(ok(aina())).mockResolvedValue(ok(aina({ candidateId: "cand_9", broughtAt: "2026-12-10T00:00:00Z" })));
+    let pages = 0;
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path.endsWith("/cv-check")) return Promise.resolve(ok(NOT_READ));
+      pages++;
+      return Promise.resolve(ok(pages === 1 ? aina() : aina({ candidateId: "cand_9", broughtAt: "2026-12-10T00:00:00Z" })));
+    }) as never);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidateId: "cand_9", joined: true, by: "email", filled: ["phone"], notesAdded: 1, filesAdded: 1, filesLeft: 1 }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Bring into HyPlug" }));
@@ -69,7 +78,7 @@ describe("a JobAdder archive page", () => {
     expect(said.textContent).toContain("They were in HyPlug already (the same email): joined to that candidate, filling in phone. 1 note and 1 CV brought in. 1 file stays on this page.");
     expect(within(said).getByRole("link", { name: "Open Aina Rahman in HyPlug" }).getAttribute("href")).toBe("#/candidates/cand_9");
     expect(post).toHaveBeenCalledWith("/v1/jobadder/people/{personId}/bring", { params: { path: { personId: "jap_1" } } });
-    await vi.waitFor(() => { expect(api.GET).toHaveBeenCalledTimes(2); });
+    await vi.waitFor(() => { expect(pages).toBe(2); });
     await new Promise((r) => { setTimeout(r, 0); });
     expect(screen.getByRole("status").textContent).toContain("joined to that candidate, filling in phone. 1 note and 1 CV brought in.");
   });
@@ -91,6 +100,47 @@ describe("a JobAdder archive page", () => {
   });
 });
 
+describe("what their CV says, on an archive page (1.206.0)", () => {
+  const READ: Schemas["JobadderPersonCvCheck"] = { status: "read", fileName: "Resume.txt", readAt: "2026-12-14T00:00:00Z", error: null, reader: "rules@16",
+    fixes: [
+      { personId: "jap_1", jobadderName: "Resume", field: "name", kind: "fix", reason: "junk", jobadderValue: "Resume", cvValue: "Nurul Huda binti Azman", state: "accepted", decidedAt: null },
+      { personId: "jap_1", jobadderName: "Resume", field: "title", kind: "fix", reason: "empty", jobadderValue: null, cvValue: "Senior Accountant", state: "skipped", decidedAt: "2026-12-14T01:00:00Z" },
+    ] };
+
+  it("shows JobAdder's values beside the CV's and lets an owner undo or accept a fix", async () => {
+    serve(aina({ fullName: "Resume" }), READ);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ changed: 1 }));
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={[...RECRUITER, "jobadder.cv_check:manage"]} />);
+    const panel = await screen.findByRole("region", { name: "From their CV" });
+    expect(await within(panel).findByText("Read from their résumé (Resume.txt) on 14 Dec 2026.", { exact: false })).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "Archive CV check" }).getAttribute("href")).toBe("#/jobadder/cv-check");
+    const name = within(panel).getByRole("row", { name: /Name/ });
+    expect(name.textContent).toContain("Nurul Huda binti Azman");
+    expect(name.textContent).toContain("Will be fixed from the CV");
+    expect(within(panel).getByRole("row", { name: /Job title/ }).textContent).toContain("JobAdder's kept");
+    fireEvent.click(within(name).getByRole("button", { name: "Undo" }));
+    await vi.waitFor(() => {
+      expect(post).toHaveBeenCalledWith("/v1/jobadder/cv-check/decide", { body: { field: "name", kind: "fix", state: "accepted", accept: false, personIds: ["jap_1"] } });
+    });
+    fireEvent.click(within(within(panel).getByRole("row", { name: /Job title/ })).getByRole("button", { name: "Accept" }));
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+  });
+
+  it("offers no buttons to a recruiter, and nothing to a role that does not open files", async () => {
+    serve(aina(), READ);
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);
+    const panel = await screen.findByRole("region", { name: "From their CV" });
+    await within(panel).findByText("Nurul Huda binti Azman");
+    expect(within(panel).queryByRole("button")).toBeNull();
+    expect(within(panel).queryByRole("link")).toBeNull();
+    cleanup();
+    serve(aina({ filesRestricted: true, files: [] }), READ);
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={["candidates:read"]} />);
+    await screen.findByRole("heading", { name: /Aina Rahman/ });
+    expect(screen.queryByRole("region", { name: "From their CV" })).toBeNull();
+  });
+});
+
 describe("archive people under a candidate search", () => {
   it("lists those who match, badged, and nothing when none do", async () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ more: false, items: [{ id: "jap_1", jobadderId: "7", fullName: "Aina Rahman",
@@ -105,5 +155,15 @@ describe("archive people under a candidate search", () => {
     const { client } = renderWithClient(<FromJobAdder q="nobody" />);
     await vi.waitFor(() => { expect(client.isFetching()).toBe(0); });
     expect(screen.queryByRole("region", { name: "From JobAdder" })).toBeNull();
+  });
+
+  it("shows JobAdder's name beside their CV's, and opens someone brought in as the candidate", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ more: false, items: [{ id: "jap_2", jobadderId: "31", fullName: "Nurul Huda binti Azman", jobadderName: "Resume",
+      candidateId: "cand_7", email: null, phone: null, currentTitle: null, currentEmployer: null, lastActiveAt: null }] }));
+    renderWithClient(<FromJobAdder q="resume" />);
+    const section = await screen.findByRole("region", { name: "From JobAdder" });
+    expect(within(section).getByRole("link", { name: "Nurul Huda binti Azman" }).getAttribute("href")).toBe("#/candidates/cand_7");
+    expect(within(section).getByText("In HyPlug")).toBeTruthy();
+    expect(within(section).getByText("JobAdder: Resume")).toBeTruthy();
   });
 });

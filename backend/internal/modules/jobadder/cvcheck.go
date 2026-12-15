@@ -133,8 +133,8 @@ type PersonCheck struct {
 	Fixes                   []Fix
 }
 
-// PersonCheck is an archive person's reading and sorted fields (the reading
-// itself only with documents:read, as their files).
+// PersonCheck is an archive person's reading and sorted fields (for those
+// who open their files: documents:read, by the contract).
 func (s *Service) PersonCheck(ctx context.Context, p authz.Principal, id string) (PersonCheck, error) {
 	out := PersonCheck{Status: "not_read", Fixes: []Fix{}}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

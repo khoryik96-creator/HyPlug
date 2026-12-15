@@ -13,7 +13,16 @@ export function archiveBadge(lastActiveAt: string | null): string {
   return lastActiveAt ? `From JobAdder · last active ${String(new Date(lastActiveAt).getUTCFullYear())}` : "From JobAdder";
 }
 
-/** Archive people (not brought into HyPlug yet) a search finds. */
+/**
+ * Where a found archive person opens: their archive page, or the candidate they
+ * became (found by JobAdder's name after their CV's name was used, 1.206.0).
+ */
+export const foundHref = (p: ArchiveFound) => (p.candidateId ? `#/candidates/${p.candidateId}` : archiveHref(p.id));
+
+/** JobAdder's name beside the one shown, when their CV's name is shown (the CV check, 1.206.0). */
+export const jobadderAlias = (p: ArchiveFound) => (p.jobadderName ? `JobAdder: ${p.jobadderName}` : "");
+
+/** Archive people (not brought into HyPlug yet, or brought in under their CV's name) a search finds. */
 export async function findArchive(q: string, limit: number): Promise<Schemas["JobadderPersonList"]> {
   return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { q, limit } } }));
 }

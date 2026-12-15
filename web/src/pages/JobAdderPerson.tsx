@@ -1,7 +1,9 @@
 // A person kept in the JobAdder archive (1.196.0), read-only: their record
 // exactly as it was extracted (every field, in its order), their pay only
 // for roles that see salaries, their notes and files, and Bring into HyPlug.
-// Once brought in, the page links to the candidate they are.
+// Once brought in, the page links to the candidate they are. What their
+// résumé says beside JobAdder's fields (the CV check, 1.206.0) is under Bring
+// into HyPlug.
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
@@ -9,6 +11,7 @@ import { downloadFrom } from "../api/files";
 import { jobadderPersonKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BringIn } from "../components/jobadder/BringIn";
+import { CvCheckPanel } from "../components/jobadder/CvCheckPanel";
 import { archiveBadge, archiveDay, fieldPath } from "../components/jobadder/jobadder";
 import { useTabName } from "../components/openRecords";
 import { fileSize } from "./Backups";
@@ -83,6 +86,7 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
         {contact && <div className="muted">{contact}</div>}
       </header>
       <BringIn person={p} canBring={permissions.includes("candidates:create")} />
+      {!p.filesRestricted && <CvCheckPanel personId={p.id} brought={Boolean(p.candidateId)} canManage={permissions.includes("jobadder.cv_check:manage")} />}
       <p className="panel archive-readonly small">
         Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {archiveDay(p.importedAt)}): nothing here can be changed.
       </p>

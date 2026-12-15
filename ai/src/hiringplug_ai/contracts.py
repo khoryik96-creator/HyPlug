@@ -6536,7 +6536,12 @@ class JobadderCvGroup(BaseModel):
 
 class JobadderCvCheck(BaseModel):
     people: Annotated[int, Field(description="People still in the archive.")]
-    withResume: Annotated[int, Field(description="Of them, those with a résumé.")]
+    withResume: Annotated[
+        int,
+        Field(
+            description="Of them, those with files of their own (résumés, mostly; a cover letter alone is not read)."
+        ),
+    ]
     read: Annotated[int, Field(description="Résumés read.")]
     reading: Annotated[int, Field(description="Résumés being read now.")]
     failed: Annotated[int, Field(description="Résumés that could not be read (no text, a damaged file).")]

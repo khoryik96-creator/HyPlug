@@ -65,22 +65,24 @@ func printReadCVs(w io.Writer, dry bool, c jobadder.ReadCounts, s jobadder.Check
 		_, _ = fmt.Fprintln(w, "                  (still being read: is the AI worker running? run again with -wait 10m, or see the archive's CV check page)")
 	}
 	for _, g := range s.Groups {
-		_, _ = fmt.Fprintf(w, "%-18s %d\n", groupLabel(g), g.Count)
+		_, _ = fmt.Fprintf(w, "%18s %d %s\n", "", g.Count, groupLabel(g))
 	}
 }
 
-// groupLabel names a group as the review page does.
+// groupLabel names a group as the review page does (web/src/components/jobadder/cvCheck.ts).
 func groupLabel(g jobadder.CheckGroup) string {
 	fields := map[string]string{"name": "names", "title": "job titles", "employer": "employers", "location": "locations",
-		"email": "emails", "phone": "phones"}
+		"email": "emails", "phone": "phone numbers"}
 	what := fields[g.Field]
 	switch {
 	case g.Kind == jobadder.KindConflict && g.State == jobadder.StatePending:
 		return what + " that don't match their CV"
+	case g.Kind == jobadder.KindConflict && g.State == jobadder.StateAccepted:
+		return what + " that didn't match: the CV's taken"
 	case g.Kind == jobadder.KindConflict:
-		return what + " that don't match, " + g.State
+		return what + " that didn't match: JobAdder's kept"
 	case g.State == jobadder.StateAccepted:
 		return what + " fixed from the CV"
 	}
-	return what + " fixes skipped (JobAdder's kept)"
+	return what + " fixes undone: JobAdder's kept"
 }

@@ -5135,7 +5135,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** What reading an archive person's résumé found: each field JobAdder's beside the CV's, and what Bring into HyPlug uses */
+        /**
+         * What reading an archive person's résumé found: each field JobAdder's beside the CV's, and what Bring into HyPlug uses
+         * @description What their résumé says is read as their files are: with documents:read.
+         */
         get: operations["getJobadderPersonCvCheck"];
         put?: never;
         post?: never;
@@ -13566,7 +13569,7 @@ export interface components {
         JobadderCvCheck: {
             /** @description People still in the archive. */
             people: number;
-            /** @description Of them, those with a résumé. */
+            /** @description Of them, those with files of their own (résumés, mostly; a cover letter alone is not read). */
             withResume: number;
             /** @description Résumés read. */
             read: number;
