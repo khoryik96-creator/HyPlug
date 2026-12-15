@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.206.0
+- Owners and admins can read the JobAdder archive's CVs before bringing people in (Import › Archive CV check). Names like "Resume" or an email are replaced by the name on the CV, short names made full, and empty job titles and employers filled. JobAdder's name still finds them.
+- A name that doesn't match the CV is never changed on its own: check those first under "names that don't match their CV", and Accept or Skip. Any fix can be undone while the person is still in the archive.
+
 ## 1.205.0
 - The JobAdder archive has its own list (open it from the From JobAdder box): each person says if they are in HyPlug already, with a link, or a possible match, and if JobAdder kept them twice. Filter by those, tick people, or bring in all matching (up to 200) in one go.
 - Bringing in someone JobAdder kept twice brings both records in as one candidate, with the notes and files of each. The summary of a bulk bring-in says who was made, who joined a candidate and who was refused, and why.

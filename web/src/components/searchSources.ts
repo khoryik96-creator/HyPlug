@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { candidatesKey, companiesKey, contactsKey, jobadderKey, jobsKey } from "../api/keys";
-import { archiveBadge, archiveHref, findArchive } from "./jobadder/jobadder";
+import { archiveBadge, findArchive, foundHref, jobadderAlias } from "./jobadder/jobadder";
 
 /** One result: where it opens, its name and a line about it. */
 export type Hit = { id: string; href: string; name: string; detail: string; status?: Schemas["JobStatus"]; /** Where it is from, beside the name. */ badge?: string };
@@ -63,8 +63,8 @@ async function findJobs(q: string): Promise<Found> {
 
 async function findArchived(q: string): Promise<Found> {
   const page = await findArchive(q, SHOWN);
-  return one(page.items.map((p) => ({ id: p.id, href: archiveHref(p.id), name: p.fullName, badge: archiveBadge(p.lastActiveAt),
-    detail: line(line(p.currentTitle, p.currentEmployer), p.email ?? p.phone) })));
+  return one(page.items.map((p) => ({ id: p.id, href: foundHref(p), name: p.fullName, badge: p.candidateId ? "In HyPlug" : archiveBadge(p.lastActiveAt),
+    detail: line(jobadderAlias(p), line(p.currentTitle, p.currentEmployer), p.email ?? p.phone) })));
 }
 
 export type Box = { label: string; list: string; key: readonly unknown[]; find: (q: string) => Promise<Found>; hint: string; tip?: string };

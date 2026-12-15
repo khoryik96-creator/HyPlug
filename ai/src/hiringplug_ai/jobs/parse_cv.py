@@ -5,9 +5,16 @@ from __future__ import annotations
 import logging
 import os
 import traceback
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..contracts import DocumentCvParsedJob, DocumentParseCvJob, JobKind, ParsedProfile
+from ..contracts import (
+    DocumentCvParsedJob,
+    DocumentParseCvJob,
+    JobadderCvReadJob,
+    JobKind,
+    ParsedProfile,
+)
 from ..learned.model import Learned
 from ..parsing import parse_cv
 from ..providers import ProviderError
@@ -22,8 +29,31 @@ log = logging.getLogger(__name__)
 
 RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
 
+# The jobs whose CV text is read alike (the same fields, by the contract).
+CvToRead = DocumentParseCvJob | JobadderCvReadJob
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What reading a CV's text gave: the profile (None when it failed, with
+    why), and the AI it used."""
+
+    profile: ParsedProfile | None
+    error: str | None = None
+    tokens: int = 0
+    ai: Answers | None = None
+    saved: int = 0
+
 
 def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
+    got = read(payload, deps, {"document_id": payload.documentId.root})
+    return [_result(payload, got)]
+
+
+def read(payload: CvToRead, deps: Deps, ref: dict[str, str]) -> Reading:
+    """Reads a CV's text the way HyPlug reads every CV: the rules first, then
+    the AI where the job allows it (aiText never holds salary figures). Also
+    reads the archive's résumés (jobadder.cv_read). `ref` names the CV in logs."""
     tokens = saved = 0
     ai: Answers | None = None
     try:
@@ -36,7 +66,7 @@ def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
             try:
                 provider = deps.provider(payload.ai)
             except ProviderError as exc:  # a key that cannot be opened, or paid AI paused
-                log.warning("the AI was not used: %s", exc, extra={"document_id": payload.documentId.root})
+                log.warning("the AI was not used: %s", exc, extra=ref)
         # The same text read before: what the AI answered then is given back,
         # and only a new question goes to the AI (never paid twice).
         kept = kept_from(payload.aiAnswers)
@@ -52,18 +82,18 @@ def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
                 filled = cv_ai.fill(history.profile, payload.aiText, ai)
                 profile, tokens, saved = filled.profile, history.tokens + filled.tokens, history.saved
             except Exception:  # an AI-step bug must not lose the rules' reading
-                log.warning("ai fill failed", exc_info=True, extra={"document_id": payload.documentId.root})
+                log.warning("ai fill failed", exc_info=True, extra=ref)
     except Exception as exc:  # a rule bug must not leave the CV "being read" forever
         # Retrying cannot change the outcome for the same text: report the
         # failure, so the document shows "details could not be read", and where
         # it broke, to be fixed (never the exception's message: it may quote the CV).
-        log.warning("cv could not be parsed", exc_info=True, extra={"document_id": payload.documentId.root})
-        return [_result(payload, None, f"The details could not be read from this CV ({where(exc)}).")]
+        log.warning("cv could not be parsed", exc_info=True, extra=ref)
+        return Reading(None, f"The details could not be read from this CV ({where(exc)}).")
     # Counts only: CV contents (names, emails) never go in logs.
     log.info(
         "cv parsed",
         extra={
-            "document_id": payload.documentId.root,
+            **ref,
             "parser": profile.parser,
             "jobs": len(profile.experience),
             "schools": len(profile.education),
@@ -72,7 +102,7 @@ def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
             "ai_checks_saved": saved,
         },
     )
-    return [_result(payload, profile, None, tokens=tokens, ai=ai, saved=saved)]
+    return Reading(profile, None, tokens, ai, saved)
 
 
 def where(exc: BaseException) -> str:
@@ -85,25 +115,19 @@ def where(exc: BaseException) -> str:
     return f"{type(exc).__name__} at {os.path.basename(last.filename)}:{last.lineno}"
 
 
-def _result(
-    payload: DocumentParseCvJob,
-    profile: ParsedProfile | None,
-    error: str | None,
-    *,
-    tokens: int = 0,
-    ai: Answers | None = None,
-    saved: int = 0,
-) -> FollowUp:
+def _result(payload: DocumentParseCvJob, got: Reading) -> FollowUp:
     return FollowUp(
         queue=RESULT_QUEUE,
         kind=JobKind.document_cv_parsed,
         payload=DocumentCvParsedJob(
             documentId=payload.documentId,
-            profile=profile,
-            errorMessage=error,
-            aiTokens=tokens,
+            profile=got.profile,
+            errorMessage=got.error,
+            aiTokens=got.tokens,
             runKey=payload.runKey,  # unchanged: the reading's AI use counts once
-            aiAnswers=ai.to_keep() if ai is not None else None,  # kept with the text for its next reading
-            aiChecksSaved=saved,
+            aiAnswers=got.ai.to_keep()
+            if got.ai is not None
+            else None,  # kept with the text for its next reading
+            aiChecksSaved=got.saved,
         ),
     )

@@ -37,3 +37,22 @@
 .archive-alike li { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; }
 .badge.archive-here a, .badge.archive-possible a { margin-left: 0.3em; }
 .badge.archive-here, .badge.archive-possible { display: inline-block; white-space: normal; max-width: 100%; overflow-wrap: anywhere; border-radius: 0.75rem; }
+
+/* The archive's CV check (1.206.0): groups of fixes, JobAdder's value beside the CV's. */
+.cv-check-group > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; cursor: pointer; }
+.cv-check-group > summary strong { flex: 1 1 16rem; }
+.cv-check-group > summary::-webkit-details-marker { display: none; }
+.cv-check-group > summary::before { content: "▸"; color: var(--muted, #6b7280); transition: transform 0.15s; }
+.cv-check-group[open] > summary::before { transform: rotate(90deg); }
+.cv-check-old a { color: inherit; }
+.cv-check-table { width: 100%; margin-top: 0.5rem; }
+.cv-check-table td, .cv-check-table th { overflow-wrap: anywhere; vertical-align: top; }
+.cv-check-old { color: var(--muted, #6b7280); text-decoration: line-through; text-decoration-color: #cbd5e1; }
+.cv-check-new { font-weight: 600; }
+.cv-check-actions { white-space: nowrap; text-align: right; }
+.cv-check-actions button + button { margin-left: 0.35rem; }
+@media (max-width: 640px) {
+  .cv-check-table thead { display: none; }
+  .cv-check-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.6rem; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .cv-check-actions { text-align: left; }
+}

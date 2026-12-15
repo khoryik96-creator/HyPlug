@@ -40,16 +40,26 @@ WHERE job_jobadder_id = @job_jobadder_id AND job_order_id IS NULL;
 
 -- The archive's list (not brought in yet), most recently active first:
 -- everyone, or every word in the name or email, or the phone's digits.
+-- The CV check (1.206.0): someone whose name their résumé fixed is found by
+-- either name (cv_name: the CV's); once brought in (a candidate, found there
+-- by the CV's), a search by words still finds them by JobAdder's own.
 -- name: ListJobadderPeople :many
-SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at,
-       email_key, linkedin_key, phone_key, mobile_key
-FROM jobadder_person
-WHERE candidate_id IS NULL AND erased_at IS NULL
-  AND ((cardinality(@words::text[]) = 0 AND @digits::text = '')
-    OR (cardinality(@words::text[]) > 0
-        AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)))
-    OR (@digits::text <> '' AND phone_digits LIKE '%' || @digits::text || '%'))
-ORDER BY last_active_at DESC NULLS LAST, id
+SELECT p.id, p.jobadder_id, p.first_name, p.last_name, p.email, p.phone, p.mobile, p.current_title, p.current_employer, p.last_active_at,
+       p.email_key, p.linkedin_key, p.phone_key, p.mobile_key, f.cv_value AS cv_name, p.candidate_id
+FROM jobadder_person p
+LEFT JOIN jobadder_cv_fix f ON f.person_id = p.id AND f.field = 'name' AND f.state = 'accepted'
+WHERE p.erased_at IS NULL
+  AND ((p.candidate_id IS NULL
+        AND ((cardinality(@words::text[]) = 0 AND @digits::text = '')
+          OR (cardinality(@words::text[]) > 0
+              AND (p.search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
+                   OR f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))))
+          OR (@digits::text <> '' AND p.phone_digits LIKE '%' || @digits::text || '%')))
+    OR (p.candidate_id IS NOT NULL AND f.person_id IS NOT NULL AND cardinality(@words::text[]) > 0
+        AND app_normalize_text(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')) LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
+        -- Their CV's name finds the candidate itself: listed here only for JobAdder's.
+        AND NOT f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))))
+ORDER BY p.last_active_at DESC NULLS LAST, p.id
 OFFSET @row_offset LIMIT @row_limit;
 
 -- Archive people of these ids, with their keys.

@@ -508,15 +508,22 @@ func (q *Queries) LinkJobadderInvoices(ctx context.Context, arg LinkJobadderInvo
 }
 
 const listJobadderPeople = `-- name: ListJobadderPeople :many
-SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at,
-       email_key, linkedin_key, phone_key, mobile_key
-FROM jobadder_person
-WHERE candidate_id IS NULL AND erased_at IS NULL
-  AND ((cardinality($1::text[]) = 0 AND $2::text = '')
-    OR (cardinality($1::text[]) > 0
-        AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w)))
-    OR ($2::text <> '' AND phone_digits LIKE '%' || $2::text || '%'))
-ORDER BY last_active_at DESC NULLS LAST, id
+SELECT p.id, p.jobadder_id, p.first_name, p.last_name, p.email, p.phone, p.mobile, p.current_title, p.current_employer, p.last_active_at,
+       p.email_key, p.linkedin_key, p.phone_key, p.mobile_key, f.cv_value AS cv_name, p.candidate_id
+FROM jobadder_person p
+LEFT JOIN jobadder_cv_fix f ON f.person_id = p.id AND f.field = 'name' AND f.state = 'accepted'
+WHERE p.erased_at IS NULL
+  AND ((p.candidate_id IS NULL
+        AND ((cardinality($1::text[]) = 0 AND $2::text = '')
+          OR (cardinality($1::text[]) > 0
+              AND (p.search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))
+                   OR f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
+          OR ($2::text <> '' AND p.phone_digits LIKE '%' || $2::text || '%')))
+    OR (p.candidate_id IS NOT NULL AND f.person_id IS NOT NULL AND cardinality($1::text[]) > 0
+        AND app_normalize_text(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')) LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))
+        -- Their CV's name finds the candidate itself: listed here only for JobAdder's.
+        AND NOT f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
+ORDER BY p.last_active_at DESC NULLS LAST, p.id
 OFFSET $3 LIMIT $4
 `
 
@@ -542,10 +549,15 @@ type ListJobadderPeopleRow struct {
 	LinkedinKey     *string
 	PhoneKey        *string
 	MobileKey       *string
+	CvName          *string
+	CandidateID     *string
 }
 
 // The archive's list (not brought in yet), most recently active first:
 // everyone, or every word in the name or email, or the phone's digits.
+// The CV check (1.206.0): someone whose name their résumé fixed is found by
+// either name (cv_name: the CV's); once brought in (a candidate, found there
+// by the CV's), a search by words still finds them by JobAdder's own.
 func (q *Queries) ListJobadderPeople(ctx context.Context, arg ListJobadderPeopleParams) ([]ListJobadderPeopleRow, error) {
 	rows, err := q.db.Query(ctx, listJobadderPeople,
 		arg.Words,
@@ -575,6 +587,8 @@ func (q *Queries) ListJobadderPeople(ctx context.Context, arg ListJobadderPeople
 			&i.LinkedinKey,
 			&i.PhoneKey,
 			&i.MobileKey,
+			&i.CvName,
+			&i.CandidateID,
 		); err != nil {
 			return nil, err
 		}

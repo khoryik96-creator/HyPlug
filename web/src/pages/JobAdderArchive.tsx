@@ -3,7 +3,10 @@
 // or phone. Each says whether they are in HyPlug already (the same email or
 // LinkedIn profile, or the same phone and a name that agrees, linking to
 // that candidate) or a possible match, and whether JobAdder kept them more
-// than once. Many can be brought in at once (see BringMany).
+// than once. Many can be brought in at once (see BringMany). Someone their
+// CV renamed shows the CV's name with JobAdder's beside it, and a search by
+// JobAdder's name also finds them once brought in, opening the candidate
+// (the CV check, 1.206.0).
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -11,7 +14,7 @@ import { jobadderKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BringMany } from "../components/jobadder/BringMany";
 import { AlsoBadge, InHyPlugBadge } from "../components/jobadder/InHyPlug";
-import { type ArchiveShow, archiveBadge, archiveHref, listArchive } from "../components/jobadder/jobadder";
+import { type ArchiveShow, archiveBadge, foundHref, jobadderAlias, listArchive } from "../components/jobadder/jobadder";
 import { useDebounced } from "../components/useDebounced";
 import { hashParam } from "../hashQuery";
 import "../components/jobadder/archive.css";
@@ -54,11 +57,11 @@ export function JobAdderArchive({ canBring }: { canBring: boolean }) {
         <ul className="panel archive-list" aria-label="Archive people">
           {people.map((p) => (
             <li key={p.id}>
-              {canBring && <input type="checkbox" aria-label={`Select ${p.fullName}`} checked={ticked.has(p.id)} onChange={(e) => { tick(p.id, e.target.checked); }} />}
+              {canBring && !p.candidateId && <input type="checkbox" aria-label={`Select ${p.fullName}`} checked={ticked.has(p.id)} onChange={(e) => { tick(p.id, e.target.checked); }} />}
               <div>
-                <a href={archiveHref(p.id)}>{p.fullName}</a> <span className="badge jobadder">{archiveBadge(p.lastActiveAt)}</span>
-                <InHyPlugBadge match={p.inHyplug} /> <AlsoBadge n={p.alsoInJobadder} />
-                <div className="muted small">{[[p.currentTitle, p.currentEmployer].filter(Boolean).join(" · "), p.email, p.phone].filter(Boolean).join(" · ")}</div>
+                <a href={foundHref(p)}>{p.fullName}</a> <span className="badge jobadder">{p.candidateId ? "In HyPlug" : archiveBadge(p.lastActiveAt)}</span>
+                {!p.candidateId && <><InHyPlugBadge match={p.inHyplug} /> <AlsoBadge n={p.alsoInJobadder} /></>}
+                <div className="muted small">{[jobadderAlias(p), [p.currentTitle, p.currentEmployer].filter(Boolean).join(" · "), p.email, p.phone].filter(Boolean).join(" · ")}</div>
               </div>
             </li>
           ))}

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import type { Permission } from "../api/client";
 import { CvImports } from "../components/CvImports";
+import { CV_CHECK_HREF } from "../components/jobadder/cvCheck";
 import { OutlookCvImport } from "../components/outlook/OutlookCvImport";
 import { hashParam } from "../hashQuery";
 import { parseCsv, rowsToFix, toCsv, toFixName } from "../import/csv";
@@ -30,6 +31,14 @@ export function ImportPage({ permissions }: { permissions: Permission[] }) {
         ? <OutlookCvImport key={JSON.stringify([messageId, attachmentId])} messageId={messageId} attachmentId={attachmentId} />
         : <CvImports />)}
       <CsvImport permissions={permissions} cvs={cvs} />
+      {permissions.includes("jobadder.cv_check:manage") && (
+        <section className="panel" aria-label="JobAdder archive">
+          <h3>JobAdder archive</h3>
+          <p className="small">
+            <a href={CV_CHECK_HREF}>Archive CV check</a>: read the archive&apos;s résumés before bringing people in, and fix names and details JobAdder has wrong.
+          </p>
+        </section>
+      )}
     </main>
   );
 }
