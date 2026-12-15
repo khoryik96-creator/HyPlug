@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.202.0
+- A full call now has a Summary under it: short points on the person's situation, what they want, notice, concerns and next steps, written by the AI without the salary talk. Calls saved before have a Summarize button; with no AI provider set up it says so.
+
 ## 1.200.0
 - The LinkedIn companion from the Chrome Web Store now connects to HyPlug by itself: once Chrome updates it (to 1.22.0) and you allow hyplug.co when it asks, no more Connect this HyPlug. Disconnect in its popup still turns it off.
 

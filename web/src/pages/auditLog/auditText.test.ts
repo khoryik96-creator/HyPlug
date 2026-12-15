@@ -33,6 +33,12 @@ describe("audit log sentences", () => {
     expect(said("today.unmarked", { mark: "done" })).toBe("Undid a mark on the Today list");
   });
 
+  it("words a full call's summary without its words (1.202.0)", () => {
+    expect(said("note.summary_asked", { run: 1, kind: "transcript" })).toBe("Asked the AI to summarise a full call");
+    expect(said("note.summarized", { run: 1, ok: true, headings: 3 })).toBe("The AI summarised a full call");
+    expect(said("note.summarized", { run: 2, ok: false, headings: 0 })).toBe("The AI could not summarise a full call");
+  });
+
   it("words the one duplicate check's entries (1.192.0)", () => {
     expect(said("candidate.joined", { by: "phone", via: "careers" })).toBe("Added an application to this candidate (the same phone and name)");
     expect(said("candidate.duplicate_flagged", { otherId: "cand_1", reason: "same_phone", via: "cv_import" }))

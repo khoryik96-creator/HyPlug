@@ -8159,7 +8159,7 @@ export interface components {
             outputTokens?: number;
         };
         /**
-         * @description What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings).
+         * @description What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections, and full calls summarised), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings).
          * @enum {string}
          */
         AiFeature: "assistant" | "assistant_email" | "fit_score" | "talent_search" | "cv_reading" | "cv_studio" | "jd_blind" | "jd_reading" | "industry_pick" | "interview_prep" | "provider_check" | "call_notes" | "lead_finder";
