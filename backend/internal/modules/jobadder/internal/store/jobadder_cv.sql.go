@@ -119,20 +119,8 @@ func (q *Queries) FailJobadderCvReading(ctx context.Context, arg FailJobadderCvR
 	return err
 }
 
-const forgetJobadderCvChecks = `-- name: ForgetJobadderCvChecks :exec
-WITH gone AS (DELETE FROM jobadder_cv_fix WHERE person_id = ANY($1::text[]))
-DELETE FROM jobadder_cv_reading WHERE person_id = ANY($1::text[])
-`
-
-// A newer extraction of these people (their fields changed in JobAdder):
-// what their résumé fixed is sorted again at the next reading.
-func (q *Queries) ForgetJobadderCvChecks(ctx context.Context, personIds []string) error {
-	_, err := q.db.Exec(ctx, forgetJobadderCvChecks, personIds)
-	return err
-}
-
 const getJobadderCvReading = `-- name: GetJobadderCvReading :one
-SELECT r.person_id, r.tenant_id, r.file_id, r.status, r.text, r.text_sha256, r.profile, r.reader, r.ai_answers, r.error, r.requested_by, r.queued_at, r.read_at, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = $1
+SELECT r.person_id, r.tenant_id, r.file_id, r.status, r.run_key, r.text, r.text_sha256, r.profile, r.reader, r.ai_answers, r.error, r.requested_by, r.queued_at, r.read_at, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = $1
 `
 
 type GetJobadderCvReadingRow struct {
@@ -140,6 +128,7 @@ type GetJobadderCvReadingRow struct {
 	TenantID    string
 	FileID      string
 	Status      string
+	RunKey      string
 	Text        *string
 	TextSha256  *string
 	Profile     []byte
@@ -161,6 +150,7 @@ func (q *Queries) GetJobadderCvReading(ctx context.Context, personID string) (Ge
 		&i.TenantID,
 		&i.FileID,
 		&i.Status,
+		&i.RunKey,
 		&i.Text,
 		&i.TextSha256,
 		&i.Profile,
@@ -397,6 +387,39 @@ func (q *Queries) JobadderCvGroups(ctx context.Context) ([]JobadderCvGroupsRow, 
 	return items, nil
 }
 
+const jobadderCvReadingsOf = `-- name: JobadderCvReadingsOf :many
+SELECT r.person_id, r.profile, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id
+WHERE r.person_id = ANY($1::text[]) AND r.status = 'read' AND r.profile IS NOT NULL
+`
+
+type JobadderCvReadingsOfRow struct {
+	PersonID string
+	Profile  []byte
+	Meta     *string
+}
+
+// A newer extraction changed these people's fields: what was read of them,
+// to sort it again against the new fields.
+func (q *Queries) JobadderCvReadingsOf(ctx context.Context, personIds []string) ([]JobadderCvReadingsOfRow, error) {
+	rows, err := q.db.Query(ctx, jobadderCvReadingsOf, personIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderCvReadingsOfRow
+	for rows.Next() {
+		var i JobadderCvReadingsOfRow
+		if err := rows.Scan(&i.PersonID, &i.Profile, &i.Meta); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderPeopleToRead = `-- name: JobadderPeopleToRead :many
 
 SELECT p.id AS person_id, f.id AS file_id, f.file_name, f.content_type, f.size_bytes, f.storage_key, f.meta,
@@ -533,7 +556,9 @@ func (q *Queries) SaveJobadderCvProfile(ctx context.Context, arg SaveJobadderCvP
 }
 
 const saveJobadderCvText = `-- name: SaveJobadderCvText :exec
-UPDATE jobadder_cv_reading SET text = $1, text_sha256 = $2, status = 'reading', error = NULL WHERE person_id = $3
+UPDATE jobadder_cv_reading SET text = $1, text_sha256 = $2, status = 'reading', error = NULL,
+  ai_answers = CASE WHEN text_sha256 IS DISTINCT FROM $2 THEN '[]'::jsonb ELSE ai_answers END
+WHERE person_id = $3
 `
 
 type SaveJobadderCvTextParams struct {
@@ -543,6 +568,7 @@ type SaveJobadderCvTextParams struct {
 }
 
 // The text taken out of the résumé, to read it next.
+// The AI's answers were for the text before: they go when it changed.
 func (q *Queries) SaveJobadderCvText(ctx context.Context, arg SaveJobadderCvTextParams) error {
 	_, err := q.db.Exec(ctx, saveJobadderCvText, arg.Text, arg.TextSha256, arg.PersonID)
 	return err
@@ -551,7 +577,7 @@ func (q *Queries) SaveJobadderCvText(ctx context.Context, arg SaveJobadderCvText
 const skippedJobadderCvName = `-- name: SkippedJobadderCvName :one
 SELECT f.decided_by, r.reader, r.file_id FROM jobadder_cv_fix f JOIN jobadder_cv_reading r ON r.person_id = f.person_id
 WHERE f.person_id = $1 AND f.field = 'name' AND f.kind = 'fix' AND f.state = 'skipped' AND f.decided_by IS NOT NULL
-  AND r.reader IS NOT NULL
+  AND r.status = 'read' AND r.reader IS NOT NULL
 `
 
 type SkippedJobadderCvNameRow struct {
@@ -571,25 +597,28 @@ func (q *Queries) SkippedJobadderCvName(ctx context.Context, personID string) (S
 }
 
 const startJobadderCvReading = `-- name: StartJobadderCvReading :exec
-INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, requested_by)
-VALUES ($1, app_current_tenant(), $2, $3, $4)
-ON CONFLICT (person_id) DO UPDATE SET file_id = excluded.file_id, status = excluded.status, requested_by = excluded.requested_by,
-  error = NULL, queued_at = now(), read_at = NULL
+INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, run_key, requested_by)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5)
+ON CONFLICT (person_id) DO UPDATE SET file_id = excluded.file_id, status = excluded.status, run_key = excluded.run_key,
+  requested_by = excluded.requested_by, profile = NULL, reader = NULL, error = NULL, queued_at = now(), read_at = NULL
 `
 
 type StartJobadderCvReadingParams struct {
 	PersonID    string
 	FileID      string
 	Status      string
+	RunKey      string
 	RequestedBy *string
 }
 
-// Read again from the start (the AI's answers for the same text kept).
+// Read again from the start, as a new run (the text and the AI's answers
+// for it kept until the new text is in; what the last run read is not).
 func (q *Queries) StartJobadderCvReading(ctx context.Context, arg StartJobadderCvReadingParams) error {
 	_, err := q.db.Exec(ctx, startJobadderCvReading,
 		arg.PersonID,
 		arg.FileID,
 		arg.Status,
+		arg.RunKey,
 		arg.RequestedBy,
 	)
 	return err

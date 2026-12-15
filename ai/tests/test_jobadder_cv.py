@@ -38,6 +38,7 @@ def test_the_archive_jobs_are_handled_and_count_as_cv_reading() -> None:
 def test_a_resume_file_is_read_into_text_for_go() -> None:
     payload = JobadderCvExtractJob(
         personId=PERSON,
+        runKey="RUN-7",
         downloadUrl="http://api.test/internal/files/x?sig=1",
         contentType="application/pdf",
         fileName="Resume.pdf",
@@ -47,6 +48,7 @@ def test_a_resume_file_is_read_into_text_for_go() -> None:
     assert (out.queue, out.kind) == ("core", JobKind.jobadder_cv_extracted)
     got = JobadderCvExtractedJob.model_validate(out.payload.model_dump(mode="json"))
     assert got.personId.root == PERSON
+    assert got.runKey == "RUN-7", "the run it was read for, so Go drops an earlier run's text"
     assert got.status == ExtractionStatus.extracted
     assert got.text is not None
     assert CV_LINES[0] in got.text

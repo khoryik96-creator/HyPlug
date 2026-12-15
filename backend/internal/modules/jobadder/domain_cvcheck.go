@@ -207,8 +207,7 @@ func (a Accepted) Apply(in Incoming) Incoming {
 		}
 	}
 	if name, ok := a[FieldName]; ok && name != "" {
-		first, last, _ := strings.Cut(name, " ")
-		in.FirstName, in.LastName = first, strings.TrimSpace(last)
+		in.FirstName, in.LastName = splitName(name)
 	}
 	set(FieldTitle, &in.CurrentTitle)
 	set(FieldEmployer, &in.CurrentCompany)

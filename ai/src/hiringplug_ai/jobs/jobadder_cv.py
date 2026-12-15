@@ -42,6 +42,7 @@ def run_extract(payload: JobadderCvExtractJob, deps: Deps) -> list[FollowUp]:
             kind=JobKind.jobadder_cv_extracted,
             payload=JobadderCvExtractedJob(
                 personId=payload.personId,
+                runKey=payload.runKey,
                 status=ExtractionStatus(result.status),
                 text=result.text,
                 extractor=result.extractor,

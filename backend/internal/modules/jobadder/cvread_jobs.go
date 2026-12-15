@@ -40,14 +40,14 @@ func (s *Service) saveCVText(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		if m, err := r.ErrorMessage.Get(); err == nil && strings.TrimSpace(m) != "" {
 			why = m
 		}
-		return s.cvTextRead(ctx, tx, job.TenantID, r.PersonId, nil, why)
+		return s.cvTextRead(ctx, tx, job.TenantID, r.PersonId, r.RunKey, nil, why)
 	}
-	return s.cvTextRead(ctx, tx, job.TenantID, r.PersonId, &text, "")
+	return s.cvTextRead(ctx, tx, job.TenantID, r.PersonId, r.RunKey, &text, "")
 }
 
 // cvTextRead keeps a résumé's text and queues reading it (text nil: it
-// could not be read, why).
-func (s *Service) cvTextRead(ctx context.Context, tx pgx.Tx, tenantID, personID string, text *string, why string) error {
+// could not be read, why), for the reading run (an earlier run's is dropped).
+func (s *Service) cvTextRead(ctx context.Context, tx pgx.Tx, tenantID, personID, run string, text *string, why string) error {
 	q := store.New(tx)
 	row, err := q.GetJobadderCvReading(ctx, personID)
 	if database.IsNoRows(err) {
@@ -56,6 +56,10 @@ func (s *Service) cvTextRead(ctx context.Context, tx pgx.Tx, tenantID, personID 
 	}
 	if err != nil {
 		return err
+	}
+	if row.RunKey != run || row.Status != "extracting" {
+		logx.From(ctx).Info("archive résumé read again since; dropping an earlier run's text", "person_id", personID)
+		return nil
 	}
 	if text != nil {
 		if clean := s.deps.Reader.CleanText(*text); strings.TrimSpace(clean) != "" {
@@ -81,6 +85,7 @@ func (s *Service) queueCVRead(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	if err != nil {
 		return err
 	}
+	how.RunKey = &row.RunKey // the reading's run: its result is matched by it, its AI use counted once by it
 	_, err = jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindJobadderCvRead, api.JobadderCvReadJob{
 		PersonId: row.PersonID, Text: how.Text, FileName: how.FileName, UseAi: how.UseAi, Industries: how.Industries,
 		AiText: how.AiText, Ai: how.Ai, RunKey: how.RunKey, AiAnswers: how.AiAnswers, Learned: how.Learned,
@@ -109,8 +114,8 @@ func (s *Service) saveCVReading(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 			return err
 		}
 	}
-	if !found {
-		return nil
+	if !found || r.RunKey == nil || *r.RunKey != row.RunKey || row.Status != "reading" {
+		return nil // gone, or read again since: an earlier run's result is not saved
 	}
 	profile, err := r.Profile.Get()
 	if err != nil || row.Text == nil {
@@ -215,15 +220,20 @@ func (s *Service) cvFailed(ctx context.Context, tx pgx.Tx, q *store.Queries, per
 func (s *Service) cvJobDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
 	var p struct {
 		PersonID string `json:"personId"`
+		RunKey   string `json:"runKey"`
 	}
 	if err := job.Decode(&p); err != nil || p.PersonID == "" {
 		return err
 	}
 	q := store.New(tx)
-	if _, err := q.GetJobadderCvReading(ctx, p.PersonID); database.IsNoRows(err) {
+	row, err := q.GetJobadderCvReading(ctx, p.PersonID)
+	if database.IsNoRows(err) {
 		return nil
 	} else if err != nil {
 		return err
+	}
+	if row.RunKey != p.RunKey || (row.Status != "extracting" && row.Status != "reading") {
+		return nil // an earlier run's job: the reading now is another
 	}
 	return s.cvFailed(ctx, tx, q, p.PersonID, readStopped)
 }
@@ -232,8 +242,8 @@ func clipped(s string, n int) string {
 	if s == "" {
 		return "unknown"
 	}
-	if len(s) > n {
-		return s[:n]
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
 	}
 	return s
 }

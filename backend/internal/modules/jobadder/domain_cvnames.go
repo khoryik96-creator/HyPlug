@@ -60,8 +60,10 @@ func SortName(ja, cv string) (kind, reason string, ok bool) {
 			return KindFix, ReasonJunk, true
 		case len(jf) > 0 && len(cf) == 0, !subset(jt, ct), jl > cl:
 			return "", "", false // JobAdder's says more (bin ..., a title, a whole name for an initial)
-		case len(cf) > 0 && len(jf) == 0, len(ct) > len(jt), cl > jl:
+		case len(cf) > 0 && len(jf) == 0, cl > jl:
 			return fixed(ReasonFuller)
+		case len(ct) > len(jt):
+			return "", "", false // the CV's only adds a title: not worth changing a name for
 		case allCaps(cv) && !allCaps(ja):
 			return "", "", false // the CV's only in capitals: JobAdder's reads better
 		default:
@@ -328,3 +330,30 @@ var (
 		"mohamed": "muhammad", "mohammed": "muhammad", "muhamad": "muhammad", "muhammed": "muhammad", "abd": "abdul", "noor": "nur", "nor": "nur",
 	}
 )
+
+// splitName splits a name into a first and last name as Bring into HyPlug
+// fills them: at the first space after the first word that is not a title,
+// so "Dato' Ahmad Faiz bin Ali" is first "Dato' Ahmad", last "Faiz bin Ali"
+// (never a first name that is only a title).
+func splitName(name string) (first, last string) {
+	words := strings.Fields(name)
+	i := 0
+	for i < len(words)-1 && isNameTitle(words[i]) {
+		i++
+	}
+	if len(words) == 0 {
+		return "", ""
+	}
+	return strings.Join(words[:i+1], " "), strings.Join(words[i+1:], " ")
+}
+
+// isNameTitle reports whether a word is a title before a name (Dato', Dr., Puan).
+func isNameTitle(word string) bool {
+	var b strings.Builder
+	for _, r := range strings.ToLower(word) {
+		if unicode.IsLetter(r) {
+			b.WriteRune(r)
+		}
+	}
+	return nameTitles[b.String()]
+}

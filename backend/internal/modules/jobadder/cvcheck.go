@@ -11,10 +11,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
@@ -175,13 +177,31 @@ func accepted(ctx context.Context, q *store.Queries, personID string) (Accepted,
 	return out, err
 }
 
-// forgetCVChecks drops what was read and sorted for people whose fields a
-// newer extraction changed: they are read and sorted again at the next run.
-func forgetCVChecks(ctx context.Context, q *store.Queries, ids []string) error {
-	if len(ids) == 0 {
+// resortCVChecks sorts again what was read of people whose fields a newer
+// extraction changed, against their new fields (a person's decision on the
+// very same values stays; their résumé is not read again unless it changed).
+func (s *Service) resortCVChecks(ctx context.Context, q *store.Queries, ids []string) error {
+	if len(ids) == 0 || s.deps.Reader == nil {
 		return nil
 	}
-	return q.ForgetJobadderCvChecks(ctx, ids)
+	rows, err := q.JobadderCvReadingsOf(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		var profile api.ParsedProfile
+		if err := json.Unmarshal(r.Profile, &profile); err != nil {
+			continue // unreadable: read again at the next run
+		}
+		var meta json.RawMessage
+		if r.Meta != nil {
+			meta = json.RawMessage(*r.Meta)
+		}
+		if _, err := s.sortPerson(ctx, q, r.PersonID, s.deps.Reader.Values(profile), FileDate(meta)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func textSHA(text string) string {

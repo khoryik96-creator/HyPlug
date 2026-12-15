@@ -238,8 +238,13 @@ the archive person (`jobadder_cv_reading`, migration 00312, row-level security:
 `documents:read` and candidate scope All, as their files). Nobody becomes a
 candidate. A person read before is left (their newest résumé read or being
 read) unless `-again`; a newer résumé from a later import, or a reading stuck
-a day, is read at the next run. A later import that changes a person forgets
-what was read of them, so they are read again.
+a day, is read at the next run; one being read is never queued twice. Each
+reading has its own run key, so a late result of an earlier reading (a job
+retried after the person was read again) is dropped, not saved over the newer
+one. A résumé file gone from storage fails that person alone, and the run goes
+on. A later import that changes a person sorts what was read of them again
+against their new fields, keeping a decision made on the very same values;
+their résumé is not read again unless it changed.
 
 **Sorting** (`SortName`, `SortFields`: pure rules, unit tested on made-up
 Malay, Chinese and Indian names). Names are compared word by word, ignoring
@@ -253,7 +258,10 @@ Nor and Nur):
   to "Priya a/p Subramaniam", "Ahmad Faizal" to "Ahmad Faizal bin Hassan");
   or only capitals or spacing differ ("LIM KOK SENG" to "Lim Kok Seng"; a CV
   in capitals never replaces a name written properly).
-- **Left as JobAdder has it**: the same name, or JobAdder's is the fuller one.
+- **Left as JobAdder has it**: the same name, JobAdder's is the fuller one,
+  or the CV only adds a title ("Dato' Ahmad Faiz" for "Ahmad Faiz"). A title
+  a fixed name keeps stays with the first name when it is split in two
+  ("Dato' Ahmad" and "Faiz bin Ali").
 - **Names that don't match their CV** (conflict): neither name holds the
   other ("Tan Wei Ming" in JobAdder, "Wong Siew Lan" on the CV: someone
   else's CV, or a changed name). The name stays JobAdder's until a person

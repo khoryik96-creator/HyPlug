@@ -6613,6 +6613,13 @@ class JobadderCvExtractJob(BaseModel):
         extra="forbid",
     )
     personId: JobadderPersonId
+    runKey: Annotated[
+        str,
+        Field(
+            description="This reading's key: a result for an earlier reading of the person is not saved.",
+            max_length=200,
+        ),
+    ]
     downloadUrl: Annotated[str, Field(description="A short-lived signed link to the résumé.")]
     contentType: str
     fileName: str
@@ -6624,6 +6631,7 @@ class JobadderCvExtractedJob(BaseModel):
         extra="forbid",
     )
     personId: JobadderPersonId
+    runKey: Annotated[str, Field(description="The extract job's runKey, unchanged.", max_length=200)]
     status: ExtractionStatus
     text: Annotated[
         str | None,

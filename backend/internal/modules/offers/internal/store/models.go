@@ -1810,6 +1810,7 @@ type JobadderCvReading struct {
 	TenantID    string
 	FileID      string
 	Status      string
+	RunKey      string
 	Text        *string
 	TextSha256  *string
 	Profile     []byte

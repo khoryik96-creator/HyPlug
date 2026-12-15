@@ -139,7 +139,7 @@ func TestTheArchivesResumesAreReadSortedReviewedAndUsedWhenBroughtIn(t *testing.
 	// Priya's PDF: its text taken out by the AI worker first.
 	extract := claimAIJobWhere(t, conn, "personId", priya)
 	require.Equal(t, string(api.JobKindJobadderCvExtract), extract.Kind)
-	answerAIJob(t, a, conn, extract, api.JobKindJobadderCvExtracted, api.JobadderCvExtractedJob{PersonId: priya,
+	answerAIJob(t, a, conn, extract, api.JobKindJobadderCvExtracted, api.JobadderCvExtractedJob{PersonId: priya, RunKey: runKeyOf(t, extract.Payload),
 		Status: api.ExtractionStatusExtracted, Text: nullable.NewNullableWithValue(priyaCV), Extractor: "test@1",
 		ErrorMessage: nullable.NewNullNullable[string]()})
 
@@ -285,7 +285,8 @@ func TestAnArchiveResumeThatCannotBeReadIsCountedAndReadAgainWhenAsked(t *testin
 	assert.Equal(t, 1, check.Failed)
 
 	assert.Equal(t, 0, a.readArchiveCVs(owner, map[string]any{}).Queued)
-	assert.Equal(t, 3, a.readArchiveCVs(owner, map[string]any{"again": true}).Queued, "read again when asked")
+	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, AlreadyRead: 2, NoResume: 1}, a.readArchiveCVs(owner, map[string]any{"again": true}),
+		"read again when asked; those being read are not queued twice")
 	a.request(http.MethodGet, "/v1/jobadder/people/"+priya+"/cv-check", owner, nil).JSON(&got)
 	assert.Equal(t, api.JobadderCvReadingStatusExtracting, got.Status)
 }

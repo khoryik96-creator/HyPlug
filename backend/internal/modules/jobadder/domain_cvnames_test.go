@@ -34,7 +34,7 @@ func TestTheCVsNameIsSortedAgainstJobAddersAsPeopleWriteNames(t *testing.T) {
 		{"Rajesh Kumar", "Rajesh Kumar a/l Subramaniam", KindFix, ReasonFuller},
 		{"Kavitha", "Kavitha a/p Ramasamy", KindFix, ReasonFuller},
 		{"Rajesh Kumar", "Rajesh Kumar s/o Muthu", KindFix, ReasonFuller},
-		{"Ahmad Faiz", "Dato' Ahmad Faiz", KindFix, ReasonFuller},
+		{"Ahmad Faiz", "Dato' Ahmad Faiz bin Ali", KindFix, ReasonFuller},
 		{"Wong Kar Wai", "Wong Kar Wai (Kelvin)", KindFix, ReasonFuller},
 
 		// Only capitals, spacing, order or punctuation differ.
@@ -53,6 +53,8 @@ func TestTheCVsNameIsSortedAgainstJobAddersAsPeopleWriteNames(t *testing.T) {
 		{"Ahmad bin Ismail", "Ahmad Ismail", "", ""},
 		{"Rajesh Kumar a/l Subramaniam", "Rajesh Kumar", "", ""},
 		{"Dato' Ahmad Faiz", "Ahmad Faiz", "", ""},
+		{"Ahmad Faiz", "Dato' Ahmad Faiz", "", ""}, // only a title more: not worth changing a name for
+		{"Kavitha Ramasamy", "Dr Kavitha Ramasamy", "", ""},
 		{"Puan Siti Aminah", "Siti Aminah", "", ""},
 		{"Muthu Kumar", "M. Kumar", "", ""},
 

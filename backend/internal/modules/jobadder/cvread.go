@@ -10,6 +10,7 @@ package jobadder
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
 const (
@@ -136,7 +138,7 @@ func (s *Service) resumeOf(person toRead, c *ReadCounts, again bool) (store.Joba
 		return store.JobadderPeopleToReadRow{}, false
 	}
 	f := person.files[i]
-	if !again && readAlready(person, *f.FileID, time.Now()) {
+	if readAlready(person, *f.FileID, again, time.Now()) {
 		c.AlreadyRead++
 		return f, false
 	}
@@ -147,15 +149,16 @@ func (s *Service) resumeOf(person toRead, c *ReadCounts, again bool) (store.Joba
 	return f, true
 }
 
-// readAlready: this very résumé was read (or could not be), or is being
-// read and was queued lately.
-func readAlready(person toRead, fileID string, now time.Time) bool {
-	if person.readFileID == nil || *person.readFileID != fileID || person.readStatus == nil {
+// readAlready: this very résumé was read (or could not be; again: read
+// again), or a reading of theirs was queued lately and is not done (never
+// queued twice: the AI would read it twice).
+func readAlready(person toRead, fileID string, again bool, now time.Time) bool {
+	if person.readStatus == nil {
 		return false
 	}
 	switch *person.readStatus {
 	case "read", "failed":
-		return true
+		return !again && person.readFileID != nil && *person.readFileID == fileID
 	}
 	return person.readAt != nil && now.Sub(*person.readAt) < readStuckAfter
 }
@@ -167,22 +170,24 @@ func (s *Service) queueRead(ctx context.Context, tx pgx.Tx, q *store.Queries, p 
 	if p.UserID != "" && p.UserID != authz.SystemUserID {
 		by = &p.UserID
 	}
+	run := rand.Text()
 	if err := q.StartJobadderCvReading(ctx, store.StartJobadderCvReadingParams{PersonID: personID, FileID: *f.FileID,
-		Status: "extracting", RequestedBy: by}); err != nil {
+		Status: "extracting", RunKey: run, RequestedBy: by}); err != nil {
 		return err
 	}
 	name, ctype := ptr(f.FileName), ptr(f.ContentType)
 	if mayReadHere(name, ctype) {
 		data, err := s.readFile(*f.StorageKey)
-		if err != nil {
-			return err
+		if err != nil { // gone from storage, say: this one fails, the run goes on
+			logx.From(ctx).Warn("archive résumé could not be opened", "person_id", personID, "error", err)
+			return s.cvTextRead(ctx, tx, p.TenantID, personID, run, nil, "The résumé file could not be opened.")
 		}
 		if kind, ok := filekind.Detect(name, data); ok && filekind.ReadHere(kind) {
 			text, err := filekind.Text(kind, data)
 			if err != nil {
-				return s.cvTextRead(ctx, tx, p.TenantID, personID, nil, "This résumé has no text to read.")
+				return s.cvTextRead(ctx, tx, p.TenantID, personID, run, nil, "This résumé has no text to read.")
 			}
-			return s.cvTextRead(ctx, tx, p.TenantID, personID, &text, "")
+			return s.cvTextRead(ctx, tx, p.TenantID, personID, run, &text, "")
 		}
 	}
 	var size int64
@@ -190,7 +195,7 @@ func (s *Service) queueRead(ctx context.Context, tx pgx.Tx, q *store.Queries, p 
 		size = *f.SizeBytes
 	}
 	_, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindJobadderCvExtract, api.JobadderCvExtractJob{
-		PersonId: personID, DownloadUrl: s.files.SignedURL(*f.StorageKey, cvLinkTTL), ContentType: ctype, FileName: name, SizeBytes: size,
+		PersonId: personID, RunKey: run, DownloadUrl: s.files.SignedURL(*f.StorageKey, cvLinkTTL), ContentType: ctype, FileName: name, SizeBytes: size,
 	})
 	return err
 }

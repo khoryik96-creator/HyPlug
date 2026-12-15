@@ -19,6 +19,7 @@ CREATE TABLE jobadder_cv_reading (
   tenant_id     text NOT NULL REFERENCES tenant (id),
   file_id       text NOT NULL REFERENCES jobadder_file (id) ON DELETE CASCADE,  -- the résumé read: their newest
   status        text NOT NULL CHECK (status IN ('extracting', 'reading', 'read', 'failed')),
+  run_key       text NOT NULL CHECK (length(run_key) BETWEEN 1 AND 200),        -- this reading's: a late result of an earlier one is not saved
   text          text,                                                            -- its text, as read
   text_sha256   text CHECK (text_sha256 ~ '^[0-9a-f]{64}$'),
   profile       jsonb CHECK (profile IS NULL OR jsonb_typeof(profile) = 'object'),  -- only values quoted in the text

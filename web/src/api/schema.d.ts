@@ -13630,6 +13630,8 @@ export interface components {
         };
         JobadderCvExtractJob: {
             personId: components["schemas"]["JobadderPersonId"];
+            /** @description This reading's key: a result for an earlier reading of the person is not saved. */
+            runKey: string;
             /** @description A short-lived signed link to the résumé. */
             downloadUrl: string;
             contentType: string;
@@ -13639,6 +13641,8 @@ export interface components {
         };
         JobadderCvExtractedJob: {
             personId: components["schemas"]["JobadderPersonId"];
+            /** @description The extract job's runKey, unchanged. */
+            runKey: string;
             status: components["schemas"]["ExtractionStatus"];
             /** @description The résumé's plain text, with NUL characters removed. */
             text: string | null;

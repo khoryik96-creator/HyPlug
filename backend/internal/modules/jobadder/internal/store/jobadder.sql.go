@@ -957,7 +957,9 @@ WHERE p.erased_at IS NULL
                    OR f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
           OR ($2::text <> '' AND p.phone_digits LIKE '%' || $2::text || '%')))
     OR (p.candidate_id IS NOT NULL AND f.person_id IS NOT NULL AND cardinality($1::text[]) > 0
-        AND p.search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
+        AND app_normalize_text(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')) LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))
+        -- Their CV's name finds the candidate itself: listed here only for JobAdder's.
+        AND NOT f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
 ORDER BY p.last_active_at DESC NULLS LAST, p.id
 LIMIT $3
 `

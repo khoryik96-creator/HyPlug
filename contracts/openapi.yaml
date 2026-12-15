@@ -20669,9 +20669,10 @@ components:
     JobadderCvExtractJob:
       type: object
       additionalProperties: false
-      required: [personId, downloadUrl, contentType, fileName, sizeBytes]
+      required: [personId, runKey, downloadUrl, contentType, fileName, sizeBytes]
       properties:
         personId: {$ref: '#/components/schemas/JobadderPersonId'}
+        runKey: {type: string, maxLength: 200, description: "This reading's key: a result for an earlier reading of the person is not saved."}
         downloadUrl: {type: string, description: A short-lived signed link to the résumé.}
         contentType: {type: string}
         fileName: {type: string}
@@ -20679,9 +20680,10 @@ components:
     JobadderCvExtractedJob:
       type: object
       additionalProperties: false
-      required: [personId, status, text, extractor, errorMessage]
+      required: [personId, runKey, status, text, extractor, errorMessage]
       properties:
         personId: {$ref: '#/components/schemas/JobadderPersonId'}
+        runKey: {type: string, maxLength: 200, description: "The extract job's runKey, unchanged."}
         status: {$ref: '#/components/schemas/ExtractionStatus'}
         text:
           type: string

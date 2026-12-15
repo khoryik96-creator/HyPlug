@@ -15,19 +15,23 @@ WHERE p.id IN (SELECT q.id FROM jobadder_person q WHERE q.candidate_id IS NULL A
                ORDER BY q.id LIMIT @people)
 ORDER BY p.id, f.id;
 
--- Read again from the start (the AI's answers for the same text kept).
+-- Read again from the start, as a new run (the text and the AI's answers
+-- for it kept until the new text is in; what the last run read is not).
 -- name: StartJobadderCvReading :exec
-INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, requested_by)
-VALUES (@person_id, app_current_tenant(), @file_id, @status, sqlc.narg(requested_by))
-ON CONFLICT (person_id) DO UPDATE SET file_id = excluded.file_id, status = excluded.status, requested_by = excluded.requested_by,
-  error = NULL, queued_at = now(), read_at = NULL;
+INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, run_key, requested_by)
+VALUES (@person_id, app_current_tenant(), @file_id, @status, @run_key, sqlc.narg(requested_by))
+ON CONFLICT (person_id) DO UPDATE SET file_id = excluded.file_id, status = excluded.status, run_key = excluded.run_key,
+  requested_by = excluded.requested_by, profile = NULL, reader = NULL, error = NULL, queued_at = now(), read_at = NULL;
 
 -- name: GetJobadderCvReading :one
 SELECT r.*, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = @person_id;
 
 -- The text taken out of the résumé, to read it next.
 -- name: SaveJobadderCvText :exec
-UPDATE jobadder_cv_reading SET text = @text, text_sha256 = @text_sha256, status = 'reading', error = NULL WHERE person_id = @person_id;
+-- The AI's answers were for the text before: they go when it changed.
+UPDATE jobadder_cv_reading SET text = @text, text_sha256 = @text_sha256, status = 'reading', error = NULL,
+  ai_answers = CASE WHEN text_sha256 IS DISTINCT FROM @text_sha256 THEN '[]'::jsonb ELSE ai_answers END
+WHERE person_id = @person_id;
 
 -- What was read (grounded in the text), with the AI's answers it used
 -- (none given: those kept for the same text stay).
@@ -57,11 +61,11 @@ INSERT INTO jobadder_cv_fix (tenant_id, person_id, field, kind, reason, jobadder
 VALUES (app_current_tenant(), @person_id, @field, @kind, @reason, sqlc.narg(jobadder_value), @cv_value, @state,
   sqlc.narg(decided_by), sqlc.narg(decided_at));
 
--- A newer extraction of these people (their fields changed in JobAdder):
--- what their résumé fixed is sorted again at the next reading.
--- name: ForgetJobadderCvChecks :exec
-WITH gone AS (DELETE FROM jobadder_cv_fix WHERE person_id = ANY(@person_ids::text[]))
-DELETE FROM jobadder_cv_reading WHERE person_id = ANY(@person_ids::text[]);
+-- A newer extraction changed these people's fields: what was read of them,
+-- to sort it again against the new fields.
+-- name: JobadderCvReadingsOf :many
+SELECT r.person_id, r.profile, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id
+WHERE r.person_id = ANY(@person_ids::text[]) AND r.status = 'read' AND r.profile IS NOT NULL;
 
 -- name: DeleteJobadderCvFixesOfPeople :exec
 DELETE FROM jobadder_cv_fix WHERE person_id = ANY(@person_ids::text[]);
@@ -116,4 +120,4 @@ SELECT field, cv_value FROM jobadder_cv_fix WHERE person_id = @person_id AND sta
 -- name: SkippedJobadderCvName :one
 SELECT f.decided_by, r.reader, r.file_id FROM jobadder_cv_fix f JOIN jobadder_cv_reading r ON r.person_id = f.person_id
 WHERE f.person_id = @person_id AND f.field = 'name' AND f.kind = 'fix' AND f.state = 'skipped' AND f.decided_by IS NOT NULL
-  AND r.reader IS NOT NULL;
+  AND r.status = 'read' AND r.reader IS NOT NULL;

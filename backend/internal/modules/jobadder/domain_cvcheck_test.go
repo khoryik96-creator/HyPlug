@@ -96,6 +96,17 @@ func TestAcceptedFixesAreWhatBringIntoHyPlugUses(t *testing.T) {
 	assert.Equal(t, "+60 12-345 6789", *out.Phone)
 	assert.Equal(t, "x@example.test", *out.Email, "a field not fixed stays JobAdder's")
 	assert.Equal(t, in, Accepted{}.Apply(in))
+
+	for name, want := range map[string][2]string{
+		"Dato' Ahmad Faiz bin Ali": {"Dato' Ahmad", "Faiz bin Ali"}, // never a first name that is only a title
+		"Dr. Kavitha a/p Ramasamy": {"Dr. Kavitha", "a/p Ramasamy"},
+		"Tan Sri Lim Kok Seng":     {"Tan", "Sri Lim Kok Seng"}, // Tan is a surname too: not taken for a title
+		"Nurul Huda":               {"Nurul", "Huda"},
+		"Kumar":                    {"Kumar", ""},
+	} {
+		out := Accepted{FieldName: name}.Apply(in)
+		assert.Equal(t, want, [2]string{out.FirstName, out.LastName}, name)
+	}
 }
 
 func fieldsOf(checks []Check) []string {
