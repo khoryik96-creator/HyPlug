@@ -256,9 +256,10 @@ Nor and Nur):
 - **Left as JobAdder has it**: the same name, or JobAdder's is the fuller one.
 - **Names that don't match their CV** (conflict): neither name holds the
   other ("Tan Wei Ming" in JobAdder, "Wong Siew Lan" on the CV: someone
-  else's CV, or a changed name). Nothing of that person is changed, the other
-  fields included, until a person accepts the CV's name. One word that is
-  not in the CV's name is a conflict too, not a fix.
+  else's CV, or a changed name). The name stays JobAdder's until a person
+  accepts the CV's, and none of that person's other fields are taken from
+  that CV (accepting changes the name only). One word that is not in the
+  CV's name is a conflict too, not a fix.
 - **Job title, employer, location**: filled when JobAdder has none; replaced
   when the CV is newer than JobAdder's last update of the person (the résumé's
   date in JobAdder, else its latest job's start) and the two differ. **Email
