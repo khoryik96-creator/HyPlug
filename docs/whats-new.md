@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.197.3
+- The dashboard's Open jobs panel has its own "Showing" choice: you, any recruiters, or the whole team. Leads sits on the top bar now (no need to open More), with a shorter search box beside it.
+- On a job ad, the Blind / As written / Side by side choice is three icons beside Rewrite with AI, and the Word and PDF downloads sit beside Publish at the top of the card.
+
 ## 1.197.1
 - The dashboard no longer has the four numbers at the top (open jobs, in progress, moved this week, placed in 30 days), and the Today list shows five rows at a time: scroll inside it for the rest.
 

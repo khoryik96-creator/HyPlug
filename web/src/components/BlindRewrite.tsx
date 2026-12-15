@@ -4,7 +4,7 @@
 // A new ad is rewritten on its own (when the company has the AI); this sits
 // at the top of the blind column, so its progress and the button are seen.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { jobAdsKey } from "../api/keys";
@@ -27,7 +27,11 @@ const STRENGTHS: { value: Strength; label: string }[] = [
 ];
 
 /** The latest rewrite (being made, done with what to check, or why not) and, for editors, the form. */
-export function BlindRewrite({ adId, jobId, canEdit }: { adId: string; jobId: string; canEdit: boolean }) {
+export function BlindRewrite({ adId, jobId, canEdit, tools }: {
+  adId: string; jobId: string; canEdit: boolean;
+  /** Beside Rewrite with AI, at the right (the card's choice of version to show). */
+  tools?: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ tone: "professional" as Tone, strength: "medium" as Strength, removeAlso: "", whyJoinUs: "" });
@@ -70,8 +74,13 @@ export function BlindRewrite({ adId, jobId, canEdit }: { adId: string; jobId: st
         )}
         {latest?.status === "done" && latest.warnings.length === 0 && <span className="muted small">Rewritten by the AI. Read it before sharing.</span>}
         {latest?.status === "failed" && <span className="warning" role="alert">{latest.error}</span>}
-        {canEdit && !open && (
-          <button type="button" className="doc-btn" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite with AI again" : "Rewrite with AI"}</button>
+        {((canEdit && !open) || tools) && (
+          <span className="row ad-tools">
+            {canEdit && !open && (
+              <button type="button" className="doc-btn" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite with AI again" : "Rewrite with AI"}</button>
+            )}
+            {tools}
+          </span>
         )}
       </div>
       {canEdit && open && (

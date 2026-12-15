@@ -145,7 +145,7 @@ export const ROUTES: Route[] = [
     render: (c) => <ContactList canCreate={can(c, "contacts:create")} canExport={can(c, "contacts:export")} canEmail={can(c, "emails:send")} canFolders={can(c, "folders:use")} meId={c.me.user.id} /> },
   { section: "placements", path: /^#\/placements/, permission: "placements:read", menu: { in: "main", label: "Placements", href: "#/placements" },
     render: (c) => <Placements permissions={c.permissions} /> },
-  { section: "leads", path: /^#\/leads/, permission: "leads:read", menu: { in: "main", label: "Leads", href: "#/leads", more: true },
+  { section: "leads", path: /^#\/leads/, permission: "leads:read", menu: { in: "main", label: "Leads", href: "#/leads" },
     render: (c) => <Leads permissions={c.permissions} meId={c.me.user.id} /> },
   { section: "reports", path: /^#\/reports/, permission: "reports:read", menu: { in: "main", label: "Reports", href: "#/reports", more: true },
     render: (c) => <Reports permissions={c.permissions} meId={c.me.user.id} /> },

@@ -2054,7 +2054,10 @@ td > .doc-btn { white-space: nowrap; }
 .new-ad-menu button > span { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
 .new-ad-menu svg { flex: none; margin-top: 2px; }
 .posting-card-name { display: grid; gap: 0.2rem; min-width: 0; }
-.posting-card-views { margin-bottom: 0.5rem; gap: 0.5rem; flex-wrap: wrap; }
+/* A job ad's choice of version (icons) beside Rewrite with AI, at the right. */
+.ad-tools { margin-left: auto; gap: 0.5rem; align-items: center; flex-wrap: nowrap; }
+.ad-tools-row { margin-bottom: 0.5rem; gap: 0.5rem; }
+.segmented.icon-views > button { padding: 0.35rem 0.6rem; display: inline-flex; align-items: center; }
 .blind-rewrite-row { gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .blind-rewrite-row:empty { display: none; }
 .blind-check { flex: 1; }
