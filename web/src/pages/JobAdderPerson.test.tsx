@@ -150,6 +150,17 @@ describe("what their CV says, on an archive page (1.206.0)", () => {
     await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   });
 
+  it("reads the person again after a decision: who they are in HyPlug goes by what their CV fixed (1.206.2)", async () => {
+    const get = serve(aina({ fullName: "Resume" }), READ);
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ changed: 1 }));
+    renderWithClient(<JobAdderPerson id="jap_1" permissions={[...RECRUITER, "jobadder.cv_check:manage"]} />);
+    const panel = await screen.findByRole("region", { name: "From their CV" });
+    const people = () => get.mock.calls.filter(([path]) => path === "/v1/jobadder/people/{personId}").length;
+    const before = people();
+    fireEvent.click(within(await within(panel).findByRole("row", { name: /Name/ })).getByRole("button", { name: "Undo" }));
+    await vi.waitFor(() => { expect(people()).toBeGreaterThan(before); });
+  });
+
   it("offers no buttons to a recruiter, and nothing to a role that does not open files", async () => {
     serve(aina(), READ);
     renderWithClient(<JobAdderPerson id="jap_1" permissions={RECRUITER} />);

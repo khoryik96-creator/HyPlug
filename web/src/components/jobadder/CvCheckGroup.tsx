@@ -5,6 +5,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { jobadderKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { archiveHref } from "./jobadder";
 import { type CvFix, type CvGroup, cvCheckKey, decideCvFixes, fieldLabel, groupLabel, listCvFixes, REASONS } from "./cvCheck";
@@ -33,7 +34,8 @@ export function CvCheckGroup({ group, startOpen }: { group: CvGroup; startOpen: 
   const decide = useMutation({
     mutationFn: ({ accept, people }: { accept: boolean; people?: string[] }) =>
       decideCvFixes({ field: group.field, kind: group.kind, state: group.state, accept, personIds: people }),
-    onSuccess: () => client.invalidateQueries({ queryKey: cvCheckKey }),
+    // The archive's list and pages too: who someone is in HyPlug goes by what their CV fixed (1.206.2).
+    onSuccess: () => client.invalidateQueries({ queryKey: jobadderKey }),
   });
   const how = actions(group);
   const rows: CvFix[] = fixes.data?.pages.flatMap((p) => p.items) ?? [];
