@@ -205,12 +205,12 @@ describe("job ads", () => {
     reads([draft]);
     renderWithClient(<JobAds job={job} canEdit />);
     const card = await screen.findByRole("article", { name: "Senior Auditor" });
-    const head = card.querySelector("header")!;
+    const head = card.querySelector("header") as HTMLElement;
     const named = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(named(head.querySelector(".posting-card-actions")!)).toEqual(
+    expect(named(head.querySelector(".posting-card-actions") as HTMLElement)).toEqual(
       ["Download the blind ad as Word", "Download the blind ad as PDF", "Edit", "Publish", "Close ad"],
     );
-    const top = within(card).getByRole("region", { name: "Blind" }).querySelector(".blind-rewrite-row")!;
+    const top = within(card).getByRole("region", { name: "Blind" }).querySelector(".blind-rewrite-row") as HTMLElement;
     expect(named(top)).toEqual(["Rewrite with AI", "Blind", "As written", "Side by side"]);
     // As written: the icons stay at the top right, and the downloads are the ad as written's.
     fireEvent.click(within(card).getByRole("button", { name: "As written" }));
