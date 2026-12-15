@@ -38,10 +38,14 @@ type Found struct {
 	Email, Phone             *string // their mobile, else their phone
 	Title, Employer          *string
 	LastActive               *time.Time
+	JobAdderName             *string // JobAdder's own name, when their résumé's replaced it (FullName)
+	CandidateID              *string // brought in as this candidate (found by JobAdder's name)
 }
 
 // Search finds archive people not brought in yet: every word in their name
-// or email, or (a phone number) the number's digits.
+// (JobAdder's, or the one their résumé fixed) or email, or (a phone number)
+// the number's digits; and people brought in whose name their résumé
+// fixed, by JobAdder's.
 func (s *Service) Search(ctx context.Context, p authz.Principal, q string, limit int) ([]Found, bool, error) {
 	words, digits := SearchTerms(q)
 	if len(words) == 0 && digits == "" {
@@ -59,8 +63,13 @@ func (s *Service) Search(ctx context.Context, p authz.Principal, q string, limit
 			if phone == nil {
 				phone = r.Phone
 			}
-			out = append(out, Found{ID: r.ID, JobadderID: r.JobadderID, FullName: person.FullName(r.JobadderID), Email: r.Email, Phone: phone,
-				Title: r.CurrentTitle, Employer: r.CurrentEmployer, LastActive: r.LastActiveAt})
+			found := Found{ID: r.ID, JobadderID: r.JobadderID, FullName: person.FullName(r.JobadderID), Email: r.Email, Phone: phone,
+				Title: r.CurrentTitle, Employer: r.CurrentEmployer, LastActive: r.LastActiveAt, CandidateID: r.CandidateID}
+			if r.CvName != nil && *r.CvName != found.FullName {
+				jobAdders := found.FullName
+				found.FullName, found.JobAdderName = *r.CvName, &jobAdders
+			}
+			out = append(out, found)
 		}
 		return nil
 	})

@@ -90,7 +90,7 @@ func (m *Module) ForgetCandidate(ctx context.Context, tx pgx.Tx, candidateID str
 		}
 		for _, step := range []func(context.Context, []string) error{
 			q.DeleteJobadderNotesOnlyAbout, q.UnlinkJobadderNotePeople, q.DeleteJobadderFilesOfPeople,
-			q.DeleteJobadderCompensations, q.EraseJobadderPeople,
+			q.DeleteJobadderCompensations, q.DeleteJobadderCvFixesOfPeople, q.EraseJobadderPeople,
 		} {
 			if err := step(ctx, ids); err != nil {
 				return err

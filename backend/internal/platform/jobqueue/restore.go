@@ -56,7 +56,7 @@ var (
 		api.JobKindTalentRank, api.JobKindDictationSort, api.JobKindTalentWriteSearch, api.JobKindLeadTitlesSuggest,
 		api.JobKindCallSummaryWrite,
 	}
-	PaidAIIfUsed = []api.JobKind{api.JobKindDocumentParseCv, api.JobKindJobReadJd}
+	PaidAIIfUsed = []api.JobKind{api.JobKindDocumentParseCv, api.JobKindJobReadJd, api.JobKindJobadderCvRead}
 )
 
 // CancelledAfterRestore is the last error of a held job someone cancelled

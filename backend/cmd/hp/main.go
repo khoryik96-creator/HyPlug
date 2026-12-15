@@ -15,6 +15,7 @@
 //	hp paid-ai on|off [-reason TEXT]   turn the server's paid AI back on, or pause it (every company)
 //	hp cv-recheck [-company tnt_...] [-wait 10m] [-batch ID]  read the CVs recruiters corrected again with the current rules; counts per field, no values
 //	hp jobadder-import -company tnt_... [-dry-run] manifest.zip part.zip...  bring MigratorX's JobAdder export into the company's archive, as extracted; counts only
+//	hp jobadder-read-cvs -company tnt_... [-limit N] [-again] [-dry-run] [-wait 10m]  read the archive's résumés before anyone is brought in and sort what they fix; counts only
 //	hp call-outcomes [learn] [-wait 10m]  how the call outcome model stands; learn: learn it again now from every company's calls
 //	hp cv-learn [-min 200] [-wait 10m]  train the CV reader's learned scorer now from every company's corrections; counts only
 //	hp cv-accuracy [-company tnt_...]  how often CV readings say what candidates hold now, per field; counts only
@@ -66,7 +67,7 @@ func exitCode(err error, w io.Writer) int {
 	}
 }
 
-const commands = "migrate|bootstrap|dev-setup|tenant|user|token|password-link|backup|restore|fetch|repair-files|jobs|paid-ai|cv-recheck|cv-learn|cv-accuracy|call-outcomes|jobadder-import"
+const commands = "migrate|bootstrap|dev-setup|tenant|user|token|password-link|backup|restore|fetch|repair-files|jobs|paid-ai|cv-recheck|cv-learn|cv-accuracy|call-outcomes|jobadder-import|jobadder-read-cvs"
 
 func usage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "usage: hp <"+commands+"> [flags] (hp <command> -h for its flags)")
@@ -120,6 +121,8 @@ func run(ctx context.Context, cmd string, args []string) error {
 		return runCVRecheck(ctx, args)
 	case "jobadder-import":
 		return runJobAdderImport(ctx, args)
+	case "jobadder-read-cvs":
+		return runJobAdderReadCVs(ctx, args)
 	case "call-outcomes":
 		return runCallOutcomes(ctx, args)
 	case "cv-learn":

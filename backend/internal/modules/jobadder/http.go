@@ -26,7 +26,8 @@ func (h *HTTP) SearchJobadderPeople(ctx context.Context, req api.SearchJobadderP
 	out := api.SearchJobadderPeople200JSONResponse{Items: make([]api.JobadderPersonFound, len(found)), More: more}
 	for i, f := range found {
 		out.Items[i] = api.JobadderPersonFound{Id: f.ID, JobadderId: f.JobadderID, FullName: f.FullName, Email: orNull(f.Email),
-			Phone: orNull(f.Phone), CurrentTitle: orNull(f.Title), CurrentEmployer: orNull(f.Employer), LastActiveAt: orNull(f.LastActive)}
+			Phone: orNull(f.Phone), CurrentTitle: orNull(f.Title), CurrentEmployer: orNull(f.Employer), LastActiveAt: orNull(f.LastActive),
+			JobadderName: f.JobAdderName, CandidateId: f.CandidateID}
 	}
 	return out, nil
 }

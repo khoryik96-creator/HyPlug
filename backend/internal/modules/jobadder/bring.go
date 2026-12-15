@@ -45,7 +45,12 @@ func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outc
 			return apperr.New(api.ErrorCodeJOBADDERALREADYBROUGHT, "This person was brought into HyPlug already.").
 				WithDetail("candidateId", *row.CandidateID)
 		}
-		out.Brought, err = s.deps.Candidates.BringIn(ctx, tx, p, incomingOf(ReadPerson([]byte(row.Record)), row.JobadderID))
+		// What their résumé fixed, as accepted (the CV check, 1.206.0), in place of JobAdder's values.
+		fixed, err := accepted(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		out.Brought, err = s.deps.Candidates.BringIn(ctx, tx, p, fixed.Apply(incomingOf(ReadPerson([]byte(row.Record)), row.JobadderID)))
 		if err != nil {
 			return err
 		}
@@ -64,7 +69,11 @@ func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outc
 		if out.NotesAdded, err = s.bringNotes(ctx, tx, p, out.CandidateID, notes, files); err != nil {
 			return err
 		}
-		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, out.CandidateID, files, &undo); err != nil {
+		docs := map[string]string{} // the CVs the files became, by file
+		if out.FilesAdded, out.FilesLeft, err = s.bringFiles(ctx, tx, p, out.CandidateID, files, docs, &undo); err != nil {
+			return err
+		}
+		if err := s.nameCorrected(ctx, tx, p, id, out.CandidateID, docs); err != nil {
 			return err
 		}
 		if err := q.SetJobadderPersonBrought(ctx, store.SetJobadderPersonBroughtParams{ID: id, CandidateID: &out.CandidateID, BroughtBy: &p.UserID}); err != nil {
@@ -72,7 +81,7 @@ func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outc
 		}
 		return s.audit(ctx, tx, "jobadder.brought_in", "jobadder_person", id, map[string]any{
 			"candidateId": out.CandidateID, "joined": out.Joined, "by": out.By, "filled": out.Filled,
-			"notesAdded": out.NotesAdded, "filesAdded": out.FilesAdded, "filesLeft": out.FilesLeft,
+			"notesAdded": out.NotesAdded, "filesAdded": out.FilesAdded, "filesLeft": out.FilesLeft, "fromCV": fixed.Fields(),
 		})
 	})
 	if err != nil {
@@ -125,7 +134,7 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 // bringFiles keeps the person's résumés as the candidate's CVs; the rest
 // (and any the profile has no room for) stay on the archive page.
 func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string,
-	files []store.JobadderPersonFilesRow, undo *[]func()) (added, left int, err error) {
+	files []store.JobadderPersonFilesRow, docs map[string]string, undo *[]func()) (added, left int, err error) {
 	for _, f := range files {
 		if f.NoteID != nil {
 			continue // a note's: stays with the note, on the archive page
@@ -142,15 +151,16 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if err != nil {
 			return 0, 0, err
 		}
-		ok, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data)
+		doc, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, f.FileName, data)
 		if u != nil {
 			*undo = append(*undo, u)
 		}
 		if err != nil {
 			return 0, 0, err
 		}
-		if ok {
+		if doc != "" {
 			added++
+			docs[f.ID] = doc
 		} else {
 			left++
 		}

@@ -1791,6 +1791,36 @@ type JobStagePlan struct {
 	UpdatedAt  time.Time
 }
 
+type JobadderCvFix struct {
+	TenantID      string
+	PersonID      string
+	Field         string
+	Kind          string
+	Reason        string
+	JobadderValue *string
+	CvValue       string
+	State         string
+	DecidedBy     *string
+	DecidedAt     *time.Time
+	CvKey         *string
+}
+
+type JobadderCvReading struct {
+	PersonID    string
+	TenantID    string
+	FileID      string
+	Status      string
+	Text        *string
+	TextSha256  *string
+	Profile     []byte
+	Reader      *string
+	AiAnswers   []byte
+	Error       *string
+	RequestedBy *string
+	QueuedAt    time.Time
+	ReadAt      *time.Time
+}
+
 type JobadderFile struct {
 	ID          string
 	TenantID    string

@@ -1,0 +1,206 @@
+package jobadder
+
+// The CV check, step 1 (1.206.0): the archive's résumés read in the
+// background before anyone is brought in (the archive's "Read the
+// archive's CVs", hp jobadder-read-cvs). Each archive person's newest
+// résumé is queued for HyPlug's CV reader: its text taken out by the AI
+// worker (a text, RTF or ODT file here), then read as a CV is (cvread_jobs.go).
+// Someone already read (their newest résumé, read or being read) is left
+// unless asked to read again. Nobody becomes a candidate.
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+)
+
+const (
+	// readBatch is how many archive people one transaction looks at.
+	readBatch = 200
+	// readStuckAfter: a reading queued this long ago and still not done
+	// (its job given up while the worker was away) is read again.
+	readStuckAfter = 24 * time.Hour
+	// cvLinkTTL covers the job waiting in a long queue and its retries.
+	cvLinkTTL = 7 * 24 * time.Hour
+)
+
+// ReadOptions are a run's: at most Limit people (0: all), Again to read
+// again those read before, DryRun to count only.
+type ReadOptions struct {
+	Limit  int
+	Again  bool
+	DryRun bool
+}
+
+// ReadCounts are what a run queued and left.
+type ReadCounts struct {
+	Queued, AlreadyRead, NoResume, TooLarge int
+}
+
+// toRead is an archive person with their own files, and what was read of them.
+type toRead struct {
+	id         string
+	files      []store.JobadderPeopleToReadRow
+	readFileID *string
+	readStatus *string
+	readAt     *time.Time
+}
+
+// ReadCVs queues reading the archive's résumés, a batch of people a
+// transaction, one audit entry a batch (ids and counts).
+func (s *Service) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptions) (ReadCounts, error) {
+	var c ReadCounts
+	after := ""
+	for {
+		done := false
+		err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+			q := store.New(tx)
+			rows, err := q.JobadderPeopleToRead(ctx, store.JobadderPeopleToReadParams{After: after, People: readBatch})
+			if err != nil {
+				return err
+			}
+			people := groupToRead(rows)
+			if len(people) < readBatch {
+				done = true
+			}
+			var queued []string
+			for _, person := range people {
+				if opts.Limit > 0 && c.Queued >= opts.Limit {
+					done = true
+					break
+				}
+				after = person.id
+				f, ok := s.resumeOf(person, &c, opts.Again)
+				if !ok {
+					continue
+				}
+				c.Queued++
+				if opts.DryRun {
+					continue
+				}
+				if err := s.queueRead(ctx, tx, q, p, person.id, f); err != nil {
+					return err
+				}
+				queued = append(queued, person.id)
+			}
+			if len(queued) == 0 {
+				return nil
+			}
+			return s.audit(ctx, tx, "jobadder.cvs_queued", "jobadder_cv_check", p.TenantID,
+				map[string]any{"people": queued, "again": opts.Again})
+		})
+		if err != nil || done {
+			return c, err
+		}
+	}
+}
+
+// groupToRead is the query's rows (a person's files in a row each) by person.
+func groupToRead(rows []store.JobadderPeopleToReadRow) []toRead {
+	var out []toRead
+	for _, r := range rows {
+		if len(out) == 0 || out[len(out)-1].id != r.PersonID {
+			out = append(out, toRead{id: r.PersonID, readFileID: r.ReadFileID, readStatus: r.ReadStatus, readAt: r.ReadQueuedAt})
+		}
+		if r.FileID != nil {
+			out[len(out)-1].files = append(out[len(out)-1].files, r)
+		}
+	}
+	return out
+}
+
+// resumeOf is the résumé of person to read now (ok false: none, read
+// already, or too large, counted in c).
+func (s *Service) resumeOf(person toRead, c *ReadCounts, again bool) (store.JobadderPeopleToReadRow, bool) {
+	files := make([]ResumeFile, len(person.files))
+	for i, f := range person.files {
+		files[i] = ResumeFile{ID: *f.FileID}
+		if f.Meta != nil {
+			files[i].Meta = json.RawMessage(*f.Meta)
+		}
+	}
+	i := NewestResume(files)
+	if i < 0 {
+		c.NoResume++
+		return store.JobadderPeopleToReadRow{}, false
+	}
+	f := person.files[i]
+	if !again && readAlready(person, *f.FileID, time.Now()) {
+		c.AlreadyRead++
+		return f, false
+	}
+	if s.deps.MaxCVBytes > 0 && f.SizeBytes != nil && *f.SizeBytes > s.deps.MaxCVBytes {
+		c.TooLarge++
+		return f, false
+	}
+	return f, true
+}
+
+// readAlready: this very résumé was read (or could not be), or is being
+// read and was queued lately.
+func readAlready(person toRead, fileID string, now time.Time) bool {
+	if person.readFileID == nil || *person.readFileID != fileID || person.readStatus == nil {
+		return false
+	}
+	switch *person.readStatus {
+	case "read", "failed":
+		return true
+	}
+	return person.readAt != nil && now.Sub(*person.readAt) < readStuckAfter
+}
+
+// queueRead starts a person's reading: their résumé's text taken out by the
+// AI worker, or read here (a text, RTF or ODT file), then read.
+func (s *Service) queueRead(ctx context.Context, tx pgx.Tx, q *store.Queries, p authz.Principal, personID string, f store.JobadderPeopleToReadRow) error {
+	var by *string
+	if p.UserID != "" && p.UserID != authz.SystemUserID {
+		by = &p.UserID
+	}
+	if err := q.StartJobadderCvReading(ctx, store.StartJobadderCvReadingParams{PersonID: personID, FileID: *f.FileID,
+		Status: "extracting", RequestedBy: by}); err != nil {
+		return err
+	}
+	name, ctype := ptr(f.FileName), ptr(f.ContentType)
+	if mayReadHere(name, ctype) {
+		data, err := s.readFile(*f.StorageKey)
+		if err != nil {
+			return err
+		}
+		if kind, ok := filekind.Detect(name, data); ok && filekind.ReadHere(kind) {
+			text, err := filekind.Text(kind, data)
+			if err != nil {
+				return s.cvTextRead(ctx, tx, p.TenantID, personID, nil, "This résumé has no text to read.")
+			}
+			return s.cvTextRead(ctx, tx, p.TenantID, personID, &text, "")
+		}
+	}
+	var size int64
+	if f.SizeBytes != nil {
+		size = *f.SizeBytes
+	}
+	_, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindJobadderCvExtract, api.JobadderCvExtractJob{
+		PersonId: personID, DownloadUrl: s.files.SignedURL(*f.StorageKey, cvLinkTTL), ContentType: ctype, FileName: name, SizeBytes: size,
+	})
+	return err
+}
+
+// mayReadHere: a file JobAdder says, or names, is a text, RTF or ODT file.
+func mayReadHere(name, contentType string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".txt", ".rtf", ".odt":
+		return true
+	}
+	ct, _, _ := strings.Cut(strings.ToLower(contentType), ";")
+	return filekind.ReadHere(strings.TrimSpace(ct)) || ct == "application/rtf" || ct == "text/rtf"
+}

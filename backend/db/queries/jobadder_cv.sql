@@ -1,0 +1,119 @@
+-- The archive's CV check (1.206.0), owned by the jobadder module: each
+-- archive person's newest résumé read with HyPlug's CV reader before they
+-- are brought in, and each field sorted against JobAdder's. Run inside a
+-- tenant-scoped transaction.
+
+-- A page of the people still in the archive (after @after, by id) with
+-- their own files (not their notes'), and what was read of them.
+-- name: JobadderPeopleToRead :many
+SELECT p.id AS person_id, f.id AS file_id, f.file_name, f.content_type, f.size_bytes, f.storage_key, f.meta,
+       r.file_id AS read_file_id, r.status AS read_status, r.queued_at AS read_queued_at
+FROM jobadder_person p
+LEFT JOIN jobadder_file f ON f.person_id = p.id AND f.note_id IS NULL
+LEFT JOIN jobadder_cv_reading r ON r.person_id = p.id
+WHERE p.id IN (SELECT q.id FROM jobadder_person q WHERE q.candidate_id IS NULL AND q.erased_at IS NULL AND q.id > @after::text
+               ORDER BY q.id LIMIT @people)
+ORDER BY p.id, f.id;
+
+-- Read again from the start (the AI's answers for the same text kept).
+-- name: StartJobadderCvReading :exec
+INSERT INTO jobadder_cv_reading (person_id, tenant_id, file_id, status, requested_by)
+VALUES (@person_id, app_current_tenant(), @file_id, @status, sqlc.narg(requested_by))
+ON CONFLICT (person_id) DO UPDATE SET file_id = excluded.file_id, status = excluded.status, requested_by = excluded.requested_by,
+  error = NULL, queued_at = now(), read_at = NULL;
+
+-- name: GetJobadderCvReading :one
+SELECT r.*, f.file_name, f.meta FROM jobadder_cv_reading r JOIN jobadder_file f ON f.id = r.file_id WHERE r.person_id = @person_id;
+
+-- The text taken out of the résumé, to read it next.
+-- name: SaveJobadderCvText :exec
+UPDATE jobadder_cv_reading SET text = @text, text_sha256 = @text_sha256, status = 'reading', error = NULL WHERE person_id = @person_id;
+
+-- What was read (grounded in the text), with the AI's answers it used
+-- (none given: those kept for the same text stay).
+-- name: SaveJobadderCvProfile :exec
+UPDATE jobadder_cv_reading SET profile = @profile, reader = @reader, status = 'read', error = NULL, read_at = now(),
+  ai_answers = coalesce(sqlc.narg(ai_answers)::jsonb, ai_answers)
+WHERE person_id = @person_id;
+
+-- name: FailJobadderCvReading :exec
+UPDATE jobadder_cv_reading SET status = 'failed', error = @error, read_at = now() WHERE person_id = @person_id;
+
+-- The person a reading is about, as JobAdder has them (the sort compares
+-- with these; their record gives the location).
+-- name: JobadderPersonForCheck :one
+SELECT id, jobadder_id, record, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at,
+       candidate_id
+FROM jobadder_person WHERE id = @id AND erased_at IS NULL;
+
+-- name: JobadderCvFixesOf :many
+SELECT * FROM jobadder_cv_fix WHERE person_id = @person_id ORDER BY field;
+
+-- name: DeleteJobadderCvFixesOf :exec
+DELETE FROM jobadder_cv_fix WHERE person_id = @person_id;
+
+-- name: InsertJobadderCvFix :exec
+INSERT INTO jobadder_cv_fix (tenant_id, person_id, field, kind, reason, jobadder_value, cv_value, state, decided_by, decided_at)
+VALUES (app_current_tenant(), @person_id, @field, @kind, @reason, sqlc.narg(jobadder_value), @cv_value, @state,
+  sqlc.narg(decided_by), sqlc.narg(decided_at));
+
+-- A newer extraction of these people (their fields changed in JobAdder):
+-- what their résumé fixed is sorted again at the next reading.
+-- name: ForgetJobadderCvChecks :exec
+WITH gone AS (DELETE FROM jobadder_cv_fix WHERE person_id = ANY(@person_ids::text[]))
+DELETE FROM jobadder_cv_reading WHERE person_id = ANY(@person_ids::text[]);
+
+-- name: DeleteJobadderCvFixesOfPeople :exec
+DELETE FROM jobadder_cv_fix WHERE person_id = ANY(@person_ids::text[]);
+
+-- How far the check is: people still in the archive, those with a file of
+-- their own, and their readings by status.
+-- name: JobadderCvCounts :one
+SELECT
+  (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL)::int AS people,
+  (SELECT count(*) FROM jobadder_person p WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
+     AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.person_id = p.id AND f.note_id IS NULL))::int AS with_files,
+  (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
+     WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND r.status = 'read')::int AS read,
+  (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
+     WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND r.status IN ('extracting', 'reading'))::int AS reading,
+  (SELECT count(*) FROM jobadder_cv_reading r JOIN jobadder_person p ON p.id = r.person_id
+     WHERE p.candidate_id IS NULL AND p.erased_at IS NULL AND r.status = 'failed')::int AS failed;
+
+-- name: JobadderCvGroups :many
+SELECT f.field, f.kind, f.state, count(*)::int AS people
+FROM jobadder_cv_fix f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
+GROUP BY f.field, f.kind, f.state
+ORDER BY f.field, f.kind, f.state;
+
+-- One group's people, a page at a time (by person).
+-- name: JobadderCvFixRows :many
+SELECT f.*, p.jobadder_id, p.first_name, p.last_name
+FROM jobadder_cv_fix f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id IS NULL AND p.erased_at IS NULL
+  AND f.field = @field AND f.kind = @kind AND f.state = @state AND f.person_id > @after::text
+ORDER BY f.person_id
+LIMIT @row_limit;
+
+-- Accept or skip: these people of the group (all of it when person_ids is
+-- null), only while they are in the archive.
+-- name: DecideJobadderCvFixes :many
+UPDATE jobadder_cv_fix f SET state = @to_state, decided_by = @decided_by, decided_at = now()
+FROM jobadder_person p
+WHERE p.id = f.person_id AND p.candidate_id IS NULL AND p.erased_at IS NULL
+  AND f.field = @field AND f.kind = @kind AND f.state = @state AND f.state <> @to_state
+  AND (sqlc.narg(person_ids)::text[] IS NULL OR f.person_id = ANY(sqlc.narg(person_ids)::text[]))
+RETURNING f.person_id;
+
+-- What Bring into HyPlug uses instead of JobAdder's values.
+-- name: AcceptedJobadderCvFixes :many
+SELECT field, cv_value FROM jobadder_cv_fix WHERE person_id = @person_id AND state = 'accepted';
+
+-- A name the CV reader read that an owner or admin skipped (the CV's was
+-- wrong), with the reader that read it: kept as a correction of that
+-- reading once the résumé is a CV in HyPlug.
+-- name: SkippedJobadderCvName :one
+SELECT f.decided_by, r.reader, r.file_id FROM jobadder_cv_fix f JOIN jobadder_cv_reading r ON r.person_id = f.person_id
+WHERE f.person_id = @person_id AND f.field = 'name' AND f.kind = 'fix' AND f.state = 'skipped' AND f.decided_by IS NOT NULL
+  AND r.reader IS NOT NULL;

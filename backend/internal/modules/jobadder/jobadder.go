@@ -16,6 +16,7 @@
 //	import*.go      hp jobadder-import (internal/export reads MigratorX's export)
 //	service.go      use cases: one transaction each, rules + storage + audit
 //	bring.go        Bring into HyPlug
+//	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/jobadder.sql); private to this module
 package jobadder
@@ -28,7 +29,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
@@ -38,6 +41,7 @@ type Files interface {
 	Put(key string, data []byte) error
 	Delete(key string) error
 	Open(key string) (*os.File, error)
+	SignedURL(key string, ttl time.Duration) string // a link the AI worker downloads a résumé by
 }
 
 // Incoming is an archive person as the candidates module takes them.
@@ -68,11 +72,27 @@ type Notes interface {
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the
-// documents module): added is false when the profile has no room for it or
-// HyPlug does not take its kind; undo removes a file kept, if the
+// documents module): documentID is "" when the profile has no room for it
+// or HyPlug does not take its kind; undo removes a file kept, if the
 // transaction rolls back.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (added bool, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (documentID string, undo func(), err error)
+}
+
+// CVReader is HyPlug's CV reader for the archive's résumés (the documents
+// module), in the caller's transaction: how a résumé's text is read now
+// (as document.parse_cv's payload: the rules, the AI only as a CV's
+// reading would use it, salary taken out of what it reads), what a reading
+// keeps (values quoted in the text), its AI tokens counted, the values a
+// reading gives a candidate (CVValues), and a name it read that a person
+// said was wrong, kept as a correction once the résumé is a CV in HyPlug.
+type CVReader interface {
+	CleanText(text string) string
+	ReadingOf(ctx context.Context, tx pgx.Tx, tenantID, text, fileName string, kept []api.AiAnswer) (api.DocumentParseCvJob, error)
+	Grounded(ctx context.Context, tx pgx.Tx, text, fileName string, profile api.ParsedProfile) (api.ParsedProfile, error)
+	ReadingAI(ctx context.Context, tx pgx.Tx, tenantID, sourceID, runKey string, who *string, tokens int64) error
+	Values(profile api.ParsedProfile) CVValues
+	NameCorrected(ctx context.Context, tx pgx.Tx, documentID, candidateID, reader, actorID string) error
 }
 
 // CompanyIn is a JobAdder company as the companies module takes it.
@@ -158,6 +178,9 @@ type Deps struct {
 	Jobs       Jobs
 	Placements Placements
 	Bin        Bin
+	Reader     CVReader
+	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
+	MaxCVBytes int64
 	// Zone is the agency's time zone (HP_TIME_ZONE): the day and year a
 	// JobAdder job was made there, as JobAdder's own reports count them.
 	Zone *time.Location
@@ -195,4 +218,31 @@ type PersonName struct {
 // who imported placements are about.
 func (m *Module) People(ctx context.Context, tx pgx.Tx, ids []string) (map[string]PersonName, error) {
 	return m.service.peopleNamed(ctx, tx, ids)
+}
+
+// ReadCVs queues reading the archive's résumés (the CV check, hp
+// jobadder-read-cvs), as p (the system for the command).
+func (m *Module) ReadCVs(ctx context.Context, p authz.Principal, opts ReadOptions) (ReadCounts, error) {
+	return m.service.ReadCVs(ctx, p, opts)
+}
+
+// CVCheck is how far the CV check is, and its groups (hp jobadder-read-cvs).
+func (m *Module) CVCheck(ctx context.Context, p authz.Principal) (CheckSummary, error) {
+	return m.service.CheckSummary(ctx, p)
+}
+
+// JobHandlers returns the handlers for this module's jobs on the core queue.
+func (m *Module) JobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{
+		api.JobKindJobadderCvExtracted: m.service.saveCVText,
+		api.JobKindJobadderCvReadDone:  m.service.saveCVReading,
+	}
+}
+
+// DeadJobHandlers marks a résumé's reading failed when its job is given up.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{
+		api.JobKindJobadderCvExtract: m.service.cvJobDied,
+		api.JobKindJobadderCvRead:    m.service.cvJobDied,
+	}
 }

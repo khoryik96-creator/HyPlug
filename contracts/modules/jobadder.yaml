@@ -20,12 +20,35 @@ x-module:
     candidate is made; the archive row then opens the live candidate.
     Archive people have no owner here: like a candidate nobody owns, only
     roles that see every candidate see them.
-  permissions: {}
+  permissions:
+    jobadder.cv_check:manage:
+      description: "Read the JobAdder archive's résumés with HyPlug's CV reader before anyone is brought in, and review what they fix (1.206.0): JobAdder's names, titles, employers and locations set beside the CV's."
+      roles: [owner, admin]
   errorCodes:
     JOBADDER_ALREADY_BROUGHT:
       status: 409
       description: "This JobAdder person is in HyPlug already (brought in before). details: candidateId."
-  jobs: {}
+  jobs:
+    jobadder.cv_extract:
+      queue: ai
+      payload: JobadderCvExtractJob
+      priority: low
+      description: "Take the text out of an archive person's newest résumé, to read it before they are brought in (1.206.0; Python AI worker)."
+    jobadder.cv_extracted:
+      queue: core
+      payload: JobadderCvExtractedJob
+      priority: low
+      description: "Keep a résumé's text beside its archive person, then queue reading it as a CV is read (Go worker)."
+    jobadder.cv_read:
+      queue: ai
+      payload: JobadderCvReadJob
+      priority: low
+      description: "Read an archive résumé's details with HyPlug's CV reader: the rules first, the AI only where a CV's reading would use it (the company's provider and allowance; never salary) (Python AI worker)."
+    jobadder.cv_read_done:
+      queue: core
+      payload: JobadderCvReadDoneJob
+      priority: low
+      description: "Keep what was read (only values quoted in the résumé) and sort each field against JobAdder's: fixed from the CV, flagged, or left (Go worker)."
 
 paths:
   /v1/jobadder/people:
@@ -135,6 +158,120 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/jobadder/cv-check:
+    get:
+      operationId: getJobadderCvCheck
+      tags: ["jobadder"]
+      summary: "The archive's CV check: how many résumés are read, and what they fix, in groups with counts"
+      description: >
+        People still in the archive only (not brought in, not deleted for
+        good). Each group is one field, one sort (fix: the CV's value is
+        used; conflict: flagged, nothing changes until accepted) and one
+        state (accepted, pending, skipped), with how many people are in it.
+      x-permission: jobadder.cv_check:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderCvCheck' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/jobadder/cv-check/read:
+    post:
+      operationId: readJobadderCvs
+      tags: ["jobadder"]
+      summary: "Read the archive's résumés in the background (each person's newest), before anyone is brought in"
+      description: >
+        Queues HyPlug's CV reader for archive people not brought in yet:
+        the rules first, the AI only where a CV's reading would use it (the
+        company's provider and allowance; salary never goes to it). Someone
+        already read (their newest résumé) is not read again unless again
+        is true. Nobody is made a candidate. limit reads that many at most
+        (e.g. 200 to try it first).
+      x-permission: jobadder.cv_check:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobadderCvReadRequest' }
+      responses:
+        '200':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderCvReadQueued' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/jobadder/cv-check/fixes:
+    get:
+      operationId: listJobadderCvFixes
+      tags: ["jobadder"]
+      summary: "One group's people: JobAdder's value beside the CV's"
+      x-permission: jobadder.cv_check:manage
+      parameters:
+        - { name: field, in: query, required: true, schema: { $ref: '#/components/schemas/JobadderCvField' } }
+        - { name: kind, in: query, required: true, schema: { $ref: '#/components/schemas/JobadderCvKind' } }
+        - { name: state, in: query, required: true, schema: { $ref: '#/components/schemas/JobadderCvState' } }
+        - { name: after, in: query, schema: { $ref: '#/components/schemas/JobadderPersonId' }, description: "The last person of the page before." }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderCvFixList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/jobadder/cv-check/decide:
+    post:
+      operationId: decideJobadderCvFixes
+      tags: ["jobadder"]
+      summary: "Accept or skip the CV's value for some people of a group (or all of it)"
+      description: >
+        Accept uses the CV's value when the person is brought in; Skip keeps
+        JobAdder's (an accepted fix skipped is undone). Only people still in
+        the archive change; a person skipping a name the CV reader read is
+        kept as a correction of that reading once they are brought in.
+      x-permission: jobadder.cv_check:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobadderCvDecision' }
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderCvDecided' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/jobadder/people/{personId}/cv-check:
+    parameters:
+      - $ref: '#/components/parameters/JobadderPersonIdPath'
+    get:
+      operationId: getJobadderPersonCvCheck
+      tags: ["jobadder"]
+      summary: "What reading an archive person's résumé found: each field JobAdder's beside the CV's, and what Bring into HyPlug uses"
+      x-permission: candidates:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderPersonCvCheck' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   parameters:
     JobadderPersonIdPath:
@@ -165,6 +302,8 @@ components:
         currentTitle: { type: string, nullable: true }
         currentEmployer: { type: string, nullable: true }
         lastActiveAt: { type: string, format: date-time, nullable: true, description: "When their record last changed in JobAdder (else when it was made)." }
+        jobadderName: { type: string, description: "JobAdder's own name for them when their CV's replaced it (1.206.0): fullName is the CV's." }
+        candidateId: { allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "Brought into HyPlug as this candidate: found by JobAdder's name, which the CV's replaced." }
     JobadderPersonList:
       type: object
       required: [items, more]
@@ -253,3 +392,172 @@ components:
         notesAdded: { type: integer }
         filesAdded: { type: integer }
         filesLeft: { type: integer, description: "Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)." }
+
+    # --- The archive's CV check (1.206.0) ---
+    JobadderCvField:
+      type: string
+      enum: [name, title, employer, location, email, phone]
+    JobadderCvKind:
+      type: string
+      enum: [fix, conflict]
+      description: "fix: the CV's value is used (accepted unless skipped); conflict: the names do not match at all (often the wrong CV attached in JobAdder), nothing changes unless accepted."
+    JobadderCvState:
+      type: string
+      enum: [accepted, pending, skipped]
+    JobadderCvReason:
+      type: string
+      enum: [empty, junk, fuller, style, newer, mismatch]
+      description: "empty: JobAdder has none; junk: JobAdder's is a file name, an email, the placeholder; fuller: the CV's has every word of JobAdder's and more; style: only capitals, spacing or order differ; newer: the CV is newer than JobAdder's last change; mismatch: the names do not match."
+    JobadderCvReadRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit: { type: integer, minimum: 1, maximum: 100000, description: "Read at most this many people (all when left out)." }
+        again: { type: boolean, default: false, description: "Read again people read before (their newest résumé)." }
+    JobadderCvReadQueued:
+      type: object
+      required: [queued, alreadyRead, noResume, tooLarge]
+      properties:
+        queued: { type: integer, description: "People whose newest résumé is now being read." }
+        alreadyRead: { type: integer, description: "Left as they were: read before (or being read)." }
+        noResume: { type: integer, description: "People in the archive with no résumé to read." }
+        tooLarge: { type: integer, description: "Résumés larger than HyPlug takes as a CV: not read." }
+    JobadderCvGroup:
+      type: object
+      required: [field, kind, state, count]
+      properties:
+        field: { $ref: '#/components/schemas/JobadderCvField' }
+        kind: { $ref: '#/components/schemas/JobadderCvKind' }
+        state: { $ref: '#/components/schemas/JobadderCvState' }
+        count: { type: integer }
+    JobadderCvCheck:
+      type: object
+      required: [people, withResume, read, reading, failed, groups]
+      properties:
+        people: { type: integer, description: "People still in the archive." }
+        withResume: { type: integer, description: "Of them, those with files of their own (résumés, mostly; a cover letter alone is not read)." }
+        read: { type: integer, description: "Résumés read." }
+        reading: { type: integer, description: "Résumés being read now." }
+        failed: { type: integer, description: "Résumés that could not be read (no text, a damaged file)." }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderCvGroup' }
+    JobadderCvFix:
+      type: object
+      required: [personId, jobadderName, field, kind, reason, jobadderValue, cvValue, state, decidedAt]
+      properties:
+        personId: { $ref: '#/components/schemas/JobadderPersonId' }
+        jobadderName: { type: string, description: "Their name in JobAdder, as written (\"JobAdder 7\" when it has none)." }
+        field: { $ref: '#/components/schemas/JobadderCvField' }
+        kind: { $ref: '#/components/schemas/JobadderCvKind' }
+        reason: { $ref: '#/components/schemas/JobadderCvReason' }
+        jobadderValue: { type: string, nullable: true, description: "JobAdder's value, as written (null: none)." }
+        cvValue: { type: string, description: "What their CV says." }
+        state: { $ref: '#/components/schemas/JobadderCvState' }
+        decidedAt: { type: string, format: date-time, nullable: true, description: "When a person accepted or skipped it (null: as sorted)." }
+    JobadderCvFixList:
+      type: object
+      required: [items, more]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderCvFix' }
+        more: { type: boolean }
+    JobadderCvDecision:
+      type: object
+      additionalProperties: false
+      required: [field, kind, state, accept]
+      properties:
+        field: { $ref: '#/components/schemas/JobadderCvField' }
+        kind: { $ref: '#/components/schemas/JobadderCvKind' }
+        state: { allOf: [{ $ref: '#/components/schemas/JobadderCvState' }], description: "The group decided: its people in this state now." }
+        accept: { type: boolean, description: "true: use the CV's value; false: keep JobAdder's." }
+        personIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/JobadderPersonId' }
+          description: "These people of the group; left out: the whole group (Accept all)."
+    JobadderCvDecided:
+      type: object
+      required: [changed]
+      properties:
+        changed: { type: integer }
+    JobadderCvReadingStatus:
+      type: string
+      enum: [not_read, extracting, reading, read, failed]
+    JobadderPersonCvCheck:
+      type: object
+      required: [status, fileName, readAt, error, reader, fixes]
+      properties:
+        status: { $ref: '#/components/schemas/JobadderCvReadingStatus' }
+        fileName: { type: string, nullable: true, description: "The résumé read (their newest)." }
+        readAt: { type: string, format: date-time, nullable: true }
+        error: { type: string, nullable: true, description: "Why it could not be read." }
+        reader: { type: string, nullable: true, description: "The CV reader that read it, e.g. rules@16+ai-history." }
+        fixes:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderCvFix' }
+
+    # --- Its jobs ---
+    JobadderCvExtractJob:
+      type: object
+      additionalProperties: false
+      required: [personId, downloadUrl, contentType, fileName, sizeBytes]
+      properties:
+        personId: { $ref: '#/components/schemas/JobadderPersonId' }
+        downloadUrl: { type: string, description: A short-lived signed link to the résumé. }
+        contentType: { type: string }
+        fileName: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+    JobadderCvExtractedJob:
+      type: object
+      additionalProperties: false
+      required: [personId, status, text, extractor, errorMessage]
+      properties:
+        personId: { $ref: '#/components/schemas/JobadderPersonId' }
+        status: { $ref: '#/components/schemas/ExtractionStatus' }
+        text:
+          type: string
+          nullable: true
+          pattern: '^[^\x00]*$'
+          description: The résumé's plain text, with NUL characters removed.
+        extractor: { type: string }
+        errorMessage: { type: string, nullable: true }
+    JobadderCvReadJob:
+      type: object
+      additionalProperties: false
+      required: [personId, text]
+      description: "As document.parse_cv's payload, for an archive person's résumé."
+      properties:
+        personId: { $ref: '#/components/schemas/JobadderPersonId' }
+        text: { type: string, pattern: '^[^\x00]*$', description: "The résumé's saved text, so quotes match it exactly." }
+        fileName: { type: string, maxLength: 255, description: "The file's name, a hint to the candidate's name." }
+        useAi: { type: boolean, description: "The AI may help, as a CV's reading would: the AI is on and the company has allowance left." }
+        industries:
+          type: array
+          maxItems: 400
+          items: { type: string, maxLength: 120 }
+        aiText: { type: string, pattern: '^[^\x00]*$', description: "What the AI may read: the text with salary figures taken out." }
+        ai: { $ref: '#/components/schemas/AiAccess' }
+        runKey: { type: string, maxLength: 200, description: "This reading, sent back unchanged: its AI use counts once." }
+        aiAnswers:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AiAnswer' }
+        learned: { $ref: '#/components/schemas/CvReaderModel' }
+    JobadderCvReadDoneJob:
+      type: object
+      additionalProperties: false
+      required: [personId, profile, errorMessage]
+      properties:
+        personId: { $ref: '#/components/schemas/JobadderPersonId' }
+        profile: { allOf: [{ $ref: '#/components/schemas/ParsedProfile' }], nullable: true }
+        errorMessage: { type: string, nullable: true }
+        aiTokens: { type: integer, minimum: 0 }
+        runKey: { type: string, maxLength: 200 }
+        aiAnswers:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AiAnswer' }
+        aiChecksSaved: { type: integer, minimum: 0, maximum: 3 }
