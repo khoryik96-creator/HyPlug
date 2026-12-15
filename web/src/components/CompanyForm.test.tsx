@@ -21,6 +21,11 @@ const company: Company = {
   createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
 };
 
+/** The companies in HyPlug with a LinkedIn page (none by default), as the check before saving asks for them. */
+const withPages = (owners: { id: string; name: string }[] = []) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/companies"
+  ? ok({ items: owners.map((o) => ({ ...company, ...o })) })
+  : ok({ items: [], version: 1 }))) as never);
+
 const change = (label: string, value: string) => {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 };
@@ -51,6 +56,7 @@ describe("company form", () => {
   });
 
   it("guesses a new company's name from its addresses, and reads its website once saved", async () => {
+    withPages();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(company));
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-foods-berhad");
@@ -64,6 +70,7 @@ describe("company form", () => {
   });
 
   it("stops guessing once the name is typed, and reads nothing without a website", async () => {
+    withPages();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(company));
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju");
@@ -165,22 +172,23 @@ describe("company form", () => {
       size: "51-200 employees", website: "https://maju.example.my", headquarters: "Shah Alam", about: "Trucks across the peninsula.",
     } }));
     stopCompanion = fake.stop;
+    withPages();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(company));
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} onSaved={vi.fn()} />);
     change("LinkedIn page", "my.linkedin.com/company/maju-logistik/about");
     change("City", "Klang");
     fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
-    expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, size, website, about.");
+    expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, size, website, about, country.");
     expect(fake.asked[0]).toMatchObject({ action: "companyAbout", args: { company_url: "https://www.linkedin.com/company/maju-logistik/" } });
     expect(screen.getByLabelText<HTMLInputElement>("Name").value, "LinkedIn's name replaces the one guessed from the address").toBe("Maju Logistik Sdn Bhd");
     fireEvent.click(screen.getByRole("button", { name: "Add company" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toMatchObject({ name: "Maju Logistik Sdn Bhd", size: "medium", website: "https://maju.example.my", city: "Klang",
+    expect(sentBody(post)).toMatchObject({ name: "Maju Logistik Sdn Bhd", size: "medium", website: "https://maju.example.my", city: "Klang", country: "MY",
       industryHint: "Truck Transportation", about: "Trucks across the peninsula.", fillFromWebsite: true, nameGuessed: false });
     expect((sentBody(post) as { industry?: string }).industry, "LinkedIn's industry is a hint, never one of ours").toBeFalsy();
   });
 
-  it("fills the city from LinkedIn's headquarters when it is empty", async () => {
+  it("fills the city and country from LinkedIn's headquarters when they are empty", async () => {
     const fake = fakeCompanion(() => ({ result: {
       company_url: "https://www.linkedin.com/company/maju-logistik/", name: "Maju Logistik Sdn Bhd", industry: "", size: "",
       website: "", headquarters: "Shah Alam, Selangor", about: "",
@@ -189,8 +197,9 @@ describe("company form", () => {
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
     fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
-    expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, city.");
+    expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, city, country.");
     expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Shah Alam");
+    expect(screen.getByLabelText<HTMLInputElement>("Country (2-letter code)").value, "as a lead's new company gets it").toBe("MY");
   });
 
   it("says why LinkedIn could not be read, and offers the companion when it is not installed", async () => {

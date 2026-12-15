@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.199.0
+- Add company has a Find on LinkedIn box beside the LinkedIn page: type a name such as Meta (it starts with the Name), pick the right one from what LinkedIn shows, and its page, name, website, size, city and country fill in. It needs the HyPlug LinkedIn companion; without it, paste the page.
+- HyPlug now warns before adding a company whose LinkedIn page another company in HyPlug already has, and offers to open that one instead.
+
 ## 1.197.1
 - The dashboard no longer has the four numbers at the top (open jobs, in progress, moved this week, placed in 30 days), and the Today list shows five rows at a time: scroll inside it for the rest.
 
