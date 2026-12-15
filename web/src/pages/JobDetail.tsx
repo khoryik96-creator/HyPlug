@@ -27,6 +27,7 @@ import { type Section, SectionTabs } from "../components/SectionTabs";
 import { countryName, formatDay } from "../labels";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
+import { useRememberedSection } from "../components/rememberedSection";
 
 type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "links" | "assistant";
 
@@ -36,7 +37,8 @@ const LINKED: JobTab[] = ["ads", "links"];
 /** One job: the pipeline on top, the rest in tabs. Render it with key={id} so edit state never carries over. */
 export function JobDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<JobTab>(() => LINKED.find((t) => t === hashParam("tab")) ?? "activity");
+  // A link to a tab (?tab=: the bell's ads, a client's answer): there at once. Else the section last open on it (1.204.0).
+  const [tab, setTab] = useRememberedSection<JobTab>(`job:${id}`, LINKED.find((t) => t === hashParam("tab")) ?? null, "activity");
   const [linkFor, setLinkFor] = useState<LinkCandidate[] | null>(null);
   const canShare = permissions.includes("shortlists:share");
   const links = useClientShortlists(id, canShare); // their count on the tab

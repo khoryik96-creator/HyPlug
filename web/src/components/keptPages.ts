@@ -6,32 +6,46 @@
 // it, marked red meanwhile). Work that finishes while you are elsewhere keeps
 // the page until you have looked at it (its tab turns green). Closing that
 // tab asks first. Leaving HyPlug itself (closing the browser tab) still
-// asks, as before.
+// asks, as before. Work that can be started again (Find HR reading LinkedIn)
+// holds its page "busy": its tab is orange meanwhile, not red, and closing it
+// stops the work (1.204.0).
 import { createContext, useContext, useEffect, useId, useSyncExternalStore } from "react";
 
-/** A page kept: its key (the address it is at), what it is doing (said on its tab), and done once its work finished unseen. */
-export type KeptPage = { key: string; why: string; done: boolean };
+/** live: work that cannot be redone (a call recorded, words typed): red. busy: work that can be started again (Find HR): orange. */
+export type HoldTone = "live" | "busy";
+/** A page kept: its key (the address it is at), what it is doing (said on its tab), its tone, and done once its work finished unseen. */
+export type KeptPage = { key: string; why: string; done: boolean; tone: HoldTone };
+type Hold = { why: string; tone: HoldTone };
 
-const holds = new Map<string, Map<string, string>>(); // page → holder → why
-const finished = new Set<string>(); // its work finished while it was hidden: kept until looked at
+const holds = new Map<string, Map<string, Hold>>(); // page → holder → what it is doing
+const finished = new Map<string, HoldTone>(); // its work finished while it was hidden: kept until looked at
+const owed = new Set<string>(); // live work finished there, hidden, while other work went on: not to be lost with it
 let shown = ""; // the page on screen
 let kept: KeptPage[] = [];
 const listeners = new Set<() => void>();
 
 /** What a page whose work finished unseen says on its tab. */
 export const FINISHED = "Finished: open it to check and save";
+/** What a page whose busy work (Find HR) finished unseen says on its tab: nothing to save. */
+export const FINISHED_BUSY = "Finished: open it to see what it found";
 
 function changed() {
-  const working = [...holds].map(([key, by]) => ({ key, why: [...by.values()].at(-1) ?? "", done: false }));
-  kept = [...working, ...[...finished].filter((k) => !holds.has(k)).map((key) => ({ key, why: FINISHED, done: true }))];
+  const working = [...holds].map(([key, by]) => {
+    const all = [...by.values()];
+    const top = all.filter((h) => h.tone === "live").at(-1) ?? all.at(-1); // work that cannot be redone says so first
+    return { key, why: top?.why ?? "", done: false, tone: top?.tone ?? "live" };
+  });
+  const done = [...finished].filter(([k]) => !holds.has(k)).map(([key, tone]) => ({ key, why: tone === "busy" ? FINISHED_BUSY : FINISHED, done: true, tone }));
+  kept = [...working, ...done];
   for (const l of listeners) l();
 }
 
-/** A part of the page at key holds it, for why. */
-export function holdPage(key: string, holder: string, why: string) {
-  const by = holds.get(key) ?? new Map<string, string>();
-  if (by.get(holder) === why) return;
-  by.set(holder, why);
+/** A part of the page at key holds it, for why (live: red on its tab; busy: orange). */
+export function holdPage(key: string, holder: string, why: string, tone: HoldTone = "live") {
+  const by = holds.get(key) ?? new Map<string, Hold>();
+  const had = by.get(holder);
+  if (had?.why === why && had.tone === tone) return;
+  by.set(holder, { why, tone });
   holds.set(key, by);
   finished.delete(key);
   changed();
@@ -40,11 +54,14 @@ export function holdPage(key: string, holder: string, why: string) {
 /** That part lets go: a page shown is no longer kept; one hidden is kept until looked at. */
 export function releasePage(key: string, holder: string) {
   const by = holds.get(key);
-  if (!by?.delete(holder)) return; // given up already (its tab closed)
+  const had = by?.get(holder);
+  if (!by || !had) return; // given up already (its tab closed)
+  by.delete(holder);
   if (by.size === 0) {
     holds.delete(key);
-    if (key !== shown) finished.add(key);
-  }
+    if (key !== shown) finished.set(key, had.tone === "live" || owed.has(key) ? "live" : "busy");
+    owed.delete(key);
+  } else if (had.tone === "live" && key !== shown) owed.add(key);
   changed();
 }
 
@@ -53,13 +70,17 @@ export function releasePage(key: string, holder: string) {
 export function letGoPage(key: string, holder: string) {
   const by = holds.get(key);
   if (!by?.delete(holder)) return;
-  if (by.size === 0) holds.delete(key);
+  if (by.size === 0) {
+    holds.delete(key);
+    if (owed.delete(key) && key !== shown) finished.set(key, "live"); // live work finished there meanwhile: still kept
+  }
   changed();
 }
 
 /** The page on screen now: once looked at, a finished page is kept no longer. */
 export function showPage(key: string) {
   shown = key;
+  owed.delete(key);
   if (finished.delete(key)) changed();
 }
 
@@ -79,6 +100,7 @@ export function dropPages(keys: string[]) {
   let any = false;
   for (const k of keys) {
     for (const give of [...(dropped.get(k) ?? [])]) give();
+    owed.delete(k);
     if (holds.delete(k)) any = true;
     if (finished.delete(k)) any = true;
   }
@@ -89,6 +111,7 @@ export function dropPages(keys: string[]) {
 export function forgetPages() {
   holds.clear();
   finished.clear();
+  owed.clear();
   shown = "";
   changed();
 }
@@ -111,14 +134,14 @@ export function usePageKept(): boolean {
   return useContext(PageContext) !== null;
 }
 
-/** Keeps this page, hidden, when you go elsewhere, while why is set. */
-export function useHoldPage(why: string | null) {
+/** Keeps this page, hidden, when you go elsewhere, while why is set (tone: see HoldTone). */
+export function useHoldPage(why: string | null, tone: HoldTone = "live") {
   const page = useContext(PageContext);
   const holder = useId();
   const key = page?.key;
   useEffect(() => {
     if (key === undefined || !why) return undefined;
-    holdPage(key, holder, why);
+    holdPage(key, holder, why, tone);
     return () => { releasePage(key, holder); };
-  }, [key, holder, why]);
+  }, [key, holder, why, tone]);
 }

@@ -8,8 +8,11 @@ import { usePageTitle } from "../pageTitle";
 
 export type TabKind = "candidate" | "contact" | "company" | "job";
 /** done: something finished on it (a CV formatted) since you last had it open.
- * unseen: opened behind the page you were on, and not looked at yet. */
-export type OpenTab = { href: string; kind: TabKind; label: string; done?: boolean; unseen?: boolean };
+ * unseen: opened behind the page you were on, and not looked at yet.
+ * at: when it was opened, or opened again, as a count (higher is later; none: before 1.204.0, the oldest).
+ * Where a tab is shown is its place in the list; which tabs go under "+N" and which one
+ * closes at MAX_TABS go by at (1.204.0), so a tab opened again is never the first to go. */
+export type OpenTab = { href: string; kind: TabKind; label: string; done?: boolean; unseen?: boolean; at?: number };
 
 /** At most this many tabs: opening another closes the one least recently opened. */
 export const MAX_TABS = 30;
@@ -38,8 +41,11 @@ function load(): OpenTab[] {
   try {
     const saved = JSON.parse(localStorage.getItem(key()) ?? "[]") as unknown;
     if (!Array.isArray(saved)) return [];
-    return saved.filter((t): t is OpenTab => typeof t === "object" && t !== null && typeof (t as OpenTab).href === "string"
-      && recordOf((t as OpenTab).href)?.href === (t as OpenTab).href && typeof (t as OpenTab).label === "string").slice(-MAX_TABS);
+    const ok = saved.filter((t): t is OpenTab => typeof t === "object" && t !== null && typeof (t as OpenTab).href === "string"
+      && recordOf((t as OpenTab).href)?.href === (t as OpenTab).href && typeof (t as OpenTab).label === "string")
+      .map((t) => (t.at === undefined || typeof t.at === "number" ? t : { ...t, at: undefined }));
+    const latest = new Set(newestFirst(ok).slice(0, MAX_TABS)); // the latest opened, in their places
+    return ok.filter((t) => latest.has(t));
   } catch { return []; }
 }
 
@@ -82,19 +88,43 @@ export function forgetTabs() {
 /** How many tabs of a kind show in the row; the others are under "+N" (OpenTabs). */
 export const INLINE = 4;
 
-/** Opens a record's tab (at the end), or keeps it where it is if open already.
- * behind: opened without going to it, so it is marked until it is looked at. */
-export function openTab(href: string, kind: TabKind, behind = false) {
+/** Opens a record's tab (at the end). One open already is left where it is, so
+ * the row does not shuffle as you go between its tabs, unless it was opened
+ * again from elsewhere than its tab (a list, a search, a link: `again`,
+ * 1.204.0) or from under its kind's "+N" (1.197.3): then it moves to the left
+ * of its kind's row. behind: opened without going to it, so a new tab is
+ * marked until it is looked at. Returns whether it was open already. */
+export function openTab(href: string, kind: TabKind, behind = false, again = false): boolean {
   const open = tabs.find((t) => t.href === href);
+  const at = Math.max(0, ...tabs.map((t) => t.at ?? 0)) + 1; // the latest
   if (open) {
-    // Opened again from under its kind's "+N" (1.197.3): it comes back to the row, on the left, as if just opened.
-    // One already in the row stays where it is, so the row does not shuffle as you go between its tabs.
     const same = tabs.filter((t) => t.kind === kind);
-    const hidden = same.length > INLINE + 1 && !same.slice(-INLINE).includes(open);
-    if (hidden && !behind) set([...tabs.filter((t) => t !== open), open]);
-    return;
+    const hidden = same.length > INLINE + 1 && !newestFirst(same).slice(0, INLINE).includes(open);
+    if (again || (hidden && !behind)) set(toLeft(tabs, open).map((t) => (t === open ? { ...t, at } : t))); // the latest now: in its row
+    return true;
   }
-  set([...tabs, { href, kind, label: "", ...(behind && { unseen: true }) }].slice(-MAX_TABS));
+  const added = [...tabs, { href, kind, label: "", at, ...(behind && { unseen: true }) }];
+  // Over the cap: the one opened (or opened again) longest ago closes.
+  const oldest = added.length > MAX_TABS ? newestFirst(added).at(-1) : undefined;
+  set(added.filter((t) => t !== oldest));
+  return false;
+}
+
+/** The tabs, the latest opened (or opened again) first; those from before 1.204.0
+ * (no at) by their place in the list. Pure: unit tested. */
+export function newestFirst<T extends { at?: number }>(list: T[]): T[] {
+  return list.map((t, i) => ({ t, i })).sort((a, b) => (b.t.at ?? 0) - (a.t.at ?? 0) || b.i - a.i).map(({ t }) => t);
+}
+
+/** The tabs with this one moved to where its kind's row shows it left-most: a
+ * full row (with "+N") shows its newest on the left (1.129.0), so it goes last;
+ * a shorter row shows them in order, so it goes before the others of its kind.
+ * Pure: unit tested. */
+export function toLeft<T extends { kind: TabKind }>(list: T[], tab: T): T[] {
+  const rest = list.filter((t) => t !== tab);
+  if (list.filter((t) => t.kind === tab.kind).length > INLINE + 1) return [...rest, tab];
+  const at = rest.findIndex((t) => t.kind === tab.kind);
+  return at < 0 ? [...rest, tab] : [...rest.slice(0, at), tab, ...rest.slice(at)];
 }
 
 /** Names a record's tab once its page knows the name. */

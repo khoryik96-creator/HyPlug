@@ -10,6 +10,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.location.hash = "";
+  sessionStorage.clear(); // the section last open on a candidate (1.204.0)
 });
 
 /** Answers the page's reads: the candidate (or `candidateResult`) and an empty document list. */
@@ -129,6 +130,7 @@ describe("candidate page", () => {
     expect(screen.queryByRole("region", { name: "CV beside the details" }), "the CV tab shows it already").toBeNull();
     expect(screen.queryByRole("button", { name: "CV beside" }), "no switch that would do nothing there").toBeNull();
     cleanup();
+    sessionStorage.clear(); // another visit: not back on the CV tab left open (1.204.0)
     await show(testCandidate(), ["candidates:read", "documents:read"]);
     expect(screen.getByRole("region", { name: "CV beside the details" }), "remembered").toBeTruthy();
     localStorage.removeItem("hp.cvBeside");

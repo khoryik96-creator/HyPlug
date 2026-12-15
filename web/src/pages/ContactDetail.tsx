@@ -18,6 +18,7 @@ import { MailboxBadge } from "../components/MailboxBadge";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
 import { hashParam } from "../hashQuery";
+import { useRememberedSection } from "../components/rememberedSection";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { roleLabel } from "../components/contactRole";
 import { Timeline } from "../components/Timeline";
@@ -36,7 +37,8 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const [editing, setEditing] = useState(false);
-  const [active, setActive] = useState<Tab>(() => (hashParam("tab") === "activity" ? "activity" : "details")); // a call just saved: there to see it
+  // A call just saved: there to see it; else the section last open on them (1.204.0).
+  const [active, setActive] = useRememberedSection<Tab>(`contact:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
   const [writing, setWriting] = useState(false);
   const contact = useQuery({
     queryKey: contactKey(id),

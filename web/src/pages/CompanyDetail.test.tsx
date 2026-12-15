@@ -9,6 +9,8 @@ import { CompanyList } from "./CompanyList";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  sessionStorage.clear();
+  window.location.hash = "";
 });
 
 const company: Company = {
@@ -33,6 +35,27 @@ const answers: Record<string, unknown> = {
 };
 
 describe("company pages", () => {
+  it("opens on the section last open on it, unless the address names one (1.204.0)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
+    const selected = () => screen.getByRole("tab", { selected: true }).textContent;
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Terms & benefits" }));
+    cleanup();
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
+    await screen.findByRole("tab", { name: "Terms & benefits" });
+    expect(selected(), "back on the section left open").toBe("Terms & benefits");
+    cleanup();
+    window.location.hash = `#/companies/${company.id}?tab=activity`;
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
+    await screen.findByRole("tab", { name: "Terms & benefits" });
+    expect(selected(), "the address wins").toBe("Activity");
+    cleanup();
+    window.location.hash = "";
+    renderWithClient(<CompanyDetail id="comp_01jbz6w0m0k8q9x2r3s4t5other" permissions={RECRUITER} />);
+    await screen.findByRole("tab", { name: "Terms & benefits" });
+    expect(selected(), "another company: its own").toBe("Details");
+  });
+
   it("says a company was made by the JobAdder import", async () => {
     const imported: Record<string, unknown> = { ...answers, "/v1/companies/{companyId}": { ...company, importedFrom: "jobadder" } };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(imported[path] ?? { items: [], nextCursor: null }))) as never);

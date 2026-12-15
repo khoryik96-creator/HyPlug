@@ -5,8 +5,10 @@
 // list can be narrowed to them (or to the new) to go through first; chosen
 // people are added as contacts (their email guessed from colleagues', then
 // verified like every new address). A click on a name opens the profile.
+// While a search runs its page is kept as it was left when you go elsewhere,
+// its tab orange until the search ends (1.204.0); closing that tab stops it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import { api, ApiError, type Company, type Schemas, unwrap } from "../api/client";
 import { companionAtLeast, companionCall, operationId, useCompanion } from "../companion";
@@ -17,6 +19,7 @@ import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindH
 import { ApolloEmailAction } from "./FindHRApolloRow";
 import { HRGuess, HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
 import { activeRuns, newRun, type Run, runScan, splitName, stopRun } from "./findHrRun";
+import { PageContext, useHoldPage, whenDropped } from "./keptPages";
 import { companyPage } from "./linkedinCompany";
 
 type Scan = Schemas["HrScan"];
@@ -27,6 +30,9 @@ const COUNTRIES: [Schemas["HrCountry"], string][] = [["MY", "Malaysia"], ["SG", 
 const DEFAULT_KEYWORDS = "talent acquisition, recruiter, recruitment, human resources, HR, people and culture";
 const NEEDS = "1.2.0";
 const newer = (v: string | null) => companionAtLeast(v, NEEDS);
+
+/** What a page kept for its search says on its record's tab. */
+export const FINDING = "Finding HR people on LinkedIn";
 
 export const hrScanKey = (companyId: string) => ["hr-scan", companyId] as const;
 
@@ -52,6 +58,10 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
   const [now, setNow] = useState(() => Date.now());
   const [datesAt, setDatesAt] = useState<{ done: number; of: number } | null>(null);
   const [tried, setTried] = useState<string[]>([]);
+  // A search going on keeps its page (on this tab) when you go elsewhere: its record's tab is orange meanwhile.
+  useHoldPage(running ? FINDING : null, "busy");
+  const at = useContext(PageContext)?.key;
+  useEffect(() => (at === undefined ? undefined : whenDropped(at, () => { const r = activeRuns.get(company.id); if (r) stopRun(r); })), [at, company.id]);
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => {
