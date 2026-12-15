@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.197.1
+- The dashboard no longer has the four numbers at the top (open jobs, in progress, moved this week, placed in 30 days), and the Today list shows five rows at a time: scroll inside it for the rest.
+
 ## 1.197.0
 - CVs are read better: names (with s/o, d/o, anak or a Chinese name in brackets), the location as town, state and country (Malaysia or Singapore added when the CV leaves it out), and each job's title and company, LinkedIn profile PDFs included.
 - CVs already in HyPlug are read again with the new rules when you next review their details.

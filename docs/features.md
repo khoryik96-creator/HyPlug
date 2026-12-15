@@ -2257,8 +2257,8 @@ the ad you are viewing, and AI-suggested titles.
   job's, its client's and the sender's, never one candidate's. The email is
   kept on each candidate's emails, and the job's activity says "emailed the
   client about N candidates".
-- **Dashboard** ✅: the week's numbers with their change (open jobs
-  added, candidates added, moved this week against last week); **Needs you
+- **Dashboard** ✅: (until 1.197.1, the week's numbers with their change:
+  open jobs added, candidates added, moved this week against last week); **Needs you
   today** (an offer about to lapse in red, today's interviews, jobs where
   someone waits over 7 days in amber, one line per job), the 5 most urgent
   with "Show all"; importing on one line; the open jobs as a heat map
@@ -3669,12 +3669,13 @@ accents), or add it. Excel files (.xlsx) directly: later.
 
 ## Dashboard
 
-✅ The home page: open jobs with candidates per stage, totals, candidates
-moved this week, placements in the last 30 days, and who has waited more than
-14 days in one stage. Since 1.191.0 its **Today** list (below) stands in
-for Needs you today, Your tasks, Offers to approve, Lead follow-ups and My
-upcoming interviews; the number tiles, Your activity, Import profiles, Get
-HyPlug ready and the Open jobs table stay as they were.
+✅ The home page: open jobs with candidates per stage, totals, and who has
+waited more than 14 days in one stage. Since 1.191.0 its **Today** list
+(below) stands in for Needs you today, Your tasks, Offers to approve, Lead
+follow-ups and My upcoming interviews; Your activity, Import profiles, Get
+HyPlug ready and the Open jobs table stay as they were. The number tiles
+(open jobs, in progress, moved this week, placed in 30 days) went in 1.197.1,
+at the owner's call.
 
 ✅ **Today list** (1.191.0; `today` module, `GET /v1/today`): one list of
 what needs you today, best first, at most 30 rows with how many there are in
@@ -3729,8 +3730,8 @@ next Monday at 8am; the row comes back then), **Stop** (a chaser only) and
 row's key only. The list also counts done today, how many today in all and
 put off until tomorrow. No salary, fee or note text is ever in a row.
 
-On the dashboard it sits under the number tiles (first, for someone whose
-saved order of blocks came before it): **Today** with its count, the
+On the dashboard it comes first (the number tiles above it went in
+1.197.1), five rows high with the rest scrolling inside it: **Today** with its count, the
 filters with theirs, each row's coloured tag, what and why, a dashed hint
 when a draft is ready, its main button and the small ones, and beside it
 **Done today** (done of all today, with a bar) and how many are put off

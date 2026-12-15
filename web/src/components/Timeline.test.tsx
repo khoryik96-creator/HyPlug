@@ -235,7 +235,7 @@ describe("timeline", () => {
 });
 
 describe("dashboard", () => {
-  it("shows the week's numbers, what needs you today, and the open jobs as a heat map", async () => {
+  it("shows the open jobs as a heat map, with no numbers above it (1.197.1)", async () => {
     const counts = { applied: 2, screening: 1, submitted: 3, interview: 1, offer: 0, placed: 1 };
     const none = { applied: 0, screening: 0, submitted: 0, interview: 0, offer: 0, placed: 0 };
     const jobId = "jo_01jbz6w0m0k8q9x2r3s4t5v6w7";
@@ -248,10 +248,7 @@ describe("dashboard", () => {
       }))) as never);
     renderWithClient(<Dashboard permissions={["pipeline:read"]} />);
     const job = (await screen.findByRole("link", { name: "Auditor" })).closest("tr") as HTMLElement;
-    const kpi = (label: string) => (screen.getByText(label, { selector: ".kpi-label" }).closest(".kpi") as HTMLElement).textContent;
-    expect(kpi("In progress")).toBe("In progress7▲ 5 added this week");
-    expect(kpi("Moved this week")).toBe("Moved this week3▼ 5 vs last week");
-    expect(kpi("Open jobs")).toBe("Open jobs1▲ 1 new this week");
+    expect(document.querySelector(".kpis"), "the four numbers are gone").toBeNull();
     await waitFor(() => { expect(job.querySelector(".last.old")?.textContent).toMatch(/^\d+ days ago$/); });
     expect(within(job).getByText("3").className).toBe("heat h2 stall"); // 3 submitted, 2 of them waiting
     expect(within(job).getByText("2").className).toBe("heat h2");

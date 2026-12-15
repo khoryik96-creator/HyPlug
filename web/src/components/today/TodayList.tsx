@@ -4,10 +4,11 @@
 // and how much of today is done. Chasers are drafts: nothing is sent until
 // the person sends it from the email composer.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, unwrap } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
+import { useRowsHigh } from "./fiveRows";
 import { type Composing, TodayCompose } from "./TodayCompose";
 import { FILTERS, type Filter, type TodayItem, updated } from "./todayModel";
 import { plainTitle, TodayRow } from "./TodayRow";
@@ -24,6 +25,8 @@ export function TodayList({ permissions }: { permissions: Permission[] }) {
   const [last, setLast] = useState<Choice | null>(null);
   const [composing, setComposing] = useState<Composing | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const rows = useRef<HTMLUListElement>(null);
+  useRowsHigh(rows, list.data?.items); // five rows shown, the rest scroll
   useEffect(() => { // "updated 5 minutes ago" keeps true
     const t = setInterval(() => { setNow(Date.now()); }, 60_000);
     return () => { clearInterval(t); };
@@ -60,7 +63,7 @@ export function TodayList({ permissions }: { permissions: Permission[] }) {
         {l.items.length === 0 && (
           <p className="td-empty muted">{l.counts.all === 0 ? "Nothing needs you right now." : "Nothing here right now."}</p>
         )}
-        <ul className="td-rows">
+        <ul className="td-rows" ref={rows}>
           {l.items.map((it) => (
             <TodayRow key={it.key} it={it} now={now} zone={me.data?.timeZone} may={may} busy={choose.isPending} onChoose={pick} onCompose={setComposing} />
           ))}
