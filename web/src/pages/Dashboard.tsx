@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, type Permission, unwrap } from "../api/client";
 import { summaryKey } from "../api/keys";
 import { ActivityProgress } from "../components/ActivityProgress";
 import { CvImports } from "../components/CvImports";
 import { DashboardBlocks } from "../components/DashboardBlocks";
-import { Change, Heat, HeatLegend, lastActivity } from "../components/heat";
+import { Heat, HeatLegend, lastActivity } from "../components/heat";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FirstRunGuide } from "../components/FirstRunGuide";
 import { useJobProgress } from "../components/JobProgressTable";
@@ -14,11 +14,7 @@ import { PeoplePicker, peopleLabel, useRememberedPeople } from "../components/Pe
 import { TodayList } from "../components/today/TodayList";
 import { OPEN_STAGES, STAGE } from "../labels";
 
-type Counts = Schemas["StageCounts"];
-
-const active = (c: Counts) => c.applied + c.screening + c.submitted + c.interview + c.offer;
-
-/** The home page: the numbers, the Today list (what needs you, best first), importing CVs, open jobs and their pipelines. */
+/** The home page: the Today list (what needs you, best first), importing CVs, open jobs and their pipelines. */
 export function Dashboard({ permissions, meId }: { permissions: Permission[]; meId?: string }) {
   // Owners and admins choose whose numbers: theirs, some people's, or the team's.
   const canChoose = permissions.includes("reports.team:read") && permissions.includes("reports:read");
@@ -52,16 +48,9 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
       </div>
       <FirstRunGuide permissions={permissions} />
       <DashboardBlocks blocks={[
-        { id: "numbers", label: "the numbers", node: (
-      <div className="kpis">
-        <a className="kpi" href="#/jobs"><span className="kpi-label">Open jobs</span><strong>{s.openJobs}</strong><Change by={s.openedLast7Days} text="{n} new this week" /></a>
-        <div className="kpi"><span className="kpi-label">In progress</span><strong>{active(s.stageCounts)}</strong><Change by={s.addedLast7Days} text="{n} added this week" /></div>
-        <div className="kpi"><span className="kpi-label">Moved this week</span><strong>{s.movedLast7Days}</strong><Change by={s.movedLast7Days - s.movedPrev7Days} text="{n} vs last week" /></div>
-        <div className="kpi"><span className="kpi-label">Placed in 30 days</span><strong>{s.placedLast30Days}</strong></div>
-      </div>
-        ) },
-        // One Today list (1.191.0) in place of Needs you today, Your tasks, Offers to approve, Lead follow-ups and
-        // My upcoming interviews; first in an order saved before it.
+        // The four numbers (open jobs, in progress, moved this week, placed in 30 days) are gone (1.197.1, the
+        // owner's call); an order saved with them still works. One Today list (1.191.0) in place of Needs you today,
+        // Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews; first in an order saved before it.
         ...(permissions.includes("today:read") ? [{ id: "today" as const, label: "Today", lead: true, node: <TodayList permissions={permissions} /> }] : []),
         ...(permissions.includes("reports:read") && meId
           // Whose: chosen in the panel too (1.176.0), the same choice as at the top.
