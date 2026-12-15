@@ -111,7 +111,7 @@ function FixView({ fix }: { fix: Fix }) {
   const buttons = (...which: { decision: Schemas["CompanionFixDecision"]["decision"]; label: string }[]) => (
     <p className="linkedin-changed-buttons">
       {which.map((b) => (
-        <button key={b.decision} type="button" disabled={decide.isPending} onClick={() => { decide.mutate(b.decision); }}>{b.label}</button>
+        <button key={b.decision} type="button" className={b.decision === "apply" ? "primary" : undefined} disabled={decide.isPending} onClick={() => { decide.mutate(b.decision); }}>{b.label}</button>
       ))}
     </p>
   );
@@ -132,7 +132,7 @@ function FixView({ fix }: { fix: Fix }) {
       return (
         <div className="linkedin-fix applied">
           <p>
-            <strong>Fix applied</strong>{fix.decidedAt && <> {timeAgo(fix.decidedAt)}</>}: every companion of the agency uses it within the
+            <strong>Fix applied</strong>{fix.decidedAt && <> on {formatWhen(fix.decidedAt)}</>}: every companion of the agency uses it within the
             hour. If a read still fails, undo it.
           </p>
           <Changes changes={fix.changes} />

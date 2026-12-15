@@ -34,13 +34,13 @@ const (
 
 // Why there is no fix, in plain words.
 const (
-	ReasonNothingMissing = "Every place this read looks for is still on the page: LinkedIn changed something a new selector cannot fix " +
-		"(the reader's code needs changing). No safe fix found: copy the page sample for a developer."
-	ReasonNoSafeFix = "No safe fix found: none of the AI's selectors found the right things in the page sample. " +
-		"Copy the page sample for a developer."
-	ReasonNoPlaces = "This read looked for no place a fix can change. No safe fix found: copy the page sample for a developer."
-	ReasonGaveUp   = "The AI could not suggest a fix. Try again."
-	ReasonReplaced = "Replaced by a newer fix of the same places."
+	// The page shows "No safe fix found — copy the page sample for a developer." above each reason.
+	ReasonNothingMissing = "Every place this read looks for is still on the page: LinkedIn changed something a new selector " +
+		"cannot fix, and the reader's code needs changing."
+	ReasonNoSafeFix = "None of the AI's selectors found the right things in the page sample."
+	ReasonNoPlaces  = "This read looked for no place a fix can change."
+	ReasonGaveUp    = "The AI could not suggest a fix. Try again."
+	ReasonReplaced  = "Replaced by a newer fix of the same places."
 )
 
 // optionalPlaces are places that are absent on most pages by design (a
