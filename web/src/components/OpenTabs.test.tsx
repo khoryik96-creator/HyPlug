@@ -277,6 +277,7 @@ it("brings a tab opened again from under \"+N\" back to the left; one in the row
   expect(names().slice(0, INLINE)).toEqual(["Person 6", "Person 5", "Person 4", "Person 3"]);
   view.rerender(<OpenTabs hash="#/candidates/cand_01" />); // Person 1, under "+3"
   expect(names().slice(0, INLINE), "on the left, as if just opened").toEqual(["Person 1", "Person 6", "Person 5", "Person 4"]);
-  view.rerender(<OpenTabs hash="#/candidates/cand_05" />); // in the row already
+  fireEvent.click(screen.getAllByRole("link", { name: /Person 5/ })[0] as HTMLElement); // in the row already, gone to from its tab
+  view.rerender(<OpenTabs hash="#/candidates/cand_05" />);
   expect(names().slice(0, INLINE), "the row does not shuffle").toEqual(["Person 1", "Person 6", "Person 5", "Person 4"]);
 });

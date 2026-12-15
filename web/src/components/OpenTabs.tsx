@@ -12,26 +12,29 @@
 // makes a browser tab). The strip stays at the
 // top as the page scrolls. A record's page kept behind the one shown (a call
 // still recorded or sorted there) is marked red on its tab, which goes back
-// to it; closing that tab asks first.
-import { type MouseEvent, useEffect, useState } from "react";
+// to it; closing that tab asks first. Work that can be started again there
+// (Find HR reading LinkedIn) marks it orange instead (1.203.0). Each kind is
+// one soft group in its colour, starting with its icon and how many are open
+// (1.203.0).
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { useNotifications } from "./Notifications";
 import { dropPages, useKeptPages } from "./keptPages";
-import { closeTabs, INLINE, markTabDone, nameTab, openTab, recordOf, seenTab, type TabKind, useOpenTabs } from "./openRecords";
+import { KIND, ORDER } from "./openTabKinds";
+import { closeTabs, INLINE, markTabDone, nameTab, type OpenTab, openTab, recordOf, seenTab, useOpenTabs } from "./openRecords";
 import { useCan } from "./useCan";
 
-const KIND: Record<TabKind, { word: string; plural: string; list: string }> = {
-  candidate: { word: "Candidate", plural: "Candidates", list: "#/candidates" },
-  contact: { word: "Contact", plural: "Contacts", list: "#/contacts" },
-  company: { word: "Company", plural: "Companies", list: "#/companies" },
-  job: { word: "Job", plural: "Jobs", list: "#/jobs" },
-};
-const ORDER = Object.keys(KIND) as TabKind[];
 /** Notifications that mean something finished on a record (its tab lights). */
 const FINISHED = new Set(["cv_formatted"]);
 
-/** Goes to another page of the app. */
-function goTo(href: string) { window.location.hash = href; }
+/** How long a tab opened again glows sky blue (1.203.0). */
+export const AGAIN_MS = 2600;
+/** The record the strip itself is going to (its tab clicked): not "opened again", so it does not move. */
+let byBar: string | null = null;
+const fromBar = (href: string) => { byBar = recordOf(href)?.href ?? null; };
+
+/** Goes to another page of the app, from the strip. */
+function goTo(href: string) { fromBar(href); window.location.hash = href; }
 
 export function OpenTabs({ hash }: { hash: string }) {
   const tabs = useOpenTabs();
@@ -43,7 +46,21 @@ export function OpenTabs({ hash }: { hash: string }) {
   const [anchor, setAnchor] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const bell = useNotifications(useCan("notifications:read"));
-  useEffect(() => { if (here) { openTab(here.href, here.kind); seenTab(here.href); } }, [here?.href, here?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A record open already and opened again from elsewhere than its tab (a list, a search, a link): it moves to
+  // the left of its kind's row and glows sky blue a moment (1.203.0). Not as the app opens, nor from its tab.
+  const [flash, setFlash] = useState<{ href: string; at: number } | null>(null);
+  useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => { setFlash(null); }, AGAIN_MS); return () => { clearTimeout(t); }; }, [flash]);
+  const was = useRef<string | null | undefined>(undefined); // the record shown before (undefined: none yet)
+  useEffect(() => {
+    const before = was.current;
+    was.current = here?.href ?? null;
+    const viaBar = byBar !== null && byBar === here?.href;
+    byBar = null;
+    if (!here) return;
+    const again = before !== undefined && before !== here.href && !viaBar;
+    if (openTab(here.href, here.kind, false, again) && again) setFlash({ href: here.href, at: Date.now() });
+    seenTab(here.href);
+  }, [here?.href, here?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   // Something finished on an open record you are not looking at: its tab lights green.
   useEffect(() => {
     for (const it of bell.data?.items ?? []) {
@@ -58,13 +75,13 @@ export function OpenTabs({ hash }: { hash: string }) {
       if (!link) return;
       if (link.closest(".open-tabs")) {
         // Middle-click on a tab here goes to it; Ctrl and Shift select tabs.
-        if (e.button === 1) { e.preventDefault(); window.location.assign(link.getAttribute("href") ?? "#/"); }
+        if (e.button === 1) { e.preventDefault(); fromBar(link.getAttribute("href") ?? ""); window.location.assign(link.getAttribute("href") ?? "#/"); }
         return;
       }
       const record = recordOf(link.getAttribute("href") ?? "");
       if (!record) return;
       e.preventDefault();
-      openTab(record.href, record.kind, record.href !== recordOf(window.location.hash)?.href);
+      if (openTab(record.href, record.kind, record.href !== recordOf(window.location.hash)?.href, true)) setFlash({ href: record.href, at: Date.now() });
       nameTab(record.href, link.textContent);
     };
     document.addEventListener("click", inBackground, true);
@@ -98,11 +115,11 @@ export function OpenTabs({ hash }: { hash: string }) {
   const close = (hrefs: string[]) => {
     const leaving = !!here && hrefs.includes(here.href);
     const working = kept.filter((k) => hrefs.includes(recordOf(k.key)?.href ?? ""));
-    // Work going on, or typed and not saved (typedHold.ts: on the page shown too), asks first.
-    if (working.length > 0) {
-      if (!window.confirm(`${working.map((k) => k.why).join(". ")}. Close and lose it?`)) return;
-      dropPages(working.map((k) => k.key));
-    }
+    // Work going on, or typed and not saved (typedHold.ts: on the page shown too), asks first;
+    // busy work finished (Find HR's people are saved as it reads) has nothing to lose.
+    const asks = working.filter((k) => !(k.done && k.tone === "busy"));
+    if (asks.length > 0 && !window.confirm(`${asks.map((k) => k.why).join(". ")}. Close and ${asks.every((k) => k.tone === "busy") ? "stop it" : "lose it"}?`)) return;
+    if (working.length > 0) dropPages(working.map((k) => k.key));
     closeTabs(hrefs);
     setSelected((s) => s.filter((h) => !hrefs.includes(h)));
     if (!here || !leaving) return;
@@ -130,21 +147,33 @@ export function OpenTabs({ hash }: { hash: string }) {
     setSelected([]);
   };
 
-  const tabEl = (t: (typeof tabs)[number], inMenu = false) => {
+  /** How a tab is marked: the one on screen, picked, its page working behind (live: red; busy: orange), finished unseen (green), opened unseen. */
+  const stateOf = (t: OpenTab) => {
     const current = here?.href === t.href;
-    const name = t.label || `${KIND[t.kind].word}…`;
-    const isPicked = picked.includes(t.href);
     const work = keptOn(t.href); // goes back to the page kept, as it was left
     const away = work && work.key !== hash ? work : undefined; // kept behind the page shown
-    const live = away && !away.done ? away : undefined; // its work going on: red
+    const live = away && !away.done && away.tone === "live" ? away : undefined; // its work going on: red
+    const busy = away && !away.done && away.tone === "busy" ? away : undefined; // work that can be redone going on: orange
     const done = (t.done && !current) || !!away?.done; // finished unseen: green
-    const unseen = t.unseen && !current && !done;
+    const unseen = !!t.unseen && !current && !done;
+    return { current, work, away, live, busy, done, unseen, picked: picked.includes(t.href), again: flash?.href === t.href };
+  };
+  /** The ring on a "+N" for what is in its list: the strongest first. */
+  const ringOf = (list: OpenTab[]) => {
+    const st = list.map(stateOf);
+    return st.some((x) => x.live) ? "live" : st.some((x) => x.busy) ? "busy" : st.some((x) => x.done) ? "done" : st.some((x) => x.unseen) ? "unseen" : undefined;
+  };
+  const tabEl = (t: OpenTab, inMenu = false) => {
+    const { current, work, away, live, busy, done, unseen, picked: isPicked, again } = stateOf(t);
+    const name = t.label || `${KIND[t.kind].word}…`;
+    const marks = [current && "current", isPicked && "picked", done && "done", unseen && "unseen", live && "live", busy && "busy", again && "again"].filter(Boolean).join(" ");
     return (
-      <span key={t.href} className={`open-tab${current ? " current" : ""}${isPicked ? " picked" : ""}${done ? " done" : ""}${unseen ? " unseen" : ""}${live ? " live" : ""}`}>
+      <span key={t.href} className={`open-tab${marks ? ` ${marks}` : ""}`}>
         <a href={work?.key ?? t.href} aria-current={current ? "page" : undefined}
-          onClick={(e) => { click(e, t.href); if (inMenu && !e.defaultPrevented) e.currentTarget.closest("details")?.removeAttribute("open"); }}
+          onClick={(e) => { click(e, t.href); if (!e.defaultPrevented) fromBar(t.href); if (inMenu && !e.defaultPrevented) e.currentTarget.closest("details")?.removeAttribute("open"); }}
           title={away ? `${name}: ${away.why.charAt(0).toLowerCase()}${away.why.slice(1)}` : done ? `${name}: finished (a CV is formatted)` : unseen ? `${name}: not opened yet` : `${KIND[t.kind].word}: ${name}`}>
           {live && <span className="open-tab-dot live" aria-label={live.why} />}
+          {busy && <span className="open-tab-dot busy" aria-label={busy.why} />}
           {done && <span className="open-tab-dot" aria-label={away?.done ? away.why : "finished"} />}
           {unseen && <span className="open-tab-dot new" aria-label="not opened yet" />}
           <span className="open-tab-name">{name}</span>
@@ -163,14 +192,17 @@ export function OpenTabs({ hash }: { hash: string }) {
       onKeyDown={(e) => { if (e.key === "Escape") setSelected([]); }}>
       <div className="open-tab-groups">
         {ORDER.filter((k) => tabs.some((t) => t.kind === k)).map((k) => {
-          const { inline, more } = inlineTabs(tabs.filter((t) => t.kind === k), here?.href);
+          const all = tabs.filter((t) => t.kind === k);
+          const { inline, more } = inlineTabs(all, here?.href);
+          const count = `${String(all.length)} ${(all.length === 1 ? KIND[k].word : KIND[k].plural).toLowerCase()} open`;
           return (
             <span key={k} className={`open-tab-group kind-${k}`} role="group" aria-label={KIND[k].plural}>
-              <span className="open-tab-group-name" aria-hidden="true">{KIND[k].plural}</span>
+              {/* Its icon and how many are open, in the kind's colour (the group's name is said by aria-label). */}
+              <span className="open-tab-group-head" aria-hidden="true" title={count}>{KIND[k].icon}<span className="open-tab-count">{all.length}</span></span>
               {inline.map((t) => tabEl(t))}
               {more.length > 0 && (
                 <details className="open-tab-more">
-                  <summary className={more.some((t) => t.done) ? "done" : more.some((t) => t.unseen) ? "unseen" : undefined} aria-label={`${String(more.length)} more ${KIND[k].plural.toLowerCase()}`}
+                  <summary className={ringOf(more)} aria-label={`${String(more.length)} more ${KIND[k].plural.toLowerCase()}`}
                     title={`${String(more.length)} more ${KIND[k].plural.toLowerCase()}`}>+{more.length}</summary>
                   <div className="open-tab-menu" role="dialog" aria-label={`More ${KIND[k].plural.toLowerCase()}`}>{more.map((t) => tabEl(t, true))}</div>
                 </details>
@@ -194,7 +226,7 @@ export function OpenTabs({ hash }: { hash: string }) {
                 const list = found.filter((t) => t.kind === k);
                 return list.length > 0 && (
                   <div key={k} className={`open-tab-menu-group kind-${k}`}>
-                    <span className="open-tab-group-name">{KIND[k].plural}</span>
+                    <span className="open-tab-group-name">{KIND[k].icon}{KIND[k].plural}<span className="open-tab-count">{list.length}</span></span>
                     {list.map((t) => tabEl(t, true))}
                   </div>
                 );

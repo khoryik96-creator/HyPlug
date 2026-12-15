@@ -23,6 +23,7 @@ import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { Timeline } from "../components/Timeline";
 import { hashParam } from "../hashQuery";
+import { useRememberedSection } from "../components/rememberedSection";
 
 type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
 
@@ -34,7 +35,8 @@ type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
 export function CompanyDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [active, setActive] = useState<Tab>(() => (hashParam("tab") === "activity" ? "activity" : "details")); // the bell's "mentioned you": there to see it
+  // The bell's "mentioned you": there to see it; else the section last open on it (1.203.0).
+  const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
   const company = useQuery({
     queryKey: companyKey(id),
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),

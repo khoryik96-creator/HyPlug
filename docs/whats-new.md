@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.203.0
+- The open records under the top bar are tidier: each kind is one soft coloured group with its icon and count, and every record is a white chip. All the marks stay: the one on screen, picked, new, finished (green) and a call going on (red). A Find HR search going on shows orange, then green.
+- A company you leave while Find HR searches comes back on Find HR, and each record reopens on the tab you last had open. A record opened again from a list or search moves to the left of its group and glows blue.
+
 ## 1.200.1
 - Expected salary written with the currency on both sides, such as "RM25,000 - RM30,000" or "SGD 8000 to SGD 9000", now reads as that range instead of asking you to enter one amount. Two different currencies ("RM 25k - SGD 30k") are still left for you to check.
 - A current salary with a bonus given as a range, such as "RM 29,500 + 1-2 months bonuses", now reads the RM 29,500 and leaves the bonus out as performance-based, with a note, instead of asking for one figure.

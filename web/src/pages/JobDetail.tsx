@@ -27,6 +27,7 @@ import { type Section, SectionTabs } from "../components/SectionTabs";
 import { countryName, formatDay } from "../labels";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
+import { useRememberedSection } from "../components/rememberedSection";
 
 type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "assistant";
 
@@ -34,7 +35,8 @@ type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" 
 export function JobDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
   // A link to the job's ads (the bell's "Blind ad ready", "Ad published"): there at once.
-  const [tab, setTab] = useState<JobTab>(() => (hashParam("tab") === "ads" ? "ads" : "activity"));
+  // Else the section last open on it (1.203.0).
+  const [tab, setTab] = useRememberedSection<JobTab>(`job:${id}`, hashParam("tab") === "ads" ? "ads" : null, "activity");
   const [linkFor, setLinkFor] = useState<LinkCandidate[] | null>(null);
   const canShare = permissions.includes("shortlists:share");
   const fs = useFieldSettings();

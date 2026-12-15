@@ -82,19 +82,36 @@ export function forgetTabs() {
 /** How many tabs of a kind show in the row; the others are under "+N" (OpenTabs). */
 export const INLINE = 4;
 
-/** Opens a record's tab (at the end), or keeps it where it is if open already.
- * behind: opened without going to it, so it is marked until it is looked at. */
-export function openTab(href: string, kind: TabKind, behind = false) {
+/** Opens a record's tab (at the end). One open already is left where it is, so
+ * the row does not shuffle as you go between its tabs, unless it was opened
+ * again from elsewhere than its tab (a list, a search, a link: `again`,
+ * 1.203.0) or from under its kind's "+N" (1.197.3): then it moves to the left
+ * of its kind's row. behind: opened without going to it, so a new tab is
+ * marked until it is looked at. Returns whether it was open already. */
+export function openTab(href: string, kind: TabKind, behind = false, again = false): boolean {
   const open = tabs.find((t) => t.href === href);
   if (open) {
-    // Opened again from under its kind's "+N" (1.197.3): it comes back to the row, on the left, as if just opened.
-    // One already in the row stays where it is, so the row does not shuffle as you go between its tabs.
     const same = tabs.filter((t) => t.kind === kind);
     const hidden = same.length > INLINE + 1 && !same.slice(-INLINE).includes(open);
-    if (hidden && !behind) set([...tabs.filter((t) => t !== open), open]);
-    return;
+    if (again || (hidden && !behind)) {
+      const next = toLeft(tabs, open);
+      if (next.some((t, i) => t !== tabs[i])) set(next);
+    }
+    return true;
   }
   set([...tabs, { href, kind, label: "", ...(behind && { unseen: true }) }].slice(-MAX_TABS));
+  return false;
+}
+
+/** The tabs with this one moved to where its kind's row shows it left-most: a
+ * full row (with "+N") shows its newest on the left (1.129.0), so it goes last;
+ * a shorter row shows them in order, so it goes before the others of its kind.
+ * Pure: unit tested. */
+export function toLeft<T extends { kind: TabKind }>(list: T[], tab: T): T[] {
+  const rest = list.filter((t) => t !== tab);
+  if (list.filter((t) => t.kind === tab.kind).length > INLINE + 1) return [...rest, tab];
+  const at = rest.findIndex((t) => t.kind === tab.kind);
+  return at < 0 ? [...rest, tab] : [...rest.slice(0, at), tab, ...rest.slice(at)];
 }
 
 /** Names a record's tab once its page knows the name. */

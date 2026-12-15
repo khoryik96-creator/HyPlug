@@ -8,6 +8,7 @@ import { CandidateApplications } from "../components/CandidateApplications";
 import { CandidateBanner } from "../components/CandidateBanner";
 import { WhereNow } from "../components/WhereNow";
 import { CandidateTabs, type CandidateTab, type CandidateSection } from "../components/CandidateTabs";
+import { useRememberedSection } from "../components/rememberedSection";
 import { WorkAuthorizationPicker } from "../components/WorkAuthorizationPicker";
 import { hashParam } from "../hashQuery";
 import { CandidateForm } from "../components/CandidateForm";
@@ -40,10 +41,9 @@ import { candidateShowsSalary } from "../api/salaryShown";
 export function CandidateDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
   const [editingSalary, setEditingSalary] = useState(false);
-  const [active, setActive] = useState<CandidateTab>(() =>
-    (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv"
-      : hashParam("tab") === "activity" ? "activity" : "details", // a call just saved: there to see it
-  );
+  // A call just saved: there to see it; else the section last open on them (1.203.0).
+  const [active, setActive] = useRememberedSection<CandidateTab>(`candidate:${id}`,
+    (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv" : hashParam("tab") === "activity" ? "activity" : null, "details");
   const [writing, setWriting] = useState(false);
   const [besideOn, setBeside] = useCvBeside();
   const fs = useFieldSettings();
