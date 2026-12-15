@@ -220,6 +220,13 @@ def _run_on_address(text: str) -> bool:
     return bool(m and _STREET.search(m.group("street")) and _known(m.group("town").strip()))
 
 
+def _a_place_alone(text: str, part: str) -> bool:
+    """Whether a header line with no commas is a place: a town alone, a town by
+    its postcode, an estate, or a street, a postcode and a town on one line."""
+    by_postcode = bool(_POSTCODE.search(text)) and _known(part)
+    return is_town(text) or by_postcode or _estate(text) or _run_on_address(text)
+
+
 def _a_place(text: str, header: bool) -> bool:
     """Whether a header's piece says where someone lives: a place with its
     country ("Ipoh, Perak, Malaysia"); a town and its state ("Shah Alam,
@@ -232,12 +239,7 @@ def _a_place(text: str, header: bool) -> bool:
         return False  # an employer's or a school's place
     parts = _parts(text)
     if "," not in text:  # one part: only at the very top
-        by_postcode = bool(_POSTCODE.search(text)) and _known(parts[0])
-        return (
-            header
-            and len(parts) == 1
-            and (is_town(text) or by_postcode or _estate(text) or _run_on_address(text))
-        )
+        return header and len(parts) == 1 and _a_place_alone(text, parts[0])
     countries = [p for p in parts if _COUNTRY_TAIL.fullmatch(p)]
     states = [p for p in parts if _STATE.match(p) or _COUNTRY_TAIL.fullmatch(p)]
     if ":" in text or len(countries) > 1 or len(states) > 2:
