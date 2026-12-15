@@ -295,6 +295,7 @@ func NewModules(d Deps) *Modules {
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
 	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
 	m.Companion = companion.New(d.Pool)
+	m.Companion.UseAI(cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders})                        // suggested LinkedIn fixes (1.207.0), in the AI allowance
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents},

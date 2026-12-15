@@ -1,0 +1,231 @@
+package companion
+
+// A failed page's private sample (1.207.0): what the companion's
+// pagesample.js sends, checked again here before it is kept, so a companion
+// that sent a word of what a person wrote (a name, a title, a message), a
+// link to someone or any other attribute never gets it stored. Only
+// LinkedIn's own words (samplewords.json, equal to pagesample.js's), the
+// values HyPlug asked the read for ({{company}}, {{country}}, {{keywords}}),
+// shapes ("Aa·3"), years and small numbers pass.
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+//go:embed samplewords.json
+var sampleWordsFile []byte
+
+// SampleNode is one element of a page sample, in page order.
+type SampleNode struct {
+	Tag   string            `json:"tag"`
+	Depth int               `json:"depth"`
+	Attrs map[string]string `json:"attrs,omitempty"`
+	Text  string            `json:"text,omitempty"`
+}
+
+// Sample is a failed page's private sample: its elements, the page locations
+// the read looked for, and whether the page had more.
+type Sample struct {
+	Read  string
+	Nodes []SampleNode
+	Keys  []string
+	Cut   bool
+}
+
+// The most a sample holds (pagesample.js MAX, with room for JSON escapes).
+const (
+	maxSampleNodes = 1500
+	maxSampleBytes = 160 * 1024
+	maxSampleDepth = 60
+	maxSampleText  = 300
+	maxSampleAttrs = 40
+	maxSampleKeys  = 60
+)
+
+var sampleWords = func() struct{ words, months, nameLike map[string]bool } {
+	var f struct {
+		Words    []string `json:"words"`
+		Months   []string `json:"months"`
+		NameLike []string `json:"nameLike"`
+	}
+	if err := json.Unmarshal(sampleWordsFile, &f); err != nil {
+		panic(fmt.Errorf("samplewords.json: %w", err))
+	}
+	set := func(list []string) map[string]bool {
+		out := make(map[string]bool, len(list))
+		for _, w := range list {
+			out[w] = true
+		}
+		return out
+	}
+	return struct{ words, months, nameLike map[string]bool }{set(f.Words), set(f.Months), set(f.NameLike)}
+}()
+
+var (
+	sampleTag    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
+	sampleAttr   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,40}$`)
+	sampleClass  = regexp.MustCompile(`^[A-Za-z_-][A-Za-z0-9_-]{0,63}$`)
+	sampleID     = regexp.MustCompile(`^[A-Za-z_-][A-Za-z0-9_:.-]{0,79}$`)
+	sampleRole   = regexp.MustCompile(`^[a-z]{1,30}(?: [a-z]{1,30}){0,2}$`)
+	sampleHref   = regexp.MustCompile(`^(?:(?:https://www\.linkedin\.com)?(?:/in/\*|/company/(?:\*|[a-z0-9-]{1,100}/)|/search/results/[a-z-]{1,30}/|/dms/\*|/[a-z-]{1,30}/\*|/\*|/)|external|#)$`)
+	sampleKey    = regexp.MustCompile(`^[A-Za-z0-9_:.,()~/-]{1,200}$`)
+	sampleName   = regexp.MustCompile(`^[A-Za-z_-][A-Za-z0-9_-]{0,40}$`)
+	sampleState  = regexp.MustCompile(`^[a-z0-9-]{0,30}$`)
+	sampleShape  = regexp.MustCompile(`^[Aa0L#]{1,4}·\d{1,3}$`)
+	sampleAsked  = regexp.MustCompile(`^\{\{(?:company|country|keywords)\}\}$`)
+	sampleYear   = regexp.MustCompile(`^(?:19[5-9]\d|20[0-4]\d)$`)
+	sampleSmall  = regexp.MustCompile(`^\d{1,2}$`)
+	longNumber   = regexp.MustCompile(`\d{4,}`)
+	codedPart    = regexp.MustCompile(`[A-Za-z0-9]{6,}`)
+	hasDigit     = regexp.MustCompile(`\d`)
+	hasLetter    = regexp.MustCompile(`[A-Za-z]`)
+	tabIndex     = regexp.MustCompile(`^-?\d{1,2}$`)
+	sampleLabels = map[string]bool{"aria-label": true, "aria-description": true, "aria-roledescription": true, "aria-placeholder": true,
+		"aria-valuetext": true, "placeholder": true, "title": true, "alt": true}
+	sampleIDRefs = map[string]bool{"aria-controls": true, "aria-labelledby": true, "aria-describedby": true, "aria-owns": true,
+		"aria-activedescendant": true, "aria-details": true, "aria-errormessage": true, "aria-flowto": true}
+	samplePresence = map[string]bool{"popover": true, "download": true, "disabled": true, "hidden": true, "readonly": true,
+		"required": true, "multiple": true}
+)
+
+// CheckSample reports whether a page sample holds only what pagesample.js
+// keeps. Its errors name the element and attribute, never a value.
+func CheckSample(nodes []SampleNode) error {
+	if len(nodes) == 0 || len(nodes) > maxSampleNodes {
+		return fmt.Errorf("a sample has 1 to %d elements", maxSampleNodes)
+	}
+	if data, err := json.Marshal(nodes); err != nil || len(data) > maxSampleBytes {
+		return errors.New("the sample is too big")
+	}
+	prev := -1
+	for i, n := range nodes {
+		if !sampleTag.MatchString(n.Tag) || n.Depth < 0 || n.Depth > maxSampleDepth || n.Depth > prev+1 {
+			return fmt.Errorf("element %d: not a tag and depth a sample has", i)
+		}
+		prev = n.Depth
+		if len(n.Attrs) > maxSampleAttrs {
+			return fmt.Errorf("element %d: too many attributes", i)
+		}
+		for name, value := range n.Attrs {
+			if !sampleAttrOK(n.Tag, name, value) {
+				return fmt.Errorf("element %d: its %s is not as a sample keeps it", i, safeAttrName(name))
+			}
+		}
+		if n.Text != "" && !ScrubbedText(n.Text) {
+			return fmt.Errorf("element %d: its text has words a sample does not keep", i)
+		}
+	}
+	return nil
+}
+
+// safeAttrName is an attribute's name for an error: as it is when it looks
+// like one, else "an attribute".
+func safeAttrName(name string) string {
+	if sampleAttr.MatchString(name) {
+		return name
+	}
+	return "an attribute"
+}
+
+func sampleAttrOK(tag, name, value string) bool {
+	if !sampleAttr.MatchString(name) || len(value) > maxSampleText {
+		return false
+	}
+	switch {
+	case name == "class":
+		parts := strings.Fields(value)
+		if len(parts) == 0 || len(parts) > 16 {
+			return false
+		}
+		for _, c := range parts {
+			if !sampleClass.MatchString(c) || longNumber.MatchString(c) {
+				return false
+			}
+		}
+		return true
+	case name == "id" || name == "for":
+		return plainSampleID(value)
+	case name == "role":
+		return sampleRole.MatchString(value)
+	case name == "href":
+		return sampleHref.MatchString(value)
+	case name == "src":
+		return tag == "iframe" && sampleHref.MatchString(strings.TrimSuffix(value, "#captcha"))
+	case sampleLabels[name]:
+		return value == "" || ScrubbedText(value)
+	case sampleIDRefs[name]:
+		parts := strings.Fields(value)
+		for _, id := range parts {
+			if !plainSampleID(id) {
+				return false
+			}
+		}
+		return len(parts) >= 1 && len(parts) <= 4
+	case strings.HasPrefix(name, "aria-"):
+		return sampleState.MatchString(value) || ScrubbedText(value)
+	case name == "componentkey" || name == "data-testid" || name == "data-view-name" || name == "data-urn" ||
+		strings.HasPrefix(name, "data-test") || strings.HasPrefix(name, "data-live-test"):
+		return value == "" || maskedKey(value) || ScrubbedText(value)
+	case name == "type" || name == "itemprop" || name == "name":
+		return sampleName.MatchString(value)
+	case name == "tabindex":
+		return tabIndex.MatchString(value)
+	case samplePresence[name]:
+		return value == ""
+	}
+	return false
+}
+
+func plainSampleID(v string) bool { return sampleID.MatchString(v) && !longNumber.MatchString(v) }
+
+// maskedKey reports whether a key-like value is as pagesample.js masks it:
+// long numbers as zeros, no part mixing letters and digits.
+func maskedKey(v string) bool {
+	if !sampleKey.MatchString(v) {
+		return false
+	}
+	for _, n := range longNumber.FindAllString(v, -1) {
+		if strings.Trim(n, "0") != "" {
+			return false
+		}
+	}
+	for _, part := range codedPart.FindAllString(v, -1) {
+		if hasDigit.MatchString(part) && hasLetter.MatchString(part) {
+			return false
+		}
+	}
+	return true
+}
+
+// ScrubbedText reports whether a text holds only what a sample keeps:
+// LinkedIn's words, the values asked for ({{company}}...), shapes, years,
+// small numbers and punctuation.
+func ScrubbedText(text string) bool {
+	if len([]rune(text)) > maxSampleText {
+		return false
+	}
+	for _, token := range strings.Fields(text) {
+		if sampleAsked.MatchString(token) {
+			continue
+		}
+		core := strings.TrimFunc(token, func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSymbol(r) })
+		if core == "" {
+			if len([]rune(token)) > 3 {
+				return false
+			}
+			continue
+		}
+		lower := strings.ToLower(core)
+		if !(sampleShape.MatchString(core) || sampleWords.words[lower] || sampleWords.months[lower] || sampleWords.nameLike[lower] ||
+			sampleYear.MatchString(core) || sampleSmall.MatchString(core)) {
+			return false
+		}
+	}
+	return true
+}

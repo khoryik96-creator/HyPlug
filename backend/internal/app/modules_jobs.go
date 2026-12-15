@@ -34,6 +34,7 @@ func (m *Modules) JobHandlers() (jobqueue.Handlers, error) {
 		m.InterviewPrep.JobHandlers(),
 		m.AIUsage.JobHandlers(),
 		m.Notifications.JobHandlers(),
+		m.Companion.JobHandlers(),
 		// scaffold:job-handlers
 	} {
 		for kind, h := range handlers {

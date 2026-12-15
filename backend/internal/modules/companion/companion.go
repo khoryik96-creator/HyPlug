@@ -5,8 +5,11 @@
 //     (pagelocations.json, shipped with the server), so a LinkedIn change is
 //     fixed by updating the server, with no new companion;
 //   - the actions an owner or admin turned off for the agency;
-//   - how its reads went (counts only, and on a failure the page's outline:
-//     no text), and the server's alert when a read keeps failing.
+//   - how its reads went (counts only, and on a failure the page's private
+//     sample: LinkedIn's own words, never a person's), and the server's alert
+//     when a read keeps failing;
+//   - fixes the agency's AI suggests from a sample (1.207.0), applied by an
+//     owner or admin over the page locations for the agency, until undone.
 //
 // The companion holds no sign-in: HyPlug's open tab asks with its own.
 //
@@ -29,8 +32,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companion/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/alerts"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 // pageLocationsFile is the page locations the server serves. When LinkedIn
@@ -100,4 +105,17 @@ func (m *Module) AlertProblems(ctx context.Context) ([]alerts.Problem, error) {
 func (m *Module) ForgetOldReads(ctx context.Context) (int, error) {
 	n, err := store.New(m.pool).ForgetOldReadsEverywhere(ctx)
 	return int(n), err
+}
+
+// UseAI wires the agency's AI (suggested fixes, in the AI allowance).
+func (m *Module) UseAI(ai AI) { m.service.ai = ai }
+
+// JobHandlers are the companion's jobs on the core queue: a suggested fix's answer.
+func (m *Module) JobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindCompanionFixSuggested: m.service.fixSuggested}
+}
+
+// DeadJobHandlers mark a fix whose suggestion was given up as failed.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindCompanionSuggestFix: m.service.fixDead, api.JobKindCompanionFixSuggested: m.service.fixDead}
 }

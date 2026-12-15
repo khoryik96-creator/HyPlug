@@ -25,7 +25,7 @@ func (m *Modules) DeadJobHandlers() jobqueue.Handlers {
 		m.Integrations.DeadJobHandlers(), m.Calendars.DeadJobHandlers(), m.Placements.DeadJobHandlers(),
 		m.Automations.DeadJobHandlers(), m.Notifications.DeadJobHandlers(), m.Contacts.DeadJobHandlers(),
 		m.Leads.DeadJobHandlers(), m.Matching.DeadJobHandlers(), m.Cvformats.DeadJobHandlers(), m.Notes.DeadJobHandlers(),
-		m.Jobadder.DeadJobHandlers(),
+		m.Jobadder.DeadJobHandlers(), m.Companion.DeadJobHandlers(),
 	} {
 		maps.Copy(all, handlers)
 	}

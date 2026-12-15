@@ -183,7 +183,7 @@
       else if (name === 'src') kept = tag === 'iframe' ? scrubHref(value) + (/captcha/i.test(value) ? '#captcha' : '') : null;
       else if (LABELS.has(name)) kept = scrubText(value, asked) || (value === '' ? '' : null);
       else if (IDREFS.has(name)) kept = String(value).split(/\s+/).map(scrubId).filter(Boolean).slice(0, 4).join(' ') || null;
-      else if (name.startsWith('aria-')) kept = /^[a-z0-9 -]{0,30}$/i.test(value) ? value : scrubText(value, asked);
+      else if (name.startsWith('aria-')) kept = /^[a-z0-9-]{0,30}$/.test(value) ? value : scrubText(value, asked);
       else if (name === 'componentkey' || name === 'data-testid' || name === 'data-view-name' || name === 'data-urn' ||
                name.startsWith('data-test') || name.startsWith('data-live-test')) kept = scrubKey(value, asked);
       else if (name === 'type' || name === 'itemprop' || name === 'name') kept = /^[A-Za-z_-][A-Za-z0-9_-]{0,40}$/.test(value) ? value : null;

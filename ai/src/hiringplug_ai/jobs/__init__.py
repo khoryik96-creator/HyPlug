@@ -32,6 +32,7 @@ from ..contracts import (
     CallOutcomeTrainJob,
     CallSummaryWriteJob,
     ClaimReadReceiptJob,
+    CompanionSuggestFixJob,
     CompanyIndustryJob,
     ContactReadLinkedinJob,
     CvFormatStudioJob,
@@ -70,6 +71,7 @@ from . import (
     blind_jd,
     call_outcome,
     call_summary,
+    companion_fix,
     company_industry,
     dictation_sort,
     dictation_transcribe,
@@ -335,6 +337,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.call_outcome_suggest: Handler(CallOutcomeSuggestJob, call_outcome.run_suggest),
     JobKind.call_outcome_train: Handler(CallOutcomeTrainJob, call_outcome.run_train),
     JobKind.call_summary_write: Handler(CallSummaryWriteJob, call_summary.run),
+    JobKind.companion_suggest_fix: Handler(CompanionSuggestFixJob, companion_fix.run),
     JobKind.cv_reader_features: Handler(CvReaderFeaturesJob, learn_cv_reader.run_features),
     JobKind.cv_reader_fit: Handler(CvReaderFitJob, learn_cv_reader.run_fit),
 }
