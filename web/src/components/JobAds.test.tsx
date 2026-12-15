@@ -197,8 +197,28 @@ describe("job ads", () => {
       .toBe(`${window.location.origin}/v1/public/careers/demo-company/linkedin.xml`);
     // They may fold the panel and the ad, pick a version to read, and download the ad (Word, PDF); not change it.
     expect(screen.queryAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(
-      ["Job ads", "Senior Auditor", "Blind", "As written", "Side by side", "Download the blind ad as Word", "Download the blind ad as PDF"],
+      ["Job ads", "Senior Auditor", "Download the blind ad as Word", "Download the blind ad as PDF", "Blind", "As written", "Side by side"],
     );
+  });
+
+  it("downloads beside Publish on the card's head, the version icons beside Rewrite with AI", async () => {
+    reads([draft]);
+    renderWithClient(<JobAds job={job} canEdit />);
+    const card = await screen.findByRole("article", { name: "Senior Auditor" });
+    const head = card.querySelector("header") as HTMLElement;
+    const named = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(named(head.querySelector(".posting-card-actions") as HTMLElement)).toEqual(
+      ["Download the blind ad as Word", "Download the blind ad as PDF", "Edit", "Publish", "Close ad"],
+    );
+    const top = within(card).getByRole("region", { name: "Blind" }).querySelector(".blind-rewrite-row") as HTMLElement;
+    expect(named(top)).toEqual(["Rewrite with AI", "Blind", "As written", "Side by side"]);
+    // As written: the icons stay at the top right, and the downloads are the ad as written's.
+    fireEvent.click(within(card).getByRole("button", { name: "As written" }));
+    expect(within(within(card).getByRole("region", { name: "As written" })).getByRole("button", { name: "Blind" })).toBeTruthy();
+    expect(within(head).getByRole("button", { name: "Download the ad as written as PDF" })).toBeTruthy();
+    // Side by side: each column has its own downloads, none on the head.
+    fireEvent.click(within(card).getByRole("button", { name: "Side by side" }));
+    expect(within(head).queryByRole("button", { name: /^Download/ })).toBeNull();
   });
 
   it("folds into a card per ad: the newest open, older ones closed; one version at a time if wanted", async () => {

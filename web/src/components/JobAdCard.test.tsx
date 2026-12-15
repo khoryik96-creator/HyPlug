@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -89,4 +92,9 @@ it("turns green when the AI finishes long after the card was opened (its clock k
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("opens the card head's last tips leftwards, so they never run past the window (1.197.3)", () => {
+  const css = readFileSync(join(__dirname, "..", "styles.css"), "utf8");
+  expect(css).toContain(".posting-card-actions .icon-action:nth-last-child(-n+2)[data-tip]::after { left: auto; right: 0; transform: none; }");
 });

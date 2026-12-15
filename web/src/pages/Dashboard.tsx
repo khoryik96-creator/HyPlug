@@ -61,7 +61,11 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
         ...(permissions.includes("intake:create") ? [{ id: "import" as const, label: "Import profiles", node: <CvImports foldedHistory /> }] : []),
         { id: "openJobs", label: "Open jobs", node: (
       <section className="panel" aria-label="Open jobs">
-        <h3>{whose === "" || whose === "Whole team" ? "Open jobs" : `Open jobs: ${whose}`}</h3>
+        {/* Whose jobs: chosen here too (1.197.3), the same choice as at the top. */}
+        <div className="row spread">
+          <h3>{whose === "" || whose === "Whole team" ? "Open jobs" : `Open jobs: ${whose}`}</h3>
+          {people !== undefined && <PeoplePicker people={people} onChange={choose} everyone={everyone} meId={meId} />}
+        </div>
         <div className="table-scroll">
         <table className="heat-table">
           <thead>

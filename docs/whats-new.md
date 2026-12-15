@@ -23,6 +23,10 @@ number is not the top one here.
 - Companies and Contacts: type, category, role, status, owner and "Not touched in a year" now sit in one Filters panel, opened by the funnel button in the search box. The button shows how many filters are on, and each one shows under the bar to remove with its ×.
 - Candidates: Owner has moved into the Filters panel and counts on its button. On all three lists, Possible duplicates is now a small link at the end of the folders row, so it no longer runs off the search bar.
 
+## 1.197.3
+- The dashboard's Open jobs panel has its own "Showing" choice: you, recruiters or the whole team. Leads is on the top bar (not under More), beside a shorter search box. A record opened again from under "+7" in the open tabs comes back to the left.
+- On a job ad, the Blind / As written / Side by side choice is three icons beside Rewrite with AI, and the Word and PDF downloads sit beside Publish at the top of the card.
+
 ## 1.197.2
 - Finding a company's HR contacts on LinkedIn works again: LinkedIn changed how its search shows the chosen company, and the companion stopped with "LinkedIn did not show the company filter". Update the companion (Settings › LinkedIn companion) after HyPlug is updated.
 

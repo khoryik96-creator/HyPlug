@@ -81,8 +81,19 @@ export function forgetTabs() {
 
 /** Opens a record's tab (at the end), or keeps it where it is if open already.
  * behind: opened without going to it, so it is marked until it is looked at. */
+/** How many tabs of a kind show in the row; the others are under "+N" (OpenTabs). */
+export const INLINE = 4;
+
 export function openTab(href: string, kind: TabKind, behind = false) {
-  if (tabs.some((t) => t.href === href)) return;
+  const open = tabs.find((t) => t.href === href);
+  if (open) {
+    // Opened again from under its kind's "+N" (1.197.3): it comes back to the row, on the left, as if just opened.
+    // One already in the row stays where it is, so the row does not shuffle as you go between its tabs.
+    const same = tabs.filter((t) => t.kind === kind);
+    const hidden = same.length > INLINE + 1 && !same.slice(-INLINE).includes(open);
+    if (hidden && !behind) set([...tabs.filter((t) => t !== open), open]);
+    return;
+  }
   set([...tabs, { href, kind, label: "", ...(behind && { unseen: true }) }].slice(-MAX_TABS));
 }
 
