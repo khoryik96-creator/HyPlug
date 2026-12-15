@@ -221,11 +221,17 @@ func ScrubbedText(text string) bool {
 			}
 			continue
 		}
-		lower := strings.ToLower(core)
-		if !(sampleShape.MatchString(core) || sampleWords.words[lower] || sampleWords.months[lower] || sampleWords.nameLike[lower] ||
-			sampleYear.MatchString(core) || sampleSmall.MatchString(core)) {
+		if !keptWord(core) {
 			return false
 		}
 	}
 	return true
+}
+
+// keptWord reports whether a word (its punctuation off) is one a sample
+// keeps: a shape, one of LinkedIn's words, a year or a small number.
+func keptWord(core string) bool {
+	lower := strings.ToLower(core)
+	return sampleShape.MatchString(core) || sampleWords.words[lower] || sampleWords.months[lower] || sampleWords.nameLike[lower] ||
+		sampleYear.MatchString(core) || sampleSmall.MatchString(core)
 }
