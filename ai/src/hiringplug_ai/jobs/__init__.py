@@ -47,6 +47,8 @@ from ..contracts import (
     InterviewPrepWriteJob,
     JdBlindJob,
     JdRenderPdfJob,
+    JobadderCvExtractJob,
+    JobadderCvReadJob,
     JobKind,
     JobReadJdJob,
     LeadTitlesSuggestJob,
@@ -76,6 +78,7 @@ from . import (
     extract_text,
     format_studio,
     interview_prep,
+    jobadder_cv,
     lead_titles,
     learn_cv_reader,
     match_score,
@@ -337,6 +340,8 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.call_summary_write: Handler(CallSummaryWriteJob, call_summary.run),
     JobKind.cv_reader_features: Handler(CvReaderFeaturesJob, learn_cv_reader.run_features),
     JobKind.cv_reader_fit: Handler(CvReaderFitJob, learn_cv_reader.run_fit),
+    JobKind.jobadder_cv_extract: Handler(JobadderCvExtractJob, jobadder_cv.run_extract),
+    JobKind.jobadder_cv_read: Handler(JobadderCvReadJob, jobadder_cv.run_read),
 }
 
 # The jobs the worker's own meaning slot takes (searches first: a recruiter

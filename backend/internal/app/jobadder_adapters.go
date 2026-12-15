@@ -52,23 +52,26 @@ func (jobadderCandidates) SameName(a, b string) bool { return candidates.SameNam
 
 type jobadderDocuments struct{ d *documents.Module }
 
-// AddCV keeps a file as one of the candidate's CVs; one the profile has no
-// room for, of a kind HyPlug does not take, too large to upload, or with a
-// virus in it stays on the archive page (added is false).
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (bool, func(), error) {
+// AddCV keeps a file as one of the candidate's CVs (its document id); one
+// the profile has no room for, of a kind HyPlug does not take, too large to
+// upload, or with a virus in it stays on the archive page ("").
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (string, func(), error) {
 	if int64(len(data)) > j.d.MaxUploadBytes() {
-		return false, nil, nil
+		return "", nil, nil
 	}
-	_, undo, err := j.d.AddFileAs(ctx, tx, tenantID, candidateID, "original", fileName, data)
+	id, undo, err := j.d.AddFileAs(ctx, tx, tenantID, candidateID, "original", fileName, data)
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
 		case api.ErrorCodeDOCUMENTLIMIT, api.ErrorCodeFILELIMIT, api.ErrorCodeUNSUPPORTEDMEDIATYPE, api.ErrorCodeFILEINFECTED:
-			return false, undo, nil
+			return "", undo, nil
 		default: // any other refusal stops the bring-in
 		}
 	}
-	return err == nil, undo, err
+	if err != nil {
+		return "", undo, err
+	}
+	return id, undo, nil
 }
 
 // jobadderClients finds or makes JobAdder's companies and contacts through

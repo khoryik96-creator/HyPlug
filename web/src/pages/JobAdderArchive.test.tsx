@@ -91,3 +91,20 @@ describe("a filter that finds no one in the part of the archive read", () => {
     expect(screen.getByRole("button", { name: "Show more" })).toBeTruthy();
   });
 });
+
+describe("names their CV fixed (1.206.0)", () => {
+  it("shows the CV's name with JobAdder's beside it, and someone brought in as the candidate, not to tick", async () => {
+    const renamed = person("jap_4", "Nurul Huda binti Azman", { jobadderName: "Resume" });
+    const brought = person("jap_5", "Priya a/p Subramaniam", { jobadderName: "Priya", candidateId: "cand_8",
+      inHyplug: { candidateId: "cand_8", candidateName: "Priya a/p Subramaniam", by: "email", possible: false } });
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [renamed, brought], more: false, next: null }));
+    renderWithClient(<JobAdderArchive canBring />);
+    const list = await screen.findByRole("list", { name: "Archive people" });
+    expect(within(list).getByRole("link", { name: "Nurul Huda binti Azman" }).getAttribute("href")).toBe("#/jobadder/jap_4");
+    expect(within(list).getByText("JobAdder: Resume")).toBeTruthy();
+    expect(within(list).getByRole("link", { name: "Priya a/p Subramaniam" }).getAttribute("href")).toBe("#/candidates/cand_8");
+    expect(within(list).getByText("In HyPlug")).toBeTruthy();
+    expect(within(list).queryByRole("checkbox", { name: "Select Priya a/p Subramaniam" })).toBeNull();
+    expect(within(list).getByRole("checkbox", { name: "Select Nurul Huda binti Azman" })).toBeTruthy();
+  });
+});

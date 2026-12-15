@@ -202,6 +202,9 @@ func (im *importer) writePeople(ctx context.Context, tx pgx.Tx, people []person)
 	if len(added)+len(updated) == 0 {
 		return nil
 	}
+	if err := im.s.resortCVChecks(ctx, q, updated); err != nil { // their fields changed: what their résumé said, sorted again
+		return err
+	}
 	return im.s.audit(ctx, tx, "jobadder.people_imported", "jobadder_import", im.run,
 		map[string]any{"added": added, "updated": updated})
 }

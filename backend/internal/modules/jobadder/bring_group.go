@@ -79,7 +79,7 @@ func (s *Service) bringAlike(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if err != nil {
 			return err
 		}
-		filesAdded, filesLeft, err := s.bringFiles(ctx, tx, p, out.CandidateID, files, undo)
+		filesAdded, filesLeft, err := s.bringFiles(ctx, tx, p, out.CandidateID, files, map[string]string{}, undo)
 		if err != nil {
 			return err
 		}

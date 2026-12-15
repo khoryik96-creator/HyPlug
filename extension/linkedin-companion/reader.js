@@ -839,7 +839,7 @@
   // The values a people search's filter bar shows as chosen: a ticked box, or
   // (LinkedIn, December 2026) a green pill named after its value ("Veremark ▾",
   // "Malaysia ▾"), or one whose label says "Veremark filter is currently applied".
-  // The pill may be a button or (1.205.1) a <label> for a hidden control.
+  // The pill may be a button or (1.206.1) a <label> for a hidden control.
   function hrChosen(toolbar) {
     const ticked = [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"]') || [])]
       .filter(n=>visible(n) && (n.checked || n.getAttribute('aria-checked') === 'true')).map(hrFilterLabel);
