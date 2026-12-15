@@ -20,7 +20,7 @@ export const applicationsKey = ["applications"] as const;
 export const notesKey = (subjectType: string, subjectId: string) => ["notes", subjectType, subjectId] as const;
 /** Who can be tagged with @ in a note on a record. */
 export const mentionableKey = (subjectType: string, subjectId: string) => ["notes", subjectType, subjectId, "mentionable"] as const;
-/** A full call's summary by the AI (1.202.0), read again while it is being written. */
+/** A full call's summary by the AI (1.203.0), read again while it is being written. */
 export const callSummaryKey = (noteId: string) => ["call-summary", noteId] as const;
 export const activityKey = (entityType: string, entityId: string) => ["activity", entityType, entityId] as const;
 export const summaryKey = ["pipeline-summary"] as const;

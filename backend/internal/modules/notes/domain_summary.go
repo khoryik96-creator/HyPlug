@@ -1,6 +1,6 @@
 package notes
 
-// A full call's summary (1.202.0): what the AI reads of the call, and what
+// A full call's summary (1.203.0): what the AI reads of the call, and what
 // is kept of its answer. Plain functions on plain values.
 
 import (

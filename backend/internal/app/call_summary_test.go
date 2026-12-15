@@ -1,6 +1,6 @@
 package app_test
 
-// A full call's summary (1.202.0): short points under fixed headings, written
+// A full call's summary (1.203.0): short points under fixed headings, written
 // by the AI from the whole call with its salary taken out, as sensitive as
 // the call.
 

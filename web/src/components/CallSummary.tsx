@@ -1,4 +1,4 @@
-// A full call's summary (1.202.0): under the whole call as recorded, short
+// A full call's summary (1.203.0): under the whole call as recorded, short
 // points under fixed headings, written by the company's AI with the call's
 // salary taken out. Shown as plain text (never markup); read again every
 // few seconds while it is being written; Summarize for a call with none (one

@@ -126,7 +126,7 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
         {qa ? <CallQA body={note.body} found={found} />
           : note.kind === "transcript" && note.body.length > FOLD_AT ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={note.body} open={has(note.body, found)} /></div>
             : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
-        {/* A full call's summary (1.202.0), below the call, shown without opening it. */}
+        {/* A full call's summary (1.203.0), below the call, shown without opening it. */}
         {note.kind === "transcript" && note.summary && <CallSummary key={note.id} noteId={note.id} summary={note.summary} permissions={permissions} />}
         <NoteFile note={note} canOpen={filesOpen} />
       </>}

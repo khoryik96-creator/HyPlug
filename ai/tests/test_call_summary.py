@@ -1,4 +1,4 @@
-"""call_summary.write (1.202.0): a full call (salary, money and amounts already
+"""call_summary.write (1.203.0): a full call (salary, money and amounts already
 taken out by Go) summarised by the AI in short points under fixed headings."""
 
 from __future__ import annotations

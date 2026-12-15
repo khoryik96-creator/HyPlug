@@ -32,7 +32,7 @@ type Note struct {
 	Outcome     string     // how a call ended (Outcomes); "" when none was chosen
 	// ImportedFrom is where a copied note came from ("jobadder"); "" for one written here.
 	ImportedFrom string
-	// Summary is a full call's summary (1.202.0); nil for other notes.
+	// Summary is a full call's summary (1.203.0); nil for other notes.
 	Summary *Summary
 }
 

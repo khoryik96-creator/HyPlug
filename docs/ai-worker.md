@@ -698,7 +698,7 @@ says it is a rough sort to check. With no meaning model the job answers why
 it could not sort, as before. A note said aloud (not a call) still needs the
 AI.
 
-## A full call's summary (built: `call_summary.write`, 1.202.0)
+## A full call's summary (built: `call_summary.write`, 1.203.0)
 
 When a full call is saved (a note of kind transcript: the whole call as
 recorded) and an AI provider is set up, the notes module queues

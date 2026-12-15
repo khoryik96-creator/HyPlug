@@ -1,6 +1,6 @@
 package notes
 
-// A full call's summary (1.202.0): short points under fixed headings, written
+// A full call's summary (1.203.0): short points under fixed headings, written
 // by the company's AI (call_summary.write, the Python AI worker) from the
 // whole call as recorded (a note of kind transcript), salary, money, amounts
 // and contact details taken out first (SummaryText). It is asked for in the

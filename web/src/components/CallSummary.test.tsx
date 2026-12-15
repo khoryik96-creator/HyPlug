@@ -27,7 +27,7 @@ const done: Schemas["CallSummary"] = {
 
 const summary = () => screen.getByRole("region", { name: "Summary" });
 
-describe("a full call's summary (1.202.0)", () => {
+describe("a full call's summary (1.203.0)", () => {
   it("shows its headings and short points below the call, without opening the call", () => {
     renderWithClient(<NoteReader note={fullCall(done)} permissions={RECRUITER} />);
     const fold = screen.getByText("The whole call, as recorded").closest("details") as HTMLDetailsElement;

@@ -1,4 +1,4 @@
-"""call_summary.write (1.202.0): summarise a full call (the whole call as
+"""call_summary.write (1.203.0): summarise a full call (the whole call as
 recorded, both sides, as the speech model wrote it) in short points under
 fixed headings, with the company's AI, and send them back to Go
 (call_summary.written).

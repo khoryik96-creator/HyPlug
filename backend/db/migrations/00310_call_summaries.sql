@@ -1,5 +1,5 @@
 -- +goose Up
--- A full call's summary (1.202.0): short points under fixed headings
+-- A full call's summary (1.203.0): short points under fixed headings
 -- (situation, what they want, notice and availability, concerns, next
 -- steps), written by the company's AI from the whole call as recorded (a
 -- note of kind transcript), salary, money and amounts taken out first. One

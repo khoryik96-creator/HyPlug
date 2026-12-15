@@ -33,7 +33,7 @@ type Service struct {
 	learnable Learnable
 	// suggestions counts the outcome suggestions each person had read (SuggestPerMinute, SuggestPerDay).
 	suggestions *ratelimit.Limiter
-	// ai summarises full calls (1.202.0); nil: never.
+	// ai summarises full calls (1.203.0); nil: never.
 	ai AI
 }
 

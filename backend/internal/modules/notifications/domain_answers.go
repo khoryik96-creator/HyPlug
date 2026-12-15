@@ -52,7 +52,7 @@ func clientAnswerItems(in Inputs, now time.Time, loc *time.Location) []Item {
 		if !ok {
 			continue
 		}
-		it := Item{ID: KindClientAnswer + ":" + c.ID, Kind: KindClientAnswer, At: c.At, Title: answerTitle(c, a.CandidateName), Detail: jobText(a), Href: "#/jobs/" + c.JobID}
+		it := Item{ID: KindClientAnswer + ":" + c.ID, Kind: KindClientAnswer, At: c.At, Title: answerTitle(c, a.CandidateName), Detail: jobText(a), Href: "#/jobs/" + c.JobID + "?tab=links"}
 		if c.Decision == "" {
 			it.Detail += " · Waiting for their new answer"
 		} else if comment := strings.Join(strings.Fields(c.Comment), " "); comment != "" {

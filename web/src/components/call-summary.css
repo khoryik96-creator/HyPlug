@@ -1,4 +1,4 @@
-/* A full call's summary (1.202.0): under the whole call as recorded, headings and short points. */
+/* A full call's summary (1.203.0): under the whole call as recorded, headings and short points. */
 .call-summary { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #f6f9fb; border: 1px solid var(--line); }
 .call-summary-title { margin: 0 0 6px; font-size: 0.95rem; color: #0d8a8a; }
 .call-summary-part + .call-summary-part { margin-top: 8px; }

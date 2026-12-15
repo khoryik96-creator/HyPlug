@@ -130,12 +130,12 @@ func (m *Module) ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, s
 func (m *Module) LearnFrom(f Learnable) { m.service.learnable = f }
 
 // SummarizeWith tells the module the company's AI, which summarises full
-// calls (1.202.0); without it, none is summarised.
+// calls (1.203.0); without it, none is summarised.
 func (m *Module) SummarizeWith(ai AI) { m.service.ai = ai }
 
 // JobHandlers are the module's jobs on the core queue: an outcome
 // suggested, the outcome model learned (1.195.0), and a full call's
-// summary written (1.202.0).
+// summary written (1.203.0).
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindCallOutcomeSuggested: m.service.saveSuggested, api.JobKindCallOutcomeTrained: m.service.saveTrained,
 		api.JobKindCallSummaryWritten: m.service.saveSummary}

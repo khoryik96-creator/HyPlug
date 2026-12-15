@@ -61,7 +61,7 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "user.two_step_failed": return "Someone failed to sign in: wrong two-step code";
     case "user.signed_out": return "Signed out";
     case "note.created": return "Added a note";
-    // A full call's summary by the AI (1.202.0): never its words.
+    // A full call's summary by the AI (1.203.0): never its words.
     case "note.summary_asked": return "Asked the AI to summarise a full call";
     case "note.summarized": return changes.ok === true ? "The AI summarised a full call" : "The AI could not summarise a full call";
     case "application.created": return "Added to a job";
