@@ -9,6 +9,7 @@
 import { type ComponentType, lazy, type LazyExoticComponent, type ReactNode } from "react";
 
 import type { Me, Permission } from "./api/client";
+import { HomeIcon } from "./components/ActionIcons";
 import { MyTwoStep } from "./components/TwoStep";
 import { ConnectMicrosoft } from "./components/ConnectMicrosoft";
 import { MyPhone } from "./components/MyPhone";
@@ -94,7 +95,8 @@ export type Route = {
   /** Opens it too, without `permission` (a page with two parts, each with its own right). */
   orPermission?: Permission;
   /** Listed in the top bar or the Settings menu, with this label. */
-  menu?: { in: "main" | "settings"; label: string; href: string; /** In the top bar's "More" list, not on the bar itself. */ more?: boolean };
+  menu?: { in: "main" | "settings"; label: string; href: string; /** In the top bar's "More" list, not on the bar itself. */ more?: boolean;
+    /** Shown on the top bar in place of the label, which stays its name and shows in the phone menu. */ icon?: ReactNode };
   render: (c: PageContext) => ReactNode;
 };
 
@@ -102,7 +104,7 @@ const can = (c: PageContext, p: Permission) => c.permissions.includes(p);
 
 export const ROUTES: Route[] = [
   // The top bar, in order.
-  { section: "dashboard", path: /^(#\/?)?$/, permission: "pipeline:read", menu: { in: "main", label: "Dashboard", href: "#/" },
+  { section: "dashboard", path: /^(#\/?)?$/, permission: "pipeline:read", menu: { in: "main", label: "Dashboard", href: "#/", icon: <HomeIcon /> },
     render: (c) => <Dashboard permissions={c.permissions} meId={c.me.user.id} /> },
   { section: "jobs", path: /^#\/jobs\/(jo_[0-9a-z]+)$/, render: (c) => <JobDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "jobs", path: /^#\/jobs/, menu: { in: "main", label: "Jobs", href: "#/jobs" },

@@ -129,6 +129,27 @@ describe("Add company: Find on LinkedIn", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it("keeps the warning for the page picked last when the check for one picked before answers late", async () => {
+    companion();
+    let freeAnswer: (v: unknown) => void = () => {};
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { linkedinCompany?: string } } }) => {
+      if (path !== "/v1/companies") return Promise.resolve(ok({ items: [], version: 1 }));
+      if (init?.params?.query?.linkedinCompany === "contoh-digital") return new Promise((resolve) => { freeAnswer = resolve; });
+      return Promise.resolve(ok({ items: [{ ...saved, id: "comp_old", name: "Contoh Berhad (KL)" }] }));
+    }) as never);
+    renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
+    change("Name", "Contoh");
+    fireEvent.click(await screen.findByRole("button", { name: "Find" }));
+    const list = await screen.findByRole("list", { name: "Found on LinkedIn" });
+    fireEvent.click(within(list).getByRole("button", { name: /Contoh Digital/ })); // its check is slow
+    fireEvent.click(within(list).getByRole("button", { name: /Contoh Berhad/ })); // taken
+    await screen.findByText(/Contoh Berhad \(KL\) in HyPlug has this LinkedIn page/);
+    freeAnswer(ok({ items: [] })); // Contoh Digital's answer, late: no company has it
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText(/Contoh Berhad \(KL\) in HyPlug has this LinkedIn page/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add company" }).disabled).toBe(true);
+  });
+
   it("checks a pasted page too before saving", async () => {
     withPages([{ id: "comp_old", name: "Contoh Berhad (KL)" }]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(saved));

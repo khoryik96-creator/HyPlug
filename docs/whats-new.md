@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.199.2
+- The Dashboard on the top bar is now a small house icon, leaving more room for the other pages. Hover it to see its name; on a phone the menu still says Dashboard beside the house.
+- Old Word CVs: a footnote at the end is no longer taken for the person's name, and a place in capitals keeps short words such as WP. Add company: the warning that another company has that LinkedIn page stays when you pick quickly.
+
 ## 1.199.1
 - A CV in an old Word (.doc) file with the name in its page header now gets that name, not the file's name ("… Resume"). An address on one line without commas ("No 12 Jalan … 50450 Kuala Lumpur") gives the town, and a town in capitals reads as "Kuala Lumpur".
 

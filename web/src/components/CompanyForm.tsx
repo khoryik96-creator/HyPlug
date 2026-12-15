@@ -101,10 +101,13 @@ export function CompanyForm({ company, onDone, onSaved }: {
   });
   // A company in HyPlug has the LinkedIn page chosen already: saving it here would make a second (as in Leads › Find HR).
   const [pageOwner, setPageOwner] = useState<{ page: string; id: string; name: string } | null>(null);
+  // Only the page asked last is shown: a slow answer for one picked before does not clear or set the warning.
+  const askedPage = useRef("");
   const ownerOf = async (page: string) => {
+    askedPage.current = page;
     const owner = page && page !== companyPage(opened.form.linkedinUrl) ? await companyWithPage(page) : undefined;
     const other = owner && owner.id !== opened.id ? { page, ...owner } : null;
-    setPageOwner(other);
+    if (askedPage.current === page) setPageOwner(other);
     return other;
   };
   const samePage = pageOwner && pageOwner.page === linkedinPage ? pageOwner : null;

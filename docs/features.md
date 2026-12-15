@@ -90,6 +90,9 @@ Status: ✅ built in milestone 1 · 🧩 designed, scheduled (see [roadmap](road
 | 6 | API documentation for integration | contract → `/docs` | ✅ |
 | 7 | User access: view / modify / write, sensitive (salary) | `identity` + platform | ✅ roles, each company's own permissions and candidate scope per role, teams, owners |
 
+**Top bar.** The Dashboard shows as a house icon (1.199.2), named on hover
+and in the phone menu; the other pages show their names.
+
 **Version.** The top bar shows HyPlug's version beside its name (the
 `VERSION` file, raised with every update), so anyone can tell which update
 their copy runs. **A new version while a tab is open** (1.106.0): the build

@@ -31,10 +31,10 @@ import { ChoosePassword } from "./pages/ChoosePassword";
 import { MicrosoftSignIn } from "./pages/MicrosoftSignIn";
 import { microsoftRoute } from "./microsoft";
 import { SignIn } from "./pages/SignIn";
-import { Menu } from "./components/Menu";
+import { MainMenu } from "./components/MainMenu";
 import { localMail } from "./components/outlook/localMail";
 import { stayIfGuarded } from "./leaveGuard";
-import { Calendar, menu, OutlookMail, resolve, ROUTES, type Route } from "./routes";
+import { Calendar, menu, OutlookMail, resolve, ROUTES } from "./routes";
 import { SectionTitle } from "./pageTitle";
 import { GlobalSearch } from "./components/GlobalSearch";
 
@@ -330,24 +330,4 @@ export function App() {
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
-}
-
-/** The top bar's pages; the less used ones (Leads, Reports, Import) under "More". */
-function MainMenu({ routes, current }: { routes: Route[]; current: string }) {
-  const link = (r: Route, close?: () => void) => (
-    <a key={r.section} href={r.menu?.href} aria-current={current === r.section ? "page" : undefined} onClick={close}>{r.menu?.label}</a>
-  );
-  const more = routes.filter((r) => r.menu?.more);
-  const open = more.find((r) => r.section === current);
-  return (
-    <nav id="topbar-menu" aria-label="Main">
-      {routes.filter((r) => !r.menu?.more).map((r) => link(r))}
-      {more.length > 0 && (
-        <Menu label={<>{open?.menu?.label ?? "More"} <span aria-hidden="true">▾</span></>} ariaLabel="More pages"
-          className={open ? "more-pages here" : "more-pages"}>
-          {(close) => more.map((r) => link(r, close))}
-        </Menu>
-      )}
-    </nav>
-  );
 }
