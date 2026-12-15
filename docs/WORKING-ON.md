@@ -19,17 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### LinkedIn early warning: a private page sample on a failed read, and an AI-suggested fix (1.207.0)
-- Who: Claude (account A), helper for the LinkedIn early warning
-- Branch: claude/linkedin-early-warning
-- Touches: companion module (+ contracts/modules/companion.yaml, migration 00313+), the AI worker (a new
-  companion fix job; beautifulsoup4 for checking selectors), extension/linkedin-companion (new pagesample.js;
-  small edits to linkedinfind.js, pagelocations.js, worker.js, manifest.json version), web: Settings › LinkedIn
-  companion and Settings › System › Problems
-- Started: 15 Dec 2026    Last update: 15 Dec 2026
-- State: in progress (claude/li-messages-button, 1.206.1, merges first)
-- Next: build, test, review, then merge origin/main and open the PR
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
