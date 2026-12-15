@@ -155,7 +155,7 @@ describe("what their CV says, on an archive page (1.206.0)", () => {
     vi.spyOn(api, "POST").mockResolvedValue(ok({ changed: 1 }));
     renderWithClient(<JobAdderPerson id="jap_1" permissions={[...RECRUITER, "jobadder.cv_check:manage"]} />);
     const panel = await screen.findByRole("region", { name: "From their CV" });
-    const people = () => get.mock.calls.filter(([path]) => path === "/v1/jobadder/people/{personId}").length;
+    const people = () => get.mock.calls.filter((c) => c[0] === "/v1/jobadder/people/{personId}").length;
     const before = people();
     fireEvent.click(within(await within(panel).findByRole("row", { name: /Name/ })).getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => { expect(people()).toBeGreaterThan(before); });
