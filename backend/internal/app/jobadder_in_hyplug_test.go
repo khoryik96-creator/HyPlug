@@ -92,6 +92,10 @@ func TestTheArchiveListSaysWhoIsInHyPlugAlready(t *testing.T) {
 	page = a.archiveList(viewer, "show=in_hyplug&limit=2&after="+strconv.Itoa(page.Next.MustGet()))
 	assert.Equal(t, []string{"Siti Nurhaliza"}, archiveNames(page))
 	assert.False(t, page.More)
+	// Past the end: none; a number no archive reaches is refused, not a server error (before 1.206.2).
+	assert.Empty(t, a.archiveList(viewer, "after=1000000").Items)
+	res := a.request(http.MethodGet, "/v1/jobadder/people?after=3000000000", viewer, nil)
+	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
 
 	// The archive person's page says it too, until they are brought in.
 	ainaID := archivePerson(t, tenant.ID, "7")
