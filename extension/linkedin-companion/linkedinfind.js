@@ -17,9 +17,9 @@
  *   breaks any rule is not used at all, and in a page a selector the browser
  *   cannot read is dropped (its place falls back to the companion's own).
  *   Nothing in it is ever run.
- * - outline(): when a read failed, the shape of the page (its tag names, ids
- *   and classes, and how deep each is) for HyPlug, to see what LinkedIn
- *   changed: never a word of text, a name, a link or any other attribute.
+ * - used(): the places this page's reads looked for (1.207.0): with a failed
+ *   read's page sample (pagesample.js), so HyPlug can say which places
+ *   LinkedIn's change broke and suggest new selectors for them.
  * - Runs in the worker (importScripts), in LinkedIn tabs (put in with the
  *   readers, or before linkedinmessages.js) and in tests.
  */
@@ -166,9 +166,11 @@
   }
 
   /** A place's selectors, in order ({id} filled in when given). */
+  const looked = new Set(); // the places looked for in this page (used)
   function list(key, id) {
     const found = table[key] || DEFAULTS[key];
     if (!found) throw Error(`No page location ${key}.`);
+    if (looked.size < 60) looked.add(key);
     return id === undefined ? [...found] : found.map(s => s.replaceAll('{id}', String(id).replace(/[^0-9]/g, '')));
   }
   /** A place as one CSS selector list (any of them), for querySelectorAll, closest and matches. */
@@ -203,26 +205,6 @@
     } catch { /* the companion's own table stays */ }
   }
 
-  // An id or class as the outline takes it: a plain name with no long number in it (which could stand for someone).
-  const plainName = v => typeof v === 'string' && /^[A-Za-z_-][A-Za-z0-9_-]{0,63}$/.test(v) && !/\d{4,}/.test(v);
-  const SKIP = new Set(['script', 'style', 'noscript', 'template', 'svg', 'iframe', 'object', 'embed']);
-
-  /** The page's outline (main, else body): up to 300 elements, 14 deep, as {tag, id?, classes?, depth}. */
-  function outline() {
-    const nodes = [];
-    const walk = (el, depth) => {
-      if (!el || nodes.length >= 300 || depth > 14) return;
-      const tag = String(el.tagName || '').toLowerCase();
-      if (!/^[a-z][a-z0-9-]{0,30}$/.test(tag) || SKIP.has(tag)) return;
-      const id = plainName(el.id) ? el.id : '';
-      const classes = [...(el.classList || [])].filter(plainName).slice(0, 8);
-      nodes.push({tag, ...(id ? {id} : {}), ...(classes.length ? {classes} : {}), depth});
-      for (const child of el.children || []) walk(child, depth + 1);
-    };
-    if (typeof document === 'object') walk(document.querySelector('main') || document.body, 0);
-    return nodes;
-  }
-
-  globalThis.HyplugFind = {VERSION, KEY, DEFAULTS, valid, merged, use, list, css, one, closest, load, selector, outline, table: () => table};
+  globalThis.HyplugFind = {VERSION, KEY, DEFAULTS, valid, merged, use, list, css, one, closest, load, selector, used: () => [...looked], table: () => table};
   if (typeof document === 'object' && document) load(); // a page (not the worker)
 })();

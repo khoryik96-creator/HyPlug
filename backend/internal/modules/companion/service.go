@@ -18,6 +18,7 @@ import (
 type Service struct {
 	pool *pgxpool.Pool
 	file PageLocations
+	ai   AI // nil: no suggested fixes
 }
 
 // ActionState is one action, on or off for the agency.
@@ -32,13 +33,15 @@ type ReadSummary struct {
 	Worked, Failed         int
 	LastFailedAt           *time.Time
 	Outline                json.RawMessage // nil: none kept
+	SampleAt               *time.Time      // nil: no page sample kept
 }
 
-// Overview is the actions and how the reads went (Settings).
+// Overview is the actions, how the reads went and the suggested fixes (Settings).
 type Overview struct {
 	Actions []ActionState
 	Reads   []ReadSummary
 	Version int
+	Fixes   []Fix
 }
 
 // OutlineNode is one element of a failed page's outline: no text.
@@ -55,22 +58,41 @@ type Report struct {
 	Reads            []ReadCount
 	OutlineRead      string
 	Outline          []OutlineNode
+	Sample           *Sample // a failed page's private sample (1.207.0)
 }
 
-// PageLocations returns the server's page locations and the actions turned
-// off for the agency.
+// PageLocations returns the page locations served to the agency (the
+// server's, with its applied fixes over them) and the actions turned off.
 func (s *Service) PageLocations(ctx context.Context, p authz.Principal) (PageLocations, []string, error) {
 	var off []string
+	var served PageLocations
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		rows, err := store.New(tx).OffActions(ctx)
+		if err != nil {
+			return err
+		}
 		for _, r := range rows {
 			if IsAction(r.Action) {
 				off = append(off, r.Action)
 			}
 		}
+		served, err = s.served(ctx, tx)
 		return err
 	})
-	return s.file, off, err
+	return served, off, err
+}
+
+// served is the page locations the agency's companions are given.
+func (s *Service) served(ctx context.Context, tx pgx.Tx) (PageLocations, error) {
+	rows, err := store.New(tx).Overrides(ctx)
+	if err != nil {
+		return PageLocations{}, err
+	}
+	over := make(map[string][]string, len(rows))
+	for _, r := range rows {
+		over[r.Key] = r.Selectors
+	}
+	return Served(s.file, over), nil
 }
 
 // Overview returns every action (on or off) and the last 7 days of reads.
@@ -94,7 +116,11 @@ func (s *Service) overview(ctx context.Context, tx pgx.Tx) (Overview, error) {
 	for _, r := range offRows {
 		offAt[r.Action] = r.OffAt
 	}
-	out := Overview{Version: s.file.Version, Actions: make([]ActionState, len(Actions))}
+	served, err := s.served(ctx, tx)
+	if err != nil {
+		return Overview{}, err
+	}
+	out := Overview{Version: served.Version, Actions: make([]ActionState, len(Actions))}
 	for i, a := range Actions {
 		out.Actions[i] = ActionState{Action: a}
 		if at, ok := offAt[a]; ok {
@@ -108,9 +134,10 @@ func (s *Service) overview(ctx context.Context, tx pgx.Tx) (Overview, error) {
 	out.Reads = make([]ReadSummary, len(reads))
 	for i, r := range reads {
 		out.Reads[i] = ReadSummary{Read: r.Read, CompanionVersion: r.CompanionVersion, Worked: int(r.Worked),
-			Failed: int(r.Failed), LastFailedAt: r.LastFailedAt, Outline: r.Outline}
+			Failed: int(r.Failed), LastFailedAt: r.LastFailedAt, Outline: r.Outline, SampleAt: r.SampleAt}
 	}
-	return out, nil
+	out.Fixes, err = recentFixes(ctx, q)
+	return out, err
 }
 
 // SetAction turns an action off (or on again) for everyone in the agency.
@@ -142,11 +169,14 @@ func (s *Service) SetAction(ctx context.Context, p authz.Principal, action strin
 }
 
 // ReportReads counts how the companion's reads went (and keeps the outline
-// of the page a read failed on). These are the companion's own counts, not
-// the agency's records: no audit entry (one would be written every few
-// minutes per recruiter), and days over 30 are forgotten.
+// or private sample of the page a read failed on). The counts are the
+// companion's own, not the agency's records: no audit entry (one would be
+// written every few minutes per recruiter), and days over 30 are forgotten.
+// A sample is kept only when it passes CheckSample (else it is left out, the
+// counts kept), audited with its counts only.
 func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) error {
 	reads := MergeReads(r.Reads)
+	sample := s.checkedSample(ctx, r.Sample)
 	var outline []byte
 	if r.OutlineRead != "" && len(r.Outline) > 0 {
 		var err error
@@ -154,7 +184,7 @@ func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) 
 			return err
 		}
 	}
-	if len(reads) == 0 && outline == nil {
+	if len(reads) == 0 && outline == nil && sample == nil {
 		return nil
 	}
 	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -169,6 +199,14 @@ func (s *Service) ReportReads(ctx context.Context, p authz.Principal, r Report) 
 			if err := q.KeepOutline(ctx, store.KeepOutlineParams{Read: r.OutlineRead, CompanionVersion: r.CompanionVersion, Outline: outline}); err != nil {
 				return err
 			}
+		}
+		if sample != nil {
+			if err := keepSample(ctx, tx, r.CompanionVersion, *sample); err != nil {
+				return err
+			}
+		}
+		if err := q.ForgetOldSamples(ctx); err != nil {
+			return err
 		}
 		return q.ForgetOldReads(ctx)
 	})

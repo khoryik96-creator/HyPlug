@@ -73,20 +73,15 @@ test("in a page, a selector the browser cannot read is dropped (its place keeps 
   assert.deepEqual([...F.list('job.about', '4012345678"] , body')], ['[componentkey="JobDetails_AboutTheJob_4012345678"]']);
 });
 
-test("a failed page's outline has its tags, ids and classes only: no text, names, links or other attributes", () => {
-  const {window} = new JSDOM(`<body><main id="workspace" class="scaffold-layout">
-    <h1 class="t-24 member-4012345678">Mei Tan</h1><a href="https://www.linkedin.com/in/mei-tan" data-name="Mei Tan" class="app-aware-link">Profile</a>
-    <script>secret()</script><div id="ember1234" class="pv-top-card"><p>Kuala Lumpur</p></div></main></body>`, {runScripts: 'outside-only'});
+test('the places a page\'s reads looked for are kept, for a failed read\'s sample (each once)', () => {
+  const {window} = new JSDOM('<main><h1>Mei Tan</h1></main>', {runScripts: 'outside-only'});
   window.eval(findSource);
-  const outline = plain(window.HyplugFind.outline());
-  assert.deepEqual(outline, [
-    {tag: 'main', id: 'workspace', classes: ['scaffold-layout'], depth: 0},
-    {tag: 'h1', classes: ['t-24'], depth: 1},
-    {tag: 'a', classes: ['app-aware-link'], depth: 1},
-    {tag: 'div', classes: ['pv-top-card'], depth: 1},
-    {tag: 'p', depth: 2},
-  ]);
-  assert.doesNotMatch(JSON.stringify(outline), /Mei|Tan|linkedin\.com|Kuala|secret|4012345678|ember1234/);
+  const F = window.HyplugFind;
+  assert.deepEqual([...F.used()], [], 'nothing looked for yet');
+  F.one(window.document, 'profile.name');
+  F.css('hr.card');
+  F.closest(window.document.querySelector('h1'), 'profile.name');
+  assert.deepEqual([...F.used()], ['profile.name', 'hr.card']);
 });
 
 test('HyPlug is asked for its page locations when the worker starts; a newer table is given to the LinkedIn tab it reads', async () => {
@@ -127,15 +122,18 @@ test('a read LinkedIn redraws mid-way is read again, twice at most, then said to
   assert.equal(tries, 3, 'read once, then again twice');
 });
 
-test('how the reads went is told to HyPlug (counts and the failed page\'s outline only), then forgotten', async () => {
+test('how the reads went is told to HyPlug (counts and the failed page\'s private sample only), then forgotten', async () => {
   const told = [];
-  const outline = [{tag: 'main', id: 'workspace', depth: 0}, {tag: 'section', classes: ['artdeco-card'], depth: 1}];
-  const b = browser({outline, page: (tab, args) => (args.length === 2 ? [] : {failed: true}),
+  const nodes = [{tag: 'main', depth: 0, attrs: {id: 'workspace'}}, {tag: 'section', depth: 1, attrs: {class: 'artdeco-card'}, text: 'Aa·3 Aa·3'}];
+  const sample = {v: 1, nodes, keys: ['experience.section', 'experience.card'], cut: false};
+  const b = browser({sample, page: (tab, args) => (args.length === 2 ? [] : {failed: true}),
     hyplug: (tabId, ask) => (ask.step === 'companionReads' ? (told.push(ask.report), {ok: true}) : undefined)});
   await b.send(check);
   await settle(20);
-  assert.deepEqual(plain(told), [{companionVersion: '1.0.0', reads: [{read: 'experience', worked: 0, failed: 1}], outline: {read: 'experience', nodes: outline}}]);
-  assert.deepEqual(plain(b.context.hyplugPageLocations.counts()), {reads: {}, outline: null}, 'told: not told again');
+  assert.deepEqual(plain(told), [{companionVersion: '1.0.0', reads: [{read: 'experience', worked: 0, failed: 1}],
+    sample: {read: 'experience', nodes, keys: ['experience.section', 'experience.card'], cut: false}}]);
+  assert.ok(b.calls.injected.some(i => i.files.includes('pagesample.js')), 'pagesample.js put into the failed tab only then');
+  assert.deepEqual(plain(b.context.hyplugPageLocations.counts()), {reads: {}, sample: null}, 'told: not told again');
 
   const keeps = browser({page: () => dates, hyplug: (tabId, ask) => (ask.step === 'companionReads' ? {error: 'Sign in to HyPlug'} : undefined)});
   await keeps.send(check);

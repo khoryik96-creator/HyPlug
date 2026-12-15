@@ -68,6 +68,9 @@ func (h *HTTP) ReportCompanionReads(ctx context.Context, req api.ReportCompanion
 			}
 		}
 	}
+	if b.Sample != nil {
+		r.Sample = &Sample{Read: b.Sample.Read, Keys: b.Sample.Keys, Nodes: fromAPINodes(b.Sample.Nodes), Cut: b.Sample.Cut != nil && *b.Sample.Cut}
+	}
 	if err := h.svc.ReportReads(ctx, authz.MustFromContext(ctx), r); err != nil {
 		return nil, err
 	}
@@ -92,7 +95,91 @@ func toActions(o Overview) api.CompanionActions {
 		if len(r.Outline) > 0 && json.Unmarshal(r.Outline, &nodes) == nil {
 			c.Outline = nullable.NewNullableWithValue(nodes)
 		}
+		if r.SampleAt != nil {
+			c.SampleAt = nullable.NewNullableWithValue(*r.SampleAt)
+		}
 		out.Reads[i] = c
+	}
+	out.Fixes = make([]api.CompanionFix, len(o.Fixes))
+	for i, f := range o.Fixes {
+		out.Fixes[i] = toFix(f)
+	}
+	return out
+}
+
+// GetCompanionPageSample handles GET /v1/companion/samples/{read}.
+func (h *HTTP) GetCompanionPageSample(ctx context.Context, req api.GetCompanionPageSampleRequestObject) (api.GetCompanionPageSampleResponseObject, error) {
+	got, err := h.svc.GetSample(ctx, authz.MustFromContext(ctx), req.Read, req.Params.CompanionVersion)
+	if err != nil {
+		return nil, err
+	}
+	keys := got.Keys
+	if keys == nil {
+		keys = []string{}
+	}
+	return api.GetCompanionPageSample200JSONResponse{Read: got.Read, CompanionVersion: got.CompanionVersion, Keys: keys,
+		Nodes: toAPINodes(got.Nodes), Cut: got.Cut, KeptAt: got.KeptAt}, nil
+}
+
+// SuggestCompanionFix handles POST /v1/companion/fixes.
+func (h *HTTP) SuggestCompanionFix(ctx context.Context, req api.SuggestCompanionFixRequestObject) (api.SuggestCompanionFixResponseObject, error) {
+	f, err := h.svc.SuggestFix(ctx, authz.MustFromContext(ctx), req.Body.Read, req.Body.CompanionVersion)
+	if err != nil {
+		return nil, err
+	}
+	return api.SuggestCompanionFix200JSONResponse(toFix(f)), nil
+}
+
+// DecideCompanionFix handles POST /v1/companion/fixes/{fixId}/decision.
+func (h *HTTP) DecideCompanionFix(ctx context.Context, req api.DecideCompanionFixRequestObject) (api.DecideCompanionFixResponseObject, error) {
+	f, err := h.svc.DecideFix(ctx, authz.MustFromContext(ctx), req.FixId, string(req.Body.Decision))
+	if err != nil {
+		return nil, err
+	}
+	return api.DecideCompanionFix200JSONResponse(toFix(f)), nil
+}
+
+func toFix(f Fix) api.CompanionFix {
+	out := api.CompanionFix{Id: f.ID, Read: f.Read, CompanionVersion: f.CompanionVersion, Status: api.CompanionFixStatus(f.Status),
+		AskedAt: f.AskedAt, Changes: make([]api.CompanionFixChange, len(f.Changes))}
+	if f.Reason != nil {
+		out.Reason = nullable.NewNullableWithValue(*f.Reason)
+	}
+	if f.DecidedAt != nil {
+		out.DecidedAt = nullable.NewNullableWithValue(*f.DecidedAt)
+	}
+	for i, c := range f.Changes {
+		out.Changes[i] = api.CompanionFixChange{Key: c.Key, Before: c.Before, After: c.After, FoundBefore: c.FoundBefore, FoundAfter: c.FoundAfter}
+	}
+	return out
+}
+
+func fromAPINodes(in []api.CompanionSampleNode) []SampleNode {
+	out := make([]SampleNode, len(in))
+	for i, n := range in {
+		out[i] = SampleNode{Tag: n.Tag, Depth: n.Depth}
+		if n.Attrs != nil {
+			out[i].Attrs = *n.Attrs
+		}
+		if n.Text != nil {
+			out[i].Text = *n.Text
+		}
+	}
+	return out
+}
+
+func toAPINodes(in []SampleNode) []api.CompanionSampleNode {
+	out := make([]api.CompanionSampleNode, len(in))
+	for i, n := range in {
+		out[i] = api.CompanionSampleNode{Tag: n.Tag, Depth: n.Depth}
+		if len(n.Attrs) > 0 {
+			attrs := n.Attrs
+			out[i].Attrs = &attrs
+		}
+		if n.Text != "" {
+			text := n.Text
+			out[i].Text = &text
+		}
 	}
 	return out
 }

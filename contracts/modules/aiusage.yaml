@@ -113,8 +113,9 @@ components:
         (dictated call notes sorted into their sections, and full calls
         summarised), lead_finder (job
         titles suggested for Lead finder), provider_check (AI provider checks
-        in Settings).
-      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes, lead_finder]
+        in Settings), linkedin_fix (new LinkedIn page locations suggested for
+        the companion when LinkedIn changed a page).
+      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes, lead_finder, linkedin_fix]
     AiUsageLimitKind:
       type: string
       description: tokens = a number of tokens a month; money = an amount a month, at the company's prices.

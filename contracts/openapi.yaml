@@ -148,6 +148,18 @@ x-error-codes:
     module: claims
     status: 409
     description: 'The claim''s status does not allow this: drafts and rejected claims are changed and submitted, submitted claims approved or rejected, approved claims paid.'
+  COMPANION_FIX_AI_OFF:
+    module: companion
+    status: 409
+    description: Suggesting a fix needs the AI, and no AI provider is set up or its allowance is used (Settings › AI provider, AI usage).
+  COMPANION_FIX_DECIDED:
+    module: companion
+    status: 409
+    description: 'This fix cannot be applied, dismissed or undone now: it is not ready, or was decided already.'
+  COMPANION_NO_SAMPLE:
+    module: companion
+    status: 404
+    description: No page sample is kept for this read and companion version (none sent, or over 30 days old).
   COMPANY_DUPLICATE_NAME:
     module: companies
     status: 409
@@ -3208,6 +3220,86 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/companion/samples/{read}:
+    get:
+      operationId: getCompanionPageSample
+      tags: [companion]
+      summary: The newest private sample of a page this read failed on, for a developer (Copy page sample)
+      x-permission: companion.actions:manage
+      parameters:
+        - name: read
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+        - name: companionVersion
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionPageSample'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/companion/fixes:
+    post:
+      operationId: suggestCompanionFix
+      tags: [companion]
+      summary: Have the AI suggest new selectors for a read that keeps failing, from its page sample
+      description: >
+        Uses the newest page sample of the read and companion version. The AI's selectors are checked against the sample (how many each place finds there, before and after) and kept for an owner or admin to apply; nothing changes until then. One being suggested for the same read and version is sent back as it is. The audit log says a fix was asked for (never the sample). No sample: 404 COMPANION_NO_SAMPLE; no AI: 409 COMPANION_FIX_AI_OFF.
+
+      x-permission: companion.actions:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanionFixAsk'}
+      responses:
+        '200':
+          description: The fix, being suggested
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionFix'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /v1/companion/fixes/{fixId}/decision:
+    post:
+      operationId: decideCompanionFix
+      tags: [companion]
+      summary: Apply a suggested fix (every companion of the agency uses it within the hour), dismiss it, or undo it
+      description: >
+        apply: a ready fix's selectors are put over the server's page locations for the agency (each place it changes; a later fix of the same place replaces it), served with a version above the server's file. dismiss: a ready fix is put aside. undo: an applied fix's places go back to the server's own. Audited with the places and counts only.
+
+      x-permission: companion.actions:manage
+      parameters:
+        - name: fixId
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/CompanionFixId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanionFixDecision'}
+      responses:
+        '200':
+          description: The fix as it is now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanionFix'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/contacts/export:
     get:
       operationId: exportContacts
@@ -12756,6 +12848,9 @@ components:
         - CLAIM_DUPLICATE
         - CLAIM_STORAGE_NOT_CONNECTED
         - CLAIM_WRONG_STATUS
+        - COMPANION_FIX_AI_OFF
+        - COMPANION_FIX_DECIDED
+        - COMPANION_NO_SAMPLE
         - COMPANY_DUPLICATE_NAME
         - CONFLICT_STALE_VERSION
         - CONTACT_DUPLICATE_EMAIL
@@ -12888,6 +12983,8 @@ components:
         - claim.receipt_read
         - claim.remove_upload
         - claim.upload
+        - companion.fix_suggested
+        - companion.suggest_fix
         - company.autofill
         - company.industried
         - company.industry
@@ -13128,9 +13225,9 @@ components:
     AiFeature:
       type: string
       description: >
-        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections, and full calls summarised), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings).
+        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections, and full calls summarised), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings), linkedin_fix (new LinkedIn page locations suggested for the companion when LinkedIn changed a page).
 
-      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes, lead_finder]
+      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes, lead_finder, linkedin_fix]
     AiUsageLimitKind:
       type: string
       description: tokens = a number of tokens a month; money = an amount a month, at the company's prices.
@@ -16053,6 +16150,11 @@ components:
         worked: {type: integer}
         failed: {type: integer}
         lastFailedAt: {type: string, format: date-time, nullable: true}
+        sampleAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest private page sample of a failure was kept (null when none is; GET /v1/companion/samples/{read}).
         outline:
           type: array
           nullable: true
@@ -16060,7 +16162,7 @@ components:
           items: {$ref: '#/components/schemas/CompanionOutlineNode'}
     CompanionActions:
       type: object
-      required: [actions, reads, pageLocationsVersion]
+      required: [actions, reads, pageLocationsVersion, fixes]
       properties:
         actions:
           type: array
@@ -16069,7 +16171,11 @@ components:
           type: array
           description: The last 7 days, by read and companion version, the most failed first.
           items: {$ref: '#/components/schemas/CompanionReadCount'}
-        pageLocationsVersion: {type: integer, description: The version of the page locations this server serves.}
+        pageLocationsVersion: {type: integer, description: "The version of the page locations this server serves the agency (above the server's file while a fix is applied)."}
+        fixes:
+          type: array
+          description: The newest suggested fix of each read and companion version (last 30 days), and every applied fix.
+          items: {$ref: '#/components/schemas/CompanionFix'}
     CompanionOutlineNode:
       type: object
       additionalProperties: false
@@ -16099,17 +16205,157 @@ components:
               read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
               worked: {type: integer, minimum: 0, maximum: 100000}
               failed: {type: integer, minimum: 0, maximum: 100000}
+        sample:
+          type: object
+          additionalProperties: false
+          required: [read, nodes, keys]
+          description: The private sample of the last page a read failed on (1.207.0; checked again before it is kept).
+          properties:
+            read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+            nodes:
+              type: array
+              maxItems: 1500
+              items: {$ref: '#/components/schemas/CompanionSampleNode'}
+            keys:
+              type: array
+              maxItems: 60
+              description: The page locations the read looked for.
+              items: {type: string, pattern: '^[a-z][A-Za-z0-9.]{0,63}$'}
+            cut: {type: boolean, description: The page had more than the sample holds.}
         outline:
           type: object
           additionalProperties: false
           required: [read, nodes]
-          description: The outline of the last page a read failed on.
+          description: The outline of the last page a read failed on (companions before 1.23.0).
           properties:
             read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
             nodes:
               type: array
               maxItems: 300
               items: {$ref: '#/components/schemas/CompanionOutlineNode'}
+    CompanionSampleNode:
+      type: object
+      additionalProperties: false
+      required: [tag, depth]
+      description: One element of a page sample, in page order, with how deep it is.
+      properties:
+        tag: {type: string, pattern: '^[a-z][a-z0-9-]{0,30}$'}
+        depth: {type: integer, minimum: 0, maximum: 60}
+        attrs:
+          type: object
+          maxProperties: 40
+          additionalProperties: {type: string, maxLength: 300}
+        text: {type: string, maxLength: 300, description: "LinkedIn's own words, {{company}}-style values asked for, and shapes (Aa·3)."}
+    CompanionPageSample:
+      type: object
+      required: [read, companionVersion, keys, nodes, cut, keptAt]
+      properties:
+        read: {type: string}
+        companionVersion: {type: string}
+        keys: {type: array, items: {type: string}}
+        nodes: {type: array, items: {$ref: '#/components/schemas/CompanionSampleNode'}}
+        cut: {type: boolean}
+        keptAt: {type: string, format: date-time}
+    CompanionFixId:
+      type: string
+      pattern: '^cfx_[0-9a-hjkmnp-tv-z]{26}$'
+    CompanionFixAsk:
+      type: object
+      additionalProperties: false
+      required: [read, companionVersion]
+      properties:
+        read: {type: string, pattern: '^[a-z][a-z_]{1,39}$'}
+        companionVersion: {type: string, pattern: '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$'}
+    CompanionFixDecision:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [apply, dismiss, undo]}
+    CompanionFixStatus:
+      type: string
+      enum: [suggesting, ready, no_fix, failed, applied, dismissed, undone]
+      description: >
+        suggesting = the AI is at it; ready = checked selectors to apply or dismiss; no_fix = no safe fix (reason says why: one for a developer); failed = the AI could not be asked; applied; dismissed; undone.
+
+    CompanionFixChange:
+      type: object
+      required: [key, before, after, foundBefore, foundAfter]
+      properties:
+        key: {type: string, description: A page location (linkedinfind.js).}
+        before: {type: array, items: {type: string}, description: Its selectors now.}
+        after: {type: array, items: {type: string}, description: The selectors suggested.}
+        foundBefore: {type: integer, minimum: 0, description: How many elements of the sample the selectors now find.}
+        foundAfter: {type: integer, minimum: 0, description: How many the suggested ones find.}
+    CompanionFix:
+      type: object
+      required: [id, read, companionVersion, status, changes, askedAt]
+      properties:
+        id: {$ref: '#/components/schemas/CompanionFixId'}
+        read: {type: string}
+        companionVersion: {type: string}
+        status: {$ref: '#/components/schemas/CompanionFixStatus'}
+        reason: {type: string, nullable: true, description: "Why there is no fix, in plain words (no_fix, failed)."}
+        changes: {type: array, items: {$ref: '#/components/schemas/CompanionFixChange'}}
+        askedAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, nullable: true}
+    CompanionFixPlace:
+      type: object
+      additionalProperties: false
+      required: [key, selectors]
+      properties:
+        key: {type: string, pattern: '^[a-z][A-Za-z0-9.]{0,63}$'}
+        selectors: {type: array, minItems: 1, maxItems: 12, items: {type: string, maxLength: 300}}
+    CompanionSuggestFixJob:
+      type: object
+      additionalProperties: false
+      required: [fixId, read, places, nodes]
+      properties:
+        fixId: {$ref: '#/components/schemas/CompanionFixId'}
+        read: {type: string}
+        places:
+          type: array
+          maxItems: 60
+          description: The places the read looked for, with their selectors now (those absent on any page left out).
+          items: {$ref: '#/components/schemas/CompanionFixPlace'}
+        nodes:
+          type: array
+          maxItems: 1500
+          description: The page sample (no personal words).
+          items: {$ref: '#/components/schemas/CompanionSampleNode'}
+        ai:
+          allOf: [{$ref: '#/components/schemas/AiAccess'}]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    CompanionFixSuggestedJob:
+      type: object
+      additionalProperties: false
+      required: [fixId, outcome, proposals, inputTokens, outputTokens]
+      properties:
+        fixId: {$ref: '#/components/schemas/CompanionFixId'}
+        outcome: {$ref: '#/components/schemas/CompanionFixOutcome'}
+        proposals:
+          type: array
+          maxItems: 60
+          items: {$ref: '#/components/schemas/CompanionFixProposal'}
+        error: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        inputTokens: {type: integer, minimum: 0}
+        outputTokens: {type: integer, minimum: 0}
+    CompanionFixOutcome:
+      type: string
+      enum: [proposed, nothing_missing, no_safe_fix, failed]
+      description: >
+        proposed = checked selectors in proposals; nothing_missing = every place still finds something in the sample (not a selector change); no_safe_fix = none of the AI's selectors passed the check; failed = the AI could not be asked (error says why).
+
+    CompanionFixProposal:
+      type: object
+      additionalProperties: false
+      required: [key, selectors, foundBefore, foundAfter]
+      properties:
+        key: {type: string, pattern: '^[a-z][A-Za-z0-9.]{0,63}$'}
+        selectors: {type: array, minItems: 1, maxItems: 12, items: {type: string, maxLength: 300}}
+        foundBefore: {type: integer, minimum: 0}
+        foundAfter: {type: integer, minimum: 0}
     ApolloConnection:
       type: object
       required: [state]
@@ -26569,6 +26815,18 @@ x-jobs:
     payload: ClaimUploadJob
     priority: normal
     description: Upload a submitted claim's receipt to the company's claims storage, in Month / Person / Receipt type folders (Go worker; replaces the claim's earlier upload).
+  companion.fix_suggested:
+    module: companion
+    queue: core
+    payload: CompanionFixSuggestedJob
+    priority: high
+    description: Keep the checked selectors for an owner or admin to apply, and count the tokens used (Go worker).
+  companion.suggest_fix:
+    module: companion
+    queue: ai
+    payload: CompanionSuggestFixJob
+    priority: high
+    description: Ask the AI for new selectors for the places a failed page's sample shows are gone, each checked against the sample (Python AI worker).
   company.autofill:
     module: companies
     queue: core
@@ -27036,7 +27294,7 @@ x-modules:
   - name: companies
     description: Companies you recruit for or want to win as clients, and their details.
   - name: companion
-    description: 'What HyPlug keeps for its LinkedIn companion (1.187.0). Page locations: where things are on LinkedIn''s pages, a file shipped with the server (pagelocations.json), so when LinkedIn changes a page, updating the server fixes every companion with no new companion and no Chrome Web Store review; the companion uses it only when it is newer than its own. Off switches: owners and admins may turn a companion action off for everyone in the agency (Connect + note, Add to HyPlug, Import CV on WhatsApp Web, LinkedIn messages, Save this job ad); the companion then says it was turned off. How the companion''s reads went: counts only, by read and companion version, a day at a time (kept 30 days), and on a failure the page''s outline (tag names, ids and classes, how deep: never text, names or links); the server''s alert email says when a read keeps failing. The companion holds no sign-in: HyPlug''s open tab asks with its own.'
+    description: 'What HyPlug keeps for its LinkedIn companion (1.187.0). Page locations: where things are on LinkedIn''s pages, a file shipped with the server (pagelocations.json), so when LinkedIn changes a page, updating the server fixes every companion with no new companion and no Chrome Web Store review; the companion uses it only when it is newer than its own. Off switches: owners and admins may turn a companion action off for everyone in the agency (Connect + note, Add to HyPlug, Import CV on WhatsApp Web, LinkedIn messages, Save this job ad); the companion then says it was turned off. How the companion''s reads went: counts only, by read and companion version, a day at a time (kept 30 days), and on a failure the page''s outline (tag names, ids and classes, how deep: never text, names or links); the server''s alert email says when a read keeps failing. The companion holds no sign-in: HyPlug''s open tab asks with its own. Early warning (1.207.0): a failed read sends a private page sample (the page''s elements and LinkedIn''s own words, every other word as its shape; never a name, title, message or link to someone), checked again here and kept 30 days, the newest per read and companion version. An owner or admin may have the agency''s AI suggest new selectors for the places the sample shows are gone (checked against the sample, before and after); applied, they are served to the agency''s companions over the server''s file, until undone.'
   - name: contacts
     description: People at companies, each with a checked email address.
   - name: cvformats

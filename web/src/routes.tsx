@@ -226,7 +226,7 @@ export const ROUTES: Route[] = [
     render: (c) => <System canSeeCvCorrections={can(c, "documents.corrections:read")} canSeeProblems={can(c, "problems:read")} /> },
   // Settings › System › Problems: the errors people hit, for the helpers (1.185.0).
   { section: "problems", path: /^#\/system\/problems/, permission: "problems:read", menu: { in: "settings", label: "Problems", href: "#/system/problems" },
-    render: () => <Problems /> },
+    render: (c) => <Problems canFixLinkedIn={can(c, "companion.actions:manage")} /> },
   { section: "backups", path: /^#\/backups/, permission: "settings.backups:manage", menu: { in: "settings", label: "Backups", href: "#/backups" },
     render: () => <BackupsPage /> },
   { section: "booking-calendars", path: /^#\/booking-calendars/, permission: "scheduling.team:read", menu: { in: "settings", label: "Booking calendars", href: "#/booking-calendars" },

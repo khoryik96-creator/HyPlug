@@ -2,16 +2,18 @@
 // companion action off for everyone in the agency while LinkedIn has changed
 // a page and it does not work (the companion then says "Turned off by your
 // HyPlug admin for now."), and see how its LinkedIn reads went lately (counts
-// only; a failed page's outline, no text, for whoever fixes its page
-// locations on the server).
+// only). A read that failed with a private page sample shows "LinkedIn
+// changed <read>" with a fix the AI can suggest (LinkedInChanged.tsx, 1.207.0);
+// an older companion's failed page has only an outline, no text, to copy.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatWhen, timeAgo } from "../labels";
+import { companionActionsKey, companionActionsQuery, readName } from "./companionReads";
+import { LinkedInChanged } from "./LinkedInChanged";
 
 type Action = Schemas["CompanionAction"];
-const companionActionsKey = ["companion", "actions"] as const;
 
 /** The companion's actions, as its side panel and buttons name them. */
 export const ACTION: Record<Action, string> = {
@@ -22,17 +24,9 @@ export const ACTION: Record<Action, string> = {
   save_job_ad: "Save this job ad",
 };
 
-/** What each read is, in plain words (a newer companion's own are shown as they are). */
-const READ: Record<string, string> = {
-  profile: "Profile", experience: "Experience", profile_pdf: "Profile PDF", company_about: "Company page",
-  company_people: "Company people", people_search: "People search", company_search: "Company search",
-  recruiter: "Recruiter", job_search: "Job search", job_ad: "Job ad", page: "Other LinkedIn page",
-};
-export const readName = (read: string) => READ[read] ?? read.replace(/_/g, " ");
-
 export function CompanionActions() {
   const queryClient = useQueryClient();
-  const actions = useQuery({ queryKey: companionActionsKey, queryFn: async () => unwrap(await api.GET("/v1/companion/actions")) });
+  const actions = useQuery(companionActionsQuery);
   const set = useMutation({
     mutationFn: async ({ action, off }: { action: Action; off: boolean }) =>
       unwrap(await api.PUT("/v1/companion/actions/{action}", { params: { path: { action } }, body: { off } })),
@@ -61,6 +55,7 @@ export function CompanionActions() {
         ))}
         {set.isError && <p className="error" role="alert">{set.error.message}</p>}
       </section>
+      <LinkedInChanged />
       <Reads reads={data.reads} version={data.pageLocationsVersion} />
     </>
   );
@@ -78,7 +73,8 @@ function Reads({ reads, version }: { reads: Schemas["CompanionReadCount"][]; ver
       <h3 id="companion-reads">How its LinkedIn reads went (last 7 days)</h3>
       <p className="muted small">
         Counts only, from everyone&apos;s companion. A read that keeps failing means LinkedIn changed that page: whoever runs
-        this server fixes the page locations it serves (version {version}), and every companion uses them, with no new companion.
+        this server fixes the page locations it serves (version {version}), or you apply a fix the AI suggested above, and every
+        companion uses them, with no new companion.
       </p>
       {reads.length === 0 ? <p className="muted">No reads reported yet.</p> : (
         <div className="table-wrap">
@@ -95,7 +91,7 @@ function Reads({ reads, version }: { reads: Schemas["CompanionReadCount"][]; ver
                     <td>{r.failed}{failing && <span className="companion-failing"> · failing</span>}</td>
                     <td>{r.companionVersion}</td>
                     <td>{r.lastFailedAt ? <span title={formatWhen(r.lastFailedAt)}>{timeAgo(r.lastFailedAt)}</span> : "—"}</td>
-                    <td>{r.outline && r.outline.length > 0 && (
+                    <td>{!r.sampleAt && r.outline && r.outline.length > 0 && (
                       <button type="button" className="link" onClick={() => { copy(r); }}>
                         {copied === key ? "Copied" : "Copy page outline"}
                       </button>
