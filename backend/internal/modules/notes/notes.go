@@ -9,6 +9,7 @@
 //	notes.go        the module's public API: what internal/app and other modules may use
 //	domain.go       the rules, as pure functions on plain values (unit tested)
 //	service.go      use cases: one transaction each, rules + storage + audit
+//	summary.go      a full call's summary by the AI (domain_summary.go: what it reads and what is kept)
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/notes.sql); private to this module
 package notes
@@ -128,10 +129,16 @@ func (m *Module) ImportNote(ctx context.Context, tx pgx.Tx, p authz.Principal, s
 // learn from (1.195.0): not in the Bin, no candidate who withdrew consent.
 func (m *Module) LearnFrom(f Learnable) { m.service.learnable = f }
 
+// SummarizeWith tells the module the company's AI, which summarises full
+// calls (1.203.0); without it, none is summarised.
+func (m *Module) SummarizeWith(ai AI) { m.service.ai = ai }
+
 // JobHandlers are the module's jobs on the core queue: an outcome
-// suggested, and the outcome model learned (1.195.0).
+// suggested, the outcome model learned (1.195.0), and a full call's
+// summary written (1.203.0).
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCallOutcomeSuggested: m.service.saveSuggested, api.JobKindCallOutcomeTrained: m.service.saveTrained}
+	return jobqueue.Handlers{api.JobKindCallOutcomeSuggested: m.service.saveSuggested, api.JobKindCallOutcomeTrained: m.service.saveTrained,
+		api.JobKindCallSummaryWritten: m.service.saveSummary}
 }
 
 // OutsideJobHandlers gather the calls with an outcome from every company,
@@ -141,9 +148,11 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 }
 
 // DeadJobHandlers say there is nothing to suggest when the meaning model
-// gave up on a suggestion.
+// gave up on a suggestion, and that a full call's summary failed when the AI
+// worker gave up on it, or its answer could not be kept.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCallOutcomeSuggest: m.service.suggestDead}
+	return jobqueue.Handlers{api.JobKindCallOutcomeSuggest: m.service.suggestDead, api.JobKindCallSummaryWrite: m.service.summaryDead,
+		api.JobKindCallSummaryWritten: m.service.summaryDead}
 }
 
 // ScheduleOutcomeGather queues the server's next weekly gather of calls with

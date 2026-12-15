@@ -149,6 +149,7 @@ class ErrorCode(StrEnum):
     BOOKING_TOO_MANY_TRIES = "BOOKING_TOO_MANY_TRIES"
     CALENDAR_EVENT_READ_ONLY = "CALENDAR_EVENT_READ_ONLY"
     CALENDAR_NOT_CONNECTED = "CALENDAR_NOT_CONNECTED"
+    CALL_SUMMARY_AI_OFF = "CALL_SUMMARY_AI_OFF"
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
     CANDIDATE_DUPLICATE_PHONE = "CANDIDATE_DUPLICATE_PHONE"
@@ -284,6 +285,8 @@ class JobKind(StrEnum):
     call_outcome_suggested = "call_outcome.suggested"
     call_outcome_train = "call_outcome.train"
     call_outcome_trained = "call_outcome.trained"
+    call_summary_write = "call_summary.write"
+    call_summary_written = "call_summary.written"
     claim_read_receipt = "claim.read_receipt"
     claim_receipt_read = "claim.receipt_read"
     claim_remove_upload = "claim.remove_upload"
@@ -8268,6 +8271,98 @@ class NoteKind(StrEnum):
     client_meeting = "client_meeting"
 
 
+class CallSummaryStatus(StrEnum):
+    none = "none"
+    writing = "writing"
+    done = "done"
+    failed = "failed"
+    ai_off = "ai_off"
+
+
+class CallSummaryHeading(StrEnum):
+    situation = "situation"
+    wants = "wants"
+    availability = "availability"
+    concerns = "concerns"
+    next_steps = "next_steps"
+
+
+class Point(RootModel[str]):
+    root: Annotated[str, Field(max_length=300, min_length=1)]
+
+
+class CallSummarySection(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    heading: CallSummaryHeading
+    points: Annotated[
+        list[Point],
+        Field(
+            description="Short points, one line each, as plain text (never markup).",
+            max_length=6,
+            min_length=1,
+        ),
+    ]
+
+
+class CallSummary(BaseModel):
+    status: CallSummaryStatus
+    sections: Annotated[
+        list[CallSummarySection],
+        Field(
+            description="The headings the call said something about, in their order, each with its points (done only; a heading with nothing is left out).",
+            max_length=5,
+        ),
+    ]
+    error: Annotated[str | None, Field(description="Why it could not be written (failed only).")] = None
+
+
+class CallSummaryWriteJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    noteId: NoteId
+    run: Annotated[
+        int,
+        Field(
+            description="Which time the call is summarised (told back: an older run's answer is not kept).",
+            ge=1,
+        ),
+    ]
+    text: Annotated[
+        str,
+        Field(
+            description="The whole call, salary, money, amounts and contact details taken out.",
+            max_length=100200,
+            min_length=1,
+        ),
+    ]
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+
+
+class CallSummaryWrittenJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    noteId: NoteId
+    run: Annotated[int, Field(ge=1)]
+    sections: Annotated[list[CallSummarySection], Field(max_length=5)]
+    error: Annotated[
+        str | None,
+        Field(
+            description="Why there is no summary (the AI off in the worker, its limit reached, the provider failing, an answer that could not be read).",
+            max_length=500,
+        ),
+    ] = None
+    model: Annotated[str | None, Field(max_length=200)] = None
+    inputTokens: Annotated[int, Field(ge=0)]
+    outputTokens: Annotated[int, Field(ge=0)]
+
+
 class CallOutcome(StrEnum):
     interested = "interested"
     not_now = "not_now"
@@ -13198,6 +13293,10 @@ class Note(BaseModel):
     outcome: Annotated[
         CallOutcome | None,
         Field(description="How the call ended, as its writer tapped it (absent when none was chosen)."),
+    ] = None
+    summary: Annotated[
+        CallSummary | None,
+        Field(description="A full call's summary (kind transcript only; absent on other notes)."),
     ] = None
 
 

@@ -3,10 +3,11 @@
 // lines between them; the chosen note read in full on the right.
 import type { ReactNode } from "react";
 
-import type { Schemas } from "../api/client";
+import type { Permission, Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
 import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld, FOLD_AT, Folded, has } from "./callLines";
+import { CallSummary } from "./CallSummary";
 import { OutcomeTag } from "./CallOutcome";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
@@ -85,7 +86,7 @@ export function ChangeRow({ who, text, at, action }: { who: string; text: string
 }
 
 /** The chosen note in full: kind, who and the whole date, then all of it. */
-export function NoteReader({ note, actions, joined, editor, filesOpen = false, found = "" }: { note?: Note; actions?: ReactNode;
+export function NoteReader({ note, actions, joined, editor, filesOpen = false, found = "", permissions = [] }: { note?: Note; actions?: ReactNode;
   /** Who joined a meeting or interview, changeable (its writer, an owner or admin); else just said. */
   joined?: ReactNode;
   /** The note being edited (1.156.0): the form in place of its words. */
@@ -93,7 +94,9 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
   /** The viewer may read documents: a reference check's file opens on CV and files, or downloads. */
   filesOpen?: boolean;
   /** What Activity is searched for (lower case): a fold holding it opens. */
-  found?: string }) {
+  found?: string;
+  /** What the viewer may do: a full call's Summarize (notes:create), and setting up an AI provider. */
+  permissions?: readonly Permission[] }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   // A call's questions and answers laid out; one that tags someone as written, so the tags show.
   const qa = isCall(note) && note.mentions.length === 0;
@@ -123,6 +126,8 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
         {qa ? <CallQA body={note.body} found={found} />
           : note.kind === "transcript" && note.body.length > FOLD_AT ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={note.body} open={has(note.body, found)} /></div>
             : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
+        {/* A full call's summary (1.203.0), below the call, shown without opening it. */}
+        {note.kind === "transcript" && note.summary && <CallSummary key={note.id} noteId={note.id} summary={note.summary} permissions={permissions} />}
         <NoteFile note={note} canOpen={filesOpen} />
       </>}
     </article>

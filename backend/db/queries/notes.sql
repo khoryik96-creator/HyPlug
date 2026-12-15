@@ -178,3 +178,25 @@ SELECT t::text AS id FROM call_outcome_tenants() t;
 -- back what the merge moved), sensitive ones too, returning those moved.
 -- name: MoveCandidateNotesNoted :many
 SELECT x::text AS id FROM app_move_candidate_notes(@from_id::text, @to_id::text, sqlc.narg(only_ids)::text[]) AS x;
+
+-- A full call's summary (call_summary, 00310): only with its note (a reader
+-- who may not see the note sees no summary). Asking again (a call saved
+-- before summaries, or one that failed) starts the next run; one being
+-- written or written already stays as it is (none returned).
+-- name: AskCallSummary :one
+INSERT INTO call_summary (tenant_id, note_id, status, asked_by)
+VALUES (app_current_tenant(), @note_id, 'writing', app_current_user())
+ON CONFLICT (note_id) DO UPDATE SET run = call_summary.run + 1, status = 'writing', sections = NULL, error = NULL,
+  model = NULL, asked_by = app_current_user(), asked_at = now(), written_at = NULL
+WHERE call_summary.status = 'failed'
+RETURNING *;
+
+-- name: CallSummaries :many
+SELECT * FROM call_summary WHERE note_id = ANY(@note_ids::text[]);
+
+-- name: LockCallSummary :one
+SELECT * FROM call_summary WHERE note_id = @note_id FOR UPDATE;
+
+-- name: FinishCallSummary :exec
+UPDATE call_summary SET status = @status, sections = sqlc.narg(sections), error = sqlc.narg(error), model = sqlc.narg(model), written_at = now()
+WHERE note_id = @note_id AND run = @run AND status = 'writing';

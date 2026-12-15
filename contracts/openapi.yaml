@@ -102,6 +102,11 @@ x-error-codes:
     module: calendars
     status: 409
     description: Connect Outlook before requesting a refresh or a Teams meeting.
+  CALL_SUMMARY_AI_OFF:
+    module: notes
+    status: 409
+    description: |
+      Summarising a full call needs the AI, and no AI provider is set up (Settings › AI provider).
   CANDIDATE_DUPLICATE_EMAIL:
     module: candidates
     status: 409
@@ -10045,6 +10050,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/call-summaries/{noteId}:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/NoteId'}
+    get:
+      operationId: getCallSummary
+      tags: [notes]
+      summary: A full call's summary, as it is now (ask again while it is being written)
+      description: >
+        Only for a full call (kind transcript) the reader may see: a sensitive note, read only with notes.sensitive:read and candidates.compensation:read (404 otherwise, as for the note).
+
+      x-permission: notes:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CallSummary'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: summarizeCall
+      tags: [notes]
+      summary: Have the AI summarise a full call (one saved before summaries, or after a failed attempt)
+      description: >
+        A full call is summarised by itself when it is saved, if an AI provider is set up; this asks again for one with no summary, or whose summary failed. One being written or written already is sent back as it is. Salary, money, amounts and contact details are taken out of the call before the AI reads it. No AI provider set up: 409 CALL_SUMMARY_AI_OFF. The audit log says a summary was asked for and written (never its words).
+
+      x-permission: notes:create
+      responses:
+        '200':
+          description: OK (being written, or as it was)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CallSummary'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/notes/{noteId}/attendees:
     parameters:
       - name: noteId
@@ -12536,6 +12584,7 @@ components:
         - BOOKING_TOO_MANY_TRIES
         - CALENDAR_EVENT_READ_ONLY
         - CALENDAR_NOT_CONNECTED
+        - CALL_SUMMARY_AI_OFF
         - CANDIDATE_DUPLICATE_EMAIL
         - CANDIDATE_DUPLICATE_LINKEDIN
         - CANDIDATE_DUPLICATE_PHONE
@@ -12671,6 +12720,8 @@ components:
         - call_outcome.suggested
         - call_outcome.train
         - call_outcome.trained
+        - call_summary.write
+        - call_summary.written
         - claim.read_receipt
         - claim.receipt_read
         - claim.remove_upload
@@ -12910,7 +12961,7 @@ components:
     AiFeature:
       type: string
       description: >
-        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings).
+        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections, and full calls summarised), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings).
 
       enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes, lead_finder]
     AiUsageLimitKind:
@@ -22453,6 +22504,80 @@ components:
         outcome:
           description: How the call ended, as its writer tapped it (absent when none was chosen).
           allOf: [{$ref: '#/components/schemas/CallOutcome'}]
+        summary:
+          description: A full call's summary (kind transcript only; absent on other notes).
+          allOf: [{$ref: '#/components/schemas/CallSummary'}]
+    CallSummaryStatus:
+      type: string
+      description: >
+        none: no summary yet (a call saved before summaries, or when the AI was off): it can be asked for; writing: the AI is writing it; done: written (sections); failed: it could not be written (error says why): ask again; ai_off: none, and no AI provider is set up.
+
+      enum: [none, writing, done, failed, ai_off]
+    CallSummaryHeading:
+      type: string
+      description: >
+        The fixed headings, in this order: situation (where the person is now), wants (what they want), availability (notice and when they can start), concerns, next_steps (what was agreed next).
+
+      enum: [situation, wants, availability, concerns, next_steps]
+    CallSummarySection:
+      type: object
+      additionalProperties: false
+      required: [heading, points]
+      properties:
+        heading: {$ref: '#/components/schemas/CallSummaryHeading'}
+        points:
+          type: array
+          minItems: 1
+          maxItems: 6
+          description: Short points, one line each, as plain text (never markup).
+          items: {type: string, minLength: 1, maxLength: 300}
+    CallSummary:
+      type: object
+      required: [status, sections]
+      properties:
+        status: {$ref: '#/components/schemas/CallSummaryStatus'}
+        sections:
+          type: array
+          maxItems: 5
+          description: The headings the call said something about, in their order, each with its points (done only; a heading with nothing is left out).
+          items: {$ref: '#/components/schemas/CallSummarySection'}
+        error:
+          type: string
+          description: Why it could not be written (failed only).
+    CallSummaryWriteJob:
+      type: object
+      additionalProperties: false
+      required: [noteId, run, text]
+      properties:
+        noteId: {$ref: '#/components/schemas/NoteId'}
+        run: {type: integer, minimum: 1, description: "Which time the call is summarised (told back: an older run's answer is not kept)."}
+        text:
+          type: string
+          minLength: 1
+          maxLength: 100200
+          description: The whole call, salary, money, amounts and contact details taken out.
+        ai:
+          allOf: [{$ref: '#/components/schemas/AiAccess'}]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    CallSummaryWrittenJob:
+      type: object
+      additionalProperties: false
+      required: [noteId, run, sections, inputTokens, outputTokens]
+      properties:
+        noteId: {$ref: '#/components/schemas/NoteId'}
+        run: {type: integer, minimum: 1}
+        sections:
+          type: array
+          maxItems: 5
+          items: {$ref: '#/components/schemas/CallSummarySection'}
+        error:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Why there is no summary (the AI off in the worker, its limit reached, the provider failing, an answer that could not be read).
+        model: {type: string, nullable: true, maxLength: 200}
+        inputTokens: {type: integer, minimum: 0}
+        outputTokens: {type: integer, minimum: 0}
     CallOutcome:
       type: string
       description: >
@@ -25990,6 +26115,20 @@ x-jobs:
     priority: low
     description: |
       Keep the outcome model learned (numbers only, the same for every company), or say why there is none (Go worker).
+  call_summary.write:
+    module: notes
+    queue: ai
+    payload: CallSummaryWriteJob
+    priority: normal
+    description: |
+      Summarise a full call (a whole call as recorded) in short points under fixed headings with the company's AI (Python AI worker). Salary, money and amounts were taken out of the call before it was queued, so none reaches the AI; contact details too. Counted in the AI usage as call_notes.
+  call_summary.written:
+    module: notes
+    queue: core
+    payload: CallSummaryWrittenJob
+    priority: normal
+    description: |
+      Keep the full call's summary beside it (as sensitive as the call) and count the AI's tokens, or say why there is none (Go worker).
   claim.read_receipt:
     module: claims
     queue: ai

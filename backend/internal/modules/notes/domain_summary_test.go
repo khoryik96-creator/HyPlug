@@ -1,0 +1,86 @@
+package notes_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes"
+)
+
+func TestSummaryTextTakesPayOutSentenceBySentence(t *testing.T) {
+	// One long line, as a call often is: pay said early takes nothing after it.
+	call := "Call on 3 Dec 2026 by Aina Test\n\nWhy look? No growth. My salary is 8,200 now. Bonus was 2 months. " +
+		"Expecting RM9k or nine thousand. I have 5 years in payroll since 2019. My notice is 1 month! Email me at a.test@example.com."
+	got := notes.SummaryText(call)
+	assert.Equal(t, "Why look? No growth. My [salary removed] Bonus was [number] months. "+
+		"Expecting [amount removed] or [amount removed]. I have 5 years in payroll since 2019. My notice is 1 month! Email me at [email removed].", got)
+}
+
+func TestSummaryTextHidesPaySaidAnyWay(t *testing.T) {
+	for in, want := range map[string]string{
+		// Said in small words, or as an answer of its own, before or after.
+		"My salary is eight point two. Gaji saya lapan perpuluhan lima.": "My salary is [number]. Gaji saya [number].",
+		"What's your current salary? 8.5. And expected? Around 10.":      "What's your current salary? [number]. And expected? Around [number].",
+		"So the package? Eight point five. Expected? Ten.":               "So the package? [number]. Expected? [number].",
+		"Eight point five. That is my basic.":                            "[number]. That is my basic.",
+		// Figures with a scale word, beside money taken out, or per month.
+		"I'm expecting 9 thousand.":          "I'm expecting [amount removed].",
+		"Expecting RM9k, or 8.5 at least.":   "Expecting [amount removed], or [number] at least.",
+		"The CTC is 12 lakh, take-home 6.":   "The CTC is [amount removed], take-home [number].",
+		"I get 6 per month, ok.":             "I get [number] per month, ok.",
+		"Currently drawing 7.8 a month.":     "Currently drawing [number] a month.",
+		"The package is nine five.":          "The package is [number].",
+		"basic 7200 plus 2 months":           "basic [amount removed] plus [number] months",
+		"MYR 10000 or $5k, salary around 12": "[amount removed] or [amount removed], salary around [number]",
+		// Near pay talk, counts of time and years stay; far from it, everything.
+		"Bonus 2 months. My notice is 1 month, 5 years there since 2019.": "Bonus [number] months. My notice is 1 month, 5 years there since 2019.",
+		"I have two kids and 3 cars.":                                     "I have two kids and 3 cars.",
+		// No full stops at all: read in parts, so the notice stays.
+		"my current salary is eight point five and expecting around ten my notice is one month and i have five years experience since 2019": "my current salary is [number] and expecting around [number] my notice is one month and i have five years experience since 2019",
+	} {
+		assert.Equal(t, want, notes.SummaryText(in), in)
+	}
+}
+
+func TestSummaryTextTakesOutContactDetailsSaidInWords(t *testing.T) {
+	got := notes.SummaryText("Email me at nurul dot test at gmail dot com, or call zero one two three four five six seven eight nine. " +
+		"I have two or three offers, at five dot thirty I'm free. Not the best at least. My notice is 1 month.")
+	assert.Equal(t, "Email me at [email removed], or call [phone removed]. I have two or three offers, at five dot thirty I'm free. Not the best at least. My notice is 1 month.", got)
+}
+
+func TestSummaryTextIsNeverLongerThanAFullCall(t *testing.T) {
+	call := strings.Repeat("Expects 9k. ", notes.MaxBody(notes.KindTranscript)/12)
+	assert.LessOrEqual(t, len([]rune(call)), notes.MaxBody(notes.KindTranscript))
+	got := notes.SummaryText(call)
+	assert.NotContains(t, got, "9k")
+	n := len([]rune(got))
+	assert.LessOrEqual(t, n, notes.MaxBody(notes.KindTranscript), "cut to what a full call may be")
+	assert.Greater(t, n, notes.MaxBody(notes.KindTranscript)-20)
+}
+
+func TestCleanSummaryKeepsKnownHeadingsInOrderAsShortPlainPoints(t *testing.T) {
+	long := strings.Repeat("word ", 100)
+	got := notes.CleanSummary([]notes.SummarySection{
+		{Heading: "next_steps", Points: []string{"1. Call back on Monday", "  "}},
+		{Heading: "salary", Points: []string{"Earns a lot"}},
+		{Heading: "situation", Points: []string{"- **Payroll lead**", "Payroll lead", "Wants RM 9,000"}},
+		{Heading: "situation", Points: []string{long}},
+		{Heading: "concerns", Points: []string{""}},
+	})
+	assert.Len(t, got, 2)
+	assert.Equal(t, "situation", got[0].Heading)
+	assert.Equal(t, []string{"Payroll lead", "Wants [amount removed]"}, got[0].Points[:2])
+	assert.LessOrEqual(t, len([]rune(got[0].Points[2])), notes.MaxSummaryPoint)
+	assert.True(t, strings.HasSuffix(got[0].Points[2], "…"))
+	assert.Equal(t, notes.SummarySection{Heading: "next_steps", Points: []string{"Call back on Monday"}}, got[1])
+}
+
+func TestSummaryOfSaysTheAIIsOffUnlessWrittenOrBeingWritten(t *testing.T) {
+	assert.Equal(t, notes.SummaryAIOff, notes.SummaryOf("", nil, "", false).Status)
+	assert.Equal(t, notes.SummaryAIOff, notes.SummaryOf(notes.SummaryFailed, nil, "x", false).Status)
+	assert.Equal(t, notes.SummaryNone, notes.SummaryOf("", nil, "", true).Status)
+	assert.Equal(t, notes.Summary{Status: notes.SummaryFailed, Error: "x"}, notes.SummaryOf(notes.SummaryFailed, nil, "x", true))
+	assert.Equal(t, notes.SummaryDone, notes.SummaryOf(notes.SummaryDone, nil, "", false).Status)
+}

@@ -425,6 +425,19 @@ type CallOutcomeSuggestion struct {
 	FinishedAt *time.Time
 }
 
+type CallSummary struct {
+	TenantID  string
+	NoteID    string
+	Run       int32
+	Status    string
+	Sections  []byte
+	Error     *string
+	Model     *string
+	AskedBy   string
+	AskedAt   time.Time
+	WrittenAt *time.Time
+}
+
 type Candidate struct {
 	ID                     string
 	TenantID               string

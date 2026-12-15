@@ -23,6 +23,9 @@ number is not the top one here.
 - The open records under the top bar are tidier: each kind is one soft coloured group with its icon and count, and every record is a white chip. All the marks stay: the one on screen, picked, new, finished (green) and a call going on (red). A Find HR search going on shows orange, then green.
 - A company you leave while Find HR searches comes back on Find HR, and each record reopens on the tab you last had open. A record opened again from a list or search moves to the left of its group and glows blue.
 
+## 1.203.0
+- A full call now has a Summary under it: short points on the person's situation, what they want, notice, concerns and next steps, written by the AI without the salary talk. Calls saved before have a Summarize button; with no AI provider set up it says so.
+
 ## 1.202.0
 - On a job, Client links is now a tab beside AI assistant, with the number of links on it. Client link for N on the pipeline opens that tab with the link started, and a client's answer in the bell opens it too.
 

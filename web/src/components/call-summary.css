@@ -1,0 +1,10 @@
+/* A full call's summary (1.203.0): under the whole call as recorded, headings and short points. */
+.call-summary { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #f6f9fb; border: 1px solid var(--line); }
+.call-summary-title { margin: 0 0 6px; font-size: 0.95rem; color: #0d8a8a; }
+.call-summary-part + .call-summary-part { margin-top: 8px; }
+.call-summary-part h4 { margin: 0 0 2px; font-size: 0.82rem; font-weight: 600; color: #475569; }
+.call-summary-part ul { margin: 0; padding-left: 1.2rem; }
+.call-summary-part li { overflow-wrap: anywhere; line-height: 1.45; }
+.call-summary-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.call-summary-row p { margin: 0; }
+.call-summary-failed { color: #9a3412; }
