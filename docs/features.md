@@ -1709,7 +1709,7 @@ for each of their jobs, with **Score fit** / **Score again**.
 ## 1.5 Job ads puller ✅
 
 Finds companies that are hiring, as business development leads (the
-**Leads** page, under More in the top bar; owners, admins, recruiters and
+**Leads** page, on the top bar; owners, admins, recruiters and
 sourcers). The page has tabs: **Job leads**, the one list of every lead
 whatever brought it in, **Today** (1.179.0), the morning inbox of the freshest
 leads, best first, with the morning search of JobStreet and **Lead finder**
@@ -2097,9 +2097,9 @@ the ad you are viewing, and AI-suggested titles.
   be picked (1.101.0). The one **New ad** menu (1.104.0) also starts a **Blank
   ad** from the job's details, or reads **another file**; a JD dropped anywhere
   on the Job ads panel does the same. Each ad is a card with icon buttons (edit,
-  publish or take down, close), opens on its blind version with **Blind**,
-  **As written** and **Side by side** tabs and Word and PDF downloads beside
-  them, and the AI's notes on its blind rewrite fold under one line. Status:
+  publish or take down, close; the shown version's Word and PDF downloads
+  beside them), opens on its blind version with **Blind**, **As written** and
+  **Side by side** as icons beside **Rewrite with AI**, and the AI's notes on its blind rewrite fold under one line. Status:
   draft, published or closed. Publishing needs an open job, the ad's text and
   a closing date that has not passed, and says which is missing. A published
   ad stays up while its job is on hold; a job that is filled or closed takes
@@ -3840,10 +3840,10 @@ history before this was rebuilt from the audit log.
   moved back in. The activity shows a category someone shown has a target for.
 - **Whose numbers (1.59.0):** owners and admins choose on the dashboard
   (**Showing ▾**): themselves, one or more people, or the **Whole team** (the
-  whole team until they choose).
+  whole team until they choose). The Activity and Open jobs panels have the
+  same choice beside their headings (1.176.0, 1.197.3).
   Activity shows one person's cards, several people's rows with their total,
-  or the team's total against the targets added up; **Open jobs** and the job
-  numbers (in progress, moved this week, placed in 30 days) count every job
+  or the team's total against the targets added up; **Open jobs** counts every job
   the chosen people own (the whole team: every job). Remembered on that
   computer.
 - **Performance (1.59.0, Reports):** by week, month, quarter or year over this
@@ -3985,8 +3985,8 @@ every form in the app (`web/src/requiredFields.ts`, `web/src/numericInput.ts`).
 ## The top bar and page widths ✅
 
 The top bar lists Dashboard, Jobs, Candidates, Companies, Contacts and
-Placements; **More** holds Leads, Reports and Import (it shows the name of the
-one open). On a phone the pages wrap onto two lines. The lists (candidates,
+Placements and Leads (on the bar since 1.197.3, beside a shorter search box);
+**More** holds Reports and Import (it shows the name of the one open). On a phone the pages wrap onto two lines. The lists (candidates,
 jobs, companies, contacts, placements, leads) and the job's pipeline use the
 width of the screen; a record's page stays centred.
 
@@ -3997,7 +3997,8 @@ on hover and keyboard focus. The forms and their save actions keep visible label
 contact, company and job you opened (in this browser, up to 30), named after
 it (the candidate's or contact's name, the company, the job title and client)
 and grouped by kind; the one you are on is marked. Each kind shows its latest
-four (and the one you are on); **+N** lists the rest, and **All open (N)**
+four, newest on the left; **+N** lists the rest (one opened again from there
+comes back to the left, 1.197.3), and **All open (N)**
 finds any by typing a name (Enter opens it). Shift-click selects a run of
 tabs, Ctrl-click (Cmd on a Mac) picks several: **Close selected**, **Select
 all**, **Close all**; closing the one you are on opens the one beside it. A

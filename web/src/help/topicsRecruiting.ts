@@ -24,7 +24,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
       {
         heading: "Finding your way",
         points: [
-          "The top bar has the main pages: Dashboard, Jobs, Candidates, Companies, Contacts and Placements; Leads, Reports, Import and Claims are under More.",
+          "The top bar has the main pages: Dashboard, Jobs, Candidates, Companies, Contacts, Placements and Leads; Reports, Import and Claims are under More.",
           "The icons on the right open Outlook Mail, the Calendar and your notifications (the bell), CVs you import from Outlook among them.",
           "Your name, at the right, opens Your account, Settings, this help and Sign out.",
           "Settings has a search box: type what you want to do, such as \"connect Outlook\" or \"who can see salary\".",

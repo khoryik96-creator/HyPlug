@@ -111,6 +111,16 @@ describe("dashboard", () => {
     expect(within(both).getByText("8 of 20"), "their calls and targets added up").toBeTruthy();
     expect(get).toHaveBeenCalledWith("/v1/pipeline/summary", { params: { query: { owner: ["usr_aina", "usr_wei"] } } });
     expect(screen.getByRole("heading", { name: "Open jobs: Aina, Wei" })).toBeTruthy();
+    // The Open jobs panel has the same choice beside its heading, and changes it too (1.197.3).
+    const jobsPanel = screen.getByRole("region", { name: "Open jobs" });
+    const jobsPicker = within(jobsPanel).getByRole("button", { name: /Showing Aina, Wei/ });
+    fireEvent.click(jobsPicker);
+    fireEvent.click(within(jobsPanel).getByRole("checkbox", { name: "Wei" }));
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/pipeline/summary", { params: { query: { owner: ["usr_aina"] } } }); });
+    expect(screen.getByRole("heading", { name: "Open jobs: Aina" })).toBeTruthy();
+    fireEvent.click(within(jobsPanel).getByRole("checkbox", { name: "Wei" }));
+    fireEvent.click(jobsPicker);
+    await waitFor(() => { expect(get).toHaveBeenLastCalledWith("/v1/pipeline/summary", { params: { query: { owner: ["usr_aina", "usr_wei"] } } }); });
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Whole team" }));
     const all = await screen.findByRole("region", { name: "Activity: Whole team" });

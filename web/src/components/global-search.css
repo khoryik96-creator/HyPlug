@@ -1,5 +1,5 @@
 /* The search box for everything, in the top bar (1.123.0): the room between the menu and the icons; its own row on a phone. */
-.global-search { position: relative; flex: 1 1 0; min-width: 9rem; max-width: 30rem; margin-left: auto; }
+.global-search { position: relative; flex: 1 1 0; min-width: 9rem; max-width: 18rem; margin-left: auto; }
 /* The menu is as wide as its pages (all readable); the search box takes the room left, down to its least. */
 @media (min-width: 701px) { header.topbar nav { flex: 0 1 auto; } }
 .global-search form { display: flex; align-items: center; gap: 0.4rem; padding: 0 0.6rem; height: 38px; border-radius: 999px;
