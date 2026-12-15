@@ -1928,7 +1928,12 @@ the ad you are viewing, and AI-suggested titles.
   company, hiring contact (must work at that company), title, status (open,
   on hold, filled, closed), location and country, work type, on site / hybrid /
   remote, openings, description and the **official intake date** (today
-  unless chosen), listed on the company's page. The status is a coloured
+  unless chosen), listed on the company's page. A company not in HyPlug yet is
+  added from the form's Company box (**+ Add company**, the usual Add company
+  form in a dialog, named as typed), and a hiring contact from the end of the
+  Hiring contact dropdown (**+ Add contact…**, at the chosen company); once
+  saved each is chosen, and what was typed in the job stays (1.201.0, for
+  those who may add companies or contacts). The status is a coloured
   dropdown next to the job's title, for those who may edit jobs. The **salary
   budget** follows the salary pattern: its own permissions (hiring managers
   may see it, sourcers and viewers may not), its own table that the database

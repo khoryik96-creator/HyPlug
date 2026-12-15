@@ -25,11 +25,6 @@ class PageTaken extends Error {}
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
 
-/**
- * Add a company (company = null) or edit one. Saving a new company calls
- * onSaved with it; an edit saves with the version it was opened with, so a
- * newer change by someone else comes back as a conflict.
- */
 /** A company's fields but its industry (left as saved). */
 function withoutIndustry(fields: ReturnType<typeof companyFields>): ReturnType<typeof companyFields> {
   const out = { ...fields };
@@ -38,13 +33,22 @@ function withoutIndustry(fields: ReturnType<typeof companyFields>): ReturnType<t
   return out;
 }
 
-export function CompanyForm({ company, onDone, onSaved }: {
+/**
+ * Add a company (company = null) or edit one. Saving a new company calls
+ * onSaved with it; an edit saves with the version it was opened with, so a
+ * newer change by someone else comes back as a conflict. `name`: a new
+ * company's name as typed elsewhere (the job form's company box), which a
+ * company picked on LinkedIn replaces as it would one LinkedIn filled in.
+ */
+export function CompanyForm({ company, name = "", onDone, onSaved }: {
   company: Company | null;
+  name?: string;
   onDone: () => void;
   onSaved?: (company: Company) => void;
 }) {
   const queryClient = useQueryClient();
-  const [opened] = useState(() => ({ id: company?.id, version: company?.version ?? 0, form: formFromCompany(company) }));
+  const typedName = company ? "" : name.trim().slice(0, 200);
+  const [opened] = useState(() => ({ id: company?.id, version: company?.version ?? 0, form: { ...formFromCompany(company), ...(typedName ? { name: typedName } : {}) } }));
   const [form, setForm] = useState(opened.form);
   // A new company: its name is guessed from its addresses until typed, and
   // saving reads its website (filling what is left empty).
@@ -64,7 +68,7 @@ export function CompanyForm({ company, onDone, onSaved }: {
   const [reading, setReading] = useState<string | null>(null);
   const current = useRef<string | null>(null);
   // What LinkedIn filled in, so another company picked replaces it.
-  const fromPage = useRef<Partial<Record<keyof CompanyFormState, string>>>({});
+  const fromPage = useRef<Partial<Record<keyof CompanyFormState, string>>>(typedName ? { name: typedName } : {});
   const readLinkedin = useMutation({
     mutationFn: async (page: string) => {
       const op = operationId();

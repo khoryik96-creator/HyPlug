@@ -99,6 +99,18 @@ describe("Add company: Find on LinkedIn", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("About").value, "typed: kept").toBe("Our client since 2020.");
   });
 
+  it("starts from a name typed elsewhere (the job form's company box), which the company picked on LinkedIn replaces", async () => {
+    companion();
+    withPages();
+    renderWithClient(<CompanyForm company={null} name=" Contoh " onDone={vi.fn()} />);
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Contoh");
+    const box = await screen.findByLabelText<HTMLInputElement>("Find on LinkedIn");
+    expect(box.value).toBe("Contoh");
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    fireEvent.click(within(await screen.findByRole("list", { name: "Found on LinkedIn" })).getByRole("button", { name: /Contoh Berhad/ }));
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value, "a few letters typed to search give way to its full name").toBe("Contoh Berhad");
+  });
+
   it("searches another name typed in its box, keeping the name typed in the form, and leaves Enter from adding the company", async () => {
     const fake = companion();
     withPages();

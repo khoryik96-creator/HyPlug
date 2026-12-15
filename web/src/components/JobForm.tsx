@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 
-import { api, type JobOrder, unwrap } from "../api/client";
+import { api, type Contact, type JobOrder, unwrap } from "../api/client";
 import { contactsKey, jobKey, jobsKey } from "../api/keys";
 import { JOB_STATUS, keysOf } from "../labels";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { CompanyPicker, type PickedCompany } from "./CompanyPicker";
+import { withCountry } from "./CountryTag";
 import { Field } from "./Field";
 import { CountryOptions, useFavourites } from "./favourites";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { JdDrop } from "./JdDrop";
+import { JobQuickAdd, type QuickAdd } from "./JobQuickAdd";
+import { useCan } from "./useCan";
 import { companyKey, fillFromJd, formFromJob, formFromLead, JOB_PATHS, type JdFilled, jobFields, type JobFormState, jobProblems, todayLocal } from "./jobFormState";
 import type { LeadDraft } from "./jdHandover";
 import { SaveError } from "./SaveError";
@@ -58,6 +61,11 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
     void pickJdCompany(lead.companyName, read).catch(() => { if (read === jdReads.current) setJdCompany(lead.companyName); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the form opens with the lead
   const companyId = form.company?.id;
+  // A company or hiring contact not in HyPlug yet, added in a dialog above the form (1.201.0).
+  const canAddCompany = useCan("companies:create");
+  const canAddContact = useCan("contacts:create");
+  const [adding, setAdding] = useState<QuickAdd | null>(null);
+  const [added, setAdded] = useState<Contact | null>(null); // shown before the contacts list has it
   const contacts = useQuery({
     queryKey: [...contactsKey, "company", companyId],
     queryFn: async () =>
@@ -136,14 +144,25 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
       {text("title", req("Job title", "title"))}
       <div>
         <Field label={req("Company", "companyId")} error={errors[JOB_PATHS.company]}>
-          <CompanyPicker value={form.company} onChange={(c) => { setForm((f) => ({ ...f, company: c, contactId: "" })); }} />
+          <CompanyPicker value={form.company} onChange={(c) => { setForm((f) => ({ ...f, company: c, contactId: "" })); }}
+            onAdd={canAddCompany ? (name) => { setAdding({ kind: "company", name }); } : undefined} />
         </Field>
-        {jdCompany && !form.company && <p className="small muted" role="status">The {lead && !jdFileId ? "lead" : "JD"} names “{jdCompany}”: choose it above, or add it as a company.</p>}
+        {jdCompany && !form.company && (
+          <p className="small muted" role="status">
+            The {lead && !jdFileId ? "lead" : "JD"} names “{jdCompany}”: choose it above, or {canAddCompany
+              ? <button type="button" className="link" onClick={() => { setAdding({ kind: "company", name: jdCompany }); }}>add it as a company</button>
+              : "add it as a company"}.
+          </p>
+        )}
       </div>
       <Field label={req("Hiring contact", "contactId")} error={errors[JOB_PATHS.contactId]}>
-        <select value={form.contactId} disabled={!companyId} onChange={(e) => { set("contactId", e.target.value); }}>
+        <select value={form.contactId} disabled={!companyId} onChange={(e) => {
+          if (e.target.value === ADD_CONTACT) setAdding({ kind: "contact" });
+          else set("contactId", e.target.value);
+        }}>
           <option value="">—</option>
-          {contacts.data?.map((c) => <option key={c.id} value={c.id}>{c.fullName}{c.title ? `, ${c.title}` : ""}</option>)}
+          {contactOptions(contacts.data, added, companyId).map((c) => <option key={c.id} value={c.id}>{c.fullName}{c.title ? `, ${c.title}` : ""}</option>)}
+          {canAddContact && companyId && <option value={ADD_CONTACT}>+ Add contact…</option>}
         </select>
       </Field>
       <Field label="Status" error={errors[JOB_PATHS.status]}>
@@ -184,6 +203,12 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
         <button type="submit" disabled={save.isPending}>{opened.id ? "Save" : "Add job"}</button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>
       </div>
+      <JobQuickAdd adding={adding} company={form.company} onClose={() => { setAdding(null); }}
+        onCompany={(c) => { setForm((f) => ({ ...f, company: { id: c.id, name: withCountry(c.name, c.country) }, contactId: "" })); }}
+        onContact={(c) => {
+          setAdded(c);
+          setForm((f) => (f.company?.id === c.companyId ? { ...f, contactId: c.id } : f));
+        }} />
       <SaveError
         error={save.error}
         shown={Object.values(JOB_PATHS)}
@@ -194,4 +219,14 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
       />
     </form>
   );
+}
+
+/** The hiring contact dropdown's choice that opens Add contact (never a contact's id). */
+const ADD_CONTACT = "+add";
+
+/** The company's contacts, with one just added there until the list has them. */
+type ContactChoice = Pick<Contact, "id" | "fullName" | "title" | "companyId">;
+function contactOptions(list: ContactChoice[] | undefined, added: ContactChoice | null, companyId: string | undefined): ContactChoice[] {
+  const all = list ?? [];
+  return added && added.companyId === companyId && !all.some((c) => c.id === added.id) ? [...all, added] : all;
 }
