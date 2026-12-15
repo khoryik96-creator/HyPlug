@@ -49,7 +49,7 @@ export function JobQuickAdd({ adding, company, onClose, onCompany, onContact }: 
   return createPortal(
     adding.kind === "company" ? (
       <QuickAddDialog title="Add company" onClose={onClose}>
-        <CompanyForm company={null} name={adding.name} onDone={onClose} onSaved={onCompany} />
+        <CompanyForm company={null} name={adding.name} quick onDone={onClose} onSaved={onCompany} />
       </QuickAddDialog>
     ) : (
       <QuickAddDialog title={`Add a contact at ${company?.name ?? ""}`} onClose={onClose}>

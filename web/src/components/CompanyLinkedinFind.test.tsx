@@ -94,7 +94,7 @@ describe("Add company: Find on LinkedIn", () => {
     await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Singapore"); });
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Contoh Digital");
     expect(screen.getByLabelText<HTMLInputElement>("Website").value, "the first one's website goes").toBe("");
-    expect(screen.getByLabelText<HTMLInputElement>("Country (2-letter code)").value).toBe("SG");
+    expect(screen.getByLabelText<HTMLSelectElement>("Country").value).toBe("SG");
     expect(screen.getByLabelText<HTMLSelectElement>("Size").value).toBe("small");
     expect(screen.getByLabelText<HTMLTextAreaElement>("About").value, "typed: kept").toBe("Our client since 2020.");
   });

@@ -20,8 +20,8 @@ number is not the top one here.
   reaches the shared version with it.
 
 ## 1.201.0
-- Add job: a company that is not in HyPlug yet can be added from the Company box. Type its name and choose + Add company; once saved it is chosen, and what you typed in the job stays.
-- Under the Hiring contact list, + Add contact: add someone at the chosen company and they become the job's hiring contact.
+- Add job: a company not in HyPlug yet is added from the Company box (+ Add company). It searches LinkedIn for the name at once: pick the right one and its details fill in. Once saved it is chosen, and what you typed in the job stays.
+- Under the Hiring contact list, + Add contact: add someone at the chosen company and they become the job's hiring contact. A company's country is now chosen from a list.
 
 ## 1.199.2
 - The Dashboard on the top bar is now a small house icon, leaving more room for the other pages. Hover it to see its name; on a phone the menu still says Dashboard beside the house.
