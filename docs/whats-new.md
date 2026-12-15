@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.207.1
 - The JobAdder archive says "Already in HyPlug" by the email, phone and name taken from someone's CV too, as bringing them in does; ticking more than 200 people says how many to untick; clearing the archive never removes someone brought in meanwhile.
-- Find HR no longer takes a company LinkedIn only suggests for the chosen one. Update the companion to 1.23.1 (Settings › LinkedIn companion).
+- Find HR no longer takes a company LinkedIn only suggests for the chosen one, and "LinkedIn changed …" gets its page sample on more pages (a long text no longer lost it). Update the companion to 1.23.1 (Settings › LinkedIn companion).
 
 ## 1.207.0
 - When LinkedIn changes a page the companion reads, owners and admins see "LinkedIn changed …" in Settings › LinkedIn companion and on Problems. Suggest a fix asks your AI where to look now, checked on a private sample of the page (no names or numbers): Apply or Dismiss, and Undo.
