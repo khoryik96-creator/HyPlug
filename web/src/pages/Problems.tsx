@@ -2,7 +2,9 @@
 // kept 30 days for the helpers, those new since the version the server runs
 // first. The server cleaned every text before keeping it (no emails, phone
 // numbers, amounts, salaries or query strings); "Copy for the helper" copies
-// them as plain text, to paste in a message to whoever fixes HyPlug.
+// them as plain text, to paste in a message to whoever fixes HyPlug. Owners
+// and admins also see when LinkedIn changed a page the companion reads, with
+// a fix to suggest (LinkedInChanged.tsx, 1.207.0).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -10,6 +12,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { copyText } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
+import { LinkedInChanged } from "./LinkedInChanged";
 
 type Problem = Schemas["Problem"];
 type ProblemList = Schemas["ProblemList"];
@@ -64,7 +67,8 @@ export function helperReport(list: ProblemList, copiedAt: Date = new Date()): st
   return lines.join("\n");
 }
 
-export function Problems() {
+/** canFixLinkedIn: an owner or admin, who may apply a fix for a LinkedIn page that changed. */
+export function Problems({ canFixLinkedIn = false }: { canFixLinkedIn?: boolean }) {
   const problems = useQuery({
     queryKey: ["problems"],
     queryFn: async () => unwrap(await api.GET("/v1/problems")),
@@ -77,6 +81,7 @@ export function Problems() {
       <p className="muted">Errors people hit in HyPlug reach the helpers from here, kept 30 days. Emails, phone numbers, amounts
         and salaries are taken out before anything is kept.</p>
       <ErrorMessage error={problems.error} />
+      {canFixLinkedIn && <LinkedInChanged />}
       {list && (
         <>
           <section className="panel problems-new" aria-label={`New since ${list.version}`}>

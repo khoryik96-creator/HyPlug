@@ -161,12 +161,12 @@
       let out;
       try { out = await runOnce(tabId, method, values); } catch (e) {
         if (e?.redrawn && tries < 2) { await pause(300); continue; }
-        if (e?.redrawn) await pages.note('job_search', false, await pages.outlineOf(tabId));
+        if (e?.redrawn) await pages.note('job_search', false, await pages.sampleOf(tabId));
         throw e;
       }
       if (out === LAYOUT && tries < 2) { await pause(300); continue; }
       if (out === LAYOUT) {
-        await pages.note('job_search', false, await pages.outlineOf(tabId));
+        await pages.note('job_search', false, await pages.sampleOf(tabId));
         throw safeError(READ_FAILED);
       }
       if (out !== REFRESH) void pages.note('job_search', true);
@@ -358,7 +358,7 @@
           }
         }, [url], 'The LinkedIn job ad could not be read. Refresh it and try again.');
       } catch (e) { // LinkedIn redrew the ad as it was read: read again, twice at most (1.187.0)
-        if (!e?.redrawn || redraws++ >= 2) { await pages.note('job_ad', false, await pages.outlineOf(tabId)); throw e; }
+        if (!e?.redrawn || redraws++ >= 2) { await pages.note('job_ad', false, await pages.sampleOf(tabId)); throw e; }
         await pause(350);
         continue;
       }
@@ -370,7 +370,7 @@
       if (read && card && poll === READ_POLLS - 1) return {...read, description: '', truncated: false, from_card: true};
       await pause(350);
     }
-    await pages.note('job_ad', false, await pages.outlineOf(tabId));
+    await pages.note('job_ad', false, await pages.sampleOf(tabId));
     throw safeError('LinkedIn did not finish showing this job ad. Wait for it to load, then try again.');
   }
 

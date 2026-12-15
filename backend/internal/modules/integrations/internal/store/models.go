@@ -692,6 +692,40 @@ type CompanionActionOff struct {
 	OffAt    time.Time
 }
 
+type CompanionFix struct {
+	ID               string
+	TenantID         string
+	Read             string
+	CompanionVersion string
+	Status           string
+	Reason           *string
+	Changes          []byte
+	Model            *string
+	AskedBy          string
+	AskedAt          time.Time
+	DecidedBy        *string
+	DecidedAt        *time.Time
+}
+
+type CompanionPageOverride struct {
+	TenantID  string
+	Key       string
+	Selectors []string
+	FixID     string
+	AppliedBy string
+	AppliedAt time.Time
+}
+
+type CompanionPageSample struct {
+	TenantID         string
+	Read             string
+	CompanionVersion string
+	Nodes            []byte
+	Keys             []string
+	Cut              bool
+	KeptAt           time.Time
+}
+
 type CompanionRead struct {
 	TenantID         string
 	Day              pgtype.Date

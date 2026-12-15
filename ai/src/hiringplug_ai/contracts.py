@@ -161,6 +161,9 @@ class ErrorCode(StrEnum):
     CLAIM_DUPLICATE = "CLAIM_DUPLICATE"
     CLAIM_STORAGE_NOT_CONNECTED = "CLAIM_STORAGE_NOT_CONNECTED"
     CLAIM_WRONG_STATUS = "CLAIM_WRONG_STATUS"
+    COMPANION_FIX_AI_OFF = "COMPANION_FIX_AI_OFF"
+    COMPANION_FIX_DECIDED = "COMPANION_FIX_DECIDED"
+    COMPANION_NO_SAMPLE = "COMPANION_NO_SAMPLE"
     COMPANY_DUPLICATE_NAME = "COMPANY_DUPLICATE_NAME"
     CONFLICT_STALE_VERSION = "CONFLICT_STALE_VERSION"
     CONTACT_DUPLICATE_EMAIL = "CONTACT_DUPLICATE_EMAIL"
@@ -293,6 +296,8 @@ class JobKind(StrEnum):
     claim_receipt_read = "claim.receipt_read"
     claim_remove_upload = "claim.remove_upload"
     claim_upload = "claim.upload"
+    companion_fix_suggested = "companion.fix_suggested"
+    companion_suggest_fix = "companion.suggest_fix"
     company_autofill = "company.autofill"
     company_industried = "company.industried"
     company_industry = "company.industry"
@@ -604,6 +609,7 @@ class AiFeature(StrEnum):
     provider_check = "provider_check"
     call_notes = "call_notes"
     lead_finder = "lead_finder"
+    linkedin_fix = "linkedin_fix"
 
 
 class AiUsageLimitKind(StrEnum):
@@ -2815,6 +2821,10 @@ class Read(BaseModel):
     failed: Annotated[int, Field(ge=0, le=100000)]
 
 
+class Key(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z][A-Za-z0-9.]{0,63}$")]
+
+
 class Outline(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2823,15 +2833,141 @@ class Outline(BaseModel):
     nodes: Annotated[list[CompanionOutlineNode], Field(max_length=300)]
 
 
-class CompanionReadReport(BaseModel):
+AttrsAdditionalProperty = TypeAliasType("AttrsAdditionalProperty", Annotated[str, Field(max_length=300)])
+
+
+class CompanionSampleNode(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    companionVersion: Annotated[str, Field(pattern="^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$")]
-    reads: Annotated[list[Read], Field(max_length=40)]
-    outline: Annotated[
-        Outline | None, Field(description="The outline of the last page a read failed on.")
+    tag: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,30}$")]
+    depth: Annotated[int, Field(ge=0, le=60)]
+    attrs: Annotated[dict[str, AttrsAdditionalProperty] | None, Field(max_length=40)] = None
+    text: Annotated[
+        str | None,
+        Field(
+            description="LinkedIn's own words, {{company}}-style values asked for, and shapes (Aa·3).",
+            max_length=300,
+        ),
     ] = None
+
+
+class CompanionPageSample(BaseModel):
+    read: str
+    companionVersion: str
+    keys: list[str]
+    nodes: list[CompanionSampleNode]
+    cut: bool
+    keptAt: AwareDatetime
+
+
+class CompanionFixId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^cfx_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class CompanionFixAsk(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
+    companionVersion: Annotated[str, Field(pattern="^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$")]
+
+
+class Decision1(StrEnum):
+    apply = "apply"
+    dismiss = "dismiss"
+    undo = "undo"
+
+
+class CompanionFixDecision(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    decision: Decision1
+
+
+class CompanionFixStatus(StrEnum):
+    suggesting = "suggesting"
+    ready = "ready"
+    no_fix = "no_fix"
+    failed = "failed"
+    applied = "applied"
+    dismissed = "dismissed"
+    undone = "undone"
+
+
+class CompanionFixChange(BaseModel):
+    key: Annotated[str, Field(description="A page location (linkedinfind.js).")]
+    before: Annotated[list[str], Field(description="Its selectors now.")]
+    after: Annotated[list[str], Field(description="The selectors suggested.")]
+    foundBefore: Annotated[
+        int, Field(description="How many elements of the sample the selectors now find.", ge=0)
+    ]
+    foundAfter: Annotated[int, Field(description="How many the suggested ones find.", ge=0)]
+
+
+class CompanionFix(BaseModel):
+    id: CompanionFixId
+    read: str
+    companionVersion: str
+    status: CompanionFixStatus
+    reason: Annotated[
+        str | None, Field(description="Why there is no fix, in plain words (no_fix, failed).")
+    ] = None
+    changes: list[CompanionFixChange]
+    askedAt: AwareDatetime
+    decidedAt: AwareDatetime | None = None
+
+
+class Selector(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+class CompanionFixPlace(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: Annotated[str, Field(pattern="^[a-z][A-Za-z0-9.]{0,63}$")]
+    selectors: Annotated[list[Selector], Field(max_length=12, min_length=1)]
+
+
+class CompanionSuggestFixJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fixId: CompanionFixId
+    read: str
+    places: Annotated[
+        list[CompanionFixPlace],
+        Field(
+            description="The places the read looked for, with their selectors now (those absent on any page left out).",
+            max_length=60,
+        ),
+    ]
+    nodes: Annotated[
+        list[CompanionSampleNode], Field(description="The page sample (no personal words).", max_length=1500)
+    ]
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+
+
+class CompanionFixOutcome(StrEnum):
+    proposed = "proposed"
+    nothing_missing = "nothing_missing"
+    no_safe_fix = "no_safe_fix"
+    failed = "failed"
+
+
+class CompanionFixProposal(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: Annotated[str, Field(pattern="^[a-z][A-Za-z0-9.]{0,63}$")]
+    selectors: Annotated[list[Selector], Field(max_length=12, min_length=1)]
+    foundBefore: Annotated[int, Field(ge=0)]
+    foundAfter: Annotated[int, Field(ge=0)]
 
 
 class State(StrEnum):
@@ -12058,6 +12194,12 @@ class CompanionReadCount(BaseModel):
     worked: int
     failed: int
     lastFailedAt: AwareDatetime | None = None
+    sampleAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the newest private page sample of a failure was kept (null when none is; GET /v1/companion/samples/{read})."
+        ),
+    ] = None
     outline: Annotated[
         list[CompanionOutlineNode] | None,
         Field(description="The page's outline when it last failed (no text), to see what LinkedIn changed."),
@@ -12071,8 +12213,58 @@ class CompanionActions(BaseModel):
         Field(description="The last 7 days, by read and companion version, the most failed first."),
     ]
     pageLocationsVersion: Annotated[
-        int, Field(description="The version of the page locations this server serves.")
+        int,
+        Field(
+            description="The version of the page locations this server serves the agency (above the server's file while a fix is applied)."
+        ),
     ]
+    fixes: Annotated[
+        list[CompanionFix],
+        Field(
+            description="The newest suggested fix of each read and companion version (last 30 days), and every applied fix."
+        ),
+    ]
+
+
+class Sample(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    read: Annotated[str, Field(pattern="^[a-z][a-z_]{1,39}$")]
+    nodes: Annotated[list[CompanionSampleNode], Field(max_length=1500)]
+    keys: Annotated[list[Key], Field(description="The page locations the read looked for.", max_length=60)]
+    cut: Annotated[bool | None, Field(description="The page had more than the sample holds.")] = None
+
+
+class CompanionReadReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    companionVersion: Annotated[str, Field(pattern="^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$")]
+    reads: Annotated[list[Read], Field(max_length=40)]
+    sample: Annotated[
+        Sample | None,
+        Field(
+            description="The private sample of the last page a read failed on (1.207.0; checked again before it is kept)."
+        ),
+    ] = None
+    outline: Annotated[
+        Outline | None,
+        Field(description="The outline of the last page a read failed on (companions before 1.23.0)."),
+    ] = None
+
+
+class CompanionFixSuggestedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fixId: CompanionFixId
+    outcome: CompanionFixOutcome
+    proposals: Annotated[list[CompanionFixProposal], Field(max_length=60)]
+    error: str | None = None
+    model: str | None = None
+    inputTokens: Annotated[int, Field(ge=0)]
+    outputTokens: Annotated[int, Field(ge=0)]
 
 
 class HrScanPage(BaseModel):

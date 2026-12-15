@@ -45,6 +45,7 @@ FEATURE_OF_KIND: dict[str, str] = {
     JobKind.talent_write_search.value: "talent_search",
     JobKind.interview_prep_write.value: "interview_prep",
     JobKind.aiprovider_check.value: "provider_check",
+    JobKind.companion_suggest_fix.value: "linkedin_fix",
 }
 
 REACHED = {

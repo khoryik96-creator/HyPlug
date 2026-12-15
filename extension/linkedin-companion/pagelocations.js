@@ -17,15 +17,16 @@
  *   click an answer older than 5 minutes is asked again, waited for 2 seconds
  *   at most (a HyPlug older than 1.187.0 never answers): then the last one.
  * - How the reads went: each LinkedIn read counts as worked or failed (counts
- *   only, by read and this companion's version), and a failed one may keep
- *   the page's outline (tag names, ids and classes, how deep: no text, no
- *   names, no links; linkedinfind.js). HyPlug is told with the hourly ask,
- *   and soon after a failure, so its alert email can say when LinkedIn
- *   changed a page.
+ *   only, by read and this companion's version), and a failed one keeps a
+ *   private sample of the page (1.207.0, pagesample.js: its elements and
+ *   LinkedIn's own words, never a name, title, message or link to someone,
+ *   and the places the read looked for). HyPlug is told with the hourly ask,
+ *   and soon after a failure, so its alert email and Settings can say when
+ *   LinkedIn changed a page, and suggest a fix.
  */
 (() => {
   const KEY = globalThis.HyplugFind.KEY; // {version, find, off, at}: HyPlug's last answer
-  const COUNTS = 'hyplugReadCounts'; // {reads: {name: {worked, failed}}, outline: {read, nodes} | null}
+  const COUNTS = 'hyplugReadCounts'; // {reads: {name: {worked, failed}}, sample: {read, nodes, keys, cut} | null}
   const FRESH_MS = 60 * 60 * 1000; // asked again about hourly
   const CLICK_MS = 5 * 60 * 1000; // before a click on an action that may be off
   const CLICK_WAIT_MS = 2000; // how long such a click waits for HyPlug's answer (the bridge gives up only after 5 s a tab)
@@ -34,12 +35,12 @@
   const OFF = 'Turned off by your HyPlug admin for now.';
   const READ = /^[a-z][a-z_]{1,39}$/;
   let saved = null; // the last answer kept
-  let counts = {reads: {}, outline: null};
+  let counts = {reads: {}, sample: null};
   let asking = null;
   let told = 0;
   const loaded = chrome.storage.local.get([KEY, COUNTS]).then(got => {
     saved = got?.[KEY] && typeof got[KEY] === 'object' ? got[KEY] : null;
-    if (got?.[COUNTS]?.reads && typeof got[COUNTS].reads === 'object') counts = got[COUNTS];
+    if (got?.[COUNTS]?.reads && typeof got[COUNTS].reads === 'object') counts = {reads: got[COUNTS].reads, sample: got[COUNTS].sample || null};
   }).catch(() => undefined);
 
   const offList = value => (Array.isArray(value) ? [...new Set(value.filter(a => ACTIONS.includes(a)))] : []);
@@ -127,23 +128,29 @@
     return 'page';
   }
 
-  /** The outline of the page in a tab (linkedinfind.js), or null. */
-  async function outlineOf(tabId) {
+  /**
+   * The private sample of the page in a tab (pagesample.js, put in now), with the places its read looked for
+   * (linkedinfind.js); asked: what HyPlug asked the read for ({company, country, keywords}), kept as {{company}}...
+   */
+  async function sampleOf(tabId, asked = {}) {
     try {
-      const [read] = await chrome.scripting.executeScript({target: {tabId}, func: function pageOutline() { return globalThis.HyplugFind?.outline?.() || null; }});
-      return Array.isArray(read?.result) && read.result.length ? read.result.slice(0, 300) : null;
+      await chrome.scripting.executeScript({target: {tabId}, files: ['pagesample.js']});
+      const [read] = await chrome.scripting.executeScript({target: {tabId}, args: [asked && typeof asked === 'object' ? asked : {}],
+        func: function pageSample(what) { return globalThis.HyplugSample?.sample?.(what, globalThis.HyplugFind?.used?.() || []) || null; }});
+      const got = read?.result;
+      return got && Array.isArray(got.nodes) && got.nodes.length ? {nodes: got.nodes.slice(0, 1500), keys: Array.isArray(got.keys) ? got.keys.slice(0, 60) : [], cut: got.cut === true} : null;
     } catch { return null; }
   }
 
-  /** Counts one read: worked, or failed (with the page's outline, when there was one). */
-  async function note(read, worked, outline = null) {
+  /** Counts one read: worked, or failed (with the page's sample, when there was one). */
+  async function note(read, worked, sample = null) {
     if (!READ.test(read)) return;
     await loaded;
     const c = counts.reads[read] || (counts.reads[read] = {worked: 0, failed: 0});
     if (worked) c.worked = Math.min(c.worked + 1, 100000);
     else {
       c.failed = Math.min(c.failed + 1, 100000);
-      if (Array.isArray(outline) && outline.length) counts.outline = {read, nodes: outline};
+      if (sample && Array.isArray(sample.nodes) && sample.nodes.length) counts.sample = {read, ...sample};
     }
     await chrome.storage.local.set({[COUNTS]: counts}).catch(() => undefined);
     if (!worked && Date.now() - told >= TELL_MS) {
@@ -165,11 +172,11 @@
   async function tellNow(page) {
     const names = Object.keys(counts.reads).filter(n => counts.reads[n].worked || counts.reads[n].failed).slice(0, 40);
     if (!names.length) return;
-    const outline = counts.outline;
+    const sample = counts.sample;
     const report = {
       companionVersion: chrome.runtime.getManifest().version,
       reads: names.map(read => ({read, worked: counts.reads[read].worked, failed: counts.reads[read].failed})),
-      ...(outline ? {outline} : {}),
+      ...(sample ? {sample} : {}),
     };
     const answer = await askPage(page.id, {step: 'companionReads', report});
     if (!answer?.ok) return;
@@ -179,13 +186,13 @@
       c.worked = Math.max(0, c.worked - r.worked); c.failed = Math.max(0, c.failed - r.failed);
       if (!c.worked && !c.failed) delete counts.reads[r.read];
     }
-    if (counts.outline === outline) counts.outline = null;
+    if (counts.sample === sample) counts.sample = null;
     await chrome.storage.local.set({[COUNTS]: counts}).catch(() => undefined);
   }
 
   // When the worker starts: HyPlug asked (if it has an open tab), so a change there is used at once.
   void loaded.then(() => refresh()).catch(() => undefined);
 
-  globalThis.hyplugPageLocations = {refresh, table, give, off, refuseIfOff, offNow, note, outlineOf, readOf, ACTIONS, OFF,
+  globalThis.hyplugPageLocations = {refresh, table, give, off, refuseIfOff, offNow, note, sampleOf, readOf, ACTIONS, OFF,
     counts: () => counts, saved: () => saved};
 })();

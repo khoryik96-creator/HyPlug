@@ -99,6 +99,15 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
       return changes.mark === "later" ? "Put off a row of the Today list" : changes.mark === "stop" ? "Stopped a chaser on the Today list"
         : "Marked a row of the Today list done";
     case "today.unmarked": return "Undid a mark on the Today list";
+    // LinkedIn early warning (1.207.0): a failed read's private page sample, and a fix the AI suggested.
+    case "companion_sample.kept": return "Kept a LinkedIn page sample from a failed companion read";
+    case "companion_fix.asked": return "Asked the AI to suggest a fix for a LinkedIn page that changed";
+    case "companion_fix.suggested": return changes.status === "ready" ? "The AI suggested a fix for a LinkedIn page that changed"
+      : changes.status === "failed" ? "The AI could not suggest a fix for a LinkedIn page that changed"
+        : "The AI found no safe fix for a LinkedIn page that changed";
+    case "companion_fix.applied": return "Applied a fix for a LinkedIn page that changed";
+    case "companion_fix.dismissed": return "Dismissed a fix for a LinkedIn page that changed";
+    case "companion_fix.undone": return "Undid a fix for a LinkedIn page that changed";
   }
   if (TIMELINE.has(action)) {
     const said = describe(entry);

@@ -1,0 +1,161 @@
+// A private sample of a LinkedIn page a read failed on (1.207.0, pagesample.js):
+// the page's elements and LinkedIn's own words, the values HyPlug asked for as
+// {{company}}..., and never a person's name, title, message, email, phone or
+// profile address. Made-up people only (Malay, Chinese and Indian names).
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {test} from 'node:test';
+
+import {browser, op, plain} from './browser.mjs';
+
+const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
+const findSource = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8');
+const sampleSource = readFileSync(new URL('../pagesample.js', import.meta.url), 'utf8');
+const serverWords = JSON.parse(readFileSync(new URL('../../../backend/internal/modules/companion/samplewords.json', import.meta.url), 'utf8'));
+
+function load(html) {
+  const {window} = new JSDOM(html, {runScripts: 'outside-only', url: 'https://www.linkedin.com/search/results/people/?keywords=hr'});
+  window.eval(findSource);
+  window.eval(sampleSource);
+  return window;
+}
+
+// A people search after LinkedIn's change: hashed classes, three made-up people, a filter pop-up outside main.
+const PAGE = `<body><header id="global-nav"><a href="/feed/">Home</a></header>
+<main class="b9rkva b9rjxw" aria-label="Search results">
+  <div componentkey="SearchResults_SearchResultsFilterBar" role="toolbar">
+    <button aria-label="Current companies filter. Acme Sdn Bhd filter is currently applied" class="x1y2z3">Acme Sdn Bhd</button>
+    <button aria-label="Locations filter. Malaysia filter is currently applied">Malaysia</button>
+    <button>All filters</button><button type="reset">Reset</button>
+  </div>
+  <ul role="list" componentkey="SearchResults_4012345678_list">
+    <li role="listitem" componentkey="entity-collection-item-ACoAABcdEfGh12345678IjKl">
+      <a href="https://www.linkedin.com/in/nur-aisyah-binti-abdullah-0a1b2c3/?miniProfileUrn=urn%3Ali%3Afs" aria-label="View Nur Aisyah binti Abdullah’s profile">
+        <span aria-hidden="true">Nur Aisyah binti Abdullah</span></a>
+      <p class="t-14">Senior HR Business Partner at Acme Sdn Bhd</p><p>Kuala Lumpur, Malaysia</p>
+      <button aria-label="Invite Nur Aisyah binti Abdullah to connect">Connect</button>
+      <a href="/company/acme-sdn-bhd/">Acme Sdn Bhd</a>
+    </li>
+    <li role="listitem" componentkey="entity-collection-item-ACoAAXyZ98765432AbCdEf">
+      <a href="/in/tan-mei-ling-88/"><span>Tan Mei Ling 陈美玲</span></a>
+      <p>Talent Acquisition Lead · 3 yrs 2 mos</p><p>May 2021 - Present · 3 yrs</p>
+      <p>Call me on +60 12-345 6789 or mei.ling.tan@example.com</p>
+    </li>
+    <li role="listitem"><a href="/in/priya-ramasamy/" title="Priya Ramasamy">Priya Ramasamy</a>
+      <p>Rahul More referred Priya · May Lim, April Tan and Mo Wei follow</p>
+      <p>Expected salary RM 12,000 per month</p>
+      <a href="https://wa.me/60123456789">WhatsApp</a><a href="mailto:priya@example.com">Email</a>
+      <img src="https://media.licdn.com/dms/image/priya.jpg" alt="Priya Ramasamy photo"><input value="Priya's secret note" placeholder="Add a note">
+      <script>window.secret = 'Priya';</script>
+    </li>
+  </ul>
+  <nav aria-label="Pagination"><ul data-testid="pagination-controls-list"><li><button aria-label="Page 2">2</button></li>
+    <li><button aria-label="Next" id="ember4012">Next</button></li></ul></nav>
+  <div class="msg-convo-wrapper"><p class="msg-s-event-listitem__body">Hi Priya, please send your CV to Siti before Friday</p>
+    <a class="ui-attachment__download-button" href="https://www.linkedin.com/dms/prv/file/Siti_Nurhaliza_CV.pdf" download="Siti_Nurhaliza_CV.pdf">Download Siti_Nurhaliza_CV.pdf</a></div>
+</main>
+<div popover role="dialog" aria-label="Add a location"><input placeholder="Add a location" aria-label="Add a location"><label for="geo-1">Malaysia</label></div>
+</body>`;
+
+const asked = {company: 'Acme Sdn Bhd', country: 'Malaysia', keywords: 'talent acquisition, recruiter'};
+const PEOPLE = /Nur|Aisyah|Abdullah|binti|Tan\b|Mei|Ling|陈|美玲|Priya|Ramasamy|Rahul|More referred|May Lim|April|Mo Wei|Siti|Nurhaliza|Kuala|Lumpur|Friday|Senior|Partner|Business|12,000|12-345|6789|example\.com|0a1b2c3|ACoAAB|ACoAAX|secret|wa\.me|60123456789|priya\.jpg|nur-aisyah|tan-mei-ling|priya-ramasamy|Call me/;
+
+test("a failed page's sample has its elements and LinkedIn's words: no person's name, title, message, email, phone or address", () => {
+  const window = load(PAGE);
+  const got = plain(window.HyplugSample.sample(asked, ['hr.card', 'hr.toolbar']));
+  const text = JSON.stringify(got);
+  assert.doesNotMatch(text, PEOPLE, 'nothing about the people on the page');
+  assert.equal(got.v, 1);
+  assert.deepEqual(got.keys, ['hr.card', 'hr.toolbar']);
+  assert.equal(got.nodes[0].tag, 'main', 'the main part of the page (not the top bar)');
+  assert.ok(!text.includes('global-nav'));
+  const tags = got.nodes.map(n => n.tag);
+  assert.ok(!tags.includes('script'), 'no scripts');
+  const by = (tag, test) => got.nodes.filter(n => n.tag === tag && (!test || test(n)));
+  assert.equal(by('li', n => n.attrs?.role === 'listitem').length, 3, 'every card, as LinkedIn drew it');
+  assert.deepEqual(by('li')[0].attrs, {role: 'listitem', componentkey: 'entity-collection-item-~'}, 'a coded id becomes ~');
+  assert.equal(by('ul')[0].attrs.componentkey, 'SearchResults_0000000000_list', 'a long number becomes zeros');
+  assert.equal(by('main')[0].attrs.class, 'b9rkva b9rjxw', 'class names kept');
+  assert.equal(by('main')[0].attrs['aria-label'], 'Search results');
+  const toolbar = by('button');
+  assert.equal(toolbar[0].attrs['aria-label'], 'Current companies filter. {{company}} filter is currently applied');
+  assert.equal(toolbar[0].text, '{{company}}');
+  assert.equal(toolbar[1].text, '{{country}}');
+  assert.equal(toolbar[2].text, 'All filters');
+  assert.equal(toolbar[3].attrs.type, 'reset');
+  const links = by('a').map(n => n.attrs?.href);
+  assert.deepEqual(links, ['https://www.linkedin.com/in/*', '/company/acme-sdn-bhd/', '/in/*', '/in/*', 'external', 'external', 'https://www.linkedin.com/dms/*']);
+  assert.equal(by('a')[0].attrs['aria-label'], 'View Aa·3 Aa·6 a·5 Aa#a·10 profile');
+  assert.equal(by('span')[0].text, 'Aa·3 Aa·6 a·5 Aa·8', 'a name: its shape only');
+  assert.equal(by('span')[1].text, 'Aa·3 Aa·3 Aa·4 L·3', 'in any script');
+  assert.equal(by('p')[0].text, 'Aa·6 A·2 Aa·8 Aa·7 at {{company}}', 'a title: its shape, and the company asked for');
+  assert.equal(by('p')[1].text, 'Aa·5 Aa·6, {{country}}');
+  assert.equal(by('p')[2].text, '{{keywords}} Aa·4 · 3 yrs 2 mos', 'a time after a number stays, and the keywords asked for');
+  assert.equal(by('p')[3].text, 'May 2021 - Present · 3 yrs', 'a date stays');
+  assert.match(by('p')[4].text, /^[Aa0L#]{1,4}·\d+$/, 'a text with a phone number: one shape');
+  assert.equal(by('p')[5].text, 'Aa·5 Aa·4 a·8 Aa·5 · Aa·3 Aa·3, Aa·5 Aa·3 and Aa·2 Aa·3 follow', 'names that are also words are shapes');
+  assert.equal(by('p')[7].text, 'Aa·2 Aa·5, a·6 send your A·2 to Aa·4 a·6 Aa·6', 'a message: LinkedIn\'s words only');
+  assert.match(by('p')[6].text, /^[Aa0L#]{1,4}·\d+$/, 'money: one shape');
+  assert.deepEqual(by('img')[0].attrs, {alt: 'Aa·5 Aa·8 photo'}, 'a photo: no address');
+  assert.deepEqual(by('input')[0].attrs, {placeholder: 'Add a note'}, 'never what was typed');
+  assert.equal(by('button', n => n.text === 'Next')[0].attrs.id, undefined, 'an id with a long number is left out');
+  assert.equal(by('button', n => n.text === '2')[0].attrs['aria-label'], 'Page 2');
+  const attachment = by('a', n => n.attrs?.class === 'ui-attachment__download-button')[0];
+  assert.deepEqual(attachment.attrs, {class: 'ui-attachment__download-button', href: 'https://www.linkedin.com/dms/*', download: ''});
+  assert.equal(attachment.text, 'Download Aa#A·21', 'a file name: its shape');
+  const dialog = got.nodes.filter(n => n.depth === 0);
+  assert.equal(dialog.length, 2, 'the open pop-up outside main too');
+  assert.deepEqual(dialog[1].attrs, {popover: '', role: 'dialog', 'aria-label': 'Add a location'});
+  assert.deepEqual(by('label')[0], {tag: 'label', depth: 1, attrs: {for: 'geo-1'}, text: '{{country}}'});
+});
+
+test("every scrubbed word is one HyPlug's server takes: LinkedIn's words are the server's (samplewords.json)", () => {
+  const window = load('<main></main>');
+  const S = window.HyplugSample;
+  assert.deepEqual([...S.WORDS].sort(), [...serverWords.words].sort(), 'the same words');
+  assert.deepEqual([...S.MONTHS].sort(), [...serverWords.months].sort());
+  assert.deepEqual([...S.NAMELIKE].sort(), [...serverWords.nameLike].sort());
+});
+
+test('a word that can be a name is kept only beside LinkedIn\'s words; a month only beside a date', () => {
+  const S = load('<main></main>').HyplugSample;
+  assert.equal(S.scrubText('Show more'), 'Show more');
+  assert.equal(S.scrubText('More'), 'More');
+  assert.equal(S.scrubText('Rahul More'), 'Aa·5 Aa·4');
+  assert.equal(S.scrubText('Mo Wei'), 'Aa·2 Aa·3');
+  assert.equal(S.scrubText('1 yr 3 mos'), '1 yr 3 mos');
+  assert.equal(S.scrubText('Jan 2019 - Dec 2021'), 'Jan 2019 - Dec 2021');
+  assert.equal(S.scrubText('June Wong'), 'Aa·4 Aa·4');
+  assert.equal(S.scrubText('Arjun Krishnan, 2019 - 2021'), 'Aa·5 Aa·8, 2019 - 2021', 'a year to a year is no phone number');
+  assert.equal(S.scrubText('Ahmad 0123456789'), 'Aa#0·16', 'a phone number: the whole text one shape');
+  assert.equal(S.scrubText('12345 followers'), '0·5 followers', 'a long number: its shape');
+});
+
+test('a link keeps only the kind of page it goes to', () => {
+  const S = load('<main></main>').HyplugSample;
+  for (const [href, kind] of [
+    ['https://www.linkedin.com/in/lim-wei-jie-1234/', 'https://www.linkedin.com/in/*'],
+    ['/in/lim-wei-jie/details/experience/', '/in/*'],
+    ['https://www.linkedin.com/company/maju-logistik/people/', 'https://www.linkedin.com/company/maju-logistik/'],
+    ['/company/12345678/', '/company/*'],
+    ['/search/results/people/?keywords=Lim%20Wei%20Jie', '/search/results/people/'],
+    ['/messaging/thread/2-YWJjZGVm/', '/messaging/*'],
+    ['/jobs/view/4012345678/', '/jobs/*'],
+    ['/some-page-of-lim-wei-jie/', '/*'],
+    ['https://limweijie.example/cv', 'external'],
+    ['mailto:lim@example.com', 'external'],
+    ['javascript:alert(1)', '#'],
+    ['#top', '#'],
+  ]) assert.equal(S.scrubHref(href), kind, href);
+});
+
+test('a failed Find HR page is sampled with what HyPlug asked for, kept as {{company}} and {{country}}', async () => {
+  const b = browser({sample: {v: 1, nodes: [{tag: 'main', depth: 0}], keys: ['hr.card'], cut: false}, fast: true,
+    page: (tab, args) => (args.length === 1 ? undefined : {failed: true})});
+  const reply = await b.send({action: 'peoplePage', args: {operation_id: op, company_id: '123456', company_name: 'Maju Bank', geo_id: '106808692',
+    country: 'Malaysia', query: '"talent acquisition" OR "recruiter"', keywords: 'talent acquisition,recruiter', page: 1}});
+  assert.ok(reply.error);
+  assert.deepEqual(b.calls.sampled.map(s => s.asked), [{company: 'Maju Bank', country: 'Malaysia',
+    keywords: 'talent acquisition,recruiter, "talent acquisition" OR "recruiter"'}]);
+});

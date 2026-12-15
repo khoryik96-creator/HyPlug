@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.207.0
+- When LinkedIn changes a page the companion reads, owners and admins see "LinkedIn changed …" in Settings › LinkedIn companion and on Problems. Suggest a fix asks your AI where to look now, checked on a private sample of the page (no names or numbers): Apply or Dismiss, and Undo.
+- When nothing safe can fix it, it says so: Copy page sample and send it to whoever looks after HyPlug. Check: update the companion to 1.23.0 (it updates itself) so failed reads send a sample.
+
 ## 1.206.1
 - Import CV and Create job are back under files sent in LinkedIn messages: LinkedIn now shows a file as a Download button, and the companion presses it for you and takes the file (nothing is saved to your Downloads).
 - Find HR works again: LinkedIn now shows the chosen company as a label, and the companion stopped with "did not show the company filter". Update HyPlug, then the companion to 1.22.1 (Settings › LinkedIn companion).

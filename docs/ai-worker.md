@@ -729,6 +729,26 @@ seconds, and about 290 MB stays held by the allocator afterwards (+39 MB;
 Python itself tracked a peak of 55 MB). Suggesting and the rough sort add
 nothing beyond the model already loaded.
 
+## A fix for a LinkedIn page that changed (built: `companion.suggest_fix`, 1.207.0)
+
+When an owner or admin clicks **Suggest a fix** under *LinkedIn changed
+<read>*, the companion module queues `companion.suggest_fix` (AI feature
+`linkedin_fix`) with the read's page locations (only those it looked for) and
+its kept page sample: elements with depth, classes, roles, keys and
+LinkedIn's own words, every personal value already a shape. `jobs/companion_fix.py`
+rebuilds the sample as a tree (BeautifulSoup) and counts what each place's
+selectors find (soupsieve). With nothing missing it answers
+`nothing_missing` without asking the AI (a selector cannot fix it). Else it
+asks the agency's provider for at most 4 new selectors for each place that
+found nothing, and keeps a suggestion only when every selector is safe
+(the companion's own check: no markup, at most 300 characters) and readable,
+and together they find something but not an absurd number (more than a third
+of the sample, at least 10, at most 200). It sends back `proposed` (with the
+counts before and after), `no_safe_fix` or `failed`; Go
+(`companion.fix_suggested`) checks them again, records the tokens and keeps
+the fix for the owner to apply or dismiss. Logs and the audit log hold keys
+and counts, never the sample's words.
+
 ## Shared AI allowance
 
 Every result that used the AI is recorded once in the AI use ledger
