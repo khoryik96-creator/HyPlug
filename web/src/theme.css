@@ -84,6 +84,10 @@ a.button:hover { background: var(--soft); }
 .topbar nav a { color: var(--topbar-text); font-weight: 550; white-space: nowrap; padding: 0.45rem 0.8rem; border-radius: 999px; text-decoration: none; }
 .topbar nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
 .topbar nav a[aria-current="page"] { color: var(--topbar-active-text); background: var(--topbar-active); }
+/* A page shown by its icon (the Dashboard's house): a round button; its name shows in the phone menu. */
+.topbar nav a.nav-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding-inline: 0.6rem; }
+.topbar nav a.nav-icon svg { width: 20px; height: 20px; }
+.topbar nav a.nav-icon .nav-icon-label { display: none; }
 .topbar .who { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
 .topbar .who a { display: flex; align-items: center; gap: 0.6rem; color: #fff; text-decoration: none; }
 .topbar .who button.link { color: #fff; }
@@ -158,6 +162,8 @@ dd { margin: 0; }
   .topbar nav, .topbar .who { display: none; }
   .topbar.menu-open nav { display: flex; order: 3; flex-basis: 100%; flex-direction: column; gap: 0.15rem; overflow: visible; padding: 0.35rem 0 0.25rem; border-top: 1px solid rgba(255, 255, 255, 0.2); }
   .topbar.menu-open nav a, .topbar.menu-open nav .menu > summary.more-pages { padding: 0.6rem 0.75rem; border-radius: 10px; }
+  .topbar.menu-open nav a.nav-icon { justify-content: flex-start; }
+  .topbar.menu-open nav a.nav-icon .nav-icon-label { display: inline; }
   .topbar.menu-open nav .menu-list { position: static; box-shadow: none; }
   .topbar.menu-open .who { display: block; order: 4; flex-basis: 100%; padding: 0.5rem 0 0.35rem; border-top: 1px solid rgba(255, 255, 255, 0.2); }
   /* On a phone the person's menu opens in place, under their name. */
