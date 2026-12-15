@@ -73,3 +73,36 @@ def test_a_name_and_email_in_the_page_header_are_read() -> None:
     assert "Kavitha Ramasamy PMP" in result.text
     assert "kavitha.r@example.com" in result.text
     assert "Professional Summary" in result.text
+
+
+def test_what_antiword_prints_of_a_header_comes_first_where_the_name_is_looked_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A CV's name, address and contacts in its page header: antiword prints them
+    # last, after a line of dashes, and the name was read from the file name
+    # ("Example Resume") instead (1.197.4). Invented person.
+    from hiringplug_ai.extraction import doc_reader
+    from hiringplug_ai.parsing import parse_cv
+
+    body = (
+        "PROFESSIONAL SUMMARY\n\nFinance systems consultant with eight years of SAP FICO support.\n\n"
+        "PROFESSIONAL EXPERIENCE\n\nFICO Functional Lead | Contoh Teknologi Sdn Bhd | Jan 2021 - Present\n\n"
+    )
+    header = "WILLOW TAN MEI LING\nNO: 12 JALAN CONTOH 50450 KUALA LUMPUR\nMobile: 012-3456789\nEmail: willow.tan@example.com\n"
+    monkeypatch.setattr(doc_reader, "_antiword", lambda _path: f"{body}\n-----------------------\n{header}\n\n")
+    result = extract(DOC, ocr=None)
+    assert result.text and result.text.startswith("WILLOW TAN MEI LING")
+    assert "-----" not in result.text
+    profile = parse_cv(result.text, "Willow_Tan_Resume_1.doc")
+    assert profile.fullName and profile.fullName.value == "Willow Tan Mei Ling"
+    assert profile.location and profile.location.value == "Kuala Lumpur, Malaysia"
+
+
+def test_a_long_block_after_dashes_is_the_cv_itself_and_stays_where_it_is() -> None:
+    from hiringplug_ai.extraction.doc_reader import aside_first
+
+    long_tail = "\n".join(f"Line {n}" for n in range(20))
+    text = f"Top\n-----------------------\n{long_tail}\n"
+    assert aside_first(text) == text
+    assert aside_first("No dashes here\n") == "No dashes here\n"
+    assert aside_first("Body\n-----------------------\nName\n") == "Name\n\nBody\n"

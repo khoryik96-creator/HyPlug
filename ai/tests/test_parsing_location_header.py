@@ -210,3 +210,18 @@ def test_the_servers_check_allows_only_a_country_of_the_place() -> None:
     assert not grounded("Napier, New Zealand, Singapore", "12 Marine Parade, Napier, New Zealand")
     assert not grounded("1 Malacca Street, Raffles Place, Malaysia", "1 Malacca Street, Raffles Place")
     assert not grounded("Kuala Lumpur, Malaysia", "Jalan Ipoh, Kuala Lumpur, Australia")
+
+
+def test_an_address_on_one_line_without_commas_ends_in_its_town() -> None:
+    # Was nothing: a header address with no commas, ending in its postcode and town (1.197.4).
+    for address in (
+        "NO: 12 JALAN CONTOH OFF JALAN BUNGA 50450 KUALA LUMPUR",
+        "No 7 Jalan Contoh 3/2 Taman Contoh 47300 Petaling Jaya",
+    ):
+        town = "Kuala Lumpur" if "50450" in address else "Petaling Jaya"
+        text = f"WILLOW TAN MEI LING\n{address}\nMobile: 012-3456789\nEmail: willow.tan@example.com\n{JOB}"
+        assert _read(text)[0] == f"{town}, Malaysia", address
+
+
+def test_a_town_in_capitals_reads_as_names_are_written() -> None:
+    assert _read(f"John Sample\nAddress: 12 Jalan Contoh, 31400 IPOH, PERAK\njohn@example.com\n{JOB}")[0] == "Ipoh, Perak, Malaysia"

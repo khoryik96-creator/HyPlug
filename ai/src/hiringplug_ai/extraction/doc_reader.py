@@ -6,8 +6,11 @@ other programs); LibreOffice converts those to .docx, which the Word reader
 then reads like any other, headers, tables and text boxes included. antiword
 also leaves out a page's header and text boxes, where many CVs put the name,
 email and phone: when its text has no email address, LibreOffice's is used
-if it has one. Each tool runs in its own temporary folder with a time limit;
-missing tools are skipped.
+if it has one. What antiword does print of a page's header or text boxes
+comes at the very end, after a line of dashes: that short block is put
+first, where a CV's name is looked for (1.197.4: a CV's name in its header
+was read as its file name). Each tool runs in its own temporary folder with
+a time limit; missing tools are skipped.
 """
 
 from __future__ import annotations
@@ -31,6 +34,25 @@ log = logging.getLogger(__name__)
 ANTIWORD_TIMEOUT_SECONDS = 30
 _PICTURE = re.compile(r"\[pic\]")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+# antiword's line before what it prints of the header and text boxes, at the end of the text.
+_ASIDE = re.compile(r"^-{23}$", re.MULTILINE)
+# At most this many lines after it are taken for a header (a name, an address, a phone, an email...).
+_ASIDE_LINES = 12
+
+
+def aside_first(text: str) -> str:
+    """antiword's text with the short block after its last line of dashes (a
+    page's header, text boxes) put first: a CV's name and contacts are often
+    there. Text without one, or with a longer one, is as it was. Pure: unit tested."""
+    ends = list(_ASIDE.finditer(text))
+    if not ends:
+        return text
+    cut = ends[-1]
+    aside = text[cut.end() :].strip("\n")
+    lines = [line for line in aside.splitlines() if line.strip()]
+    if not lines or len(lines) > _ASIDE_LINES:
+        return text
+    return aside + "\n\n" + text[: cut.start()].rstrip("\n") + "\n"
 
 
 def extract_doc(data: bytes, limits: Limits) -> Extraction:
@@ -39,7 +61,7 @@ def extract_doc(data: bytes, limits: Limits) -> Extraction:
         path.write_bytes(data)
         text = _antiword(path)
         read = (
-            Extraction("extracted", clean_text(_PICTURE.sub("", text)), None, "antiword@0.37")
+            Extraction("extracted", clean_text(_PICTURE.sub("", aside_first(text))), None, "antiword@0.37")
             if text and text.strip()
             else None
         )
