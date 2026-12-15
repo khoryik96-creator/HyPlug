@@ -49,6 +49,7 @@ type keyed struct {
 	title, employer, candidateID               *string
 	lastActive                                 *time.Time
 	cvName                                     *string // the name their résumé fixed, as accepted (the CV check, 1.206.0)
+	cvEmail, cvPhone                           *string // the email and phone their résumé filled, as accepted
 }
 
 func (k keyed) found() Found {
@@ -70,13 +71,20 @@ func (k keyed) looking() Looking {
 	if k.cvName != nil { // the name they will be brought in by
 		l.FirstName, l.LastName = splitName(*k.cvName)
 	}
-	if k.email != nil {
-		l.Emails = []string{*k.email}
+	// The email and phones they will be brought in with (Accepted.Apply).
+	if email := k.email; k.cvEmail != nil || email != nil {
+		if k.cvEmail != nil {
+			email = k.cvEmail
+		}
+		l.Emails = []string{*email}
 	}
 	for _, ph := range []*string{k.mobile, k.phone} {
 		if ph != nil {
 			l.Phones = append(l.Phones, *ph)
 		}
+	}
+	if k.cvPhone != nil && (k.mobile == nil || k.phone == nil) {
+		l.Phones = append(l.Phones, *k.cvPhone)
 	}
 	if k.linkedinKey != nil {
 		l.LinkedinProfile = *k.linkedinKey
@@ -161,6 +169,9 @@ func (s *Service) described(ctx context.Context, tx pgx.Tx, people []keyed) ([]S
 	if len(people) == 0 {
 		return out, nil
 	}
+	if err := s.withCV(ctx, tx, people); err != nil {
+		return nil, err
+	}
 	looking := make([]Looking, len(people))
 	for i, k := range people {
 		looking[i] = k.looking()
@@ -181,4 +192,32 @@ func (s *Service) described(ctx context.Context, tx pgx.Tx, people []keyed) ([]S
 		}
 	}
 	return out, nil
+}
+
+// withCV puts in each of people the name, email and phone their résumé
+// fixed, as accepted (the CV check, 1.206.0): their bring-in uses them, so
+// who they already are in HyPlug is checked with them too (one query).
+func (s *Service) withCV(ctx context.Context, tx pgx.Tx, people []keyed) error {
+	ids := make([]string, len(people))
+	at := make(map[string]int, len(people))
+	for i, k := range people {
+		ids[i], at[k.id] = k.id, i
+	}
+	rows, err := store.New(tx).AcceptedJobadderCvContacts(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		k := &people[at[r.PersonID]]
+		v := r.CvValue
+		switch r.Field {
+		case FieldName:
+			k.cvName = &v
+		case FieldEmail:
+			k.cvEmail = &v
+		case FieldPhone:
+			k.cvPhone = &v
+		}
+	}
+	return nil
 }
