@@ -29,7 +29,7 @@ export const plain = value => (value === undefined ? value : JSON.parse(JSON.str
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
   hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {},
-  open = [], justLoaded = false, outline = null} = {}) {
+  open = [], justLoaded = false, outline = null, home = ''} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   // open: other tabs already open when the worker starts (after an install, update or reload).
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}],
@@ -152,10 +152,12 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       return 1;
     },
   };
-  const context = vm.createContext({chrome, setTimeout: fast ? f => setTimeout(f, 0) : setTimeout, clearTimeout, setInterval, clearInterval, URL, globalThis: {}, btoa, atob, fetch, crypto});
+  const context = vm.createContext({chrome, setTimeout: fast ? f => setTimeout(f, 0) : setTimeout, clearTimeout, setInterval, clearInterval, URL, globalThis: {}, btoa, atob, fetch, crypto, TextEncoder, AbortController});
   context.globalThis = context;
   // Like a classic service worker's importScripts: the other scripts share its globals.
-  context.importScripts = (...files) => { for (const f of files) vm.runInContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), context); };
+  // home: the HyPlug address the store's package writes into home.js (web/companionStore.ts).
+  const load = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace("const HOME = '';", f === 'home.js' && home ? `const HOME = ${JSON.stringify(home)};` : "const HOME = '';");
+  context.importScripts = (...files) => { for (const f of files) vm.runInContext(load(f), context); };
   vm.runInContext(source, context);
   const send = (message, origin = app) => new Promise(resolve => {
     listeners.message[0](message, {id: 'companion', tab: {id: 1, windowId: 7, index: 0}, frameId: 0, origin}, resolve);

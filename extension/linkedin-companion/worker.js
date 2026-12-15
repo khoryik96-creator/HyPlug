@@ -485,5 +485,12 @@ chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? glob
 // (1.19.0), WhatsApp Web and the HyPlug bridge (opentabs.js, 1.21.0; once per loaded companion, from the worker's start too).
 importScripts('opentabs.js');
 chrome.runtime.onInstalled.addListener(() => globalThis.hyplugOpenTabs.once().catch(() => undefined));
+// The store's companion connects its own HyPlug by itself (home.js, 1.22.0): when installed, updated and the browser starts.
+importScripts('hyplugcheck.js', 'home.js');
+// At each start of the worker too: an update asking for the new address leaves the
+// companion off until it is allowed, and Chrome may not tell it it was installed then.
+globalThis.hyplugHome.connect();
+chrome.runtime.onInstalled.addListener(() => globalThis.hyplugHome.connect());
+chrome.runtime.onStartup?.addListener(() => globalThis.hyplugHome.connect());
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut, companyPageOf}; // for tests
