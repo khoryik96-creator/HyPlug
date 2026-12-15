@@ -234,6 +234,13 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 	return jobqueue.OutsideHandlers{api.JobKindJobadderBringBatch: m.service.runBatch}
 }
 
+// DeadJobHandlers end a bulk Bring into HyPlug whose job failed for good
+// (an error on every try): failed, those done so far staying done, so its
+// page stops waiting for it.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindJobadderBringBatch: m.service.batchDied}
+}
+
 // RecordSalaryViewsWith counts each opening of an archive person's page
 // that shows their pay in the log of who was shown a salary (the auditlog
 // module).

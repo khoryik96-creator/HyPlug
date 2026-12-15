@@ -240,3 +240,19 @@ func (s *Service) finishBatch(ctx context.Context, tx pgx.Tx, id, status, why st
 	}
 	return s.audit(ctx, tx, "jobadder.bring_batch_"+status, "jobadder_bring_batch", id, map[string]any{})
 }
+
+// batchDied ends a batch whose job stopped for good, unless it ended already.
+func (s *Service) batchDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var payload api.JobadderBringBatchJob
+	if err := job.Decode(&payload); err != nil {
+		return nil //nolint:nilerr // an unreadable job names no batch
+	}
+	row, err := store.New(tx).GetJobadderBringBatch(ctx, store.GetJobadderBringBatchParams{ID: payload.BatchId})
+	if database.IsNoRows(err) || (err == nil && (row.Status == "done" || row.Status == "failed")) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.finishBatch(ctx, tx, row.ID, "failed", "Something went wrong: those listed were done, the rest were not. Try again to bring in the rest.")
+}

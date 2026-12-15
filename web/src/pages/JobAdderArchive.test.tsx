@@ -82,3 +82,12 @@ describe("the JobAdder archive list", () => {
     expect(screen.queryByRole("button", { name: /Bring in/ })).toBeNull();
   });
 });
+
+describe("a filter that finds no one in the part of the archive read", () => {
+  it("offers to read on", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], more: true, next: 2000 }));
+    renderWithClient(<JobAdderArchive canBring={false} />);
+    expect(await screen.findByText("None yet among those read: show more to read on.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show more" })).toBeTruthy();
+  });
+});

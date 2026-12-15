@@ -50,7 +50,7 @@ export function JobAdderArchive({ canBring }: { canBring: boolean }) {
       </div>
       {canBring && <BringMany selected={[...ticked]} q={q} show={show} onStarted={() => { setTicked(new Set()); }} />}
       {list.error && <ErrorMessage error={list.error} />}
-      {list.isPending ? <p className="muted">Loading…</p> : people.length === 0 ? <p className="muted">No one here{q ? " matches" : ""}.</p> : (
+      {list.isPending ? <p className="muted">Loading…</p> : people.length === 0 ? <p className="muted">{list.hasNextPage ? "None yet among those read: show more to read on." : `No one here${q ? " matches" : ""}.`}</p> : (
         <ul className="panel archive-list" aria-label="Archive people">
           {people.map((p) => (
             <li key={p.id}>
