@@ -225,3 +225,35 @@ person is brought into HyPlug:
 - Auto-apply the safe fixes, or review everything at first?
 - Read all archive CVs up front, or only when someone is brought in?
 - Which AI route for unreadable CVs.
+
+---
+
+# Testing on the real HyPlug: the archive clean-up bundle
+
+The owner prefers to test on the real HyPlug, using the archive as the
+holding area. What the archive already does, and what to add:
+
+**Already true (1.196.0):**
+- Importing the same JobAdder export again makes **no duplicates in the
+  archive**: records are keyed by JobAdder's own ids, so a second run adds
+  what is new, updates what changed and leaves the rest.
+- A person already brought into HyPlug is not brought in again.
+- **Bring into HyPlug** checks the live candidates first (same email or
+  LinkedIn, or phone with a name that agrees) and joins that candidate
+  instead of making a second one.
+
+**To build (one bundle):**
+1. **Archive-only import:** candidates, companies, contacts and jobs all
+   wait in the archive; nothing goes live until approved.
+2. **"Already in HyPlug" indicator** on the archive list and page, before
+   anyone brings them in (e.g. "Already in HyPlug: same email"), with a
+   filter: Not in HyPlug yet · Already in HyPlug · Possible match.
+3. **JobAdder's own duplicates:** the same person twice in JobAdder (two
+   ids) shown as one group, brought in as one candidate.
+4. **CV re-read on the archive** (rules first, AI only for hard CVs):
+   names, titles and employers fixed as in the plan above, before bringing
+   in, so the cleaned values are what come into HyPlug. Cleaner names and
+   the CV's email and phone also make the duplicate check find more.
+5. **Bulk bring-in** of what passed (safe, because matches join).
+6. **Clear the archive** command, so a test that goes wrong can be wiped
+   and run again.
