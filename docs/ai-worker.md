@@ -704,10 +704,13 @@ When a full call is saved (a note of kind transcript: the whole call as
 recorded) and an AI provider is set up, the notes module queues
 `call_summary.write` in the same transaction, with the call as
 `notes.SummaryText` leaves it: the "Call on … by …" line gone, emails, links
-and phone numbers taken out, and sentence by sentence (a call is often one
-long line) salary and money (`redact.WithoutMoney`), amounts
-(`redact.WithoutAmounts`) and, in a sentence about pay, every figure
-(`redact.WithoutNumbers`); counts and years stay ("1 month notice").
+and phone numbers taken out (said in words too), and sentence by sentence (a
+long one, a call with no full stops, in parts of ten words) salary and money
+(`redact.WithoutMoney`) and amounts (`redact.WithoutAmounts`, "9 thousand"
+too); in a sentence about pay every number, in words too ("eight point
+five"), and within twelve words of it (where its answer is said: "Your
+package? 8.5.") every number but years and counts of time ("1 month
+notice").
 `jobs/call_summary.py` asks the company's provider (the long timeout) for
 JSON, a list of short points per fixed heading (situation, wants,
 availability, concerns, next_steps), and sends back only those headings, in

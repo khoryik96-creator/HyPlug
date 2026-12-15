@@ -114,9 +114,11 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 		return Note{}, err
 	}
 	if d.Kind == KindTranscript { // a full call is summarised by the AI, when there is one
-		if err := s.summarizeNew(ctx, tx, n); err != nil {
+		sum, err := s.summarizeNew(ctx, tx, n)
+		if err != nil {
 			return Note{}, err
 		}
+		n.Summary = &sum
 	}
 	// The note's text is not copied into the audit log (it may be sensitive).
 	changes := map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive}

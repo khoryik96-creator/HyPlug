@@ -3168,7 +3168,8 @@ sourcers, hiring managers): speak instead of typing.
   is left out), never paragraphs. The company's AI writes it in the
   background as the call is saved (*The AI is writing the summary…*), from
   the call with its salary, money, amounts, emails, links and phone numbers
-  taken out sentence by sentence; it is told to summarise only what was said
+  taken out sentence by sentence (and the answers said just before or after
+  pay talk); it is told to summarise only what was said
   and never to write about pay. Its points are shown as plain text. A call
   saved before summaries has **Summarize**, one that failed says why with
   **Try again**; with no AI provider set up it says so (*Set one up*, for

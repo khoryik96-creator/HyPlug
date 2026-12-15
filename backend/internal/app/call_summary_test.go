@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -214,6 +215,16 @@ func TestSummarizeAsksAgainForAFullCallWithNoSummary(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	res.JSON(&other)
 	assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPost, "/v1/call-summaries/"+other.Id, token, nil).Status, "only a full call")
+
+	// A full call written as a note says, as it is saved, that it is being summarised.
+	var kept api.Note
+	res = a.request(http.MethodPost, "/v1/notes", token, map[string]any{"subjectType": "candidate", "subjectId": call.SubjectId,
+		"kind": "transcript", "sensitive": true, "body": "We spoke about the move to Penang. My notice is 1 month."})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	res.JSON(&kept)
+	require.NotNil(t, kept.Summary, "a full call has its summary, from the start")
+	assert.Equal(t, api.CallSummaryStatusWriting, kept.Summary.Status)
+	assert.Nil(t, other.Summary, "another note has none")
 }
 
 func mustJSON(t *testing.T, v any) string {
@@ -241,4 +252,47 @@ func TestAFullCallWithNoAIProviderIsSavedWithoutASummary(t *testing.T) {
 	res := a.request(http.MethodPost, "/v1/call-summaries/"+call.Id, token, nil)
 	require.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
 	assert.Equal(t, api.ErrorCodeCALLSUMMARYAIOFF, res.Error().Error.Code)
+}
+
+// An answer that cannot be kept (a longer error than the table keeps, or
+// one that keeps failing) never leaves the summary being written for ever:
+// it is kept clipped, or the summary failed when its job is given up.
+func TestACallSummaryAnswerThatCannotBeKeptStillEnds(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	ctx := context.Background()
+
+	long := fullCallOf(t, a, token, "Mira")
+	answer := summaryWritten(long.Id, 1, nil, strings.Repeat("the provider said no. ", 40))
+	answer.Model = nullable.NewNullableWithValue(strings.Repeat("m", 300))
+	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "noteId", long.Id), api.JobKindCallSummaryWritten, answer)
+	got := a.callSummary(token, long.Id, http.StatusOK)
+	require.Equal(t, api.CallSummaryStatusFailed, got.Status, "kept, clipped")
+	assert.LessOrEqual(t, len([]rune(*got.Error)), 500)
+	assert.True(t, strings.HasPrefix(*got.Error, "the provider said no."))
+
+	stuck := fullCallOf(t, a, token, "Hana")
+	trigger := "test_no_ai_use_" + strings.ToLower(stuck.Id[len(stuck.Id)-8:])
+	_, err := testutil.Current.Admin.Exec(ctx, `CREATE FUNCTION `+trigger+`() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN IF NEW.source_id = '`+stuck.Id+`' THEN RAISE EXCEPTION 'this use cannot be recorded'; END IF; RETURN NEW; END $$;
+		CREATE TRIGGER `+trigger+` BEFORE INSERT ON ai_use FOR EACH ROW EXECUTE FUNCTION `+trigger+`()`)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = testutil.Current.Admin.Exec(context.Background(), `DROP TRIGGER IF EXISTS `+trigger+` ON ai_use; DROP FUNCTION IF EXISTS `+trigger+`()`)
+	})
+	job := claimAIJobWhere(t, aiConn, "noteId", stuck.Id)
+	_, err = testutil.Current.Admin.Exec(ctx, `SELECT job_enqueue($1, 'core', 'call_summary.written', $2::jsonb, NULL)`, tenant.ID,
+		mustJSON(t, summaryWritten(stuck.Id, 1, []api.CallSummarySection{{Heading: api.CallSummaryHeadingSituation, Points: []string{"Payroll lead"}}}, "")))
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job SET max_attempts = 1 WHERE kind = 'call_summary.written' AND payload->>'noteId' = $1`, stuck.Id)
+	require.NoError(t, err)
+	var completed bool
+	require.NoError(t, aiConn.QueryRow(ctx, `SELECT job_complete($1, 'python-test')`, job.ID).Scan(&completed))
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	got = a.callSummary(token, stuck.Id, http.StatusOK)
+	assert.Equal(t, api.CallSummaryStatusFailed, got.Status, "not being written for ever")
+	assert.Equal(t, "The summary could not be written. Try again.", *got.Error)
 }

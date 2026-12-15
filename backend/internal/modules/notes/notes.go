@@ -149,9 +149,10 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 
 // DeadJobHandlers say there is nothing to suggest when the meaning model
 // gave up on a suggestion, and that a full call's summary failed when the AI
-// worker gave up on it.
+// worker gave up on it, or its answer could not be kept.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCallOutcomeSuggest: m.service.suggestDead, api.JobKindCallSummaryWrite: m.service.summaryDead}
+	return jobqueue.Handlers{api.JobKindCallOutcomeSuggest: m.service.suggestDead, api.JobKindCallSummaryWrite: m.service.summaryDead,
+		api.JobKindCallSummaryWritten: m.service.summaryDead}
 }
 
 // ScheduleOutcomeGather queues the server's next weekly gather of calls with

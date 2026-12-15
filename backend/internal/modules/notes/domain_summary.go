@@ -6,6 +6,7 @@ package notes
 import (
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -62,36 +63,46 @@ func SummaryOf(status string, sections []SummarySection, why string, aiOn bool) 
 	return Summary{Status: SummaryNone}
 }
 
-// moneyTalk is a sentence about pay: every figure in it is hidden, however
-// small ("8.5 basic", "2 months bonus").
+// moneyTalk is a sentence about pay: every number in it is hidden, however
+// small or said in words ("8.5 basic", "2 months bonus", "gaji lapan").
 var moneyTalk = regexp.MustCompile(`(?i)\b(?:salary|salaries|gaji|pay|paid|package|earn\w*|income|basic|allowances?|bonus(?:es)?|increments?|` +
-	`ctc|take[- ]home|remuneration|compensation|ringgit|commissions?|wages?|epf|kwsp|rm|myr|sgd|usd)\b`)
+	`ctc|take[- ]home|remuneration|compensation|ringgit|commissions?|wages?|epf|kwsp|rm|myr|sgd|usd|money|cash|duit|wang|elaun|` +
+	`bayaran|fees?|payslips?|overtime|lakhs?|crores?|drawn|drawing|sebulan|setahun|per\s+(?:month|annum|year|week|day|hour)|` +
+	`(?:hourly|daily|day)\s+rate)\b`)
 
 // sentenceEnd ends a sentence: a full stop, question or exclamation mark and a space.
 var sentenceEnd = regexp.MustCompile(`[.!?]+\s+`)
 
+// How far pay talk reaches: an answer is often its own sentence ("Your
+// salary? 8.5."), and a call written with no full stops is one long line.
+const (
+	payReach     = 12 // words before and after a part about pay whose numbers are hidden too
+	longSentence = 20 // words: a longer sentence is read in parts of partWords
+	partWords    = 10
+)
+
+// timeUnit follows a count that stays near pay talk ("1 month notice", "5 years").
+var timeUnit = regexp.MustCompile(`(?i)^[\s-]*(?:days?|weeks?|months?|years?|yrs?|hours?|hrs?|minutes?|mins?|hari|minggu|bulan|tahun|jam)\b`)
+
+// aYear is a year in figures (stays near pay talk).
+var aYear = regexp.MustCompile(`^(?:19|20)\d\d$`)
+
 // SummaryText is a full call as the AI reads it to summarise it: without a
 // "Call on … by …" first line, every email, link and phone number taken out
-// (redact.Scrub), and sentence by sentence (a call may be one long line)
-// salary and money taken out (redact.WithoutMoney: from a salary word on,
-// currencies, k, thousands), amounts (redact.WithoutAmounts: four figures
-// that are no year, amounts in words), and in a sentence about pay every
-// figure. Counts and years stay ("1 month notice", "5 years", "2019"). It
-// is never longer than a full call may be (MaxBody).
+// (redact.Scrub), salary and money taken out (redact.WithoutMoney: from a
+// salary word on, currencies, k, thousands) and amounts (redact.WithoutAmounts:
+// four figures that are no year, amounts in words, "9 thousand"), sentence
+// by sentence (a long one in parts). In a sentence about pay every number
+// is hidden, and in the words just before and after it (where its answer
+// is said: "Your package? Eight point five.") every number but years and
+// counts of time ("1 month notice", "5 years", "2019"). It is never longer
+// than a full call may be (MaxBody).
 func SummaryText(body string) string {
 	text := heldLine.ReplaceAllString(strings.TrimSpace(body), "")
-	text = redact.Scrub(text, redact.Identity{})
+	text = withoutSpokenContacts(redact.Scrub(text, redact.Identity{}))
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
-		var out []string
-		for _, s := range sentences(line) {
-			s = redact.WithoutAmounts(redact.WithoutMoney(s))
-			if moneyTalk.MatchString(s) {
-				s = redact.WithoutNumbers(s)
-			}
-			out = append(out, s)
-		}
-		lines[i] = strings.Join(out, " ")
+		lines[i] = withoutPay(line)
 	}
 	text = strings.TrimSpace(strings.Join(lines, "\n"))
 	// What was taken out may say more than it took ("9k" is "[amount removed]"):
@@ -100,6 +111,104 @@ func SummaryText(body string) string {
 		text = strings.TrimSpace(string(runes[:MaxBody(KindTranscript)]))
 	}
 	return text
+}
+
+// spokenEmail is an email address as a speech model writes it down
+// ("nurul dot test at gmail dot com").
+var spokenEmail = regexp.MustCompile(`(?i)\b[\w.+-]+(?:\s+dot\s+[\w-]+)*\s+(?:at|@)\s+[\w-]+(?:(?:\s+dot\s+|\.)[\w-]+)*` +
+	`(?:\s+dot\s+|\.)(?:com|my|net|org|edu|gov|co|io|sg)\b`)
+
+// spokenDigits are seven digits or more said one by one ("zero one two three
+// four five six seven"): a phone number, or an identity card's.
+const spokenDigits = 7
+
+// withoutSpokenContacts takes out the email addresses and phone numbers that
+// a call says in words (redact.Scrub takes those written as such).
+func withoutSpokenContacts(text string) string {
+	text = spokenEmail.ReplaceAllString(text, "[email removed]")
+	return redact.Number.ReplaceAllStringFunc(text, func(n string) string {
+		if n[0] > '9' && !redact.SaysAmount(n) && len(strings.Fields(n)) >= spokenDigits {
+			return "[phone removed]"
+		}
+		return n
+	})
+}
+
+// payPart is a sentence (or part of a long one) of a line, its money and
+// amounts taken out: where it starts in the line, whether it is about pay,
+// and its words.
+type payPart struct {
+	start, words int
+	pay          bool
+}
+
+// withoutPay is one line of a call without its money, amounts and pay talk's numbers.
+func withoutPay(line string) string {
+	var parts []payPart
+	var b strings.Builder
+	for _, s := range sentences(line) {
+		for _, p := range inParts(s) {
+			p = redact.WithoutAmounts(redact.WithoutMoney(p))
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			parts = append(parts, payPart{start: b.Len(), words: len(strings.Fields(p)), pay: aboutPay(p)})
+			b.WriteString(p)
+		}
+	}
+	text := b.String()
+	near := make([]bool, len(parts))
+	for i := range parts {
+		if !parts[i].pay {
+			continue
+		}
+		for j, between := i-1, 0; j >= 0 && between < payReach; j-- {
+			near[j], between = true, between+parts[j].words
+		}
+		for j, between := i+1, 0; j < len(parts) && between < payReach; j++ {
+			near[j], between = true, between+parts[j].words
+		}
+	}
+	var out strings.Builder
+	last := 0
+	for _, m := range redact.Number.FindAllStringIndex(text, -1) {
+		i := sort.Search(len(parts), func(k int) bool { return parts[k].start > m[0] }) - 1
+		n := text[m[0]:m[1]]
+		hide := false
+		switch {
+		case strings.EqualFold(n, "point"): // "the point is", not a number by itself
+		case parts[i].pay:
+			hide = true
+		case near[i]:
+			hide = !aYear.MatchString(n) && !timeUnit.MatchString(text[m[1]:])
+		}
+		if hide {
+			out.WriteString(text[last:m[0]])
+			out.WriteString(redact.NumberHidden)
+			last = m[1]
+		}
+	}
+	out.WriteString(text[last:])
+	return out.String()
+}
+
+// aboutPay reports whether a part of a call (money taken out) is about pay.
+func aboutPay(p string) bool {
+	return moneyTalk.MatchString(p) || strings.Contains(p, redact.AmountRemoved) || strings.Contains(p, "[salary removed]")
+}
+
+// inParts is a sentence, or a long one (a call written with no full stops)
+// in parts of partWords words.
+func inParts(s string) []string {
+	words := strings.Fields(s)
+	if len(words) <= longSentence {
+		return []string{s}
+	}
+	var out []string
+	for i := 0; i < len(words); i += partWords {
+		out = append(out, strings.Join(words[i:min(i+partWords, len(words))], " "))
+	}
+	return out
 }
 
 // sentences splits a line into its sentences (each with its end mark).

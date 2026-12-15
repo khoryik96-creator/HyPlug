@@ -51,14 +51,14 @@ func (s *Service) aiOn(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, err
 }
 
 // summarizeNew asks for a full call's summary as it is saved, in its
-// transaction: when no AI provider is set up, nothing (it says so when read).
-func (s *Service) summarizeNew(ctx context.Context, tx pgx.Tx, n Note) error {
+// transaction, and returns it as it now is: when no AI provider is set up,
+// nothing is asked (it says so).
+func (s *Service) summarizeNew(ctx context.Context, tx pgx.Tx, n Note) (Summary, error) {
 	access, on, err := s.aiOn(ctx, tx)
 	if err != nil || !on {
-		return err
+		return SummaryOf("", nil, "", false), err
 	}
-	_, err = s.askSummary(ctx, tx, n, access)
-	return err
+	return s.askSummary(ctx, tx, n, access)
 }
 
 // askSummary queues the AI's summary of a full call, unless one is being
@@ -233,12 +233,15 @@ func (s *Service) saveSummary(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 		got[i] = SummarySection{Heading: string(sec.Heading), Points: sec.Points}
 	}
 	params := store.FinishCallSummaryParams{NoteID: in.NoteId, Run: row.Run, Status: SummaryDone}
-	if v, err := in.Model.Get(); err == nil && v != "" {
+	if v, err := in.Model.Get(); err == nil && strings.TrimSpace(v) != "" {
+		v = clipRunes(strings.TrimSpace(v), maxSummaryModel)
 		params.Model = &v
 	}
 	why, _ := in.Error.Get()
 	sections := CleanSummary(got)
-	if why = strings.TrimSpace(why); why != "" {
+	// Within what the table keeps, whatever the worker sent: a longer one would
+	// fail the job every time, and the summary would be "being written" for ever.
+	if why = clipRunes(strings.TrimSpace(why), maxSummaryError); why != "" {
 		params.Status, params.Error = SummaryFailed, &why
 	} else if params.Sections, err = json.Marshal(sections); err != nil {
 		return err
@@ -246,14 +249,33 @@ func (s *Service) saveSummary(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 	return s.finishSummary(ctx, tx, params, len(sections))
 }
 
-// summaryDead handles a call_summary.write job given up: it failed.
+// The longest error and model name kept (call_summary's checks).
+const (
+	maxSummaryError = 500
+	maxSummaryModel = 200
+)
+
+// clipRunes is s cut to at most n characters.
+func clipRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return strings.TrimSpace(string(r[:n]))
+	}
+	return s
+}
+
+// summaryDead handles a call_summary.write job given up, or a
+// call_summary.written one whose answer could not be kept: it failed (never
+// "being written" for ever).
 func (s *Service) summaryDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
-	var in api.CallSummaryWriteJob
-	if err := job.Decode(&in); err != nil {
+	var in struct {
+		NoteID string `json:"noteId"`
+		Run    int    `json:"run"`
+	}
+	if err := job.Decode(&in); err != nil || in.NoteID == "" {
 		return nil //nolint:nilerr // an invalid job names no summary to mark
 	}
 	why := summaryGaveUp
-	return s.finishSummary(ctx, tx, store.FinishCallSummaryParams{NoteID: in.NoteId, Run: int32(min(max(in.Run, 0), 1<<30)), //nolint:gosec // capped
+	return s.finishSummary(ctx, tx, store.FinishCallSummaryParams{NoteID: in.NoteID, Run: int32(min(max(in.Run, 0), 1<<30)), //nolint:gosec // capped
 		Status: SummaryFailed, Error: &why}, 0)
 }
 
