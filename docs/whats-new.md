@@ -23,6 +23,16 @@ number is not the top one here.
 - Add job: a company not in HyPlug yet is added from the Company box (+ Add company). It searches LinkedIn for the name at once: pick the right one and its details fill in. Once saved it is chosen, and what you typed in the job stays.
 - Under the Hiring contact list, + Add contact: add someone at the chosen company and they become the job's hiring contact. A company's country is now chosen from a list.
 
+## 1.200.2
+- Call notes, screening calls and business development calls no longer ask "How did it end?". Calls saved with an outcome before keep its tag on the timeline.
+
+## 1.200.1
+- Expected salary written with the currency on both sides, such as "RM25,000 - RM30,000" or "SGD 8000 to SGD 9000", now reads as that range instead of asking you to enter one amount. Two different currencies ("RM 25k - SGD 30k") are still left for you to check.
+- A current salary with a bonus given as a range, such as "RM 29,500 + 1-2 months bonuses", now reads the RM 29,500 and leaves the bonus out as performance-based, with a note, instead of asking for one figure.
+
+## 1.200.0
+- The LinkedIn companion from the Chrome Web Store now connects to HyPlug by itself: once Chrome updates it (to 1.22.0) and you allow hyplug.co when it asks, no more Connect this HyPlug. Disconnect in its popup still turns it off.
+
 ## 1.199.2
 - The Dashboard on the top bar is now a small house icon, leaving more room for the other pages. Hover it to see its name; on a phone the menu still says Dashboard beside the house.
 - Old Word CVs: a footnote at the end is no longer taken for the person's name, and a place in capitals keeps short words such as WP. Add company: the warning that another company has that LinkedIn page stays when you pick quickly.

@@ -84,7 +84,7 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
         {storeFirst && <ol className="companion-steps">
           <li><strong>Add to Chrome</strong> above opens its page on the Chrome Web Store: click <strong>Add to Chrome</strong> there, then <strong>Add extension</strong>. (In Edge, allow extensions from other stores when it asks.)</li>
           <li>Click the puzzle-piece icon beside the address bar and <strong>pin</strong> {COMPANION_STORE_NAME}, so its icon stays in view.</li>
-          <li>Signed in to LinkedIn in this browser, come back to this HyPlug tab, click the companion&apos;s icon and <strong>Connect this HyPlug</strong>; allow it when the browser asks. The status above turns to “Connected”.</li>
+          <li>Signed in to LinkedIn in this browser, come back to this HyPlug tab. On hyplug.co the companion connects by itself (from version 1.22.0): the status above turns to “Connected”. If it does not, click the companion&apos;s icon and <strong>Connect this HyPlug</strong>; allow it when the browser asks.</li>
         </ol>}
         {storeFirst && <details className="companion-by-hand" open={behind && !selfUpdating}>
           <summary>Or load it by hand from the download</summary>

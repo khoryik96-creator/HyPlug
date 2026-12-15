@@ -6,12 +6,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { companionFiles, zip } from "./companionZip";
-import { STORE_NAME, storeFiles } from "./companionStore";
+import { STORE_NAME, storeFiles, storeHome } from "./companionStore";
 
 const dir = new URL("../extension/linkedin-companion/", import.meta.url).pathname;
 const storeDir = new URL("../extension/store/", import.meta.url).pathname;
 
-interface Manifest { name?: string; version?: string; icons?: Record<string, string>; action?: { default_title?: string; default_icon?: Record<string, string> } }
+interface Manifest { name?: string; version?: string; icons?: Record<string, string>; action?: { default_title?: string; default_icon?: Record<string, string> }; host_permissions?: string[] }
 
 describe("the companion for the Chrome Web Store", () => {
   const files = storeFiles(dir, storeDir);
@@ -68,6 +68,16 @@ describe("the companion for the Chrome Web Store", () => {
     expect(names).not.toContain("paneltabs.js"); // 1.16.1: no Add | Connect tabs, Add is in the profile card
     const connect = ["panel.css", "panel.js", "panellimits.js", "limits.js", "templates.js", "worker.js", "dom.js", "find.js", "note.js", "send.js", "page.js"];
     for (const kept of connect) expect(names).toContain(`connect/${kept}`);
+  });
+
+  it("comes connected to its HyPlug (1.22.0): access to it, and its address in home.js; the download has neither", () => {
+    expect(storeHome(storeDir)).toBe("https://hyplug.co");
+    expect(manifest.host_permissions).toEqual(["https://www.linkedin.com/*", "https://*.licdn.com/*", "https://hyplug.co/*"]);
+    expect(files.get("home.js")?.toString()).toContain(`const HOME = "https://hyplug.co";`);
+    const download = companionFiles(dir);
+    expect(download.get("hiringplug-linkedin-companion/home.js")?.toString()).toContain("const HOME = '';");
+    const downloaded = JSON.parse(download.get("hiringplug-linkedin-companion/manifest.json")?.toString() ?? "{}") as Manifest;
+    expect(downloaded.host_permissions).not.toContain("https://hyplug.co/*");
   });
 
   it("is the same bytes each build", () => {

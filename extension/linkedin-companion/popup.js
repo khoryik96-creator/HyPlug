@@ -19,6 +19,7 @@ async function disconnect(origin) {
   await chrome.scripting.unregisterContentScripts({ids: [scriptId(origin)]}).catch(() => {});
   await chrome.permissions.remove({origins: [pattern(origin)]}).catch(() => {});
   await chrome.storage.local.set({[ORIGINS_KEY]: (await origins()).filter(o => o !== origin)});
+  await globalThis.hyplugHome?.homeChosen(origin, false); // the store's own HyPlug stays off (home.js)
 }
 
 async function show() {
@@ -65,6 +66,7 @@ document.getElementById('connect').addEventListener('click', async () => {
   await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['bridge.js']});
   const all = await origins();
   if (!all.includes(origin)) await chrome.storage.local.set({[ORIGINS_KEY]: [...all, origin]});
+  await globalThis.hyplugHome?.homeChosen(origin, true);
   status.textContent = 'Connected. Go back to HyPlug.';
   await show();
 });

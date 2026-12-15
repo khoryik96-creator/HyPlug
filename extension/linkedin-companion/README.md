@@ -119,6 +119,18 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.22.0: connected by itself.** The store's package comes with its HyPlug's
+address (`extension/store/home.json`, https://hyplug.co): the build writes it
+into `home.js` (`HOME`) and adds it to `host_permissions`, so no prompt asks
+for it. Each time its worker starts (after an install or update, and Chrome starting), the worker
+(`home.js`) connects it as **Connect this HyPlug** would: only if the address
+answers as a HyPlug (`hyplugcheck.js`), once (its bridge registered, the
+address kept), and the bridge put into its tabs already open. **Disconnect**
+in the popup keeps it off until **Connect this HyPlug** there again. The
+download from a folder has no address (`HOME` empty) and still connects by
+hand. Chrome asks a store user once, at the update to 1.22.0, to allow the
+new address.
+
 ## Update
 
 From 1.4.0 the companion updates itself from the HyPlug it is connected
@@ -460,6 +472,7 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - `worker.js`: the background worker: who may ask (connected HyPlug pages
   only), the tabs it opens and closes, and the checks on what it returns.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
+- `home.js`: the store package's HyPlug (`HOME`), connected by itself at install, update and start (1.22.0; loaded by `worker.js` and the popup).
 - `opentabs.js`: after an install, update or reload, puts this version's page scripts into the LinkedIn, WhatsApp Web and HyPlug tabs already open (1.21.0; loaded by `worker.js`).
 - `linkedinfind.js`: where things are on LinkedIn's pages, the readers' one table, and a failed page's outline;
   `pagelocations.js`: HyPlug's page locations, off switches and read counts (1.21.0; see Kept working when LinkedIn changes).
