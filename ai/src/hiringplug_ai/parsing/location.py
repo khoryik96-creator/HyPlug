@@ -198,8 +198,33 @@ def _short_place(address: str) -> str:
         add = country or country_of(", ".join(t))
         whole = [*t, add] if add and t[-1].lower() != add.lower() else t
         if grounded(value := ", ".join(whole), address):
-            return value[:_ABOUT]
+            return _not_shouted(value)[:_ABOUT]
     return address[:_ABOUT]
+
+
+def _not_shouted(place: str) -> str:
+    """A place's parts written in capitals as names are ("KUALA LUMPUR": "Kuala
+    Lumpur"); short ones ("NSW") stay."""
+    return ", ".join(p.title() if p.isupper() and len(p) > 3 else p for p in place.split(", "))
+
+
+# An address on one line without commas, ending in a postcode and its town
+# ("No: 12 Jalan Contoh 50450 Kuala Lumpur").
+_RUN_ON = re.compile(r"^(?P<street>.+?)\s(?P<code>\d{5})\s+(?P<town>[^\d,:]+?)\.?$")
+
+
+def _run_on_address(text: str) -> bool:
+    """Whether a line is a street and then a postcode and a town HyPlug knows,
+    with no commas. Pure: unit tested."""
+    m = _RUN_ON.match(text.strip())
+    return bool(m and _STREET.search(m.group("street")) and _known(m.group("town").strip()))
+
+
+def _a_place_alone(text: str, part: str) -> bool:
+    """Whether a header line with no commas is a place: a town alone, a town by
+    its postcode, an estate, or a street, a postcode and a town on one line."""
+    by_postcode = bool(_POSTCODE.search(text)) and _known(part)
+    return is_town(text) or by_postcode or _estate(text) or _run_on_address(text)
 
 
 def _a_place(text: str, header: bool) -> bool:
@@ -214,11 +239,7 @@ def _a_place(text: str, header: bool) -> bool:
         return False  # an employer's or a school's place
     parts = _parts(text)
     if "," not in text:  # one part: only at the very top
-        return (
-            header
-            and len(parts) == 1
-            and (is_town(text) or (bool(_POSTCODE.search(text)) and _known(parts[0])) or _estate(text))
-        )
+        return header and len(parts) == 1 and _a_place_alone(text, parts[0])
     countries = [p for p in parts if _COUNTRY_TAIL.fullmatch(p)]
     states = [p for p in parts if _STATE.match(p) or _COUNTRY_TAIL.fullmatch(p)]
     if ":" in text or len(countries) > 1 or len(states) > 2:

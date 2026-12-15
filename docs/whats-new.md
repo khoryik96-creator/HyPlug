@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.199.1
+- A CV in an old Word (.doc) file with the name in its page header now gets that name, not the file's name ("… Resume"). An address on one line without commas ("No 12 Jalan … 50450 Kuala Lumpur") gives the town, and a town in capitals reads as "Kuala Lumpur".
+
 ## 1.199.0
 - Add company has a Find on LinkedIn box beside the LinkedIn page: type a name such as Meta (it starts with the Name), pick the right one from what LinkedIn shows, and its page, name, website, size, city and country fill in. It needs the HyPlug LinkedIn companion; without it, paste the page.
 - HyPlug now warns before adding a company whose LinkedIn page another company in HyPlug already has, and offers to open that one instead.
