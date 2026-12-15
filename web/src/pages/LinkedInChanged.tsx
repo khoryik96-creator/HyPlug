@@ -13,7 +13,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { copyText } from "../components/CopyButton";
 import { formatWhen, timeAgo } from "../labels";
 import { companionActionsKey, companionActionsQuery, placeName, readName, sampleHtml } from "./companionReads";
-import "./linkedinChanged.css";
+import "./linkedin-changed.css";
 
 type Fix = Schemas["CompanionFix"];
 type Read = Schemas["CompanionReadCount"];

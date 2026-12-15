@@ -12,7 +12,7 @@ afterEach(() => { stop(); cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); }
 
 describe("LinkedIn companion page", () => {
   it("shows owners and admins the actions they may turn off for the agency; no one else", async () => {
-    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ actions: [{ action: "connect", off: false, offAt: null }], reads: [], pageLocationsVersion: 1 }));
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ actions: [{ action: "connect", off: false, offAt: null }], reads: [], pageLocationsVersion: 1, fixes: [] }));
     renderWithClient(<Companion canManage />);
     expect(await screen.findByRole("heading", { name: "Actions, for everyone in the agency" })).toBeTruthy();
     expect(get).toHaveBeenCalledWith("/v1/companion/actions");
