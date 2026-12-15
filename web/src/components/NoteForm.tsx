@@ -124,7 +124,6 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
           {dates.panel}
         </div>
         {dates.said}
-        {ended.picker}
         {errors.reminders && <p className="error small" role="alert">{errors.reminders}</p>}
         {errors.outcome && <p className="error small" role="alert">{errors.outcome}</p>}
         {tags.tagged.length > 0 && (

@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.200.2
+- Call notes, screening calls and business development calls no longer ask "How did it end?". Calls saved with an outcome before keep its tag on the timeline.
+
 ## 1.200.0
 - The LinkedIn companion from the Chrome Web Store now connects to HyPlug by itself: once Chrome updates it (to 1.22.0) and you allow hyplug.co when it asks, no more Connect this HyPlug. Disconnect in its popup still turns it off.
 

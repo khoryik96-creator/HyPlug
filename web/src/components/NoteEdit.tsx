@@ -135,7 +135,6 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
         {dates.panel}
         {dates.said}
       </div>
-      {ended.picker}
       <Buttons busy={save.isPending} blocked={tooMany} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
@@ -187,7 +186,6 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       {dates.said && <div className="full">{dates.said}</div>}
       {tags.tagged.length > 0 && <p className="muted small full mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. Anyone newly tagged is told in their bell once it is saved.</p>}
       {tags.cannotReadIt.length > 0 && <p className="warning small full" role="alert">{tags.cannotReadIt.map((t) => t.name).join(", ")} cannot read sensitive notes: take the tag out.</p>}
-      {ended.picker}
       <Buttons busy={save.isPending} blocked={blocked} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>

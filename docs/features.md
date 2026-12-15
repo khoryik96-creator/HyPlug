@@ -725,7 +725,11 @@ recorded ("The whole call, as recorded"). Searching Activity opens a fold that
 holds the words searched for. Everywhere a call note is read: the update call's
 last screening call, the call notes beside a CV, and a record's Activity.
 
-**How a call ended, in one tap ✅ (1.195.0)**: a screening call, an update
+**How a call ended (1.195.0; no longer asked from 1.200.2)**: the call
+forms no longer show "How did it end?", Call back's "Remind me on" or the
+suggestion, at the owner's call ("not helpful"). A call saved with an outcome
+before keeps it: its tag shows on the timeline and in the note reader, and
+editing the note leaves it as it is. What it was: a screening call, an update
 call and a plain call (Kind *Call* on Add a note) with a candidate, and a
 business development call or an update call with a client's contact, offer
 "How did it end? (optional)": Interested · Not now · Not interested · Call
