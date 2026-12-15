@@ -28,7 +28,15 @@ x-module:
     JOBADDER_ALREADY_BROUGHT:
       status: 409
       description: "This JobAdder person is in HyPlug already (brought in before). details: candidateId."
+    JOBADDER_NOTHING_TO_BRING:
+      status: 422
+      description: "No one to bring in: the people chosen were all brought in already, or none match the search and filter."
   jobs:
+    jobadder.bring_batch:
+      queue: core
+      payload: JobadderBringBatchJob
+      priority: normal
+      description: "Bring a batch of archive people into HyPlug (1.205.0), one at a time as the user who started it, recording what happened to each; a long batch continues in a job of its own (Go worker)."
     jobadder.cv_extract:
       queue: ai
       payload: JobadderCvExtractJob
@@ -55,17 +63,34 @@ paths:
     get:
       operationId: searchJobadderPeople
       tags: ["jobadder"]
-      summary: Archive people for a search (by name, email or phone), the most recently active first
+      summary: Archive people (everyone, or a search by name, email or phone), the most recently active first
       description: >
         Those not brought into HyPlug yet (those are candidates now). Every
         word of q in the name or email, or a phone number's digits (its
-        last nine, so +60 12-345 6789 finds 012 345 6789).
+        last nine, so +60 12-345 6789 finds 012 345 6789); no q lists
+        everyone. A name their résumé fixed (the CV check, 1.206.0) is
+        searched and shown too, JobAdder's beside it (jobadderName); a
+        search by words also finds someone brought in whose name their
+        résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one
+        duplicate check's rules (1.205.0): the same email or LinkedIn
+        profile, or the same phone and a name that agrees (inHyplug), or
+        only the same phone, with another name (a possible match). show
+        keeps only those not in HyPlug yet (new), those in HyPlug already
+        (in_hyplug) or the possible matches (possible): the archive is read
+        a page at a time until enough are found, at most 2,000 people a
+        request; next is where to go on reading.
       x-permission: candidates:read
       parameters:
         - name: q
           in: query
-          required: true
-          schema: { type: string, minLength: 1, maxLength: 200 }
+          schema: { type: string, maxLength: 200 }
+        - name: show
+          in: query
+          schema: { type: string, enum: [all, new, in_hyplug, possible], default: all }
+        - name: after
+          in: query
+          description: "How many of the archive's people (in this list's order) were read already: the last page's next."
+          schema: { type: integer, minimum: 0, default: 0 }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
@@ -123,6 +148,62 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/jobadder/bring-batches:
+    post:
+      operationId: startJobadderBringBatch
+      tags: ["jobadder"]
+      summary: Bring several archive people into HyPlug (at most 200), on the job queue
+      description: >
+        The people chosen (personIds), or the first 200 the list's search and
+        filter find (matching). Each is brought in as Bring into HyPlug
+        brings one (the one duplicate check: joined when here already,
+        else made; their JobAdder duplicates with them), one after another
+        as the user, who needs what one Bring into HyPlug needs; someone
+        refused (here already and not the user's to change, ...) is
+        counted with why, and the rest go on. Those brought in already are
+        left out. The batch then shows its progress and result.
+      x-permission: candidates:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobadderBringBatchIn' }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderBringBatch' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: No one to bring in (JOBADDER_NOTHING_TO_BRING).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/jobadder/bring-batches/{batchId}:
+    parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string, pattern: '^jab_[0-9a-hjkmnp-tv-z]{26}$' }
+    get:
+      operationId: getJobadderBringBatch
+      tags: ["jobadder"]
+      summary: A bulk Bring into HyPlug's progress and result (only its starter's)
+      x-permission: candidates:create
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderBringBatch' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -291,9 +372,28 @@ components:
     JobadderNoteId:
       type: string
       pattern: '^jan_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderMatch:
+      type: object
+      description: "The candidate an archive person already is in HyPlug, by the one duplicate check's rules (1.205.0)."
+      required: [candidateId, candidateName, by, possible]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        candidateName: { type: string }
+        by: { type: string, enum: [email, linkedin, phone], description: "The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees)." }
+        possible: { type: boolean, description: "Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)." }
+    JobadderAlike:
+      type: object
+      description: "The same person kept twice in JobAdder (another id): the same email or LinkedIn profile, or the same phone and a name that agrees."
+      required: [id, jobadderId, fullName, by, candidateId]
+      properties:
+        id: { $ref: '#/components/schemas/JobadderPersonId' }
+        jobadderId: { type: string }
+        fullName: { type: string }
+        by: { type: string, enum: [email, linkedin, phone] }
+        candidateId: { nullable: true, allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "Brought into HyPlug as this candidate." }
     JobadderPersonFound:
       type: object
-      required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt]
+      required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, inHyplug, alsoInJobadder]
       properties:
         id: { $ref: '#/components/schemas/JobadderPersonId' }
         jobadderId: { type: string, description: "Their candidate id in JobAdder, as extracted." }
@@ -303,16 +403,19 @@ components:
         currentTitle: { type: string, nullable: true }
         currentEmployer: { type: string, nullable: true }
         lastActiveAt: { type: string, format: date-time, nullable: true, description: "When their record last changed in JobAdder (else when it was made)." }
+        inHyplug: { nullable: true, allOf: [{ $ref: '#/components/schemas/JobadderMatch' }] }
+        alsoInJobadder: { type: integer, description: "How many other JobAdder records are the same person (JobAdder's own duplicates)." }
         jobadderName: { type: string, description: "JobAdder's own name for them when their CV's replaced it (1.206.0): fullName is the CV's." }
         candidateId: { allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "Brought into HyPlug as this candidate: found by JobAdder's name, which the CV's replaced." }
     JobadderPersonList:
       type: object
-      required: [items, more]
+      required: [items, more, next]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/JobadderPersonFound' }
-        more: { type: boolean, description: "More match than were given." }
+        more: { type: boolean, description: "More may match than were given." }
+        next: { type: integer, nullable: true, description: "The after that goes on from here (null at the end)." }
     JobadderField:
       type: object
       description: "One value of the record as extracted: where it is (the JSON path's keys and positions) and its text as written."
@@ -347,7 +450,8 @@ components:
     JobadderPerson:
       type: object
       required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, fields, record,
-        compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, candidateId, broughtAt, importedAt]
+        compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, candidateId, broughtAt, importedAt,
+        inHyplug, alsoInJobadder]
       properties:
         id: { $ref: '#/components/schemas/JobadderPersonId' }
         jobadderId: { type: string }
@@ -379,9 +483,61 @@ components:
         candidateId: { nullable: true, allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "The live candidate once brought into HyPlug." }
         broughtAt: { type: string, format: date-time, nullable: true }
         importedAt: { type: string, format: date-time }
+        inHyplug: { nullable: true, allOf: [{ $ref: '#/components/schemas/JobadderMatch' }], description: "Who they already are in HyPlug (null once brought in, or when no one)." }
+        alsoInJobadder:
+          type: array
+          description: "Their other JobAdder records (JobAdder's own duplicates): brought in with them, as one candidate."
+          items: { $ref: '#/components/schemas/JobadderAlike' }
+    JobadderBringBatchIn:
+      type: object
+      additionalProperties: false
+      description: "personIds, or matching (the list's search and filter): one of the two."
+      properties:
+        personIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: '#/components/schemas/JobadderPersonId' }
+        matching:
+          type: object
+          additionalProperties: false
+          required: [show]
+          properties:
+            q: { type: string, maxLength: 200 }
+            show: { type: string, enum: [all, new, in_hyplug, possible] }
+    JobadderBringResult:
+      type: object
+      required: [personId, fullName, outcome, candidateId, message]
+      properties:
+        personId: { $ref: '#/components/schemas/JobadderPersonId' }
+        fullName: { type: string }
+        outcome: { type: string, enum: [made, joined, refused] }
+        candidateId: { nullable: true, allOf: [{ $ref: '#/components/schemas/CandidateId' }] }
+        message: { type: string, nullable: true, description: "Why they were refused." }
+    JobadderBringBatch:
+      type: object
+      required: [id, status, total, made, joined, refused, results, error]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [queued, running, done, failed] }
+        total: { type: integer }
+        made: { type: integer }
+        joined: { type: integer }
+        refused: { type: integer }
+        results:
+          type: array
+          description: "Each person done so far, in the order done."
+          items: { $ref: '#/components/schemas/JobadderBringResult' }
+        error: { type: string, nullable: true, description: "Why the batch stopped (failed)." }
+    JobadderBringBatchJob:
+      type: object
+      additionalProperties: false
+      required: [batchId]
+      properties:
+        batchId: { type: string }
     JobadderBrought:
       type: object
-      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft]
+      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft, alsoBrought]
       properties:
         candidateId: { $ref: '#/components/schemas/CandidateId' }
         joined: { type: boolean, description: "They were here already: joined, not made." }
@@ -393,6 +549,7 @@ components:
         notesAdded: { type: integer }
         filesAdded: { type: integer }
         filesLeft: { type: integer, description: "Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)." }
+        alsoBrought: { type: integer, description: "Their other JobAdder records brought in with them (their notes and files too), as the same candidate." }
 
     # --- The archive's CV check (1.206.0) ---
     JobadderCvField:

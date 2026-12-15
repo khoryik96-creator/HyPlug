@@ -1791,6 +1791,18 @@ type JobStagePlan struct {
 	UpdatedAt  time.Time
 }
 
+type JobadderBringBatch struct {
+	ID         string
+	TenantID   string
+	UserID     string
+	PersonIds  []string
+	Results    []byte
+	Status     string
+	Error      *string
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type JobadderCvFix struct {
 	TenantID      string
 	PersonID      string
@@ -1836,6 +1848,11 @@ type JobadderFile struct {
 	Meta        *string
 	ImportID    string
 	ImportedAt  time.Time
+}
+
+type JobadderHold struct {
+	TenantID  string
+	HeldSince time.Time
 }
 
 type JobadderImport struct {
@@ -1909,6 +1926,10 @@ type JobadderPerson struct {
 	ErasedAt        *time.Time
 	ImportID        string
 	ImportedAt      time.Time
+	EmailKey        *string
+	LinkedinKey     *string
+	PhoneKey        *string
+	MobileKey       *string
 }
 
 type JobadderPersonCompensation struct {

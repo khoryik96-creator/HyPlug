@@ -27,42 +27,48 @@ var (
 )
 
 func (im *importer) companies(ctx context.Context) error {
-	return im.eachRecord(ctx, "companies", companiesQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
-		q := store.New(tx)
-		var added, matched []string
-		for _, r := range batch {
-			if r.unchanged() {
-				im.counts.Companies.Unchanged++
-				continue
-			}
-			out := outcome{}
-			if r.old != nil && r.old.TargetID != nil { // found or made by an earlier run: left as it is
-				out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
-				im.counts.Companies.Unchanged++
-			} else {
-				c := ReadCompany(r.raw)
-				id, by, err := im.company(ctx, tx, c, r.jobadderID)
-				if err != nil {
-					return err
-				}
-				switch by {
-				case InBin:
-					out.leftOut = InBin
-					im.companyInBin[r.jobadderID] = true
-				case "":
-					out.target = &id
-					added = append(added, id)
-				default:
-					out.target, out.matchedBy = &id, by
-					matched = append(matched, id)
-				}
-			}
-			if _, err := im.keep(ctx, q, "companies", r, out); err != nil {
+	return im.eachRecord(ctx, "companies", companiesQuery, im.writeCompanies)
+}
+
+// writeCompanies writes a batch of companies (an import's, or a release's).
+func (im *importer) writeCompanies(ctx context.Context, tx pgx.Tx, batch []rec) error {
+	q := store.New(tx)
+	var added, matched []string
+	for _, r := range batch {
+		if r.unchanged() {
+			im.counts.Companies.Unchanged++
+			continue
+		}
+		out := outcome{}
+		if r.old != nil && r.old.TargetID != nil { // found or made by an earlier run: left as it is
+			out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
+			im.counts.Companies.Unchanged++
+		} else if im.hold {
+			out.leftOut = Held
+			im.counts.Companies.Held++
+		} else {
+			c := ReadCompany(r.raw)
+			id, by, err := im.company(ctx, tx, c, r.jobadderID)
+			if err != nil {
 				return err
 			}
+			switch by {
+			case InBin:
+				out.leftOut = InBin
+				im.companyInBin[r.jobadderID] = true
+			case "":
+				out.target = &id
+				added = append(added, id)
+			default:
+				out.target, out.matchedBy = &id, by
+				matched = append(matched, id)
+			}
 		}
-		return im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{"added": added, "matched": matched})
-	})
+		if _, err := im.keep(ctx, q, "companies", r, out); err != nil {
+			return err
+		}
+	}
+	return im.audited(ctx, tx, "jobadder.companies_imported", map[string][]string{"added": added, "matched": matched})
 }
 
 // company finds or makes the company (and counts it).
@@ -149,57 +155,63 @@ func (im *importer) companyOf(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 }
 
 func (im *importer) contacts(ctx context.Context) error {
-	return im.eachRecord(ctx, "contacts", contactsQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
-		q := store.New(tx)
-		known := map[string]string{}
-		var added, matched []string
-		c := &im.counts.Contacts
-		for _, r := range batch {
-			if r.unchanged() {
-				c.Unchanged++
-				continue
+	return im.eachRecord(ctx, "contacts", contactsQuery, im.writeContacts)
+}
+
+// writeContacts writes a batch of contacts (an import's, or a release's).
+func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) error {
+	q := store.New(tx)
+	known := map[string]string{}
+	var added, matched []string
+	c := &im.counts.Contacts
+	for _, r := range batch {
+		if r.unchanged() {
+			c.Unchanged++
+			continue
+		}
+		out := outcome{}
+		switch {
+		case r.old != nil && r.old.TargetID != nil:
+			out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
+			c.Unchanged++
+		case im.hold:
+			out.leftOut = Held
+			c.Held++
+		default:
+			ct := ReadContact(r.raw)
+			companyID, companyInBin, err := im.companyOf(ctx, tx, q, ct.Company, known)
+			if err != nil {
+				return err
 			}
-			out := outcome{}
-			switch {
-			case r.old != nil && r.old.TargetID != nil:
-				out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
-				c.Unchanged++
-			default:
-				ct := ReadContact(r.raw)
-				companyID, companyInBin, err := im.companyOf(ctx, tx, q, ct.Company, known)
+			id, by := "", ""
+			if companyID != "" {
+				id, by, err = im.contact(ctx, tx, companyID, ct, r.jobadderID)
 				if err != nil {
 					return err
 				}
-				id, by := "", ""
-				if companyID != "" {
-					id, by, err = im.contact(ctx, tx, companyID, ct, r.jobadderID)
-					if err != nil {
-						return err
-					}
-				}
-				switch {
-				case companyInBin || by == InBin: // they or their company in HyPlug's Bin: until restored
-					out.leftOut = InBin
-					c.InBin++
-				case id == "":
-					out.leftOut = "no_company"
-					c.NoCompany++
-				case by == "":
-					out.target = &id
-					added = append(added, id)
-					c.Added++
-				default:
-					out.target, out.matchedBy = &id, by
-					matched = append(matched, id)
-					c.Matched++
-				}
 			}
-			if _, err := im.keep(ctx, q, "contacts", r, out); err != nil {
-				return err
+			switch {
+			case companyInBin || by == InBin: // they or their company in HyPlug's Bin: until restored
+				out.leftOut = InBin
+				c.InBin++
+			case id == "":
+				out.leftOut = "no_company"
+				c.NoCompany++
+			case by == "":
+				out.target = &id
+				added = append(added, id)
+				c.Added++
+			default:
+				out.target, out.matchedBy = &id, by
+				matched = append(matched, id)
+				c.Matched++
 			}
 		}
-		return im.audited(ctx, tx, "jobadder.contacts_imported", map[string][]string{"added": added, "matched": matched})
-	})
+		if _, err := im.keep(ctx, q, "contacts", r, out); err != nil {
+			return err
+		}
+	}
+	return im.audited(ctx, tx, "jobadder.contacts_imported", map[string][]string{"added": added, "matched": matched})
 }
 
 // contact finds or makes the contact at their company ("" when the company

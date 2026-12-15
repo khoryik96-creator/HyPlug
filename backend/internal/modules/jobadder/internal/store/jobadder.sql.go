@@ -164,7 +164,7 @@ func (q *Queries) GetJobadderFile(ctx context.Context, arg GetJobadderFileParams
 }
 
 const getJobadderPerson = `-- name: GetJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE id = $1 AND erased_at IS NULL
 `
 
 func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPerson, error) {
@@ -192,6 +192,10 @@ func (q *Queries) GetJobadderPerson(ctx context.Context, id string) (JobadderPer
 		&i.ErasedAt,
 		&i.ImportID,
 		&i.ImportedAt,
+		&i.EmailKey,
+		&i.LinkedinKey,
+		&i.PhoneKey,
+		&i.MobileKey,
 	)
 	return i, err
 }
@@ -866,7 +870,7 @@ func (q *Queries) LinkJobadderNotePerson(ctx context.Context, arg LinkJobadderNo
 }
 
 const lockJobadderPerson = `-- name: LockJobadderPerson :one
-SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
+SELECT id, tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at, search_text, phone_digits, candidate_id, brought_by, brought_at, erased_at, import_id, imported_at, email_key, linkedin_key, phone_key, mobile_key FROM jobadder_person WHERE id = $1 AND erased_at IS NULL FOR UPDATE
 `
 
 // Bring into HyPlug: the row held until the transaction ends (two people
@@ -896,6 +900,10 @@ func (q *Queries) LockJobadderPerson(ctx context.Context, id string) (JobadderPe
 		&i.ErasedAt,
 		&i.ImportID,
 		&i.ImportedAt,
+		&i.EmailKey,
+		&i.LinkedinKey,
+		&i.PhoneKey,
+		&i.MobileKey,
 	)
 	return i, err
 }
@@ -943,84 +951,6 @@ func (q *Queries) NewJobadderFileID(ctx context.Context) (string, error) {
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const searchJobadderPeople = `-- name: SearchJobadderPeople :many
-SELECT p.id, p.jobadder_id, p.first_name, p.last_name, p.email, p.phone, p.mobile, p.current_title, p.current_employer, p.last_active_at,
-       f.cv_value AS cv_name, p.candidate_id
-FROM jobadder_person p
-LEFT JOIN jobadder_cv_fix f ON f.person_id = p.id AND f.field = 'name' AND f.state = 'accepted'
-WHERE p.erased_at IS NULL
-  AND ((p.candidate_id IS NULL
-        AND ((cardinality($1::text[]) > 0
-              AND (p.search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))
-                   OR f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
-          OR ($2::text <> '' AND p.phone_digits LIKE '%' || $2::text || '%')))
-    OR (p.candidate_id IS NOT NULL AND f.person_id IS NOT NULL AND cardinality($1::text[]) > 0
-        AND app_normalize_text(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')) LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))
-        -- Their CV's name finds the candidate itself: listed here only for JobAdder's.
-        AND NOT f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w))))
-ORDER BY p.last_active_at DESC NULLS LAST, p.id
-LIMIT $3
-`
-
-type SearchJobadderPeopleParams struct {
-	Words    []string
-	Digits   string
-	RowLimit int32
-}
-
-type SearchJobadderPeopleRow struct {
-	ID              string
-	JobadderID      string
-	FirstName       string
-	LastName        string
-	Email           *string
-	Phone           *string
-	Mobile          *string
-	CurrentTitle    *string
-	CurrentEmployer *string
-	LastActiveAt    *time.Time
-	CvName          *string
-	CandidateID     *string
-}
-
-// Candidate search's archive people (not brought in yet: those are
-// candidates now): every word in the name or email, or the phone's digits.
-// The CV check (1.206.0): someone whose name their résumé fixed is found
-// by either name; once brought in (a candidate, found there by the CV's),
-// still by JobAdder's own.
-func (q *Queries) SearchJobadderPeople(ctx context.Context, arg SearchJobadderPeopleParams) ([]SearchJobadderPeopleRow, error) {
-	rows, err := q.db.Query(ctx, searchJobadderPeople, arg.Words, arg.Digits, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchJobadderPeopleRow
-	for rows.Next() {
-		var i SearchJobadderPeopleRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.JobadderID,
-			&i.FirstName,
-			&i.LastName,
-			&i.Email,
-			&i.Phone,
-			&i.Mobile,
-			&i.CurrentTitle,
-			&i.CurrentEmployer,
-			&i.LastActiveAt,
-			&i.CvName,
-			&i.CandidateID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const setJobadderCompensation = `-- name: SetJobadderCompensation :exec

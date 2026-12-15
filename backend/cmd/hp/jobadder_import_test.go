@@ -40,3 +40,35 @@ func TestJobAdderRunSaysWhatIsLeftOutForHyPlugsBin(t *testing.T) {
 		"in HyPlug's Bin   1 companies, 2 contacts (or their company is), 3 jobs, 4 placements and 5 invoices whose company or contact is\n"+
 			"                  (archive only: restore it from the Bin and run the import again to bring them in)\n")
 }
+
+func TestJobAdderHeldRunSaysHowToReleaseIt(t *testing.T) {
+	var c jobadder.ImportCounts
+	var out bytes.Buffer
+	printJobAdderHeld(&out, "tnt_x", c)
+	assert.Empty(t, out.String(), "said only when the company's records are held")
+	c.Holding = true
+	c.Companies.Held, c.Contacts.Held, c.Jobs.Held, c.Placements.Held, c.Invoices.Held = 1, 2, 3, 4, 5
+	printJobAdderHeld(&out, "tnt_x", c)
+	assert.Contains(t, out.String(), "held              1 companies, 2 contacts, 3 jobs, 4 placements, 5 invoices of jobs held\n")
+	assert.Contains(t, out.String(), "hp jobadder-release -company tnt_x")
+}
+
+func TestJobAdderReleaseAndClearSayWhatTheyDid(t *testing.T) {
+	var r jobadder.Released
+	r.Holding, r.Companies, r.Jobs = true, 3, 4
+	r.Counts.Companies.Added, r.Counts.Companies.Matched, r.Counts.Invoices.Updated = 2, 1, 6
+	var out bytes.Buffer
+	printJobAdderReleased(&out, true, r)
+	s := out.String()
+	assert.Contains(t, s, "held              3 companies, 0 contacts, 4 jobs, 0 placements, 0 invoices on no job")
+	assert.Contains(t, s, "dry run: would release (nothing was written; still held)")
+	assert.Contains(t, s, "companies         2 added, 1 already in HyPlug")
+	assert.Contains(t, s, "invoices          6 put on their jobs")
+
+	out.Reset()
+	printJobAdderCleared(&out, false, jobadder.Cleared{People: 5, Notes: 2, Files: 3, Jobs: 1, Invoices: 4})
+	s = out.String()
+	assert.Contains(t, s, "removed from the archive (nothing in HyPlug was touched)")
+	assert.Contains(t, s, "people            5 never brought into HyPlug, with 2 notes about no one kept and 3 files")
+	assert.Contains(t, s, "records           0 companies, 0 contacts, 1 jobs, 0 placements not made live")
+}

@@ -188,6 +188,7 @@ class ErrorCode(StrEnum):
     INTERVIEW_PREP_NOT_WRITTEN = "INTERVIEW_PREP_NOT_WRITTEN"
     INTERVIEW_PREP_TOO_LITTLE = "INTERVIEW_PREP_TOO_LITTLE"
     JOBADDER_ALREADY_BROUGHT = "JOBADDER_ALREADY_BROUGHT"
+    JOBADDER_NOTHING_TO_BRING = "JOBADDER_NOTHING_TO_BRING"
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
@@ -338,6 +339,7 @@ class JobKind(StrEnum):
     jd_render_pdf = "jd.render_pdf"
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
+    jobadder_bring_batch = "jobadder.bring_batch"
     jobadder_cv_extract = "jobadder.cv_extract"
     jobadder_cv_extracted = "jobadder.cv_extracted"
     jobadder_cv_read = "jobadder.cv_read"
@@ -6364,6 +6366,37 @@ class JobadderNoteId(RootModel[str]):
     root: Annotated[str, Field(pattern="^jan_[0-9a-hjkmnp-tv-z]{26}$")]
 
 
+class By(StrEnum):
+    email = "email"
+    linkedin = "linkedin"
+    phone = "phone"
+
+
+class JobadderMatch(BaseModel):
+    candidateId: CandidateId
+    candidateName: str
+    by: Annotated[
+        By,
+        Field(
+            description="The same email, LinkedIn profile, or phone (and, unless possible, a name that agrees)."
+        ),
+    ]
+    possible: Annotated[
+        bool,
+        Field(
+            description="Only the same phone, with another name: a possible match (bringing them in makes a new candidate, put on the list of possible duplicates)."
+        ),
+    ]
+
+
+class JobadderAlike(BaseModel):
+    id: JobadderPersonId
+    jobadderId: str
+    fullName: str
+    by: By
+    candidateId: Annotated[CandidateId | None, Field(description="Brought into HyPlug as this candidate.")]
+
+
 class JobadderPersonFound(BaseModel):
     id: JobadderPersonId
     jobadderId: Annotated[str, Field(description="Their candidate id in JobAdder, as extracted.")]
@@ -6375,6 +6408,11 @@ class JobadderPersonFound(BaseModel):
     lastActiveAt: Annotated[
         AwareDatetime | None,
         Field(description="When their record last changed in JobAdder (else when it was made)."),
+    ]
+    inHyplug: Annotated[JobadderMatch | None, Field(...)]
+    alsoInJobadder: Annotated[
+        int,
+        Field(description="How many other JobAdder records are the same person (JobAdder's own duplicates)."),
     ]
     jobadderName: Annotated[
         str | None,
@@ -6392,7 +6430,8 @@ class JobadderPersonFound(BaseModel):
 
 class JobadderPersonList(BaseModel):
     items: list[JobadderPersonFound]
-    more: Annotated[bool, Field(description="More match than were given.")]
+    more: Annotated[bool, Field(description="More may match than were given.")]
+    next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
 
 
 class JobadderField(BaseModel):
@@ -6459,6 +6498,80 @@ class JobadderPerson(BaseModel):
     ]
     broughtAt: Annotated[AwareDatetime | None, Field(...)]
     importedAt: AwareDatetime
+    inHyplug: Annotated[
+        JobadderMatch | None,
+        Field(description="Who they already are in HyPlug (null once brought in, or when no one)."),
+    ]
+    alsoInJobadder: Annotated[
+        list[JobadderAlike],
+        Field(
+            description="Their other JobAdder records (JobAdder's own duplicates): brought in with them, as one candidate."
+        ),
+    ]
+
+
+class Show(StrEnum):
+    all = "all"
+    new = "new"
+    in_hyplug = "in_hyplug"
+    possible = "possible"
+
+
+class Matching(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    q: Annotated[str | None, Field(max_length=200)] = None
+    show: Show
+
+
+class JobadderBringBatchIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    personIds: Annotated[list[JobadderPersonId] | None, Field(max_length=200, min_length=1)] = None
+    matching: Matching | None = None
+
+
+class Outcome(StrEnum):
+    made = "made"
+    joined = "joined"
+    refused = "refused"
+
+
+class JobadderBringResult(BaseModel):
+    personId: JobadderPersonId
+    fullName: str
+    outcome: Outcome
+    candidateId: Annotated[CandidateId | None, Field(...)]
+    message: Annotated[str | None, Field(description="Why they were refused.")]
+
+
+class Status8(StrEnum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class JobadderBringBatch(BaseModel):
+    id: str
+    status: Status8
+    total: int
+    made: int
+    joined: int
+    refused: int
+    results: Annotated[
+        list[JobadderBringResult], Field(description="Each person done so far, in the order done.")
+    ]
+    error: Annotated[str | None, Field(description="Why the batch stopped (failed).")]
+
+
+class JobadderBringBatchJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    batchId: str
 
 
 class JobadderBrought(BaseModel):
@@ -6477,6 +6590,12 @@ class JobadderBrought(BaseModel):
         int,
         Field(
             description="Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)."
+        ),
+    ]
+    alsoBrought: Annotated[
+        int,
+        Field(
+            description="Their other JobAdder records brought in with them (their notes and files too), as the same candidate."
         ),
     ]
 
@@ -6683,7 +6802,7 @@ class BlindRewriteInput(BaseModel):
     ] = None
 
 
-class Status8(StrEnum):
+class Status9(StrEnum):
     queued = "queued"
     done = "done"
     failed = "failed"
@@ -7605,7 +7724,7 @@ class LeadTitleSuggestionInput(BaseModel):
     countries: Annotated[list[Country] | None, Field(max_length=12)] = None
 
 
-class Status9(StrEnum):
+class Status10(StrEnum):
     asking = "asking"
     done = "done"
     failed = "failed"
@@ -7613,7 +7732,7 @@ class Status9(StrEnum):
 
 class LeadTitleSuggestion(BaseModel):
     id: LeadTitleSuggestionId
-    status: Status9
+    status: Status10
     titles: Annotated[list[str], Field(description="Related job titles to look for too.")]
     keywords: Annotated[list[str], Field(description="Words an ad for the candidate would have.")]
     error: Annotated[str | None, Field(...)]
@@ -8233,7 +8352,7 @@ class MeaningStatus(BaseModel):
     ]
 
 
-class Status10(StrEnum):
+class Status11(StrEnum):
     ready = "ready"
     reading = "reading"
     unavailable = "unavailable"
@@ -10285,7 +10404,7 @@ class WeeklyHours(BaseModel):
     ]
 
 
-class Status11(StrEnum):
+class Status12(StrEnum):
     pending = "pending"
     ok = "ok"
     failed = "failed"
@@ -10298,7 +10417,7 @@ class CalendarFeed(BaseModel):
             description="The address's host only, e.g. calendar.google.com (the address itself is private)."
         ),
     ]
-    status: Status11
+    status: Status12
     error: Annotated[str | None, Field(...)]
     checkedAt: Annotated[AwareDatetime | None, Field(...)]
     busyCount: Annotated[int, Field(description="Busy times found in the next weeks.")]
@@ -10515,7 +10634,7 @@ class OffsiteStatus(StrEnum):
     off = "off"
 
 
-class Status12(StrEnum):
+class Status13(StrEnum):
     running = "running"
     done = "done"
     failed = "failed"
@@ -10535,7 +10654,7 @@ class BackupStatus(BaseModel):
     name: Annotated[str, Field(description="The backup's folder, e.g. hiringplug-20261107-020000.")]
     startedAt: AwareDatetime
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
-    status: Status12
+    status: Status13
     sizeBytes: Annotated[int | None, Field(...)]
     error: Annotated[str | None, Field(...)]
 
@@ -12886,7 +13005,7 @@ class InterviewList(BaseModel):
 class BlindRewrite(BaseModel):
     id: BlindRewriteId
     adId: JobAdId
-    status: Annotated[Status8, Field(description="done: it is now the ad's blind version.")]
+    status: Annotated[Status9, Field(description="done: it is now the ad's blind version.")]
     tone: BlindRewriteTone
     strength: BlindRewriteStrength
     error: Annotated[str | None, Field(description="Why there is no rewrite.")]
@@ -13404,7 +13523,7 @@ class MatchSuggestion(BaseModel):
 
 class MeaningOutcome(BaseModel):
     status: Annotated[
-        Status10,
+        Status11,
         Field(
             description="reading: the words are being read (ask again in a moment); unavailable: no meaning model on this server."
         ),

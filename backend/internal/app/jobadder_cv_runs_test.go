@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/jobaddertest"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
@@ -128,4 +129,11 @@ func TestANewerJobAdderExtractionSortsWhatWasReadAgainKeepingDecisions(t *testin
 	assert.Equal(t, api.JobadderCvStateAccepted, got.Fixes[0].State, "the decision on the same values stays")
 	_, groups = a.cvCheck(owner)
 	assert.Equal(t, 1, groups["name conflict accepted"])
+
+	// Clearing the archive takes what was read of those it removes with them.
+	_, err = a.modules.Jobadder.Clear(context.Background(), jobadder.ClearOptions{Tenant: tenant.ID})
+	require.NoError(t, err)
+	for _, table := range []string{"jobadder_cv_reading", "jobadder_cv_fix"} {
+		assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM `+table+` WHERE tenant_id = $1`, tenant.ID), table)
+	}
 }

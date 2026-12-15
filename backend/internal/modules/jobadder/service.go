@@ -42,44 +42,6 @@ type Found struct {
 	CandidateID              *string // brought in as this candidate (found by JobAdder's name)
 }
 
-// Search finds archive people not brought in yet: every word in their name
-// (JobAdder's, or the one their résumé fixed) or email, or (a phone number)
-// the number's digits; and people brought in whose name their résumé
-// fixed, by JobAdder's.
-func (s *Service) Search(ctx context.Context, p authz.Principal, q string, limit int) ([]Found, bool, error) {
-	words, digits := SearchTerms(q)
-	if len(words) == 0 && digits == "" {
-		return []Found{}, false, nil
-	}
-	out := []Found{}
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		rows, err := store.New(tx).SearchJobadderPeople(ctx, store.SearchJobadderPeopleParams{Words: words, Digits: digits, RowLimit: int32(limit + 1)}) //nolint:gosec // limit is 1..50 per the contract
-		if err != nil {
-			return err
-		}
-		for _, r := range rows {
-			person := Person{FirstName: r.FirstName, LastName: r.LastName}
-			phone := r.Mobile
-			if phone == nil {
-				phone = r.Phone
-			}
-			found := Found{ID: r.ID, JobadderID: r.JobadderID, FullName: person.FullName(r.JobadderID), Email: r.Email, Phone: phone,
-				Title: r.CurrentTitle, Employer: r.CurrentEmployer, LastActive: r.LastActiveAt, CandidateID: r.CandidateID}
-			if r.CvName != nil && *r.CvName != found.FullName {
-				jobAdders := found.FullName
-				found.FullName, found.JobAdderName = *r.CvName, &jobAdders
-			}
-			out = append(out, found)
-		}
-		return nil
-	})
-	more := len(out) > limit
-	if more {
-		out = out[:limit]
-	}
-	return out, more, err
-}
-
 // Detail is an archive person's page: what the reader may see of it.
 type Detail struct {
 	Row                    store.JobadderPerson
@@ -90,6 +52,8 @@ type Detail struct {
 	NotesRestricted        bool
 	Files                  []store.JobadderPersonFilesRow
 	FilesRestricted        bool
+	InHyPlug               *Match  // who they already are in HyPlug (nil once brought in, or no one)
+	Alike                  []Alike // their other JobAdder records
 }
 
 // Get is an archive person's page: their fields as extracted, their pay
@@ -112,6 +76,9 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail
 		}
 		d.Row = row
 		if d.Fields, err = Fields([]byte(row.Record)); err != nil {
+			return err
+		}
+		if err := s.whoElse(ctx, tx, &d); err != nil {
 			return err
 		}
 		if !d.CompensationRestricted {
@@ -195,4 +162,23 @@ func (s *Service) peopleNamed(ctx context.Context, tx pgx.Tx, ids []string) (map
 		out[r.ID] = PersonName{Name: Person{FirstName: r.FirstName, LastName: r.LastName}.FullName(r.JobadderID), CandidateID: r.CandidateID}
 	}
 	return out, nil
+}
+
+// whoElse is who an archive person already is in HyPlug (until brought
+// in), and their other JobAdder records.
+func (s *Service) whoElse(ctx context.Context, tx pgx.Tx, d *Detail) error {
+	k := keyedRow(d.Row)
+	alike, err := s.alike(ctx, tx, []keyed{k})
+	if err != nil {
+		return err
+	}
+	d.Alike = alike[k.id]
+	if d.Row.CandidateID != nil {
+		return nil
+	}
+	matches, err := s.deps.Candidates.InHyPlug(ctx, tx, []Looking{k.looking()})
+	if err == nil && len(matches) == 1 && matches[0].CandidateID != "" {
+		d.InHyPlug = &matches[0]
+	}
+	return err
 }

@@ -15,7 +15,10 @@
 //	domain*.go      the rules, as pure functions on plain values (unit tested)
 //	import*.go      hp jobadder-import (internal/export reads MigratorX's export)
 //	service.go      use cases: one transaction each, rules + storage + audit
-//	bring.go        Bring into HyPlug
+//	bring.go        Bring into HyPlug (bring_group.go: with JobAdder's own duplicates; bring_batch.go: many at once)
+//	holding.go      hp jobadder-import -archive-only's hold and hp jobadder-release
+//	clear.go        hp jobadder-clear
+//	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
 //	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/jobadder.sql); private to this module
@@ -58,10 +61,37 @@ type Brought struct {
 	Filled      []string
 }
 
+// Looking is an archive person as the duplicate check reads them, to say
+// who they already are in HyPlug before anyone brings them in.
+type Looking struct {
+	FirstName, LastName string
+	Emails, Phones      []string
+	LinkedinProfile     string // app_linkedin_profile's key ("" none)
+}
+
+// Match is the candidate an archive person already is (CandidateID "" for
+// no one): by email, linkedin or phone; Possible when only the phone is
+// the same, with another name.
+type Match struct {
+	CandidateID, CandidateName, By string
+	Possible                       bool
+}
+
 // Candidates brings someone in through the one duplicate check, in the
-// caller's transaction (the candidates module).
+// caller's transaction (the candidates module); InHyPlug says who each of
+// some people already is by the same rules (only candidates the user may
+// see), and SameName whether two names are one person's, as the check
+// reads them.
 type Candidates interface {
 	BringIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Incoming) (Brought, error)
+	InHyPlug(ctx context.Context, tx pgx.Tx, people []Looking) ([]Match, error)
+	SameName(a, b string) bool
+}
+
+// Users acts for a user who started a bulk Bring into HyPlug (the identity
+// module): false when they can no longer sign in.
+type Users interface {
+	PrincipalFor(ctx context.Context, tx pgx.Tx, userID string) (authz.Principal, bool, error)
 }
 
 // Notes writes a note copied from JobAdder in the caller's transaction (the
@@ -165,8 +195,11 @@ type PlacementIn struct {
 // Placements writes or rewrites an imported placement with its salary and
 // fee, in the caller's transaction (the placements module). Nothing is
 // queued, sent or reminded.
+// ArchivePeopleInUse are the archive people imported placements name (hp
+// jobadder-clear keeps them).
 type Placements interface {
 	ImportPlacement(ctx context.Context, tx pgx.Tx, id string, in PlacementIn) (string, error)
+	ArchivePeopleInUse(ctx context.Context, tx pgx.Tx) ([]string, error)
 }
 
 // Deps are the other modules the archive uses (wired in internal/app).
@@ -178,6 +211,7 @@ type Deps struct {
 	Jobs       Jobs
 	Placements Placements
 	Bin        Bin
+	Users      Users
 	Reader     CVReader
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
 	MaxCVBytes int64
@@ -201,6 +235,24 @@ func New(pool *pgxpool.Pool, files Files, deps Deps) *Module {
 // Import runs hp jobadder-import.
 func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
 	return m.service.Import(ctx, opts)
+}
+
+// Release runs hp jobadder-release: what -archive-only held, made live.
+func (m *Module) Release(ctx context.Context, opts ReleaseOptions) (Released, error) {
+	return m.service.Release(ctx, opts)
+}
+
+// Clear runs hp jobadder-clear: the archive's records never brought into
+// HyPlug removed, with their files.
+func (m *Module) Clear(ctx context.Context, opts ClearOptions) (Cleared, error) {
+	return m.service.Clear(ctx, opts)
+}
+
+// OutsideJobHandlers runs bulk Bring into HyPlug on the core queue, with no
+// queue transaction open (each person is brought in in a transaction of
+// their own).
+func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
+	return jobqueue.OutsideHandlers{api.JobKindJobadderBringBatch: m.service.runBatch}
 }
 
 // RecordSalaryViewsWith counts each opening of an archive person's page
@@ -239,10 +291,14 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 	}
 }
 
-// DeadJobHandlers marks a résumé's reading failed when its job is given up.
+// DeadJobHandlers end a bulk Bring into HyPlug whose job failed for good
+// (an error on every try): failed, those done so far staying done, so its
+// page stops waiting for it. And they mark a résumé's reading failed when
+// its job is given up (the CV check).
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
-		api.JobKindJobadderCvExtract: m.service.cvJobDied,
-		api.JobKindJobadderCvRead:    m.service.cvJobDied,
+		api.JobKindJobadderBringBatch: m.service.batchDied,
+		api.JobKindJobadderCvExtract:  m.service.cvJobDied,
+		api.JobKindJobadderCvRead:     m.service.cvJobDied,
 	}
 }

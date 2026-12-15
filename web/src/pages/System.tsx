@@ -94,6 +94,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "placement.invoice": "Invoices emailed on start dates",
   "jd.blind": "Rewriting blind ads with the AI",
   "jd.blinded": "Saving rewritten blind ads",
+  "jobadder.bring_batch": "Bringing many JobAdder archive people into HyPlug",
   "job.read_jd": "Reading job descriptions",
   "jd.render_pdf": "Making PDF copies of Word job descriptions",
   "jd.pdf_rendered": "Saving job descriptions' PDF copies",

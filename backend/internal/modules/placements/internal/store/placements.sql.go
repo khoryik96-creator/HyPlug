@@ -441,6 +441,32 @@ func (q *Queries) ImportedFeeTotals(ctx context.Context, arg ImportedFeeTotalsPa
 	return items, nil
 }
 
+const importedPlacementPeople = `-- name: ImportedPlacementPeople :many
+SELECT DISTINCT jobadder_person_id::text FROM placement WHERE jobadder_person_id IS NOT NULL
+`
+
+// The JobAdder archive people imported placements name (hp jobadder-clear
+// keeps them: the placement is live).
+func (q *Queries) ImportedPlacementPeople(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, importedPlacementPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var jobadder_person_id string
+		if err := rows.Scan(&jobadder_person_id); err != nil {
+			return nil, err
+		}
+		items = append(items, jobadder_person_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const importedPlacementsOnJobs = `-- name: ImportedPlacementsOnJobs :one
 SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_order_id = ANY($1::text[])
 `

@@ -72,29 +72,6 @@ RETURNING id;
 -- name: NewJobadderFileID :one
 SELECT new_id('jaf')::text;
 
--- Candidate search's archive people (not brought in yet: those are
--- candidates now): every word in the name or email, or the phone's digits.
--- The CV check (1.206.0): someone whose name their résumé fixed is found
--- by either name; once brought in (a candidate, found there by the CV's),
--- still by JobAdder's own.
--- name: SearchJobadderPeople :many
-SELECT p.id, p.jobadder_id, p.first_name, p.last_name, p.email, p.phone, p.mobile, p.current_title, p.current_employer, p.last_active_at,
-       f.cv_value AS cv_name, p.candidate_id
-FROM jobadder_person p
-LEFT JOIN jobadder_cv_fix f ON f.person_id = p.id AND f.field = 'name' AND f.state = 'accepted'
-WHERE p.erased_at IS NULL
-  AND ((p.candidate_id IS NULL
-        AND ((cardinality(@words::text[]) > 0
-              AND (p.search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
-                   OR f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))))
-          OR (@digits::text <> '' AND p.phone_digits LIKE '%' || @digits::text || '%')))
-    OR (p.candidate_id IS NOT NULL AND f.person_id IS NOT NULL AND cardinality(@words::text[]) > 0
-        AND app_normalize_text(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')) LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
-        -- Their CV's name finds the candidate itself: listed here only for JobAdder's.
-        AND NOT f.cv_key LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))))
-ORDER BY p.last_active_at DESC NULLS LAST, p.id
-LIMIT @row_limit;
-
 -- name: GetJobadderPerson :one
 SELECT * FROM jobadder_person WHERE id = @id AND erased_at IS NULL;
 

@@ -14,7 +14,9 @@
 //	hp jobs list|release|cancel        the jobs a restore held, every company's: list them, let them run (-yes), or cancel them
 //	hp paid-ai on|off [-reason TEXT]   turn the server's paid AI back on, or pause it (every company)
 //	hp cv-recheck [-company tnt_...] [-wait 10m] [-batch ID]  read the CVs recruiters corrected again with the current rules; counts per field, no values
-//	hp jobadder-import -company tnt_... [-dry-run] manifest.zip part.zip...  bring MigratorX's JobAdder export into the company's archive, as extracted; counts only
+//	hp jobadder-import -company tnt_... [-dry-run] [-archive-only] manifest.zip part.zip...  bring MigratorX's JobAdder export into the company's archive, as extracted; counts only
+//	hp jobadder-release -company tnt_... [-dry-run]  make live the companies, contacts, jobs and placements -archive-only held
+//	hp jobadder-clear -company tnt_... -dry-run|-yes  remove the archive's records never brought into HyPlug, and their files
 //	hp jobadder-read-cvs -company tnt_... [-limit N] [-again] [-dry-run] [-wait 10m]  read the archive's résumés before anyone is brought in and sort what they fix; counts only
 //	hp call-outcomes [learn] [-wait 10m]  how the call outcome model stands; learn: learn it again now from every company's calls
 //	hp cv-learn [-min 200] [-wait 10m]  train the CV reader's learned scorer now from every company's corrections; counts only
@@ -67,7 +69,7 @@ func exitCode(err error, w io.Writer) int {
 	}
 }
 
-const commands = "migrate|bootstrap|dev-setup|tenant|user|token|password-link|backup|restore|fetch|repair-files|jobs|paid-ai|cv-recheck|cv-learn|cv-accuracy|call-outcomes|jobadder-import|jobadder-read-cvs"
+const commands = "migrate|bootstrap|dev-setup|tenant|user|token|password-link|backup|restore|fetch|repair-files|jobs|paid-ai|cv-recheck|cv-learn|cv-accuracy|call-outcomes|jobadder-import|jobadder-release|jobadder-clear|jobadder-read-cvs"
 
 func usage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "usage: hp <"+commands+"> [flags] (hp <command> -h for its flags)")
@@ -123,6 +125,10 @@ func run(ctx context.Context, cmd string, args []string) error {
 		return runJobAdderImport(ctx, args)
 	case "jobadder-read-cvs":
 		return runJobAdderReadCVs(ctx, args)
+	case "jobadder-release":
+		return runJobAdderRelease(ctx, args)
+	case "jobadder-clear":
+		return runJobAdderClear(ctx, args)
 	case "call-outcomes":
 		return runCallOutcomes(ctx, args)
 	case "cv-learn":

@@ -32,3 +32,18 @@ export const archiveDay = (at: string) => new Date(at).toLocaleDateString("en-GB
 
 /** A field's place in the record, as a line: employment › current › position. */
 export const fieldPath = (path: string[]) => path.join(" › ");
+
+export type ArchiveShow = "all" | "new" | "in_hyplug" | "possible";
+
+/** One page of the archive list (1.205.0): a search, a filter, and where the last page ended. */
+export async function listArchive(q: string, show: ArchiveShow, after: number, limit: number): Promise<Schemas["JobadderPersonList"]> {
+  return unwrap(await api.GET("/v1/jobadder/people", { params: { query: { q, show, after, limit } } }));
+}
+
+/** What showed someone in the archive is a candidate already, in words. */
+export const MATCHED_BY: Record<string, string> = { email: "same email", linkedin: "same LinkedIn profile", phone: "same phone and name" };
+
+/** "Already in HyPlug (same email)", or "Possible match (same phone, another name)". */
+export function matchText(m: Schemas["JobadderMatch"]): string {
+  return m.possible ? "Possible match (same phone, another name)" : `Already in HyPlug (${MATCHED_BY[m.by] ?? "same details"})`;
+}

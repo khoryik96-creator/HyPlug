@@ -33,6 +33,23 @@ func (j jobadderCandidates) BringIn(ctx context.Context, tx pgx.Tx, p authz.Prin
 	return jobadder.Brought{CandidateID: b.CandidateID, Joined: b.Joined, By: b.By, Filled: b.Filled}, err
 }
 
+// InHyPlug says who archive people already are, by the one duplicate
+// check's rules (1.205.0).
+func (j jobadderCandidates) InHyPlug(ctx context.Context, tx pgx.Tx, people []jobadder.Looking) ([]jobadder.Match, error) {
+	looking := make([]candidates.Looking, len(people))
+	for i, p := range people {
+		looking[i] = candidates.Looking{FirstName: p.FirstName, LastName: p.LastName, Emails: p.Emails, Phones: p.Phones, LinkedinProfile: p.LinkedinProfile}
+	}
+	found, err := j.c.ArchiveMatches(ctx, tx, looking)
+	out := make([]jobadder.Match, len(found))
+	for i, m := range found {
+		out[i] = jobadder.Match{CandidateID: m.ID, CandidateName: m.Name, By: m.By, Possible: m.Possible}
+	}
+	return out, err
+}
+
+func (jobadderCandidates) SameName(a, b string) bool { return candidates.SameName(a, b) }
+
 type jobadderDocuments struct{ d *documents.Module }
 
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
@@ -124,6 +141,10 @@ func (j jobadderPlacements) ImportPlacement(ctx context.Context, tx pgx.Tx, id s
 		out.Salary = &placements.Salary{Amount: *m.SalaryAmount, Currency: *m.SalaryCurrency, Period: *m.SalaryPeriod}
 	}
 	return j.p.ImportPlacement(ctx, tx, id, out)
+}
+
+func (j jobadderPlacements) ArchivePeopleInUse(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	return j.p.ArchivePeopleInUse(ctx, tx)
 }
 
 // placementArchive names imported placements' people from the archive.

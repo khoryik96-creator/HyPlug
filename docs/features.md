@@ -561,6 +561,23 @@ kept in the archive, behind the same fee permission. Nothing imported sends an
 email, starts an automation, a reminder or a guarantee alert, or calls a
 webhook.
 
+**The JobAdder archive list, holding and clearing** ✅ (1.205.0; see
+[the JobAdder migration](jobadder-migration.md)). **JobAdder archive**
+(`#/jobadder`, linked from the "From JobAdder" box) lists everyone not
+brought in yet, most recently active first, searchable by name, email or
+phone, with the filters **Not in HyPlug yet**, **Already in HyPlug** and
+**Possible match**. Each person (there and on their page) says **Already in
+HyPlug (same email / LinkedIn profile / phone and name)** with a link to the
+candidate, or **Possible match** (same phone, another name), and **Also in
+JobAdder ×N** when JobAdder kept them more than once; their page lists those
+records ("Also in JobAdder as"), and bringing one in brings them all in as
+one candidate. Those with `candidates:create` bring in the people ticked, or
+all matching (up to 200), in the background, with a summary of those made,
+joined and refused (and why). Whoever runs the server can import with
+`-archive-only` (companies, contacts, jobs, placements and invoices held in
+the archive until `hp jobadder-release`) and remove what never went live with
+`hp jobadder-clear` (`-dry-run` first, then `-yes`).
+
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
 extracted text and any extraction warnings; files can be downloaded under their

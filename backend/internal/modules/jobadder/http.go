@@ -15,21 +15,38 @@ type HTTP struct{ svc *Service }
 
 // SearchJobadderPeople handles GET /v1/jobadder/people.
 func (h *HTTP) SearchJobadderPeople(ctx context.Context, req api.SearchJobadderPeopleRequestObject) (api.SearchJobadderPeopleResponseObject, error) {
-	limit := 20
+	limit, after, q, show := 20, 0, "", ShowAll
 	if req.Params.Limit != nil {
 		limit = *req.Params.Limit
 	}
-	found, more, err := h.svc.Search(ctx, authz.MustFromContext(ctx), req.Params.Q, limit)
+	if req.Params.After != nil {
+		after = *req.Params.After
+	}
+	if req.Params.Q != nil {
+		q = *req.Params.Q
+	}
+	if req.Params.Show != nil {
+		show = string(*req.Params.Show)
+	}
+	found, next, err := h.svc.List(ctx, authz.MustFromContext(ctx), q, show, after, limit)
 	if err != nil {
 		return nil, err
 	}
-	out := api.SearchJobadderPeople200JSONResponse{Items: make([]api.JobadderPersonFound, len(found)), More: more}
+	out := api.SearchJobadderPeople200JSONResponse{Items: make([]api.JobadderPersonFound, len(found)), More: next != nil, Next: orNull(next)}
 	for i, f := range found {
 		out.Items[i] = api.JobadderPersonFound{Id: f.ID, JobadderId: f.JobadderID, FullName: f.FullName, Email: orNull(f.Email),
 			Phone: orNull(f.Phone), CurrentTitle: orNull(f.Title), CurrentEmployer: orNull(f.Employer), LastActiveAt: orNull(f.LastActive),
-			JobadderName: f.JobAdderName, CandidateId: f.CandidateID}
+			InHyplug: matchToAPI(f.InHyPlug), AlsoInJobadder: f.Alike, JobadderName: f.JobAdderName, CandidateId: f.CandidateID}
 	}
 	return out, nil
+}
+
+func matchToAPI(m *Match) nullable.Nullable[api.JobadderMatch] {
+	if m == nil {
+		return nullable.NewNullNullable[api.JobadderMatch]()
+	}
+	return nullable.NewNullableWithValue(api.JobadderMatch{CandidateId: m.CandidateID, CandidateName: m.CandidateName,
+		By: api.JobadderMatchBy(m.By), Possible: m.Possible})
 }
 
 // GetJobadderPerson handles GET /v1/jobadder/people/{personId}.
@@ -49,7 +66,12 @@ func (h *HTTP) GetJobadderPerson(ctx context.Context, req api.GetJobadderPersonR
 		LastActiveAt: orNull(r.LastActiveAt), Fields: fieldsToAPI(d.Fields), Record: r.Record,
 		CompensationRestricted: d.CompensationRestricted, NotesRestricted: d.NotesRestricted, FilesRestricted: d.FilesRestricted,
 		Notes: make([]api.JobadderNote, len(d.Notes)), Files: make([]api.JobadderFile, len(d.Files)),
-		CandidateId: orNull(r.CandidateID), BroughtAt: orNull(r.BroughtAt), ImportedAt: r.ImportedAt}
+		CandidateId: orNull(r.CandidateID), BroughtAt: orNull(r.BroughtAt), ImportedAt: r.ImportedAt,
+		InHyplug: matchToAPI(d.InHyPlug), AlsoInJobadder: make([]api.JobadderAlike, len(d.Alike))}
+	for i, a := range d.Alike {
+		out.AlsoInJobadder[i] = api.JobadderAlike{Id: a.ID, JobadderId: a.JobadderID, FullName: a.FullName, By: api.JobadderAlikeBy(a.By),
+			CandidateId: orNull(a.CandidateID)}
+	}
 	if d.Compensation != nil {
 		out.Compensation = nullable.NewNullableWithValue(fieldsToAPI(d.Compensation))
 	} else {
@@ -98,7 +120,54 @@ func (h *HTTP) BringJobadderPerson(ctx context.Context, req api.BringJobadderPer
 		filled = []string{}
 	}
 	return api.BringJobadderPerson200JSONResponse{CandidateId: out.CandidateID, Joined: out.Joined, By: by, Filled: filled,
-		NotesAdded: out.NotesAdded, FilesAdded: out.FilesAdded, FilesLeft: out.FilesLeft}, nil
+		NotesAdded: out.NotesAdded, FilesAdded: out.FilesAdded, FilesLeft: out.FilesLeft, AlsoBrought: out.AlsoBrought}, nil
+}
+
+// StartJobadderBringBatch handles POST /v1/jobadder/bring-batches.
+func (h *HTTP) StartJobadderBringBatch(ctx context.Context, req api.StartJobadderBringBatchRequestObject) (api.StartJobadderBringBatchResponseObject, error) {
+	var ids []string
+	if req.Body.PersonIds != nil {
+		ids = *req.Body.PersonIds
+	}
+	var matching *Matching
+	if m := req.Body.Matching; m != nil {
+		matching = &Matching{Show: string(m.Show)}
+		if m.Q != nil {
+			matching.Q = *m.Q
+		}
+	}
+	b, err := h.svc.StartBatch(ctx, authz.MustFromContext(ctx), ids, matching)
+	if err != nil {
+		return nil, err
+	}
+	return api.StartJobadderBringBatch202JSONResponse(batchToAPI(b)), nil
+}
+
+// GetJobadderBringBatch handles GET /v1/jobadder/bring-batches/{batchId}.
+func (h *HTTP) GetJobadderBringBatch(ctx context.Context, req api.GetJobadderBringBatchRequestObject) (api.GetJobadderBringBatchResponseObject, error) {
+	b, err := h.svc.GetBatch(ctx, authz.MustFromContext(ctx), req.BatchId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetJobadderBringBatch200JSONResponse(batchToAPI(b)), nil
+}
+
+func batchToAPI(b Batch) api.JobadderBringBatch {
+	out := api.JobadderBringBatch{Id: b.ID, Status: api.JobadderBringBatchStatus(b.Status), Total: b.Total, Error: orNull(b.Error),
+		Results: make([]api.JobadderBringResult, len(b.Results))}
+	for i, r := range b.Results {
+		out.Results[i] = api.JobadderBringResult{PersonId: r.PersonID, FullName: r.FullName, Outcome: api.JobadderBringResultOutcome(r.Outcome),
+			CandidateId: orNull(r.CandidateID), Message: orNull(opt(r.Message))}
+		switch r.Outcome {
+		case "made":
+			out.Made++
+		case "joined":
+			out.Joined++
+		default:
+			out.Refused++
+		}
+	}
+	return out
 }
 
 func fieldsToAPI(fields []Field) []api.JobadderField {

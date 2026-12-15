@@ -26,10 +26,16 @@ import (
 type Outcome struct {
 	Brought
 	NotesAdded, FilesAdded, FilesLeft int
+	AlsoBrought                       int // their other JobAdder records, brought in with them
 }
 
 // Bring brings an archive person into HyPlug.
 func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outcome, error) {
+	return s.bring(ctx, p, id, nil)
+}
+
+// bring brings them in; then, in the same transaction, done (nil: none).
+func (s *Service) bring(ctx context.Context, p authz.Principal, id string, done func(tx pgx.Tx, out Outcome) error) (Outcome, error) {
 	var out Outcome
 	var undo []func()
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -79,10 +85,19 @@ func (s *Service) Bring(ctx context.Context, p authz.Principal, id string) (Outc
 		if err := q.SetJobadderPersonBrought(ctx, store.SetJobadderPersonBroughtParams{ID: id, CandidateID: &out.CandidateID, BroughtBy: &p.UserID}); err != nil {
 			return err
 		}
-		return s.audit(ctx, tx, "jobadder.brought_in", "jobadder_person", id, map[string]any{
+		if err := s.audit(ctx, tx, "jobadder.brought_in", "jobadder_person", id, map[string]any{
 			"candidateId": out.CandidateID, "joined": out.Joined, "by": out.By, "filled": out.Filled,
 			"notesAdded": out.NotesAdded, "filesAdded": out.FilesAdded, "filesLeft": out.FilesLeft, "fromCV": fixed.Fields(),
-		})
+		}); err != nil {
+			return err
+		}
+		if err := s.bringAlike(ctx, tx, p, row, notes, &out, &undo); err != nil {
+			return err
+		}
+		if done != nil {
+			return done(tx, out)
+		}
+		return nil
 	})
 	if err != nil {
 		for _, u := range undo {
