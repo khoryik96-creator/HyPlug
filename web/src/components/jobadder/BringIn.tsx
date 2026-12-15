@@ -21,7 +21,8 @@ export function broughtText(b: Schemas["JobadderBrought"]): string {
     : "Added as a new candidate.";
   const kept = [count(b.notesAdded, "note", "notes"), count(b.filesAdded, "CV", "CVs")].join(" and ");
   const left = b.filesLeft > 0 ? ` ${count(b.filesLeft, "file stays", "files stay")} on this page.` : "";
-  return `${how} ${kept} brought in.${left}`;
+  const also = b.alsoBrought > 0 ? ` Their ${count(b.alsoBrought, "other JobAdder record", "other JobAdder records")} came in with them, as the same candidate.` : "";
+  return `${how} ${kept} brought in.${left}${also}`;
 }
 
 /**

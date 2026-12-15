@@ -1,10 +1,12 @@
 // Under a candidate search (1.196.0): people kept in the JobAdder archive
 // whose name, email or phone matches, each badged with when they were last
 // active there, opening on their archive page (Bring into HyPlug is there).
-// Shown only when some match; nothing is said for none.
+// Shown only when some match; nothing is said for none. Each says whether
+// they are in HyPlug already (1.205.0), and the archive list has them all.
 import { useQuery } from "@tanstack/react-query";
 
 import { jobadderKey } from "../../api/keys";
+import { AlsoBadge, InHyPlugBadge } from "./InHyPlug";
 import { archiveBadge, archiveHref, findArchive } from "./jobadder";
 import "./archive.css";
 
@@ -22,11 +24,15 @@ export function FromJobAdder({ q }: { q: string }) {
         {people.map((p) => (
           <li key={p.id}>
             <a href={archiveHref(p.id)}>{p.fullName}</a> <span className="badge jobadder">{archiveBadge(p.lastActiveAt)}</span>
+            <InHyPlugBadge match={p.inHyplug} /> <AlsoBadge n={p.alsoInJobadder} />
             <span className="muted small">{[[p.currentTitle, p.currentEmployer].filter(Boolean).join(" · "), p.email ?? p.phone].filter(Boolean).join(" · ")}</span>
           </li>
         ))}
       </ul>
-      {found.data?.more && <p className="muted small">More match: add a word to narrow it.</p>}
+      <p className="muted small">
+        {found.data?.more && "More match: add a word to narrow it, or "}
+        <a href={`#/jobadder?q=${encodeURIComponent(text)}`}>{found.data?.more ? "see them all in the JobAdder archive" : "Open the JobAdder archive"}</a>, to bring many in at once.
+      </p>
     </section>
   );
 }

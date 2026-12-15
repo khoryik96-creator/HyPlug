@@ -19,3 +19,18 @@
   .archive-fields { grid-template-columns: 1fr; gap: 0.1rem; }
   .archive-fields dd { margin-bottom: 0.5rem; }
 }
+/* Already in HyPlug, possible matches, JobAdder's own duplicates and many brought in at once (1.205.0). */
+.badge.archive-here { background: #dcfce7; color: #166534; }
+.badge.archive-possible { background: #fef3c7; color: #92400e; }
+.badge.archive-also { background: #e0e7ff; color: #3730a3; }
+.archive-filters { gap: 0.6rem; align-items: center; margin: 0.75rem 0; }
+.archive-filters input[type="search"] { flex: 1 1 16rem; max-width: 28rem; }
+.archive-list { list-style: none; padding: 0; }
+.archive-list li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.55rem 0.9rem; border-top: 1px solid var(--line); }
+.archive-list li:first-child { border-top: none; }
+.archive-list li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; min-width: 0; overflow-wrap: anywhere; }
+.archive-list li > div > .muted { flex-basis: 100%; }
+.archive-list input[type="checkbox"] { margin-top: 0.3rem; }
+.archive-bring-many .row { gap: 0.6rem; align-items: center; }
+.archive-refused, .archive-brought, .archive-alike ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+.archive-alike li { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; }

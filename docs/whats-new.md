@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.205.0
+- The JobAdder archive has its own list (open it from the From JobAdder box): each person says if they are in HyPlug already, with a link, or a possible match, and if JobAdder kept them twice. Filter by those, tick people, or bring in all matching (up to 200) in one go.
+- Bringing in someone JobAdder kept twice brings both records in as one candidate, with the notes and files of each. The summary of a bulk bring-in says who was made, who joined a candidate and who was refused, and why.
+
 ## 1.204.1
 - A current bonus of "1-2 months" is left out only when nothing calls it guaranteed or fixed, and a salary said with it is asked about, never dropped. "Rs. 25000 - Rs. 30000" reads as a range. A job opened from a mention in the bell shows its Notes & activity again.
 - The record you are on keeps its tab when many open behind it, and reopens on a tab a bell link opened. Add company from a job shows More details open when a field there is mandatory or stopped the save. An old unsaved call no longer brings back how it ended.
