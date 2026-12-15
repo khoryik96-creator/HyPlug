@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.200.0
+- The LinkedIn companion from the Chrome Web Store now connects to HyPlug by itself: once Chrome updates it (to 1.22.0) and you allow hyplug.co when it asks, no more Connect this HyPlug. Disconnect in its popup still turns it off.
+
 ## 1.199.2
 - The Dashboard on the top bar is now a small house icon, leaving more room for the other pages. Hover it to see its name; on a phone the menu still says Dashboard beside the house.
 - Old Word CVs: a footnote at the end is no longer taken for the person's name, and a place in capitals keeps short words such as WP. Add company: the warning that another company has that LinkedIn page stays when you pick quickly.

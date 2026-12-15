@@ -14,8 +14,9 @@ package itself is built with the web app: `linkedin-companion-store.zip`
 - **Language**: English
 - **Description**:
 
-  > For recruiters whose agency runs HyPlug. Connect the companion to your HyPlug once (click its icon in your
-  > HyPlug tab, then Connect this HyPlug); from then on, your HyPlug can:
+  > For recruiters whose agency runs HyPlug. On hyplug.co the companion connects to your HyPlug by itself
+  > when installed (elsewhere, click its icon in your HyPlug tab, then Connect this HyPlug); from then on,
+  > your HyPlug can:
   >
   > - check on LinkedIn whether a contact still works at their company;
   > - fill a new company in from its LinkedIn page;
@@ -59,7 +60,8 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   - *sidePanel*: shows the companion docked beside the page, in Chrome's side panel, when the recruiter clicks Dock under its icon (the connection to HyPlug and the LinkedIn profile in the tab in front, which Add to HyPlug saves
     as LinkedIn's PDF and hands to the recruiter's HyPlug, and on which Connect + note presses Connect when the
     recruiter clicks); Undock closes it.
-  - *Host permissions* (linkedin.com, licdn.com): the LinkedIn pages and the PDF's file server.
+  - *Host permissions* (linkedin.com, licdn.com, hyplug.co): the LinkedIn pages, the PDF's file server, and
+    hyplug.co, the HyPlug it connects to by itself when installed (only if that address answers as a HyPlug).
   - *Optional host permissions* (any https address): the agency's own HyPlug address, different for every agency,
     asked for only when the recruiter clicks Connect this HyPlug.
 - **Remote code**: No. Everything it runs is in the package. Where things are on LinkedIn's pages (CSS selectors

@@ -2,7 +2,8 @@
 // the download (companionZip.ts), at the zip's root as the store reads them,
 // under the store's name with its icons (extension/store), and without the
 // self-update (Chrome updates a store install itself; the store accepts no
-// code that rewrites the extension). Built with the web app, so the package
+// code that rewrites the extension), and connected to its HyPlug by itself
+// (extension/store/home.json, 1.22.0). Built with the web app, so the package
 // is always the version in this checkout: the owner uploads it in the Chrome
 // Web Store's developer dashboard (docs/playbooks/chrome-web-store.md).
 import { readFileSync } from "node:fs";
@@ -18,7 +19,15 @@ export const STORE_NAME = "HyPlug Companion for LinkedIn";
 const SELF_UPDATE = new Set(["updater.js", "update.html", "update.js", "README.md"]);
 const ICON_SIZES = [16, 32, 48, 128] as const;
 
-interface Manifest { name: string; icons?: Record<string, string>; action?: { default_title?: string; default_icon?: Record<string, string> } }
+interface Manifest { name: string; icons?: Record<string, string>; action?: { default_title?: string; default_icon?: Record<string, string> }; host_permissions?: string[] }
+
+/** The HyPlug the store's companion connects by itself (extension/store/home.json; home.js, 1.22.0): its origin, https only. */
+export function storeHome(storeDir: string): string {
+  const { origin } = JSON.parse(readFileSync(join(storeDir, "home.json"), "utf8")) as { origin?: unknown };
+  const url = new URL(String(origin));
+  if (url.protocol !== "https:" || url.origin !== origin) throw new Error(`extension/store/home.json: "${String(origin)}" is not an https origin`);
+  return url.origin;
+}
 
 /** The store package's files (path at the zip's root → contents). storeDir: extension/store. */
 export function storeFiles(dir: string, storeDir: string): Map<string, Buffer> {
@@ -32,6 +41,12 @@ export function storeFiles(dir: string, storeDir: string): Map<string, Buffer> {
   manifest.name = STORE_NAME;
   manifest.icons = icons;
   manifest.action = { ...manifest.action, default_title: STORE_NAME, default_icon: { 16: icons["16"] ?? "", 32: icons["32"] ?? "" } };
+  // Its HyPlug: access to it from the install, and its address in home.js, which connects it by itself.
+  const home = storeHome(storeDir);
+  manifest.host_permissions = [...(manifest.host_permissions ?? []), `${home}/*`];
+  const homeJs = out.get("home.js")?.toString("utf8") ?? "";
+  if (!homeJs.includes("const HOME = '';")) throw new Error("home.js has no HOME to fill in");
+  out.set("home.js", Buffer.from(homeJs.replace("const HOME = '';", `const HOME = ${JSON.stringify(home)};`)));
   out.set("manifest.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
   // Its popup without the update link (the update page is not in the package).
   const popup = out.get("popup.html")?.toString("utf8") ?? "";

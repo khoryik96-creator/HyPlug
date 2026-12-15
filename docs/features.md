@@ -1495,7 +1495,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   Google is reviewing it; published, unlisted, so offered first from
   1.102.1), and a companion update merged into main goes to
   the store for review by itself, from main only and only a higher version,
-  with Google's answer shown when it refuses): **Check employment on
+  with Google's answer shown when it refuses; from 1.200.0, companion 1.22.0,
+  the store's companion connects to hyplug.co by itself when installed,
+  updated or Chrome starts, if that address answers as a HyPlug, and stays
+  off once disconnected in its popup): **Check employment on
   LinkedIn** on a company's contacts (or **Check on LinkedIn now** on one
   contact). The companion, a browser extension connected to this HyPlug
   only, reads each contact's LinkedIn profile in the recruiter's own browser
