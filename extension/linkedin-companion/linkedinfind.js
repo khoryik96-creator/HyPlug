@@ -105,6 +105,8 @@
     'pdf.menuItem': ['[role="menuitem"]', '[role="button"]', 'button', 'a'],
     // LinkedIn messages (linkedinmessages.js): a file sent, its card and name; a chat box, the messaging page and their titles.
     'messages.link': ['a.ui-attachment__download-button', 'a[download]', 'a[href*="/dms/"]', 'a[href*="messaging-attachment"]'],
+    // Since December 2026 a file sent is a download button (no link): Import clicks it and catches the download.
+    'messages.fileButton': ['button.msg-s-event-listitem__download-attachment-button', 'button[class*="download-attachment"]'],
     'messages.card': ['.msg-s-event-listitem__attachment-item', '.ui-attachment', '[class*="attachment-item"]', '[class*="ui-attachment"]'],
     'messages.fileName': ['.ui-attachment__filename', '[class*="attachment__filename"]', '[class*="filename"]', '[title]'],
     'messages.bubble': ['.msg-overlay-conversation-bubble', '[class*="msg-overlay-conversation"]'],

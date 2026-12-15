@@ -468,7 +468,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return true;
   }
   // Import CV and Create job in LinkedIn messages (linkedinmessagesimport.js, 1.19.0): only from LinkedIn's own page.
-  if (message?.action === 'linkedinMessageImport' && globalThis.hyplugLinkedInMessages?.from(sender)) {
+  if (['linkedinMessageImport', 'linkedinMessageCatch', 'linkedinMessageCaught'].includes(message?.action) && globalThis.hyplugLinkedInMessages?.from(sender)) {
     globalThis.hyplugLinkedInMessages.handle(message).then(reply, () => reply({error: 'The companion stopped. Try again.'}));
     return true;
   }

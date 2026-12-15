@@ -23,6 +23,10 @@ number is not the top one here.
 - When LinkedIn changes a page the companion reads, owners and admins see "LinkedIn changed …" in Settings › LinkedIn companion and on Problems. Suggest a fix asks your AI where to look now, checked on a private sample of the page (no names or numbers): Apply or Dismiss, and Undo.
 - When nothing safe can fix it, it says so: Copy page sample and send it to whoever looks after HyPlug. Check: update the companion to 1.23.0 (it updates itself) so failed reads send a sample.
 
+## 1.206.1
+- Import CV and Create job are back under files sent in LinkedIn messages: LinkedIn now shows a file as a Download button, and the companion presses it for you and takes the file (nothing is saved to your Downloads).
+- Find HR works again: LinkedIn now shows the chosen company as a label, and the companion stopped with "did not show the company filter". Update HyPlug, then the companion to 1.22.1 (Settings › LinkedIn companion).
+
 ## 1.206.0
 - Owners and admins can read the JobAdder archive's CVs before bringing people in (Import › Archive CV check). Names like "Resume" or an email are replaced by the name on the CV, short names made full, and empty job titles and employers filled. JobAdder's name still finds them.
 - A name that doesn't match the CV is never changed on its own: check those first under "names that don't match their CV", and Accept or Skip. Any fix can be undone while the person is still in the archive.

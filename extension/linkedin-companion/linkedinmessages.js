@@ -12,6 +12,12 @@
  *   anywhere but the HyPlug the recruiter connected.
  * - Only a file whose name is a CV's or a job description's (PDF, Word, ODT,
  *   RTF, text, a picture), on LinkedIn's own sites.
+ * - Since December 2026 LinkedIn shows a file sent as a Download button with
+ *   no link (companion 1.22.1): the click asks the worker to get ready to
+ *   catch the download, then presses LinkedIn's own button, and the worker stops the
+ *   download (nothing is saved) and hands back its address: a file on
+ *   LinkedIn, which the worker fetches, or the page's own copy (blob:), read
+ *   here and sent as it is (whatsappkeep.js keeps it readable meanwhile).
  * - LinkedIn changes its page often: where things are is in FIND alone (linkedinfind.js).
  * - One copy per page as this companion (1.21.0): after an update or reload
  *   the worker puts this version's into LinkedIn tabs already open
@@ -100,6 +106,41 @@
     if (r.url) { btn.setAttribute('href', r.url); btn.setAttribute('target', '_blank'); btn.setAttribute('rel', 'noopener'); }
   }
 
+  const toBase64 = blob => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => { resolve(String(r.result).split(',')[1] || ''); };
+    r.onerror = () => { reject(r.error); };
+    r.readAsDataURL(blob);
+  });
+  let keeping = 0;
+  /** While a file is taken, LinkedIn's copy of it (blob:) is let go a minute later, not at once (whatsappkeep.js). */
+  function keep(on) {
+    keeping = Math.max(0, keeping + (on ? 1 : -1));
+    if (keeping) root.setAttribute('data-hyplug-keep-until', String(Date.now() + 30000));
+    else root.removeAttribute('data-hyplug-keep-until');
+  }
+
+  /** A file with no link: LinkedIn's own Download is pressed and the worker catches it ({url} or {data, type}; {error}). */
+  async function take(btn, file) {
+    const card = btn.closest('.hyplug-li-acts')?.previousElementSibling;
+    const own = card && (FIND('fileButton').some(s => card.matches(s)) ? card : first(card, FIND('fileButton')));
+    if (!own) return {error: 'LinkedIn redrew the message. Try again.'};
+    keep(true);
+    try {
+      // The worker gets ready to catch the download first, then LinkedIn's button is pressed, then what it caught is asked for.
+      const ready = await chrome.runtime.sendMessage({action: 'linkedinMessageCatch'});
+      if (!ready?.armed) return {error: ready?.error || 'LinkedIn did not hand over the file. Try again.'};
+      own.click();
+      const got = await chrome.runtime.sendMessage({action: 'linkedinMessageCaught'});
+      if (!got?.url) return {error: got?.error || 'LinkedIn did not hand over the file. Try again.'};
+      if (!got.url.startsWith('blob:')) return {url: got.url};
+      const blob = await (await fetch(got.url)).blob();
+      return {data: await toBase64(blob), type: blob.type || ''};
+    } catch {
+      return {error: 'LinkedIn did not hand over the file. Try again.'};
+    } finally { keep(false); }
+  }
+
   async function go(btn, other, what, file) {
     if (btn.dataset.state === 'busy' || btn.dataset.state === 'done' || (orphaned() && retired)) return;
     btn.dataset.state = 'busy';
@@ -107,7 +148,9 @@
     other.hidden = true;
     let r;
     try {
-      r = await chrome.runtime.sendMessage({action: 'linkedinMessageImport', what, url: file.url, name: file.name, key: file.url.slice(0, 200), chat: {name: chatName(btn)}});
+      const got = file.url ? {url: file.url} : await take(btn, file);
+      r = got.error ? got : await chrome.runtime.sendMessage({action: 'linkedinMessageImport', what, name: file.name, key: file.key.slice(0, 200), chat: {name: chatName(btn)},
+        ...(got.url ? {url: got.url} : {data: got.data, type: got.type})});
     } catch { r = {error: 'Reload this LinkedIn page (the companion was updated), then try again.'}; }
     if (!r || r.error) {
       btn.dataset.state = 'failed';
@@ -117,7 +160,7 @@
       setTimeout(() => { if (btn.dataset.state === 'failed') { delete btn.dataset.state; btn.textContent = LABEL[what]; btn.title = ''; } }, 8000);
       return;
     }
-    outcomes.set(file.url, {what, r});
+    outcomes.set(file.key, {what, r});
     shown(btn, other, what, r, file.name);
   }
 
@@ -146,7 +189,7 @@
       btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') click(e); });
     }
     box.append(cv, job);
-    const done = outcomes.get(file.url);
+    const done = outcomes.get(file.key);
     if (done) shown(done.what === 'cv' ? cv : job, done.what === 'cv' ? job : cv, done.what, done.r, file.name);
     return box;
   }
@@ -155,16 +198,19 @@
   function scan() {
     orphaned();
     if (retired) return;
-    for (const link of document.querySelectorAll(FIND('link').join(','))) {
+    const buttons = FIND('fileButton');
+    for (const link of document.querySelectorAll([...FIND('link'), ...buttons].join(','))) {
       if (link.closest('.hyplug-li-acts')) continue;
       const card = closest(link, FIND('card')) || link;
       const had = card.nextElementSibling?.classList.contains('hyplug-li-acts') ? card.nextElementSibling : null;
       if (had && !(newest() && stale(had))) continue; // this copy's, or another companion's
-      const url = fileAddress(link.getAttribute('href') || '');
-      const name = url ? nameOf(card, link) : '';
+      // A link is the file's address; LinkedIn's Download button (no link) is pressed when Import is clicked.
+      const pressed = link.tagName === 'BUTTON' && buttons.some(s => link.matches(s));
+      const url = pressed ? '' : fileAddress(link.getAttribute('href') || '');
+      const name = url || pressed ? nameOf(card, link) : '';
       if (!name) continue;
       had?.remove();
-      card.after(actions({url, name}));
+      card.after(actions({url, name, key: url || `${chatName(card)}|${name}`}));
     }
   }
 

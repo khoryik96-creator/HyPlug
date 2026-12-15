@@ -58,3 +58,17 @@ test('a ticked box, as LinkedIn drew it before, still counts', () => {
   const box = value => `<label><input type="checkbox" checked aria-label="Filter by ${value}">${value}</label>`;
   assert.equal(page([box('Malaysia'), box('Contoh Verify')]).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition').people.length, 1);
 });
+
+// As LinkedIn drew it on 15 December 2026 (evening): each chosen value is a <label> for a hidden
+// control, its name then a caret icon, with no button around it (classes are LinkedIn's hashed ones).
+// (Its control is kept out of sight elsewhere: the simulated browser shows every element, so it is left out here.)
+const label = (value, id) => `<label class="b9rkva b9rjxw" for="${id}">${value}<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 11 3.5 6.5h9z"></path></svg></label>`;
+
+test('a chosen value drawn as a label (no button) counts: the people are read', () => {
+  const labels = [label('People', 'a1'), label('Malaysia', 'a2'), label('Contoh Verify Technology', 'a3'), plain('Actively hiring'), plain('1st'), plain('All filters'), plain('Reset')];
+  const read = page(labels).readHRSearch('Contoh Verify Technology', 'Malaysia', 'talent acquisition');
+  assert.equal(read.loading, undefined, JSON.stringify(read));
+  assert.equal(read.people.length, 1);
+  assert.equal(page([label('People', 'b1'), label('Malaysia', 'b2'), label('Sampel Bank', 'b3')]).readHRSearch('Contoh Verify Technology', 'Malaysia', 'talent acquisition').wait_stage, 'company_filter',
+    'another company drawn as a label still stops the read');
+});
