@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.206.1
+- Import CV and Create job are back under files sent in LinkedIn messages: LinkedIn now shows a file as a Download button, and the companion presses it for you and takes the file (nothing is saved to your Downloads).
+- Find HR works again: LinkedIn now shows the chosen company as a label, and the companion stopped with "did not show the company filter". Update HyPlug, then the companion to 1.22.1 (Settings › LinkedIn companion).
+
 ## 1.206.0
 - Owners and admins can read the JobAdder archive's CVs before bringing people in (Import › Archive CV check). Names like "Resume" or an email are replaced by the name on the CV, short names made full, and empty job titles and employers filled. JobAdder's name still finds them.
 - A name that doesn't match the CV is never changed on its own: check those first under "names that don't match their CV", and Accept or Skip. Any fix can be undone while the person is still in the archive.

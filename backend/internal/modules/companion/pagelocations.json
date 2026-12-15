@@ -317,6 +317,10 @@
       "a[href*=\"/dms/\"]",
       "a[href*=\"messaging-attachment\"]"
     ],
+    "messages.fileButton": [
+      "button.msg-s-event-listitem__download-attachment-button",
+      "button[class*=\"download-attachment\"]"
+    ],
     "messages.card": [
       ".msg-s-event-listitem__attachment-item",
       ".ui-attachment",

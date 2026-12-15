@@ -155,3 +155,89 @@ test("on the messaging page, a file's conversation is its thread's, not another 
   await settle();
   assert.equal(sent[0].chat.name, 'Siti Aminah', 'never Ravi Kumar, whose chat box is open too');
 });
+
+// ---- Since December 2026 LinkedIn shows a file sent as a Download button with no link (companion 1.22.1).
+
+test("the download LinkedIn's button starts is caught: stopped, taken off the list, its address handed to the page", async () => {
+  const b = browser();
+  assert.deepEqual(plain(await fromLinkedIn(b, {action: 'linkedinMessageCatch'})), {armed: true}, 'ready before the page presses the button');
+  const caught = fromLinkedIn(b, {action: 'linkedinMessageCaught'});
+  b.download({id: 50, url: 'https://elsewhere.test/x.pdf'}); // not LinkedIn's: left alone
+  b.download({id: 51, url: FILE, filename: 'C:\\Users\\aina\\Downloads\\Daniel_Tan_CV.docx'});
+  assert.deepEqual(plain(await caught), {url: FILE, name: 'Daniel_Tan_CV.docx'});
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.deepEqual([b.done.cancelled, b.done.erased], [[51], [51]], 'nothing saved to Downloads');
+  assert.match((await fromLinkedIn(b, {action: 'linkedinMessageCaught'})).error, /did not hand over/, 'asked again with no catch ready');
+  await fromLinkedIn(b, {action: 'linkedinMessageCatch'});
+  const blob = fromLinkedIn(b, {action: 'linkedinMessageCaught'});
+  b.download({id: 52, url: 'blob:' + LI + '/5f1c-77aa'});
+  assert.equal((await blob).url, 'blob:' + LI + '/5f1c-77aa', "or the page's own copy");
+});
+
+test("a file the page read itself is handed to HyPlug as from a LinkedIn message, nothing fetched", async () => {
+  const {b, got} = companion();
+  const answer = await fromLinkedIn(b, {action: 'linkedinMessageImport', what: 'cv', name: 'Daniel_Tan_CV.docx', type: 'application/msword', data: btoa('DOCX'), key: 'Daniel Tan|Daniel_Tan_CV.docx', chat: {name: 'Daniel Tan'}});
+  assert.equal(answer.status, 'created');
+  assert.equal(got.length, 0);
+  const asked = b.calls.asked.find(a => a.step === 'import');
+  assert.deepEqual([asked.from, asked.file.name, asked.file.type, atob(asked.file.data)], ['linkedin-message', 'Daniel_Tan_CV.docx', 'application/msword', 'DOCX']);
+  assert.match((await fromLinkedIn(b, {action: 'linkedinMessageImport', what: 'cv', name: 'x.pdf', data: ''})).error, /empty file/);
+});
+
+/** A conversation as LinkedIn draws it since December 2026: the file is a button, with no link. */
+function buttonConversation(sendMessage, fetched) {
+  const dom = new JSDOM(`<main><div class="msg-convo-wrapper"><h2 class="msg-entity-lockup__entity-title">Daniel Tan</h2>
+    <ul class="msg-s-message-list"><li><div class="msg-s-event-listitem__message-bubble msg-s-event-listitem__attachment-item" tabindex="0">
+      <div class="msg-s-event-listitem__actions-container artdeco-card"><button title="Open Emoji Keyboard" type="button">Open Emoji Keyboard</button></div>
+      <button class="msg-s-event-listitem__download-attachment-button t-14" type="button"><div class="ui-attachment ui-attachment--doc">
+        <div><p class="ui-attachment__filename">Daniel_Tan_CV.docx</p><p class="ui-attachment__filesize">47 KB</p></div>
+        <div><p>Download</p></div></div></button></div></li></ul></div></main>`, {url: LI + '/messaging/thread/2-def/', runScripts: 'outside-only'});
+  const w = dom.window;
+  w.chrome = {runtime: {sendMessage}};
+  w.fetch = fetched;
+  w.eval(source);
+  return w;
+}
+
+test("Import CV is under a file LinkedIn shows as a Download button: LinkedIn's button is pressed and the caught file imported", async () => {
+  const sent = [];
+  let pressedWhenAsked = -1;
+  const w = buttonConversation(async m => {
+    sent.push(m);
+    if (m.action === 'linkedinMessageCatch') return {armed: true};
+    if (m.action === 'linkedinMessageCaught') { pressedWhenAsked = pressed; return {url: FILE, name: 'Daniel_Tan_CV.docx'}; }
+    return {status: 'created', candidateName: 'Daniel Tan', url: app + '/#/candidates/cand_2'};
+  });
+  const acts = [...w.document.querySelectorAll('.hyplug-li-acts')];
+  assert.equal(acts.length, 1, 'under the file, not under the emoji button');
+  let pressed = 0;
+  w.document.querySelector('.msg-s-event-listitem__download-attachment-button').addEventListener('click', () => { pressed++; });
+  const btn = acts[0].querySelector('[data-what="cv"]');
+  btn.click();
+  await new Promise(resolve => { setTimeout(resolve, 300); });
+  assert.equal(pressed, 1, "LinkedIn's own Download is pressed once");
+  assert.deepEqual(sent.map(m => m.action), ['linkedinMessageCatch', 'linkedinMessageCaught', 'linkedinMessageImport'], 'ready before the press, the file after it');
+  assert.equal(pressedWhenAsked, 1);
+  assert.deepEqual(plain(sent[2]), {action: 'linkedinMessageImport', what: 'cv', name: 'Daniel_Tan_CV.docx', key: 'Daniel Tan|Daniel_Tan_CV.docx', chat: {name: 'Daniel Tan'}, url: FILE});
+  assert.equal(btn.textContent, '✓ Uploaded · Daniel Tan ↗');
+  assert.equal(w.document.documentElement.hasAttribute('data-hyplug-keep-until'), false, 'LinkedIn may let its copy go again');
+});
+
+test("LinkedIn's own copy (blob:) is read by the page and sent as it is; a download never caught says so", async () => {
+  const sent = [];
+  let reply = {url: 'blob:' + LI + '/5f1c-77aa'};
+  const w = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? {armed: true} : m.action === 'linkedinMessageCaught' ? reply : {opened: true, url: app + '/#/jobs'}; },
+    async url => (url === 'blob:' + LI + '/5f1c-77aa' ? {blob: async () => new w.Blob(['JD text'], {type: 'application/pdf'})} : Promise.reject(Error('no'))));
+  const job = w.document.querySelector('[data-what="job"]');
+  job.click();
+  await new Promise(resolve => { setTimeout(resolve, 300); });
+  assert.deepEqual([sent[2].what, sent[2].type, atob(sent[2].data), sent[2].url], ['job', 'application/pdf', 'JD text', undefined]);
+  assert.equal(job.dataset.state, 'done');
+  const w2 = buttonConversation(async m => { sent.push(m); return m.action === 'linkedinMessageCatch' ? {armed: true} : m.action === 'linkedinMessageCaught' ? reply : {}; });
+  reply = {error: 'LinkedIn did not hand over the file. Click its Download once, then try again.'};
+  const cv = w2.document.querySelector('[data-what="cv"]');
+  cv.click();
+  await new Promise(resolve => { setTimeout(resolve, 300); });
+  assert.equal(cv.dataset.state, 'failed');
+  assert.match(cv.textContent, /did not hand over the file/);
+});
