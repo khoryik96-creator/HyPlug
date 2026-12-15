@@ -7,7 +7,10 @@ import { COMPANY_SIZE, COMPANY_TYPE, keysOf } from "../labels";
 import { COMPANY_PATHS, companyFields, type CompanyFormState, companyProblems, formFromCompany } from "./companyFormState";
 import { companionCall, operationId, useCompanion } from "../companion";
 import { guessCompanyName } from "./companyNameGuess";
-import { companionCan, companyPage, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
+import { companionCan, companyPage, companyWithPage, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
+import { CompanyLinkedinFind } from "./CompanyLinkedinFind";
+import { countryIn } from "./CompanyExtras";
+import type { LinkedinCompanyFound } from "./LinkedinPageFinder";
 import { IndustryPicker } from "./IndustryPicker";
 import { Field } from "./Field";
 import { CountryList, useFavourites } from "./favourites";
@@ -16,6 +19,9 @@ import { SaveError } from "./SaveError";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { keepSaved } from "../api/keepSaved";
 import { phoneBox, phonesRead } from "../phonePlus";
+
+/** Saving stopped: another company in HyPlug has the LinkedIn page (shown beside it, not as a save error). */
+class PageTaken extends Error {}
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
 
@@ -57,29 +63,35 @@ export function CompanyForm({ company, onDone, onSaved }: {
   // timeout alone does not stop it), and a late answer is then ignored.
   const [reading, setReading] = useState<string | null>(null);
   const current = useRef<string | null>(null);
+  // What LinkedIn filled in, so another company picked replaces it.
+  const fromPage = useRef<Partial<Record<keyof CompanyFormState, string>>>({});
   const readLinkedin = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (page: string) => {
       const op = operationId();
       current.current = op;
       setReading(op);
       try {
-        return { op, about: await companionCall<LinkedinAbout>("companyAbout", { company_url: linkedinPage, operation_id: op }) };
+        return { op, about: await companionCall<LinkedinAbout>("companyAbout", { company_url: page, operation_id: op }) };
       } finally {
         setReading((r) => (r === op ? null : r));
       }
     },
     onSuccess: ({ op, about: a }) => {
       if (current.current !== op) return; // stopped: a late answer is ignored
+      // "Shah Alam, Selangor": its city is the first part; its country as a lead's new company gets it (Leads › Find HR).
+      const read = { name: a.name.slice(0, 200), size: sizeFromLinkedin(a.size) ?? "", website: a.website, about: a.about,
+        city: (a.headquarters.split(",")[0]?.trim() ?? "").slice(0, 100), country: countryIn(a.headquarters) } as const;
+      // Each is filled when empty, or replaced when an earlier page filled it (another company picked): what was typed stays.
+      const before = fromPage.current;
       const filled: string[] = [];
       const next = { ...form };
-      if (a.name && (!form.name.trim() || nameGuessed)) { next.name = a.name; filled.push("name"); }
-      const size = sizeFromLinkedin(a.size);
-      if (size && !form.size) { next.size = size; filled.push("size"); }
-      if (a.website && !form.website.trim()) { next.website = a.website; filled.push("website"); }
-      if (a.about && !form.about.trim()) { next.about = a.about; filled.push("about"); }
-      // "Shah Alam, Selangor": its city is the first part.
-      const city = a.headquarters.split(",")[0]?.trim() ?? "";
-      if (city && !form.city.trim()) { next.city = city.slice(0, 100); filled.push("city"); }
+      for (const k of keysOf(read)) {
+        const free = !form[k].trim() || form[k] === before[k] || (k === "name" && nameGuessed);
+        if (!free || (k === "name" && !read.name)) continue;
+        Object.assign(next, { [k]: read[k] });
+        if (read[k]) filled.push(k);
+      }
+      fromPage.current = { ...before, ...Object.fromEntries(filled.map((k) => [k, next[k as keyof typeof read]])) };
       setForm(next);
       // LinkedIn's industry is only a hint: the AI picks the closest of yours once the company is saved.
       setIndustryHint(a.industry);
@@ -87,11 +99,34 @@ export function CompanyForm({ company, onDone, onSaved }: {
       setFromLinkedin({ filled, industry: a.industry });
     },
   });
+  // A company in HyPlug has the LinkedIn page chosen already: saving it here would make a second (as in Leads › Find HR).
+  const [pageOwner, setPageOwner] = useState<{ page: string; id: string; name: string } | null>(null);
+  const ownerOf = async (page: string) => {
+    const owner = page && page !== companyPage(opened.form.linkedinUrl) ? await companyWithPage(page) : undefined;
+    const other = owner && owner.id !== opened.id ? { page, ...owner } : null;
+    setPageOwner(other);
+    return other;
+  };
+  const samePage = pageOwner && pageOwner.page === linkedinPage ? pageOwner : null;
+  // Picked from what LinkedIn found: its page, its name when none is typed, and then what its About page says.
+  const pick = (c: LinkedinCompanyFound) => {
+    const page = companyPage(c.url);
+    const name = !form.name.trim() || nameGuessed || form.name === fromPage.current.name ? c.name.slice(0, 200) : form.name;
+    fromPage.current = { ...fromPage.current, ...(name !== form.name ? { name } : {}) };
+    setForm((f) => ({ ...f, linkedinUrl: page, name }));
+    setNameGuessed(false);
+    setFromLinkedin(null);
+    void ownerOf(page).catch(() => undefined); // checked again on saving
+    if (!companionCan(companion.version)) return;
+    if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined); // the page picked before
+    readLinkedin.mutate(page);
+  };
   const save = useMutation({
     mutationFn: async () => {
       const typed = await phonesRead(form, opened.form, ["phone"]); // a number typed without its "+": saved with it
       const problems = companyProblems(typed);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
+      if (await ownerOf(linkedinPage)) throw new PageTaken();
       const fields = companyFields(typed);
       if (!opened.id) {
         const fill = {
@@ -168,13 +203,19 @@ export function CompanyForm({ company, onDone, onSaved }: {
       </Field>
       {text("website", "Website", { placeholder: "example.com", inputMode: "url" })}
       {text("linkedinUrl", "LinkedIn page", { placeholder: "linkedin.com/company/…", inputMode: "url" })}
+      {isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} />}
+      {samePage && (
+        <div className="full warning small" role="alert">
+          {samePage.name} in HyPlug has this LinkedIn page. Choose another page, or open that company instead: <a href={`#/companies/${samePage.id}`} target="_blank" rel="noreferrer">Open {samePage.name} ↗</a>
+        </div>
+      )}
       {isNew && linkedinPage && (
         <div className="full row company-linkedin-fill">
           {companion.ready && !companionCan(companion.version) ? (
             <span className="muted small">Update the HyPlug LinkedIn companion (version 1.1 or later) to fill this in from LinkedIn: <a href="#/companion">download it again</a>.</span>
           ) : companion.ready ? (
             <>
-              <button type="button" className="pill-btn" disabled={readLinkedin.isPending} onClick={() => { readLinkedin.mutate(); }}>
+              <button type="button" className="pill-btn" disabled={readLinkedin.isPending} onClick={() => { readLinkedin.mutate(linkedinPage); }}>
                 {readLinkedin.isPending ? "Reading LinkedIn…" : "Fill in from LinkedIn"}
               </button>
               {reading && (
@@ -219,11 +260,11 @@ export function CompanyForm({ company, onDone, onSaved }: {
       {area("about", "About")}
 
       <div className="row full">
-        <button type="submit" disabled={save.isPending}>{opened.id ? "Save" : "Add company"}</button>
+        <button type="submit" disabled={save.isPending || samePage !== null}>{opened.id ? "Save" : "Add company"}</button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>
       </div>
       <SaveError
-        error={save.error}
+        error={save.error instanceof PageTaken ? null : save.error}
         shown={Object.values(COMPANY_PATHS)}
         onReload={() => {
           if (opened.id) void queryClient.invalidateQueries({ queryKey: companyKey(opened.id) });

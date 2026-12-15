@@ -1,6 +1,6 @@
 // A company's LinkedIn page, read by the LinkedIn companion in the
 // recruiter's own browser (extension/linkedin-companion/company.js).
-import type { Schemas } from "../api/client";
+import { api, type Schemas, unwrap } from "../api/client";
 
 /** What the companion reads from a company's About page. */
 export interface LinkedinAbout {
@@ -48,4 +48,12 @@ export function sizeFromLinkedin(text: string): Schemas["CompanySize"] | null {
 export function companionCan(version: string | null): boolean {
   const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
   return major > 1 || (major === 1 && minor >= 1);
+}
+
+/** The company in HyPlug that has this LinkedIn page already (a second with it would be a duplicate), if any. */
+export async function companyWithPage(page: string): Promise<{ id: string; name: string } | undefined> {
+  const slug = companySlug(page);
+  if (!slug) return undefined;
+  const owner = unwrap(await api.GET("/v1/companies", { params: { query: { linkedinCompany: slug, limit: 1 } } })).items[0];
+  return owner ? { id: owner.id, name: owner.name } : undefined;
 }

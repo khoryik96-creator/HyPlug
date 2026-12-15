@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.199.0
+- Add company has a Find on LinkedIn box beside the LinkedIn page: type a name such as Meta (it starts with the Name), pick the right one from what LinkedIn shows, and its page, name, website, size, city and country fill in. It needs the HyPlug LinkedIn companion; without it, paste the page.
+- HyPlug now warns before adding a company whose LinkedIn page another company in HyPlug already has, and offers to open that one instead.
+
 ## 1.198.0
 - Companies and Contacts: type, category, role, status, owner and "Not touched in a year" now sit in one Filters panel, opened by the funnel button in the search box. The button shows how many filters are on, and each one shows under the bar to remove with its ×.
 - Candidates: Owner has moved into the Filters panel and counts on its button. On all three lists, Possible duplicates is now a small link at the end of the folders row, so it no longer runs off the search bar.

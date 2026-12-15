@@ -1407,6 +1407,11 @@ for each of their jobs, with **Score fit** / **Score again**.
   browser, **Fill in from LinkedIn** reads the company's About page there
   (name, size, website, overview; CV Studio's access rules stop it at any
   sign-in, check or restriction). LinkedIn's industry is kept only as a hint.
+  On Add company, **Find on LinkedIn** searches LinkedIn by the name typed
+  (through the companion) and lists up to 5 companies with a ↗ link to each;
+  picking one fills the LinkedIn page and Name and then reads its About page
+  as above (website, size, about, city, country). A LinkedIn page another
+  company already has is named and blocks saving.
 - **AI industry pick** ✅: a new company without an industry is given the
   closest of the agency's industries or subindustries (Settings, Industries),
   picked by the AI from its name, website, what it says of itself (its

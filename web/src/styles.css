@@ -1439,6 +1439,12 @@ table.hr-people tbody tr.have td { color: var(--muted); }
 .finder-label { font-size: 0.85rem; font-weight: 600; }
 .linkedin-finder .row { flex-wrap: nowrap; }
 .linkedin-finder input.grow { flex: 1; min-width: 0; }
+.field > .field-label { color: #6b7280; font-size: 0.85rem; }
+.company-linkedin-find .row { flex-wrap: nowrap; }
+@media (min-width: 64rem) { .form-grid > .company-linkedin-find { grid-column: span 2; } }
+.company-linkedin-find input.grow { flex: 1; min-width: 0; width: auto; }
+.company-linkedin-results { display: grid; gap: 0.35rem; max-width: 44rem; }
+.company-linkedin-results p { margin: 0; }
 .linkedin-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .linkedin-found li { display: flex; align-items: center; gap: 0.4rem; }
 .linkedin-found button { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 0.05rem; text-align: left; padding: 0.4rem 0.65rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; box-shadow: none; font-weight: 400; }
