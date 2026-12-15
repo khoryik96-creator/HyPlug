@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.204.0
+- On a job, Client links is now a tab beside AI assistant, with the number of links on it. Client link for N on the pipeline opens that tab with the link started, and a client's answer in the bell opens it too.
+
 ## 1.200.1
 - Expected salary written with the currency on both sides, such as "RM25,000 - RM30,000" or "SGD 8000 to SGD 9000", now reads as that range instead of asking you to enter one amount. Two different currencies ("RM 25k - SGD 30k") are still left for you to check.
 - A current salary with a bonus given as a range, such as "RM 29,500 + 1-2 months bonuses", now reads the RM 29,500 and leaves the bonus out as performance-based, with a note, instead of asking for one figure.
