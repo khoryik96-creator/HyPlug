@@ -39,6 +39,17 @@ describe("audit log sentences", () => {
     expect(said("note.summarized", { run: 2, ok: false, headings: 0 })).toBe("The AI could not summarise a full call");
   });
 
+  it("words LinkedIn's early warning, with counts only (1.207.0)", () => {
+    expect(said("companion_sample.kept", { elements: 24, places: 3, cut: false })).toBe("Kept a LinkedIn page sample from a failed companion read");
+    expect(said("companion_fix.asked", { read: "people_search", places: 3 })).toBe("Asked the AI to suggest a fix for a LinkedIn page that changed");
+    expect(said("companion_fix.suggested", { status: "ready", places: 1 })).toBe("The AI suggested a fix for a LinkedIn page that changed");
+    expect(said("companion_fix.suggested", { status: "no_fix", places: 0 })).toBe("The AI found no safe fix for a LinkedIn page that changed");
+    expect(said("companion_fix.suggested", { status: "failed", places: 0 })).toBe("The AI could not suggest a fix for a LinkedIn page that changed");
+    expect(said("companion_fix.applied", { places: ["hr.card"], found: [10] })).toBe("Applied a fix for a LinkedIn page that changed");
+    expect(said("companion_fix.dismissed", { places: 1 })).toBe("Dismissed a fix for a LinkedIn page that changed");
+    expect(said("companion_fix.undone", { places: 1 })).toBe("Undid a fix for a LinkedIn page that changed");
+  });
+
   it("words the one duplicate check's entries (1.192.0)", () => {
     expect(said("candidate.joined", { by: "phone", via: "careers" })).toBe("Added an application to this candidate (the same phone and name)");
     expect(said("candidate.duplicate_flagged", { otherId: "cand_1", reason: "same_phone", via: "cv_import" }))

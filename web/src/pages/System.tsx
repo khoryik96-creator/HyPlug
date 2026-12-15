@@ -51,6 +51,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "assistant.emailed": "Saving emails the AI wrote",
   "automation.event": "Starting automations",
   "automation.run": "Running automations (emails and tasks)",
+  "companion.suggest_fix": "AI: suggesting a fix for a LinkedIn page that changed",
+  "companion.fix_suggested": "Saving the AI's checked fix for a LinkedIn page",
   "company.autofill": "Filling in companies from their websites",
   "company.industry": "AI: picking new companies' industries",
   "company.industried": "Giving new companies the industry the AI picked",

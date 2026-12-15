@@ -16,6 +16,7 @@ const actions = (off: Schemas["CompanionAction"][] = []): Schemas["CompanionActi
     { read: "profile", companionVersion: "1.21.0", worked: 40, failed: 0, lastFailedAt: null, outline: null },
   ],
   pageLocationsVersion: 1,
+  fixes: [],
 });
 
 describe("Settings › LinkedIn companion, for owners and admins", () => {
