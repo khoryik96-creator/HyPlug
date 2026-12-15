@@ -1,4 +1,4 @@
-# Cleaning up migrated contacts: proposal (draft, nothing built yet)
+# Cleaning up migrated contacts and candidates: proposal (draft, nothing built yet)
 
 Status: **idea, for the owner to revisit.** Names in examples (Daniel Tan,
 Maju Foods, Sinar Logistik) are made up. Related:
@@ -153,3 +153,75 @@ Foods, is now at Sinar Logistik."
 - Whether to pay for Apollo re-checks or a bulk email-checking service, and
   how much.
 - Whether to run the dry-run health report on a real export first.
+
+---
+
+# Candidates: re-reading imported CVs
+
+## The problem
+
+JobAdder's candidate fields are often wrong: a name that is really the
+file name ("Resume Final"), half a name, a name in capitals, an old job
+title, the wrong current employer, messy tags. Today, when a JobAdder
+person is brought into HyPlug:
+
+- the candidate is made **from JobAdder's fields**, and their résumés are
+  added as CVs, which HyPlug's CV reader reads;
+- the CV then updates the current job title, employer, industry and
+  location, adds skills, and fills empty fields;
+- **but the name is kept.** A CV never replaces a name. That protects names a
+  recruiter typed, but it also means **a wrong JobAdder name stays wrong.**
+
+## Proposal: read every CV once, compare, then fix (not a blind AI rewrite)
+
+1. **Read all archive CVs in the background, before anyone brings them in.**
+   HyPlug's own CV reader works first (rules, on the server, free). The AI
+   helps only on CVs the rules can't read. Nobody is made live by this; the
+   readings are kept beside the archive record.
+2. **Compare each field with JobAdder's and sort it:**
+
+   | Case | Example (made up) | What happens |
+   |---|---|---|
+   | JobAdder's is empty or junk | "Resume Final", "JobAdder candidate", an email as a name, a single word | **use the CV's**, automatically |
+   | The CV's is a fuller version | "Tan Mei" → "Michelle Tan Mei Ling" | **use the CV's**, automatically |
+   | Only the style differs | "TAN MEI LING" → "Tan Mei Ling" | **use the CV's**, automatically |
+   | Job title, employer, location | the CV is newer than JobAdder's last update | **use the CV's**, automatically (the rules HyPlug already has) |
+   | **The names don't match at all** | JobAdder "Daniel Lim", CV "Aina Rahman" | **flag it, change nothing**: usually the wrong CV was attached to the person |
+   | A recruiter already changed it in HyPlug | | **never touched** (HyPlug's existing rule) |
+
+3. **Keep the old value.** A replaced name is kept as "also known as", so
+   searching the old name still finds them. Every change is audited and
+   can be undone.
+4. **Tags:** skills and industry come from the CV, using HyPlug's own lists.
+   JobAdder's tags are kept as "From JobAdder" labels, never mixed into
+   HyPlug's.
+5. **One review screen** for the flagged ones, in groups ("212 names that
+   don't match their CV", "40 people with two different people's CVs"),
+   with Accept and Skip. Each correction also teaches the CV reader
+   (1.194.0), so the next readings improve.
+
+## Order
+
+1. **Test 200 people first.** Check by hand how many fixes are right; tune.
+2. Then the rest, in the background, rules first.
+3. Then the review screen for what was flagged.
+4. Their activity score (the contact steps above apply to candidates too)
+   decides which ones are worth bringing in at all.
+
+## Cost and privacy
+
+- Rules reading is free. The AI is only needed for CVs the rules can't read.
+  Even reading all of them with DeepSeek V4 Flash is roughly tens of US
+  dollars for 30,000 CVs at listed prices (more with other providers).
+  Price this on the 200-person test.
+- A CV holds personal data, and DeepSeek's own API stores data in China. Use
+  the AI route chosen for Bola (Bola proposal, section 9). Salary is never
+  sent: HyPlug's salary reader uses rules.
+- Nothing about a candidate is emailed or triggered by this (imported
+  records already never fire automations).
+
+## Decisions needed
+
+- Auto-apply the safe fixes, or review everything at first?
+- Read all archive CVs up front, or only when someone is brought in?
+- Which AI route for unreadable CVs.
