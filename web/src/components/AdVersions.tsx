@@ -87,10 +87,10 @@ function AsWritten({ ad, facts, tools }: { ad: Ad; facts: string; tools?: ReactN
     <strong>{ad.title}</strong>
     {ad.description ? <AdText text={ad.description} /> : <p className="muted">No text yet.</p>}
   </>;
-  const top = tools && <span className="ad-tools">{tools}</span>;
-  if (!original) return <>{top && <div className="row spread ad-tools-row"><span />{top}</div>}{text}</>;
+  const top = tools && <span className="posting-tools">{tools}</span>;
+  if (!original) return <>{top && <div className="row spread posting-tools-row"><span />{top}</div>}{text}</>;
   return <>
-    <div className="row spread ad-tools-row">
+    <div className="row spread posting-tools-row">
       <div className="seg" role="group" aria-label="Show">
         <button type="button" aria-pressed={view === "file"} onClick={() => { setView("file"); }}>Job description file</button>
         <button type="button" aria-pressed={view === "text"} onClick={() => { setView("text"); }}>Ad text</button>

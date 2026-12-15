@@ -75,7 +75,7 @@ export function BlindRewrite({ adId, jobId, canEdit, tools }: {
         {latest?.status === "done" && latest.warnings.length === 0 && <span className="muted small">Rewritten by the AI. Read it before sharing.</span>}
         {latest?.status === "failed" && <span className="warning" role="alert">{latest.error}</span>}
         {((canEdit && !open) || tools) && (
-          <span className="row ad-tools">
+          <span className="row posting-tools">
             {canEdit && !open && (
               <button type="button" className="doc-btn" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite with AI again" : "Rewrite with AI"}</button>
             )}
