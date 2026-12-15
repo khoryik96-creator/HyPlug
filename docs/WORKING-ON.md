@@ -19,6 +19,16 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Archive clean-up bundle, part B: read the archive's CVs before bringing in (1.206.0)
+- Who: Claude (account A), helper for part B
+- Branch: claude/archive-cv-reread
+- Touches: jobadder module (new CV-check files, bring.go only to use accepted fixes), contracts/modules/jobadder.yaml,
+  migration 00312, documents (a small public reading API), candidates/archive_bring.go (full name), the AI worker
+  (jobadder CV jobs), web: a new archive CV check page and a panel on the JobAdder person page
+- Started: 15 Dec 2026    Last update: 15 Dec 2026
+- State: in progress (part A, claude/archive-holding, 1.205.0, merges first)
+- Next: build, test, review, then merge origin/main after part A and open the PR
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
