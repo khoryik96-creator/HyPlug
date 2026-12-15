@@ -41,8 +41,10 @@ uploaded by hand.
    used (only on the recruiter's shortcut).
 6. Once published, the item's page has a link
    (`https://chromewebstore.google.com/detail/<item id>`): send it to the
-   recruiters. Each one clicks **Add to Chrome**, then connects it to HyPlug as
-   before (the companion's icon › Connect this HyPlug in the HyPlug tab).
+   recruiters. Each one clicks **Add to Chrome**; from 1.22.0 it connects to
+   hyplug.co by itself (the address in `extension/store/home.json`). On any
+   other HyPlug address, the companion's icon › Connect this HyPlug in the
+   HyPlug tab, as before.
 
 A recruiter who loaded the download by hand removes that one
 (chrome://extensions › Remove) after adding the store's. Until then only the
