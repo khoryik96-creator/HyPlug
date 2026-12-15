@@ -24,10 +24,13 @@ function QuickAddDialog({ title, onClose, children }: { title: string; onClose: 
     };
   }, []);
   // Shown outside the job form, but React passes events up to it all the
-  // same: this form's submit stops here, so it never adds the job.
+  // same: this form's submit stops here, so it never adds the job, and a
+  // file dropped here is marked taken, so the page behind does not read it
+  // as the job's JD.
   return (
     <dialog ref={dialog} className="panel quick-add-dialog" aria-labelledby="quick-add-title"
-      onCancel={(e) => { e.preventDefault(); onClose(); }} onSubmit={(e) => { e.stopPropagation(); }}>
+      onCancel={(e) => { e.preventDefault(); onClose(); }} onSubmit={(e) => { e.stopPropagation(); }}
+      onDrop={(e) => { e.preventDefault(); }}>
       <h3 id="quick-add-title">{title}</h3>
       {children}
     </dialog>

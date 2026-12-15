@@ -22,9 +22,9 @@ afterEach(() => {
 const company: Company = {
   ownerId: null, ownerName: null,
   id: "comp_01jbz6w0m0k8q9x2r3s4t5v6w8", version: 1, name: "Rya Logistik Sdn Bhd", type: "client", category: null, linkedinUrl: null,
-  website: null, industry: null, size: "", phone: null, address: null, city: "Shah Alam", country: "MY", registrationNumber: null, about: null,
+  website: null, industry: null, size: null, phone: null, address: null, city: "Shah Alam", country: "MY", registrationNumber: null, about: null,
   createdAt: "2026-12-15T00:00:00Z", updatedAt: "2026-12-15T00:00:00Z",
-} as Company;
+};
 
 const contact: Contact = {
   ownerId: null, ownerName: null,
@@ -32,7 +32,7 @@ const contact: Contact = {
   firstName: "Nadia", lastName: "Rahman", fullName: "Nadia Rahman", title: "HR Manager", email: "nadia@rya.example",
   emailCheck: null, phone: null, mobile: null, linkedinUrl: null, status: "active", role: null, notes: null, employment: null, mailboxCheck: null, linkedinCheck: null,
   createdAt: "2026-12-15T00:00:00Z", updatedAt: "2026-12-15T00:00:00Z",
-} as Contact;
+};
 
 const job = { id: "jo_01jbz6w0m0k8q9x2r3s4t5v6w9", companyId: company.id, title: "Warehouse Supervisor" } as JobOrder;
 
@@ -94,6 +94,33 @@ describe("job form: a company or hiring contact added without leaving it", () =>
     await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
     expect(companyBox()).toHaveProperty("value", "Rya Logistik"); // still typed, to choose or change
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("leaves a file dropped on the dialog to it, not to the page behind (which reads a JD dropped on Jobs)", async () => {
+    api_(["jobs:create", "companies:create"]);
+    const pageTook = vi.fn();
+    renderWithClient(
+      <div onDrop={(e) => { if (!e.defaultPrevented) pageTook(); }}>
+        <JobForm job={null} onDone={vi.fn()} />
+      </div>,
+    );
+    fireEvent.change(companyBox(), { target: { value: "rya" } });
+    fireEvent.click(await screen.findByRole("button", { name: "+ Add company “rya”" }));
+    fireEvent.drop(await screen.findByRole("dialog", { name: "Add company" }), { dataTransfer: { files: [new File(["x"], "JD.txt")], types: ["Files"] } });
+    expect(pageTook).not.toHaveBeenCalled();
+  });
+
+  it("adds the company a lead names when none on record has that name, from the note under the box", async () => {
+    const post = api_(["jobs:create", "companies:create"]);
+    const lead = { leadId: "jlead_1", title: "Warehouse Supervisor", companyId: null, companyName: "Rya Logistik Sdn Bhd", location: "Shah Alam", adText: null };
+    renderWithClient(<JobForm job={null} lead={lead} onDone={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "add it as a company" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add company" });
+    expect(within(dialog).getByLabelText<HTMLInputElement>(/^Name/).value).toBe("Rya Logistik Sdn Bhd");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add company" }));
+    expect(await screen.findByText("Rya Logistik Sdn Bhd [MY]")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "add it as a company" })).toBeNull();
+    expect(post.mock.calls.map((c) => c[0])).toEqual(["/v1/companies"]);
   });
 
   it("offers no company to add without the permission to add companies", async () => {
