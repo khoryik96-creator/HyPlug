@@ -38,7 +38,7 @@ func TestTheBellSaysWhenAClientAnswersALink(t *testing.T) {
 	titles := []string{got[0].Title, got[1].Title}
 	assert.ElementsMatch(t, []string{"Client approved " + items[0].Label, "Client rejected " + items[1].Label}, titles)
 	for _, n := range got {
-		assert.Equal(t, "#/jobs/"+sj.job.Id, n.Href, "opens the job, where its links are")
+		assert.Equal(t, "#/jobs/"+sj.job.Id+"?tab=links", n.Href, "opens the job on its Client links tab")
 		assert.True(t, n.New)
 		if n.Title == "Client approved "+items[0].Label {
 			assert.Contains(t, n.Detail, `"Strong on SAP; please arrange a call."`, "the client's comment, on one line")

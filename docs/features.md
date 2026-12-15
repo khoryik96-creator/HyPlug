@@ -2034,9 +2034,9 @@ the ad you are viewing, and AI-suggested titles.
 - **The job page** ✅: the pipeline comes first, across the width of the
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
-  JDs), **Job ads**, **Market map**, **Budget & retainer** and **Interview
-  insights**, with the AI
-  assistant folded at the bottom. The ads panel folds away, and each ad is a card (title, status, facts and
+  JDs), **Job ads**, **Market map**, **Budget & retainer**, **Interview
+  insights**, **Client links** (with its number of links; 1.202.0) and
+  **AI assistant**. The ads panel folds away, and each ad is a card (title, status, facts and
   its buttons) that opens to its versions, side by side or one at a time; the
   newest is open, older ones folded.
 - **Blind ads** ✅: every ad is shown in two columns, as written and blind.
@@ -2530,8 +2530,8 @@ answers on a page of their own (module `shortlists`, permission
 `shortlists:share`: owners, admins and recruiters).
 
 - **Making a link** (a job's page): tick cards on the pipeline and press
-  **Client link for N**, or **New link for those at Submitted** under
-  **Client links**. For each candidate choose one of their formatted CVs
+  **Client link for N** (it opens the job's **Client links** tab with the
+  link started), or **New link for those at Submitted** on that tab. For each candidate choose one of their formatted CVs
   (blind ones first) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
   the like, a line each; never their name, nor their current employer with a
@@ -2575,12 +2575,13 @@ answers on a page of their own (module `shortlists`, permission
   which stays) and clears a rejection's reason, and the client can answer
   again. After 30 minutes an approval or rejection stands
   (`SHORTLIST_ANSWER_FINAL`: the page says to contact the recruiter).
-- **What the recruiter sees** (Client links on the job): each link's status
+- **What the recruiter sees** (the **Client links** tab on the job, beside
+  AI assistant, with the number of links on it; 1.202.0): each link's status
   (open, expired, revoked), whether and when the client opened it, and each
   candidate's answer and comment (how many have a question, and "changed
   their answer: was …" after Change my answer). **Revoke** stops a link at
-  once. Whoever sent the link gets each answer in the bell, with the client's
-  comment or question, for seven days, and in the morning email (1.50.0); a
+  once. Whoever sent the link gets each answer in the bell (it opens the job
+  on its Client links tab), with the client's comment or question, for seven days, and in the morning email (1.50.0); a
   changed answer says so ("Client took back their approval of …", "Client
   changed their answer: rejected …").
 - **Tell the candidate** (1.184.0): an approval or rejection in the bell has
