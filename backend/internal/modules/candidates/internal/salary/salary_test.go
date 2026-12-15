@@ -49,6 +49,9 @@ func TestExpectedSalary(t *testing.T) {
 		{"22k", 22000, 0}, {"22-25k", 22000, 25000}, {"10-15% increment", 20240, 21160},
 		{"MYR 25k or 20% increment", 25000, 0}, {"25k lateral", 25000, 0},
 		{"15k + 20% bonus", 15000, 0}, {"-10%", 16560, 0},
+		// The currency written again after the dash (1.200.1).
+		{"rm25000 - rm 30000", 25000, 30000}, {"RM25,000 to RM30,000", 25000, 30000},
+		{"SGD 8000 - SGD 9000", 8000, 9000}, {"S$5k - S$6k", 5000, 6000}, {"rm 25k-rm30k", 25000, 30000},
 	} {
 		t.Run(tc.raw, func(t *testing.T) {
 			r := Calculate("16k + 400 allowance + 13.5th bonus", tc.raw, DefaultRules())
@@ -62,7 +65,7 @@ func TestExpectedSalary(t *testing.T) {
 			}
 		})
 	}
-	for _, raw := range []string{"600%", "-100%", "20-10%", "25k-22k", "negotiable"} {
+	for _, raw := range []string{"600%", "-100%", "20-10%", "25k-22k", "negotiable", "RM 25k - SGD 30k", "RM30k - RM25k"} {
 		r := Calculate("16k", raw, DefaultRules())
 		assert.Nil(t, r.ExpectedMin, raw)
 		assert.NotEmpty(t, r.Warnings, raw)

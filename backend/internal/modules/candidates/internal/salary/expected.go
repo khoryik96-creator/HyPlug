@@ -53,6 +53,15 @@ func calculateExpected(out *Result, text string, rules Rules) {
 	}
 	// Removing percentages first prevents 1000% from being read as salary 1000.
 	literal := percentRE.ReplaceAllString(s, "")
+	// "RM25,000 - RM30,000": the currency again after the dash belongs to the range (1.200.1).
+	// Another currency there ("RM 25k - SGD 30k") stays, and goes to review.
+	literal = rangeCurrencyRE.ReplaceAllStringFunc(literal, func(m string) string {
+		p := rangeCurrencyRE.FindStringSubmatch(m)
+		if currencyHint(p[2], true) != out.ExpectedCurrency {
+			return m
+		}
+		return p[1] + " " + p[3]
+	})
 	if numberRE.MatchString(literal) {
 		if negativeMoney(literal) {
 			review(out, "Expected salary cannot be negative.")
@@ -149,4 +158,6 @@ func calculateExpected(out *Result, text string, rules Rules) {
 var (
 	decreaseRE = regexp.MustCompile(`\b(decrease|decrement|reduction|reduce|less|lower|cut)\b`)
 	anyTextRE  = regexp.MustCompile(`\S`)
+	// A currency code or sign between a range's dash (or "to") and its second amount.
+	rangeCurrencyRE = regexp.MustCompile(`(\d\s*(?:k|million|mil|m)?\s*(?:-|–|~|\bto\b))\s*((?:rm|myr|sgd|usd|hkd|aud|gbp|eur|inr|idr|rp|bnd|thb|khr|vnd|cny|rmb|lak|mmk|php|rs\.?)\b|(?:s|us|hk|a)?\$|£|€|₹)\s*(\d)`)
 )
