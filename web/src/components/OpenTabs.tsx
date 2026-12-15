@@ -21,7 +21,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useNotifications } from "./Notifications";
 import { dropPages, useKeptPages } from "./keptPages";
 import { KIND, ORDER } from "./openTabKinds";
-import { closeTabs, INLINE, markTabDone, nameTab, type OpenTab, openTab, recordOf, seenTab, useOpenTabs } from "./openRecords";
+import { closeTabs, INLINE, markTabDone, nameTab, newestFirst, type OpenTab, openTab, recordOf, seenTab, useOpenTabs } from "./openRecords";
 import { useCan } from "./useCan";
 
 /** Notifications that mean something finished on a record (its tab lights). */
@@ -251,13 +251,15 @@ export function OpenTabs({ hash }: { hash: string }) {
 
 export { INLINE };
 
-/** A kind's tabs in the row (the latest opened, and the one you are on) and
- * the rest, for its "+N" list (newest first). A full row shows its newest on
- * the left, beside the kind's name, where a tab just opened is seen (1.129.0).
- * Pure: unit tested. */
-export function inlineTabs<T extends { href: string }>(list: T[], current?: string): { inline: T[]; more: T[] } {
+/** A kind's tabs in the row (the latest opened or opened again, and the one you
+ * are on) and the rest, for its "+N" list (newest first). A full row shows its
+ * tabs in their place reversed, so the newest (put last) is on the left, beside
+ * the kind's icon, where a tab just opened is seen (1.129.0); which ones are in
+ * it goes by when they were opened (1.203.0). Pure: unit tested. */
+export function inlineTabs<T extends { href: string; at?: number }>(list: T[], current?: string): { inline: T[]; more: T[] } {
   if (list.length <= INLINE + 1) return { inline: list, more: [] };
-  const keep = new Set(list.slice(-INLINE).map((t) => t.href));
+  const recent = newestFirst(list);
+  const keep = new Set(recent.slice(0, INLINE).map((t) => t.href));
   if (current && list.some((t) => t.href === current) && !keep.has(current)) keep.add(current);
-  return { inline: list.filter((t) => keep.has(t.href)).reverse(), more: list.filter((t) => !keep.has(t.href)).reverse() };
+  return { inline: list.filter((t) => keep.has(t.href)).reverse(), more: recent.filter((t) => !keep.has(t.href)) };
 }

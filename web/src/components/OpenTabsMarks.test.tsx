@@ -10,7 +10,7 @@ import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, testMe } from "../test-utils";
 import { FINISHED_BUSY, forgetPages, holdPage, releasePage } from "./keptPages";
 import { AGAIN_MS, OpenTabs } from "./OpenTabs";
-import { INLINE, markTabDone, nameTab, openTab, resetTabs, toLeft } from "./openRecords";
+import { INLINE, markTabDone, MAX_TABS, nameTab, newestFirst, openTab, resetTabs, toLeft } from "./openRecords";
 
 beforeEach(() => {
   resetTabs();
@@ -118,6 +118,30 @@ describe("a record opened again (1.203.0)", () => {
     act(() => { screen.getByTestId("listed").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
     expect(names().slice(0, INLINE)).toEqual(["Person 4", "Person 6", "Person 5", "Person 3"]);
     expect(chip(/^Person 4/)?.className).toContain("again");
+  });
+
+  it("counts as the latest opened: never the first under +N as its row fills, nor the first closed at the cap", () => {
+    const view = renderWithClient(<OpenTabs hash="#/candidates/cand_01a" />);
+    for (const id of ["b", "c"]) view.rerender(<OpenTabs hash={`#/candidates/cand_01${id}`} />);
+    view.rerender(<OpenTabs hash="#/candidates" />);
+    view.rerender(<OpenTabs hash="#/candidates/cand_01a" />); // the oldest, opened again from the list
+    for (const id of ["d", "e", "f"]) view.rerender(<OpenTabs hash={`#/candidates/cand_01${id}`} />); // the row fills: "+2"
+    const people = () => screen.getByRole("group", { name: "Candidates" });
+    const inRow = () => row().map((t) => t.querySelector("a")?.getAttribute("href"));
+    expect(within(people()).getByText("+2")).toBeTruthy();
+    expect(inRow(), "opened again after b and c: in the row, they under +2").toContain("#/candidates/cand_01a");
+    expect(inRow()).not.toContain("#/candidates/cand_01b");
+    for (let n = 10; n < 10 + MAX_TABS - 6; n++) view.rerender(<OpenTabs hash={`#/jobs/jo_01j${String(n)}`} />); // 30 open
+    view.rerender(<OpenTabs hash="#/jobs/jo_01jlast" />); // one more: the one opened longest ago closes
+    const open = [...strip().querySelectorAll(".open-tab a")].map((a) => a.getAttribute("href"));
+    expect(open).not.toContain("#/candidates/cand_01b");
+    expect(open).toContain("#/candidates/cand_01a");
+    expect(screen.getByText(`All open (${String(MAX_TABS)})`)).toBeTruthy();
+  });
+
+  it("ranks tabs by when they were opened, the oldest kept before 1.203.0 by their place (pure)", () => {
+    const list = [{ h: "old1" }, { h: "late", at: 9 }, { h: "old2" }, { h: "mid", at: 3 }];
+    expect(newestFirst(list).map((t) => t.h)).toEqual(["late", "mid", "old2", "old1"]);
   });
 
   it("is put where its row shows it first (pure)", () => {
