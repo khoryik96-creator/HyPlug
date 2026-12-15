@@ -19,7 +19,7 @@ export function FromJobAdder({ q }: { q: string }) {
   if (people.length === 0) return null;
   return (
     <section className="panel from-jobadder" aria-label="From JobAdder">
-      <h3>From JobAdder <span className="muted small">not in HyPlug yet: open one to see their record and bring them in</span></h3>
+      <h3>From JobAdder <span className="muted small">not brought into HyPlug yet: open one to see their record and bring them in</span></h3>
       <ul>
         {people.map((p) => (
           <li key={p.id}>

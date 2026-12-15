@@ -44,7 +44,7 @@ export function JobAdderArchive({ canBring }: { canBring: boolean }) {
           onChange={(e) => { setTyped(e.target.value); setTicked(new Set()); }} />
         <div className="segmented" role="group" aria-label="Show">
           {SHOWS.map(([v, name]) => (
-            <button key={v} type="button" aria-pressed={show === v} onClick={() => { setShow(v); setTicked(new Set()); }}>{name}</button>
+            <button key={v} type="button" className={show === v ? "on" : undefined} aria-pressed={show === v} onClick={() => { setShow(v); setTicked(new Set()); }}>{name}</button>
           ))}
         </div>
       </div>
