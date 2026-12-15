@@ -839,10 +839,11 @@
   // The values a people search's filter bar shows as chosen: a ticked box, or
   // (LinkedIn, December 2026) a green pill named after its value ("Veremark ▾",
   // "Malaysia ▾"), or one whose label says "Veremark filter is currently applied".
+  // The pill may be a button or (1.205.1) a <label> for a hidden control.
   function hrChosen(toolbar) {
     const ticked = [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"]') || [])]
       .filter(n=>visible(n) && (n.checked || n.getAttribute('aria-checked') === 'true')).map(hrFilterLabel);
-    const pills = [...(toolbar?.querySelectorAll('button, [role="button"]') || [])].filter(visible).flatMap(n=>{
+    const pills = [...(toolbar?.querySelectorAll('button, [role="button"], label') || [])].filter(visible).flatMap(n=>{
       const applied = /(?:^|\.\s*)([^.]+?) filters? (?:is|are) currently applied/i.exec(n.getAttribute('aria-label') || '');
       return [normalized(text(n).replace(/[\u25be\u25bc\u23f7]\s*$/u, '')), applied ? normalized(applied[1]) : ''];
     }).filter(label=>label && !HR_FILTER_NAMES.test(label));
@@ -881,8 +882,8 @@
   function peopleCountrySelected(country) {
     assertPage('standard','search');
     const toolbar=hrToolbar();
-    return [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"], button, [role="button"]') || [])].some(n=>visible(n) &&
-      (n.checked || n.getAttribute('aria-checked') === 'true' || n.matches('button, [role="button"]')) && hrFilterLabel(n) === normalized(country));
+    return [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"], button, [role="button"], label') || [])].some(n=>visible(n) &&
+      (n.checked || n.getAttribute('aria-checked') === 'true' || n.matches('button, [role="button"], label')) && hrFilterLabel(n) === normalized(country));
   }
   function hrNextButton() {
     return nextButton() || [...(document.querySelector('main')?.querySelectorAll('button') || [])].find(button=>visible(button) && /^(next|next page)$/i.test(button.getAttribute('aria-label') || text(button)) && button.parentElement?.querySelector(css('search.pageButton')));
