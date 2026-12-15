@@ -953,69 +953,6 @@ func (q *Queries) NewJobadderFileID(ctx context.Context) (string, error) {
 	return column_1, err
 }
 
-const searchJobadderPeople = `-- name: SearchJobadderPeople :many
-SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at
-FROM jobadder_person
-WHERE candidate_id IS NULL AND erased_at IS NULL
-  AND ((cardinality($1::text[]) > 0
-        AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest($1::text[]) AS w)))
-    OR ($2::text <> '' AND phone_digits LIKE '%' || $2::text || '%'))
-ORDER BY last_active_at DESC NULLS LAST, id
-LIMIT $3
-`
-
-type SearchJobadderPeopleParams struct {
-	Words    []string
-	Digits   string
-	RowLimit int32
-}
-
-type SearchJobadderPeopleRow struct {
-	ID              string
-	JobadderID      string
-	FirstName       string
-	LastName        string
-	Email           *string
-	Phone           *string
-	Mobile          *string
-	CurrentTitle    *string
-	CurrentEmployer *string
-	LastActiveAt    *time.Time
-}
-
-// Candidate search's archive people (not brought in yet: those are
-// candidates now): every word in the name or email, or the phone's digits.
-func (q *Queries) SearchJobadderPeople(ctx context.Context, arg SearchJobadderPeopleParams) ([]SearchJobadderPeopleRow, error) {
-	rows, err := q.db.Query(ctx, searchJobadderPeople, arg.Words, arg.Digits, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchJobadderPeopleRow
-	for rows.Next() {
-		var i SearchJobadderPeopleRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.JobadderID,
-			&i.FirstName,
-			&i.LastName,
-			&i.Email,
-			&i.Phone,
-			&i.Mobile,
-			&i.CurrentTitle,
-			&i.CurrentEmployer,
-			&i.LastActiveAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const setJobadderCompensation = `-- name: SetJobadderCompensation :exec
 INSERT INTO jobadder_person_compensation (person_id, tenant_id, fields, original)
 VALUES ($1, app_current_tenant(), $2, $3)
