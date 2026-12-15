@@ -435,10 +435,25 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - **How the reads went.** Each read counts as worked or failed (by read:
   profile, experience, company page, people search, job search, job ad...,
   and companion version). HyPlug is told with the hourly ask and soon after a
-  failure; a failed read also sends the page's outline (tag names, ids and
-  classes, how deep: never text, names, links or other attributes). Owners
-  and admins see the last 7 days in **Settings › LinkedIn companion**, and the
-  server's alert email says when a read keeps failing.
+  failure. A failed read also sends a private **page sample** (1.207.0,
+  `pagesample.js`, put into the tab only then): the page's elements (up to
+  1500, 80 KB) with their roles, aria-*, componentkey, data-test* and class
+  names, links reduced to the kind of page ("/in/*"), and only LinkedIn's own
+  words (People, Current companies, Connect, Next, Present...) and the values
+  HyPlug asked the read for (as {{company}}, {{country}}, {{keywords}});
+  every other word becomes its shape ("Aa·3"), so never a name, title,
+  message, email, phone number or profile address. With it go the page
+  locations the read looked for. HyPlug's server checks it again before
+  keeping it (the same words: `samplewords.json`, a test keeps them equal).
+  Owners and admins see the last 7 days in **Settings › LinkedIn companion**
+  ("LinkedIn changed the people search", Copy page sample, Suggest a fix),
+  and the server's alert email says when a read keeps failing.
+- **A suggested fix.** An owner or admin may ask HyPlug's AI for new
+  selectors for the places the sample shows are gone; each is checked
+  against the sample (how many it finds there before and after) and applied
+  only when they say so. An applied fix is served to every companion of the
+  agency with the page locations (a version above the server's file), within
+  the hour, and can be undone.
 - **Off switches.** An owner or admin may turn an action off for everyone in
   the agency (Connect + note, Add to HyPlug, Import CV / Create job on
   WhatsApp Web and in LinkedIn messages, Save this job ad). The side panel
@@ -474,7 +489,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
 - `home.js`: the store package's HyPlug (`HOME`), connected by itself at install, update and start (1.22.0; loaded by `worker.js` and the popup).
 - `opentabs.js`: after an install, update or reload, puts this version's page scripts into the LinkedIn, WhatsApp Web and HyPlug tabs already open (1.21.0; loaded by `worker.js`).
-- `linkedinfind.js`: where things are on LinkedIn's pages, the readers' one table, and a failed page's outline;
+- `linkedinfind.js`: where things are on LinkedIn's pages, the readers' one table, and the places a page's reads looked for;
+  `pagesample.js`: a failed page's private sample (1.207.0);
   `pagelocations.js`: HyPlug's page locations, off switches and read counts (1.21.0; see Kept working when LinkedIn changes).
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
@@ -489,7 +505,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   them, `test/jobreader.test.mjs`: the job-search and job-ad readers,
   `test/jobsearch.test.mjs`: Find on LinkedIn bound to its tab, and
   `test/paneljob.test.mjs`: Save this job ad, `test/pagelocations.test.mjs`:
-  the page locations, read counts, redraws and off switches, and
+  the page locations, read counts, redraws and off switches,
+  `test/pagesample.test.mjs`: a failed page's private sample, and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
 

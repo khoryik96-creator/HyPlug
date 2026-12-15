@@ -218,7 +218,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
     failed = true;
     throw safeError(timedOut(last));
   } catch (e) {
-    if (failed && !op.cancelled) await pages.note(kind, false, await pages.outlineOf(tab.id)).catch(() => undefined);
+    if (failed && !op.cancelled) await pages.note(kind, false, await pages.sampleOf(tab.id, op.asked)).catch(() => undefined);
     throw e;
   } finally {
     await closeOwned(tab.id, url); await persist();
@@ -291,6 +291,7 @@ async function peoplePage(op, args) {
   if (args.page > 1) url.searchParams.set('page', String(args.page));
   let waiting = '';
   let value;
+  op.asked = {company: args.company_name, country: args.country || '', keywords: `${args.keywords}, ${args.query}`}; // kept as {{company}}... in a failed page's sample
   try {
     value = await withTab(op, url.href, async tabId => {
       const read = await inject(tabId, (company, country, keywords) => {
@@ -375,6 +376,7 @@ async function companySearch(op, args) {
   const url = new URL('https://www.linkedin.com/search/results/companies/');
   url.searchParams.set('keywords', name);
   url.searchParams.set('origin', 'SWITCH_SEARCH_VERTICAL');
+  op.asked = {company: name};
   const value = await withTab(op, url.href, tabId => injectCompany(tabId, n => {
     try { return globalThis.HiringplugCompany.readSearch(n); } catch { return {failed: true}; }
   }, [name], 'The LinkedIn results could not be read.'), undefined,
