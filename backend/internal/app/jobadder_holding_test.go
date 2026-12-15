@@ -10,6 +10,7 @@ package app_test
 import (
 	"context"
 	"strings"
+	"time"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -186,4 +187,44 @@ func TestJobAdderClearRemovesOnlyWhatNeverWentLive(t *testing.T) {
 	assert.Equal(t, 1, c.People.Added)
 	assert.Equal(t, [2]int{0, 0}, [2]int{c.Jobs.Added, c.Placements.Added})
 	assert.Equal(t, live, liveFromJobAdder(t, tenant.ID))
+}
+
+// Someone brought into HyPlug while hp jobadder-clear runs is never removed:
+// the clear waits for their bring-in and reads them again (it removed their
+// archive row, and with it the link to their candidate, before 1.206.2).
+func TestJobAdderClearLeavesSomeoneBroughtInWhileItRuns(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	_, err := a.importJobAdder(tenant.ID, syntheticJobAdder(), false)
+	require.NoError(t, err)
+	ben := archivePerson(t, tenant.ID, "8")
+	cand := a.createCandidate(tenant.Users[api.RoleRecruiter].Token, map[string]any{"firstName": "Ben", "lastName": "Lim"})
+
+	// Ben's bring-in, not committed yet.
+	bringing, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = bringing.Rollback(ctx) }()
+	_, err = bringing.Exec(ctx, `UPDATE jobadder_person SET candidate_id = $2, brought_at = now() WHERE tenant_id = $1 AND id = $3`,
+		tenant.ID, cand.Id, ben)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	var out jobadder.Cleared
+	go func() {
+		var err error
+		out, err = a.modules.Jobadder.Clear(ctx, jobadder.ClearOptions{Tenant: tenant.ID})
+		done <- err
+	}()
+	// The clear reaches Ben's row and waits for the bring-in.
+	require.Eventually(t, func() bool {
+		return adminText(t, `SELECT count(*)::text FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%jobadder_person%'`) != "0"
+	}, 20*time.Second, 50*time.Millisecond)
+	require.NoError(t, bringing.Commit(ctx))
+	require.NoError(t, <-done)
+
+	assert.Equal(t, 2, out.People, "Aina and Chua, never brought in")
+	assert.Equal(t, cand.Id, adminText(t, `SELECT candidate_id FROM jobadder_person WHERE tenant_id = $1 AND id = $2`, tenant.ID, ben),
+		"Ben's archive row stays, linked to his candidate")
 }

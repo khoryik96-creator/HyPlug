@@ -440,10 +440,15 @@ func (q *Queries) JobadderPeopleKeys(ctx context.Context, ids []string) ([]Jobad
 const jobadderPeopleToClear = `-- name: JobadderPeopleToClear :many
 SELECT id FROM jobadder_person
 WHERE candidate_id IS NULL AND erased_at IS NULL AND NOT id = ANY($1::text[])
+FOR UPDATE
 `
 
 // hp jobadder-clear: the archive people never brought into HyPlug (nor
 // deleted for good there, nor named by a placement made live), to remove.
+// Locked, as Bring into HyPlug locks the one it brings in: someone brought
+// in while the clear runs is either brought in first (and left out here,
+// read again once their bring-in commits) or waits for the clear (and is
+// gone).
 func (q *Queries) JobadderPeopleToClear(ctx context.Context, inUse []string) ([]string, error) {
 	rows, err := q.db.Query(ctx, jobadderPeopleToClear, inUse)
 	if err != nil {
