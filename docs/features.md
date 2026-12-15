@@ -514,6 +514,27 @@ in. A person is brought in once. JobAdder's dates never send an email or start
 an automation, a reminder or an invoice. Audited with ids, counts and field
 names only.
 
+**From JobAdder: the archive's CV check** ✅ (1.206.0; see
+[the JobAdder migration](jobadder-migration.md#implemented-the-archives-cv-check-1206)):
+before anyone is brought in, owners and admins (`jobadder.cv_check:manage`)
+**Read the archive's CVs** (Import › JobAdder archive › **Archive CV check**,
+`#/jobadder/cv-check`, or `hp jobadder-read-cvs`): each archive person's newest
+résumé is read in the background by HyPlug's own CV reader (the rules first,
+the AI only where reading a CV would use it, through the company's provider and
+allowance, never the salary), and nobody becomes a candidate. What it says is
+compared with JobAdder's fields and sorted: **fixed from the CV** (a name that
+is not one, such as "Resume", "CV Final", "JobAdder Candidate" or an email; a
+name the CV writes fuller, such as "Priya" to "Priya a/p Subramaniam"; a name in
+capitals; a job title, employer or location JobAdder has none of, or older than
+the CV; a missing email or phone), and **names that don't match their CV**
+(nothing changes until someone accepts the CV's). The page shows each group
+with its count, each person with JobAdder's value beside the CV's, and
+**Accept**, **Skip**, **Undo** and **Accept all**; an archive person's page
+shows the same under **From their CV** ("Will be brought into HyPlug as …").
+**Bring into HyPlug** uses what was accepted; JobAdder's record stays as it
+was and search finds them by JobAdder's name too (once brought in, that opens
+the candidate). Audited with ids, counts and field names only.
+
 **From JobAdder: clients, jobs, placements and invoices** ✅ (1.196.0, part 2
 of 2). The same import brings JobAdder's companies and contacts, found among
 HyPlug's by the duplicate rules' exact keys only (a company's website address,

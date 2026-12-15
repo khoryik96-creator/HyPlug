@@ -214,6 +214,88 @@ through each module's own import function in the batch's transaction:
 Recruiters are not matched to HyPlug users yet (imported placements credit no
 one); applications and the reconciliation report below are not built.
 
+## Implemented: the archive's CV check (1.206.0)
+
+JobAdder's own fields are often wrong in ways a person's résumé is not: a
+candidate named after their file ("Resume", "CV Final"), JobAdder's placeholder
+("JobAdder Candidate"), an email typed as the name, one word where the CV gives
+the whole name, or a job title years old. Before anyone is brought in, the
+résumés are read and what they say is compared with JobAdder's fields.
+
+**Reading.** `hp jobadder-read-cvs -company tnt_... [-limit N] [-again]
+[-dry-run] [-wait 10m]`, or **Read the archive's CVs** on the Archive CV check
+page (`#/jobadder/cv-check`, owners and admins: `jobadder.cv_check:manage`),
+queues each archive person's newest résumé (a file JobAdder typed as a résumé
+first, else their newest file of their own, by JobAdder's date; one larger
+than an upload is left out and counted). A text, RTF or ODT file is read on
+the server; others are read by the AI worker (`jobadder.cv_extract`). The
+text is then read exactly as a CV uploaded to HyPlug is (`jobadder.cv_read`:
+the rules first, the learned scorer, and the AI only where a CV's reading
+would use it, with the company's provider and allowance, counted as CV
+reading; the AI gets the text with salary figures taken out). What it read is
+checked against the text (values not found in it are dropped) and kept beside
+the archive person (`jobadder_cv_reading`, migration 00312, row-level security:
+`documents:read` and candidate scope All, as their files). Nobody becomes a
+candidate. A person read before is left (their newest résumé read or being
+read) unless `-again`; a newer résumé from a later import, or a reading stuck
+a day, is read at the next run. A later import that changes a person forgets
+what was read of them, so they are read again.
+
+**Sorting** (`SortName`, `SortFields`: pure rules, unit tested on made-up
+Malay, Chinese and Indian names). Names are compared word by word, ignoring
+capitals, spacing, titles (Mr, Puan, Encik, Dato', Datin, Dr, Haji...) and
+the joining words (bin, binti, bt, anak, a/l, a/p, s/o, d/o), with common spellings taken as one (Mohd and Muhammad, Abd and Abdul,
+Nor and Nur):
+
+- **Fixed from the CV** (used at Bring into HyPlug unless undone):
+  JobAdder's name is not a name (a file or document word, its placeholder, an
+  email, empty); the CV's name holds all of JobAdder's words and more ("Priya"
+  to "Priya a/p Subramaniam", "Ahmad Faizal" to "Ahmad Faizal bin Hassan");
+  or only capitals or spacing differ ("LIM KOK SENG" to "Lim Kok Seng"; a CV
+  in capitals never replaces a name written properly).
+- **Left as JobAdder has it**: the same name, or JobAdder's is the fuller one.
+- **Names that don't match their CV** (conflict): neither name holds the
+  other ("Tan Wei Ming" in JobAdder, "Wong Siew Lan" on the CV: someone
+  else's CV, or a changed name). Nothing of that person is changed, the other
+  fields included, until a person accepts the CV's name. One word that is
+  not in the CV's name is a conflict too, not a fix.
+- **Job title, employer, location**: filled when JobAdder has none; replaced
+  when the CV is newer than JobAdder's last update of the person (the résumé's
+  date in JobAdder, else its latest job's start) and the two differ. **Email
+  and phone** are only ever filled, never replaced.
+
+**Review.** The Archive CV check page shows how far the reading is and the
+groups with their counts ("212 names that don't match their CV", "380 names
+fixed from the CV"), conflicts first; each row is JobAdder's value beside the
+CV's, with **Accept** and **Skip**, **Undo** for a fix in use, and **Accept
+all** / **Undo all** for a group (`jobadder_cv_fix`; a person's decision on
+the same values stays when the résumé is read again). An archive person's page
+shows the same under **From their CV**. Only people still in the archive
+change; once brought in, what was used stays.
+
+**Bring into HyPlug** uses the accepted values in place of JobAdder's (the
+name split at its first space, as a CV's reading is); joining a candidate
+already here still fills only their empty fields, so nothing a person set in
+HyPlug is replaced. The audit entry lists the fields taken from the CV
+(`fromCV`), never their values.
+
+**Keeping JobAdder's name findable.** HyPlug has no second-name (alias) field
+on candidates, and adding one would touch every search and duplicate rule.
+Instead JobAdder's record is never changed: its name stays on the archive
+row, and archive search finds a person by either name (JobAdder's, or the
+CV's once accepted). After they are brought in under the CV's name, searching
+JobAdder's name still finds their archive row, which opens the candidate
+("In HyPlug"). A candidate search for the old name therefore shows them in
+the "From JobAdder" box rather than among candidates.
+
+**The CV reader learns.** A name fix an owner or admin skipped (the reader
+read the name wrong) is kept, once that résumé becomes one of the
+candidate's CVs at bring-in, as a correction of its reading (the corrections
+the CV reader learns from, 1.194.0).
+
+Audited with ids, counts and field names only (`jobadder.cvs_queued`,
+`jobadder.cv_read`, `jobadder.cv_fixes_decided`): no names, values or salary.
+
 ## Remaining projection, import and reconciliation
 
 ```mermaid

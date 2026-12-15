@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.206.0
+- Owners and admins can read the JobAdder archive's CVs before bringing people in (Import › Archive CV check). Names like "Resume" or an email are replaced by the name on the CV, short names made full, and empty job titles and employers filled. JobAdder's name still finds them.
+- A name that doesn't match the CV is never changed on its own: check those first under "names that don't match their CV", and Accept or Skip. Any fix can be undone while the person is still in the archive.
+
 ## 1.204.1
 - A current bonus of "1-2 months" is left out only when nothing calls it guaranteed or fixed, and a salary said with it is asked about, never dropped. "Rs. 25000 - Rs. 30000" reads as a range. A job opened from a mention in the bell shows its Notes & activity again.
 - The record you are on keeps its tab when many open behind it, and reopens on a tab a bell link opened. Add company from a job shows More details open when a field there is mandatory or stopped the save. An old unsaved call no longer brings back how it ended.
