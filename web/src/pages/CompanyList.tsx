@@ -1,7 +1,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { StaleFilter, StaleTag } from "../components/StaleTag";
-import { OwnerFilter, useOwners } from "../components/OwnerFilter";
+import { StaleCheck, StaleTag } from "../components/StaleTag";
+import { OwnerFilter, useOwners, useOwnersChip } from "../components/OwnerFilter";
+import { type FilterChip, FilterChips, FilterSelect, ListFilters } from "../components/search/ListFilters";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { companiesKey } from "../api/keys";
@@ -52,6 +53,8 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   const [category, setCategory] = useState("");
   const [stale, setStale] = useState(() => hashParam("stale") === "1"); // from the morning email's link
   const [owners, setOwners] = useOwners(); // whose: kept in the address
+  const ownerChip = useOwnersChip(owners, meId);
+  const [filtering, setFiltering] = useState(false); // the Filters panel is open
   const fs = useFieldSettings();
   const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set()); // to put in a folder
@@ -90,25 +93,33 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   const tableRef = useRef<HTMLTableElement>(null);
   const moveColumn = useColumnMove(tableRef, columns.order, columns.save);
   const widths = useColumnWidths("companies", ["name", ...columns.order, ...(folders.hasFolders ? ["folders"] : [])], tableRef);
-
+  // The filters on, as chips under the search bar; their number is on the Filters button.
+  const chips: FilterChip[] = [
+    ...(type ? [{ label: `Type: ${COMPANY_TYPE[type]}`, clear: () => { setType(""); } }] : []),
+    ...(category ? [{ label: `Category: ${fs.label("company_category", category)}`, clear: () => { setCategory(""); } }] : []),
+    ...(ownerChip ? [{ label: ownerChip, clear: () => { setOwners([]); } }] : []),
+    ...(stale ? [{ label: "Not touched in a year", clear: () => { setStale(false); } }] : []),
+  ];
+  const clearAll = () => { setType(""); setCategory(""); setOwners([]); setStale(false); };
 
   return (
     <main className="list-page">
       <h2 className="visually-hidden">Companies</h2>
       <div className="list-top">
         <BooleanSearchBox value={q} onChange={setQ} label="Search companies" placeholder="Search by name, website or phone, or AND, OR, NOT…">
-          <select aria-label="Type" className={`search-pill${type ? " on" : ""}`} value={type} onChange={(e) => { setType(e.target.value as TypeFilter); }}>
-            <option value="">All types</option>
-            {keysOf(COMPANY_TYPE).map((t) => <option key={t} value={t}>{COMPANY_TYPE[t]}</option>)}
-          </select>
-          <select aria-label="Category" className={`search-pill${category ? " on" : ""}`} value={category} onChange={(e) => { setCategory(e.target.value); }}>
-            <option value="">All categories</option>
-            {fs.options("company_category").filter((o) => o.key !== UNKNOWN_CATEGORY).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-          </select>
-          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
-          <StaleFilter on={stale} onChange={setStale} />
+          <ListFilters on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
+            <FilterSelect label="Type" value={type} onChange={(v) => { setType(v as TypeFilter); }}>
+              <option value="">All types</option>
+              {keysOf(COMPANY_TYPE).map((t) => <option key={t} value={t}>{COMPANY_TYPE[t]}</option>)}
+            </FilterSelect>
+            <FilterSelect label="Category" value={category} onChange={setCategory}>
+              <option value="">All categories</option>
+              {fs.options("company_category").filter((o) => o.key !== UNKNOWN_CATEGORY).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </FilterSelect>
+            <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
+            <StaleCheck on={stale} onChange={setStale} />
+          </ListFilters>
         </BooleanSearchBox>
-        <a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>
         {canExport && <ExportButton what="companies" run={(format) => {
           const query = new URLSearchParams({ format });
           if (folder) query.set("folder", folder);
@@ -128,8 +139,9 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
           onSaved={(c) => { window.location.hash = `#/companies/${c.id}`; }}
         />
       )}
+      {!filtering && <FilterChips chips={chips} onClearAll={clearAll} />}
       <ListSearchError error={list.error} />
-      <WithFolders view={folders}>
+      <WithFolders view={folders} tools={<a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>}>
       {canFolders && items && (
         <div className="list-meta">
           <span role="status">{items.length}{list.hasNextPage ? "+" : ""} compan{items.length === 1 ? "y" : "ies"}</span>

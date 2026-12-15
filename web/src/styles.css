@@ -964,6 +964,8 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .posting-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem 0.75rem; padding: 0.6rem 0.8rem; }
 .posting-card-title { font-size: 0.98rem; }
 .posting-card-actions { margin-left: auto; }
+/* The last icons' tips open leftwards from their right edge: centred, they ran past the window and made it scroll sideways. */
+.posting-card-actions .icon-action:nth-last-child(-n+2)[data-tip]::after { left: auto; right: 0; transform: none; }
 .posting-card-body { border-top: 1px solid var(--line, #e5e7eb); padding: 0.6rem 0.8rem 0.8rem; }
 .posting-card-body > .segmented { margin-bottom: 0.6rem; }
 .jd-columns.single { grid-template-columns: 1fr; }
@@ -1698,7 +1700,6 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .dupe-group { padding: 0.7rem 1rem; }
 .dupe-group ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
 .dupe-why { display: inline-block; font-size: 0.78rem; font-weight: 700; color: #93500a; background: #fff1cc; border-radius: 999px; padding: 0.1rem 0.6rem; }
-.list-top .dupes-link { white-space: nowrap; font-size: 0.85rem; }
 /* Candidates › Possible duplicates and Settings › Merged candidates (1.192.0) */
 .dupe-pair { padding: 0.8rem 1rem; }
 .dupe-pair-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; }
@@ -2060,7 +2061,10 @@ td > .doc-btn { white-space: nowrap; }
 .new-ad-menu button > span { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
 .new-ad-menu svg { flex: none; margin-top: 2px; }
 .posting-card-name { display: grid; gap: 0.2rem; min-width: 0; }
-.posting-card-views { margin-bottom: 0.5rem; gap: 0.5rem; flex-wrap: wrap; }
+/* A job ad's choice of version (icons) beside Rewrite with AI, at the right. */
+.posting-tools { margin-left: auto; gap: 0.5rem; align-items: center; flex-wrap: nowrap; }
+.posting-tools-row { margin-bottom: 0.5rem; gap: 0.5rem; }
+.segmented.icon-views > button { padding: 0.35rem 0.6rem; display: inline-flex; align-items: center; }
 .blind-rewrite-row { gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .blind-rewrite-row:empty { display: none; }
 .blind-check { flex: 1; }

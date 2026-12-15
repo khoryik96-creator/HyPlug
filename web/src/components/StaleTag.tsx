@@ -14,7 +14,11 @@ export function StaleTag({ touchedAt }: { touchedAt: string }) {
   return <span className="stale-tag" title={`Nobody has edited it, written a note, emailed or opened a job for it since ${formatWhen(touchedAt)}`}>Not touched in a year</span>;
 }
 
-/** The lists' filter pill: only records nobody touched for a year. */
-export function StaleFilter({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return <button type="button" className={`search-pill${on ? " on" : ""}`} aria-pressed={on} onClick={() => { onChange(!on); }}>Not touched in a year</button>;
+/** The lists' filter, in their Filters panel: only records nobody touched for a year. */
+export function StaleCheck({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="list-filters-check">
+      <input type="checkbox" checked={on} onChange={(e) => { onChange(e.target.checked); }} />Not touched in a year
+    </label>
+  );
 }

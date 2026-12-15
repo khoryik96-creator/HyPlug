@@ -189,15 +189,15 @@ describe("top bar", () => {
     expect(within(menu()).getByRole("link", { name: "Your account" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("keeps Leads, Reports and Import under More, which names the one open", async () => {
+  it("shows Leads on the bar itself (1.197.3), keeps Reports and Import under More, which names the one open", async () => {
     signedIn([...RECRUITER, "leads:read", "reports:read"], "#/reports");
     const nav = await screen.findByRole("navigation", { name: "Main" });
     const more = await within(nav).findByLabelText("More pages");
     await waitFor(() => { expect(more.textContent).toContain("Reports"); }); // on the Reports page
-    expect(within(nav).getByRole("link", { name: "Leads" }).closest(".menu-list"), "not on the bar itself").toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Leads" }).closest(".menu-list"), "on the bar, one click away").toBeNull();
     fireEvent.click(more);
     const list = nav.querySelector(".menu-list") as HTMLElement;
-    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Leads", "Reports", "Import"]);
+    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Reports", "Import"]);
     expect(within(list).getByRole("link", { name: "Reports" }).getAttribute("aria-current")).toBe("page");
   });
 
