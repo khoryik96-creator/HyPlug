@@ -8,10 +8,8 @@
 // works as before, without it.
 import type { Schemas } from "../api/client";
 import { getToken, signedInAs } from "../auth";
-import { CALL_OUTCOME } from "../labels";
 import type { CallAnswers } from "./CallItems";
 import type { CallWaits, KeptCall } from "./dictation/RecordCall";
-import { localDay } from "./noteDates";
 
 const PREFIX = "hiringplug.callDraft:";
 /** A draft written by another shape of the form is not read. */
@@ -113,8 +111,8 @@ export function setDraftsOwner(person: string): void {
 
 // What every call page keeps: its sections, other notes, the call notes not
 // sorted yet, the sensitive tick and the recorded call (its words as text:
-// the sound itself is never kept), and how the call ended with Call back's
-// day (1.195.0).
+// the sound itself is never kept). How the call ended with Call back's day
+// (1.195.0) is no longer brought back from a draft (1.204.1).
 export interface CallParts {
   answers: CallAnswers;
   other: string;
@@ -151,12 +149,10 @@ export function callPartsOf(d: CallDraftData, may: CallMay): CallParts {
   const c = d.call;
   const call = isDraftObject(c) && typeof c.text === "string" && typeof c.seconds === "number"
     ? { text: c.text, seconds: c.seconds, keep: c.keep === true && may.keep } : null;
-  const outcome = typeof d.outcome === "string" && Object.hasOwn(CALL_OUTCOME, d.outcome) ? d.outcome as Schemas["CallOutcome"] : null;
-  // Call back's day, unless it has gone by meanwhile (the server takes none before yesterday: time zones).
-  const remindOn = outcome === "call_back" && typeof d.remindOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.remindOn)
-    && d.remindOn >= localDay(-1) ? d.remindOn : null;
+  // How the call ended (and Call back's day) in a draft written before 1.200.2 is not brought back: the forms no
+  // longer show it, so it could be neither seen nor taken off, and would be saved with every call after.
   return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits,
-    outcome, remindOn };
+    outcome: null, remindOn: null };
 }
 
 /** Who else joined a client meeting or internal interview, as kept in a draft (1.155.0): user ids, at most ten. */

@@ -139,6 +139,17 @@ describe("a record opened again (1.204.0)", () => {
     expect(screen.getByText(`All open (${String(MAX_TABS)})`)).toBeTruthy();
   });
 
+  it("never closes the tab of the page on screen at the cap, when records are opened behind it", () => {
+    window.location.hash = "#/candidates/cand_01here";
+    renderWithClient(<OpenTabs hash="#/candidates/cand_01here" />);
+    act(() => { for (let n = 10; n < 10 + MAX_TABS; n++) openTab(`#/jobs/jo_01j${String(n)}`, "job", true, true); }); // Ctrl-clicked from it
+    const open = [...strip().querySelectorAll(".open-tab a")].map((a) => a.getAttribute("href"));
+    expect(open, "the page you are on keeps its tab").toContain("#/candidates/cand_01here");
+    expect(open).not.toContain("#/jobs/jo_01j10"); // the oldest of the others went
+    expect(screen.getByText(`All open (${String(MAX_TABS)})`)).toBeTruthy();
+    window.location.hash = "";
+  });
+
   it("ranks tabs by when they were opened, the oldest kept before 1.204.0 by their place (pure)", () => {
     const list = [{ h: "old1" }, { h: "late", at: 9 }, { h: "old2" }, { h: "mid", at: 3 }];
     expect(newestFirst(list).map((t) => t.h)).toEqual(["late", "mid", "old2", "old1"]);

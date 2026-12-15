@@ -31,8 +31,9 @@ import { useRememberedSection } from "../components/rememberedSection";
 
 type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "links" | "assistant";
 
-// Tabs a link may open (?tab=): the bell's "Blind ad ready" and "Ad published" open the ads, a client's answer the client links.
-const LINKED: JobTab[] = ["ads", "links"];
+// Tabs a link may open (?tab=): the bell's "Blind ad ready" and "Ad published" open the ads, a client's answer the client
+// links, a note's mention or reminder the activity (over the section last open there, 1.204.1).
+const LINKED: JobTab[] = ["activity", "ads", "links"];
 
 /** One job: the pipeline on top, the rest in tabs. Render it with key={id} so edit state never carries over. */
 export function JobDetail({ id, permissions }: { id: string; permissions: Permission[] }) {

@@ -1938,7 +1938,8 @@ the ad you are viewing, and AI-suggested titles.
   unless chosen), listed on the company's page. A company not in HyPlug yet is
   added from the form's Company box (**+ Add company**: a short Add company in
   a dialog, led by a search of LinkedIn for the name typed, run as it opens;
-  picking a result fills in its details, the rest folds under More details),
+  picking a result fills in its details, the rest folds under More details,
+  shown open when one of them is mandatory or stopped the save),
   and a hiring contact from the end of the
   Hiring contact dropdown (**+ Add contact** under it, at the chosen company); once
   saved each is chosen, and what was typed in the job stays (1.201.0, for

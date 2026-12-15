@@ -52,6 +52,7 @@ func TestExpectedSalary(t *testing.T) {
 		// The currency written again after the dash (1.200.1).
 		{"rm25000 - rm 30000", 25000, 30000}, {"RM25,000 to RM30,000", 25000, 30000},
 		{"SGD 8000 - SGD 9000", 8000, 9000}, {"S$5k - S$6k", 5000, 6000}, {"rm 25k-rm30k", 25000, 30000},
+		{"Rs. 25000 - Rs. 30000", 25000, 30000}, {"SGD5k-SGD 6k", 5000, 6000}, {"RM 25,000 to RM 30,000 + 2 months", 25000, 30000},
 	} {
 		t.Run(tc.raw, func(t *testing.T) {
 			r := Calculate("16k + 400 allowance + 13.5th bonus", tc.raw, DefaultRules())
@@ -161,8 +162,13 @@ func TestBonusRangeIsExcluded(t *testing.T) {
 		assert.Contains(t, r.Excluded[0], "bonus", raw)
 		assert.Equal(t, []string{"A bonus given as a range of months is performance-based, so it is excluded."}, r.Warnings, raw)
 	}
-	for _, raw := range []string{"29.5k + 2-3 months guaranteed bonus", "29.5k + 500-800 allowance"} {
+	for _, raw := range []string{"29.5k + 2-3 months guaranteed bonus", "29.5k + 500-800 allowance",
+		// Called guaranteed or fixed after the bonus, a bonus in money, or a salary said with the bonus: asked, never left out.
+		"29.5k + 1-2 months bonus guaranteed", "rm 20k + bonus 2-3 months fixed", "16k + bonus RM 2000-3000",
+		"25k-30k inclusive of bonus", "RM 29,500 with 1-2 months bonus"} {
 		r := Calculate(raw, "", DefaultRules())
 		assert.Contains(t, r.Warnings, "Choose one fixed salary or guaranteed bonus figure, not a range.", raw)
+		assert.Empty(t, r.Excluded, raw)
+		assert.True(t, r.ReviewRequired, raw)
 	}
 }
