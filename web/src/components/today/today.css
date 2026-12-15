@@ -9,7 +9,10 @@
 .td-filters button.on, .td-filters button.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 .td-last { margin: 0.4rem 0 0; color: var(--muted); }
 .td-empty { margin: 1rem 0 0.25rem; }
-.td-rows { list-style: none; margin: 0.5rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+.td-rows { position: relative; list-style: none; margin: 0.5rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+/* Five rows shown (at most 60% of the screen, for phones), the rest scroll within the list (fiveRows.ts measures them). */
+.td-rows[data-capped] { max-height: min(var(--rows-high), 60vh); overflow-y: auto; border-bottom: 1px solid var(--line); }
+.td-menu .menu-list.up { top: auto; bottom: calc(100% + 4px); }
 .td-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 0.5rem 0.95rem; align-items: center; padding: 0.85rem 0.25rem; border-top: 1px solid var(--line); }
 .td-row:first-child { border-top: 0; }
 .td-kind { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 6px; padding: 0.25rem 0.45rem; text-align: center; line-height: 1.35; }

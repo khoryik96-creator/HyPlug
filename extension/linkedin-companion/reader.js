@@ -834,10 +834,24 @@
     if (selected.length !== 1 || actions.length !== 1) return false;
     actions[0].click(); return true;
   }
+  // The filter bar's names that are not a chosen value ("People ▾", "Current companies ▾", "1st").
+  const HR_FILTER_NAMES = /^(?:people|posts|companies|jobs|locations|current compan(?:y|ies)|past compan(?:y|ies)|actively hiring|1st|2nd|3rd\+|verified|all filters|reset|connections of|follows of|industries|schools|service categories|profile language|open to)$/;
+  // The values a people search's filter bar shows as chosen: a ticked box, or
+  // (LinkedIn, December 2026) a green pill named after its value ("Veremark ▾",
+  // "Malaysia ▾"), or one whose label says "Veremark filter is currently applied".
+  function hrChosen(toolbar) {
+    const ticked = [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"]') || [])]
+      .filter(n=>visible(n) && (n.checked || n.getAttribute('aria-checked') === 'true')).map(hrFilterLabel);
+    const pills = [...(toolbar?.querySelectorAll('button, [role="button"]') || [])].filter(visible).flatMap(n=>{
+      const applied = /(?:^|\.\s*)([^.]+?) filters? (?:is|are) currently applied/i.exec(n.getAttribute('aria-label') || '');
+      return [normalized(text(n).replace(/[\u25be\u25bc\u23f7]\s*$/u, '')), applied ? normalized(applied[1]) : ''];
+    }).filter(label=>label && !HR_FILTER_NAMES.test(label));
+    return [...ticked, ...pills];
+  }
   function readHRSearch(company, country, keywords) {
     assertPage('standard','search');
     const toolbar = hrToolbar();
-    const labels = [...(toolbar?.querySelectorAll('input[type="checkbox"], [role="checkbox"]') || [])].filter(n=>visible(n) && (n.checked || n.getAttribute('aria-checked') === 'true')).map(hrFilterLabel);
+    const labels = hrChosen(toolbar);
     if (!labels.includes(normalized(company))) return {loading:true,wait_stage:'company_filter'};
     if (country && !labels.includes(normalized(country))) return {loading:true,wait_stage:'country_filter'};
     const primary = one(document, 'search.primary');

@@ -28,14 +28,17 @@ describe("dashboard", () => {
       expect(screen.queryByRole("region", { name: gone }), gone).toBeNull();
     }
     expect(get.mock.calls.map((c) => c[0]), "nor read what they showed").not.toContain("/v1/tasks");
-    expect(order(), "under the numbers").toEqual(["kpis", "td-wrap", "CV import", "Open jobs"]);
+    expect(order(), "first, with no numbers above it").toEqual(["td-wrap", "CV import", "Open jobs"]);
+    for (const gone of ["Open jobs", "In progress", "Moved this week", "Placed in 30 days"]) {
+      expect(screen.queryByText(gone, { selector: ".kpi-label" }), `no ${gone} number (1.197.1)`).toBeNull();
+    }
     cleanup();
 
     // Saved before 1.191.0 (as the server keeps it, still naming the blocks Today replaced): Today first, the rest as saved.
     blocks(["openJobs", "needsYou", "numbers", "tasks", "import"]);
     renderWithClient(<Dashboard permissions={[...perms]} />);
     await screen.findByRole("heading", { name: "Today 9" });
-    await waitFor(() => { expect(order()).toEqual(["td-wrap", "Open jobs", "kpis", "CV import"]); });
+    await waitFor(() => { expect(order(), "the numbers it names are gone").toEqual(["td-wrap", "Open jobs", "CV import"]); });
   });
 
   it("imports profiles (with the permission), loads past imports only when asked, and has no recent moves", async () => {
@@ -64,7 +67,7 @@ describe("dashboard", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
-  it("opens a job at its stage from a number in the open jobs, and the jobs from Open jobs", async () => {
+  it("opens a job at its stage from a number in the open jobs", async () => {
     const job = { jobId: "jo_01jbz6w0m0k8q9x2r3s4t5v6w7", title: "Finance Manager", companyName: "Maju", status: "open",
       stageCounts: { applied: 0, screening: 3, submitted: 1, interview: 0, offer: 0, placed: 0 } };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/summary"
@@ -73,7 +76,6 @@ describe("dashboard", () => {
     const three = await screen.findByRole("link", { name: "3 in Screening for Finance Manager" });
     expect(three.getAttribute("href")).toBe("#/jobs/jo_01jbz6w0m0k8q9x2r3s4t5v6w7?stage=screening");
     expect(screen.getByRole("link", { name: "1 in Submitted for Finance Manager" }).getAttribute("href")).toBe("#/jobs/jo_01jbz6w0m0k8q9x2r3s4t5v6w7?stage=submitted");
-    expect(screen.getByRole("link", { name: /^Open jobs/ }).getAttribute("href")).toBe("#/jobs");
     const company = screen.getByText("Maju");
     expect(company.className, "the company sits on its own line under the job title").toContain("job-company");
     expect(company.previousElementSibling?.textContent).toBe("Finance Manager");
