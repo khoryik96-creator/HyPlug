@@ -3669,12 +3669,13 @@ accents), or add it. Excel files (.xlsx) directly: later.
 
 ## Dashboard
 
-✅ The home page: open jobs with candidates per stage, totals, candidates
-moved this week, placements in the last 30 days, and who has waited more than
-14 days in one stage. Since 1.191.0 its **Today** list (below) stands in
-for Needs you today, Your tasks, Offers to approve, Lead follow-ups and My
-upcoming interviews; the number tiles, Your activity, Import profiles, Get
-HyPlug ready and the Open jobs table stay as they were.
+✅ The home page: open jobs with candidates per stage, totals, and who has
+waited more than 14 days in one stage. Since 1.191.0 its **Today** list
+(below) stands in for Needs you today, Your tasks, Offers to approve, Lead
+follow-ups and My upcoming interviews; Your activity, Import profiles, Get
+HyPlug ready and the Open jobs table stay as they were. The number tiles
+(open jobs, in progress, moved this week, placed in 30 days) went in 1.197.1,
+at the owner's call.
 
 ✅ **Today list** (1.191.0; `today` module, `GET /v1/today`): one list of
 what needs you today, best first, at most 30 rows with how many there are in
