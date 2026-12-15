@@ -72,18 +72,6 @@ RETURNING id;
 -- name: NewJobadderFileID :one
 SELECT new_id('jaf')::text;
 
--- Candidate search's archive people (not brought in yet: those are
--- candidates now): every word in the name or email, or the phone's digits.
--- name: SearchJobadderPeople :many
-SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at
-FROM jobadder_person
-WHERE candidate_id IS NULL AND erased_at IS NULL
-  AND ((cardinality(@words::text[]) > 0
-        AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)))
-    OR (@digits::text <> '' AND phone_digits LIKE '%' || @digits::text || '%'))
-ORDER BY last_active_at DESC NULLS LAST, id
-LIMIT @row_limit;
-
 -- name: GetJobadderPerson :one
 SELECT * FROM jobadder_person WHERE id = @id AND erased_at IS NULL;
 

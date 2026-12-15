@@ -1,6 +1,6 @@
 package main
 
-// hp jobadder-import -company tnt_... [-dry-run] manifest.zip part.zip...
+// hp jobadder-import -company tnt_... [-dry-run] [-archive-only] manifest.zip part.zip...
 //
 // Brings an agency's JobAdder history into its archive (1.196.0) from
 // MigratorX's export: the manifest ZIP and every object part ZIP, in any
@@ -13,7 +13,10 @@ package main
 // HyPlug by the duplicate rules' exact keys, else made; jobs, placements
 // (their fees in the placement tables) and invoices follow. -dry-run checks
 // and counts, and writes nothing. Counts are printed, and the fees and
-// amounts invoiced per year: never a record's other values.
+// amounts invoiced per year: never a record's other values. -archive-only
+// (1.205.0) keeps the companies, contacts, jobs, placements and invoices in
+// the archive, none made live, until hp jobadder-release; the company's
+// hold is remembered, so a later run without it holds too.
 
 import (
 	"context"
@@ -29,10 +32,11 @@ import (
 )
 
 func runJobAdderImport(ctx context.Context, args []string) error {
-	c := command{name: "jobadder-import", synopsis: "-company tnt_... [-dry-run] manifest.zip part.zip...", min: 2, max: 100000}
+	c := command{name: "jobadder-import", synopsis: "-company tnt_... [-dry-run] [-archive-only] manifest.zip part.zip...", min: 2, max: 100000}
 	fs := c.flags()
 	company := fs.String("company", "", "the company the archive is for (its tnt_ id)")
 	dry := fs.Bool("dry-run", false, "check the export and count what would be imported; write nothing")
+	hold := fs.Bool("archive-only", false, "keep companies, contacts, jobs, placements and invoices in the archive (none made live) until hp jobadder-release")
 	names, err := c.parse(fs, args)
 	if err != nil {
 		return err
@@ -41,13 +45,31 @@ func runJobAdderImport(ctx context.Context, args []string) error {
 		return fmt.Errorf("-company is required: the company's tnt_ id; usage: hp %s %s", c.name, c.synopsis)
 	}
 	counts, err := app.ImportJobAdder(ctx, os.Getenv, os.Stderr, jobadder.ImportOptions{
-		Tenant: *company, DryRun: *dry, Manifest: names[0], Parts: names[1:], Progress: os.Stdout,
+		Tenant: *company, DryRun: *dry, ArchiveOnly: *hold, Manifest: names[0], Parts: names[1:], Progress: os.Stdout,
 	})
 	if err != nil {
 		return err
 	}
 	printJobAdderCounts(os.Stdout, *dry, counts)
+	printJobAdderHeld(os.Stdout, *company, counts)
 	return nil
+}
+
+// printJobAdderHeld says what a held run kept in the archive, and how to
+// make it live.
+func printJobAdderHeld(w io.Writer, company string, c jobadder.ImportCounts) {
+	if !c.Holding {
+		return
+	}
+	since := ""
+	if c.HeldSince != nil {
+		since = " (since " + c.HeldSince.UTC().Format("2 Jan 2006 15:04 UTC") + ")"
+	}
+	_, _ = fmt.Fprintf(w, "\nheld in the archive%s: nothing was made or changed in HyPlug\n", since)
+	_, _ = fmt.Fprintf(w, "held              %d companies, %d contacts, %d jobs, %d placements, %d invoices of jobs held\n",
+		c.Companies.Held, c.Contacts.Held, c.Jobs.Held, c.Placements.Held, c.Invoices.Held)
+	_, _ = fmt.Fprintf(w, "                  (a job or placement already in HyPlug is left as it is; a run after the release brings its newer extraction)\n")
+	_, _ = fmt.Fprintf(w, "                  later runs hold too; make them live with: hp jobadder-release -company %s\n", company)
 }
 
 // printJobAdderCounts says what a run did, or (dry) would do: counts, and

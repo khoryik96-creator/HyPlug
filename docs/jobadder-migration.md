@@ -214,6 +214,54 @@ through each module's own import function in the batch's transaction:
 Recruiters are not matched to HyPlug users yet (imported placements credit no
 one); applications and the reconciliation report below are not built.
 
+## Implemented: holding, the archive list, bringing many in and clearing (1.205.0)
+
+- **Archive only, then release.** `hp jobadder-import -company tnt_… -archive-only manifest.zip part.zip…`
+  imports as usual but holds the companies, contacts, jobs, placements and
+  invoices in the archive (left out as `held` on `jobadder_record`, with their
+  rows as extracted), so nothing new shows on Companies, Jobs or Placements.
+  People are kept in the archive as always. The hold is remembered per
+  company (`jobadder_hold`, migration 00311): every later run for it holds too,
+  until `hp jobadder-release -company tnt_… [-dry-run]` brings what is held in
+  through the same per-module steps and rules as a plain run (the same
+  duplicate checks, the Bin, a placement's money), links held invoices to
+  their jobs, and ends the hold. One already live (from a run before the hold)
+  is left as it is while held, and a plain run updates it after the release.
+  `-dry-run` keeps working with a hold (it prints what is held), and
+  `hp jobadder-release -dry-run` prints what a release would bring, in a
+  transaction rolled back.
+- **Already in HyPlug.** The archive list (`#/jobadder`, `GET /v1/jobadder/people`
+  with `show` = `all`, `new`, `in_hyplug` or `possible`) and an archive
+  person's page say whether they are a candidate already, by the candidates'
+  own duplicate check (the same email or LinkedIn profile, or the same phone
+  and a name that agrees; the same phone with another name is a possible
+  match), with a link to that candidate. It is read a page at a time in three
+  queries (`candidates.ArchiveMatches`, passed in from `internal/app`), on
+  keys kept on `jobadder_person` (lower-cased email, LinkedIn profile, the
+  phone's last nine digits) so 30,000 people stay quick.
+- **JobAdder's own duplicates.** Records JobAdder kept twice (another id, the
+  same email or LinkedIn, or the same phone and a name that agrees) are
+  listed on each other's page ("Also in JobAdder as …"). Bringing one in
+  brings the others in too, as the same candidate: their notes (once each)
+  and files are added, and each record is linked to it.
+- **Bringing many in.** From the list, the people ticked, or everyone the
+  search and filter find (up to 200), are brought in by a job on the core
+  queue (`jobadder.bring_batch`, `jobadder_bring_batch`), each in its own
+  transaction as the recruiter who asked (`candidates:create`; a role that
+  cannot change candidates is refused by the same duplicate rules as one at a
+  time). The list shows how far it got and then what it did: made, joined,
+  and refused with why.
+- **Clearing the archive.** `hp jobadder-clear -company tnt_… -dry-run` says
+  what would go; with `-yes` it removes, in one transaction, the archive
+  records never brought in or made live: people not brought in and not on an
+  imported placement, their notes and stored files, held or left-out
+  companies, contacts, jobs and placements, invoices on no job and runs no
+  longer used. Live records and the archive rows linked to them are never
+  touched; the audit trail has the counts only.
+
+Not built: an owner setting hiding archive people from candidate searches
+(it needs its own setting and screen).
+
 ## Remaining projection, import and reconciliation
 
 ```mermaid

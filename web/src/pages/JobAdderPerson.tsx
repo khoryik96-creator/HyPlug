@@ -1,14 +1,18 @@
 // A person kept in the JobAdder archive (1.196.0), read-only: their record
 // exactly as it was extracted (every field, in its order), their pay only
 // for roles that see salaries, their notes and files, and Bring into HyPlug.
-// Once brought in, the page links to the candidate they are.
+// Once brought in, the page links to the candidate they are. Before, it says
+// whether they are in HyPlug already, and lists the other records JobAdder
+// kept of the same person (1.205.0).
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { jobadderPersonKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { AlsoInJobAdder } from "../components/jobadder/AlsoInJobAdder";
 import { BringIn } from "../components/jobadder/BringIn";
+import { InHyPlugBadge } from "../components/jobadder/InHyPlug";
 import { archiveBadge, archiveDay, fieldPath } from "../components/jobadder/jobadder";
 import { useTabName } from "../components/openRecords";
 import { fileSize } from "./Backups";
@@ -76,13 +80,15 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
   const contact = [p.email, p.phone].filter(Boolean).join(" · ");
   return (
     <main className="roomy">
-      <a href="#/candidates">← Candidates</a>
+      <a href="#/jobadder">← JobAdder archive</a>
       <header className="archive-head">
         <h1>{p.fullName} <span className="badge jobadder">{archiveBadge(p.lastActiveAt)}</span></h1>
         {work && <div>{work}</div>}
         {contact && <div className="muted">{contact}</div>}
+        {!p.candidateId && <InHyPlugBadge match={p.inHyplug} />}
       </header>
       <BringIn person={p} canBring={permissions.includes("candidates:create")} />
+      <AlsoInJobAdder alike={p.alsoInJobadder} />
       <p className="panel archive-readonly small">
         Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {archiveDay(p.importedAt)}): nothing here can be changed.
       </p>

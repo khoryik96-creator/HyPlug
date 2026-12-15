@@ -134,6 +134,8 @@ func (im *importer) writeInvoices(ctx context.Context, tx pgx.Tx, batch []invoic
 			continue
 		}
 		switch {
+		case jobID == nil && im.hold: // on its job once released
+			c.Held++
 		case jobID == nil && jobInBin[inv.jobID]: // on its job once that is back from HyPlug's Bin
 			c.InBin++
 		case jobID == nil:

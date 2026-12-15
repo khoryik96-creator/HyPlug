@@ -25,86 +25,98 @@ var (
 )
 
 func (im *importer) jobs(ctx context.Context) error {
-	return im.eachRecord(ctx, "jobs", jobsQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
-		q := store.New(tx)
-		read := make([]Job, len(batch))
-		var contactIDs []string
-		for i, r := range batch {
-			read[i] = ReadJob(r.raw)
-			read[i].CreatedAt = im.local(read[i].CreatedAt) // its intake day and year are the agency's
-			im.counts.year(read[i].CreatedAt).Jobs++
-			if read[i].Contact.ID != "" {
-				contactIDs = append(contactIDs, read[i].Contact.ID)
+	return im.eachRecord(ctx, "jobs", jobsQuery, im.writeJobs)
+}
+
+// writeJobs writes a batch of jobs (an import's, or a release's).
+func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error {
+	q := store.New(tx)
+	read := make([]Job, len(batch))
+	var contactIDs []string
+	for i, r := range batch {
+		read[i] = ReadJob(r.raw)
+		read[i].CreatedAt = im.local(read[i].CreatedAt) // its intake day and year are the agency's
+		im.counts.year(read[i].CreatedAt).Jobs++
+		if read[i].Contact.ID != "" {
+			contactIDs = append(contactIDs, read[i].Contact.ID)
+		}
+	}
+	contacts, contactInBin, err := im.targets(ctx, tx, q, "contacts", contactIDs)
+	if err != nil {
+		return err
+	}
+	known := map[string]string{}
+	var added, updated []string
+	c := &im.counts.Jobs
+	for i, r := range batch {
+		if r.unchanged() {
+			c.Unchanged++
+			continue
+		}
+		j := read[i]
+		id, version := "", 0
+		if r.old != nil && r.old.TargetID != nil {
+			id = *r.old.TargetID
+			if r.old.TargetVersion != nil {
+				version = int(*r.old.TargetVersion)
 			}
 		}
-		contacts, contactInBin, err := im.targets(ctx, tx, q, "contacts", contactIDs)
+		if im.hold { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
+			c.Held++
+			if id == "" {
+				if _, err := im.keep(ctx, q, "jobs", r, outcome{leftOut: Held}); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		companyID, companyInBin, err := im.companyOf(ctx, tx, q, j.Company, known)
 		if err != nil {
 			return err
 		}
-		known := map[string]string{}
-		var added, updated []string
-		c := &im.counts.Jobs
-		for i, r := range batch {
-			if r.unchanged() {
-				c.Unchanged++
-				continue
+		inBin := companyInBin || contactInBin[j.Contact.ID]
+		if inBin && id != "" { // made by an earlier run: left as it is, its newer extraction for a run after the restore
+			c.InBin++
+			continue
+		}
+		out := outcome{}
+		newID, newVersion, changed := id, version, false
+		if companyID != "" && !inBin {
+			title := "JobAdder job " + r.jobadderID // a job must have a title
+			if j.Title != nil {
+				title = cut(*j.Title, 200)
 			}
-			j := read[i]
-			id, version := "", 0
-			if r.old != nil && r.old.TargetID != nil {
-				id = *r.old.TargetID
-				if r.old.TargetVersion != nil {
-					version = int(*r.old.TargetVersion)
-				}
-			}
-			companyID, companyInBin, err := im.companyOf(ctx, tx, q, j.Company, known)
-			if err != nil {
-				return err
-			}
-			inBin := companyInBin || contactInBin[j.Contact.ID]
-			if inBin && id != "" { // made by an earlier run: left as it is, its newer extraction for a run after the restore
-				c.InBin++
-				continue
-			}
-			out := outcome{}
-			newID, newVersion, changed := id, version, false
-			if companyID != "" && !inBin {
-				title := "JobAdder job " + r.jobadderID // a job must have a title
-				if j.Title != nil {
-					title = cut(*j.Title, 200)
-				}
-				in := JobIn{CompanyID: companyID, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: JobStatus(j.SourceStatus, j.Active),
-					SourceStatus: j.SourceStatus, Location: j.Location, Description: j.Description, CreatedAt: j.CreatedAt}
-				if newID, newVersion, changed, err = im.importJob(ctx, tx, id, version, in); err != nil {
-					return fmt.Errorf("job %s: %w", r.jobadderID, err)
-				}
-			}
-			switch {
-			case inBin:
-				out.leftOut = InBin
-				c.InBin++
-			case newID == "":
-				out.leftOut = "no_company"
-				c.NoCompany++
-			case id == "":
-				added = append(added, newID)
-				c.Added++
-			case changed:
-				updated = append(updated, newID)
-				c.Updated++
-			default:
-				c.Kept++ // changed in HyPlug since (or its company gone): left as it is
-			}
-			if newID != "" {
-				v := int32(newVersion) //nolint:gosec // versions are small
-				out.target, out.version = &newID, &v
-			}
-			if _, err := im.keep(ctx, q, "jobs", r, out); err != nil {
-				return err
+			in := JobIn{CompanyID: companyID, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: JobStatus(j.SourceStatus, j.Active),
+				SourceStatus: j.SourceStatus, Location: j.Location, Description: j.Description, CreatedAt: j.CreatedAt}
+			if newID, newVersion, changed, err = im.importJob(ctx, tx, id, version, in); err != nil {
+				return fmt.Errorf("job %s: %w", r.jobadderID, err)
 			}
 		}
-		return im.audited(ctx, tx, "jobadder.jobs_imported", map[string][]string{"added": added, "updated": updated})
-	})
+		switch {
+		case inBin:
+			out.leftOut = InBin
+			c.InBin++
+		case newID == "":
+			out.leftOut = "no_company"
+			c.NoCompany++
+		case id == "":
+			added = append(added, newID)
+			c.Added++
+		case changed:
+			updated = append(updated, newID)
+			c.Updated++
+		default:
+			c.Kept++ // changed in HyPlug since (or its company gone): left as it is
+		}
+		if newID != "" {
+			v := int32(newVersion) //nolint:gosec // versions are small
+			out.target, out.version = &newID, &v
+		}
+		if _, err := im.keep(ctx, q, "jobs", r, out); err != nil {
+			return err
+		}
+	}
+	return im.audited(ctx, tx, "jobadder.jobs_imported", map[string][]string{"added": added, "updated": updated})
 }
 
 // local is a moment in the agency's time zone (unchanged when none is set).
@@ -140,87 +152,99 @@ func (im *importer) importJob(ctx context.Context, tx pgx.Tx, id string, version
 }
 
 func (im *importer) placements(ctx context.Context) error {
-	return im.eachRecord(ctx, "placements", placementsQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
-		q := store.New(tx)
-		read := make([]Placement, len(batch))
-		var jobIDs, personIDs []string
-		for i, r := range batch {
-			p := ReadPlacement(r.raw)
-			read[i] = p
-			y := im.counts.year(p.StartDate)
-			y.Placements++
-			if p.Money.Unread {
-				im.counts.Placements.FeesUnread++
-			}
-			if !p.Cancelled && p.Money.FeeAmount != nil {
-				add(y.Fees, *p.Money.FeeCurrency, *p.Money.FeeAmount)
-			}
-			jobIDs, personIDs = append(jobIDs, p.Job.ID), append(personIDs, p.Person.ID)
+	return im.eachRecord(ctx, "placements", placementsQuery, im.writePlacements)
+}
+
+// writePlacements writes a batch of placements (an import's, or a release's).
+func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec) error {
+	q := store.New(tx)
+	read := make([]Placement, len(batch))
+	var jobIDs, personIDs []string
+	for i, r := range batch {
+		p := ReadPlacement(r.raw)
+		read[i] = p
+		y := im.counts.year(p.StartDate)
+		y.Placements++
+		if p.Money.Unread {
+			im.counts.Placements.FeesUnread++
 		}
-		jobs, jobInBin, err := im.targets(ctx, tx, q, "jobs", jobIDs)
-		if err != nil {
-			return err
+		if !p.Cancelled && p.Money.FeeAmount != nil {
+			add(y.Fees, *p.Money.FeeCurrency, *p.Money.FeeAmount)
 		}
-		rows, err := q.JobadderPeopleIDs(ctx, personIDs)
-		if err != nil {
-			return err
+		jobIDs, personIDs = append(jobIDs, p.Job.ID), append(personIDs, p.Person.ID)
+	}
+	jobs, jobInBin, err := im.targets(ctx, tx, q, "jobs", jobIDs)
+	if err != nil {
+		return err
+	}
+	rows, err := q.JobadderPeopleIDs(ctx, personIDs)
+	if err != nil {
+		return err
+	}
+	people := make(map[string]store.JobadderPeopleIDsRow, len(rows))
+	for _, row := range rows {
+		people[row.JobadderID] = row
+	}
+	var added, updated []string
+	c := &im.counts.Placements
+	for i, r := range batch {
+		if r.unchanged() {
+			c.Unchanged++
+			continue
 		}
-		people := make(map[string]store.JobadderPeopleIDsRow, len(rows))
-		for _, row := range rows {
-			people[row.JobadderID] = row
+		p := read[i]
+		var old *string
+		if r.old != nil {
+			old = r.old.TargetID
 		}
-		var added, updated []string
-		c := &im.counts.Placements
-		for i, r := range batch {
-			if r.unchanged() {
-				c.Unchanged++
-				continue
+		if im.hold { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
+			c.Held++
+			if old == nil {
+				if _, err := im.keep(ctx, q, "placements", r, outcome{leftOut: Held}); err != nil {
+					return err
+				}
 			}
-			p := read[i]
-			var old *string
-			if r.old != nil {
-				old = r.old.TargetID
+			continue
+		}
+		out := outcome{}
+		jobID := jobs[p.Job.ID]
+		switch {
+		case jobID == "" && old != nil: // its job left as it was: so is it
+			out.target = old
+			c.Unchanged++
+		case jobInBin[p.Job.ID]:
+			out.leftOut = InBin
+			c.InBin++
+		case jobID == "":
+			out.leftOut = "no_job"
+			c.NoJob++
+		case p.StartDate == nil:
+			out.leftOut = "no_start_date"
+			c.NoStartDate++
+		default:
+			id, err := im.importPlacement(ctx, tx, ptr(old), im.placementIn(p, jobID, people, r.jobadderID))
+			if err != nil {
+				return fmt.Errorf("placement %s: %w", r.jobadderID, err)
 			}
-			out := outcome{}
-			jobID := jobs[p.Job.ID]
 			switch {
-			case jobID == "" && old != nil: // its job left as it was: so is it
-				out.target = old
-				c.Unchanged++
-			case jobInBin[p.Job.ID]:
-				out.leftOut = InBin
-				c.InBin++
-			case jobID == "":
+			case id == "":
 				out.leftOut = "no_job"
 				c.NoJob++
-			case p.StartDate == nil:
-				out.leftOut = "no_start_date"
-				c.NoStartDate++
+			case old == nil:
+				out.target = &id
+				added = append(added, id)
+				c.Added++
 			default:
-				id, err := im.importPlacement(ctx, tx, ptr(old), im.placementIn(p, jobID, people, r.jobadderID))
-				if err != nil {
-					return fmt.Errorf("placement %s: %w", r.jobadderID, err)
-				}
-				switch {
-				case id == "":
-					out.leftOut = "no_job"
-					c.NoJob++
-				case old == nil:
-					out.target = &id
-					added = append(added, id)
-					c.Added++
-				default:
-					out.target = &id
-					updated = append(updated, id)
-					c.Updated++
-				}
-			}
-			if _, err := im.keep(ctx, q, "placements", r, out); err != nil {
-				return err
+				out.target = &id
+				updated = append(updated, id)
+				c.Updated++
 			}
 		}
-		return im.audited(ctx, tx, "jobadder.placements_imported", map[string][]string{"added": added, "updated": updated})
-	})
+		if _, err := im.keep(ctx, q, "placements", r, out); err != nil {
+			return err
+		}
+	}
+	return im.audited(ctx, tx, "jobadder.placements_imported", map[string][]string{"added": added, "updated": updated})
 }
 
 // placementIn is a placement as the placements module takes it.

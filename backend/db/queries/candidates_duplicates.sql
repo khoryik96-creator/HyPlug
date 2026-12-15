@@ -87,3 +87,22 @@ FROM candidate WHERE id = ANY(@ids::text[]);
 INSERT INTO candidate_not_duplicate (tenant_id, candidate_id, other_id, decided_by)
 VALUES (app_current_tenant(), least(@a::text, @b::text), greatest(@a::text, @b::text), coalesce(app_current_user(), 'system'))
 ON CONFLICT DO NOTHING;
+
+-- Who JobAdder archive people already are (1.205.0), a page at a time: the
+-- candidates the user may see with one of these emails (either of two),
+-- LinkedIn profiles (app_linkedin_profile's key) or numbers (international
+-- form, either of two), with their names (compared in Go).
+-- name: CandidatesWithAnyEmail :many
+SELECT id, first_name, last_name, email, alt_email FROM candidate
+WHERE binned_at IS NULL AND (email = ANY(@emails::text[]) OR alt_email = ANY(@emails::text[]))
+ORDER BY id;
+
+-- name: CandidatesWithAnyLinkedin :many
+SELECT id, first_name, last_name, app_linkedin_profile(linkedin_url)::text AS profile FROM candidate
+WHERE binned_at IS NULL AND linkedin_url IS NOT NULL AND app_linkedin_profile(linkedin_url) = ANY(@profiles::text[])
+ORDER BY id;
+
+-- name: CandidatesWithAnyPhone :many
+SELECT id, first_name, last_name, phone, alt_phone FROM candidate
+WHERE binned_at IS NULL AND (phone = ANY(@phones::text[]) OR alt_phone = ANY(@phones::text[]))
+ORDER BY id;

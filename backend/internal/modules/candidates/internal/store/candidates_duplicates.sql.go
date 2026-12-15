@@ -118,6 +118,128 @@ func (q *Queries) CandidateDuplicatePairs(ctx context.Context) ([]CandidateDupli
 	return items, nil
 }
 
+const candidatesWithAnyEmail = `-- name: CandidatesWithAnyEmail :many
+SELECT id, first_name, last_name, email, alt_email FROM candidate
+WHERE binned_at IS NULL AND (email = ANY($1::text[]) OR alt_email = ANY($1::text[]))
+ORDER BY id
+`
+
+type CandidatesWithAnyEmailRow struct {
+	ID        string
+	FirstName string
+	LastName  string
+	Email     *string
+	AltEmail  *string
+}
+
+// Who JobAdder archive people already are (1.205.0), a page at a time: the
+// candidates the user may see with one of these emails (either of two),
+// LinkedIn profiles (app_linkedin_profile's key) or numbers (international
+// form, either of two), with their names (compared in Go).
+func (q *Queries) CandidatesWithAnyEmail(ctx context.Context, emails []string) ([]CandidatesWithAnyEmailRow, error) {
+	rows, err := q.db.Query(ctx, candidatesWithAnyEmail, emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidatesWithAnyEmailRow
+	for rows.Next() {
+		var i CandidatesWithAnyEmailRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.AltEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const candidatesWithAnyLinkedin = `-- name: CandidatesWithAnyLinkedin :many
+SELECT id, first_name, last_name, app_linkedin_profile(linkedin_url)::text AS profile FROM candidate
+WHERE binned_at IS NULL AND linkedin_url IS NOT NULL AND app_linkedin_profile(linkedin_url) = ANY($1::text[])
+ORDER BY id
+`
+
+type CandidatesWithAnyLinkedinRow struct {
+	ID        string
+	FirstName string
+	LastName  string
+	Profile   string
+}
+
+func (q *Queries) CandidatesWithAnyLinkedin(ctx context.Context, profiles []string) ([]CandidatesWithAnyLinkedinRow, error) {
+	rows, err := q.db.Query(ctx, candidatesWithAnyLinkedin, profiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidatesWithAnyLinkedinRow
+	for rows.Next() {
+		var i CandidatesWithAnyLinkedinRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Profile,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const candidatesWithAnyPhone = `-- name: CandidatesWithAnyPhone :many
+SELECT id, first_name, last_name, phone, alt_phone FROM candidate
+WHERE binned_at IS NULL AND (phone = ANY($1::text[]) OR alt_phone = ANY($1::text[]))
+ORDER BY id
+`
+
+type CandidatesWithAnyPhoneRow struct {
+	ID        string
+	FirstName string
+	LastName  string
+	Phone     *string
+	AltPhone  *string
+}
+
+func (q *Queries) CandidatesWithAnyPhone(ctx context.Context, phones []string) ([]CandidatesWithAnyPhoneRow, error) {
+	rows, err := q.db.Query(ctx, candidatesWithAnyPhone, phones)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidatesWithAnyPhoneRow
+	for rows.Next() {
+		var i CandidatesWithAnyPhoneRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Phone,
+			&i.AltPhone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidatesWithPhone = `-- name: CandidatesWithPhone :many
 SELECT id::text, first_name::text, last_name::text FROM app_candidates_with_phone($1::text[], $2::text)
 `

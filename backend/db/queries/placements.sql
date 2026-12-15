@@ -293,6 +293,11 @@ VALUES (app_current_tenant(), @job_order_id::text, sqlc.narg(jobadder_person_id)
   app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING id;
 
+-- The JobAdder archive people imported placements name (hp jobadder-clear
+-- keeps them: the placement is live).
+-- name: ImportedPlacementPeople :many
+SELECT DISTINCT jobadder_person_id::text FROM placement WHERE jobadder_person_id IS NOT NULL;
+
 -- A newer extraction of an imported placement.
 -- name: UpdateImportedPlacement :execrows
 UPDATE placement SET job_order_id = @job_order_id::text, jobadder_person_id = sqlc.narg(jobadder_person_id), candidate_name = sqlc.narg(candidate_name),

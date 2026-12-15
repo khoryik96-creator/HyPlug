@@ -26,11 +26,15 @@ import (
 
 // ImportOptions is one run of the importer.
 type ImportOptions struct {
-	Tenant   string   // the company (tnt_...)
-	DryRun   bool     // check and count, write nothing
-	Manifest string   // the manifest ZIP
-	Parts    []string // the object part ZIPs (any order)
-	Progress io.Writer
+	Tenant string // the company (tnt_...)
+	DryRun bool   // check and count, write nothing
+	// ArchiveOnly holds the companies, contacts, jobs, placements and
+	// invoices in the archive (none made live) until hp jobadder-release;
+	// the company's hold is remembered, so later runs hold too.
+	ArchiveOnly bool
+	Manifest    string   // the manifest ZIP
+	Parts       []string // the object part ZIPs (any order)
+	Progress    io.Writer
 }
 
 // ImportCounts is what a run did (or, dry, would do): numbers and ids only.
@@ -53,6 +57,12 @@ type ImportCounts struct {
 	}
 	Objects int // objects checked
 
+	// Holding: the company's records are held in the archive (since
+	// HeldSince): those new to HyPlug are kept there (Held) and nothing live
+	// is made or changed, until hp jobadder-release.
+	Holding   bool
+	HeldSince *time.Time
+
 	// Part 2: JobAdder's companies and contacts (found in HyPlug by the
 	// duplicate rules' exact keys, else made), jobs, placements and invoices.
 	// InBin counts those only in the archive as they, or the company,
@@ -60,29 +70,34 @@ type ImportCounts struct {
 	Companies struct {
 		Added, Matched, Unchanged int
 		InBin                     int // one in HyPlug's Bin: not used, none made beside it
+		Held                      int // held in the archive (-archive-only)
 	}
 	Contacts struct {
 		Added, Matched, Unchanged int
 		NoCompany                 int // their company not in HyPlug: kept in the archive only
 		InBin                     int // they or their company in HyPlug's Bin: kept in the archive only
+		Held                      int // held in the archive (-archive-only)
 	}
 	Jobs struct {
 		Added, Updated, Unchanged int
 		Kept                      int // changed in HyPlug since: left as they are
 		NoCompany                 int // kept in the archive only
 		InBin                     int // their company or contact in HyPlug's Bin: kept in the archive only (one made before: left as it is)
+		Held                      int // held in the archive (-archive-only); one live already: left as it is, its newer extraction for a run after the release
 	}
 	Placements struct {
 		Added, Updated, Unchanged int
 		NoJob, NoStartDate        int // kept in the archive only
 		InBin                     int // their job's company or contact in HyPlug's Bin: kept in the archive only
 		FeesUnread                int // a salary or fee given that HyPlug cannot hold as written: none recorded for it
+		Held                      int // held in the archive (-archive-only); one live already: left as it is
 	}
 	Invoices struct {
 		Added, Updated, Unchanged int
 		NoJob                     int // of a job not in HyPlug (kept, on no job)
 		InBin                     int // of a job whose company or contact is in HyPlug's Bin (kept, on no job)
 		AmountsUnread             int // not added to the totals (not an amount as written)
+		Held                      int // of a job held in the archive: on it once released
 	}
 	// Years are the export's jobs (by when made), placements (by start) and
 	// invoices (by date) per year, with the fees and invoiced amounts: only
@@ -149,6 +164,7 @@ type importer struct {
 	// run (by JobAdder id): nothing is put on them.
 	companyInBin map[string]bool
 	dry          pgx.Tx // a dry run's one transaction (rolled back at the end)
+	hold         bool   // the company's records are held in the archive (-archive-only)
 }
 
 // Import runs the importer.
@@ -278,14 +294,17 @@ func (im *importer) verify(ctx context.Context, m *export.Manifest) ([]string, e
 	return paths, flush()
 }
 
-// start records the run.
+// start records the run, and whether the company's records are held.
 func (im *importer) start(ctx context.Context, m *export.Manifest) error {
 	return im.write(ctx, func(tx pgx.Tx) error {
 		id, err := store.New(tx).StartJobadderImport(ctx, store.StartJobadderImportParams{
 			Snapshot: cut(m.Snapshot, 200), Source: cut(m.Report.Summary.Source, 200), Demo: m.Demo,
 		})
 		im.run = id
-		return err
+		if err != nil {
+			return err
+		}
+		return im.startHold(ctx, tx)
 	})
 }
 
@@ -314,16 +333,18 @@ func (im *importer) summary() map[string]any {
 			"notAboutPeople": c.Notes.NotAboutPeople},
 		"files":   map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
 		"objects": c.Objects,
+		"holding": c.Holding,
 		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged,
-			"inBin": c.Companies.InBin},
+			"inBin": c.Companies.InBin, "held": c.Companies.Held},
 		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,
-			"noCompany": c.Contacts.NoCompany, "inBin": c.Contacts.InBin},
+			"noCompany": c.Contacts.NoCompany, "inBin": c.Contacts.InBin, "held": c.Contacts.Held},
 		"jobs": map[string]int{"added": c.Jobs.Added, "updated": c.Jobs.Updated, "unchanged": c.Jobs.Unchanged, "kept": c.Jobs.Kept,
-			"noCompany": c.Jobs.NoCompany, "inBin": c.Jobs.InBin},
+			"noCompany": c.Jobs.NoCompany, "inBin": c.Jobs.InBin, "held": c.Jobs.Held},
 		"placements": map[string]int{"added": c.Placements.Added, "updated": c.Placements.Updated, "unchanged": c.Placements.Unchanged,
-			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "inBin": c.Placements.InBin, "feesUnread": c.Placements.FeesUnread},
+			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "inBin": c.Placements.InBin, "feesUnread": c.Placements.FeesUnread,
+			"held": c.Placements.Held},
 		"invoices": map[string]int{"added": c.Invoices.Added, "updated": c.Invoices.Updated, "unchanged": c.Invoices.Unchanged,
-			"noJob": c.Invoices.NoJob, "inBin": c.Invoices.InBin},
+			"noJob": c.Invoices.NoJob, "inBin": c.Invoices.InBin, "held": c.Invoices.Held},
 	}
 }
 
