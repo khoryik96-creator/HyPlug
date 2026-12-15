@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.197.2
+- Finding a company's HR contacts on LinkedIn works again: LinkedIn changed how its search shows the chosen company, and the companion stopped with "LinkedIn did not show the company filter". Update the companion (Settings › LinkedIn companion) after HyPlug is updated.
+
 ## 1.197.1
 - The dashboard no longer has the four numbers at the top (open jobs, in progress, moved this week, placed in 30 days), and the Today list shows five rows at a time: scroll inside it for the rest.
 
