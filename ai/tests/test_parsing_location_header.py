@@ -224,4 +224,5 @@ def test_an_address_on_one_line_without_commas_ends_in_its_town() -> None:
 
 
 def test_a_town_in_capitals_reads_as_names_are_written() -> None:
-    assert _read(f"John Sample\nAddress: 12 Jalan Contoh, 31400 IPOH, PERAK\njohn@example.com\n{JOB}")[0] == "Ipoh, Perak, Malaysia"
+    cv = f"John Sample\nAddress: 12 Jalan Contoh, 31400 IPOH, PERAK\njohn@example.com\n{JOB}"
+    assert _read(cv)[0] == "Ipoh, Perak, Malaysia"
