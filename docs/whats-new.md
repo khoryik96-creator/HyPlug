@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.206.2
+- The JobAdder archive says "Already in HyPlug" by the email, phone and name taken from someone's CV too, as bringing them in does; ticking more than 200 people says how many to untick; clearing the archive never removes someone brought in meanwhile.
+- Find HR no longer takes a company LinkedIn only suggests for the chosen one. Update the companion to 1.22.2 (Settings › LinkedIn companion).
+
 ## 1.206.1
 - Import CV and Create job are back under files sent in LinkedIn messages: LinkedIn now shows a file as a Download button, and the companion presses it for you and takes the file (nothing is saved to your Downloads).
 - Find HR works again: LinkedIn now shows the chosen company as a label, and the companion stopped with "did not show the company filter". Update HyPlug, then the companion to 1.22.1 (Settings › LinkedIn companion).
