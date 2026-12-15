@@ -291,6 +291,7 @@ func NewModules(d Deps) *Modules {
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
+	m.Notes.SummarizeWith(cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders})                          // full calls summarised (1.202.0), in the same allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
 	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
 	m.Companion = companion.New(d.Pool)

@@ -33,6 +33,8 @@ type Service struct {
 	learnable Learnable
 	// suggestions counts the outcome suggestions each person had read (SuggestPerMinute, SuggestPerDay).
 	suggestions *ratelimit.Limiter
+	// ai summarises full calls (1.202.0); nil: never.
+	ai AI
 }
 
 // Create writes a note on an existing record, and with it the whole call it
@@ -111,6 +113,11 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if err != nil {
 		return Note{}, err
 	}
+	if d.Kind == KindTranscript { // a full call is summarised by the AI, when there is one
+		if err := s.summarizeNew(ctx, tx, n); err != nil {
+			return Note{}, err
+		}
+	}
 	// The note's text is not copied into the audit log (it may be sensitive).
 	changes := map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive}
 	if d.ImportedFrom != "" { // copied from there (Bring into HyPlug), dated as it was written there
@@ -165,6 +172,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 			return err
 		}
 		if err := s.filesOf(ctx, tx, out); err != nil {
+			return err
+		}
+		if err := s.summariesOf(ctx, tx, out); err != nil {
 			return err
 		}
 		hidden, err = q.HiddenSensitiveNotes(ctx, store.HiddenSensitiveNotesParams{SubjectType: subjectType, SubjectID: subjectID})

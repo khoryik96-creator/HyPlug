@@ -106,6 +106,39 @@ func toAPI(n Note) api.Note {
 		from := api.NoteImportedFrom(n.ImportedFrom)
 		out.ImportedFrom = &from
 	}
+	if n.Summary != nil {
+		sum := summaryToAPI(*n.Summary)
+		out.Summary = &sum
+	}
+	return out
+}
+
+// GetCallSummary handles GET /v1/call-summaries/{noteId}.
+func (h *HTTP) GetCallSummary(ctx context.Context, req api.GetCallSummaryRequestObject) (api.GetCallSummaryResponseObject, error) {
+	got, err := h.svc.GetSummary(ctx, authz.MustFromContext(ctx), req.NoteId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCallSummary200JSONResponse(summaryToAPI(got)), nil
+}
+
+// SummarizeCall handles POST /v1/call-summaries/{noteId}.
+func (h *HTTP) SummarizeCall(ctx context.Context, req api.SummarizeCallRequestObject) (api.SummarizeCallResponseObject, error) {
+	got, err := h.svc.Summarize(ctx, authz.MustFromContext(ctx), req.NoteId)
+	if err != nil {
+		return nil, err
+	}
+	return api.SummarizeCall200JSONResponse(summaryToAPI(got)), nil
+}
+
+func summaryToAPI(s Summary) api.CallSummary {
+	out := api.CallSummary{Status: api.CallSummaryStatus(s.Status), Sections: make([]api.CallSummarySection, len(s.Sections))}
+	for i, sec := range s.Sections {
+		out.Sections[i] = api.CallSummarySection{Heading: api.CallSummaryHeading(sec.Heading), Points: sec.Points}
+	}
+	if s.Error != "" {
+		out.Error = &s.Error
+	}
 	return out
 }
 

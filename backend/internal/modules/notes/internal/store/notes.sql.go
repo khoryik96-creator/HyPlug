@@ -10,6 +10,37 @@ import (
 	"time"
 )
 
+const askCallSummary = `-- name: AskCallSummary :one
+INSERT INTO call_summary (tenant_id, note_id, status, asked_by)
+VALUES (app_current_tenant(), $1, 'writing', app_current_user())
+ON CONFLICT (note_id) DO UPDATE SET run = call_summary.run + 1, status = 'writing', sections = NULL, error = NULL,
+  model = NULL, asked_by = app_current_user(), asked_at = now(), written_at = NULL
+WHERE call_summary.status = 'failed'
+RETURNING tenant_id, note_id, run, status, sections, error, model, asked_by, asked_at, written_at
+`
+
+// A full call's summary (call_summary, 00310): only with its note (a reader
+// who may not see the note sees no summary). Asking again (a call saved
+// before summaries, or one that failed) starts the next run; one being
+// written or written already stays as it is (none returned).
+func (q *Queries) AskCallSummary(ctx context.Context, noteID string) (CallSummary, error) {
+	row := q.db.QueryRow(ctx, askCallSummary, noteID)
+	var i CallSummary
+	err := row.Scan(
+		&i.TenantID,
+		&i.NoteID,
+		&i.Run,
+		&i.Status,
+		&i.Sections,
+		&i.Error,
+		&i.Model,
+		&i.AskedBy,
+		&i.AskedAt,
+		&i.WrittenAt,
+	)
+	return i, err
+}
+
 const callNotesBetween = `-- name: CallNotesBetween :many
 SELECT n.id, n.kind, n.author_id, n.created_at, n.subject_type, n.subject_id,
   coalesce((SELECT array_agg(a.user_id ORDER BY a.position, a.user_id) FROM note_attendee a WHERE a.note_id = n.id), '{}')::text[] AS attendee_ids
@@ -62,6 +93,41 @@ func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenPara
 			&i.SubjectType,
 			&i.SubjectID,
 			&i.AttendeeIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const callSummaries = `-- name: CallSummaries :many
+SELECT tenant_id, note_id, run, status, sections, error, model, asked_by, asked_at, written_at FROM call_summary WHERE note_id = ANY($1::text[])
+`
+
+func (q *Queries) CallSummaries(ctx context.Context, noteIds []string) ([]CallSummary, error) {
+	rows, err := q.db.Query(ctx, callSummaries, noteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CallSummary
+	for rows.Next() {
+		var i CallSummary
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.NoteID,
+			&i.Run,
+			&i.Status,
+			&i.Sections,
+			&i.Error,
+			&i.Model,
+			&i.AskedBy,
+			&i.AskedAt,
+			&i.WrittenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -179,6 +245,32 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 		&i.ImportedFrom,
 	)
 	return i, err
+}
+
+const finishCallSummary = `-- name: FinishCallSummary :exec
+UPDATE call_summary SET status = $1, sections = $2, error = $3, model = $4, written_at = now()
+WHERE note_id = $5 AND run = $6 AND status = 'writing'
+`
+
+type FinishCallSummaryParams struct {
+	Status   string
+	Sections []byte
+	Error    *string
+	Model    *string
+	NoteID   string
+	Run      int32
+}
+
+func (q *Queries) FinishCallSummary(ctx context.Context, arg FinishCallSummaryParams) error {
+	_, err := q.db.Exec(ctx, finishCallSummary,
+		arg.Status,
+		arg.Sections,
+		arg.Error,
+		arg.Model,
+		arg.NoteID,
+		arg.Run,
+	)
+	return err
 }
 
 const finishOutcomeSuggestion = `-- name: FinishOutcomeSuggestion :exec
@@ -417,6 +509,28 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockCallSummary = `-- name: LockCallSummary :one
+SELECT tenant_id, note_id, run, status, sections, error, model, asked_by, asked_at, written_at FROM call_summary WHERE note_id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockCallSummary(ctx context.Context, noteID string) (CallSummary, error) {
+	row := q.db.QueryRow(ctx, lockCallSummary, noteID)
+	var i CallSummary
+	err := row.Scan(
+		&i.TenantID,
+		&i.NoteID,
+		&i.Run,
+		&i.Status,
+		&i.Sections,
+		&i.Error,
+		&i.Model,
+		&i.AskedBy,
+		&i.AskedAt,
+		&i.WrittenAt,
+	)
+	return i, err
 }
 
 const lockNote = `-- name: LockNote :one
