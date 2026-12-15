@@ -36,6 +36,8 @@ it("shows each contact's role and whether they still work there, and filters by 
   expect(within(ali).getByText("Not set")).toBeTruthy();
   expect(within(ali).getByText("Has left")).toBeTruthy();
 
+  expect(screen.queryByRole("combobox", { name: "Role" }), "in the Filters panel, not the bar").toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   await screen.findByRole("option", { name: "Director" });
   fireEvent.change(screen.getByRole("combobox", { name: "Role" }), { target: { value: "hiring_manager" } });
   await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, role: "hiring_manager" }); });
@@ -43,6 +45,16 @@ it("shows each contact's role and whether they still work there, and filters by 
   await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, role: "hiring_manager", status: "left" }); });
   fireEvent.change(screen.getByRole("combobox", { name: "Role" }), { target: { value: "-" } });
   await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, roleNotSet: true, status: "left" }); });
+  expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
+
+  // Closed: the two shown as chips under the bar, each taken off with its ×.
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Role" }), { key: "Escape" });
+  expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
+  const chips = screen.getByLabelText("Search filters");
+  expect([...chips.querySelectorAll(".filter-chip")].map((c) => c.firstChild?.textContent)).toEqual(["Role not set", "Has left"]);
+  fireEvent.click(within(chips).getByRole("button", { name: "Remove Has left" }));
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, roleNotSet: true }); });
+  expect(screen.getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
 });
 
 it("pages through more than one page of contacts and says when there are more", async () => {
@@ -83,10 +95,12 @@ it("tags contacts nobody touched for a year and lists only them on asking (or fr
   if (!mei || !ali) throw new Error("rows");
   expect(within(mei).getByText("Not touched in a year")).toBeTruthy();
   expect(within(ali).queryByText("Not touched in a year")).toBeNull();
-  const pill = screen.getByRole("button", { name: "Not touched in a year" });
-  expect(pill.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Filters, 1 on" }), "from the link: on, and counted").toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Filters, 1 on" }));
+  const tick = screen.getByRole("checkbox", { name: "Not touched in a year" });
+  expect(tick).toHaveProperty("checked", true);
   expect(asked[0]).toEqual({ limit: 100, stale: true });
-  fireEvent.click(pill);
+  fireEvent.click(tick);
   await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100 }); });
   window.location.hash = "";
 });

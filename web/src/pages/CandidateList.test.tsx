@@ -79,8 +79,9 @@ describe("candidate list", () => {
     expect(screen.queryByText("1 chosen")).toBeNull();
   });
 
-  it("keeps the owner, Filters and AI inside the search bar, and the view tools together", async () => {
-    vi.spyOn(api, "GET").mockImplementation(answer([summary]));
+  it("keeps Filters and AI inside the search bar, the owner in Filters' panel, and the view tools together", async () => {
+    const others = answer([summary]) as unknown as (path: string) => unknown;
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/me" ? Promise.resolve(ok(testMe([...RECRUITER, "candidates:merge"]))) : others(path))) as never); // may merge
     renderWithClient(<CandidateList canAiSearch canEmail />);
     await screen.findByText("Siti Aisyah");
     const bar = screen.getByLabelText("Search candidates").closest(".bool-box");
@@ -88,10 +89,17 @@ describe("candidate list", () => {
     const filters = screen.getByRole("button", { name: "Filters" });
     expect(filters.closest(".bool-box")).toBe(bar);
     expect(filters.textContent, "just the funnel").toBe("");
-    expect(screen.getByRole("button", { name: "Owner: Anyone" }).closest(".bool-box")).toBe(bar);
+    expect(screen.queryByRole("button", { name: /^Owner:/ }), "the owner is in Filters' panel (1.198.0)").toBeNull();
     expect(screen.queryByRole("heading", { name: "Candidates" })?.className, "no title on show").toContain("visually-hidden");
     const tools = screen.getByRole("button", { name: "Columns" }).closest(".list-tools");
     expect(screen.getByRole("group", { name: "Clicking a candidate opens" }).closest(".list-tools")).toBe(tools);
+    const dupes = await screen.findByRole("link", { name: "Possible duplicates" });
+    expect(dupes.closest(".list-tools"), "with the view tools, not running off the search bar").toBe(tools);
+    expect(dupes.getAttribute("href")).toBe("#/candidates/duplicates");
+    fireEvent.click(filters);
+    expect(filters.getAttribute("aria-expanded")).toBe("true");
+    const owner = screen.getByRole("button", { name: "Owner: Anyone" });
+    expect(owner.closest("form")?.getAttribute("aria-label")).toBe("Advanced search");
   });
 
   it("adds candidates from CVs dropped on the page", async () => {

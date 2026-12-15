@@ -1,8 +1,9 @@
 // The advanced candidate search: a boolean search of their CVs and profiles,
 // and dropdowns to narrow by status, work authorization, where they are
 // from and live, source, industry, IT skills, specialization, certifications,
-// notice and expected salary.
-import { useState } from "react";
+// notice and expected salary; and whose they are (the owner, kept in the
+// page's address).
+import { type ReactNode, useState } from "react";
 
 import { countryName } from "../../labels";
 import { AVAILABILITY } from "../candidateLook";
@@ -13,18 +14,23 @@ import { type Category, categoryLabel, useIndustries } from "../IndustryPicker";
 import { MultiSelect } from "./MultiSelect";
 import { SearchWriter } from "./SearchWriter";
 import { countryGroups, type Fav, useFavourites } from "../favourites";
+import { OwnerFilter, type Owners } from "../OwnerFilter";
 
-export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose }: {
+export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, owners = [], meId }: {
   value: SearchState;
   canSeeSalary: boolean;
-  onSearch: (s: SearchState) => void;
+  /** The search, and the owners chosen (none: anyone's). */
+  onSearch: (s: SearchState, owners: Owners) => void;
   onClose: () => void;
+  owners?: Owners;
+  meId?: string;
 }) {
   const [draft, setDraft] = useState(value);
+  const [whose, setWhose] = useState(owners);
   // The search's own boolean (the AI's, say), to check and change before searching; once shown it stays.
   const [showBoolean, setShowBoolean] = useState(value.boolean.trim() !== "");
   return (
-    <form className="panel power-search-search" aria-label="Advanced search" onSubmit={(e) => { e.preventDefault(); onSearch(draft); }}>
+    <form className="panel power-search-search" aria-label="Advanced search" onSubmit={(e) => { e.preventDefault(); onSearch(draft, whose); }}>
       <div className="power-search-head">
         <h3>Advanced search</h3>
         <button type="button" className="link" onClick={onClose}>Close</button>
@@ -32,10 +38,11 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose }: {
       <SearchWriter draft={draft} onWritten={(s) => { setDraft(s); if (s.boolean.trim()) setShowBoolean(true); }} />
       {showBoolean && <BooleanField value={draft.boolean} onChange={(boolean) => { setDraft((d) => ({ ...d, boolean })); }} />}
       {!showBoolean && <BooleanTips />}{/* the boolean box has its own */}
-      <SearchFields draft={draft} setDraft={setDraft} canSeeSalary={canSeeSalary} />
+      <SearchFields draft={draft} setDraft={setDraft} canSeeSalary={canSeeSalary}
+        lead={<OwnerFilter field value={whose} onChange={setWhose} meId={meId} />} />
       <div className="power-search-actions">
         <button type="submit">Search</button>
-        <button type="button" className="link" onClick={() => { setDraft(EMPTY); onSearch(EMPTY); }}>Clear all</button>
+        <button type="button" className="link" onClick={() => { setDraft(EMPTY); setWhose([]); onSearch(EMPTY, []); }}>Clear all</button>
       </div>
     </form>
   );
@@ -75,10 +82,12 @@ export function BooleanTips() {
 }
 
 /** The dropdowns of a search: status, work authorization, where they are from and live, and the rest. */
-export function SearchFields({ draft, setDraft, canSeeSalary }: {
+export function SearchFields({ draft, setDraft, canSeeSalary, lead }: {
   draft: SearchState;
   setDraft: (f: (d: SearchState) => SearchState) => void;
   canSeeSalary: boolean;
+  /** A field before the rest (the candidate list's Owner). */
+  lead?: ReactNode;
 }) {
   const used = useUsedValues();
   const industries = useIndustries();
@@ -101,6 +110,7 @@ export function SearchFields({ draft, setDraft, canSeeSalary }: {
   };
   return (
     <div className="power-search-grid">
+      {lead}
       <MultiSelect label="Status" choices={Object.entries(AVAILABILITY).map(([v, a]) => ({ value: v, label: a.label }))}
         value={draft.availability} onChange={(v) => { set("availability")(v as SearchState["availability"]); }} />
       <MultiSelect label="Work authorization" choices={WORK_KINDS} value={draft.workAuthorization}

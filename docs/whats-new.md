@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.198.0
+- Companies and Contacts: type, category, role, status, owner and "Not touched in a year" now sit in one Filters panel, opened by the funnel button in the search box. The button shows how many filters are on, and each one shows under the bar to remove with its ×.
+- Candidates: Owner has moved into the Filters panel and counts on its button. On all three lists, Possible duplicates is now a small link at the end of the folders row, so it no longer runs off the search bar.
+
 ## 1.197.0
 - CVs are read better: names (with s/o, d/o, anak or a Chinese name in brackets), the location as town, state and country (Malaysia or Singapore added when the CV leaves it out), and each job's title and company, LinkedIn profile PDFs included.
 - CVs already in HyPlug are read again with the new rules when you next review their details.

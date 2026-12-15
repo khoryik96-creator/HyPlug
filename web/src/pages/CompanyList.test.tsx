@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type CompanySummary } from "../api/client";
@@ -9,6 +9,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.localStorage.clear();
+  window.location.hash = "";
 });
 
 const company = (id: string, name: string, country: string | null = null): CompanySummary => ({
@@ -51,4 +52,82 @@ it("moves a column, cells and all, by dragging its heading", async () => {
   expect(row?.children[1]?.textContent, "the cells follow").toBe("Penang");
   fireEvent.click(screen.getByRole("button", { name: "Reset column order" }));
   expect(names()).toEqual(["Name", "Category", "Type", "Industry", "City", "Website", "LinkedIn", "Owner"]);
+});
+
+/** Answers the list (keeping what it was asked for), the settings and the teammates. */
+function serve() {
+  const asked: Record<string, unknown>[] = [];
+  vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
+    if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path === "/v1/users") return Promise.resolve(ok({ items: [] }));
+    asked.push(init?.params?.query ?? {});
+    return Promise.resolve(ok({ items: [company("comp_01jbz6w0m0k8q9x2r3s4t5v6a1", "Acme Foods")], nextCursor: null }));
+  }) as never);
+  return asked;
+}
+
+it("keeps its filters behind one Filters button: chosen in its panel, counted on it, shown as chips, the owner kept in the address", async () => {
+  window.location.hash = "#/companies";
+  const asked = serve();
+  renderWithClient(<CompanyList canCreate={false} meId="usr_01jbz6w0m0k8q9x2r3s4t5v6m1" />);
+  await screen.findByRole("link", { name: "Acme Foods" });
+  const filters = screen.getByRole("button", { name: "Filters" });
+  expect(filters.closest(".bool-box"), "inside the search box").toBe(screen.getByLabelText("Search companies").closest(".bool-box"));
+  expect(screen.queryByRole("combobox", { name: "Type" }), "not in the bar until Filters is clicked").toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Category" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Owner:/ })).toBeNull();
+  expect(screen.queryByText("Not touched in a year")).toBeNull();
+  expect(filters.getAttribute("aria-expanded")).toBe("false");
+
+  fireEvent.click(filters);
+  expect(filters.getAttribute("aria-expanded"), "lit while open").toBe("true");
+  const panel = screen.getByRole("group", { name: "Filters" });
+  const type = within(panel).getByRole("combobox", { name: "Type" });
+  expect(document.activeElement, "the keyboard starts in the panel").toBe(type);
+  expect(within(panel).getByRole("combobox", { name: "Category" })).toBeTruthy();
+  fireEvent.change(type, { target: { value: "prospect" } });
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, type: "prospect" }); });
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "Not touched in a year" }));
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, type: "prospect", stale: true }); });
+  fireEvent.click(within(panel).getByRole("button", { name: "Owner: Anyone" }));
+  const whose = await screen.findByRole("group", { name: "Whose to show" });
+  fireEvent.click(within(whose).getByLabelText("Me"));
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, type: "prospect", stale: true, owner: ["me"] }); });
+  expect(window.location.hash, "the owner kept in the address").toBe("#/companies?owner=me");
+  expect(screen.getByRole("button", { name: "Filters, 3 on" })).toBe(filters);
+
+  // Escape closes the owner's list first, then the panel, back on the button.
+  fireEvent.keyDown(within(whose).getByLabelText("Me"), { key: "Escape" });
+  expect(screen.queryByRole("group", { name: "Whose to show" })).toBeNull();
+  expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+  fireEvent.keyDown(within(panel).getByRole("combobox", { name: "Type" }), { key: "Escape" });
+  expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
+  expect(document.activeElement).toBe(filters);
+
+  const chips = screen.getByLabelText("Search filters");
+  expect([...chips.querySelectorAll(".filter-chip")].map((c) => c.firstChild?.textContent)).toEqual(["Type: Prospect", "Owner: Me", "Not touched in a year"]);
+  fireEvent.click(within(chips).getByRole("button", { name: "Remove Owner: Me" }));
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100, type: "prospect", stale: true }); });
+  expect(window.location.hash).toBe("#/companies");
+  expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
+
+  // A click elsewhere closes it too; Clear all takes every filter off.
+  fireEvent.click(filters);
+  expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+  fireEvent.pointerDown(screen.getByRole("link", { name: "Acme Foods" }));
+  expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
+  fireEvent.click(within(screen.getByLabelText("Search filters")).getByRole("button", { name: "Clear all" }));
+  await waitFor(() => { expect(asked.at(-1)).toEqual({ limit: 100 }); });
+  expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+  expect(screen.queryByLabelText("Search filters")).toBeNull();
+});
+
+it("keeps Possible duplicates with the view tools, off the search bar", async () => {
+  serve();
+  renderWithClient(<CompanyList canCreate={false} />);
+  await screen.findByRole("link", { name: "Acme Foods" });
+  const dupes = screen.getByRole("link", { name: "Possible duplicates" });
+  expect(dupes.getAttribute("href")).toBe("#/companies/duplicates");
+  expect(dupes.closest(".list-top"), "not in the search bar's row, where it ran past the edge").toBeNull();
+  expect(dupes.closest(".list-tools")).not.toBeNull();
 });
