@@ -15,7 +15,8 @@ export function rowsHigh(list: HTMLElement, n = SHOWN_ROWS): string {
   return `${String(last.offsetTop + last.offsetHeight)}px`;
 }
 
-/** Keeps the list n rows high as its rows come, go and change size, and marks
+/** Keeps the list n rows high (and no higher than 60% of the screen: on a
+ * phone five rows are taller than it) as its rows come, go and change size, and marks
  * it (data-capped) so only then does it scroll; a row's menu then opens
  * upwards when it would be cut off at the list's foot (TodayMenu). */
 export function useRowsHigh(ref: RefObject<HTMLElement | null>, rows: unknown, n = SHOWN_ROWS) {
@@ -24,7 +25,7 @@ export function useRowsHigh(ref: RefObject<HTMLElement | null>, rows: unknown, n
     if (!list) return;
     const fit = () => {
       const high = rowsHigh(list, n);
-      list.style.maxHeight = high;
+      list.style.setProperty("--rows-high", high); // today.css: no more than 60% of the screen (on a phone five rows are taller)
       list.toggleAttribute("data-capped", high !== "");
     };
     fit();

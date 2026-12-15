@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -41,18 +44,23 @@ describe("the Today list's five rows", () => {
     expect(rowsHigh(list), "five rows: no cap").toBe("");
   });
 
+  it("is never taller than 60% of the screen: on a phone five rows are taller than it", () => {
+    const css = readFileSync(join(__dirname, "today.css"), "utf8");
+    expect(css).toMatch(/\.td-rows\[data-capped\] \{ max-height: min\(var\(--rows-high\), 60vh\);/);
+  });
+
   it("shows five of its nine rows and scrolls to the rest", async () => {
     laidOut();
     const list = await shown();
     expect(screen.getAllByRole("listitem")).toHaveLength(9);
-    expect(list.style.maxHeight).toBe("300px");
+    expect(list.style.getPropertyValue("--rows-high")).toBe("300px");
     expect(list.hasAttribute("data-capped"), "it scrolls").toBe(true);
   });
 
   it("is not capped with five rows or fewer, so a row's menu is never cut off", async () => {
     laidOut();
     const list = await shown(ROWS.slice(0, 5));
-    expect(list.style.maxHeight).toBe("");
+    expect(list.style.getPropertyValue("--rows-high")).toBe("");
     expect(list.hasAttribute("data-capped")).toBe(false);
   });
 
