@@ -159,7 +159,7 @@ func TestBonusRangeIsExcluded(t *testing.T) {
 		assert.Equal(t, 29500.0, r.Monthly.Float64(), raw)
 		assert.Len(t, r.Excluded, 1, raw)
 		assert.Contains(t, r.Excluded[0], "bonus", raw)
-		assert.Equal(t, []string{"A bonus given as a range is not guaranteed, so it is excluded."}, r.Warnings, raw)
+		assert.Equal(t, []string{"A bonus given as a range of months is performance-based, so it is excluded."}, r.Warnings, raw)
 	}
 	for _, raw := range []string{"29.5k + 2-3 months guaranteed bonus", "29.5k + 500-800 allowance"} {
 		r := Calculate(raw, "", DefaultRules())
