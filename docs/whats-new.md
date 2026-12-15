@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.201.0
 - Add job: a company that is not in HyPlug yet can be added from the Company box. Type its name and choose + Add company; once saved it is chosen, and what you typed in the job stays.
-- The Hiring contact list has + Add contact at its end: add someone at the chosen company and they become the job's hiring contact.
+- Under the Hiring contact list, + Add contact: add someone at the chosen company and they become the job's hiring contact.
 
 ## 1.199.2
 - The Dashboard on the top bar is now a small house icon, leaving more room for the other pages. Hover it to see its name; on a phone the menu still says Dashboard beside the house.

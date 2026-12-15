@@ -131,14 +131,13 @@ describe("job form: a company or hiring contact added without leaving it", () =>
     expect(screen.queryByRole("button", { name: /Add company/ })).toBeNull();
   });
 
-  it("adds a hiring contact at the job's company from the dropdown, and makes them the hiring contact", async () => {
+  it("adds a hiring contact at the job's company from the link under the dropdown, and makes them the hiring contact", async () => {
     const post = api_(["jobs:create", "contacts:create"]);
     renderWithClient(<JobForm job={null} company={{ id: company.id, name: company.name }} onDone={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Job title"), { target: { value: "Warehouse Supervisor" } });
     const hiring = screen.getByLabelText<HTMLSelectElement>("Hiring contact");
-    await screen.findByRole("option", { name: "+ Add contact…" });
-    fireEvent.change(hiring, { target: { value: "+add" } });
-    expect(hiring.value).toBe(""); // the choice opens the form; it is never the hiring contact
+    fireEvent.click(await screen.findByRole("button", { name: "+ Add contact" }));
+    expect(hiring.value).toBe("");
 
     const dialog = await screen.findByRole("dialog", { name: `Add a contact at ${company.name}` });
     expect(within(dialog).queryByPlaceholderText("Search companies")).toBeNull(); // the job's company: not to be changed here
@@ -161,11 +160,11 @@ describe("job form: a company or hiring contact added without leaving it", () =>
     api_(["jobs:create", "contacts:create"]);
     renderWithClient(<JobForm job={null} onDone={vi.fn()} />);
     await waitFor(() => { expect(api.GET).toHaveBeenCalledWith("/v1/me"); });
-    expect(screen.queryByRole("option", { name: "+ Add contact…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Add contact" })).toBeNull();
     cleanup();
     api_(["jobs:create"]);
     renderWithClient(<JobForm job={null} company={{ id: company.id, name: company.name }} onDone={vi.fn()} />);
     await waitFor(() => { expect(api.GET).toHaveBeenCalledWith("/v1/contacts", expect.anything()); });
-    expect(screen.queryByRole("option", { name: "+ Add contact…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Add contact" })).toBeNull();
   });
 });

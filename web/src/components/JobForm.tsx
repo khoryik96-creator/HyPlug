@@ -155,16 +155,16 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
           </p>
         )}
       </div>
-      <Field label={req("Hiring contact", "contactId")} error={errors[JOB_PATHS.contactId]}>
-        <select value={form.contactId} disabled={!companyId} onChange={(e) => {
-          if (e.target.value === ADD_CONTACT) setAdding({ kind: "contact" });
-          else set("contactId", e.target.value);
-        }}>
-          <option value="">—</option>
-          {contactOptions(contacts.data, added, companyId).map((c) => <option key={c.id} value={c.id}>{c.fullName}{c.title ? `, ${c.title}` : ""}</option>)}
-          {canAddContact && companyId && <option value={ADD_CONTACT}>+ Add contact…</option>}
-        </select>
-      </Field>
+      <div>
+        <Field label={req("Hiring contact", "contactId")} error={errors[JOB_PATHS.contactId]}>
+          <select value={form.contactId} disabled={!companyId} onChange={(e) => { set("contactId", e.target.value); }}>
+            <option value="">—</option>
+            {contactOptions(contacts.data, added, companyId).map((c) => <option key={c.id} value={c.id}>{c.fullName}{c.title ? `, ${c.title}` : ""}</option>)}
+          </select>
+        </Field>
+        {/* A link, not a choice in the dropdown: arrowing through a closed dropdown would open it. */}
+        {canAddContact && companyId && <button type="button" className="link picker-add small" onClick={() => { setAdding({ kind: "contact" }); }}>+ Add contact</button>}
+      </div>
       <Field label="Status" error={errors[JOB_PATHS.status]}>
         <select value={form.status} onChange={(e) => { set("status", e.target.value as JobFormState["status"]); }}>
           {keysOf(JOB_STATUS).map((s) => <option key={s} value={s}>{JOB_STATUS[s]}</option>)}
@@ -220,9 +220,6 @@ export function JobForm({ job, company = null, jdFile = null, lead = null, onDon
     </form>
   );
 }
-
-/** The hiring contact dropdown's choice that opens Add contact (never a contact's id). */
-const ADD_CONTACT = "+add";
 
 /** The company's contacts, with one just added there until the list has them. */
 type ContactChoice = Pick<Contact, "id" | "fullName" | "title" | "companyId">;

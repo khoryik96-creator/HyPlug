@@ -1931,7 +1931,7 @@ the ad you are viewing, and AI-suggested titles.
   unless chosen), listed on the company's page. A company not in HyPlug yet is
   added from the form's Company box (**+ Add company**, the usual Add company
   form in a dialog, named as typed), and a hiring contact from the end of the
-  Hiring contact dropdown (**+ Add contact…**, at the chosen company); once
+  Hiring contact dropdown (**+ Add contact** under it, at the chosen company); once
   saved each is chosen, and what was typed in the job stays (1.201.0, for
   those who may add companies or contacts). The status is a coloured
   dropdown next to the job's title, for those who may edit jobs. The **salary
