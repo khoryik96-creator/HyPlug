@@ -19,8 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.204.0
+## 1.202.0
 - On a job, Client links is now a tab beside AI assistant, with the number of links on it. Client link for N on the pipeline opens that tab with the link started, and a client's answer in the bell opens it too.
+
+## 1.201.0
+- Add job: a company not in HyPlug yet is added from the Company box (+ Add company). It searches LinkedIn for the name at once: pick the right one and its details fill in. Once saved it is chosen, and what you typed in the job stays.
+- Under the Hiring contact list, + Add contact: add someone at the chosen company and they become the job's hiring contact. A company's country is now chosen from a list.
+
+## 1.200.2
+- Call notes, screening calls and business development calls no longer ask "How did it end?". Calls saved with an outcome before keep its tag on the timeline.
 
 ## 1.200.1
 - Expected salary written with the currency on both sides, such as "RM25,000 - RM30,000" or "SGD 8000 to SGD 9000", now reads as that range instead of asking you to enter one amount. Two different currencies ("RM 25k - SGD 30k") are still left for you to check.

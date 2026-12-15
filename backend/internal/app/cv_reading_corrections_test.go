@@ -158,7 +158,7 @@ func TestCorrectionsOfACVReadingAreKeptAndCounted(t *testing.T) {
 	var leaked int
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE tenant_id = $1
 		AND action IN ('document.reading_corrected', 'document.reading_feedback')
-		AND (changes::text LIKE '%Finance Manager%' OR changes::text LIKE '%Accounts%' OR changes::text LIKE '%345%')`, tenant.ID).Scan(&leaked))
+		AND (changes::text LIKE '%Finance Manager%' OR changes::text LIKE '%Accounts%' OR changes::text LIKE '%12-345 6789%' OR changes::text LIKE '%123456789%')`, tenant.ID).Scan(&leaked))
 	assert.Zero(t, leaked)
 	var audited int
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE tenant_id = $1

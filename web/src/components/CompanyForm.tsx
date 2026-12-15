@@ -1,19 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type InputHTMLAttributes, useRef, useState } from "react";
 
-import { api, ApiError, type Company, unwrap } from "../api/client";
+import { api, type Company, unwrap } from "../api/client";
 import { companiesKey, companyKey } from "../api/keys";
 import { COMPANY_SIZE, COMPANY_TYPE, keysOf } from "../labels";
 import { COMPANY_PATHS, companyFields, type CompanyFormState, companyProblems, formFromCompany } from "./companyFormState";
+import { saveCompanyEdit } from "./companySave";
 import { companionCall, operationId, useCompanion } from "../companion";
 import { guessCompanyName } from "./companyNameGuess";
 import { companionCan, companyPage, companyWithPage, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
 import { CompanyLinkedinFind } from "./CompanyLinkedinFind";
+import { CompanyLinkedinFill } from "./CompanyLinkedinFill";
 import { countryIn } from "./CompanyExtras";
 import type { LinkedinCompanyFound } from "./LinkedinPageFinder";
 import { IndustryPicker } from "./IndustryPicker";
 import { Field } from "./Field";
-import { CountryList, useFavourites } from "./favourites";
+import { CountryOptions, useFavourites } from "./favourites";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
@@ -23,28 +25,27 @@ import { phoneBox, phonesRead } from "../phonePlus";
 /** Saving stopped: another company in HyPlug has the LinkedIn page (shown beside it, not as a save error). */
 class PageTaken extends Error {}
 
-type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
+type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "registrationNumber";
 
 /**
  * Add a company (company = null) or edit one. Saving a new company calls
  * onSaved with it; an edit saves with the version it was opened with, so a
- * newer change by someone else comes back as a conflict.
+ * newer change by someone else comes back as a conflict. `name`: a new
+ * company's name as typed elsewhere (the job form's company box), which a
+ * company picked on LinkedIn replaces as it would one LinkedIn filled in.
+ * `quick` (the job form's dialog): a search of LinkedIn for it first, then
+ * the few fields LinkedIn fills in, the rest folded under More details.
  */
-/** A company's fields but its industry (left as saved). */
-function withoutIndustry(fields: ReturnType<typeof companyFields>): ReturnType<typeof companyFields> {
-  const out = { ...fields };
-  delete out.industry;
-  delete out.industrySelections;
-  return out;
-}
-
-export function CompanyForm({ company, onDone, onSaved }: {
+export function CompanyForm({ company, name = "", quick = false, onDone, onSaved }: {
   company: Company | null;
+  name?: string;
+  quick?: boolean;
   onDone: () => void;
   onSaved?: (company: Company) => void;
 }) {
   const queryClient = useQueryClient();
-  const [opened] = useState(() => ({ id: company?.id, version: company?.version ?? 0, form: formFromCompany(company) }));
+  const typedName = company ? "" : name.trim().slice(0, 200);
+  const [opened] = useState(() => ({ id: company?.id, version: company?.version ?? 0, form: { ...formFromCompany(company), ...(typedName ? { name: typedName } : {}) } }));
   const [form, setForm] = useState(opened.form);
   // A new company: its name is guessed from its addresses until typed, and
   // saving reads its website (filling what is left empty).
@@ -64,7 +65,7 @@ export function CompanyForm({ company, onDone, onSaved }: {
   const [reading, setReading] = useState<string | null>(null);
   const current = useRef<string | null>(null);
   // What LinkedIn filled in, so another company picked replaces it.
-  const fromPage = useRef<Partial<Record<keyof CompanyFormState, string>>>({});
+  const fromPage = useRef<Partial<Record<keyof CompanyFormState, string>>>(typedName ? { name: typedName } : {});
   const readLinkedin = useMutation({
     mutationFn: async (page: string) => {
       const op = operationId();
@@ -139,21 +140,7 @@ export function CompanyForm({ company, onDone, onSaved }: {
         return unwrap(await api.POST("/v1/companies", { body: { ...fields, ...fill } }));
       }
       if (sameBody(fields, companyFields(opened.form))) return null; // nothing changed
-      const id = opened.id;
-      const patch = async (body: typeof fields, version: number) =>
-        unwrap(await api.PATCH("/v1/companies/{companyId}", { params: { path: { companyId: id } }, body: { ...body, version } }));
-      try {
-        return await patch(fields, opened.version);
-      } catch (err) {
-        // The AI may have picked the industry since this form opened (a new
-        // company): when that is all that changed, and this form leaves the
-        // industry as it was, save over it, keeping both.
-        if (!(err instanceof ApiError) || err.code !== "CONFLICT_STALE_VERSION") throw err;
-        const latest = unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } }));
-        const industryUntouched = form.industry === opened.form.industry && sameBody(form.industrySelections ?? null, opened.form.industrySelections ?? null);
-        if (!industryUntouched || !sameBody(withoutIndustry(companyFields(opened.form)), withoutIndustry(companyFields(formFromCompany(latest))))) throw err;
-        return await patch(withoutIndustry(fields), latest.version);
-      }
+      return await saveCompanyEdit(opened.id, opened.version, opened.form, form, fields);
     },
     onSuccess: (saved) => {
       if (saved) {
@@ -189,78 +176,82 @@ export function CompanyForm({ company, onDone, onSaved }: {
     </div>
   );
 
+  const type = (
+    <Field label="Type" error={errors[COMPANY_PATHS.type]}>
+      <select value={form.type} onChange={(e) => { set("type", e.target.value as CompanyFormState["type"]); }}>
+        {keysOf(COMPANY_TYPE).map((t) => <option key={t} value={t}>{COMPANY_TYPE[t]}</option>)}
+      </select>
+    </Field>
+  );
+  // A 2-letter code, chosen by its name; one saved before that is not a known country stays as it is.
+  const country = (
+    <Field label={req("Country", COMPANY_PATHS.country)} error={errors[COMPANY_PATHS.country]}>
+      <select value={form.country} onChange={(e) => { set("country", e.target.value); }}>
+        <option value="">—</option>
+        <CountryOptions fav={favs.of("country")} keep={form.country || null} />
+      </select>
+    </Field>
+  );
+  const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} first={quick} />;
+  // Quick (the job form's dialog): these fold away under More details.
+  const details = <>
+    <IndustryPicker required={fs.mandatory("company", "industry")} value={form.industrySelections} legacy={form.industry} onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
+    <Field label={req("Size", "size")} error={errors[COMPANY_PATHS.size]}>
+      <select value={form.size} onChange={(e) => { set("size", e.target.value as CompanyFormState["size"]); }}>
+        <option value="">—</option>
+        {keysOf(COMPANY_SIZE).map((s) => <option key={s} value={s}>{COMPANY_SIZE[s]}</option>)}
+      </select>
+    </Field>
+    {text("phone", "Phone", phoneBox((v) => { set("phone", v); }))}
+    {text("city", "City")}
+    {!quick && country}
+    {text("registrationNumber", "Registration no. (e.g. SSM)")}
+    {area("address", "Address")}
+    {area("about", "About")}
+  </>;
+
   return (
     <form
-      className="panel form-grid"
+      className={`panel form-grid${quick ? " company-quick" : ""}`}
       aria-label={opened.id ? "Edit company" : "Add company"}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
+      {quick && linkedinFind}
       {text("name", "Name")}
-      <Field label="Type" error={errors[COMPANY_PATHS.type]}>
-        <select value={form.type} onChange={(e) => { set("type", e.target.value as CompanyFormState["type"]); }}>
-          {keysOf(COMPANY_TYPE).map((t) => <option key={t} value={t}>{COMPANY_TYPE[t]}</option>)}
-        </select>
-      </Field>
+      {!quick && type}
+      {quick && text("linkedinUrl", "LinkedIn page", { placeholder: "linkedin.com/company/…", inputMode: "url" })}
       {text("website", "Website", { placeholder: "example.com", inputMode: "url" })}
-      {text("linkedinUrl", "LinkedIn page", { placeholder: "linkedin.com/company/…", inputMode: "url" })}
-      {isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} />}
+      {quick ? <>{country}{type}</> : text("linkedinUrl", "LinkedIn page", { placeholder: "linkedin.com/company/…", inputMode: "url" })}
+      {!quick && linkedinFind}
       {samePage && (
         <div className="full warning small" role="alert">
           {samePage.name} in HyPlug has this LinkedIn page. Choose another page, or open that company instead: <a href={`#/companies/${samePage.id}`} target="_blank" rel="noreferrer">Open {samePage.name} ↗</a>
         </div>
       )}
       {isNew && linkedinPage && (
-        <div className="full row company-linkedin-fill">
-          {companion.ready && !companionCan(companion.version) ? (
-            <span className="muted small">Update the HyPlug LinkedIn companion (version 1.1 or later) to fill this in from LinkedIn: <a href="#/companion">download it again</a>.</span>
-          ) : companion.ready ? (
-            <>
-              <button type="button" className="pill-btn" disabled={readLinkedin.isPending} onClick={() => { readLinkedin.mutate(linkedinPage); }}>
-                {readLinkedin.isPending ? "Reading LinkedIn…" : "Fill in from LinkedIn"}
-              </button>
-              {reading && (
-                <button type="button" className="link small" onClick={() => {
-                  void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined);
-                  current.current = null;
-                  setReading(null);
-                  readLinkedin.reset();
-                }}>Stop</button>
-              )}
-            </>
-          ) : companion.ready === false && (
-            <span className="muted small">With the HyPlug LinkedIn companion in this browser, the name, size and industry fill in from LinkedIn. <a href="#/companion">Set it up</a></span>
-          )}
-          {readLinkedin.error && <span className="warning small" role="alert">{readLinkedin.error.message}</span>}
-          {fromLinkedin && (
-            <span className="muted small" role="status">
-              {fromLinkedin.filled.length ? `From LinkedIn: ${fromLinkedin.filled.join(", ")}.` : "LinkedIn had nothing to add."}
-              {fromLinkedin.industry && !form.industrySelections?.ids.length && ` LinkedIn says “${fromLinkedin.industry}”: once saved, the AI picks the closest of your industries (change it if it is wrong).`}
-            </span>
-          )}
-        </div>
+        <CompanyLinkedinFill companion={companion} reading={reading} busy={readLinkedin.isPending} error={readLinkedin.error} filled={fromLinkedin}
+          industryChosen={!!form.industrySelections?.ids.length} onRead={() => { readLinkedin.mutate(linkedinPage); }}
+          onStop={() => {
+            if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined);
+            current.current = null;
+            setReading(null);
+            readLinkedin.reset();
+          }} />
       )}
       {isNew && form.website.trim() && (
         <p className="muted small full company-fill-hint">
           Saving reads the website and fills in what is left empty (phone, address, size…){nameGuessed ? ", and the company’s own name" : ""}.
         </p>
       )}
-      <IndustryPicker required={fs.mandatory("company", "industry")} value={form.industrySelections} legacy={form.industry} onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
-      <Field label={req("Size", "size")} error={errors[COMPANY_PATHS.size]}>
-        <select value={form.size} onChange={(e) => { set("size", e.target.value as CompanyFormState["size"]); }}>
-          <option value="">—</option>
-          {keysOf(COMPANY_SIZE).map((s) => <option key={s} value={s}>{COMPANY_SIZE[s]}</option>)}
-        </select>
-      </Field>
-      {text("phone", "Phone", phoneBox((v) => { set("phone", v); }))}
-      {text("city", "City")}
-      {text("country", "Country (2-letter code)", { list: "company-countries", placeholder: "e.g. MY", className: "code" })}
-      <CountryList id="company-countries" fav={favs.of("country")} />
-      {text("registrationNumber", "Registration no. (e.g. SSM)")}
-      {area("address", "Address")}
-      {area("about", "About")}
+      {quick ? (
+        <details className="full company-more">
+          <summary>More details</summary>
+          <div className="form-grid">{details}</div>
+        </details>
+      ) : details}
 
       <div className="row full">
         <button type="submit" disabled={save.isPending || samePage !== null}>{opened.id ? "Save" : "Add company"}</button>

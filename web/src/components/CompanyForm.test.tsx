@@ -48,7 +48,7 @@ describe("company form", () => {
     change("Name", " Maybank ");
     change("Website", "maybank.com");
     change("Size", "enterprise");
-    change("Country (2-letter code)", "my");
+    change("Country", "MY"); // chosen by name from a dropdown (1.201.0)
     fireEvent.click(screen.getByRole("button", { name: "Add company" }));
     await waitFor(() => { expect(onSaved).toHaveBeenCalledWith(company); });
     expect(sentBody(post)).toMatchObject({ name: "Maybank", type: "client", website: "maybank.com", size: "enterprise", country: "MY", city: null,
@@ -108,6 +108,20 @@ describe("company form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
     expect(sentBody(patch)).toMatchObject({ version: 2, city: "Petaling Jaya" });
+  });
+
+  it("chooses the country by its name, keeping a code saved before that is no known country (1.201.0)", async () => {
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...company, version: 3 }));
+    const onDone = vi.fn();
+    renderWithClient(<CompanyForm company={{ ...company, country: "ZZ" }} onDone={onDone} />);
+    const country = screen.getByLabelText<HTMLSelectElement>("Country");
+    expect(country.tagName).toBe("SELECT");
+    expect(country.value).toBe("ZZ");
+    expect(screen.getByRole("option", { name: "Malaysia (MY)" })).toBeTruthy();
+    change("City", "Petaling Jaya");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toMatchObject({ country: "ZZ", city: "Petaling Jaya" });
   });
 
   it("saves a number typed without its + with it, Save pressed before the server has read it (review of 1.136.0)", async () => {
@@ -199,7 +213,7 @@ describe("company form", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
     expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, city, country.");
     expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Shah Alam");
-    expect(screen.getByLabelText<HTMLInputElement>("Country (2-letter code)").value, "as a lead's new company gets it").toBe("MY");
+    expect(screen.getByLabelText<HTMLSelectElement>("Country").value, "as a lead's new company gets it").toBe("MY");
   });
 
   it("says why LinkedIn could not be read, and offers the companion when it is not installed", async () => {
