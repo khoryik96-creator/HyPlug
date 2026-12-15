@@ -22,6 +22,9 @@ const FIELDS: Record<CvField, [one: string, many: string]> = {
   location: ["location", "locations"], email: ["email", "emails"], phone: ["phone number", "phone numbers"],
 };
 
+/** Fields in the order they are shown: the name first. */
+export const byField = (a: { field: CvField }, b: { field: CvField }) => Object.keys(FIELDS).indexOf(a.field) - Object.keys(FIELDS).indexOf(b.field);
+
 /** A field, as a column says it: Name, Job title. */
 export const fieldLabel = (f: CvField) => FIELDS[f][0].charAt(0).toUpperCase() + FIELDS[f][0].slice(1);
 
@@ -49,8 +52,7 @@ export const REASONS: Record<Schemas["JobadderCvReason"], string> = {
 /** The groups in the order to work through them: conflicts first, then fixes in use, then the rest. */
 export function orderGroups(groups: CvGroup[]): CvGroup[] {
   const rank = (g: CvGroup) => (g.kind === "conflict" ? 0 : 2) + (g.state === "pending" || (g.kind === "fix" && g.state === "accepted") ? 0 : 1);
-  const field = (g: CvGroup) => Object.keys(FIELDS).indexOf(g.field);
-  return [...groups].sort((a, b) => rank(a) - rank(b) || field(a) - field(b));
+  return [...groups].sort((a, b) => rank(a) - rank(b) || byField(a, b));
 }
 
 export async function getCvCheck(): Promise<Schemas["JobadderCvCheck"]> {
@@ -71,4 +73,15 @@ export async function decideCvFixes(d: CvDecision): Promise<number> {
 
 export async function getPersonCvCheck(personId: string): Promise<Schemas["JobadderPersonCvCheck"]> {
   return unwrap(await api.GET("/v1/jobadder/people/{personId}/cv-check", { params: { path: { personId } } }));
+}
+
+/** The query of an archive person's check (their page's panel and header share it). */
+export const personCvCheckQuery = (personId: string) => ({
+  queryKey: [...cvCheckKey, "person", personId] as const,
+  queryFn: () => getPersonCvCheck(personId),
+});
+
+/** The name they are (or will be) brought in by: their CV's, when that fix is in use. */
+export function nameFromCv(check: Schemas["JobadderPersonCvCheck"] | undefined): string | undefined {
+  return check?.fixes.find((f) => f.field === "name" && f.state === "accepted")?.cvValue;
 }

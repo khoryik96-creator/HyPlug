@@ -26,10 +26,11 @@ export function broughtText(b: Schemas["JobadderBrought"]): string {
 
 /**
  * Bring into HyPlug, or who they are in HyPlug once brought in. What bringing them in did stays said
- * after the page reloads them as brought in (it is kept here, not in the page's data).
+ * after the page reloads them as brought in (it is kept here, not in the page's data). name is who they
+ * are in HyPlug: their CV's name when the CV check fixed JobAdder's (1.206.0).
  */
-export function BringIn({ person, canBring }: { person: Schemas["JobadderPerson"]; canBring: boolean }) {
-  const { id: personId, fullName: name } = person;
+export function BringIn({ person, canBring, name = person.fullName }: { person: Schemas["JobadderPerson"]; canBring: boolean; name?: string }) {
+  const { id: personId } = person;
   const client = useQueryClient();
   const bring = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/jobadder/people/{personId}/bring", { params: { path: { personId } } })),

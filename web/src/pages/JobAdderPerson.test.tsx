@@ -117,6 +117,7 @@ describe("what their CV says, on an archive page (1.206.0)", () => {
     const name = within(panel).getByRole("row", { name: /Name/ });
     expect(name.textContent).toContain("Nurul Huda binti Azman");
     expect(name.textContent).toContain("Will be fixed from the CV");
+    expect(screen.getByText(/Will be brought into HyPlug as/).textContent).toBe("Will be brought into HyPlug as Nurul Huda binti Azman, the name on their CV");
     expect(within(panel).getByRole("row", { name: /Job title/ }).textContent).toContain("JobAdder's kept");
     fireEvent.click(within(name).getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => {

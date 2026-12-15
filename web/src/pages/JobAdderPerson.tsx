@@ -12,6 +12,7 @@ import { jobadderPersonKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { BringIn } from "../components/jobadder/BringIn";
 import { CvCheckPanel } from "../components/jobadder/CvCheckPanel";
+import { nameFromCv, personCvCheckQuery } from "../components/jobadder/cvCheck";
 import { archiveBadge, archiveDay, fieldPath } from "../components/jobadder/jobadder";
 import { useTabName } from "../components/openRecords";
 import { fileSize } from "./Backups";
@@ -73,6 +74,8 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
   });
   useTabName(`#/jobadder/${id}`, person.data?.fullName);
   const p = person.data;
+  const check = useQuery({ ...personCvCheckQuery(id), enabled: Boolean(p && !p.filesRestricted) });
+  const cvName = nameFromCv(check.data);
   if (!p) return person.error ? <main className="roomy"><a href="#/candidates">← Candidates</a><ErrorMessage error={person.error} /></main> : <p className="muted">Loading…</p>;
   const own = p.files.filter((f) => !f.noteId);
   const work = [p.currentTitle, p.currentEmployer].filter(Boolean).join(" · ");
@@ -82,10 +85,11 @@ export function JobAdderPerson({ id, permissions }: { id: string; permissions: P
       <a href="#/candidates">← Candidates</a>
       <header className="archive-head">
         <h1>{p.fullName} <span className="badge jobadder">{archiveBadge(p.lastActiveAt)}</span></h1>
+        {cvName && !p.candidateId && <div>Will be brought into HyPlug as <strong>{cvName}</strong>, the name on their CV</div>}
         {work && <div>{work}</div>}
         {contact && <div className="muted">{contact}</div>}
       </header>
-      <BringIn person={p} canBring={permissions.includes("candidates:create")} />
+      <BringIn person={p} canBring={permissions.includes("candidates:create")} name={cvName ? (p.candidateId ? "them" : cvName) : p.fullName} />
       {!p.filesRestricted && <CvCheckPanel personId={p.id} brought={Boolean(p.candidateId)} canManage={permissions.includes("jobadder.cv_check:manage")} />}
       <p className="panel archive-readonly small">
         Kept exactly as it was in JobAdder (candidate {p.jobadderId}, imported on {archiveDay(p.importedAt)}): nothing here can be changed.

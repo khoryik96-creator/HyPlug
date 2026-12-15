@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorMessage } from "../ErrorMessage";
 import { archiveDay } from "./jobadder";
-import { CV_CHECK_HREF, type CvFix, cvCheckKey, decideCvFixes, fieldLabel, getPersonCvCheck, REASONS } from "./cvCheck";
+import { byField, CV_CHECK_HREF, type CvFix, cvCheckKey, decideCvFixes, fieldLabel, personCvCheckQuery, REASONS } from "./cvCheck";
 
 /** What happens with a field, in words. */
 export function fixState(f: CvFix, brought: boolean): string {
@@ -20,7 +20,7 @@ export function fixState(f: CvFix, brought: boolean): string {
 
 export function CvCheckPanel({ personId, brought, canManage }: { personId: string; brought: boolean; canManage: boolean }) {
   const client = useQueryClient();
-  const check = useQuery({ queryKey: [...cvCheckKey, "person", personId], queryFn: () => getPersonCvCheck(personId) });
+  const check = useQuery(personCvCheckQuery(personId));
   const decide = useMutation({
     mutationFn: ({ f, accept }: { f: CvFix; accept: boolean }) =>
       decideCvFixes({ field: f.field, kind: f.kind, state: f.state, accept, personIds: [personId] }),
@@ -50,7 +50,7 @@ export function CvCheckPanel({ personId, brought, canManage }: { personId: strin
         <table className="cv-check-table">
           <thead><tr><th /><th>JobAdder</th><th>Their CV</th><th /><th /></tr></thead>
           <tbody>
-            {c.fixes.map((f) => {
+            {[...c.fixes].sort(byField).map((f) => {
               const used = f.state === "accepted";
               return (
                 <tr key={f.field}>

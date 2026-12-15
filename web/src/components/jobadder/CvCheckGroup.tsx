@@ -39,12 +39,14 @@ export function CvCheckGroup({ group, startOpen }: { group: CvGroup; startOpen: 
   const rows: CvFix[] = fixes.data?.pages.flatMap((p) => p.items) ?? [];
   const label = groupLabel(group);
   const allAccept = how.accept !== undefined;
+  // A name's group: JobAdder's name is the person (one column, a link to them).
+  const byName = group.field === "name";
   return (
     <details className="panel cv-check-group" open={open} aria-label={label} onToggle={(e) => { setOpen(e.currentTarget.open); }}>
       <summary>
         <strong>{label}</strong>
         {how.all && (
-          <button type="button" className={allAccept ? "primary small" : "small"} disabled={decide.isPending}
+          <button type="button" className="small" disabled={decide.isPending}
             onClick={(e) => { e.preventDefault(); decide.mutate({ accept: allAccept }); }}>
             {how.all}
           </button>
@@ -56,13 +58,15 @@ export function CvCheckGroup({ group, startOpen }: { group: CvGroup; startOpen: 
       {rows.length > 0 && (
         <table className="cv-check-table">
           <thead>
-            <tr><th>Person</th><th>JobAdder&apos;s {fieldLabel(group.field).toLowerCase()}</th><th>Their CV&apos;s</th><th>Why</th><th /></tr>
+            <tr>{!byName && <th>Person</th>}<th>JobAdder&apos;s {fieldLabel(group.field).toLowerCase()}</th><th>Their CV&apos;s</th><th>Why</th><th /></tr>
           </thead>
           <tbody>
             {rows.map((f) => (
               <tr key={f.personId}>
-                <td><a href={archiveHref(f.personId)}>{f.jobadderName}</a></td>
-                <td className={group.state === "accepted" ? "cv-check-old" : undefined}>{shown(f.jobadderValue)}</td>
+                {!byName && <td><a href={archiveHref(f.personId)}>{f.jobadderName}</a></td>}
+                <td className={group.state === "accepted" ? "cv-check-old" : undefined}>
+                  {byName ? <a href={archiveHref(f.personId)}>{shown(f.jobadderValue ?? f.jobadderName)}</a> : shown(f.jobadderValue)}
+                </td>
                 <td className={group.state === "skipped" ? "cv-check-old" : "cv-check-new"}>{f.cvValue}</td>
                 <td className="muted small">{REASONS[f.reason]}</td>
                 <td className="cv-check-actions">
