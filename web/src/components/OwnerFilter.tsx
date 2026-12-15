@@ -1,7 +1,8 @@
 // Whose records a list shows: anyone's, yours, some teammates', or those
 // nobody owns. A dropdown of ticks that stays open while choosing, like the
-// dashboard's people picker; the choice is kept in the page's address, so
-// going back to the list (or sharing its link) keeps it.
+// dashboard's people picker, in each list's Filters panel (1.198.0); the
+// choice is kept in the page's address, so going back to the list (or
+// sharing its link) keeps it.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -74,17 +75,14 @@ export function useOwnersChip(given: Owners, meId?: string): string {
   return `Owner: ${ownersLabel(value, names)}`;
 }
 
-/**
- * The owner filter. In a list's Filters panel (`field`) it is a labelled
- * dropdown like the panel's others; on its own, a pill.
- */
-export function OwnerFilter({ value: given, onChange, meId, field = false }: { value: Owners; onChange: (o: Owners) => void; meId?: string; field?: boolean }) {
+/** The owner filter: a labelled dropdown in a list's Filters panel, like the panel's others. */
+export function OwnerFilter({ value: given, onChange, meId }: { value: Owners; onChange: (o: Owners) => void; meId?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(0);
-  // The list opens rightwards from the pill, moved left as far as it must to stay on the screen
-  // (a 16px gutter): wherever the pill sits in its bar (after Role and Status on a phone's Contacts).
+  // The list opens rightwards from its button, moved left as far as it must to stay on the screen
+  // (a 16px gutter): wherever the Filters panel holding it sits.
   useLayoutEffect(() => {
     if (!open || !root.current || !list.current) return;
     const gutter = 16;
@@ -115,18 +113,17 @@ export function OwnerFilter({ value: given, onChange, meId, field = false }: { v
     <label key={v}><input type="checkbox" checked={chosen.has(v)} disabled={full && !chosen.has(v)} onChange={() => { toggle(v); }} />{label}</label>
   );
   return (
-    <div className={`people-picker owner-filter${field ? " multi" : ""}`} ref={root}
+    <div className="people-picker owner-filter multi" ref={root}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
         e.stopPropagation(); // closes this list only, not the Filters panel around it
         setOpen(false);
         root.current?.querySelector("button")?.focus();
       }}>
-      {field && <span className="multi-label" aria-hidden="true">Owner</span>}
-      <button type="button" className={field ? `multi-button${value.length > 0 ? " set" : ""}` : `search-pill${value.length > 0 ? " on" : ""}`}
-        aria-haspopup="true" aria-expanded={open} aria-label={`Owner: ${ownersLabel(value, names)}`} onClick={() => { setOpen(!open); }}>
-        {field ? <span>{ownersLabel(value, names)}</span> : <><span className="owner-filter-what">Owner:</span> {ownersLabel(value, names)}</>}
-        <span aria-hidden className={field ? "multi-caret" : undefined}>▾</span>
+      <span className="multi-label" aria-hidden="true">Owner</span>
+      <button type="button" className={`multi-button${value.length > 0 ? " set" : ""}`} aria-haspopup="true" aria-expanded={open}
+        aria-label={`Owner: ${ownersLabel(value, names)}`} onClick={() => { setOpen(!open); }}>
+        <span>{ownersLabel(value, names)}</span><span aria-hidden className="multi-caret">▾</span>
       </button>
       {open && (
         <div ref={list} className="people-picker-list" role="group" aria-label="Whose to show" style={shift ? { left: shift } : undefined}>

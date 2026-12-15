@@ -39,7 +39,7 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, owners 
       {showBoolean && <BooleanField value={draft.boolean} onChange={(boolean) => { setDraft((d) => ({ ...d, boolean })); }} />}
       {!showBoolean && <BooleanTips />}{/* the boolean box has its own */}
       <SearchFields draft={draft} setDraft={setDraft} canSeeSalary={canSeeSalary}
-        lead={<OwnerFilter field value={whose} onChange={setWhose} meId={meId} />} />
+        lead={<OwnerFilter value={whose} onChange={setWhose} meId={meId} />} />
       <div className="power-search-actions">
         <button type="submit">Search</button>
         <button type="button" className="link" onClick={() => { setDraft(EMPTY); setWhose([]); onSearch(EMPTY, []); }}>Clear all</button>

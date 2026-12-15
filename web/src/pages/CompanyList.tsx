@@ -116,7 +116,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
               <option value="">All categories</option>
               {fs.options("company_category").filter((o) => o.key !== UNKNOWN_CATEGORY).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
             </FilterSelect>
-            <OwnerFilter field value={owners} onChange={setOwners} meId={meId} />
+            <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
             <StaleCheck on={stale} onChange={setStale} />
           </ListFilters>
         </BooleanSearchBox>

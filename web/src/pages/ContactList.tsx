@@ -83,7 +83,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
               <option value="active">Still there</option>
               <option value="left">Has left</option>
             </FilterSelect>
-            <OwnerFilter field value={owners} onChange={setOwners} meId={meId} />
+            <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
             <StaleCheck on={stale} onChange={setStale} />
           </ListFilters>
         </BooleanSearchBox>
