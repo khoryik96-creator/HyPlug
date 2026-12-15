@@ -213,3 +213,9 @@ func importedFeeLines(ctx context.Context, q *store.Queries, jobIDs []string, fr
 	}
 	return out, nil
 }
+
+// ArchivePeopleInUse are the JobAdder archive people imported placements
+// name, in the caller's transaction (hp jobadder-clear keeps them).
+func (m *Module) ArchivePeopleInUse(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	return store.New(tx).ImportedPlacementPeople(ctx)
+}

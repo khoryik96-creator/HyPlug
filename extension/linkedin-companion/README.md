@@ -130,6 +130,10 @@ is fetched by the worker with the recruiter's sign-in, as before; the page's
 own copy (blob:) is read by the page and sent as it is, kept readable for a
 minute by `whatsappkeep.js`, now also put into LinkedIn's page world by the
 manifest. No new permission (`downloads` was there for WhatsApp).
+Find HR's people search also reads a chosen filter LinkedIn draws as a
+`<label>` for a hidden control (no button around it): `hrChosen` and
+`peopleCountrySelected` take labels too; the bar's own names never count, and
+another company still stops the read (`test/hrsearch.test.mjs`).
 
 **1.22.0: connected by itself.** The store's package comes with its HyPlug's
 address (`extension/store/home.json`, https://hyplug.co): the build writes it
