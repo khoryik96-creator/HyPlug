@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.199.1
+- A CV in an old Word (.doc) file with the name in its page header now gets that name, not the file's name ("… Resume"). An address on one line without commas ("No 12 Jalan … 50450 Kuala Lumpur") gives the town, and a town in capitals reads as "Kuala Lumpur".
+
 ## 1.197.2
 - Finding a company's HR contacts on LinkedIn works again: LinkedIn changed how its search shows the chosen company, and the companion stopped with "LinkedIn did not show the company filter". Update the companion (Settings › LinkedIn companion) after HyPlug is updated.
 
