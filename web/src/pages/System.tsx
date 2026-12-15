@@ -33,6 +33,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "call_outcome.gather": "Call outcomes: gathering the calls saved with one (weekly)",
   "call_outcome.train": "Call outcomes: learning from the calls gathered",
   "call_outcome.trained": "Call outcomes: keeping what was learned",
+  "call_summary.write": "Summarising a full call with the AI",
+  "call_summary.written": "Keeping a full call's summary",
   "claim.upload": "Uploading a claim's receipt to the claims storage",
   "claim.remove_upload": "Removing a deleted claim's receipt from the claims storage",
   "background_job.ended": "Telling the app a job failed for good",

@@ -3155,7 +3155,8 @@ sourcers, hiring managers): speak instead of typing.
   **sensitive note** (kind *transcript*, up to 100,000 characters) unless
   *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
-  it), and it is never sent to the AI again. Save waits until the call has
+  it); it is sent to the AI again only to be summarised, without its salary
+  (below). Save waits until the call has
   ended and been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
   (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). Going to
   another page of HyPlug (another mini tab) while a call is recorded, read
@@ -3171,6 +3172,23 @@ sourcers, hiring managers): speak instead of typing.
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
   sound: the panel is not shown there.
+- **A summary under every full call** (1.203.0): a full call kept (the whole
+  call as recorded, folded as *The whole call, as recorded*) gets a
+  **Summary** under it, shown without opening the call: short points, one
+  line each, under fixed headings (Situation, What they want, Notice /
+  availability, Concerns, Next steps; a heading the call says nothing about
+  is left out), never paragraphs. The company's AI writes it in the
+  background as the call is saved (*The AI is writing the summary…*), from
+  the call with its salary, money, amounts, emails, links and phone numbers
+  taken out sentence by sentence (and the answers said just before or after
+  pay talk); it is told to summarise only what was said
+  and never to write about pay. Its points are shown as plain text. A call
+  saved before summaries has **Summarize**, one that failed says why with
+  **Try again**; with no AI provider set up it says so (*Set one up*, for
+  those who may), and the call is saved all the same. It is as sensitive as
+  the call: only roles that read sensitive notes and salaries see it (the
+  database enforces it), and the audit log says it was asked for and
+  written, never its words. It counts as call notes in the AI usage.
 - **Import CV and Create job in LinkedIn messages** (1.177.0, companion
   1.19.0), as on WhatsApp Web: under each CV or job description sent in a
   LinkedIn conversation (the messaging page, and the chat boxes at the foot of

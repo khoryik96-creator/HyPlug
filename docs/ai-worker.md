@@ -698,6 +698,30 @@ says it is a rough sort to check. With no meaning model the job answers why
 it could not sort, as before. A note said aloud (not a call) still needs the
 AI.
 
+## A full call's summary (built: `call_summary.write`, 1.203.0)
+
+When a full call is saved (a note of kind transcript: the whole call as
+recorded) and an AI provider is set up, the notes module queues
+`call_summary.write` in the same transaction, with the call as
+`notes.SummaryText` leaves it: the "Call on … by …" line gone, emails, links
+and phone numbers taken out (said in words too), and sentence by sentence (a
+long one, a call with no full stops, in parts of ten words) salary and money
+(`redact.WithoutMoney`) and amounts (`redact.WithoutAmounts`, "9 thousand"
+too); in a sentence about pay every number, in words too ("eight point
+five"), and within twelve words of it (where its answer is said: "Your
+package? 8.5.") every number but years and counts of time ("1 month
+notice").
+`jobs/call_summary.py` asks the company's provider (the long timeout) for
+JSON, a list of short points per fixed heading (situation, wants,
+availability, concerns, next_steps), and sends back only those headings, in
+order, each point one plain line (at most 6 a heading, 200 characters a
+point), or why there is none. Go (`call_summary.written`) keeps it in
+`call_summary` when it answers the run being written, cleaned again
+(`notes.CleanSummary`, money taken out should any be there), and counts the
+tokens as `call_notes`; a job given up marks it failed. **Summarize**
+(`POST /v1/call-summaries/{noteId}`) asks again for a call with none or a
+failed one (the next run). Logs and the audit log hold counts, never words.
+
 **Memory**, measured with 4,000 made-up calls on the real model: the worker
 is about 99 MB before the meaning model and 251 MB with it loaded (as for
 search by meaning); learning peaks at about 333 MB (+80 MB) for some 12

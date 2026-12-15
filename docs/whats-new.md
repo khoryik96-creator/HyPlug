@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.203.0
+- A full call now has a Summary under it: short points on the person's situation, what they want, notice, concerns and next steps, written by the AI without the salary talk. Calls saved before have a Summarize button; with no AI provider set up it says so.
+
 ## 1.202.0
 - On a job, Client links is now a tab beside AI assistant, with the number of links on it. Client link for N on the pipeline opens that tab with the link started, and a client's answer in the bell opens it too.
 

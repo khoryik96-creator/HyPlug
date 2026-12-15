@@ -36,6 +36,10 @@ func SaysAmount(n string) bool {
 	return n != "" && (n[0] <= '9' || scaleWord.MatchString(n))
 }
 
+// figuresScaled is figures said with a scale word ("9 thousand", "1.2 juta",
+// "12 lakh"): the figures are as much the amount as the word.
+var figuresScaled = regexp.MustCompile(`(?i)\b\d[\d,.]*\s*(?:hundred|thousand|million|billion|grand|ratus|ribu|juta|lakhs?|crores?)\b`)
+
 // AmountRemoved stands where an amount was taken out.
 const AmountRemoved = "[amount removed]"
 
@@ -44,11 +48,12 @@ const AmountRemoved = "[amount removed]"
 // needs to read it: counts and years stay ("5 years", "1 month notice",
 // "2019"). Gone: figures with a currency or k ("RM 8,765", "9k", "$5k"),
 // with thousands commas ("12,500"), of four figures or more that are not a
-// year ("9500"), and amounts said in words ("nine thousand five hundred",
-// "lapan ribu", "八千五"). Unlike WithoutMoney, the rest of a line after a
-// salary word stays: a request is one line.
+// year ("9500"), amounts said in words ("nine thousand five hundred",
+// "lapan ribu", "八千五") and figures with a scale word ("9 thousand").
+// Unlike WithoutMoney, the rest of a line after a salary word stays: a
+// request is one line.
 func WithoutAmounts(text string) string {
-	text = money.ReplaceAllString(text, AmountRemoved)
+	text = figuresScaled.ReplaceAllString(money.ReplaceAllString(text, AmountRemoved), AmountRemoved)
 	return Number.ReplaceAllStringFunc(text, func(n string) string {
 		if n[0] > '9' { // words: hidden when an amount
 			if scaleWord.MatchString(n) {

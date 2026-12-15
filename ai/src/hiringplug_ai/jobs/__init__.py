@@ -30,6 +30,7 @@ from ..contracts import (
     AssistantEmailJob,
     CallOutcomeSuggestJob,
     CallOutcomeTrainJob,
+    CallSummaryWriteJob,
     ClaimReadReceiptJob,
     CompanyIndustryJob,
     ContactReadLinkedinJob,
@@ -68,6 +69,7 @@ from . import (
     assistant_email,
     blind_jd,
     call_outcome,
+    call_summary,
     company_industry,
     dictation_sort,
     dictation_transcribe,
@@ -332,6 +334,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.lead_titles_suggest: Handler(LeadTitlesSuggestJob, lead_titles.run),
     JobKind.call_outcome_suggest: Handler(CallOutcomeSuggestJob, call_outcome.run_suggest),
     JobKind.call_outcome_train: Handler(CallOutcomeTrainJob, call_outcome.run_train),
+    JobKind.call_summary_write: Handler(CallSummaryWriteJob, call_summary.run),
     JobKind.cv_reader_features: Handler(CvReaderFeaturesJob, learn_cv_reader.run_features),
     JobKind.cv_reader_fit: Handler(CvReaderFitJob, learn_cv_reader.run_fit),
 }
