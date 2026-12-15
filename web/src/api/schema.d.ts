@@ -5031,7 +5031,7 @@ export interface paths {
         };
         /**
          * Archive people (everyone, or a search by name, email or phone), the most recently active first
-         * @description Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email or LinkedIn profile, or the same phone and a name that agrees (inHyplug), or only the same phone, with another name (a possible match). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
+         * @description Those not brought into HyPlug yet (those are candidates now). Every word of q in the name or email, or a phone number's digits (its last nine, so +60 12-345 6789 finds 012 345 6789); no q lists everyone. A name their résumé fixed (the CV check, 1.206.0) is searched and shown too, JobAdder's beside it (jobadderName); a search by words also finds someone brought in whose name their résumé replaced, by JobAdder's name (candidateId). Each says whether they are in HyPlug already by the one duplicate check's rules (1.205.0): the same email or LinkedIn profile, or the same phone and a name that agrees (inHyplug), or only the same phone, with another name (a possible match). show keeps only those not in HyPlug yet (new), those in HyPlug already (in_hyplug) or the possible matches (possible): the archive is read a page at a time until enough are found, at most 2,000 people a request; next is where to go on reading.
          */
         get: operations["searchJobadderPeople"];
         put?: never;
@@ -5139,6 +5139,105 @@ export interface paths {
          * @description Someone already here (the same email or LinkedIn profile, or the same phone and a name that agrees) is joined when the user may change them: only their empty fields are filled from the archive (nothing they have is changed). Otherwise a new candidate is made, owned by the user. Either way the archive's notes are added as notes and its files as CVs while the profile has room (the rest stay on the archive page); pay is not copied (it stays in the archive, for those who may see it). Nothing is emailed, no automation or reminder starts. The archive row then opens the live candidate. Someone already here whom the user may not change is refused (CANDIDATE_DUPLICATE_*, naming them when the user may see them).
          */
         post: operations["bringJobadderPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/cv-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The archive's CV check: how many résumés are read, and what they fix, in groups with counts
+         * @description People still in the archive only (not brought in, not deleted for good). Each group is one field, one sort (fix: the CV's value is used; conflict: flagged, nothing changes until accepted) and one state (accepted, pending, skipped), with how many people are in it.
+         */
+        get: operations["getJobadderCvCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/cv-check/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the archive's résumés in the background (each person's newest), before anyone is brought in
+         * @description Queues HyPlug's CV reader for archive people not brought in yet: the rules first, the AI only where a CV's reading would use it (the company's provider and allowance; salary never goes to it). Someone already read (their newest résumé) is not read again unless again is true. Nobody is made a candidate. limit reads that many at most (e.g. 200 to try it first).
+         */
+        post: operations["readJobadderCvs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/cv-check/fixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One group's people: JobAdder's value beside the CV's */
+        get: operations["listJobadderCvFixes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/cv-check/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or skip the CV's value for some people of a group (or all of it)
+         * @description Accept uses the CV's value when the person is brought in; Skip keeps JobAdder's (an accepted fix skipped is undone). Only people still in the archive change; a person skipping a name the CV reader read is kept as a correction of that reading once they are brought in.
+         */
+        post: operations["decideJobadderCvFixes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/people/{personId}/cv-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: components["parameters"]["JobadderPersonIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What reading an archive person's résumé found: each field JobAdder's beside the CV's, and what Bring into HyPlug uses
+         * @description What their résumé says is read as their files are: with documents:read.
+         */
+        get: operations["getJobadderPersonCvCheck"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8093,11 +8192,11 @@ export interface components {
         /** @enum {string} */
         Role: "owner" | "admin" | "recruiter" | "sourcer" | "hiring_manager" | "viewer";
         /** @enum {string} */
-        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
+        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.cv_check:manage" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_NOTHING_TO_BRING" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -13572,6 +13671,10 @@ export interface components {
             inHyplug: components["schemas"]["JobadderMatch"] | null;
             /** @description How many other JobAdder records are the same person (JobAdder's own duplicates). */
             alsoInJobadder: number;
+            /** @description JobAdder's own name for them when their CV's replaced it (1.206.0): fullName is the CV's. */
+            jobadderName?: string;
+            /** @description Brought into HyPlug as this candidate: found by JobAdder's name, which the CV's replaced. */
+            candidateId?: components["schemas"]["CandidateId"];
         };
         JobadderPersonList: {
             items: components["schemas"]["JobadderPersonFound"][];
@@ -13694,6 +13797,155 @@ export interface components {
             filesLeft: number;
             /** @description Their other JobAdder records brought in with them (their notes and files too), as the same candidate. */
             alsoBrought: number;
+        };
+        /** @enum {string} */
+        JobadderCvField: "name" | "title" | "employer" | "location" | "email" | "phone";
+        /**
+         * @description fix: the CV's value is used (accepted unless skipped); conflict: the names do not match at all (often the wrong CV attached in JobAdder), nothing changes unless accepted.
+         * @enum {string}
+         */
+        JobadderCvKind: "fix" | "conflict";
+        /** @enum {string} */
+        JobadderCvState: "accepted" | "pending" | "skipped";
+        /**
+         * @description empty: JobAdder has none; junk: JobAdder's is a file name, an email, the placeholder; fuller: the CV's has every word of JobAdder's and more; style: only capitals, spacing or order differ; newer: the CV is newer than JobAdder's last change; mismatch: the names do not match.
+         * @enum {string}
+         */
+        JobadderCvReason: "empty" | "junk" | "fuller" | "style" | "newer" | "mismatch";
+        JobadderCvReadRequest: {
+            /** @description Read at most this many people (all when left out). */
+            limit?: number;
+            /**
+             * @description Read again people read before (their newest résumé).
+             * @default false
+             */
+            again: boolean;
+        };
+        JobadderCvReadQueued: {
+            /** @description People whose newest résumé is now being read. */
+            queued: number;
+            /** @description Left as they were: read before (or being read). */
+            alreadyRead: number;
+            /** @description People in the archive with no résumé to read. */
+            noResume: number;
+            /** @description Résumés larger than HyPlug takes as a CV: not read. */
+            tooLarge: number;
+        };
+        JobadderCvGroup: {
+            field: components["schemas"]["JobadderCvField"];
+            kind: components["schemas"]["JobadderCvKind"];
+            state: components["schemas"]["JobadderCvState"];
+            count: number;
+        };
+        JobadderCvCheck: {
+            /** @description People still in the archive. */
+            people: number;
+            /** @description Of them, those with files of their own (résumés, mostly; a cover letter alone is not read). */
+            withResume: number;
+            /** @description Résumés read. */
+            read: number;
+            /** @description Résumés being read now. */
+            reading: number;
+            /** @description Résumés that could not be read (no text, a damaged file). */
+            failed: number;
+            groups: components["schemas"]["JobadderCvGroup"][];
+        };
+        JobadderCvFix: {
+            personId: components["schemas"]["JobadderPersonId"];
+            /** @description Their name in JobAdder, as written ("JobAdder 7" when it has none). */
+            jobadderName: string;
+            field: components["schemas"]["JobadderCvField"];
+            kind: components["schemas"]["JobadderCvKind"];
+            reason: components["schemas"]["JobadderCvReason"];
+            /** @description JobAdder's value, as written (null: none). */
+            jobadderValue: string | null;
+            /** @description What their CV says. */
+            cvValue: string;
+            state: components["schemas"]["JobadderCvState"];
+            /**
+             * Format: date-time
+             * @description When a person accepted or skipped it (null: as sorted).
+             */
+            decidedAt: string | null;
+        };
+        JobadderCvFixList: {
+            items: components["schemas"]["JobadderCvFix"][];
+            more: boolean;
+        };
+        JobadderCvDecision: {
+            field: components["schemas"]["JobadderCvField"];
+            kind: components["schemas"]["JobadderCvKind"];
+            /** @description The group decided: its people in this state now. */
+            state: components["schemas"]["JobadderCvState"];
+            /** @description true: use the CV's value; false: keep JobAdder's. */
+            accept: boolean;
+            /** @description These people of the group; left out: the whole group (Accept all). */
+            personIds?: components["schemas"]["JobadderPersonId"][];
+        };
+        JobadderCvDecided: {
+            changed: number;
+        };
+        /** @enum {string} */
+        JobadderCvReadingStatus: "not_read" | "extracting" | "reading" | "read" | "failed";
+        JobadderPersonCvCheck: {
+            status: components["schemas"]["JobadderCvReadingStatus"];
+            /** @description The résumé read (their newest). */
+            fileName: string | null;
+            /** Format: date-time */
+            readAt: string | null;
+            /** @description Why it could not be read. */
+            error: string | null;
+            /** @description The CV reader that read it, e.g. rules@16+ai-history. */
+            reader: string | null;
+            fixes: components["schemas"]["JobadderCvFix"][];
+        };
+        JobadderCvExtractJob: {
+            personId: components["schemas"]["JobadderPersonId"];
+            /** @description This reading's key: a result for an earlier reading of the person is not saved. */
+            runKey: string;
+            /** @description A short-lived signed link to the résumé. */
+            downloadUrl: string;
+            contentType: string;
+            fileName: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        JobadderCvExtractedJob: {
+            personId: components["schemas"]["JobadderPersonId"];
+            /** @description The extract job's runKey, unchanged. */
+            runKey: string;
+            status: components["schemas"]["ExtractionStatus"];
+            /** @description The résumé's plain text, with NUL characters removed. */
+            text: string | null;
+            extractor: string;
+            errorMessage: string | null;
+        };
+        /** @description As document.parse_cv's payload, for an archive person's résumé. */
+        JobadderCvReadJob: {
+            personId: components["schemas"]["JobadderPersonId"];
+            /** @description The résumé's saved text, so quotes match it exactly. */
+            text: string;
+            /** @description The file's name, a hint to the candidate's name. */
+            fileName?: string;
+            /** @description The AI may help, as a CV's reading would: the AI is on and the company has allowance left. */
+            useAi?: boolean;
+            industries?: string[];
+            /** @description What the AI may read: the text with salary figures taken out. */
+            aiText?: string;
+            ai?: components["schemas"]["AiAccess"];
+            /** @description This reading, sent back unchanged: its AI use counts once. */
+            runKey?: string;
+            aiAnswers?: components["schemas"]["AiAnswer"][];
+            learned?: components["schemas"]["CvReaderModel"];
+        };
+        JobadderCvReadDoneJob: {
+            personId: components["schemas"]["JobadderPersonId"];
+            profile: components["schemas"]["ParsedProfile"] | null;
+            errorMessage: string | null;
+            aiTokens?: number;
+            runKey?: string;
+            aiAnswers?: components["schemas"]["AiAnswer"][];
+            aiChecksSaved?: number;
         };
         /** @example jbr_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         BlindRewriteId: string;
@@ -27838,6 +28090,137 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getJobadderCvCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderCvCheck"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    readJobadderCvs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderCvReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderCvReadQueued"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listJobadderCvFixes: {
+        parameters: {
+            query: {
+                field: components["schemas"]["JobadderCvField"];
+                kind: components["schemas"]["JobadderCvKind"];
+                state: components["schemas"]["JobadderCvState"];
+                /** @description The last person of the page before. */
+                after?: components["schemas"]["JobadderPersonId"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderCvFixList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideJobadderCvFixes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderCvDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderCvDecided"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJobadderPersonCvCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: components["parameters"]["JobadderPersonIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderPersonCvCheck"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     exportJobs: {

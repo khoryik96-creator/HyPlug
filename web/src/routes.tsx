@@ -39,6 +39,7 @@ const Duplicates = page(() => import("./pages/Duplicates"), "Duplicates");
 const CandidateDuplicates = page(() => import("./pages/CandidateDuplicates"), "CandidateDuplicates");
 const JobAdderPerson = page(() => import("./pages/JobAdderPerson"), "JobAdderPerson");
 const JobAdderArchive = page(() => import("./pages/JobAdderArchive"), "JobAdderArchive");
+const ArchiveCvCheck = page(() => import("./pages/ArchiveCvCheck"), "ArchiveCvCheck");
 const CandidateMerges = page(() => import("./pages/CandidateMerges"), "CandidateMerges");
 const AiSearch = page(() => import("./pages/AiSearch"), "AiSearch");
 const CompareCvs = page(() => import("./pages/CompareCvs"), "CompareCvs");
@@ -125,6 +126,7 @@ export const ROUTES: Route[] = [
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/compare$/, render: (c) => <CompareCvs key={c.id} candidateId={c.id} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)$/,
     render: (c) => <CandidateDetail key={c.id} id={c.id} permissions={c.permissions} /> },
+  { section: "candidates", path: /^#\/jobadder\/cv-check$/, permission: "jobadder.cv_check:manage", render: () => <ArchiveCvCheck /> },
   { section: "candidates", path: /^#\/jobadder\/(jap_[0-9a-z]+)$/, permission: "candidates:read",
     render: (c) => <JobAdderPerson key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/jobadder(?:\?.*)?$/, permission: "candidates:read",

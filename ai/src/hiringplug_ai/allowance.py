@@ -34,6 +34,7 @@ FEATURE_OF_KIND: dict[str, str] = {
     JobKind.match_score.value: "fit_score",
     JobKind.talent_rank.value: "talent_search",
     JobKind.document_parse_cv.value: "cv_reading",
+    JobKind.jobadder_cv_read.value: "cv_reading",
     JobKind.cv_format_studio.value: "cv_studio",
     JobKind.jd_blind.value: "jd_blind",
     JobKind.job_read_jd.value: "jd_reading",

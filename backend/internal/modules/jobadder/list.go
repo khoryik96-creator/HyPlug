@@ -48,6 +48,7 @@ type keyed struct {
 	emailKey, linkedinKey, phoneKey, mobileKey *string
 	title, employer, candidateID               *string
 	lastActive                                 *time.Time
+	cvName                                     *string // the name their résumé fixed, as accepted (the CV check, 1.206.0)
 }
 
 func (k keyed) found() Found {
@@ -55,12 +56,20 @@ func (k keyed) found() Found {
 	if phone == nil {
 		phone = k.phone
 	}
-	return Found{ID: k.id, JobadderID: k.jobadderID, FullName: Person{FirstName: k.first, LastName: k.last}.FullName(k.jobadderID),
-		Email: k.email, Phone: phone, Title: k.title, Employer: k.employer, LastActive: k.lastActive}
+	f := Found{ID: k.id, JobadderID: k.jobadderID, FullName: Person{FirstName: k.first, LastName: k.last}.FullName(k.jobadderID),
+		Email: k.email, Phone: phone, Title: k.title, Employer: k.employer, LastActive: k.lastActive, CandidateID: k.candidateID}
+	if k.cvName != nil && *k.cvName != f.FullName { // shown by their CV's name, JobAdder's beside it
+		jobAdders := f.FullName
+		f.FullName, f.JobAdderName = *k.cvName, &jobAdders
+	}
+	return f
 }
 
 func (k keyed) looking() Looking {
 	l := Looking{FirstName: k.first, LastName: k.last}
+	if k.cvName != nil { // the name they will be brought in by
+		l.FirstName, l.LastName = splitName(*k.cvName)
+	}
 	if k.email != nil {
 		l.Emails = []string{*k.email}
 	}
@@ -109,7 +118,7 @@ func (s *Service) list(ctx context.Context, tx pgx.Tx, q, show string, after, li
 		for i, r := range rows {
 			people[i] = keyed{id: r.ID, jobadderID: r.JobadderID, first: r.FirstName, last: r.LastName, email: r.Email, phone: r.Phone,
 				mobile: r.Mobile, emailKey: r.EmailKey, linkedinKey: r.LinkedinKey, phoneKey: r.PhoneKey, mobileKey: r.MobileKey,
-				title: r.CurrentTitle, employer: r.CurrentEmployer, lastActive: r.LastActiveAt}
+				title: r.CurrentTitle, employer: r.CurrentEmployer, lastActive: r.LastActiveAt, cvName: r.CvName, candidateID: r.CandidateID}
 		}
 		listed, err := s.described(ctx, tx, people)
 		if err != nil {

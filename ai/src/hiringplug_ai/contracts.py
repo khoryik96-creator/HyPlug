@@ -81,6 +81,7 @@ class Permission(StrEnum):
     interviews_feedback = "interviews:feedback"
     interviews_read = "interviews:read"
     interviews_schedule = "interviews:schedule"
+    jobadder_cv_check_manage = "jobadder.cv_check:manage"
     jobs_documents_delete = "jobs.documents:delete"
     jobs_salary_read = "jobs.salary:read"
     jobs_salary_update = "jobs.salary:update"
@@ -344,6 +345,10 @@ class JobKind(StrEnum):
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
     jobadder_bring_batch = "jobadder.bring_batch"
+    jobadder_cv_extract = "jobadder.cv_extract"
+    jobadder_cv_extracted = "jobadder.cv_extracted"
+    jobadder_cv_read = "jobadder.cv_read"
+    jobadder_cv_read_done = "jobadder.cv_read_done"
     lead_morning_search = "lead_morning.search"
     lead_people_find = "lead_people.find"
     lead_run_search = "lead_run.search"
@@ -6545,6 +6550,18 @@ class JobadderPersonFound(BaseModel):
         int,
         Field(description="How many other JobAdder records are the same person (JobAdder's own duplicates)."),
     ]
+    jobadderName: Annotated[
+        str | None,
+        Field(
+            description="JobAdder's own name for them when their CV's replaced it (1.206.0): fullName is the CV's."
+        ),
+    ] = None
+    candidateId: Annotated[
+        CandidateId | None,
+        Field(
+            description="Brought into HyPlug as this candidate: found by JobAdder's name, which the CV's replaced."
+        ),
+    ] = None
 
 
 class JobadderPersonList(BaseModel):
@@ -6717,6 +6734,170 @@ class JobadderBrought(BaseModel):
             description="Their other JobAdder records brought in with them (their notes and files too), as the same candidate."
         ),
     ]
+
+
+class JobadderCvField(StrEnum):
+    name = "name"
+    title_ = "title"
+    employer = "employer"
+    location = "location"
+    email = "email"
+    phone = "phone"
+
+
+class JobadderCvKind(StrEnum):
+    fix = "fix"
+    conflict = "conflict"
+
+
+class JobadderCvState(StrEnum):
+    accepted = "accepted"
+    pending = "pending"
+    skipped = "skipped"
+
+
+class JobadderCvReason(StrEnum):
+    empty = "empty"
+    junk = "junk"
+    fuller = "fuller"
+    style = "style"
+    newer = "newer"
+    mismatch = "mismatch"
+
+
+class JobadderCvReadRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    limit: Annotated[
+        int | None, Field(description="Read at most this many people (all when left out).", ge=1, le=100000)
+    ] = None
+    again: Annotated[bool, Field(description="Read again people read before (their newest résumé).")] = False
+
+
+class JobadderCvReadQueued(BaseModel):
+    queued: Annotated[int, Field(description="People whose newest résumé is now being read.")]
+    alreadyRead: Annotated[int, Field(description="Left as they were: read before (or being read).")]
+    noResume: Annotated[int, Field(description="People in the archive with no résumé to read.")]
+    tooLarge: Annotated[int, Field(description="Résumés larger than HyPlug takes as a CV: not read.")]
+
+
+class JobadderCvGroup(BaseModel):
+    field: JobadderCvField
+    kind: JobadderCvKind
+    state: JobadderCvState
+    count: int
+
+
+class JobadderCvCheck(BaseModel):
+    people: Annotated[int, Field(description="People still in the archive.")]
+    withResume: Annotated[
+        int,
+        Field(
+            description="Of them, those with files of their own (résumés, mostly; a cover letter alone is not read)."
+        ),
+    ]
+    read: Annotated[int, Field(description="Résumés read.")]
+    reading: Annotated[int, Field(description="Résumés being read now.")]
+    failed: Annotated[int, Field(description="Résumés that could not be read (no text, a damaged file).")]
+    groups: list[JobadderCvGroup]
+
+
+class JobadderCvFix(BaseModel):
+    personId: JobadderPersonId
+    jobadderName: Annotated[
+        str, Field(description='Their name in JobAdder, as written ("JobAdder 7" when it has none).')
+    ]
+    field: JobadderCvField
+    kind: JobadderCvKind
+    reason: JobadderCvReason
+    jobadderValue: Annotated[str | None, Field(description="JobAdder's value, as written (null: none).")]
+    cvValue: Annotated[str, Field(description="What their CV says.")]
+    state: JobadderCvState
+    decidedAt: Annotated[
+        AwareDatetime | None, Field(description="When a person accepted or skipped it (null: as sorted).")
+    ]
+
+
+class JobadderCvFixList(BaseModel):
+    items: list[JobadderCvFix]
+    more: bool
+
+
+class JobadderCvDecision(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field: JobadderCvField
+    kind: JobadderCvKind
+    state: Annotated[JobadderCvState, Field(description="The group decided: its people in this state now.")]
+    accept: Annotated[bool, Field(description="true: use the CV's value; false: keep JobAdder's.")]
+    personIds: Annotated[
+        list[JobadderPersonId] | None,
+        Field(
+            description="These people of the group; left out: the whole group (Accept all).",
+            max_length=500,
+            min_length=1,
+        ),
+    ] = None
+
+
+class JobadderCvDecided(BaseModel):
+    changed: int
+
+
+class JobadderCvReadingStatus(StrEnum):
+    not_read = "not_read"
+    extracting = "extracting"
+    reading = "reading"
+    read = "read"
+    failed = "failed"
+
+
+class JobadderPersonCvCheck(BaseModel):
+    status: JobadderCvReadingStatus
+    fileName: Annotated[str | None, Field(description="The résumé read (their newest).")]
+    readAt: Annotated[AwareDatetime | None, Field(...)]
+    error: Annotated[str | None, Field(description="Why it could not be read.")]
+    reader: Annotated[str | None, Field(description="The CV reader that read it, e.g. rules@16+ai-history.")]
+    fixes: list[JobadderCvFix]
+
+
+class JobadderCvExtractJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    personId: JobadderPersonId
+    runKey: Annotated[
+        str,
+        Field(
+            description="This reading's key: a result for an earlier reading of the person is not saved.",
+            max_length=200,
+        ),
+    ]
+    downloadUrl: Annotated[str, Field(description="A short-lived signed link to the résumé.")]
+    contentType: str
+    fileName: str
+    sizeBytes: int
+
+
+class JobadderCvExtractedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    personId: JobadderPersonId
+    runKey: Annotated[str, Field(description="The extract job's runKey, unchanged.", max_length=200)]
+    status: ExtractionStatus
+    text: Annotated[
+        str | None,
+        Field(description="The résumé's plain text, with NUL characters removed.", pattern="^[^\\x00]*$"),
+    ]
+    extractor: str
+    errorMessage: Annotated[str | None, Field(...)]
+
+
+class Industry2(RootModel[str]):
+    root: Annotated[str, Field(max_length=120)]
 
 
 class BlindRewriteId(RootModel[str]):
@@ -14668,6 +14849,52 @@ class Session(BaseModel):
 class TwoStepEnabled(BaseModel):
     session: Session
     recoveryCodes: list[str]
+
+
+class JobadderCvReadJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    personId: JobadderPersonId
+    text: Annotated[
+        str, Field(description="The résumé's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$")
+    ]
+    fileName: Annotated[
+        str | None, Field(description="The file's name, a hint to the candidate's name.", max_length=255)
+    ] = None
+    useAi: Annotated[
+        bool | None,
+        Field(
+            description="The AI may help, as a CV's reading would: the AI is on and the company has allowance left."
+        ),
+    ] = None
+    industries: Annotated[list[Industry2] | None, Field(max_length=400)] = None
+    aiText: Annotated[
+        str | None,
+        Field(
+            description="What the AI may read: the text with salary figures taken out.", pattern="^[^\\x00]*$"
+        ),
+    ] = None
+    ai: AiAccess | None = None
+    runKey: Annotated[
+        str | None,
+        Field(description="This reading, sent back unchanged: its AI use counts once.", max_length=200),
+    ] = None
+    aiAnswers: Annotated[list[AiAnswer] | None, Field(max_length=20)] = None
+    learned: CvReaderModel | None = None
+
+
+class JobadderCvReadDoneJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    personId: JobadderPersonId
+    profile: Annotated[ParsedProfile | None, Field(...)]
+    errorMessage: Annotated[str | None, Field(...)]
+    aiTokens: Annotated[int | None, Field(ge=0)] = None
+    runKey: Annotated[str | None, Field(max_length=200)] = None
+    aiAnswers: Annotated[list[AiAnswer] | None, Field(max_length=20)] = None
+    aiChecksSaved: Annotated[int | None, Field(ge=0, le=3)] = None
 
 
 class JdFile(BaseModel):

@@ -38,6 +38,8 @@ type Found struct {
 	Email, Phone             *string // their mobile, else their phone
 	Title, Employer          *string
 	LastActive               *time.Time
+	JobAdderName             *string // JobAdder's own name, when their résumé's replaced it (FullName)
+	CandidateID              *string // brought in as this candidate (found by JobAdder's name)
 }
 
 // Detail is an archive person's page: what the reader may see of it.

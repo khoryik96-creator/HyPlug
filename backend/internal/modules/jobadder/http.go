@@ -36,7 +36,7 @@ func (h *HTTP) SearchJobadderPeople(ctx context.Context, req api.SearchJobadderP
 	for i, f := range found {
 		out.Items[i] = api.JobadderPersonFound{Id: f.ID, JobadderId: f.JobadderID, FullName: f.FullName, Email: orNull(f.Email),
 			Phone: orNull(f.Phone), CurrentTitle: orNull(f.Title), CurrentEmployer: orNull(f.Employer), LastActiveAt: orNull(f.LastActive),
-			InHyplug: matchToAPI(f.InHyPlug), AlsoInJobadder: f.Alike}
+			InHyplug: matchToAPI(f.InHyPlug), AlsoInJobadder: f.Alike, JobadderName: f.JobAdderName, CandidateId: f.CandidateID}
 	}
 	return out, nil
 }
