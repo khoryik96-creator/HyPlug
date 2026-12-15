@@ -119,6 +119,18 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.22.1: Import CV under LinkedIn's file button.** Since December 2026
+LinkedIn draws a file sent in messages as a Download button with no link, so
+`linkedinmessages.js` found nothing to put Import CV and Create job under. It
+now also takes that button (`messages.fileButton`): a click asks the worker to
+catch the download (`linkedinMessageCatch`, `linkedinmessagesimport.js`), then
+presses LinkedIn's button; the worker stops the download and takes it off the
+Downloads list (nothing saved) and hands back its address. A file on LinkedIn
+is fetched by the worker with the recruiter's sign-in, as before; the page's
+own copy (blob:) is read by the page and sent as it is, kept readable for a
+minute by `whatsappkeep.js`, now also put into LinkedIn's page world by the
+manifest. No new permission (`downloads` was there for WhatsApp).
+
 **1.22.0: connected by itself.** The store's package comes with its HyPlug's
 address (`extension/store/home.json`, https://hyplug.co): the build writes it
 into `home.js` (`HOME`) and adds it to `host_permissions`, so no prompt asks

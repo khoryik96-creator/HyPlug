@@ -6,7 +6,9 @@
  * a file (it marks the page, data-hyplug-keep-until, until when: 1.13.3); any
  * other address (a thumbnail, a voice note) is let go at once, as WhatsApp asks.
  * Put into an open WhatsApp tab again after an update (opentabs.js, 1.21.0): a
- * page already kept this way is left as it is.
+ * page already kept this way is left as it is. Also on LinkedIn (companion
+ * 1.22.1, the manifest): a file sent in messages is a Download button there,
+ * and linkedinmessages.js marks the page the same way while it takes one.
  */
 (() => {
   if (URL.revokeObjectURL.hyplugKeep) return;

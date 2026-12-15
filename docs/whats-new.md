@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.204.2
+- Import CV and Create job are back under files sent in LinkedIn messages: LinkedIn now shows a file as a Download button, and the companion presses it for you and takes the file (nothing is saved to your Downloads). Update the companion to 1.22.1 (Settings › LinkedIn companion) after HyPlug is updated.
+
 ## 1.204.1
 - A current bonus of "1-2 months" is left out only when nothing calls it guaranteed or fixed, and a salary said with it is asked about, never dropped. "Rs. 25000 - Rs. 30000" reads as a range. A job opened from a mention in the bell shows its Notes & activity again.
 - The record you are on keeps its tab when many open behind it, and reopens on a tab a bell link opened. Add company from a job shows More details open when a field there is mandatory or stopped the save. An old unsaved call no longer brings back how it ended.

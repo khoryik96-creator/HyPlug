@@ -10,6 +10,12 @@
  *   LinkedIn's own sites (www.linkedin.com, *.licdn.com): never another
  *   address a page could slip in.
  * - Up to 20 MB; the file passes through memory only.
+ * - A file LinkedIn shows with no link (a Download button, December 2026;
+ *   companion 1.22.1): the page asks first to catch the download its click
+ *   starts; the download is stopped and taken off the Downloads list (nothing
+ *   saved), and its address goes back to the page: a file on LinkedIn (then
+ *   fetched here, as above) or the page's own copy (blob:), which the page
+ *   reads and sends as it is.
  */
 (() => {
   const LI = 'https://www.linkedin.com';
@@ -23,6 +29,33 @@
       return u.protocol === 'https:' && (u.hostname === 'www.linkedin.com' || u.hostname.endsWith('.licdn.com'));
     } catch { return false; }
   }
+  const CATCH_MS = 15000;
+  const MAX_BASE64 = Math.ceil((MAX_BYTES * 4) / 3) + 4;
+  let catching = null; // the download asked for: {timer, done}
+
+  /** Waits for the download LinkedIn starts after the click (the click comes next). */
+  function catchDownload() {
+    catching?.done({error: 'Another file was asked for. Try again.'});
+    return new Promise(resolve => {
+      const timer = setTimeout(() => {
+        if (catching?.timer !== timer) return;
+        catching = null;
+        resolve({error: 'LinkedIn did not hand over the file. Click its Download once, then try again.'});
+      }, CATCH_MS);
+      catching = {timer, done: v => { clearTimeout(timer); catching = null; resolve(v); }};
+    });
+  }
+  /** A download from LinkedIn: its file there, or its page's own copy. */
+  const caught = url => linkedinFile(url) || String(url || '').startsWith('blob:' + LI + '/');
+  if (typeof chrome.downloads?.onCreated?.addListener === 'function') chrome.downloads.onCreated.addListener(item => {
+    const c = catching;
+    const url = [item.finalUrl, item.url].find(caught);
+    if (!c || !url) return;
+    // Not saved: stopped and taken off the list; the file is read from its address.
+    void chrome.downloads.cancel(item.id).catch(() => {}).then(() => chrome.downloads.erase({id: item.id})).catch(() => {});
+    c.done({url, name: String(item.filename || '').split(/[\\/]/).pop().slice(0, 200)});
+  });
+
   const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
   /** The bytes as base64, in pieces (a large file at once is too much for one call). */
@@ -34,6 +67,14 @@
 
   async function importFile(m) {
     if (!['cv', 'job'].includes(m.what)) return {error: 'The companion does not know this action. Update it.'};
+    if (m.url === undefined && typeof m.data === 'string') { // the page's own copy, read by the page
+      if (!m.data) return {error: 'LinkedIn handed over an empty file.'};
+      if (m.data.length > MAX_BASE64) return {error: 'The file is over 20 MB.'};
+      return globalThis.hyplugWhatsAppImport.importFile({
+        what: m.what, from: 'linkedin-message', key: clean(m.key, 200),
+        file: {name: clean(m.name, 200), type: clean(m.type, 100), data: m.data}, chat: {name: clean(m.chat?.name, 120), number: ''},
+      });
+    }
     if (!linkedinFile(m.url)) return {error: 'That file is not on LinkedIn.'};
     let res;
     try { res = await fetch(m.url, {credentials: 'include'}); } catch { return {error: 'LinkedIn did not hand over the file. Check you are signed in, then try again.'}; }
@@ -51,6 +92,10 @@
   }
 
   async function handle(message) {
+    if (message?.action === 'linkedinMessageCatch') {
+      if (await globalThis.hyplugPageLocations.off('linkedin_messages')) return {error: globalThis.hyplugPageLocations.OFF};
+      return catchDownload();
+    }
     if (message?.action === 'linkedinMessageImport') { // unless turned off by a HyPlug owner or admin (1.187.0)
       if (await globalThis.hyplugPageLocations.off('linkedin_messages')) return {error: globalThis.hyplugPageLocations.OFF};
       return importFile(message);

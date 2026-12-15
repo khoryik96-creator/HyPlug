@@ -21,7 +21,8 @@ test('after an update, every tab already open on LinkedIn, WhatsApp Web and the 
   ]});
   await b.installed('update');
   assert.deepEqual(plain(b.calls.injected), [
-    {tabId: 20, files: ['linkedinfind.js', 'linkedinmessages.js'], world: 'ISOLATED'}, // the manifest's page script
+    {tabId: 20, files: ['whatsappkeep.js'], world: 'MAIN'}, // the manifest's page scripts: a file's copy kept readable (1.22.1),
+    {tabId: 20, files: ['linkedinfind.js', 'linkedinmessages.js'], world: 'ISOLATED'}, // then Import CV in messages
     {tabId: 21, files: ['whatsappkeep.js'], world: 'MAIN'}, // WhatsApp's, as whatsappsetup.js registers them
     {tabId: 21, files: ['photospdf.js', 'whatsapp.js'], world: 'ISOLATED'},
     {tabId: 1, files: ['bridge.js'], world: 'ISOLATED'}, // both HyPlug tabs: the side panel, Owl and HyPlug's calls go through it
@@ -59,6 +60,6 @@ test('a tab that cannot take the scripts does not stop the others', async () => 
     if (opts.target.tabId === 20) throw Error('Cannot access contents of the page.');
     return run(opts);
   };
-  assert.deepEqual(plain(await b.context.hyplugOpenTabs.once()), {added: 2, failed: 1});
+  assert.deepEqual(plain(await b.context.hyplugOpenTabs.once()), {added: 2, failed: 2}); // LinkedIn's two scripts (1.22.1)
   assert.deepEqual(plain(b.calls.injected).map(i => i.tabId), [1, 22], 'both HyPlug tabs still');
 });
