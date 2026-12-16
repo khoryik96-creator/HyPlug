@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.208.3
+
+- A job's Stages panel now closes when you click anywhere outside it or press Escape. While you are editing the stages it stays open, so a stray click never loses your changes.
+
 ## 1.208.2
 - The header shading of a salary table HyPlug puts in an email now stays when the email is saved or sent, and a table pasted into an Outlook draft no longer brings in words that were hidden where it was copied from.
 
