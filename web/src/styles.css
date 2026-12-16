@@ -2101,6 +2101,8 @@ td > .doc-btn { white-space: nowrap; }
 .action-menu-group { display: grid; gap: 2px; }
 .action-menu-group + .action-menu-group { border-top: 1px solid var(--line, #e5e7eb); padding-top: 4px; margin-top: 2px; }
 .action-menu-head { padding: 0.25rem 0.6rem 0; font-weight: 600; }
+/* Download's first line: which ad it downloads (1.209.1). */
+.action-menu-head.action-menu-ad { font-weight: 400; overflow-wrap: anywhere; padding-bottom: 0.15rem; }
 .new-ad { position: relative; }
 .new-ad-menu { width: 320px; }
 .download-menu { min-width: 13rem; }

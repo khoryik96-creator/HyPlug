@@ -15,7 +15,7 @@ type Ad = Schemas["JobAd"];
 type Version = Schemas["JobAdVersion"];
 const NAMES: Record<Version, string> = { blind: "Blind", original: "Original" };
 
-/** Download and Edit, for the ad that is open (the first, if several are). */
+/** Download and Edit, for the ad that is open (the one opened last, if several are). */
 export function OpenAdTools({ ad, view, canEdit, onEdit }: { ad: Ad; view: Shown; canEdit: boolean; onEdit: () => void }) {
   const [error, setError] = useState<unknown>(null);
   // The version on screen; side by side, both (each named).
@@ -26,22 +26,27 @@ export function OpenAdTools({ ad, view, canEdit, onEdit }: { ad: Ad; view: Shown
       exportName(version === "blind" ? ad.blindTitle : ad.title, version, format), EXPORT_TYPES[format])
       .catch((e: unknown) => { setError(e); });
   };
+  const menuOf = (close: () => void) => {
+    const choices = (v: Version) => <>
+      <MenuChoice onClick={() => { close(); get(v, "docx"); }}>Word (.docx)</MenuChoice>
+      <MenuChoice onClick={() => { close(); get(v, "pdf"); }}>PDF</MenuChoice>
+    </>;
+    if (versions.length === 1) return choices(versions[0] ?? "blind");
+    return versions.map((v) => (
+      <div key={v} role="group" aria-label={NAMES[v]} className="action-menu-group">
+        <span className="action-menu-head muted small" aria-hidden="true">{NAMES[v]}</span>
+        {choices(v)}
+      </div>
+    ));
+  };
   return (
     <>
       <ActionMenu label="Download" name={`Download ${ad.title}`} title={`Download ${ad.title}`} menuClass="download-menu">
-        {(close) => {
-          const choices = (v: Version) => <>
-            <MenuChoice onClick={() => { close(); get(v, "docx"); }}>Word (.docx)</MenuChoice>
-            <MenuChoice onClick={() => { close(); get(v, "pdf"); }}>PDF</MenuChoice>
-          </>;
-          if (versions.length === 1) return choices(versions[0] ?? "blind");
-          return versions.map((v) => (
-            <div key={v} role="group" aria-label={NAMES[v]} className="action-menu-group">
-              <span className="action-menu-head muted small" aria-hidden="true">{NAMES[v]}</span>
-              {choices(v)}
-            </div>
-          ));
-        }}
+        {(close) => <>
+          {/* Which ad (with several open, the one opened last: 1.209.1); its name is the menu's name for screen readers. */}
+          <span className="action-menu-head action-menu-ad muted small" aria-hidden="true">{ad.title}</span>
+          {menuOf(close)}
+        </>}
       </ActionMenu>
       {canEdit && <button type="button" className="btn-icon" title={`Edit ${ad.title}`} onClick={onEdit}><EditIcon /> Edit</button>}
       {error !== null && <ErrorMessage error={error} />}

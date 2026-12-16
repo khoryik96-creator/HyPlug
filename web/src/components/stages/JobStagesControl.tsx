@@ -31,12 +31,18 @@ export function JobStagesControl({ jobId, stages, canChange }: { jobId: string; 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Draft[] | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   // A click outside the panel, or Escape, closes it, unless stages are being
   // edited: a stray click must not throw away unsaved changes.
   useEffect(() => {
     if (!open || editing) return;
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // Escape from inside the panel gives the focus back to the Stages button (1.209.1: it was left on nothing).
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (root.current?.contains(document.activeElement)) toggle.current?.focus();
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
@@ -66,7 +72,7 @@ export function JobStagesControl({ jobId, stages, canChange }: { jobId: string; 
   };
   return (
     <div className="job-stages" ref={root}>
-      <button type="button" className="pill-btn" aria-expanded={open} onClick={() => { setOpen(!open); setEditing(null); }}>
+      <button ref={toggle} type="button" className="pill-btn" aria-expanded={open} onClick={() => { setOpen(!open); setEditing(null); }}>
         Stages: {sourceText(stages)}
       </button>
       {open && (
