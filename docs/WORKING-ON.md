@@ -19,13 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Outlook mail search: keywords in the text, recipients' names, part of an address
-- Who: Claude, session "Build better search"
-- Branch: claude/outlook-mail-search
-- Touches: emails module (Outlook mail list and search), backend/db/queries/outlook_mail.sql, web/src/pages/OutlookMail.tsx
+### Paste keeps tables in Outlook drafts (1.207.2)
+- Who: Claude (account A), salary-table paste fix
+- Branch: claude/paste-keeps-tables
+- Touches: web/src/components/clientEmail/RichEditor.tsx (paste), a new paste cleaner in web/src/components/clientEmail/, OutlookDraftEditor.tsx (one prop), emails html.go policy (colspan/rowspan)
 - Started: 16 Dec 2026    Last update: 16 Dec 2026
 - State: in progress
-- Next: search through Microsoft Graph ($search), local partial-address match and a fallback note; tests, screenshots, review, PR
+- Next: paste text/html through an allowlist cleaner instead of plain text only; tests, screenshot, PR
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
