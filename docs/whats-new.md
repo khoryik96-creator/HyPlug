@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.210.0
+- Adding or editing a contact at a company not in HyPlug yet: type its name in the Company box and choose "+ Add company". Add company opens over the contact form, filled in with that name; once it is saved, the contact is at the new company and what you typed stays.
+
 ## 1.209.0
 - The Job ads panel has fewer buttons: Download and Edit for the open ad, then Links (careers page, job feeds) and New ad. Click an ad's status (Published, Draft or Closed) to publish, unpublish or close it, and pick Blind, Original or Both to choose what you read.
 
