@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Outlook mail search: keywords in the text, recipients' names, part of an address
+- Who: Claude, session "Build better search"
+- Branch: claude/outlook-mail-search
+- Touches: emails module (Outlook mail list and search), backend/db/queries/outlook_mail.sql, web/src/pages/OutlookMail.tsx
+- Started: 16 Dec 2026    Last update: 16 Dec 2026
+- State: in progress
+- Next: search through Microsoft Graph ($search), local partial-address match and a fallback note; tests, screenshots, review, PR
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
