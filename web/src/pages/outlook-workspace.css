@@ -69,6 +69,7 @@ summary.icon-action.disabled { opacity: .45; cursor: default; }
 .outlook-move-menu > button:hover, .outlook-move-menu > a:hover { background: var(--accent-soft, #eee8ff); }
 .outlook-search { flex: 0 1 24rem; flex-wrap: nowrap; }
 .outlook-search input { flex: 1; min-width: 10rem; }
+.outlook-search-note { margin: 0; padding: 0.4rem 0.75rem; font-size: 0.85em; }
 
 .outlook-columns {
   border-top: 1px solid var(--line, #ded8eb);

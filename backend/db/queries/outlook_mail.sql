@@ -32,9 +32,10 @@ DELETE FROM email_outlook_folder WHERE mailbox_id= @mailbox_id AND NOT(remote_id
 SELECT * FROM email_outlook_folder WHERE mailbox_id= @mailbox_id
 ORDER BY CASE kind WHEN 'inbox' THEN 0 WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'deleteditems' THEN 3 WHEN 'archive' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,name,id;
 
+-- Mail a search kept (older than the sync follows) is not counted.
 -- name: OutlookUnreadCounts :many
 SELECT folder_id, count(*)::int AS unread FROM email_outlook_message
-WHERE mailbox_id= @mailbox_id AND NOT is_read AND NOT is_draft GROUP BY folder_id;
+WHERE mailbox_id= @mailbox_id AND NOT is_read AND NOT is_draft AND search_hit_at IS NULL GROUP BY folder_id;
 
 -- The Inbox, where new mail comes, at every run (about every 20 seconds) and
 -- ahead of every other folder; the others every two minutes once loaded.
@@ -83,8 +84,30 @@ VALUES (@mailbox_id,@folder_id,@remote_id,@conversation,@subject,@sender,@partic
 ON CONFLICT(mailbox_id,remote_id) DO UPDATE SET folder_id=excluded.folder_id,conversation=excluded.conversation,subject=excluded.subject,sender=excluded.sender,
 participants=excluded.participants,received_at=excluded.received_at,changed_at=excluded.changed_at,
 is_read=excluded.is_read,is_draft=excluded.is_draft,has_attachments=excluded.has_attachments,web_url=excluded.web_url,
-sender_name=excluded.sender_name,flagged=excluded.flagged
+sender_name=excluded.sender_name,flagged=excluded.flagged,search_hit_at=NULL
 WHERE email_outlook_message.changed_at<=excluded.changed_at;
+
+-- Mail a search found that HyPlug's copy has only from searches (or not at
+-- all), kept as a sync keeps it (SaveOutlookMessage) and marked as found
+-- now. Mail the sync keeps is left to the sync (the caller leaves it out:
+-- SyncedOutlookMessages), so a search never waits on a sync's rows.
+-- name: KeepOutlookSearchHit :exec
+INSERT INTO email_outlook_message(mailbox_id,folder_id,remote_id,conversation,subject,sender,participants,received_at,changed_at,is_read,is_draft,has_attachments,web_url,sender_name,flagged,search_hit_at)
+VALUES (@mailbox_id,@folder_id,@remote_id,@conversation,@subject,@sender,@participants,@received_at,@changed_at,@is_read,@is_draft,@has_attachments,sqlc.narg(web_url),@sender_name,@flagged,now())
+ON CONFLICT(mailbox_id,remote_id) DO UPDATE SET folder_id=excluded.folder_id,conversation=excluded.conversation,subject=excluded.subject,sender=excluded.sender,
+participants=excluded.participants,received_at=excluded.received_at,changed_at=excluded.changed_at,
+is_read=excluded.is_read,is_draft=excluded.is_draft,has_attachments=excluded.has_attachments,web_url=excluded.web_url,
+sender_name=excluded.sender_name,flagged=excluded.flagged,search_hit_at=now()
+WHERE email_outlook_message.search_hit_at IS NOT NULL AND email_outlook_message.changed_at<=excluded.changed_at;
+
+-- Of the mail a search found, what the sync keeps (not marked as a search's).
+-- name: SyncedOutlookMessages :many
+SELECT remote_id FROM email_outlook_message
+WHERE mailbox_id = @mailbox_id AND remote_id = ANY(@remote_ids::text[]) AND search_hit_at IS NULL;
+
+-- Mail kept only from searches, a week after a search last found it.
+-- name: ForgetOutlookSearchHits :exec
+DELETE FROM email_outlook_message WHERE mailbox_id = @mailbox_id AND search_hit_at < now() - interval '7 days';
 
 -- name: RemoveOutlookMessage :exec
 DELETE FROM email_outlook_message WHERE folder_id= @folder_id AND remote_id= @remote_id;
@@ -100,7 +123,14 @@ WHERE m.mailbox_id= @mailbox_id
  AND (@thread::text='' OR m.conversation= @thread)
  AND (@candidate::text='' OR l.candidate_id= @candidate)
  AND (@contact::text='' OR l.contact_id= @contact)
- AND (@search::text='' OR strpos(lower(m.subject),lower(@search))>0 OR strpos(lower(m.sender_name),lower(@search))>0 OR lower(@search)=ANY(m.participants))
+ -- Mail kept only from searches shows in searches, threads and profiles,
+ -- never in a folder's list.
+ AND (m.search_hit_at IS NULL OR @search::text<>'' OR @thread::text<>'' OR @candidate::text<>'' OR @contact::text<>'')
+ -- A search: what Outlook found (hits: its ids, asked of Microsoft), and what
+ -- HyPlug's copy shows: part of the subject, the sender's name or any address
+ -- (addresses are kept in lower case).
+ AND (@search::text='' OR m.remote_id=ANY(@hits::text[]) OR strpos(lower(m.subject),lower(@search))>0
+   OR strpos(lower(m.sender_name),lower(@search))>0 OR EXISTS(SELECT 1 FROM unnest(m.participants) AS a(address) WHERE strpos(a.address,lower(@search))>0))
 ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET @skip::integer;
 
 -- name: SetOutlookRead :exec

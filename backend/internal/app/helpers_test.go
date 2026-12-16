@@ -73,6 +73,13 @@ type testApp struct {
 // newTestApp starts the API for a test; overrides change settings (HP_*).
 func newTestApp(t *testing.T, overrides ...map[string]string) *testApp {
 	t.Helper()
+	return newLoggedTestApp(t, testLogWriter{t}, overrides...)
+}
+
+// newLoggedTestApp is newTestApp writing its log (the API's and its
+// workers') to logs, for a test to check what it says.
+func newLoggedTestApp(t *testing.T, logs io.Writer, overrides ...map[string]string) *testApp {
+	t.Helper()
 	env := map[string]string{
 		"HP_ENV":               config.EnvTest,
 		"HP_DATABASE_URL":      testutil.Current.AppURL,
@@ -96,7 +103,7 @@ func newTestApp(t *testing.T, overrides ...map[string]string) *testApp {
 	}
 	cfg, err := config.Load(func(k string) string { return env[k] })
 	require.NoError(t, err)
-	logger := slog.New(slog.NewJSONHandler(testLogWriter{t}, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logger := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	deps, closeDeps, err := app.NewDeps(context.Background(), cfg, logger)
 	require.NoError(t, err)
 	t.Cleanup(closeDeps)

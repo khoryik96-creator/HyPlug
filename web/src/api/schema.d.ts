@@ -12106,6 +12106,8 @@ export interface components {
             folders: components["schemas"]["OutlookMailFolder"][];
             items: components["schemas"]["OutlookMessage"][];
             nextOffset: number | null;
+            /** @description Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched; null otherwise. */
+            searchNote: string | null;
         };
         OutlookRuleInput: {
             name: string;
@@ -23857,6 +23859,7 @@ export interface operations {
         parameters: {
             query?: {
                 folder?: string;
+                /** @description Words to find, as Outlook finds them (in the text, the subject, the names and addresses of who sent it and who it went to, attachments' names), asked of Microsoft itself; mail it finds that HyPlug did not have yet (older than its copy) is added to HyPlug's copy without its text, so it opens. HyPlug's copy is searched as well (subject, sender's name, part of an address); only that when Microsoft does not answer (searchNote says so). */
                 search?: string;
                 conversation?: string;
                 candidateId?: string;

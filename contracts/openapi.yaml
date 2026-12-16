@@ -5152,6 +5152,7 @@ paths:
             maxLength: 60
         - name: search
           in: query
+          description: Words to find, as Outlook finds them (in the text, the subject, the names and addresses of who sent it and who it went to, attachments' names), asked of Microsoft itself; mail it finds that HyPlug did not have yet (older than its copy) is added to HyPlug's copy without its text, so it opens. HyPlug's copy is searched as well (subject, sender's name, part of an address); only that when Microsoft does not answer (searchNote says so).
           schema:
             type: string
             maxLength: 254
@@ -18537,6 +18538,7 @@ components:
         - folders
         - items
         - nextOffset
+        - searchNote
       properties:
         connected:
           type: boolean
@@ -18567,6 +18569,10 @@ components:
         nextOffset:
           type: integer
           nullable: true
+        searchNote:
+          type: string
+          nullable: true
+          description: Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched; null otherwise.
     OutlookRuleInput:
       type: object
       additionalProperties: false
