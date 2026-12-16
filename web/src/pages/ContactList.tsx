@@ -71,7 +71,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
     <main className="list-page">
       <h2 className="visually-hidden">Contacts</h2>
       <div className="list-top">
-        <BooleanSearchBox value={q} onChange={setQ} label="Search contacts" placeholder="Search by name, email, title or phone, or AND, OR, NOT…">
+        <BooleanSearchBox value={q} onChange={setQ} label="Search contacts">
           <ListFilters on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
             <FilterSelect label="Role" value={role} onChange={setRole}>
               <option value="">All roles</option>

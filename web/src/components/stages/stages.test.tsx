@@ -87,6 +87,28 @@ describe("the board with a job's own stages", () => {
     expect(body.steps?.[1]?.key).toBe("call"); // renamed: still the same stage
   });
 
+  it("closes when clicking outside it or pressing Escape, but not while its stages are being edited", async () => {
+    serve([]);
+    renderWithClient(<PipelineBoard jobId={jobId} canUpdate />);
+    const toggle = await screen.findByRole("button", { name: /^Stages:/ });
+    fireEvent.click(toggle);
+    const panel = screen.getByRole("region", { name: "Stages of this job" });
+    fireEvent.pointerDown(within(panel).getByRole("list", { name: "Stages" })); // inside: stays open
+    expect(screen.queryByRole("region", { name: "Stages of this job" })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("region", { name: "Stages of this job" })).toBeNull();
+
+    fireEvent.click(toggle);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Stages of this job" })).toBeNull();
+
+    fireEvent.click(toggle);
+    fireEvent.click(within(screen.getByRole("region", { name: "Stages of this job" })).getByRole("button", { name: "Edit stages for this job" }));
+    fireEvent.pointerDown(document.body); // unsaved changes are not thrown away
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Save for this job" })).toBeTruthy();
+  });
+
   it("only shows the stages to someone who cannot change them", async () => {
     serve([]);
     renderWithClient(<PipelineBoard jobId={jobId} canUpdate={false} />);

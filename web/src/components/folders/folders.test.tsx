@@ -159,7 +159,8 @@ describe("folders on a list", () => {
     const post = vi.spyOn(api, "POST").mockImplementation((() => { folders.push(made); return Promise.resolve(ok(made)); }) as never);
     renderWithClient(<ContactList canCreate={false} canFolders meId={ME} />);
     const panel = await screen.findByRole("navigation", { name: "Folders" });
-    expect(await within(panel).findByText(/make a folder, then drag rows onto it/)).toBeTruthy();
+    await within(panel).findByRole("button", { name: "+ New folder" });
+    expect(within(panel).queryByText(/make a folder, then drag rows onto it/)).toBeNull(); // no hint line beside the folders
     fireEvent.click(within(panel).getByRole("button", { name: "+ New folder" }));
     fireEvent.change(within(panel).getByLabelText("New folder name"), { target: { value: "  Warm leads " } });
     fireEvent.click(within(panel).getByRole("button", { name: "Create" }));

@@ -186,8 +186,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         </div>
       )}
       <div className="list-top">
-        <BooleanSearchBox value={q} onChange={setQ} byMeaning={byMeaning} describedBy={rulesTyped ? rulesHint : undefined} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}
-          placeholder={byMeaning ? "Who do you need? A role or the work, in your words: talent acquisition, someone who hired engineers…" : "Search by name, email, phone, title or company, or AND, OR, NOT…"}>
+        <BooleanSearchBox value={q} onChange={setQ} byMeaning={byMeaning} describedBy={rulesTyped ? rulesHint : undefined} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}>
           <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
           {byMeaning && canSpeak && <DictateButton what="who you need" onText={said} />}
           <FiltersPill on={filtersOn} open={panel} onClick={() => { setPanel(!panel); }} />
