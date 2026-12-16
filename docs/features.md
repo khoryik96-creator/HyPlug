@@ -2400,6 +2400,11 @@ the ad you are viewing, and AI-suggested titles.
   heading: from companion 1.10.2 the name is also read from the page's
   title ("Ana Lim | LinkedIn"), and a profile still drawing is waited for
   before saying "LinkedIn showed no name on this profile".
+  **Search LinkedIn** (1.211.0), beside the profile box, opens LinkedIn's
+  people search for the name typed and the chosen company (its legal suffix
+  left out) in a new tab, to copy the right profile's link back; editing a
+  contact with no profile offers it too, and a contact's card shows it in
+  place of a missing LinkedIn link. Nothing is read or kept by HyPlug.
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
   country, the job titles and how many pages; the titles are run as a few
