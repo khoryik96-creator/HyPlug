@@ -21,8 +21,14 @@ func outlookDisconnected() error {
 
 // outlookRefreshGap is how soon after one refresh another is checked: at
 // most one check every few seconds however often Refresh is clicked, far
-// inside Microsoft's limits.
-const outlookRefreshGap = 5 * time.Second
+// inside Microsoft's limits. After a failed check (Outlook refused the
+// mailbox, or asked HyPlug to wait), outlookRefreshGapAfterError: a click
+// does not keep asking a Microsoft that said no (the worker also holds the
+// mailbox for as long as Microsoft asked, without asking it).
+const (
+	outlookRefreshGap           = 5 * time.Second
+	outlookRefreshGapAfterError = 20 * time.Second
+)
 
 // requestOutlook turns sync on, or asks for a refresh; folder is the folder on
 // screen, checked right after the Inbox. A refresh is never dropped: asked
@@ -57,10 +63,17 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		}
 		var at time.Time // when its check runs: now, or outlookRefreshGap after the refresh asked before
 		before, err := q.OutlookSync(ctx, box.ID)
-		if err == nil && time.Until(before.RequestedAt.Add(outlookRefreshGap)) > 0 {
-			at = before.RequestedAt.Add(outlookRefreshGap)
-		} else if err != nil && !database.IsNoRows(err) {
+		if err != nil && !database.IsNoRows(err) {
 			return err
+		}
+		if err == nil {
+			gap := outlookRefreshGap
+			if before.SyncError != nil {
+				gap = outlookRefreshGapAfterError
+			}
+			if next := before.RequestedAt.Add(gap); time.Until(next) > 0 {
+				at = next
+			}
 		}
 		state, err := q.RequestOutlookSync(ctx, store.RequestOutlookSyncParams{MailboxID: box.ID, Generation: randomMailboxToken()})
 		nudge := store.NudgeOutlookFoldersParams{MailboxID: box.ID, First: folder}

@@ -163,9 +163,10 @@ SELECT EXISTS(SELECT 1 FROM email_outlook_message WHERE mailbox_id= @mailbox_id 
 
 -- A refresh: every folder is due, the one on screen (first) right after the
 -- Inbox (OutlookDueFolders takes unchecked ones first), the others in their
--- usual order (epoch: long due, after a folder never checked).
+-- usual order (epoch: long due, after a folder never checked). One an earlier
+-- refresh still to come put first stays first.
 -- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at = CASE WHEN id = sqlc.narg(first)::text THEN NULL ELSE 'epoch'::timestamptz END
+UPDATE email_outlook_folder SET checked_at = CASE WHEN id = sqlc.narg(first)::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
 WHERE mailbox_id = @mailbox_id;
 
 -- name: OutlookDraftFolder :one

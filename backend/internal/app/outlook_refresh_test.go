@@ -141,8 +141,24 @@ func TestRefreshChecksTheFolderOnScreen(t *testing.T) {
 	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.refresh(t, junk)
+	m.refresh(t, "") // the Outlook icon asks too, before that check runs: it joins it, Junk Email still first
 	runCoreJobsUntilIdle(t, m.a, m.tenant) // Refresh's one run
 	page := m.mail(t, junk)
 	assert.False(t, checking(page), "done")
 	require.Len(t, page.Items, 1, "the folder on screen was checked in that run, ahead of Drafts, Sent Items and Archive")
+}
+
+// After Outlook refused the mailbox or asked HyPlug to wait, a click still
+// checks, but no sooner than 20 seconds after the one before.
+func TestRefreshAfterAFailedCheckWaitsLonger(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	var asked time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '2 seconds',
+		last_sync_at = now() - interval '1 minute', sync_error = 'Outlook asked HyPlug to slow down; HyPlug will carry on in 2 minutes.'
+		WHERE tenant_id = $1 RETURNING requested_at`, m.tenant).Scan(&asked))
+	m.refresh(t, "")
+	assert.True(t, checking(m.mail(t, "")), "not dropped")
+	next := m.nextCheck(t)
+	assert.False(t, next.Before(asked.Add(19900*time.Millisecond)), "not sooner than 20 seconds after the click before: %v after it", next.Sub(asked))
 }

@@ -651,7 +651,7 @@ func (q *Queries) MoveOutlookMessage(ctx context.Context, arg MoveOutlookMessage
 }
 
 const nudgeOutlookFolders = `-- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at = CASE WHEN id = $1::text THEN NULL ELSE 'epoch'::timestamptz END
+UPDATE email_outlook_folder SET checked_at = CASE WHEN id = $1::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
 WHERE mailbox_id = $2
 `
 
@@ -662,7 +662,8 @@ type NudgeOutlookFoldersParams struct {
 
 // A refresh: every folder is due, the one on screen (first) right after the
 // Inbox (OutlookDueFolders takes unchecked ones first), the others in their
-// usual order (epoch: long due, after a folder never checked).
+// usual order (epoch: long due, after a folder never checked). One an earlier
+// refresh still to come put first stays first.
 func (q *Queries) NudgeOutlookFolders(ctx context.Context, arg NudgeOutlookFoldersParams) error {
 	_, err := q.db.Exec(ctx, nudgeOutlookFolders, arg.First, arg.MailboxID)
 	return err
