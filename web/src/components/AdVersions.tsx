@@ -29,7 +29,7 @@ export type Shown = "both" | "original" | "blind";
 /** An ad as written (the original) and its blind version (client not named), side by side (or one of them). */
 export function AdVersions({ ad, canEdit, show = "both", tools }: {
   ad: Ad; canEdit: boolean; show?: Shown;
-  /** Shown at the top right: beside Rewrite with AI on the blind ad, else above the ad as written. */
+  /** Shown at the top right: on the AI's rewrite line of the blind ad, else above the ad as written. */
   tools?: ReactNode;
 }) {
   const fs = useFieldSettings();

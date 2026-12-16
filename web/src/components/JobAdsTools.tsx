@@ -29,13 +29,19 @@ export function OpenAdTools({ ad, view, canEdit, onEdit }: { ad: Ad; view: Shown
   return (
     <>
       <ActionMenu label="Download" name={`Download ${ad.title}`} title={`Download ${ad.title}`} menuClass="download-menu">
-        {(close) => versions.map((v) => (
-          <div key={v} role="group" aria-label={versions.length > 1 ? NAMES[v] : undefined} className="action-menu-group">
-            {versions.length > 1 && <span className="action-menu-head muted small" aria-hidden="true">{NAMES[v]}</span>}
+        {(close) => {
+          const choices = (v: Version) => <>
             <MenuChoice onClick={() => { close(); get(v, "docx"); }}>Word (.docx)</MenuChoice>
             <MenuChoice onClick={() => { close(); get(v, "pdf"); }}>PDF</MenuChoice>
-          </div>
-        ))}
+          </>;
+          if (versions.length === 1) return choices(versions[0] ?? "blind");
+          return versions.map((v) => (
+            <div key={v} role="group" aria-label={NAMES[v]} className="action-menu-group">
+              <span className="action-menu-head muted small" aria-hidden="true">{NAMES[v]}</span>
+              {choices(v)}
+            </div>
+          ));
+        }}
       </ActionMenu>
       {canEdit && <button type="button" className="btn-icon" title={`Edit ${ad.title}`} onClick={onEdit}><EditIcon /> Edit</button>}
       {error !== null && <ErrorMessage error={error} />}
