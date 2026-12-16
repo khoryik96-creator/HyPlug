@@ -1,7 +1,7 @@
 // A record added without leaving the form being filled in: the usual Add
 // form, in a dialog above it. The job form's company and hiring contact
 // (1.201.0) and the contact form's company (1.210.0).
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import type { Company } from "../api/client";
@@ -11,6 +11,7 @@ import { CompanyForm } from "./CompanyForm";
 export function QuickAddDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const previous = useRef<Element | null>(null);
+  const titleId = useId(); // its own, should two forms each have one open
   useLayoutEffect(() => {
     const node = dialog.current;
     previous.current = document.activeElement;
@@ -25,10 +26,10 @@ export function QuickAddDialog({ title, onClose, children }: { title: string; on
   // form behind, and a file dropped here is marked taken, so the page behind
   // does not read it (as a job's JD, say).
   return createPortal(
-    <dialog ref={dialog} className="panel quick-add-dialog" aria-labelledby="quick-add-title"
+    <dialog ref={dialog} className="panel quick-add-dialog" aria-labelledby={titleId}
       onCancel={(e) => { e.preventDefault(); onClose(); }} onSubmit={(e) => { e.stopPropagation(); }}
       onDrop={(e) => { e.preventDefault(); }}>
-      <h3 id="quick-add-title">{title}</h3>
+      <h3 id={titleId}>{title}</h3>
       {children}
     </dialog>,
     document.body,
