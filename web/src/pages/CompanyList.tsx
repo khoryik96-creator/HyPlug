@@ -106,7 +106,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
     <main className="list-page">
       <h2 className="visually-hidden">Companies</h2>
       <div className="list-top">
-        <BooleanSearchBox value={q} onChange={setQ} label="Search companies" placeholder="Search by name, website or phone, or AND, OR, NOT…">
+        <BooleanSearchBox value={q} onChange={setQ} label="Search companies">
           <ListFilters on={chips.length} open={filtering} onOpen={setFiltering} onClearAll={clearAll}>
             <FilterSelect label="Type" value={type} onChange={(v) => { setType(v as TypeFilter); }}>
               <option value="">All types</option>

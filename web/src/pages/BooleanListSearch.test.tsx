@@ -66,6 +66,7 @@ describe("boolean rules in a list's search box", () => {
     await waitFor(() => { expect(queryOf(get, "/v1/companies")).toMatchObject({ q: "Maju" }); });
     cleanup();
     renderWithClient(<ContactList canCreate={false} />);
+    expect((await screen.findByLabelText("Search contacts")).getAttribute("placeholder"), "no grey text in the search bar").toBeNull();
     fireEvent.change(await screen.findByLabelText("Search contacts"), { target: { value: "HR AND manager" } });
     await waitFor(() => { expect(queryOf(get, "/v1/contacts")).toMatchObject({ boolean: "HR AND manager" }); });
   });

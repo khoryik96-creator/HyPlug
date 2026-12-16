@@ -85,6 +85,7 @@ describe("candidate list", () => {
     renderWithClient(<CandidateList canAiSearch canEmail />);
     await screen.findByText("Siti Aisyah");
     const bar = screen.getByLabelText("Search candidates").closest(".bool-box");
+    expect(screen.getByLabelText("Search candidates").getAttribute("placeholder"), "no grey text in the search bar").toBeNull();
     expect(screen.getByRole("link", { name: "✦ AI" }).closest(".bool-box")).toBe(bar);
     const filters = screen.getByRole("button", { name: "Filters" });
     expect(filters.closest(".bool-box")).toBe(bar);
