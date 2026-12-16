@@ -22,6 +22,9 @@ number is not the top one here.
 ## 1.211.0
 - Adding a contact? Type their name and click Search LinkedIn beside the LinkedIn profile box: LinkedIn's people search for them opens in a new tab. Paste their profile's link back, then Fill in from LinkedIn. A contact with no LinkedIn link shows the same search on their card.
 
+## 1.209.1
+- With two job ads open, Download and Edit now act on the one you opened last, not always the top one, and the Download menu names the ad. After a choice in a menu, or Escape in the Stages panel, the keyboard stays on the button you came from.
+
 ## 1.209.0
 - The Job ads panel has fewer buttons: Download and Edit for the open ad, then Links (careers page, job feeds) and New ad. Click an ad's status (Published, Draft or Closed) to publish, unpublish or close it, and pick Blind, Original or Both to choose what you read.
 
