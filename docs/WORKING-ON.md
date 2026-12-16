@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/contact-linkedin-search
 - Touches: web/src/components/ContactForm.tsx (one line near the LinkedIn field), a new ContactLinkedinSearch.tsx, contactLinkedin.ts, ContactBanner.tsx; VERSION, docs/whats-new.md, docs/roadmap.md
 - Started: 16 Dec 2026    Last update: 16 Dec 2026
-- State: in progress
-- Next: a "Search LinkedIn" link (LinkedIn's people search for the name and company, in a new tab) on the contact form and on a contact with no LinkedIn profile
+- State: ready to merge (PR #176); merged with 1.209.1
+- Next: merge PR #176 (if 1.210.0 lands first, merge origin/main: keep both features; conflicts only in VERSION, whats-new, roadmap), then remove this entry. Built: a "Search LinkedIn" link (LinkedIn's people search for the name and company, in a new tab) on the contact form and on a contact with no LinkedIn profile
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
