@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.208.3
 
 - A job's Stages panel now closes when you click anywhere outside it or press Escape. While you are editing the stages it stays open, so a stray click never loses your changes.
+- Tidier lists: the search bars on Candidates, Contacts and Companies no longer show grey example text, and the "make a folder, then drag rows onto it" line beside the folders is gone.
 
 ## 1.208.2
 - The header shading of a salary table HyPlug puts in an email now stays when the email is saved or sent, and a table pasted into an Outlook draft no longer brings in words that were hidden where it was copied from.

@@ -73,6 +73,7 @@ it("keeps its filters behind one Filters button: chosen in its panel, counted on
   await screen.findByRole("link", { name: "Acme Foods" });
   const filters = screen.getByRole("button", { name: "Filters" });
   expect(filters.closest(".bool-box"), "inside the search box").toBe(screen.getByLabelText("Search companies").closest(".bool-box"));
+  expect(screen.getByLabelText("Search companies").getAttribute("placeholder"), "no grey text in the search bar").toBeNull();
   expect(screen.queryByRole("combobox", { name: "Type" }), "not in the bar until Filters is clicked").toBeNull();
   expect(screen.queryByRole("combobox", { name: "Category" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Owner:/ })).toBeNull();
