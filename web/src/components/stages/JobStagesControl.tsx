@@ -1,6 +1,6 @@
 import "./stages.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { jobStagesKey, stageTemplatesKey } from "../../api/keys";
@@ -30,6 +30,17 @@ export function JobStagesControl({ jobId, stages, canChange }: { jobId: string; 
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Draft[] | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // A click outside the panel, or Escape, closes it, unless stages are being
+  // edited: a stray click must not throw away unsaved changes.
+  useEffect(() => {
+    if (!open || editing) return;
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [open, editing]);
   const templates = useQuery({
     queryKey: stageTemplatesKey,
     queryFn: async () => unwrap(await api.GET("/v1/stage-templates")),
@@ -54,7 +65,7 @@ export function JobStagesControl({ jobId, stages, canChange }: { jobId: string; 
     else if (value.startsWith("t:")) save.mutate({ templateId: value.slice(2) });
   };
   return (
-    <div className="job-stages">
+    <div className="job-stages" ref={root}>
       <button type="button" className="pill-btn" aria-expanded={open} onClick={() => { setOpen(!open); setEditing(null); }}>
         Stages: {sourceText(stages)}
       </button>

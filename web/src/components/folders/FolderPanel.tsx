@@ -76,9 +76,6 @@ export function FolderPanel({ kind, folders, open, onOpen, error, tools }: {
         ) : (
           <button type="button" className="folder-tab folder-add" onClick={() => { setNaming(true); }}>+ New folder</button>
         )}
-        {folders && mine.length === 0 && shared.length === 0 && !naming && (
-          <span className="muted small folder-hint">Keep {plural(kind)} together: make a folder, then drag rows onto it.</span>
-        )}
       </div>
       {tools && <span className="list-tools">{tools}</span>}
       </div>

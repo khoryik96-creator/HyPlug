@@ -48,7 +48,7 @@ export function booleanParts(q: string): BoolPart[] {
 export function BooleanSearchBox({ value, onChange, placeholder, label, byMeaning = false, describedBy, children }: {
   value: string;
   onChange: (v: string) => void;
-  placeholder: string;
+  placeholder?: string;
   label: string;
   /** Searching by meaning: no rule is read, so none is coloured or badged as one. */
   byMeaning?: boolean;
