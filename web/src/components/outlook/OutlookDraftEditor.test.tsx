@@ -171,6 +171,21 @@ it("lists a forward's files even while Outlook says it has none", async () => {
   expect(screen.getByRole("button", { name: "Remove Aina-Resume.pdf" })).toBeTruthy();
 });
 
+it("shows a reply's files above its message, not below the thread quoted in it", async () => {
+  const draft: Schemas["OutlookDraft"] = {
+    messageId: "omg_re", version: "created", subject: "RE: Shortlist", body: "", bodyHtml: `<p>Two more profiles attached.</p>${"<p>Earlier in the thread</p>".repeat(40)}`,
+    to: ["hr@client.example.test"], cc: [], bcc: [], hasAttachments: true, bodyTruncated: false, schedule: null, scheduleNeedsReview: false, webUrl: null,
+  };
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/outlook/messages/{messageId}/attachments"
+    ? ok({ items: [{ id: "f1", fileName: "Daniel-Tan-CV.pdf", sizeBytes: 2048, downloadable: true, savable: true }], more: false })
+    : path === "/v1/outlook/drafts/{messageId}" ? ok(draft) : ok({ items: [], fields: [] }))) as never);
+  renderWithClient(<OutlookDraftEditor id="omg_re" onClose={vi.fn()} focusMessage />);
+  const file = await screen.findByText("Daniel-Tan-CV.pdf");
+  const message = screen.getByRole("textbox", { name: "Message" });
+  expect(file.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING, "the message comes after the files").toBeTruthy();
+  expect(file.compareDocumentPosition(screen.getByLabelText("Subject")) & Node.DOCUMENT_POSITION_PRECEDING, "the files come after the subject").toBeTruthy();
+});
+
 it("docks on the right, beside the mail, and opens docked the next time", async () => {
   try { localStorage.removeItem("hiringplug.outlook.docked"); } catch { /* none */ }
   const draft: Schemas["OutlookDraft"] = {
