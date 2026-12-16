@@ -58,7 +58,7 @@ async function offerAndOpen(typed: string) {
   return screen.findByRole("dialog", { name: "Add company" });
 }
 
-describe("contact form: a company not on record, added without leaving it (1.210.0)", () => {
+describe("contact form: a company not on record, added without leaving it (1.212.0)", () => {
   it("offers Add company for the name typed, chooses the company saved, and adds the contact there", async () => {
     const post = api_(["contacts:create", "companies:create"]);
     renderWithClient(<ContactForm contact={null} onDone={vi.fn()} />);

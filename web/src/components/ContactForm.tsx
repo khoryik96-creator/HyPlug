@@ -9,6 +9,7 @@ import { CompanyPicker, type PickedCompany } from "./CompanyPicker";
 import { withCountry } from "./CountryTag";
 import { AddCompanyDialog } from "./QuickAddDialog";
 import { ContactFromLinkedin } from "./ContactFromLinkedin";
+import { ContactLinkedinSearch } from "./ContactLinkedinSearch";
 import { afterContactAdded } from "./contactLinkedin";
 import { useCan } from "./useCan";
 import { CONTACT_PATHS, contactFields, type ContactFormState, contactProblems, formFromContact } from "./contactFormState";
@@ -25,7 +26,7 @@ type TextKey = "firstName" | "lastName" | "title" | "email" | "phone" | "mobile"
  * Add a contact (contact = null, optionally at `company`) or edit one. Edits
  * save with the version they were opened with. `companyFixed`: a new contact
  * at `company` only (a job's hiring contact), with no company box. A company
- * not on record is added from the company box, in a dialog above the form (1.210.0).
+ * not on record is added from the company box, in a dialog above the form (1.212.0).
  */
 export function ContactForm({ contact, company = null, companyFixed = false, onDone, onSaved }: {
   contact: Contact | null;
@@ -110,6 +111,7 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
       )}
       {!opened.id && <>
         {text("linkedinUrl", "LinkedIn profile", { placeholder: "linkedin.com/in/name" })}
+        <ContactLinkedinSearch firstName={form.firstName} lastName={form.lastName} company={form.company?.name} fill />
         <ContactFromLinkedin url={form.linkedinUrl} company={form.company}
           onRead={(fill) => {
             setForm((f) => ({ ...f, firstName: f.firstName || fill.firstName, lastName: f.lastName || fill.lastName,
@@ -130,6 +132,7 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
       {text("phone", "Office phone", phoneBox((v) => { set("phone", v); }))}
       {text("mobile", "Mobile", phoneBox((v) => { set("mobile", v); }))}
       {opened.id && text("linkedinUrl", "LinkedIn", { placeholder: "linkedin.com/in/name" })}
+      {opened.id && !opened.form.linkedinUrl && <ContactLinkedinSearch firstName={form.firstName} lastName={form.lastName} company={form.company?.name} />}
       <Field label={req("Role", "role")} error={errors[CONTACT_PATHS.role]}>
         <select value={form.role} disabled={!!opened.id && !canRole} title={opened.id && !canRole ? "Your role may not change a contact's role" : undefined}
           onChange={(e) => { set("role", e.target.value); }}>
