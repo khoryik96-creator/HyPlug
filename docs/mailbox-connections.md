@@ -360,7 +360,7 @@ links, alignment, indentation, fonts, sizes and text colour. Opening a draft
 keeps its original formatting until you edit the message. Pasting keeps tables
 (a salary table copied from an earlier email), paragraphs, bold, italic,
 underline, lists and links, with a table's lines and shading; pictures, hidden
-text, fonts and other styles are left out (1.208.1). Use **Attach file** (in the
+text (and all that a hidden part holds, 1.208.2), fonts and other styles are left out (1.208.1). Use **Attach file** (in the
 message's toolbar, left of Insert field) to add a file up to 10 MB. Use the trash icon beside a file to remove it from the draft.
 Adding a file to a new message first saves it to Outlook Drafts. If you change
 attachments on a scheduled message, review the files and update the schedule.
