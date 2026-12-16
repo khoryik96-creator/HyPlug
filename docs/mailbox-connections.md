@@ -237,6 +237,19 @@ when requested. HyPlug indexes subject, the sender's name, participants,
 dates, flag and folder/read state locally and does not store bodies or
 attachment contents in the inbox index.
 
+**Search (1.208.0).** A search is asked of Microsoft itself (Graph `$search`
+on `/me/messages`, or on the chosen folder's messages): it finds words in the
+text, the subject, the names and addresses of who sent it and who it went to,
+and attachments' names, as Outlook does. HyPlug's copy is searched too (part
+of the subject, the sender's name or any address). A hit HyPlug did not have
+yet (older than the 90 days it syncs) is added to its copy with the same
+details a sync keeps, never its text, so it opens like any other; it then
+shows in its folder. When Microsoft does not answer (or asked HyPlug to wait),
+only HyPlug's copy is searched and the list says "Searched HyPlug's copy only:
+Outlook did not answer." The words searched are never logged nor audited
+(only counts, status and reason). A search on screen is asked again once a
+minute, not every 10 seconds.
+
 **Microsoft's limits.** Microsoft lets one app have at most four requests in
 flight at once for a mailbox (more are refused with 429
 `ApplicationThrottled`), and says how long to wait when it is busy
