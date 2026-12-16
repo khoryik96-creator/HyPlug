@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Outlook Mail: Refresh always fetches the newest mail (1.209.2)
+- Who: Claude (account B), "Refresh only flickers" session
+- Branch: claude/outlook-refresh-fetches
+- Touches: emails module (Outlook sync request and folder order), contracts/modules/emails.yaml (POST /v1/outlook/mail), web/src/pages/OutlookMail.tsx, docs/mailbox-connections.md
+- Started: 16 Dec 2026    Last update: 16 Dec 2026
+- State: in progress
+- Next: fix, tests, review, task verify, PR
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
