@@ -20,7 +20,7 @@ it("has Refresh in the dock's own header, always in sight, asking Outlook for ne
   expect(within(folders).queryByRole("button", { name: "Refresh" }), "not at the foot of the folder rail, below every folder").toBeNull();
   const header = within(dock).getByRole("toolbar", { name: "Mail dock" });
   fireEvent.click(within(header).getByRole("button", { name: "Refresh mail" }));
-  await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/outlook/mail"); });
+  await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/outlook/mail", { params: { query: { folder: undefined } } }); });
 });
 
 it("asks for new mail even while a folder still loads, spinning and saying so until the check is done", async () => {
@@ -38,7 +38,7 @@ it("asks for new mail even while a folder still loads, spinning and saying so un
   await within(dock).findByText("Syncing Outlook folders…");
   const refresh = within(within(dock).getByRole("toolbar", { name: "Mail dock" })).getByRole("button", { name: "Refresh mail" });
   fireEvent.click(refresh);
-  await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/outlook/mail"); }); // not skipped while a folder loads
+  await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/outlook/mail", { params: { query: { folder: undefined } } }); }); // not skipped while a folder loads
   expect(await within(dock).findByText("Checking Outlook for new mail…")).toBeTruthy();
   expect(refresh.className).toContain("spinning");
   expect(refresh.getAttribute("data-tip")).toBe("Checking for new mail…");
