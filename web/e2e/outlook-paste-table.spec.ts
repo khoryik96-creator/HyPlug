@@ -66,6 +66,11 @@ test("a salary table copied from an earlier email pastes into a new message as a
   // Its lines, spacing and alignment as written, kept on it for the email sent (not only the editor's own look).
   expect(await table.getAttribute("style")).toBe("border-collapse: collapse");
   expect(await table.locator("th").first().getAttribute("style")).toBe("border: 1px solid rgb(200, 200, 208); padding: 6px 8px; text-align: left; vertical-align: top");
-  expect(await message.innerHTML()).not.toMatch(/font-family|class=|<style|<meta/);
+  expect(await message.innerHTML()).not.toMatch(/font-family|class=|<style|<meta|data-/);
   if (process.env.HP_UI_SCREENSHOT_DIR) await dialog.screenshot({ path: `${process.env.HP_UI_SCREENSHOT_DIR}/outlook-paste-table.png` });
+
+  // Undo takes the paste out, and only the paste.
+  await page.keyboard.press("Control+Z");
+  await expect(table).toHaveCount(0);
+  await expect(message).toContainText("Hi, the updated shortlist:");
 });

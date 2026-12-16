@@ -1,5 +1,5 @@
 // A paste keeps a table and plain formatting, nothing else (1.207.2).
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pastedHtml, pasteInto } from "./pasteHtml";
 import { DETAILS, type Person, tableHtml } from "./shortlistHtml";
@@ -70,46 +70,43 @@ describe("pasting into a message", () => {
 });
 
 describe("putting a pasted table in", () => {
-  const table = '<table style="border-collapse: collapse"><tbody><tr><th style="text-align: left">Daniel Tan</th></tr></tbody></table>';
-  /** An editor holding html, the cursor after `at` characters of its first paragraph. */
-  function editor(html: string, at: number) {
+  afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(document, "execCommand"); });
+
+  it("goes in through the browser (Undo takes it out), its styles given back where the browser dropped them", () => {
     const box = document.createElement("div");
-    box.innerHTML = html;
+    box.innerHTML = "<p>Hi,</p>";
     document.body.append(box);
     const range = document.createRange();
-    const text = box.querySelector("p")?.firstChild;
-    if (text?.nodeType === Node.TEXT_NODE) range.setStart(text, at);
-    else range.setStart(box.querySelector("p") ?? box, 0);
-    range.collapse(true);
+    range.selectNodeContents(box);
+    range.collapse(false);
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
-    return box;
-  }
-
-  it("splits the paragraph it lands in, keeping the table's styles as written", () => {
-    const box = editor("<p>Hello world</p>", 6);
+    // As Chrome's insertHTML does: styles matching the editor's (border-collapse, text-align: left) dropped.
+    const insertHTML = vi.fn((_command: string, _ui: boolean, html: string) => {
+      box.insertAdjacentHTML("beforeend", html.replace(/border-collapse: collapse|; text-align: left/g, ""));
+      return true;
+    });
+    Object.defineProperty(document, "execCommand", { configurable: true, value: insertHTML });
+    const table = '<table style="border-collapse: collapse"><tbody><tr><th style="border: 1px solid #c8c8d0; text-align: left">Daniel Tan</th></tr></tbody></table>';
     pasteInto(box, table);
-    expect(box.innerHTML).toBe(`<p>Hello </p>${table}<p>world</p>`);
+    expect(insertHTML).toHaveBeenCalledOnce();
+    expect(box.innerHTML).toBe(`<p>Hi,</p>${table}`);
     box.remove();
   });
+});
 
-  it("takes the place of an empty line, with a line to type on after it", () => {
-    const box = editor("<p>Hi,</p><p><br></p>", 0);
-    const empty = box.querySelectorAll("p")[1];
-    const range = document.createRange();
-    if (empty) range.setStart(empty, 0);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(range);
-    pasteInto(box, table);
-    expect(box.innerHTML).toBe(`<p>Hi,</p>${table}<p><br></p>`);
-    expect(window.getSelection()?.anchorNode).toBe(box.lastChild); // the cursor on that line
-    box.remove();
+describe("pasting from other mail and pages", () => {
+  it("keeps the columns of a responsive email, whose wrapper has no font size", () => {
+    expect(pastedHtml('<td style="direction:ltr;font-size:0px;padding:20px 0"> <div style="font-size:13px">RM 8,500</div><span style="font-size:0">gap</span></td>'))
+      .toBe("<div>RM 8,500</div>");
   });
 
-  it("puts words without a table in as the browser would", () => {
-    const box = editor("<p>Hello world</p>", 6);
-    pasteInto(box, "<b>dear</b> ");
-    expect(box.innerHTML).toBe("<p>Hello <b>dear</b> world</p>");
-    box.remove();
+  it("keeps the lines of a table from Outlook or Word, in colours the server takes", () => {
+    expect(pastedHtml("<table><tr><td style='border:solid windowtext 1.0pt;background:window;padding:0cm 5.4pt'><p class=MsoNormal><st1:City>Kuala Lumpur</st1:City><o:p></o:p></p></td></tr></table>"))
+      .toBe('<table><tbody><tr><td style="border: solid black 1.0pt; padding: 0cm 5.4pt; background-color: white"><p>Kuala Lumpur</p></td></tr></tbody></table>');
+  });
+
+  it("puts in no words from a picture drawn in the page (SVG)", () => {
+    expect(pastedHtml('<p>Location<svg><title>Pin icon</title><style>.a{fill:#333}</style><text>x</text></svg>: Penang</p>')).toBe("<p>Location: Penang</p>");
   });
 });

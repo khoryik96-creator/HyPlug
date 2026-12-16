@@ -14,6 +14,8 @@ export function edgeCell(target: EventTarget | null, x: number, box: HTMLElement
   if (!(target instanceof Element)) return null;
   const cell = target.closest("td, th");
   if (!(cell instanceof HTMLTableCellElement) || !box.contains(cell)) return null;
+  // A table with merged cells (one pasted, 1.207.2) has no column at the same place in every row: not resized.
+  if ([...cell.closest("table")?.querySelectorAll("td, th") ?? []].some((c) => c instanceof HTMLTableCellElement && (c.colSpan > 1 || c.rowSpan > 1))) return null;
   const { left, right } = cell.getBoundingClientRect();
   if (Math.abs(right - x) <= EDGE) return cell;
   const before = cell.previousElementSibling;

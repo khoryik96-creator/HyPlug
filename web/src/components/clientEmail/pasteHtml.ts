@@ -47,14 +47,29 @@ function declarations(style: string): Map<string, string> {
   return out;
 }
 
-/** Not shown where it was copied from (a mail's hidden preview text, Word's mso-hide). */
+const ZERO = /^0(?:\.0*)?(?:px|pt|em|rem|%)?\s*(?:!important)?$/i;
+
+/** Not shown where it was copied from: left out with all it holds (a mail's hidden preview text, Word's mso-hide). */
 function hidden(el: Element): boolean {
-  if (el.hasAttribute("hidden")) return true;
   const d = declarations(el.getAttribute("style") ?? "");
-  const zero = (v: string | undefined) => v !== undefined && /^0(?:\.0*)?(?:px|pt|em|rem|%)?\s*(?:!important)?$/i.test(v);
-  return /^none\b/i.test(d.get("display") ?? "") || /^hidden\b/i.test(d.get("visibility") ?? "")
-    || /^all\b/i.test(d.get("mso-hide") ?? "") || zero(d.get("opacity")) || zero(d.get("font-size")) || zero(d.get("max-height"));
+  return el.hasAttribute("hidden") || /^none\b/i.test(d.get("display") ?? "") || /^all\b/i.test(d.get("mso-hide") ?? "");
 }
+
+/**
+ * Its own words cannot be seen (no size, no height, see-through, invisible),
+ * but what it holds may set its own (a responsive email's columns sit in a
+ * font-size: 0 wrapper): only its own words are left out.
+ */
+function wordless(el: Element): boolean {
+  const d = declarations(el.getAttribute("style") ?? "");
+  return [d.get("font-size"), d.get("max-height"), d.get("opacity")].some((v) => v !== undefined && ZERO.test(v))
+    || /^hidden\b/i.test(d.get("visibility") ?? "");
+}
+
+/** Outlook's and Word's system colours, which the server does not take (their lines would be lost when saved): as drawn. */
+const systemColours = (value: string) => value
+  .replace(/\b(?:windowtext|windowframe|buttontext|captiontext|menutext|infotext|auto)\b/gi, "black")
+  .replace(/\b(?:window|buttonface|threedface)\b/gi, "white");
 
 /** The styles kept on an element of this kind: only the allowed ones, with values that only draw. */
 function keptStyle(tag: string, style: string): string {
@@ -65,7 +80,7 @@ function keptStyle(tag: string, style: string): string {
   const kept: string[] = [];
   for (const name of allowed) {
     const value = d.get(name)?.replace(/\s*!important$/i, "");
-    if (value && value.length <= 80 && SAFE_VALUE.test(value)) kept.push(`${name}: ${value}`);
+    if (value && value.length <= 80 && SAFE_VALUE.test(value)) kept.push(`${name}: ${name === "border" || name === "background-color" ? systemColours(value) : value}`);
   }
   return kept.join("; ");
 }
@@ -103,17 +118,22 @@ function copyOf(el: Element, doc: Document): Element | null {
   return out;
 }
 
-/** Copies what is allowed of `from`'s children into `to`. */
-function copyChildren(from: Node, to: Node, doc: Document): void {
+const XHTML = "http://www.w3.org/1999/xhtml";
+
+/** Left out with all it holds: what runs or loads, hidden, SVG and MathML (their styles and titles are no words), Word's o:p and VML shapes. */
+const dropped = (el: Element) => el.namespaceURI !== XHTML || DROP.has(el.tagName) || el.tagName === "O:P" || el.tagName.startsWith("V:")
+  || el.classList.contains("Apple-interchange-newline") /* the browser's mark of a copy ending at a line's end, not a line */ || hidden(el);
+
+/** Copies what is allowed of `from`'s children into `to` (its own words too unless `wordless`). */
+function copyChildren(from: Node, to: Node, doc: Document, words = true): void {
   for (const node of from.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
-      to.appendChild(doc.createTextNode(node.textContent ?? ""));
+      if (words) to.appendChild(doc.createTextNode(node.textContent ?? ""));
       continue;
     }
-    if (!(node instanceof Element) || DROP.has(node.tagName) || node.tagName.includes(":") || hidden(node)) continue; // comments, Word's o:p
-    if (node.classList.contains("Apple-interchange-newline")) continue; // the browser's mark of a copy ending at a line's end, not a line
-    const copy = copyOf(node, doc);
-    copyChildren(node, copy ?? to, doc);
+    if (!(node instanceof Element) || dropped(node)) continue; // comments too
+    const copy = copyOf(node, doc); // other namespaced tags (Word's st1:City) are unwrapped: their words stay
+    copyChildren(node, copy ?? to, doc, !wordless(node));
     if (copy) to.appendChild(copy);
   }
 }
@@ -132,51 +152,24 @@ export function pastedHtml(clipboardHtml: string): string {
   return box.innerHTML.trim();
 }
 
+const MARK = "data-hp-pasted";
+
 /**
- * Puts what pastedHtml kept in at the cursor. Words and plain formatting go in
- * as the browser puts them (Undo takes them out); a table goes in as it is,
- * because the browser's insertHTML drops each style that matches the
- * editor's (its border-collapse, a cell's text-align: left), and the email
- * sent then draws doubled lines and centred headings in Outlook. A paragraph
- * it lands in is split around it (a table cannot be inside a paragraph); with
- * nothing after it, an empty line follows, to type on.
+ * Puts what pastedHtml kept in at the cursor, as the browser puts words in
+ * (Undo takes it out again), then gives each element back the styles it was
+ * kept with: the browser's insertHTML drops each style that matches the
+ * editor's (a table's border-collapse, a cell's text-align: left), and the
+ * email sent would then draw doubled lines and centred headings in Outlook.
  */
 export function pasteInto(editor: HTMLElement, html: string): void {
-  const sel = window.getSelection();
-  const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
-  if (!/<table\b/i.test(html) || !range || !editor.contains(range.commonAncestorContainer)) {
-    insertHtml(editor, html);
-    return;
-  }
-  range.deleteContents();
-  const fragment = range.createContextualFragment(html);
-  const last = fragment.lastChild;
-  if (!last) return;
-  const start = range.startContainer;
-  const paragraph = (start instanceof Element ? start : start.parentElement)?.closest("p, h1, h2, h3, h4, h5, h6");
-  if (paragraph && editor.contains(paragraph) && paragraph !== editor) {
-    const tail = document.createRange();
-    tail.setStart(range.startContainer, range.startOffset);
-    tail.setEnd(paragraph, paragraph.childNodes.length);
-    const after = paragraph.cloneNode(false) as Element;
-    after.append(tail.extractContents());
-    paragraph.after(fragment);
-    if (after.textContent.trim() || after.querySelector("img, table")) last.after(after);
-    if (!paragraph.textContent.trim() && !paragraph.querySelector("img, table")) paragraph.remove();
-  } else {
-    range.insertNode(fragment);
-  }
-  let caret: Node = last;
-  if (!last.nextSibling && last instanceof Element && last.tagName === "TABLE") {
-    const line = document.createElement("p");
-    line.append(document.createElement("br"));
-    last.after(line);
-    caret = line;
-  }
-  const at = document.createRange();
-  if (caret === last) at.setStartAfter(last);
-  else at.setStart(caret, 0);
-  at.collapse(true);
-  sel?.removeAllRanges();
-  sel?.addRange(at);
+  const box = document.implementation.createHTMLDocument("").createElement("div");
+  box.innerHTML = html;
+  const styles: string[] = [];
+  box.querySelectorAll("[style]").forEach((el) => { el.setAttribute(MARK, String(styles.length)); styles.push(el.getAttribute("style") ?? ""); });
+  insertHtml(editor, box.innerHTML);
+  editor.querySelectorAll(`[${MARK}]`).forEach((el) => {
+    const style = styles[Number(el.getAttribute(MARK))];
+    if (style) el.setAttribute("style", style);
+    el.removeAttribute(MARK);
+  });
 }
