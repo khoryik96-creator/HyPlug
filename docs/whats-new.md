@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.209.2
+- Refresh on Outlook Mail now always checks Outlook for new mail, also right after the mail opened or after another Refresh: it spins while checking and stops when the new mail is in. It checks the folder you are looking at too, such as Junk Email or your own folders.
+
 ## 1.209.0
 - The Job ads panel has fewer buttons: Download and Edit for the open ad, then Links (careers page, job feeds) and New ad. Click an ad's status (Published, Draft or Closed) to publish, unpublish or close it, and pick Blind, Original or Both to choose what you read.
 

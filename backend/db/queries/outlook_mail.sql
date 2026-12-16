@@ -4,10 +4,14 @@ SELECT * FROM email_outlook_sync WHERE mailbox_id = @mailbox_id;
 -- The time it is asked, not when the asking began: a run it waited for
 -- (the mailbox's lock) ended before, so only a run after it counts as its
 -- check (refreshRequestedAt).
+-- No row: a check asked moments ago has not run yet (and has not failed), so
+-- this ask is that check. One already answered never holds a new ask back
+-- (Refresh soon after the Outlook icon asked once): it is a new check.
 -- name: RequestOutlookSync :one
 INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES (@mailbox_id,@generation,clock_timestamp())
 ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
-WHERE email_outlook_sync.requested_at < clock_timestamp()-interval '20 seconds'
+WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
+  AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at))
 RETURNING *;
 
 -- name: RemoveOutlookSync :exec
@@ -157,8 +161,12 @@ SELECT * FROM email_outlook_link WHERE mailbox_id= @mailbox_id AND conversation=
 SELECT EXISTS(SELECT 1 FROM email_outlook_message WHERE mailbox_id= @mailbox_id AND conversation= @conversation AND @address::text=ANY(participants));
 
 
+-- A refresh: every folder is due, the one on screen (first) right after the
+-- Inbox (OutlookDueFolders takes unchecked ones first), the others in their
+-- usual order (epoch: long due, after a folder never checked).
 -- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at=NULL WHERE mailbox_id = @mailbox_id;
+UPDATE email_outlook_folder SET checked_at = CASE WHEN id = sqlc.narg(first)::text THEN NULL ELSE 'epoch'::timestamptz END
+WHERE mailbox_id = @mailbox_id;
 
 -- name: OutlookDraftFolder :one
 SELECT * FROM email_outlook_folder WHERE mailbox_id = @mailbox_id AND kind='drafts';

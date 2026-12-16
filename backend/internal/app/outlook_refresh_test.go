@@ -1,0 +1,148 @@
+package app_test
+
+// Refresh on the Outlook Mail page always checks Outlook: clicked moments
+// after another refresh was checked (the Outlook icon asked one), it is not
+// dropped, it is checked a few seconds after that one, and the page shows it
+// checking until then; and the folder on screen is checked in that run, right after
+// the Inbox, not left for a later one.
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
+)
+
+type refreshMailbox struct {
+	a      *testApp
+	tenant string
+	token  string
+	f      *outlookMailFixture
+}
+
+// newRefreshMailbox is a connected mailbox, every folder loaded, no mail yet.
+func newRefreshMailbox(t *testing.T) *refreshMailbox {
+	t.Helper()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	m := &refreshMailbox{a: newTestApp(t), tenant: tenant.ID, token: tenant.Users[api.RoleRecruiter].Token, f: &outlookMailFixture{}}
+	connectTestOutlook(t, m.a, m.token, http.HandlerFunc(m.f.serve))
+	require.Equal(t, http.StatusNoContent, m.a.request("POST", "/v1/outlook/mail", m.token, nil).Status)
+	runCoreJobsUntilIdle(t, m.a, m.tenant)
+	runPostponedCalendarJobs(t, m.a, m.tenant) // six folders: the second run reaches the rest
+	require.False(t, m.mail(t, "").Syncing, "every folder loaded")
+	return m
+}
+
+func (m *refreshMailbox) mail(t *testing.T, folder string) api.OutlookMailPage {
+	t.Helper()
+	path := "/v1/outlook/mail"
+	if folder != "" {
+		path += "?folder=" + url.QueryEscape(folder)
+	}
+	r := m.a.request("GET", path, m.token, nil)
+	require.Equal(t, http.StatusOK, r.Status, "%s", r.Body)
+	var page api.OutlookMailPage
+	r.JSON(&page)
+	return page
+}
+
+func (m *refreshMailbox) refresh(t *testing.T, folder string) {
+	t.Helper()
+	path := "/v1/outlook/mail"
+	if folder != "" {
+		path += "?folder=" + url.QueryEscape(folder)
+	}
+	require.Equal(t, http.StatusNoContent, m.a.request("POST", path, m.token, nil).Status)
+}
+
+// arrives is an email Outlook now has in that folder.
+func (m *refreshMailbox) arrives(folder string) {
+	m.f.mu.Lock()
+	m.f.folder = folder
+	m.f.mu.Unlock()
+}
+
+// checking is whether the page shows a refresh being checked (web: mailChecking).
+func checking(page api.OutlookMailPage) bool {
+	asked := page.RefreshRequestedAt
+	if !asked.IsSpecified() || asked.IsNull() || !page.Error.IsNull() {
+		return false
+	}
+	return page.LastSyncAt.IsNull() || page.LastSyncAt.MustGet().Before(asked.MustGet())
+}
+
+// nextCheck is when the mailbox's sync runs next (its live chain's job).
+func (m *refreshMailbox) nextCheck(t *testing.T) time.Time {
+	t.Helper()
+	var at time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `SELECT j.run_after FROM job j JOIN email_outlook_sync s ON s.generation = j.payload->>'generation'
+		WHERE j.tenant_id = $1 AND j.kind = 'email.outlook_sync' AND j.status = 'pending'`, m.tenant).Scan(&at))
+	return at
+}
+
+func TestRefreshMomentsAfterACheckIsNotDropped(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+
+	// The Outlook icon asked for new mail, and it was checked at once.
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	require.NoError(t, err)
+	m.refresh(t, "")
+	runCoreJobsUntilIdle(t, m.a, m.tenant)
+	checked := m.mail(t, "")
+	require.False(t, checking(checked), "the icon's check is done")
+
+	// An email arrives; Refresh is clicked moments later.
+	m.arrives("inbox")
+	m.refresh(t, "")
+	asking := m.mail(t, "")
+	assert.True(t, checking(asking), "Refresh shows it checking, not a flicker that does nothing")
+	assert.True(t, asking.RefreshRequestedAt.MustGet().After(checked.RefreshRequestedAt.MustGet()))
+	next := m.nextCheck(t)
+	before := checked.RefreshRequestedAt.MustGet()
+	assert.False(t, next.Before(before.Add(4900*time.Millisecond)), "not sooner than a few seconds after the refresh before it: %v after it", next.Sub(before))
+	assert.True(t, next.Before(time.Now().Add(6*time.Second)), "checked within seconds, not at the next run 20 seconds on: in %v", time.Until(next))
+
+	t.Run("a click while that check is still to come joins it", func(t *testing.T) {
+		m.refresh(t, "")
+		again := m.mail(t, "")
+		assert.True(t, again.RefreshRequestedAt.MustGet().Equal(asking.RefreshRequestedAt.MustGet()), "the same check")
+		assert.Equal(t, next, m.nextCheck(t), "no second run is queued")
+	})
+
+	runPostponedCalendarJobs(t, m.a, m.tenant) // that check, when its time comes
+	done := m.mail(t, "")
+	assert.False(t, checking(done), "done once checked")
+	require.Len(t, done.Items, 1, "the new email is in the list")
+	assert.Equal(t, "Availability for the interview", done.Items[0].Subject)
+}
+
+func TestRefreshChecksTheFolderOnScreen(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	var junk string
+	for _, f := range m.mail(t, "").Folders {
+		if f.Kind == "junkemail" {
+			junk = f.Id
+		}
+	}
+	require.NotEmpty(t, junk)
+
+	// An email lands in Junk Email (the fake Outlook does not list recent
+	// mail across folders, so only checking that folder finds it), and
+	// Refresh is clicked there.
+	m.arrives("junkemail")
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	require.NoError(t, err)
+	m.refresh(t, junk)
+	runCoreJobsUntilIdle(t, m.a, m.tenant) // Refresh's one run
+	page := m.mail(t, junk)
+	assert.False(t, checking(page), "done")
+	require.Len(t, page.Items, 1, "the folder on screen was checked in that run, ahead of Drafts, Sent Items and Archive")
+}

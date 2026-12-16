@@ -106,7 +106,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       if (disable) {
         unwrap(await api.DELETE("/v1/outlook/mail"));
       } else {
-        unwrap(await api.POST("/v1/outlook/mail"));
+        // The folder on screen is checked right after the Inbox (the Inbox when none is chosen).
+        unwrap(await api.POST("/v1/outlook/mail", { params: { query: { folder: folder || undefined } } }));
       }
       return disable;
     },

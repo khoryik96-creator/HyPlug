@@ -19,7 +19,16 @@ func outlookDisconnected() error {
 	return apperr.New(api.ErrorCodeOUTLOOKNOTCONNECTED, "Connect a Microsoft mailbox in Email connection and enable Outlook sync.")
 }
 
-func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool) error {
+// outlookRefreshGap is how soon after one refresh another is checked: at
+// most one check every few seconds however often Refresh is clicked, far
+// inside Microsoft's limits.
+const outlookRefreshGap = 5 * time.Second
+
+// requestOutlook turns sync on, or asks for a refresh; folder is the folder on
+// screen, checked right after the Inbox. A refresh is never dropped: asked
+// while an earlier one is still to come, it joins it; otherwise it is checked
+// now, or outlookRefreshGap after the one asked before.
+func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool, folder *string) error {
 	var gone []string // PDFs of its attachments
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -46,17 +55,25 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		if box.Provider != ProviderMicrosoft {
 			return outlookDisconnected()
 		}
+		var at time.Time // when its check runs: now, or outlookRefreshGap after the refresh asked before
+		before, err := q.OutlookSync(ctx, box.ID)
+		if err == nil && time.Until(before.RequestedAt.Add(outlookRefreshGap)) > 0 {
+			at = before.RequestedAt.Add(outlookRefreshGap)
+		} else if err != nil && !database.IsNoRows(err) {
+			return err
+		}
 		state, err := q.RequestOutlookSync(ctx, store.RequestOutlookSyncParams{MailboxID: box.ID, Generation: randomMailboxToken()})
-		if database.IsNoRows(err) {
-			return nil
+		nudge := store.NudgeOutlookFoldersParams{MailboxID: box.ID, First: folder}
+		if database.IsNoRows(err) { // the check still to come answers it, the folder on screen first
+			return q.NudgeOutlookFolders(ctx, nudge)
 		}
 		if err != nil {
 			return err
 		}
-		if err := q.NudgeOutlookFolders(ctx, box.ID); err != nil {
+		if err := q.NudgeOutlookFolders(ctx, nudge); err != nil {
 			return err
 		}
-		if err := enqueueOutlook(ctx, tx, api.OutlookMailSyncJob{MailboxId: box.ID, UserId: p.UserID, Generation: state.Generation}, p.TenantID, time.Time{}); err != nil {
+		if err := enqueueOutlook(ctx, tx, api.OutlookMailSyncJob{MailboxId: box.ID, UserId: p.UserID, Generation: state.Generation}, p.TenantID, at); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "outlook.sync_requested", EntityType: "user", EntityID: p.UserID})

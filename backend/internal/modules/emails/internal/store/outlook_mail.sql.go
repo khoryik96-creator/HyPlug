@@ -651,11 +651,20 @@ func (q *Queries) MoveOutlookMessage(ctx context.Context, arg MoveOutlookMessage
 }
 
 const nudgeOutlookFolders = `-- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at=NULL WHERE mailbox_id = $1
+UPDATE email_outlook_folder SET checked_at = CASE WHEN id = $1::text THEN NULL ELSE 'epoch'::timestamptz END
+WHERE mailbox_id = $2
 `
 
-func (q *Queries) NudgeOutlookFolders(ctx context.Context, mailboxID string) error {
-	_, err := q.db.Exec(ctx, nudgeOutlookFolders, mailboxID)
+type NudgeOutlookFoldersParams struct {
+	First     *string
+	MailboxID string
+}
+
+// A refresh: every folder is due, the one on screen (first) right after the
+// Inbox (OutlookDueFolders takes unchecked ones first), the others in their
+// usual order (epoch: long due, after a folder never checked).
+func (q *Queries) NudgeOutlookFolders(ctx context.Context, arg NudgeOutlookFoldersParams) error {
+	_, err := q.db.Exec(ctx, nudgeOutlookFolders, arg.First, arg.MailboxID)
 	return err
 }
 
@@ -1230,7 +1239,8 @@ func (q *Queries) RemoveOutlookSync(ctx context.Context) error {
 const requestOutlookSync = `-- name: RequestOutlookSync :one
 INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES ($1,$2,clock_timestamp())
 ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
-WHERE email_outlook_sync.requested_at < clock_timestamp()-interval '20 seconds'
+WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
+  AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at))
 RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error
 `
 
@@ -1242,6 +1252,9 @@ type RequestOutlookSyncParams struct {
 // The time it is asked, not when the asking began: a run it waited for
 // (the mailbox's lock) ended before, so only a run after it counts as its
 // check (refreshRequestedAt).
+// No row: a check asked moments ago has not run yet (and has not failed), so
+// this ask is that check. One already answered never holds a new ask back
+// (Refresh soon after the Outlook icon asked once): it is a new check.
 func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSyncParams) (EmailOutlookSync, error) {
 	row := q.db.QueryRow(ctx, requestOutlookSync, arg.MailboxID, arg.Generation)
 	var i EmailOutlookSync

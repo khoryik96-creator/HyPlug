@@ -254,6 +254,19 @@ Outlook did not answer." The words searched are never logged nor audited
 (only counts, status and reason). A search on screen is asked again once a
 minute, not every 10 seconds.
 
+**New mail and Refresh (1.209.2).** The sync runs about every 20 seconds:
+each run checks the Inbox, asks Microsoft for the mailbox's mail of the last
+ten minutes across every folder (a folder holding mail HyPlug does not have
+yet is checked in that run), and checks a few other folders in turn (each
+every two minutes). **Refresh** (and the Outlook icon or the mail dock
+opening) asks for a check now: every folder becomes due, the folder on screen
+right after the Inbox (`POST /v1/outlook/mail?folder=`). A refresh is never
+dropped: asked while an earlier one is still to be checked, it joins it;
+otherwise it is checked at once, or 5 seconds after the refresh before it, so
+clicking again and again asks Microsoft at most once every 5 seconds. The
+list shows it checking (asked after the last check, polled every 2 seconds)
+until the check lands.
+
 **Microsoft's limits.** Microsoft lets one app have at most four requests in
 flight at once for a mailbox (more are refused with 429
 `ApplicationThrottled`), and says how long to wait when it is busy

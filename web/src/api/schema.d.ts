@@ -3017,7 +3017,10 @@ export interface paths {
         /** Browse your private Outlook mailbox */
         get: operations["listOutlookMail"];
         put?: never;
-        /** Enable inbox sync or request a refresh */
+        /**
+         * Enable inbox sync or request a refresh
+         * @description A refresh is never dropped. One asked while an earlier one is still to be checked joins it; otherwise Outlook is checked now, or a few seconds after its last check (so Microsoft is not asked again and again). refreshRequestedAt and lastSyncAt in the list say when it is done.
+         */
         post: operations["syncOutlookMail"];
         /** Disable sync and remove the local Outlook index and links */
         delete: operations["disableOutlookMail"];
@@ -23899,7 +23902,10 @@ export interface operations {
     };
     syncOutlookMail: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The folder on screen, checked right after the Inbox in that refresh. */
+                folder?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
