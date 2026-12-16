@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/review-1.208
 - Touches: emails module (outlook_search.go, outlook_mail.sql, html.go), web/src/components/clientEmail/*, web/src/pages/OutlookMail.tsx
 - Started: 16 Dec 2026    Last update: 16 Dec 2026
-- State: in progress
-- Next: review findings fixed with tests, VERSION 1.208.2, What's new, roadmap row, task verify, PR
+- State: ready to merge (PR open, task verify passed)
+- Next: merge once CI passes, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
