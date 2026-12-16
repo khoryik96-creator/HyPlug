@@ -5,7 +5,7 @@ import { withCountry } from "./CountryTag";
 
 export type PickedCompany = Picked;
 
-/** Choose a company by typing part of its name; with onAdd, or add one by the name typed (the job form, 1.201.0). */
+/** Choose a company by typing part of its name; with onAdd, or add one by the name typed (the job form, 1.201.0; the contact form, 1.212.0). */
 export function CompanyPicker({ onAdd, ...props }: {
   id?: string;
   value: PickedCompany | null;

@@ -27,16 +27,16 @@ class PageTaken extends Error {}
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "registrationNumber";
 
-/** The fields the quick form (the job form's Add company) folds under More details. */
+/** The fields the quick form (Add company from the job or contact form) folds under More details. */
 const FOLDED: (keyof CompanyFormState)[] = ["industry", "industrySelections", "size", "phone", "city", "registrationNumber", "address", "about"];
 
 /**
  * Add a company (company = null) or edit one. Saving a new company calls
  * onSaved with it; an edit saves with the version it was opened with, so a
  * newer change by someone else comes back as a conflict. `name`: a new
- * company's name as typed elsewhere (the job form's company box), which a
+ * company's name as typed elsewhere (a job's or contact's company box), which a
  * company picked on LinkedIn replaces as it would one LinkedIn filled in.
- * `quick` (the job form's dialog): a search of LinkedIn for it first, then
+ * `quick` (the job or contact form's dialog): a search of LinkedIn for it first, then
  * the few fields LinkedIn fills in, the rest folded under More details.
  */
 export function CompanyForm({ company, name = "", quick = false, onDone, onSaved }: {

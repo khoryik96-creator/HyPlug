@@ -6,6 +6,8 @@ import { contactKey, contactsKey } from "../api/keys";
 import { companionAtLeast, useCompanion } from "../companion";
 import { CONTACT_STATUS, keysOf } from "../labels";
 import { CompanyPicker, type PickedCompany } from "./CompanyPicker";
+import { withCountry } from "./CountryTag";
+import { AddCompanyDialog } from "./QuickAddDialog";
 import { ContactFromLinkedin } from "./ContactFromLinkedin";
 import { ContactLinkedinSearch } from "./ContactLinkedinSearch";
 import { afterContactAdded } from "./contactLinkedin";
@@ -23,7 +25,8 @@ type TextKey = "firstName" | "lastName" | "title" | "email" | "phone" | "mobile"
 /**
  * Add a contact (contact = null, optionally at `company`) or edit one. Edits
  * save with the version they were opened with. `companyFixed`: a new contact
- * at `company` only (a job's hiring contact), with no company box.
+ * at `company` only (a job's hiring contact), with no company box. A company
+ * not on record is added from the company box, in a dialog above the form (1.212.0).
  */
 export function ContactForm({ contact, company = null, companyFixed = false, onDone, onSaved }: {
   contact: Contact | null;
@@ -38,6 +41,8 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
   const [form, setForm] = useState(opened.form);
   const companion = useCompanion();
   const canRole = useCan("contacts.role:update"); // a new contact's role is theirs to set; changing one needs the permission
+  const canAddCompany = useCan("companies:create");
+  const [addingCompany, setAddingCompany] = useState<string | null>(null); // the name typed in the company box
   const save = useMutation({
     mutationFn: async () => {
       const typed = await phonesRead(form, opened.form, ["phone", "mobile"]); // a number typed without its "+": saved with it
@@ -96,8 +101,13 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
         </div>
       ) : (
         <Field label={req("Company", "companyId")} error={errors[CONTACT_PATHS.company]}>
-          <CompanyPicker value={form.company} onChange={(c) => { set("company", c); }} />
+          <CompanyPicker value={form.company} onChange={(c) => { set("company", c); }}
+            onAdd={canAddCompany ? (name) => { setAddingCompany(name); } : undefined} />
         </Field>
+      )}
+      {addingCompany !== null && !companyFixed && (
+        <AddCompanyDialog name={addingCompany} onClose={() => { setAddingCompany(null); }}
+          onSaved={(c) => { set("company", { id: c.id, name: withCountry(c.name, c.country) }); }} />
       )}
       {!opened.id && <>
         {text("linkedinUrl", "LinkedIn profile", { placeholder: "linkedin.com/in/name" })}

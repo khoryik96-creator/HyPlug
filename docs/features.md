@@ -2389,6 +2389,12 @@ the ad you are viewing, and AI-suggested titles.
   (candidates.status:update, contacts.role:update, companies.category:update;
   owners, admins and recruiters to start with), set in Settings › Roles and
   access; the card hides the control without it.
+- **A company added from the contact form** ✅ (1.212.0): on Add contact,
+  or editing a contact, a company not in HyPlug yet is added from the
+  Company box (**+ Add company**), in the same short Add company dialog as
+  the job form's; once saved it is the contact's company and what was typed
+  stays. For those who may add companies; not where the company is fixed
+  (a hiring contact added from the job form).
 - **A new contact from LinkedIn** ✅: on the Add contact form, their
   LinkedIn profile and "Fill in from LinkedIn" (the companion, 1.3) fill in
   their name and job title from the profile and say where LinkedIn shows them

@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.212.0
+- Adding or editing a contact at a company not in HyPlug yet: type its name in the Company box and choose "+ Add company". Add company opens over the contact form, filled in with that name; once it is saved, the contact is at the new company and what you typed stays.
+
 ## 1.211.1
 - Refresh on Outlook Mail now always checks Outlook for new mail, also right after the mail opened or after another Refresh: it spins while checking and stops when the new mail is in. It checks the folder you are looking at too, such as Junk Email or your own folders.
 
