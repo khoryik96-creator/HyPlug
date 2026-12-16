@@ -1,7 +1,7 @@
 // A button that opens a short menu of choices, each with an optional muted
 // line under it (1.209.0: taken out of the Job ads panel's New ad menu, so the
 // panel's Download, Links and status menus work the same way). It closes on a
-// click elsewhere or on Escape (back to its button); arrow keys, Home and End
+// click elsewhere, on Escape or on a choice (back to its button); arrow keys, Home and End
 // move between the choices, Tab leaves. The list stays inside the window.
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -56,7 +56,9 @@ export function ActionMenu({ label, name, buttonClass, title, menuClass = "", ch
             const to = moves[e.key];
             if (to !== undefined) { e.preventDefault(); items[(to + items.length) % items.length]?.focus(); }
             else if (e.key === "Tab") setOpen(false);
-          }}>
+          }}
+          // A choice taken (a click, Enter or Space), the focus goes back to the button (1.209.1: it was left on nothing, so Tab started again at the top of the page).
+          onClick={(e) => { if ((e.target as Element).closest("[role=menuitem]")) trigger.current?.focus(); }}>
           {children(() => { setOpen(false); })}
         </div>
       )}

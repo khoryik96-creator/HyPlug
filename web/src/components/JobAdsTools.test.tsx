@@ -88,7 +88,7 @@ describe("the job ads panel's top row", () => {
     expect(within(card).queryByRole("button", { name: /^Download/ }), "no downloads in the columns").toBeNull();
   });
 
-  it("downloads and edits the open ad: the first if two are open, none while none is", async () => {
+  it("downloads and edits the open ad: the one opened last, while it is open; none while none is", async () => {
     const older = { ...draft, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w0", title: "Auditor (old)", blindTitle: "Auditor (old)", version: 4 };
     reads([draft, older]);
     const download = vi.spyOn(files, "downloadFrom").mockResolvedValue();
@@ -102,14 +102,18 @@ describe("the job ads panel's top row", () => {
     };
     expect((await screen.findByRole("button", { name: "Download" })).getAttribute("title")).toBe("Download Senior Auditor");
     expect(pdf(), "the newest, open").toContain(draft.id);
-    fold("Auditor (old)"); // both open: the first
-    expect(pdf()).toContain(draft.id);
-    fold("Senior Auditor"); // only the older open
+    fold("Auditor (old)"); // opened under the newest: both open, the older opened last
+    expect(screen.getByRole("button", { name: "Download" }).getAttribute("title"), "not the newest above it").toBe("Download Auditor (old)");
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(screen.getByRole("menu", { name: "Download Auditor (old)" }).querySelector(".action-menu-ad")?.textContent, "the menu says which ad").toBe("Auditor (old)");
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(pdf()).toContain(older.id);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(within(await screen.findByRole("form", { name: "Edit ad" })).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Auditor (old)");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fold("Auditor (old)"); // none open
+    fold("Auditor (old)"); // folded again: the newest, still open
+    expect(pdf()).toContain(draft.id);
+    fold("Senior Auditor"); // none open
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
