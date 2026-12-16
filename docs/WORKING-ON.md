@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Add a company from the contact form (1.210.0)
+- Who: Claude (account A), helper session
+- Branch: claude/contact-add-company
+- Touches: web/src/components/ContactForm.tsx, JobQuickAdd.tsx, a new shared QuickAddDialog.tsx, CompanyForm.tsx (comments); VERSION, docs/whats-new.md, docs/roadmap.md, docs/features.md
+- Started: 16 Dec 2026    Last update: 16 Dec 2026
+- State: in progress
+- Next: the contact form offers "Add company" for a name not on record (as the job form does), in the same dialog
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
