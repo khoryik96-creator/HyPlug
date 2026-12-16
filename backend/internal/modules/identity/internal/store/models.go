@@ -1203,6 +1203,7 @@ type EmailOutlookFolder struct {
 	CursorUrl *string
 	Complete  bool
 	CheckedAt *time.Time
+	AskedAt   *time.Time
 }
 
 type EmailOutlookLink struct {

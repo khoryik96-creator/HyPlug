@@ -52,8 +52,9 @@ WHERE mailbox_id= @mailbox_id AND NOT is_read AND NOT is_draft AND search_hit_at
 -- name: OutlookDueFolders :many
 SELECT * FROM email_outlook_folder WHERE mailbox_id= @mailbox_id
   AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete AND kind <> 'inbox' THEN interval '2 minutes' ELSE interval '15 seconds' END)
--- Then unchecked folders first; among them Outlook's own.
-ORDER BY kind = 'inbox' DESC,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
+-- Then one a Refresh asked for (the newest ask first), then unchecked
+-- folders; among them Outlook's own.
+ORDER BY kind = 'inbox' DESC,asked_at DESC NULLS LAST,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
 
 -- Of the mail Outlook lists across the mailbox (its recent mail, in any
 -- folder), what HyPlug has, and in which folder.
@@ -74,14 +75,14 @@ ORDER BY kind = 'inbox' DESC, id LIMIT 8;
 SELECT * FROM email_outlook_folder WHERE id= @id AND mailbox_id= @mailbox_id;
 
 -- name: SaveOutlookCursor :exec
-UPDATE email_outlook_folder SET cursor_url=sqlc.narg(cursor_url),complete= @complete,checked_at=sqlc.narg(checked_at)
+UPDATE email_outlook_folder SET cursor_url=sqlc.narg(cursor_url),complete= @complete,checked_at=sqlc.narg(checked_at),asked_at=NULL
 WHERE id= @id;
 
 -- A folder Outlook would not hand over waits ten minutes, so the others are
 -- synced meanwhile (it no longer counts as still syncing); with restart, its
 -- saved link (what Outlook may have rejected) is dropped: it starts afresh.
 -- name: DelayOutlookFolder :exec
-UPDATE email_outlook_folder SET complete=true, checked_at=now() + interval '10 minutes',
+UPDATE email_outlook_folder SET complete=true, checked_at=now() + interval '10 minutes', asked_at=NULL,
   cursor_url = CASE WHEN @restart::boolean THEN NULL ELSE cursor_url END
 WHERE id= @id;
 
@@ -167,16 +168,14 @@ SELECT * FROM email_outlook_link WHERE mailbox_id= @mailbox_id AND conversation=
 SELECT EXISTS(SELECT 1 FROM email_outlook_message WHERE mailbox_id= @mailbox_id AND conversation= @conversation AND @address::text=ANY(participants));
 
 
--- A refresh: every folder is due, the one on screen (first) right after the
--- Inbox (OutlookDueFolders takes unchecked ones first), the others in their
--- usual order (epoch: long due, after a folder never checked). One an earlier
--- refresh still to come put first stays first. A folder Outlook would not hand
--- over keeps its wait (DelayOutlookFolder), so clicks do not ask for it again
--- and again; the Inbox does not (its failure is the mailbox's: refreshes are
--- then 20 seconds apart).
+-- A refresh: every folder is due, the one on screen (first) marked as asked
+-- for (OutlookDueFolders: right after the Inbox). A folder Outlook would not
+-- hand over keeps its wait (DelayOutlookFolder), so clicks do not ask for it
+-- again and again; the Inbox does not (its failure is the mailbox's:
+-- refreshes are then 20 seconds apart).
 -- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at = CASE WHEN checked_at > now() AND kind <> 'inbox' THEN checked_at
-  WHEN id = sqlc.narg(first)::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
+UPDATE email_outlook_folder SET checked_at = CASE WHEN checked_at > now() AND kind <> 'inbox' THEN checked_at END,
+  asked_at = CASE WHEN id = sqlc.narg(first)::text THEN clock_timestamp() ELSE asked_at END
 WHERE mailbox_id = @mailbox_id;
 
 -- name: OutlookDraftFolder :one

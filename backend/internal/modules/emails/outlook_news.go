@@ -93,23 +93,27 @@ func (s *Service) outlookFoldersWithNews(ctx context.Context, q *store.Queries, 
 	return q.OutlookFoldersWithNews(ctx, store.OutlookFoldersWithNewsParams{MailboxID: mailbox, RemoteIds: folders})
 }
 
-// withNews is the folders a run checks: the Inbox first, then the folders
-// with new mail, then the others whose turn it is, each once, and no more
-// than outlookFoldersPerRun.
+// withNews is the folders a run checks: the Inbox first, then one a Refresh
+// asked for (the folder on screen), then the folders with new mail, then the
+// others whose turn it is, each once, and no more than outlookFoldersPerRun.
 func withNews(due, news []store.EmailOutlookFolder) []store.EmailOutlookFolder {
 	out := make([]store.EmailOutlookFolder, 0, outlookFoldersPerRun)
 	seen := map[string]bool{}
-	add := func(list []store.EmailOutlookFolder, inbox bool) {
+	add := func(list []store.EmailOutlookFolder, take func(store.EmailOutlookFolder) bool) {
 		for _, f := range list {
-			if len(out) < outlookFoldersPerRun && (f.Kind == "inbox") == inbox && !seen[f.ID] {
+			if len(out) < outlookFoldersPerRun && take(f) && !seen[f.ID] {
 				seen[f.ID] = true
 				out = append(out, f)
 			}
 		}
 	}
-	add(due, true)
-	add(news, true)
-	add(news, false)
-	add(due, false)
+	inbox := func(f store.EmailOutlookFolder) bool { return f.Kind == "inbox" }
+	asked := func(f store.EmailOutlookFolder) bool { return f.AskedAt != nil }
+	other := func(f store.EmailOutlookFolder) bool { return f.Kind != "inbox" }
+	add(due, inbox)
+	add(news, inbox)
+	add(due, asked)
+	add(news, other)
+	add(due, other)
 	return out
 }

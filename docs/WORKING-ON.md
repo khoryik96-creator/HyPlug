@@ -22,7 +22,7 @@ How to write an entry (newest at the top, one per task):
 ### Outlook Mail: Refresh always fetches the newest mail (1.209.2)
 - Who: Claude (account B), "Refresh only flickers" session
 - Branch: claude/outlook-refresh-fetches
-- Touches: emails module (Outlook sync request and folder order), migration 00315 (email_outlook_sync.retry_at), contracts/modules/emails.yaml (POST /v1/outlook/mail), web/src/pages/OutlookMail.tsx, docs/mailbox-connections.md
+- Touches: emails module (Outlook sync request and folder order), migration 00315 (email_outlook_sync.retry_at, email_outlook_folder.asked_at), contracts/modules/emails.yaml (POST /v1/outlook/mail), web/src/pages/OutlookMail.tsx, docs/mailbox-connections.md
 - Started: 16 Dec 2026    Last update: 16 Dec 2026
 - State: in progress
 - Next: fix, tests, review, task verify, PR

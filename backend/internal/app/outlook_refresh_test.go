@@ -141,8 +141,12 @@ func TestRefreshChecksTheFolderOnScreen(t *testing.T) {
 	m.arrives("junkemail")
 	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
+	// As on a first walk of the mailbox, no folder checked yet: Outlook's own
+	// folders would come first.
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_folder SET checked_at = NULL WHERE tenant_id = $1", m.tenant)
+	require.NoError(t, err)
 	m.refresh(t, junk)
-	m.refresh(t, "")                       // the Outlook icon asks too, before that check runs: it joins it, Junk Email still first
+	m.refresh(t, "") // the Outlook icon asks too, before that check runs: it joins it, Junk Email still first
 	runCoreJobsUntilIdle(t, m.a, m.tenant) // Refresh's one run
 	page := m.mail(t, junk)
 	assert.False(t, checking(page), "done")

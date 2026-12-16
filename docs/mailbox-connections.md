@@ -260,7 +260,8 @@ ten minutes across every folder (a folder holding mail HyPlug does not have
 yet is checked in that run), and checks a few other folders in turn (each
 every two minutes). **Refresh** (and the Outlook icon or the mail dock
 opening) asks for a check now: every folder becomes due, the folder on screen
-right after the Inbox (`POST /v1/outlook/mail?folder=`). A refresh is never
+right after the Inbox (`POST /v1/outlook/mail?folder=`; marked
+`email_outlook_folder.asked_at`, 00315, until it is checked). A refresh is never
 dropped: asked while an earlier one is still to be checked, it joins it;
 otherwise it is checked at once, or 5 seconds after the last check or the
 refresh before it, so clicking again and again asks Microsoft at most once
