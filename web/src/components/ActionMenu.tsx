@@ -56,9 +56,10 @@ export function ActionMenu({ label, name, buttonClass, title, menuClass = "", ch
             const to = moves[e.key];
             if (to !== undefined) { e.preventDefault(); items[(to + items.length) % items.length]?.focus(); }
             else if (e.key === "Tab") setOpen(false);
-          }}>
-          {/* A choice taken, the focus goes back to the button (1.209.1: it was left on nothing, so Tab started again at the top of the page). */}
-          {children(() => { setOpen(false); trigger.current?.focus(); })}
+          }}
+          // A choice taken (a click, Enter or Space), the focus goes back to the button (1.209.1: it was left on nothing, so Tab started again at the top of the page).
+          onClick={(e) => { if ((e.target as Element).closest("[role=menuitem]")) trigger.current?.focus(); }}>
+          {children(() => { setOpen(false); })}
         </div>
       )}
     </div>
