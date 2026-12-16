@@ -24,7 +24,7 @@ DELETE FROM email_outlook_sync WHERE user_id=app_current_user();
 -- taken for one before the refresh it answered (another server's clock).
 -- name: MarkOutlookSync :exec
 UPDATE email_outlook_sync SET generation= @generation,last_sync_at=CASE WHEN @checked::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=sqlc.narg(sync_error),
-  retry_at=sqlc.narg(retry_at)
+  retry_at=sqlc.narg(retry_at), ran_at=clock_timestamp()
 WHERE mailbox_id= @mailbox_id;
 
 -- name: MarkOutlookFolders :exec

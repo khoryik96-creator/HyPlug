@@ -92,7 +92,7 @@ func TestRefreshMomentsAfterACheckIsNotDropped(t *testing.T) {
 	m := newRefreshMailbox(t)
 
 	// The Outlook icon asked for new mail, and it was checked at once.
-	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.refresh(t, "")
 	runCoreJobsUntilIdle(t, m.a, m.tenant)
@@ -139,33 +139,44 @@ func TestRefreshChecksTheFolderOnScreen(t *testing.T) {
 	// mail across folders, so only checking that folder finds it), and
 	// Refresh is clicked there.
 	m.arrives("junkemail")
-	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	// As on a first walk of the mailbox, no folder checked yet: Outlook's own
 	// folders would come first.
 	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_folder SET checked_at = NULL WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.refresh(t, junk)
-	m.refresh(t, "") // the Outlook icon asks too, before that check runs: it joins it, Junk Email still first
+	// The Outlook icon asks too, before that check runs: it joins it, Junk Email still first.
+	m.refresh(t, "")
 	runCoreJobsUntilIdle(t, m.a, m.tenant) // Refresh's one run
 	page := m.mail(t, junk)
 	assert.False(t, checking(page), "done")
 	require.Len(t, page.Items, 1, "the folder on screen was checked in that run, ahead of Drafts, Sent Items and Archive")
 }
 
-// After Outlook refused the mailbox or asked HyPlug to wait, a click still
-// checks, but no sooner than 20 seconds after the one before.
+// After Outlook refused the mailbox (or was busy), a click still checks, but
+// no sooner than 20 seconds after the click before or the run that failed.
 func TestRefreshAfterAFailedCheckWaitsLonger(t *testing.T) {
 	t.Parallel()
 	m := newRefreshMailbox(t)
 	var asked time.Time
 	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '2 seconds',
-		last_sync_at = now() - interval '1 minute', sync_error = 'Outlook asked HyPlug to slow down; HyPlug will carry on in 2 minutes.'
+		last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute', sync_error = 'Outlook is busy right now; HyPlug will carry on in 2 minutes.'
 		WHERE tenant_id = $1 RETURNING requested_at`, m.tenant).Scan(&asked))
 	m.refresh(t, "")
 	assert.True(t, checking(m.mail(t, "")), "not dropped")
 	next := m.nextCheck(t)
 	assert.False(t, next.Before(asked.Add(19900*time.Millisecond)), "not sooner than 20 seconds after the click before: %v after it", next.Sub(asked))
+
+	t.Run("the background run failed moments ago", func(t *testing.T) {
+		var failed time.Time
+		require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '1 hour',
+			last_sync_at = now() - interval '1 minute', ran_at = clock_timestamp(), sync_error = 'Outlook is busy right now; HyPlug will carry on in 2 minutes.'
+			WHERE tenant_id = $1 RETURNING ran_at`, m.tenant).Scan(&failed))
+		m.refresh(t, "")
+		next := m.nextCheck(t)
+		assert.False(t, next.Before(failed.Add(19900*time.Millisecond)), "not sooner than 20 seconds after the run that failed: %v after it", next.Sub(failed))
+	})
 }
 
 // A folder Outlook would not hand over waits its ten minutes whatever is
@@ -177,7 +188,7 @@ func TestRefreshKeepsARefusedFoldersWait(t *testing.T) {
 	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE email_outlook_folder SET checked_at = now() + interval '10 minutes'
 		WHERE tenant_id = $1 AND remote_id IN ('inbox', 'drafts')`, m.tenant)
 	require.NoError(t, err)
-	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.asked.take()
 	m.refresh(t, "")
@@ -194,8 +205,8 @@ func TestRefreshMomentsAfterTheBackgroundRun(t *testing.T) {
 	t.Parallel()
 	m := newRefreshMailbox(t)
 	var checked time.Time
-	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = clock_timestamp()
-		WHERE tenant_id = $1 RETURNING last_sync_at`, m.tenant).Scan(&checked))
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = clock_timestamp(),
+		ran_at = clock_timestamp() WHERE tenant_id = $1 RETURNING last_sync_at`, m.tenant).Scan(&checked))
 	m.refresh(t, "")
 	assert.True(t, checking(m.mail(t, "")), "not dropped")
 	next := m.nextCheck(t)
@@ -232,7 +243,7 @@ func TestRefreshAnsweredWhenNoFolderIsDue(t *testing.T) {
 	require.NoError(t, err)
 	_, err = testutil.Current.Admin.Exec(t.Context(), `UPDATE email_outlook_folder SET checked_at = now() + interval '10 minutes' WHERE tenant_id = $1`, m.tenant)
 	require.NoError(t, err)
-	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.refresh(t, "")
 	runCoreJobsUntilIdle(t, m.a, m.tenant)

@@ -615,7 +615,7 @@ func (q *Queries) MarkOutlookFolders(ctx context.Context, mailboxID string) erro
 
 const markOutlookSync = `-- name: MarkOutlookSync :exec
 UPDATE email_outlook_sync SET generation= $1,last_sync_at=CASE WHEN $2::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=$3,
-  retry_at=$4
+  retry_at=$4, ran_at=clock_timestamp()
 WHERE mailbox_id= $5
 `
 
@@ -1132,7 +1132,7 @@ func (q *Queries) OutlookSendForDraftIndex(ctx context.Context, arg OutlookSendF
 }
 
 const outlookSync = `-- name: OutlookSync :one
-SELECT mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at FROM email_outlook_sync WHERE mailbox_id = $1
+SELECT mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at, ran_at FROM email_outlook_sync WHERE mailbox_id = $1
 `
 
 func (q *Queries) OutlookSync(ctx context.Context, mailboxID string) (EmailOutlookSync, error) {
@@ -1148,6 +1148,7 @@ func (q *Queries) OutlookSync(ctx context.Context, mailboxID string) (EmailOutlo
 		&i.FoldersAt,
 		&i.SyncError,
 		&i.RetryAt,
+		&i.RanAt,
 	)
 	return i, err
 }
@@ -1257,7 +1258,7 @@ ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested
 WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
     AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at)
   OR email_outlook_sync.sync_error IS NOT NULL AND email_outlook_sync.retry_at IS NOT NULL AND email_outlook_sync.retry_at > clock_timestamp())
-RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at
+RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at, ran_at
 `
 
 type RequestOutlookSyncParams struct {
@@ -1286,6 +1287,7 @@ func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSync
 		&i.FoldersAt,
 		&i.SyncError,
 		&i.RetryAt,
+		&i.RanAt,
 	)
 	return i, err
 }

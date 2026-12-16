@@ -19,7 +19,7 @@ func outlookDisconnected() error {
 	return apperr.New(api.ErrorCodeOUTLOOKNOTCONNECTED, "Connect a Microsoft mailbox in Email connection and enable Outlook sync.")
 }
 
-// outlookRefreshGap is how soon after the last check, or the refresh asked
+// outlookRefreshGap is how soon after the last run, or the refresh asked
 // before, a refresh is checked: at most one check every few seconds however
 // often Refresh is clicked, far inside Microsoft's limits. After a failed
 // check, outlookRefreshGapAfterError: a click does not keep asking a
@@ -33,7 +33,7 @@ const (
 // requestOutlook turns sync on, or asks for a refresh; folder is the folder on
 // screen, checked right after the Inbox. A refresh is never dropped: asked
 // while an earlier one is still to come, it joins it; otherwise it is checked
-// now, or outlookRefreshGap after the last check or the one asked before.
+// now, or outlookRefreshGap after the last run or the one asked before.
 func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool, folder *string) error {
 	var gone []string // PDFs of its attachments
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -61,7 +61,7 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		if box.Provider != ProviderMicrosoft {
 			return outlookDisconnected()
 		}
-		var at time.Time // when its check runs: now (zero), or a gap after the last check or ask (both by the database's clock)
+		var at time.Time // when its check runs: now (zero), or a gap after the last run or ask (all by the database's clock)
 		before, err := q.OutlookSync(ctx, box.ID)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -71,9 +71,11 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 			if before.SyncError != nil {
 				gap = outlookRefreshGapAfterError
 			}
-			last := before.RequestedAt
-			if before.LastSyncAt != nil && before.LastSyncAt.After(last) {
-				last = *before.LastSyncAt
+			last := before.RequestedAt // the last ask, or the last run (checked or failed), whichever came later
+			for _, t := range []*time.Time{before.LastSyncAt, before.RanAt} {
+				if t != nil && t.After(last) {
+					last = *t
+				}
 			}
 			at = last.Add(gap) // passed already: now
 		}

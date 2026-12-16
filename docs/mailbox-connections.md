@@ -263,9 +263,9 @@ opening) asks for a check now: every folder becomes due, the folder on screen
 right after the Inbox (`POST /v1/outlook/mail?folder=`; marked
 `email_outlook_folder.asked_at`, 00315, until it is checked). A refresh is never
 dropped: asked while an earlier one is still to be checked, it joins it;
-otherwise it is checked at once, or 5 seconds after the last check or the
-refresh before it, so clicking again and again asks Microsoft at most once
-every 5 seconds (20 after a check that failed). While Microsoft asked HyPlug
+otherwise it is checked at once, or 5 seconds after the sync's last run
+(`ran_at`) or the refresh before it, so clicking again and again asks
+Microsoft at most once every 5 seconds (20 after a run that failed). While Microsoft asked HyPlug
 to wait (`email_outlook_sync.retry_at`, 00315), a click asks nothing: the
 mailbox keeps saying when HyPlug carries on. A folder Microsoft would not hand
 over keeps its ten-minute wait. A run that checked Outlook answers the refresh

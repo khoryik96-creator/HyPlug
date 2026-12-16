@@ -3019,7 +3019,7 @@ export interface paths {
         put?: never;
         /**
          * Enable inbox sync or request a refresh
-         * @description A refresh is never dropped. One asked while an earlier one is still to be checked joins it; otherwise Outlook is checked now, or a few seconds after its last check or the refresh before (so Microsoft is not asked again and again). While Microsoft asked HyPlug to wait, the check it waits for is the refresh, and the list's error says when it carries on. refreshRequestedAt and lastSyncAt in the list say when it is done.
+         * @description A refresh is never dropped. One asked while an earlier one is still to be checked joins it; otherwise Outlook is checked now, or a few seconds after the last run or the refresh before (so Microsoft is not asked again and again). While Microsoft asked HyPlug to wait, the check it waits for is the refresh, and the list's error says when it carries on. refreshRequestedAt and lastSyncAt in the list say when it is done.
          */
         post: operations["syncOutlookMail"];
         /** Disable sync and remove the local Outlook index and links */
