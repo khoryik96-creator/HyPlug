@@ -249,3 +249,19 @@ func TestRefreshAnsweredWhenNoFolderIsDue(t *testing.T) {
 	runCoreJobsUntilIdle(t, m.a, m.tenant)
 	assert.False(t, checking(m.mail(t, "")), "answered")
 }
+
+// A refresh joining a check that will never come (the sync's run was lost:
+// stopped after a restore, or died) queues one, no sooner than Microsoft
+// asked.
+func TestRefreshJoiningALostCheckQueuesOne(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	var until time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET sync_error = 'Outlook asked HyPlug to slow down; HyPlug will carry on in a minute.',
+		retry_at = now() + interval '30 seconds' WHERE tenant_id = $1 RETURNING retry_at`, m.tenant).Scan(&until))
+	_, err := testutil.Current.Admin.Exec(t.Context(), `DELETE FROM job WHERE tenant_id = $1 AND kind = 'email.outlook_sync' AND status = 'pending'`, m.tenant)
+	require.NoError(t, err)
+	m.refresh(t, "")
+	next := m.nextCheck(t)
+	assert.False(t, next.Before(until.Add(-time.Millisecond)), "no sooner than Microsoft asked: %v before", until.Sub(next))
+}

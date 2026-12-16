@@ -13,6 +13,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 func outlookDisconnected() error {
@@ -82,7 +83,7 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		state, err := q.RequestOutlookSync(ctx, store.RequestOutlookSyncParams{MailboxID: box.ID, Generation: randomMailboxToken()})
 		nudge := store.NudgeOutlookFoldersParams{MailboxID: box.ID, First: folder}
 		if database.IsNoRows(err) { // the check still to come (or Microsoft's wait) answers it, the folder on screen first
-			return q.NudgeOutlookFolders(ctx, nudge)
+			return s.joinOutlookCheck(ctx, tx, q, p, before, nudge)
 		}
 		if err != nil {
 			return err
@@ -99,6 +100,25 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		s.deleteFiles(ctx, gone)
 	}
 	return err
+}
+
+// joinOutlookCheck is a refresh asked while a check is still to come (or
+// while Microsoft asked HyPlug to wait): that check answers it, the folder on
+// screen first. Should no run be queued for it (the sync stopped after a
+// restore, or its run died), one is, no sooner than Microsoft asked.
+func (s *Service) joinOutlookCheck(ctx context.Context, tx pgx.Tx, q *store.Queries, p authz.Principal, state store.EmailOutlookSync, nudge store.NudgeOutlookFoldersParams) error {
+	if err := q.NudgeOutlookFolders(ctx, nudge); err != nil {
+		return err
+	}
+	live, err := jobqueue.Active(ctx, tx, []api.JobKind{api.JobKindEmailOutlookSync}, "generation", state.Generation)
+	if err != nil || live {
+		return err
+	}
+	var at time.Time
+	if state.RetryAt != nil {
+		at = *state.RetryAt
+	}
+	return enqueueOutlook(ctx, tx, api.OutlookMailSyncJob{MailboxId: state.MailboxID, UserId: p.UserID, Generation: state.Generation}, p.TenantID, at)
 }
 
 func (s *Service) profileAddress(ctx context.Context, tx pgx.Tx, p authz.Principal, candidate, contact *string) (*string, error) {

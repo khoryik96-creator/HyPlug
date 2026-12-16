@@ -267,7 +267,8 @@ otherwise it is checked at once, or 5 seconds after the sync's last run
 (`ran_at`) or the refresh before it, so clicking again and again asks
 Microsoft at most once every 5 seconds (20 after a run that failed). While Microsoft asked HyPlug
 to wait (`email_outlook_sync.retry_at`, 00315), a click asks nothing: the
-mailbox keeps saying when HyPlug carries on. A folder Microsoft would not hand
+mailbox keeps saying when HyPlug carries on (should no run be queued for
+the check a click joins, after a restore, one is). A folder Microsoft would not hand
 over keeps its ten-minute wait. A run that checked Outlook answers the refresh
 even with no folder due; whether it came after the refresh is told by the
 database's clock alone. The list shows it checking (asked after the last
