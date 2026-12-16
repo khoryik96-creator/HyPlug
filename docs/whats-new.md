@@ -22,6 +22,10 @@ number is not the top one here.
 ## 1.209.0
 - The Job ads panel has fewer buttons: Download and Edit for the open ad, then Links (careers page, job feeds) and New ad. Click an ad's status (Published, Draft or Closed) to publish, unpublish or close it, and pick Blind, Original or Both to choose what you read.
 
+## 1.208.4
+
+- When you reply in an Outlook thread, the files you attach now show right under the subject, above your message, so you no longer scroll past the whole earlier conversation to see or remove them.
+
 ## 1.208.3
 
 - A job's Stages panel now closes when you click anywhere outside it or press Escape. While you are editing the stages it stays open, so a stray click never loses your changes.

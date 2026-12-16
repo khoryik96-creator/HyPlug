@@ -266,6 +266,10 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
         </div>}
         <Field label="Subject" error={errorFor("subject")}><input maxLength={200} value={subject} onChange={(e) => { update("subject", e.target.value); }}/></Field>
         {!draft?.bodyTruncated && permissions.includes("candidates:read") && <OutlookCandidateDetails packages={packages} permissions={permissions} onAttach={(file, view) => { run({ file, onAttached: (name) => { viewOf(name, view?.path); } }); }} />}
+      </fieldset>
+      {/* The files above the message, as Outlook shows them: a reply carries the whole thread below it (1.208.4). */}
+      <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews} {...(draft?.bodyTruncated ? attach : {})} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />
+      <fieldset disabled={locked || action.isPending} className="full outlook-draft-fields">
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
             <span className="message-label">Message</span>
@@ -280,7 +284,6 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
                 onApply={(s, h) => { if (s) update("subject", s); replaceMessage(withOwnPart(form.html, h)); }} />} />{spoken.bar}
           </div>}
       </fieldset>
-      <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews} {...(draft?.bodyTruncated ? attach : {})} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />
       {(draft?.bodyTruncated || draft?.webUrl) && <div className="full row outlook-actions small">
         {draft.bodyTruncated && <span className="muted">Edit the full message in Outlook.</span>}
         {draft.webUrl && <a href={draft.webUrl} target="_blank" rel="noreferrer">Open in Outlook</a>}
