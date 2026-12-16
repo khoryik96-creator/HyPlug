@@ -1,0 +1,66 @@
+// A paste keeps a table and plain formatting, nothing else (1.207.2).
+import { describe, expect, it } from "vitest";
+
+import { pastedHtml } from "./pasteHtml";
+import { DETAILS, tableHtml } from "./shortlistHtml";
+
+const details = DETAILS.filter((d) => ["currentSalary", "expectedSalary", "noticePeriod"].includes(d.id));
+const people = [
+  { id: "cand_01jdx3p4q5r6s7t8v9w0x1y2z3", name: "Daniel Tan", values: { "[Current salary]": "RM 8,500 / month", "[Expected salary]": "RM 9,800 / month", "[Notice period]": "1 month" } },
+  { name: "Aisyah Rahman", values: { "[Current salary]": "RM 7,200 / month" } },
+];
+
+/** What the clipboard holds after copying HyPlug's salary table from an email (as Chrome writes it). */
+const copied = `<meta charset="utf-8"><style>td { color: red }</style><!--StartFragment-->${tableHtml(people, details)}<!--EndFragment-->`;
+
+const parse = (html: string) => {
+  const box = document.createElement("div");
+  box.innerHTML = html;
+  return box;
+};
+
+describe("pasting into a message", () => {
+  it("keeps HyPlug's salary table: its rows, cells, lines and spacing", () => {
+    const box = parse(pastedHtml(copied));
+    const table = box.querySelector("table");
+    expect(table?.getAttribute("style")).toBe("border-collapse: collapse");
+    expect([...box.querySelectorAll("tr")].map((r) => [...r.cells].map((c) => c.textContent))).toEqual([
+      ["Candidate", "Current salary", "Expected salary", "Notice period"],
+      ["Daniel Tan", "RM 8,500 / month", "RM 9,800 / month", "1 month"],
+      ["Aisyah Rahman", "RM 7,200 / month", "—", "—"],
+    ]);
+    expect(box.querySelector("th")?.getAttribute("style")).toBe(
+      "border: 1px solid #c8c8d0; padding: 6px 8px; text-align: left; vertical-align: top; background-color: #f0edf9");
+    expect(box.querySelector("td")?.getAttribute("style")).toBe("border: 1px solid #c8c8d0; padding: 6px 8px; text-align: left; vertical-align: top");
+  });
+
+  it("keeps none of HyPlug's marks: a pasted salary is words, not a field put in", () => {
+    const html = pastedHtml(copied);
+    expect(html).not.toMatch(/data-|title=|<span/);
+    expect(html).not.toContain("<style");
+    expect(html).not.toContain("color: red");
+  });
+
+  it("leaves out what runs, loads, hides or styles beyond a table", () => {
+    const html = pastedHtml(`<div class="WordSection1" id="x" onclick="steal()"><p class="MsoNormal" style="font-family:Comic Sans MS;color:#f00;text-align:center">Hello <o:p>&nbsp;</o:p></p>
+      <script>steal()</script><img src="https://tracker.example.test/open.gif" width="1" height="1">
+      <span style="display:none">hidden preheader</span><div style="mso-hide:all">Word's hidden</div><p hidden>also hidden</p>
+      <table border="1" style="width:600px;border:1px solid url(https://x.example.test/a.png)"><tr><td colspan="2" rowspan="x" onmouseover="steal()" style="background:url(https://x.example.test/b.png);padding:4px">Cell</td></tr></table>
+      <a href="javascript:steal()">bad link</a> <a href="https://example.test/jd" target="_blank" onclick="steal()">JD</a> <a href="mailto:hr@example.test">mail</a>
+      <span style="font-weight:700;font-size:20px">bold</span></div>`);
+    expect(html.replace(/\s+/g, " ")).toBe('<div><p style="text-align: center">Hello </p> '
+      + '<table><tbody><tr><td style="padding: 4px" colspan="2">Cell</td></tr></tbody></table> '
+      + 'bad link <a href="https://example.test/jd">JD</a> <a href="mailto:hr@example.test">mail</a> '
+      + '<span style="font-weight: 700">bold</span></div>');
+  });
+
+  it("keeps plain formatting: paragraphs, bold, italic, underline, lists; headings as paragraphs", () => {
+    expect(pastedHtml("<h2>Shortlist</h2><p><b>Daniel</b> <i>Tan</i> <u>now</u><br>next</p><ul><li>one</li></ul><ol><li>two</li></ol>"))
+      .toBe("<p>Shortlist</p><p><b>Daniel</b> <i>Tan</i> <u>now</u><br>next</p><ul><li>one</li></ul><ol><li>two</li></ol>");
+  });
+
+  it("gives nothing when there is nothing to show, so the plain text is pasted", () => {
+    expect(pastedHtml("")).toBe("");
+    expect(pastedHtml("<meta charset='utf-8'><img src='https://x.example.test/a.png'><style>p{}</style>")).toBe("");
+  });
+});

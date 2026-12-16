@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.207.2
+- A table pasted into an Outlook draft now stays a table: copy the salary table from an earlier email (in HyPlug or Outlook) and paste it into a new one, and its rows, lines and bold come with it. Pictures, hidden text and other styles are still left out.
+
 ## 1.207.1
 - The JobAdder archive says "Already in HyPlug" by the email, phone and name taken from someone's CV too, as bringing them in does; ticking more than 200 people says how many to untick; clearing the archive never removes someone brought in meanwhile.
 - Find HR no longer takes a company LinkedIn only suggests for the chosen one, and "LinkedIn changed …" gets its page sample on more pages (a long text no longer lost it). Update the companion to 1.23.1 (Settings › LinkedIn companion).

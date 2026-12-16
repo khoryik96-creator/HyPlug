@@ -90,3 +90,13 @@ func TestATablesResizedColumnKeepsItsWidth(t *testing.T) {
 	assert.Contains(t, out, `<td style="width: 180px">Immediate</td>`, "a width only: not height, nor a width attribute that is not a number")
 	assert.Contains(t, out, `<p>Hi</p>`, "only a table's cells take a width")
 }
+
+// A table pasted from another email keeps its cells across columns or rows (1.207.2), in a
+// message and in an Outlook draft; only as a small number.
+func TestAPastedTableKeepsCellsAcrossColumnsAndRows(t *testing.T) {
+	in := `<table><tr><th colspan="2" rowspan="1">Daniel Tan</th></tr><tr><td colspan="0">a</td><td rowspan="2;x">b</td></tr></table>`
+	for _, out := range []string{SanitizeHTML(in), sanitizeOutlookHTML(in)} {
+		assert.Contains(t, out, `<th colspan="2" rowspan="1">Daniel Tan</th>`)
+		assert.Contains(t, out, `<td>a</td><td>b</td>`, "not a span of 0, nor one that is not a number")
+	}
+}
