@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Paste keeps tables in Outlook drafts (1.207.2)
+- Who: Claude (account A), salary-table paste fix
+- Branch: claude/paste-keeps-tables
+- Touches: web/src/components/clientEmail/RichEditor.tsx (paste), a new paste cleaner in web/src/components/clientEmail/, OutlookDraftEditor.tsx (one prop), emails html.go policy (colspan/rowspan)
+- Started: 16 Dec 2026    Last update: 16 Dec 2026
+- State: in progress
+- Next: paste text/html through an allowlist cleaner instead of plain text only; tests, screenshot, PR
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
