@@ -54,6 +54,13 @@ describe("pasting into a message", () => {
       + '<span style="font-weight: 700">bold</span></div>');
   });
 
+  it("leaves out words held inside what cannot be seen, not only its own (1.208.2)", () => {
+    expect(pastedHtml('<div style="opacity:0"><span>Preview: your shortlist inside</span><p>RM 9,800</p></div>'
+      + '<div style="visibility:hidden"><p>Also hidden</p></div><div style="max-height:0;overflow:hidden"><p>Mobile only</p></div>'
+      + '<div style="max-height:0px">cut <b>bold, shown</b></div><p>Hi Mei Ling,</p>'))
+      .toBe("<div><b>bold, shown</b></div><p>Hi Mei Ling,</p>");
+  });
+
   it("keeps plain formatting: paragraphs, bold, italic, underline, lists; headings as paragraphs", () => {
     expect(pastedHtml("<h2>Shortlist</h2><p><b>Daniel</b> <i>Tan</i> <u>now</u><br>next</p><ul><li>one</li></ul><ol><li>two</li></ol>"))
       .toBe("<p>Shortlist</p><p><b>Daniel</b> <i>Tan</i> <u>now</u><br>next</p><ul><li>one</li></ul><ol><li>two</li></ol>");

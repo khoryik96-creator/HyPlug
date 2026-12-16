@@ -38,6 +38,8 @@ describe("candidates in an email to the client", () => {
       ["Nurul Huda", "—", "—", "1 month", "—"],
     ]);
     expect(doc.querySelector("td")?.getAttribute("style")).toContain("border:1px solid");
+    // The header's shading as the property the server keeps when the email is saved or sent (not the background shorthand).
+    for (const th of doc.querySelectorAll("th")) expect(th.getAttribute("style")).toMatch(/;background-color:#f0edf9$/);
   });
 
   it("take a Remark: an empty column (or line) to write in, never missing", () => {

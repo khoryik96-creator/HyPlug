@@ -13,7 +13,7 @@ if (!token) throw new Error("HP_E2E_TOKENS_FILE needs the demo owner's token");
 const cell = "border:1px solid #c8c8d0;padding:6px 8px;text-align:left;vertical-align:top";
 const head = (h: string) => `<th style="${cell}">${h}</th>`;
 const row = (...cells: string[]) => `<tr>${cells.map((c) => `<td style="${cell}">${c}</td>`).join("")}</tr>`;
-// The table as Outlook gives back the email HyPlug sent (its field marks and header shading taken out when it was sent).
+// The table as Outlook gives back an email HyPlug sent before 1.208.2 (its field marks, and then its header shading, taken out when it was sent).
 const salaryTable = `<table style="border-collapse:collapse"><thead><tr>${["Candidate", "Current salary", "Expected salary", "Notice period"].map(head).join("")}</tr></thead>`
   + `<tbody>${row("Daniel Tan", "RM 8,500 / month", "RM 9,800 / month", "1 month")}${row("Aisyah Rahman", "RM 7,200 / month", "RM 8,000 / month", "2 weeks")}</tbody></table>`;
 const sent = { id: "omg_sent", folderId: "se", conversation: "c1", subject: "Shortlist: Data Engineer", sender: "owner@example.test", senderName: "Avery",

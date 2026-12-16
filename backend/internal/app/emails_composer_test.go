@@ -255,3 +255,29 @@ func TestAnEmailCanCarryTheCandidatesEmail(t *testing.T) {
 	assert.Contains(t, preview(farid.Id).BodyHtml, "Reach Farid Hassan at "+address+".")
 	assert.Equal(t, []string{"[Candidate email]"}, preview(noEmail.Id).Missing, "no address on record: said, not left blank")
 }
+
+// The salary table's header shading reaches the client (1.208.2): HyPlug's table writes it
+// as background-color, and a table written before (or given back by Outlook) as the
+// background shorthand, which the server keeps when it is a plain colour.
+func TestATableOfCandidatesKeepsItsHeaderShading(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	nadia := a.createCandidate(recruiter, map[string]any{"firstName": "Nadia", "lastName": "Rahman"})
+	cell := "border:1px solid #c8c8d0;padding:6px 8px;text-align:left;vertical-align:top"
+	body := `<table style="border-collapse:collapse"><thead><tr><th style="` + cell + `;background-color:#f0edf9">Candidate</th>` +
+		`<th style="` + cell + `;background:#f0edf9">Notice period</th><th style="background:url(https://x.example.test/a.png)">Lives in</th></tr></thead>` +
+		`<tbody><tr><td style="` + cell + `">[Full name]</td><td style="` + cell + `">1 month</td><td>Klang</td></tr></tbody></table>`
+	res := a.request(http.MethodPost, "/v1/email-previews", recruiter, map[string]any{
+		"subject": "Shortlist", "bodyHtml": body, "candidateId": nadia.Id, "timeZone": "Asia/Kuala_Lumpur",
+	})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var preview api.EmailPreview
+	res.JSON(&preview)
+	shaded := "border: 1px solid #c8c8d0; padding: 6px 8px; text-align: left; vertical-align: top; background"
+	assert.Contains(t, preview.BodyHtml, `<th style="`+shaded+`-color: #f0edf9">Candidate</th>`)
+	assert.Contains(t, preview.BodyHtml, `<th style="`+shaded+`: #f0edf9">Notice period</th>`)
+	assert.Contains(t, preview.BodyHtml, `<th>Lives in</th>`, "a colour only, never a picture")
+	assert.Contains(t, preview.BodyHtml, "Nadia Rahman")
+}

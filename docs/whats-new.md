@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.208.2
+- The header shading of a salary table HyPlug puts in an email now stays when the email is saved or sent, and a table pasted into an Outlook draft no longer brings in words that were hidden where it was copied from.
+
 ## 1.208.1
 - A table pasted into an Outlook draft now stays a table: copy the salary table from an earlier email (in HyPlug or Outlook) and paste it into a new one, and its rows, lines and bold come with it. Pictures, hidden text and other styles are still left out.
 

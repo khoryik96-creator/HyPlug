@@ -49,21 +49,27 @@ function declarations(style: string): Map<string, string> {
 
 const ZERO = /^0(?:\.0*)?(?:px|pt|em|rem|%)?\s*(?:!important)?$/i;
 
-/** Not shown where it was copied from: left out with all it holds (a mail's hidden preview text, Word's mso-hide). */
+/**
+ * Not shown where it was copied from, nor anything it holds: left out with all
+ * it holds (a mail's hidden preview text, Word's mso-hide, see-through or
+ * invisible, no height with the rest cut off).
+ */
 function hidden(el: Element): boolean {
   const d = declarations(el.getAttribute("style") ?? "");
-  return el.hasAttribute("hidden") || /^none\b/i.test(d.get("display") ?? "") || /^all\b/i.test(d.get("mso-hide") ?? "");
+  const zero = (name: string) => ZERO.test(d.get(name) ?? "");
+  return el.hasAttribute("hidden") || /^none\b/i.test(d.get("display") ?? "") || /^all\b/i.test(d.get("mso-hide") ?? "")
+    || zero("opacity") || /^hidden\b/i.test(d.get("visibility") ?? "")
+    || (zero("max-height") && /^hidden\b/i.test(d.get("overflow") ?? d.get("overflow-y") ?? ""));
 }
 
 /**
- * Its own words cannot be seen (no size, no height, see-through, invisible),
- * but what it holds may set its own (a responsive email's columns sit in a
- * font-size: 0 wrapper): only its own words are left out.
+ * Its own words cannot be seen (no size, no height), but what it holds may
+ * set its own (a responsive email's columns sit in a font-size: 0 wrapper):
+ * only its own words are left out.
  */
 function wordless(el: Element): boolean {
   const d = declarations(el.getAttribute("style") ?? "");
-  return [d.get("font-size"), d.get("max-height"), d.get("opacity")].some((v) => v !== undefined && ZERO.test(v))
-    || /^hidden\b/i.test(d.get("visibility") ?? "");
+  return [d.get("font-size"), d.get("max-height")].some((v) => v !== undefined && ZERO.test(v));
 }
 
 /** Outlook's and Word's system colours, which the server does not take (their lines would be lost when saved): as drawn. */

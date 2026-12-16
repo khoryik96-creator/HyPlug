@@ -20,6 +20,9 @@ var bannerIDRe = regexp.MustCompile(`^ebn_[0-9a-hjkmnp-tv-z]{26}$`)
 // (<span data-field="candidate.expectedSalary">RM 12,000 / month</span>).
 var fieldKeyRe = regexp.MustCompile(`^[a-z]+\.[A-Za-z]+$`)
 
+// backgroundColour is a colour on its own: #rgb or #rrggbb, rgb(r, g, b) or a colour's name.
+var backgroundColour = regexp.MustCompile(`^(?i:#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*\)|[a-z]{3,20})$`)
+
 // policy keeps text formatting, lists, alignment, links and banner images
 // (by their id: an image's address is never kept, so a message loads nothing
 // from elsewhere).
@@ -58,6 +61,10 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	// A column's width, as resized in the message (1.141.0): a style, and Outlook's attribute.
 	p.AllowStyles("width").OnElements("td", "th")
 	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th")
+	// A table's or cell's shading written as the background shorthand (as Outlook gives a
+	// message back, and HyPlug's salary table did before 1.208.2): a plain colour only,
+	// never a picture, a gradient or anything else the shorthand can carry.
+	p.AllowStyles("background").Matching(backgroundColour).OnElements("table", "td", "th")
 	// A cell across columns or rows, as a table pasted from another email has (1.208.1).
 	p.AllowAttrs("colspan", "rowspan").Matching(regexp.MustCompile(`^[1-9][0-9]{0,2}$`)).OnElements("td", "th")
 	return p
