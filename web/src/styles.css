@@ -2118,7 +2118,7 @@ td > .doc-btn { white-space: nowrap; }
 /* A job ad's choice of version (Blind, Original, Both) at the right of the AI's rewrite line. */
 .posting-tools { margin-left: auto; gap: 0.5rem; align-items: center; flex-wrap: nowrap; }
 .posting-tools-row { margin-bottom: 0.5rem; gap: 0.5rem; }
-.segmented.ad-views > button { min-height: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem; }
+.segmented.posting-views > button { min-height: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem; }
 .blind-rewrite-row { gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .blind-rewrite-row:empty { display: none; }
 .blind-check { flex: 1 1 16rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.4rem; min-width: 0; }

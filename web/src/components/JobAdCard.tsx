@@ -60,7 +60,7 @@ export function AdCard({ ad, open, view, canEdit, busy, careersSlug, onOpen, onV
         <div className="posting-card-body">
           <AdVersions ad={ad} canEdit={canEdit} show={view} tools={(
             // Which version to show, in words, at the top right (beside the AI's rewrite line).
-            <div className="segmented ad-views" role="group" aria-label="Show">
+            <div className="segmented posting-views" role="group" aria-label="Show">
               {VIEWS.map(([v, label, tip]) => (
                 <button key={v} type="button" aria-pressed={view === v} title={tip}
                   className={[view === v && "on", v === "blind" && blindFresh && "fresh", v === "blind" && blinding && "blinding"].filter(Boolean).join(" ") || undefined}
