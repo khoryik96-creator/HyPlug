@@ -86,23 +86,29 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 		changed := false
 		var graph *outlookGraphError
 		next := time.Now().Add(time.Minute)
-		var last *time.Time
+		checked := false
 		var failure *string
+		var retryAt *time.Time // until when Microsoft asked HyPlug to wait
 		if accessErr != nil {
 			message := "Could not access this mailbox. Check the Microsoft connection."
 			failure = &message
 			next = time.Now().Add(5 * time.Minute)
 		} else {
 			changed, err = s.pullOutlook(work, q, state, token)
-			if err == nil && changed {
-				now := time.Now()
-				last = &now
-				next = now.Add(20 * time.Second)
+			if err == nil {
+				// Checked, even with no folder due (none listed yet): a refresh asked is answered.
+				checked = true
+				if changed {
+					next = time.Now().Add(20 * time.Second)
+				}
 			} else if errors.As(err, &graph) {
 				logx.From(ctx).Warn("outlook mail: sync failed", "mailbox_id", box.ID, "status", graph.status, "reason", outlookReason(graph), "held_here", graph.paused)
 				next = time.Now().Add(2 * time.Minute)
 				if graph.retry.After(next) {
 					next = graph.retry // never sooner than Microsoft asked
+				}
+				if time.Until(graph.retry) > 0 {
+					retryAt = &graph.retry // nor a Refresh clicked meanwhile
 				}
 				message := outlookSyncFailure(graph, time.Until(next))
 				failure = &message
@@ -111,7 +117,7 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 			}
 		}
 		generation := randomMailboxToken()
-		if err := q.MarkOutlookSync(ctx, store.MarkOutlookSyncParams{MailboxID: box.ID, Generation: generation, LastSyncAt: last, SyncError: failure}); err != nil {
+		if err := q.MarkOutlookSync(ctx, store.MarkOutlookSyncParams{MailboxID: box.ID, Generation: generation, Checked: checked, SyncError: failure, RetryAt: retryAt}); err != nil {
 			return err
 		}
 		payload.Generation = generation

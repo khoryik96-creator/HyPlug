@@ -240,7 +240,7 @@ func (q *Queries) CreateOutlookScheduled(ctx context.Context, arg CreateOutlookS
 }
 
 const delayOutlookFolder = `-- name: DelayOutlookFolder :exec
-UPDATE email_outlook_folder SET complete=true, checked_at=now() + interval '10 minutes',
+UPDATE email_outlook_folder SET complete=true, checked_at=now() + interval '10 minutes', asked_at=NULL,
   cursor_url = CASE WHEN $1::boolean THEN NULL ELSE cursor_url END
 WHERE id= $2
 `
@@ -614,22 +614,27 @@ func (q *Queries) MarkOutlookFolders(ctx context.Context, mailboxID string) erro
 }
 
 const markOutlookSync = `-- name: MarkOutlookSync :exec
-UPDATE email_outlook_sync SET generation= $1,last_sync_at=COALESCE($2,last_sync_at),sync_error=$3
-WHERE mailbox_id= $4
+UPDATE email_outlook_sync SET generation= $1,last_sync_at=CASE WHEN $2::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=$3,
+  retry_at=$4, ran_at=clock_timestamp()
+WHERE mailbox_id= $5
 `
 
 type MarkOutlookSyncParams struct {
 	Generation string
-	LastSyncAt *time.Time
+	Checked    bool
 	SyncError  *string
+	RetryAt    *time.Time
 	MailboxID  string
 }
 
+// checked: by the database's clock, as requested_at is, so a check is never
+// taken for one before the refresh it answered (another server's clock).
 func (q *Queries) MarkOutlookSync(ctx context.Context, arg MarkOutlookSyncParams) error {
 	_, err := q.db.Exec(ctx, markOutlookSync,
 		arg.Generation,
-		arg.LastSyncAt,
+		arg.Checked,
 		arg.SyncError,
+		arg.RetryAt,
 		arg.MailboxID,
 	)
 	return err
@@ -651,11 +656,23 @@ func (q *Queries) MoveOutlookMessage(ctx context.Context, arg MoveOutlookMessage
 }
 
 const nudgeOutlookFolders = `-- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at=NULL WHERE mailbox_id = $1
+UPDATE email_outlook_folder SET checked_at = CASE WHEN checked_at > now() AND kind <> 'inbox' THEN checked_at END,
+  asked_at = CASE WHEN id = $1::text THEN clock_timestamp() ELSE asked_at END
+WHERE mailbox_id = $2
 `
 
-func (q *Queries) NudgeOutlookFolders(ctx context.Context, mailboxID string) error {
-	_, err := q.db.Exec(ctx, nudgeOutlookFolders, mailboxID)
+type NudgeOutlookFoldersParams struct {
+	First     *string
+	MailboxID string
+}
+
+// A refresh: every folder is due, the one on screen (first) marked as asked
+// for (OutlookDueFolders: right after the Inbox). A folder Outlook would not
+// hand over keeps its wait (DelayOutlookFolder), so clicks do not ask for it
+// again and again; the Inbox does not (its failure is the mailbox's:
+// refreshes are then 20 seconds apart).
+func (q *Queries) NudgeOutlookFolders(ctx context.Context, arg NudgeOutlookFoldersParams) error {
+	_, err := q.db.Exec(ctx, nudgeOutlookFolders, arg.First, arg.MailboxID)
 	return err
 }
 
@@ -730,7 +747,7 @@ func (q *Queries) OutlookByRemoteID(ctx context.Context, arg OutlookByRemoteIDPa
 }
 
 const outlookDraftFolder = `-- name: OutlookDraftFolder :one
-SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE mailbox_id = $1 AND kind='drafts'
+SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at, asked_at FROM email_outlook_folder WHERE mailbox_id = $1 AND kind='drafts'
 `
 
 func (q *Queries) OutlookDraftFolder(ctx context.Context, mailboxID string) (EmailOutlookFolder, error) {
@@ -748,19 +765,21 @@ func (q *Queries) OutlookDraftFolder(ctx context.Context, mailboxID string) (Ema
 		&i.CursorUrl,
 		&i.Complete,
 		&i.CheckedAt,
+		&i.AskedAt,
 	)
 	return i, err
 }
 
 const outlookDueFolders = `-- name: OutlookDueFolders :many
-SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE mailbox_id= $1
+SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at, asked_at FROM email_outlook_folder WHERE mailbox_id= $1
   AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete AND kind <> 'inbox' THEN interval '2 minutes' ELSE interval '15 seconds' END)
-ORDER BY kind = 'inbox' DESC,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4
+ORDER BY kind = 'inbox' DESC,asked_at DESC NULLS LAST,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4
 `
 
 // The Inbox, where new mail comes, at every run (about every 20 seconds) and
 // ahead of every other folder; the others every two minutes once loaded.
-// Then unchecked folders first; among them Outlook's own.
+// Then one a Refresh asked for (the newest ask first), then unchecked
+// folders; among them Outlook's own.
 func (q *Queries) OutlookDueFolders(ctx context.Context, mailboxID string) ([]EmailOutlookFolder, error) {
 	rows, err := q.db.Query(ctx, outlookDueFolders, mailboxID)
 	if err != nil {
@@ -782,6 +801,7 @@ func (q *Queries) OutlookDueFolders(ctx context.Context, mailboxID string) ([]Em
 			&i.CursorUrl,
 			&i.Complete,
 			&i.CheckedAt,
+			&i.AskedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -794,7 +814,7 @@ func (q *Queries) OutlookDueFolders(ctx context.Context, mailboxID string) ([]Em
 }
 
 const outlookFolder = `-- name: OutlookFolder :one
-SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE id= $1 AND mailbox_id= $2
+SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at, asked_at FROM email_outlook_folder WHERE id= $1 AND mailbox_id= $2
 `
 
 type OutlookFolderParams struct {
@@ -817,12 +837,13 @@ func (q *Queries) OutlookFolder(ctx context.Context, arg OutlookFolderParams) (E
 		&i.CursorUrl,
 		&i.Complete,
 		&i.CheckedAt,
+		&i.AskedAt,
 	)
 	return i, err
 }
 
 const outlookFolders = `-- name: OutlookFolders :many
-SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE mailbox_id= $1
+SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at, asked_at FROM email_outlook_folder WHERE mailbox_id= $1
 ORDER BY CASE kind WHEN 'inbox' THEN 0 WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'deleteditems' THEN 3 WHEN 'archive' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,name,id
 `
 
@@ -847,6 +868,7 @@ func (q *Queries) OutlookFolders(ctx context.Context, mailboxID string) ([]Email
 			&i.CursorUrl,
 			&i.Complete,
 			&i.CheckedAt,
+			&i.AskedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -859,7 +881,7 @@ func (q *Queries) OutlookFolders(ctx context.Context, mailboxID string) ([]Email
 }
 
 const outlookFoldersWithNews = `-- name: OutlookFoldersWithNews :many
-SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE mailbox_id = $1 AND remote_id = ANY($2::text[])
+SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at, asked_at FROM email_outlook_folder WHERE mailbox_id = $1 AND remote_id = ANY($2::text[])
   AND (checked_at IS NULL OR checked_at <= now())
 ORDER BY kind = 'inbox' DESC, id LIMIT 8
 `
@@ -893,6 +915,7 @@ func (q *Queries) OutlookFoldersWithNews(ctx context.Context, arg OutlookFolders
 			&i.CursorUrl,
 			&i.Complete,
 			&i.CheckedAt,
+			&i.AskedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1109,7 +1132,7 @@ func (q *Queries) OutlookSendForDraftIndex(ctx context.Context, arg OutlookSendF
 }
 
 const outlookSync = `-- name: OutlookSync :one
-SELECT mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error FROM email_outlook_sync WHERE mailbox_id = $1
+SELECT mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at, ran_at FROM email_outlook_sync WHERE mailbox_id = $1
 `
 
 func (q *Queries) OutlookSync(ctx context.Context, mailboxID string) (EmailOutlookSync, error) {
@@ -1124,6 +1147,8 @@ func (q *Queries) OutlookSync(ctx context.Context, mailboxID string) (EmailOutlo
 		&i.LastSyncAt,
 		&i.FoldersAt,
 		&i.SyncError,
+		&i.RetryAt,
+		&i.RanAt,
 	)
 	return i, err
 }
@@ -1229,9 +1254,11 @@ func (q *Queries) RemoveOutlookSync(ctx context.Context) error {
 
 const requestOutlookSync = `-- name: RequestOutlookSync :one
 INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES ($1,$2,clock_timestamp())
-ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
-WHERE email_outlook_sync.requested_at < clock_timestamp()-interval '20 seconds'
-RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error
+ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL, retry_at=NULL
+WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
+    AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at)
+  OR email_outlook_sync.sync_error IS NOT NULL AND email_outlook_sync.retry_at IS NOT NULL AND email_outlook_sync.retry_at > clock_timestamp())
+RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at, ran_at
 `
 
 type RequestOutlookSyncParams struct {
@@ -1242,6 +1269,11 @@ type RequestOutlookSyncParams struct {
 // The time it is asked, not when the asking began: a run it waited for
 // (the mailbox's lock) ended before, so only a run after it counts as its
 // check (refreshRequestedAt).
+// No row: a check asked moments ago has not run yet (and has not failed), so
+// this ask is that check; or Microsoft asked HyPlug to wait (retry_at), and
+// the check it waits for is this ask's. One already answered never holds a
+// new ask back (Refresh soon after the Outlook icon asked once): it is a new
+// check.
 func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSyncParams) (EmailOutlookSync, error) {
 	row := q.db.QueryRow(ctx, requestOutlookSync, arg.MailboxID, arg.Generation)
 	var i EmailOutlookSync
@@ -1254,6 +1286,8 @@ func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSync
 		&i.LastSyncAt,
 		&i.FoldersAt,
 		&i.SyncError,
+		&i.RetryAt,
+		&i.RanAt,
 	)
 	return i, err
 }
@@ -1370,7 +1404,7 @@ func (q *Queries) ReviewOutlookScheduled(ctx context.Context, arg ReviewOutlookS
 }
 
 const saveOutlookCursor = `-- name: SaveOutlookCursor :exec
-UPDATE email_outlook_folder SET cursor_url=$1,complete= $2,checked_at=$3
+UPDATE email_outlook_folder SET cursor_url=$1,complete= $2,checked_at=$3,asked_at=NULL
 WHERE id= $4
 `
 

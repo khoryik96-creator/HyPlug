@@ -4,17 +4,27 @@ SELECT * FROM email_outlook_sync WHERE mailbox_id = @mailbox_id;
 -- The time it is asked, not when the asking began: a run it waited for
 -- (the mailbox's lock) ended before, so only a run after it counts as its
 -- check (refreshRequestedAt).
+-- No row: a check asked moments ago has not run yet (and has not failed), so
+-- this ask is that check; or Microsoft asked HyPlug to wait (retry_at), and
+-- the check it waits for is this ask's. One already answered never holds a
+-- new ask back (Refresh soon after the Outlook icon asked once): it is a new
+-- check.
 -- name: RequestOutlookSync :one
 INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES (@mailbox_id,@generation,clock_timestamp())
-ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
-WHERE email_outlook_sync.requested_at < clock_timestamp()-interval '20 seconds'
+ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL, retry_at=NULL
+WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
+    AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at)
+  OR email_outlook_sync.sync_error IS NOT NULL AND email_outlook_sync.retry_at IS NOT NULL AND email_outlook_sync.retry_at > clock_timestamp())
 RETURNING *;
 
 -- name: RemoveOutlookSync :exec
 DELETE FROM email_outlook_sync WHERE user_id=app_current_user();
 
+-- checked: by the database's clock, as requested_at is, so a check is never
+-- taken for one before the refresh it answered (another server's clock).
 -- name: MarkOutlookSync :exec
-UPDATE email_outlook_sync SET generation= @generation,last_sync_at=COALESCE(sqlc.narg(last_sync_at),last_sync_at),sync_error=sqlc.narg(sync_error)
+UPDATE email_outlook_sync SET generation= @generation,last_sync_at=CASE WHEN @checked::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=sqlc.narg(sync_error),
+  retry_at=sqlc.narg(retry_at), ran_at=clock_timestamp()
 WHERE mailbox_id= @mailbox_id;
 
 -- name: MarkOutlookFolders :exec
@@ -42,8 +52,9 @@ WHERE mailbox_id= @mailbox_id AND NOT is_read AND NOT is_draft AND search_hit_at
 -- name: OutlookDueFolders :many
 SELECT * FROM email_outlook_folder WHERE mailbox_id= @mailbox_id
   AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete AND kind <> 'inbox' THEN interval '2 minutes' ELSE interval '15 seconds' END)
--- Then unchecked folders first; among them Outlook's own.
-ORDER BY kind = 'inbox' DESC,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
+-- Then one a Refresh asked for (the newest ask first), then unchecked
+-- folders; among them Outlook's own.
+ORDER BY kind = 'inbox' DESC,asked_at DESC NULLS LAST,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
 
 -- Of the mail Outlook lists across the mailbox (its recent mail, in any
 -- folder), what HyPlug has, and in which folder.
@@ -64,14 +75,14 @@ ORDER BY kind = 'inbox' DESC, id LIMIT 8;
 SELECT * FROM email_outlook_folder WHERE id= @id AND mailbox_id= @mailbox_id;
 
 -- name: SaveOutlookCursor :exec
-UPDATE email_outlook_folder SET cursor_url=sqlc.narg(cursor_url),complete= @complete,checked_at=sqlc.narg(checked_at)
+UPDATE email_outlook_folder SET cursor_url=sqlc.narg(cursor_url),complete= @complete,checked_at=sqlc.narg(checked_at),asked_at=NULL
 WHERE id= @id;
 
 -- A folder Outlook would not hand over waits ten minutes, so the others are
 -- synced meanwhile (it no longer counts as still syncing); with restart, its
 -- saved link (what Outlook may have rejected) is dropped: it starts afresh.
 -- name: DelayOutlookFolder :exec
-UPDATE email_outlook_folder SET complete=true, checked_at=now() + interval '10 minutes',
+UPDATE email_outlook_folder SET complete=true, checked_at=now() + interval '10 minutes', asked_at=NULL,
   cursor_url = CASE WHEN @restart::boolean THEN NULL ELSE cursor_url END
 WHERE id= @id;
 
@@ -157,8 +168,15 @@ SELECT * FROM email_outlook_link WHERE mailbox_id= @mailbox_id AND conversation=
 SELECT EXISTS(SELECT 1 FROM email_outlook_message WHERE mailbox_id= @mailbox_id AND conversation= @conversation AND @address::text=ANY(participants));
 
 
+-- A refresh: every folder is due, the one on screen (first) marked as asked
+-- for (OutlookDueFolders: right after the Inbox). A folder Outlook would not
+-- hand over keeps its wait (DelayOutlookFolder), so clicks do not ask for it
+-- again and again; the Inbox does not (its failure is the mailbox's:
+-- refreshes are then 20 seconds apart).
 -- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at=NULL WHERE mailbox_id = @mailbox_id;
+UPDATE email_outlook_folder SET checked_at = CASE WHEN checked_at > now() AND kind <> 'inbox' THEN checked_at END,
+  asked_at = CASE WHEN id = sqlc.narg(first)::text THEN clock_timestamp() ELSE asked_at END
+WHERE mailbox_id = @mailbox_id;
 
 -- name: OutlookDraftFolder :one
 SELECT * FROM email_outlook_folder WHERE mailbox_id = @mailbox_id AND kind='drafts';
