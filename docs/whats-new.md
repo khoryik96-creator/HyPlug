@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.208.4
+
+- When you reply in an Outlook thread, the files you attach now show right under the subject, above your message, so you no longer scroll past the whole earlier conversation to see or remove them.
+
 ## 1.208.3
 
 - A job's Stages panel now closes when you click anywhere outside it or press Escape. While you are editing the stages it stays open, so a stray click never loses your changes.
