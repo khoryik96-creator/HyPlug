@@ -19,8 +19,12 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.207.2
+## 1.208.1
 - A table pasted into an Outlook draft now stays a table: copy the salary table from an earlier email (in HyPlug or Outlook) and paste it into a new one, and its rows, lines and bold come with it. Pictures, hidden text and other styles are still left out.
+
+## 1.208.0
+- Mail search now finds what Outlook finds: a word in an email's text, the name of someone you emailed, part of an address, even in mail older than HyPlug's copy, which then opens as usual.
+- If Outlook does not answer, HyPlug searches its own copy and a note says so. Try it: search a word from an email you sent from HyPlug.
 
 ## 1.207.1
 - The JobAdder archive says "Already in HyPlug" by the email, phone and name taken from someone's CV too, as bringing them in does; ticking more than 200 people says how many to untick; clearing the archive never removes someone brought in meanwhile.

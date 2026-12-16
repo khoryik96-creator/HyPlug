@@ -91,7 +91,7 @@ func TestATablesResizedColumnKeepsItsWidth(t *testing.T) {
 	assert.Contains(t, out, `<p>Hi</p>`, "only a table's cells take a width")
 }
 
-// A table pasted from another email keeps its cells across columns or rows (1.207.2), in a
+// A table pasted from another email keeps its cells across columns or rows (1.208.1), in a
 // message and in an Outlook draft; only as a small number.
 func TestAPastedTableKeepsCellsAcrossColumnsAndRows(t *testing.T) {
 	in := `<table><tr><th colspan="2" rowspan="1">Daniel Tan</th></tr><tr><td colspan="0">a</td><td rowspan="2;x">b</td></tr></table>`

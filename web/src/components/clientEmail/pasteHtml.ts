@@ -1,4 +1,4 @@
-// What a paste puts in a message (1.207.2): the clipboard's HTML through an
+// What a paste puts in a message (1.208.1): the clipboard's HTML through an
 // allowlist, so a table copied from an earlier email (a salary table HyPlug
 // put in, in the reading pane or in Outlook) comes in as a table, with its
 // lines, spacing and plain formatting. Everything else is left out: scripts,

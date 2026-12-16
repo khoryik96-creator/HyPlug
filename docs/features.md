@@ -4588,7 +4588,7 @@ rail: the mail takes the whole dock, its actions in a row above (1.82.1).
 It looks and works like Outlook: folders with unread counts, a list showing
 each sender, subject and date, and a reading pane showing the message in its
 own formatting (tables, colours, signature logos and banners; in Junk Email,
-pictures from the web load only on **Show pictures**). Browse, search by subject, name or address, delete,
+pictures from the web load only on **Show pictures**). Browse, search as Outlook does (words in the text, names and part of an address, 1.208.0), delete,
 archive, move, flag, mark read or unread, and reply in the original thread.
 Replies, forwards and new messages use HyPlug's email tools: templates
 (use, save, save as new, delete), candidate fields including salary, banners,

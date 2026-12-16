@@ -1,6 +1,6 @@
 // A salary table HyPlug put in an earlier email, copied from the reading pane
 // and pasted into a new Outlook message, stays a table in a real browser
-// (1.207.2): what Chrome puts on the clipboard from the message's frame is
+// (1.208.1): what Chrome puts on the clipboard from the message's frame is
 // cleaned, then put in. The mailbox and the email are invented (the demo
 // company has none); the names and salaries are made up.
 import { readFileSync } from "node:fs";

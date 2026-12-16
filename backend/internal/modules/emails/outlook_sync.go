@@ -139,6 +139,10 @@ func (s *Service) pullOutlook(ctx context.Context, q *store.Queries, state store
 			return false, err
 		}
 	}
+	// Mail kept only from searches, not found again for a week, is let go.
+	if err := q.ForgetOutlookSearchHits(ctx, state.MailboxID); err != nil {
+		return false, err
+	}
 	news, err := s.outlookFoldersWithNews(ctx, q, state.MailboxID, token)
 	if err != nil {
 		return false, err
@@ -218,6 +222,10 @@ func outlookFolderOnly(err *outlookGraphError) bool {
 	return true
 }
 
+// outlookRowFields are the fields asked of Outlook for what HyPlug keeps of a
+// message (outlookRow).
+const outlookRowFields = "id,parentFolderId,conversationId,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,createdDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,webLink,flag"
+
 func (s *Service) pullOutlookFolder(ctx context.Context, q *store.Queries, token string, folder store.EmailOutlookFolder) error {
 	path := s.outlookRoot() + "/mailFolders/" + url.PathEscape(folder.RemoteID) + "/messages/delta"
 	target := path
@@ -227,8 +235,7 @@ func (s *Service) pullOutlookFolder(ctx context.Context, q *store.Queries, token
 			return &outlookGraphError{status: 502, badLink: true, why: "the saved link points elsewhere"}
 		}
 	} else {
-		fields := "id,parentFolderId,conversationId,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,createdDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,webLink,flag"
-		query := url.Values{"$select": {fields}}
+		query := url.Values{"$select": {outlookRowFields}}
 		if folder.Kind != "drafts" {
 			query.Set("$filter", "receivedDateTime ge "+time.Now().UTC().AddDate(0, 0, -90).Format(time.RFC3339))
 		}
@@ -273,22 +280,12 @@ func (s *Service) pullOutlookFolder(ctx context.Context, q *store.Queries, token
 		if item.ParentFolderID != "" && item.ParentFolderID != folder.RemoteID {
 			continue
 		}
-		if item.ReceivedDateTime.IsZero() {
-			item.ReceivedDateTime = item.CreatedDateTime
-		}
-		if item.LastModifiedDateTime.IsZero() {
-			item.LastModifiedDateTime = item.ReceivedDateTime
-		}
-		if item.ReceivedDateTime.IsZero() {
+		row, ok := outlookRow(folder.MailboxID, folder.ID, item)
+		if !ok {
 			skipped++
 			continue
 		}
-		conversation := item.ConversationID
-		if conversation == "" || len(conversation) > 1024 {
-			conversation = item.ID
-		}
-		if err := q.SaveOutlookMessage(ctx, store.SaveOutlookMessageParams{MailboxID: folder.MailboxID, FolderID: folder.ID, RemoteID: item.ID, Conversation: conversation, Subject: truncate(item.Subject, 300), Sender: truncate(item.sender(), 254), Participants: outlookParticipants(item), ReceivedAt: item.ReceivedDateTime, ChangedAt: item.LastModifiedDateTime, IsRead: item.IsRead, IsDraft: item.IsDraft, HasAttachments: item.HasAttachments, WebUrl: outlookWebLink(item.WebLink),
-			SenderName: truncate(strings.TrimSpace(item.senderName()), 300), Flagged: item.Flag.FlagStatus == "flagged"}); err != nil {
+		if err := q.SaveOutlookMessage(ctx, row); err != nil {
 			return err
 		}
 	}
@@ -297,6 +294,27 @@ func (s *Service) pullOutlookFolder(ctx context.Context, q *store.Queries, token
 	}
 	now := time.Now()
 	return q.SaveOutlookCursor(ctx, store.SaveOutlookCursorParams{ID: folder.ID, CursorUrl: &cursor, Complete: complete, CheckedAt: &now})
+}
+
+// outlookRow is what HyPlug keeps of a message in its copy of the mailbox
+// (never its text): false when Outlook gave no date to show it by. A sync
+// and a search keep the same.
+func outlookRow(mailbox, folder string, item outlookRemoteMessage) (store.SaveOutlookMessageParams, bool) {
+	if item.ReceivedDateTime.IsZero() {
+		item.ReceivedDateTime = item.CreatedDateTime
+	}
+	if item.LastModifiedDateTime.IsZero() {
+		item.LastModifiedDateTime = item.ReceivedDateTime
+	}
+	if item.ReceivedDateTime.IsZero() {
+		return store.SaveOutlookMessageParams{}, false
+	}
+	conversation := item.ConversationID
+	if conversation == "" || len(conversation) > 1024 {
+		conversation = item.ID
+	}
+	return store.SaveOutlookMessageParams{MailboxID: mailbox, FolderID: folder, RemoteID: item.ID, Conversation: conversation, Subject: truncate(item.Subject, 300), Sender: truncate(item.sender(), 254), Participants: outlookParticipants(item), ReceivedAt: item.ReceivedDateTime, ChangedAt: item.LastModifiedDateTime, IsRead: item.IsRead, IsDraft: item.IsDraft, HasAttachments: item.HasAttachments, WebUrl: outlookWebLink(item.WebLink),
+		SenderName: truncate(strings.TrimSpace(item.senderName()), 300), Flagged: item.Flag.FlagStatus == "flagged"}, true
 }
 
 func outlookParticipants(item outlookRemoteMessage) []string {

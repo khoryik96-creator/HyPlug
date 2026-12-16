@@ -1,4 +1,4 @@
-// Pasting into an Outlook draft (1.207.2): a salary table copied from an
+// Pasting into an Outlook draft (1.208.1): a salary table copied from an
 // earlier email (HyPlug put it in) comes in as a table, cleaned; plain text
 // pastes as before; a salary field pasted still waits for its value.
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";

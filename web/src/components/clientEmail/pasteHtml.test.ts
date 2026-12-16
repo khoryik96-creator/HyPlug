@@ -1,4 +1,4 @@
-// A paste keeps a table and plain formatting, nothing else (1.207.2).
+// A paste keeps a table and plain formatting, nothing else (1.208.1).
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pastedHtml, pasteInto } from "./pasteHtml";

@@ -241,6 +241,9 @@ func outlookContinuation(initial, next string) bool {
 // (Microsoft writes either in the links it hands back).
 func graphScope(path string) string {
 	at := strings.Index(path, "/mailfolders")
+	if at < 0 && strings.HasSuffix(path, "/messages") {
+		at = len(path) - len("/messages") // the whole mailbox's mail (a search across its folders)
+	}
 	if at < 0 {
 		return path
 	}
