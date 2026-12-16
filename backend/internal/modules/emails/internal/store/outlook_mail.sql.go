@@ -362,6 +362,16 @@ func (q *Queries) ForgetOutlookPreviews(ctx context.Context) ([]EmailOutlookPrev
 	return items, nil
 }
 
+const forgetOutlookSearchHits = `-- name: ForgetOutlookSearchHits :exec
+DELETE FROM email_outlook_message WHERE mailbox_id = $1 AND search_hit_at < now() - interval '7 days'
+`
+
+// Mail kept only from searches, a week after a search last found it.
+func (q *Queries) ForgetOutlookSearchHits(ctx context.Context, mailboxID string) error {
+	_, err := q.db.Exec(ctx, forgetOutlookSearchHits, mailboxID)
+	return err
+}
+
 const forgetStaleOutlookPreview = `-- name: ForgetStaleOutlookPreview :one
 DELETE FROM email_outlook_preview
 WHERE user_id = app_current_user() AND id = $1 AND (
@@ -410,6 +420,59 @@ func (q *Queries) HasOutlookMessageKey(ctx context.Context, messageKey *string) 
 	return has, err
 }
 
+const keepOutlookSearchHit = `-- name: KeepOutlookSearchHit :exec
+INSERT INTO email_outlook_message(mailbox_id,folder_id,remote_id,conversation,subject,sender,participants,received_at,changed_at,is_read,is_draft,has_attachments,web_url,sender_name,flagged,search_hit_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
+ON CONFLICT(mailbox_id,remote_id) DO UPDATE SET folder_id=excluded.folder_id,conversation=excluded.conversation,subject=excluded.subject,sender=excluded.sender,
+participants=excluded.participants,received_at=excluded.received_at,changed_at=excluded.changed_at,
+is_read=excluded.is_read,is_draft=excluded.is_draft,has_attachments=excluded.has_attachments,web_url=excluded.web_url,
+sender_name=excluded.sender_name,flagged=excluded.flagged,search_hit_at=now()
+WHERE email_outlook_message.search_hit_at IS NOT NULL AND email_outlook_message.changed_at<=excluded.changed_at
+`
+
+type KeepOutlookSearchHitParams struct {
+	MailboxID      string
+	FolderID       string
+	RemoteID       string
+	Conversation   string
+	Subject        string
+	Sender         string
+	Participants   []string
+	ReceivedAt     time.Time
+	ChangedAt      time.Time
+	IsRead         bool
+	IsDraft        bool
+	HasAttachments bool
+	WebUrl         *string
+	SenderName     string
+	Flagged        bool
+}
+
+// Mail a search found that HyPlug's copy has only from searches (or not at
+// all), kept as a sync keeps it (SaveOutlookMessage) and marked as found
+// now. Mail the sync keeps is left to the sync (the caller leaves it out:
+// SyncedOutlookMessages), so a search never waits on a sync's rows.
+func (q *Queries) KeepOutlookSearchHit(ctx context.Context, arg KeepOutlookSearchHitParams) error {
+	_, err := q.db.Exec(ctx, keepOutlookSearchHit,
+		arg.MailboxID,
+		arg.FolderID,
+		arg.RemoteID,
+		arg.Conversation,
+		arg.Subject,
+		arg.Sender,
+		arg.Participants,
+		arg.ReceivedAt,
+		arg.ChangedAt,
+		arg.IsRead,
+		arg.IsDraft,
+		arg.HasAttachments,
+		arg.WebUrl,
+		arg.SenderName,
+		arg.Flagged,
+	)
+	return err
+}
+
 const knownOutlookMessages = `-- name: KnownOutlookMessages :many
 SELECT m.remote_id, f.remote_id AS folder_remote_id FROM email_outlook_message m
 JOIN email_outlook_folder f ON f.id = m.folder_id
@@ -449,13 +512,16 @@ func (q *Queries) KnownOutlookMessages(ctx context.Context, arg KnownOutlookMess
 }
 
 const listOutlookMessages = `-- name: ListOutlookMessages :many
-SELECT m.id, m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, m.remote_id, m.conversation, m.subject, m.sender, m.participants, m.received_at, m.changed_at, m.is_read, m.is_draft, m.has_attachments, m.web_url, m.sender_name, m.flagged, m.message_key FROM email_outlook_message m
+SELECT m.id, m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, m.remote_id, m.conversation, m.subject, m.sender, m.participants, m.received_at, m.changed_at, m.is_read, m.is_draft, m.has_attachments, m.web_url, m.sender_name, m.flagged, m.message_key, m.search_hit_at FROM email_outlook_message m
 LEFT JOIN email_outlook_link l ON l.mailbox_id=m.mailbox_id AND l.conversation=m.conversation
 WHERE m.mailbox_id= $1
  AND ($2::text='' OR m.folder_id= $2)
  AND ($3::text='' OR m.conversation= $3)
  AND ($4::text='' OR l.candidate_id= $4)
  AND ($5::text='' OR l.contact_id= $5)
+ -- Mail kept only from searches shows in searches, threads and profiles,
+ -- never in a folder's list.
+ AND (m.search_hit_at IS NULL OR $6::text<>'' OR $3::text<>'' OR $4::text<>'' OR $5::text<>'')
  -- A search: what Outlook found (hits: its ids, asked of Microsoft), and what
  -- HyPlug's copy shows: part of the subject, the sender's name or any address
  -- (addresses are kept in lower case).
@@ -513,6 +579,7 @@ func (q *Queries) ListOutlookMessages(ctx context.Context, arg ListOutlookMessag
 			&i.SenderName,
 			&i.Flagged,
 			&i.MessageKey,
+			&i.SearchHitAt,
 		); err != nil {
 			return nil, err
 		}
@@ -626,7 +693,7 @@ func (q *Queries) OutlookActiveSend(ctx context.Context, arg OutlookActiveSendPa
 }
 
 const outlookByRemoteID = `-- name: OutlookByRemoteID :one
-SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged, message_key FROM email_outlook_message WHERE mailbox_id = $1 AND remote_id = $2
+SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged, message_key, search_hit_at FROM email_outlook_message WHERE mailbox_id = $1 AND remote_id = $2
 `
 
 type OutlookByRemoteIDParams struct {
@@ -657,6 +724,7 @@ func (q *Queries) OutlookByRemoteID(ctx context.Context, arg OutlookByRemoteIDPa
 		&i.SenderName,
 		&i.Flagged,
 		&i.MessageKey,
+		&i.SearchHitAt,
 	)
 	return i, err
 }
@@ -860,7 +928,7 @@ func (q *Queries) OutlookLink(ctx context.Context, arg OutlookLinkParams) (Email
 }
 
 const outlookMessage = `-- name: OutlookMessage :one
-SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged, message_key FROM email_outlook_message WHERE id= $1 AND mailbox_id= $2
+SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged, message_key, search_hit_at FROM email_outlook_message WHERE id= $1 AND mailbox_id= $2
 `
 
 type OutlookMessageParams struct {
@@ -891,6 +959,7 @@ func (q *Queries) OutlookMessage(ctx context.Context, arg OutlookMessageParams) 
 		&i.SenderName,
 		&i.Flagged,
 		&i.MessageKey,
+		&i.SearchHitAt,
 	)
 	return i, err
 }
@@ -1078,7 +1147,7 @@ func (q *Queries) OutlookThreadHasAddress(ctx context.Context, arg OutlookThread
 
 const outlookUnreadCounts = `-- name: OutlookUnreadCounts :many
 SELECT folder_id, count(*)::int AS unread FROM email_outlook_message
-WHERE mailbox_id= $1 AND NOT is_read AND NOT is_draft GROUP BY folder_id
+WHERE mailbox_id= $1 AND NOT is_read AND NOT is_draft AND search_hit_at IS NULL GROUP BY folder_id
 `
 
 type OutlookUnreadCountsRow struct {
@@ -1086,6 +1155,7 @@ type OutlookUnreadCountsRow struct {
 	Unread   int32
 }
 
+// Mail a search kept (older than the sync follows) is not counted.
 func (q *Queries) OutlookUnreadCounts(ctx context.Context, mailboxID string) ([]OutlookUnreadCountsRow, error) {
 	rows, err := q.db.Query(ctx, outlookUnreadCounts, mailboxID)
 	if err != nil {
@@ -1375,7 +1445,7 @@ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 ON CONFLICT(mailbox_id,remote_id) DO UPDATE SET folder_id=excluded.folder_id,conversation=excluded.conversation,subject=excluded.subject,sender=excluded.sender,
 participants=excluded.participants,received_at=excluded.received_at,changed_at=excluded.changed_at,
 is_read=excluded.is_read,is_draft=excluded.is_draft,has_attachments=excluded.has_attachments,web_url=excluded.web_url,
-sender_name=excluded.sender_name,flagged=excluded.flagged
+sender_name=excluded.sender_name,flagged=excluded.flagged,search_hit_at=NULL
 WHERE email_outlook_message.changed_at<=excluded.changed_at
 `
 
@@ -1493,6 +1563,37 @@ type SetOutlookReadParams struct {
 func (q *Queries) SetOutlookRead(ctx context.Context, arg SetOutlookReadParams) error {
 	_, err := q.db.Exec(ctx, setOutlookRead, arg.IsRead, arg.ChangedAt, arg.ID)
 	return err
+}
+
+const syncedOutlookMessages = `-- name: SyncedOutlookMessages :many
+SELECT remote_id FROM email_outlook_message
+WHERE mailbox_id = $1 AND remote_id = ANY($2::text[]) AND search_hit_at IS NULL
+`
+
+type SyncedOutlookMessagesParams struct {
+	MailboxID string
+	RemoteIds []string
+}
+
+// Of the mail a search found, what the sync keeps (not marked as a search's).
+func (q *Queries) SyncedOutlookMessages(ctx context.Context, arg SyncedOutlookMessagesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, syncedOutlookMessages, arg.MailboxID, arg.RemoteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var remote_id string
+		if err := rows.Scan(&remote_id); err != nil {
+			return nil, err
+		}
+		items = append(items, remote_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const tryLockOutlookSendMailbox = `-- name: TryLockOutlookSendMailbox :one

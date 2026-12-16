@@ -1234,6 +1234,7 @@ type EmailOutlookMessage struct {
 	SenderName     string
 	Flagged        bool
 	MessageKey     *string
+	SearchHitAt    *time.Time
 }
 
 type EmailOutlookPreview struct {

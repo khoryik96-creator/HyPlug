@@ -243,8 +243,12 @@ text, the subject, the names and addresses of who sent it and who it went to,
 and attachments' names, as Outlook does. HyPlug's copy is searched too (part
 of the subject, the sender's name or any address). A hit HyPlug did not have
 yet (older than the 90 days it syncs) is added to its copy with the same
-details a sync keeps, never its text, so it opens like any other; it then
-shows in its folder. When Microsoft does not answer (or asked HyPlug to wait),
+details a sync keeps, never its text, so it opens like any other. Marked as
+a search's (`search_hit_at`, 00314), it shows in searches, its thread and a
+profile's mail, never in its folder's list or unread count (the sync does not
+follow mail that old, so it could go stale there), and is let go a week after
+a search last found it. Mail the sync keeps is left to the sync, so a search
+never waits on (or holds) the rows a sync is saving. When Microsoft does not answer (or asked HyPlug to wait),
 only HyPlug's copy is searched and the list says "Searched HyPlug's copy only:
 Outlook did not answer." The words searched are never logged nor audited
 (only counts, status and reason). A search on screen is asked again once a

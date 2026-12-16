@@ -58,3 +58,20 @@ it("says when only HyPlug's copy was searched, as Outlook did not answer", async
   expect(await screen.findByRole("button", { name: /Offer letter/ })).toBeTruthy();
   await waitFor(() => { expect(screen.getByText("Searched HyPlug's copy only: Outlook did not answer.")).toBeTruthy(); });
 });
+
+it("asks Outlook for a search on screen again only once a minute, even while new mail is checked", async () => {
+  const asked: unknown[] = [];
+  vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params: { query: unknown } }) => {
+    if (path === "/v1/outlook/mail") asked.push(init.params.query);
+    // New mail asked for and not checked yet: the list would be asked every 2 seconds.
+    return Promise.resolve(ok({
+      connected: true, enabled: true, syncing: false, error: null, lastSyncAt: new Date(Date.now() - 60_000).toISOString(),
+      refreshRequestedAt: new Date().toISOString(), nextOffset: null, folders: [inbox, sent], items: [offer], searchNote: null,
+    }));
+  }) as never);
+  window.location.hash = "#/outlook?search=onboarding";
+  renderWithClient(<OutlookMail/>);
+  expect(await screen.findByRole("button", { name: /Offer letter/ })).toBeTruthy();
+  await new Promise((done) => { window.setTimeout(done, 2600); });
+  expect(asked).toHaveLength(1);
+});

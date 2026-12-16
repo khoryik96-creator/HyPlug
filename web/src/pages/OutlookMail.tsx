@@ -97,9 +97,9 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     queryKey: ["outlook", "list", queryParams],
     queryFn: async () => unwrap(await api.GET("/v1/outlook/mail", { params: { query: queryParams } })),
     // Every 2 seconds while new mail asked for is checked, then every 10 (Outlook's Inbox is checked every 20 or so).
-    // A search is asked of Outlook itself, so it is asked again only once a minute.
+    // A search is asked of Outlook itself, so it is asked again only once a minute, even while new mail is checked.
     refetchInterval: (q) => !q.state.data?.enabled ? false
-      : mailChecking(q.state.data) ? 2000 : search ? 60_000 : q.state.data.syncing ? 5000 : 10_000,
+      : search ? 60_000 : mailChecking(q.state.data) ? 2000 : q.state.data.syncing ? 5000 : 10_000,
   });
   const sync = useMutation({
     mutationFn: async (disable: boolean) => {

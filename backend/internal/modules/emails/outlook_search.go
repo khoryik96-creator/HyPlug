@@ -66,10 +66,11 @@ func outlookSearchQuery(term string) string {
 }
 
 // outlookSearchHits are the messages Outlook finds for term, in the folder
-// whose Outlook id is folder (every folder when empty): at least need of them
-// when it has as many, and never more than outlookSearchMost. A page after
-// the first that cannot be had ends the search with what was found.
-func (s *Service) outlookSearchHits(ctx context.Context, token, folder, term string, need int) ([]outlookRemoteMessage, error) {
+// whose Outlook id is folder (every folder when empty), that usable takes (it
+// may fill in what Outlook left out): at least need of them when it has as
+// many, and never more than outlookSearchMost. A page after the first that
+// cannot be had ends the search with what was found.
+func (s *Service) outlookSearchHits(ctx context.Context, token, folder, term string, need int, usable func(*outlookRemoteMessage) bool) ([]outlookRemoteMessage, error) {
 	path := s.outlookRoot() + "/messages"
 	if folder != "" {
 		path = s.outlookRoot() + "/mailFolders/" + url.PathEscape(folder) + "/messages"
@@ -96,7 +97,7 @@ func (s *Service) outlookSearchHits(ctx context.Context, token, folder, term str
 			break
 		}
 		for _, item := range *page.Value {
-			if item.ID != "" && len(item.ID) <= 1024 && len(hits) < outlookSearchMost {
+			if item.ID != "" && len(item.ID) <= 1024 && len(hits) < outlookSearchMost && usable(&item) {
 				hits = append(hits, item)
 			}
 		}
@@ -160,7 +161,23 @@ func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID
 	}
 	work, cancel := context.WithTimeout(ctx, outlookSearchWait)
 	defer cancel()
-	hits, err := s.outlookSearchHits(work, token, remoteFolder, term, need)
+	// Only mail in a folder HyPlug syncs, with a date to show it by.
+	rows := map[string]store.SaveOutlookMessageParams{}
+	usable := func(hit *outlookRemoteMessage) bool {
+		if hit.ParentFolderID == "" {
+			hit.ParentFolderID = remoteFolder // in the folder searched (none when every folder was: left out)
+		}
+		folder, ok := local[hit.ParentFolderID]
+		if !ok {
+			return false
+		}
+		row, ok := outlookRow(box.ID, folder, *hit)
+		if ok {
+			rows[hit.ID] = row
+		}
+		return ok
+	}
+	hits, err := s.outlookSearchHits(work, token, remoteFolder, term, need, usable)
 	if err != nil {
 		var graph *outlookGraphError
 		if !errors.As(err, &graph) {
@@ -171,43 +188,64 @@ func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID
 		return nil, true
 	}
 	ids := make([]string, 0, len(hits))
-	rows := make([]store.SaveOutlookMessageParams, 0, len(hits))
+	found := make([]store.SaveOutlookMessageParams, 0, len(hits))
 	for _, hit := range hits {
-		folder, ok := local[hit.ParentFolderID]
-		if !ok {
-			continue // a folder HyPlug does not sync
-		}
-		if row, ok := outlookRow(box.ID, folder, hit); ok {
-			ids = append(ids, hit.ID)
-			rows = append(rows, row)
-		}
+		ids = append(ids, hit.ID)
+		found = append(found, rows[hit.ID])
 	}
-	if err := s.keepOutlookHits(ctx, p, rows); err != nil {
+	kept, err := s.keepOutlookHits(ctx, p, box.ID, found)
+	if err != nil {
 		// What HyPlug had already still shows; the rest shows next time.
-		logx.From(ctx).Warn("outlook mail: search hits not kept", "hits", len(rows), "error", err)
+		logx.From(ctx).Warn("outlook mail: search hits not kept", "hits", len(found), "error", err)
 	}
-	logx.From(ctx).Debug("outlook mail: searched in Outlook", "hits", len(hits), "kept", len(rows))
+	logx.From(ctx).Debug("outlook mail: searched in Outlook", "hits", len(hits), "kept", kept)
 	return ids, false
 }
 
+// searchKeepWait is the longest keeping a search's hits waits for a row
+// another transaction holds: less than PostgreSQL's deadlock check (a
+// second), so a search gives way before a sync would be stopped for it.
+const searchKeepWait = "500ms"
+
 // keepOutlookHits keeps a search's hits in HyPlug's copy of the mailbox, as a
-// sync keeps them (never their text); a newer copy is left as it is. A sync
-// holding one of them (it fetches for up to 45 s) is not waited for: kept
-// next time.
-func (s *Service) keepOutlookHits(ctx context.Context, p authz.Principal, rows []store.SaveOutlookMessageParams) error {
+// sync keeps them (never their text), marked as a search's; it is how many
+// were. Mail the sync keeps is left to it, so a search does not touch (nor
+// wait on) the rows a sync is saving; a newer copy is left as it is.
+func (s *Service) keepOutlookHits(ctx context.Context, p authz.Principal, mailbox string, rows []store.SaveOutlookMessageParams) (int, error) {
 	if len(rows) == 0 {
-		return nil
+		return 0, nil
 	}
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', $1, true)", messageKeyWait); err != nil {
+	kept := 0
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', $1, true)", searchKeepWait); err != nil {
 			return err
 		}
 		q := store.New(tx)
+		ids := make([]string, len(rows))
+		for i, row := range rows {
+			ids[i] = row.RemoteID
+		}
+		synced, err := q.SyncedOutlookMessages(ctx, store.SyncedOutlookMessagesParams{MailboxID: mailbox, RemoteIds: ids})
+		if err != nil {
+			return err
+		}
+		leave := make(map[string]bool, len(synced))
+		for _, id := range synced {
+			leave[id] = true
+		}
 		for _, row := range rows {
-			if err := q.SaveOutlookMessage(ctx, row); err != nil {
+			if leave[row.RemoteID] {
+				continue
+			}
+			if err := q.KeepOutlookSearchHit(ctx, store.KeepOutlookSearchHitParams(row)); err != nil {
 				return err
 			}
+			kept++
 		}
 		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	return kept, nil
 }

@@ -139,6 +139,10 @@ func (s *Service) pullOutlook(ctx context.Context, q *store.Queries, state store
 			return false, err
 		}
 	}
+	// Mail kept only from searches, not found again for a week, is let go.
+	if err := q.ForgetOutlookSearchHits(ctx, state.MailboxID); err != nil {
+		return false, err
+	}
 	news, err := s.outlookFoldersWithNews(ctx, q, state.MailboxID, token)
 	if err != nil {
 		return false, err
