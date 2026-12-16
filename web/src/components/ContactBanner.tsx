@@ -10,6 +10,7 @@ import { CONTACT_STATUS, keysOf } from "../labels";
 import { EditIcon } from "./ActionIcons";
 import { cardGradient } from "./companyCategory";
 import { CopyText } from "./CopyButton";
+import { ContactLinkedinSearchLink } from "./ContactLinkedinSearch";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
 import { MailboxBadge } from "./MailboxBadge";
@@ -60,7 +61,7 @@ export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canE
             </p>
           </div>
           <dl className="banner-facts">
-            <div><dt>LinkedIn</dt><dd>{c.linkedinUrl ? <a href={c.linkedinUrl} target="_blank" rel="noreferrer">{c.linkedinUrl.replace(/^https:\/\/www\.linkedin\.com\/(in\/)?/, "")}</a> : "—"}</dd></div>
+            <div><dt>LinkedIn</dt><dd>{c.linkedinUrl ? <a href={c.linkedinUrl} target="_blank" rel="noreferrer">{c.linkedinUrl.replace(/^https:\/\/www\.linkedin\.com\/(in\/)?/, "")}</a> : <ContactLinkedinSearchLink firstName={c.firstName} lastName={c.lastName} company={c.companyName} />}</dd></div>
           </dl>
         </div>
 
