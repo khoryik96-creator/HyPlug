@@ -11,12 +11,12 @@ export function ContactLinkedinSearch({ firstName, lastName, company, fill = fal
   return (
     <div className="full row contact-linkedin-search">
       {href
-        ? <a className="doc-btn" href={href} target="_blank" rel="noopener noreferrer">Search LinkedIn</a>
-        : <button type="button" className="doc-btn" disabled>Search LinkedIn</button>}
+        ? <a className="button" href={href} target="_blank" rel="noopener noreferrer">Search LinkedIn</a>
+        : <button type="button" disabled>Search LinkedIn</button>}
       <span className="muted small">
         {!href ? "Type their name to search LinkedIn for them."
-          : fill ? "Copy their profile's link into LinkedIn profile, then Fill in from LinkedIn."
-            : "Copy their profile's link into LinkedIn, then Save."}
+          : fill ? "Paste their profile's link in the LinkedIn profile box, then Fill in from LinkedIn."
+            : "Paste their profile's link in the LinkedIn box, then Save."}
       </span>
     </div>
   );
