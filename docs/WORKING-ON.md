@@ -24,8 +24,10 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/review-1.209
 - Touches: web/src/components/ActionMenu.tsx, JobAds*.tsx, adCards.ts, JobAdCard.tsx, stages/JobStagesControl.tsx; VERSION, docs/whats-new.md, docs/roadmap.md
 - Started: 16 Dec 2026    Last update: 16 Dec 2026
-- State: ready to merge (1.209.1: three findings fixed with tests; task verify passed)
-- Next: merge the PR once CI passes, then remove this entry
+- State: ready to merge (1.209.1: three findings fixed with tests; task verify passed). CI: all checks pass but
+  "Docker images build", which fails for every branch since 16 Dec: rclone 1.76.0 (the newest) in the backup image
+  is built with a Go that has security holes published that day (CVE-2026-97044, -97047, -97048, -97049, -97053)
+- Next: the owner decides on rclone (wait for its next release, or accept the holes in .trivyignore.yaml); then merge, remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
