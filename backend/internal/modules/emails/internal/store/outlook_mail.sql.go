@@ -456,8 +456,12 @@ WHERE m.mailbox_id= $1
  AND ($3::text='' OR m.conversation= $3)
  AND ($4::text='' OR l.candidate_id= $4)
  AND ($5::text='' OR l.contact_id= $5)
- AND ($6::text='' OR strpos(lower(m.subject),lower($6))>0 OR strpos(lower(m.sender_name),lower($6))>0 OR lower($6)=ANY(m.participants))
-ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET $7::integer
+ -- A search: what Outlook found (hits: its ids, asked of Microsoft), and what
+ -- HyPlug's copy shows: part of the subject, the sender's name or any address
+ -- (addresses are kept in lower case).
+ AND ($6::text='' OR m.remote_id=ANY($7::text[]) OR strpos(lower(m.subject),lower($6))>0
+   OR strpos(lower(m.sender_name),lower($6))>0 OR EXISTS(SELECT 1 FROM unnest(m.participants) AS a(address) WHERE strpos(a.address,lower($6))>0))
+ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET $8::integer
 `
 
 type ListOutlookMessagesParams struct {
@@ -467,6 +471,7 @@ type ListOutlookMessagesParams struct {
 	Candidate string
 	Contact   string
 	Search    string
+	Hits      []string
 	Skip      int32
 }
 
@@ -478,6 +483,7 @@ func (q *Queries) ListOutlookMessages(ctx context.Context, arg ListOutlookMessag
 		arg.Candidate,
 		arg.Contact,
 		arg.Search,
+		arg.Hits,
 		arg.Skip,
 	)
 	if err != nil {

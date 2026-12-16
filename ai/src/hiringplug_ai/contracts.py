@@ -4501,6 +4501,12 @@ class OutlookMailPage(BaseModel):
     folders: list[OutlookMailFolder]
     items: list[OutlookMessage]
     nextOffset: Annotated[int | None, Field(...)]
+    searchNote: Annotated[
+        str | None,
+        Field(
+            description="Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched; null otherwise."
+        ),
+    ]
 
 
 class OutlookRuleInput(BaseModel):

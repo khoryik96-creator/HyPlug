@@ -1,0 +1,227 @@
+package app_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
+)
+
+// outlookSearchMail is the Outlook fixture whose mailbox Microsoft searches
+// ($search): a sent email older than HyPlug's copy, which only its text and
+// its recipient's name find, and one in a folder HyPlug does not sync. It
+// gives one hit a page, so each search pages on.
+type outlookSearchMail struct {
+	outlookMailFixture
+	lock     sync.Mutex
+	status   int // the search's answer when not 200
+	searches []string
+	paths    []string
+}
+
+type searchableMail struct {
+	item map[string]any
+	text string // what $search looks in: the text, subject, names and addresses
+}
+
+func (f *outlookSearchMail) corpus(now time.Time) []searchableMail {
+	sentAt := now.AddDate(0, 0, -200) // before the 90 days HyPlug's copy holds
+	person := func(name, address string) map[string]any {
+		return map[string]any{"emailAddress": map[string]string{"name": name, "address": address}}
+	}
+	return []searchableMail{
+		{text: "Availability for the interview I can make Tuesday. Nadia Rahman nadia@example.test", item: map[string]any{
+			"id": "remote-message", "parentFolderId": "inbox", "conversationId": "thread-one", "subject": "Availability for the interview",
+			"from": person("Nadia Rahman", "nadia@example.test"), "toRecipients": []any{person("Recruiter", "recruiter@example.test")},
+			"receivedDateTime": now.Add(-time.Hour), "lastModifiedDateTime": now.Add(-time.Hour), "isRead": true, "hasAttachments": true,
+		}},
+		{text: "Offer letter Please bring the onboarding checklist on Monday. Daniel Tan daniel.tan@example.com", item: map[string]any{
+			"id": "remote-sent-old", "parentFolderId": "sentitems", "conversationId": "thread-offer", "subject": "Offer letter",
+			"from": person("Recruiter", "recruiter@example.test"), "toRecipients": []any{person("Daniel Tan", "daniel.tan@example.com")},
+			"receivedDateTime": sentAt, "lastModifiedDateTime": sentAt, "isRead": true, "webLink": "https://outlook.office.com/mail/sent-old",
+		}},
+		{text: "Offer letter copy onboarding checklist Daniel Tan daniel.tan@example.com", item: map[string]any{
+			"id": "remote-elsewhere", "parentFolderId": "not-synced", "conversationId": "thread-elsewhere", "subject": "Offer letter (copy)",
+			"from": person("Recruiter", "recruiter@example.test"), "receivedDateTime": sentAt, "lastModifiedDateTime": sentAt,
+		}},
+	}
+}
+
+func (f *outlookSearchMail) serve(w http.ResponseWriter, r *http.Request) {
+	search := r.URL.Query().Get("$search")
+	if search == "" {
+		if r.URL.Path == "/me/messages/remote-sent-old" && r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"body":         map[string]string{"contentType": "html", "content": "<p>Please bring the onboarding checklist on Monday.</p>"},
+				"from":         map[string]any{"emailAddress": map[string]string{"name": "Recruiter", "address": "recruiter@example.test"}},
+				"toRecipients": []any{map[string]any{"emailAddress": map[string]string{"name": "Daniel Tan", "address": "daniel.tan@example.com"}}},
+			})
+			return
+		}
+		f.outlookMailFixture.serve(w, r)
+		return
+	}
+	f.lock.Lock()
+	f.searches = append(f.searches, search)
+	f.paths = append(f.paths, r.URL.Path)
+	status := f.status
+	f.lock.Unlock()
+	if status != 0 {
+		w.Header().Set("Retry-After", "120")
+		w.WriteHeader(status)
+		return
+	}
+	if !r.URL.Query().Has("$skiptoken") && !strings.Contains(r.URL.Query().Get("$select"), "toRecipients") {
+		w.WriteHeader(http.StatusBadRequest) // the fields HyPlug keeps of a message
+		return
+	}
+	if r.URL.Query().Has("$orderby") {
+		w.WriteHeader(http.StatusBadRequest) // as Microsoft: $search takes no $orderby
+		return
+	}
+	term := strings.ToLower(strings.Trim(search, `"`))
+	folder := ""
+	if parts := strings.Split(r.URL.Path, "/"); len(parts) == 5 && parts[2] == "mailFolders" {
+		folder = parts[3]
+	}
+	var hits []any
+	for _, m := range f.corpus(time.Now().UTC().Truncate(time.Millisecond)) {
+		if strings.Contains(strings.ToLower(m.text), term) && (folder == "" || m.item["parentFolderId"] == folder) {
+			hits = append(hits, m.item)
+		}
+	}
+	skip, _ := strconv.Atoi(r.URL.Query().Get("$skiptoken"))
+	page := map[string]any{"value": []any{}}
+	if skip < len(hits) {
+		page["value"] = hits[skip : skip+1]
+	}
+	if skip+1 < len(hits) {
+		next := url.Values{"$search": {search}, "$skiptoken": {strconv.Itoa(skip + 1)}}
+		page["@odata.nextLink"] = "http://" + r.Host + r.URL.Path + "?" + next.Encode()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(page)
+}
+
+func (f *outlookSearchMail) asked() (searches, paths []string) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return append([]string(nil), f.searches...), append([]string(nil), f.paths...)
+}
+
+func (f *outlookSearchMail) answer(status int) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.status = status
+}
+
+func TestOutlookSearchFindsWhatOutlookFinds(t *testing.T) {
+	t.Parallel()
+	logs := &syncBuffer{}
+	a := newLoggedTestApp(t, io.MultiWriter(logs, testLogWriter{t}), map[string]string{"HP_LOG_LEVEL": "debug"})
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	token, coworker := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	f := &outlookSearchMail{outlookMailFixture: outlookMailFixture{folder: "inbox"}}
+	connectTestOutlook(t, a, token, http.HandlerFunc(f.serve))
+	require.Equal(t, 204, a.request("POST", "/v1/outlook/mail", token, nil).Status)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	list := func(bearer string, query url.Values) api.OutlookMailPage {
+		t.Helper()
+		r := a.request("GET", "/v1/outlook/mail?"+query.Encode(), bearer, nil)
+		require.Equal(t, 200, r.Status, "%s", r.Body)
+		var page api.OutlookMailPage
+		r.JSON(&page)
+		return page
+	}
+	note := func(page api.OutlookMailPage) string {
+		value, _ := page.SearchNote.Get() // "" when null
+		return value
+	}
+	subjects := func(page api.OutlookMailPage) []string {
+		out := []string{}
+		for _, item := range page.Items {
+			out = append(out, item.Subject)
+		}
+		return out
+	}
+	mail := list(token, nil)
+	require.Equal(t, []string{"Availability for the interview"}, subjects(mail), "the copy holds the last 90 days only")
+	folders := map[string]string{}
+	for _, folder := range mail.Folders {
+		folders[folder.Kind] = folder.Id
+	}
+
+	// A word in an email's text: Outlook finds it, though the email is older
+	// than HyPlug's copy; it is kept (without its text) so it opens.
+	found := list(token, url.Values{"search": {"onboarding checklist"}})
+	require.Equal(t, []string{"Offer letter"}, subjects(found), "the hit in a folder HyPlug does not sync is left out")
+	assert.True(t, found.SearchNote.IsNull(), "Outlook answered: no note")
+	hit := found.Items[0]
+	assert.Equal(t, folders["sentitems"], hit.FolderId)
+	assert.Equal(t, []string{"recruiter@example.test", "daniel.tan@example.com"}, hit.Participants)
+	searches, paths := f.asked()
+	assert.Equal(t, []string{`"onboarding checklist"`, `"onboarding checklist"`}, searches, "the second hit was on Outlook's next page")
+	assert.Equal(t, []string{"/me/messages", "/me/messages"}, paths, "every folder")
+	r := a.request("GET", "/v1/outlook/messages/"+hit.Id, token, nil)
+	require.Equal(t, 200, r.Status, "%s", r.Body)
+	var body api.OutlookMessageBody
+	r.JSON(&body)
+	assert.Contains(t, body.Text, "Please bring the onboarding checklist on Monday.")
+	var stored int
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(),
+		"SELECT count(*) FROM email_outlook_message m WHERE m.tenant_id=$1 AND row_to_json(m)::text LIKE '%onboarding%'", tenant.ID).Scan(&stored))
+	assert.Zero(t, stored, "an email's text is never kept")
+
+	// The name of someone written to, on a sent email: the sender is the
+	// recruiter, and HyPlug keeps only the recipients' addresses.
+	assert.Equal(t, []string{"Offer letter"}, subjects(list(token, url.Values{"search": {"Daniel Tan"}})))
+	assert.Empty(t, list(coworker, url.Values{"search": {"Daniel Tan"}}).Items, "only your own mailbox")
+
+	// Within one folder, Outlook is asked about that folder alone; quotes typed are escaped.
+	inbox := list(token, url.Values{"search": {"tuesday"}, "folder": {folders["inbox"]}})
+	assert.Equal(t, []string{"Availability for the interview"}, subjects(inbox))
+	assert.Empty(t, list(token, url.Values{"search": {"onboarding"}, "folder": {folders["inbox"]}}).Items)
+	list(token, url.Values{"search": {`"Offer" letter`}})
+	searches, paths = f.asked()
+	assert.Equal(t, "/me/mailFolders/inbox/messages", paths[len(paths)-3])
+	assert.Equal(t, `"\"Offer\" letter"`, searches[len(searches)-1])
+
+	// Outlook not answering: HyPlug's copy alone, part of an address found
+	// there, and a note says so.
+	f.answer(http.StatusInternalServerError)
+	partial := list(token, url.Values{"search": {"nadia@exam"}})
+	assert.Equal(t, []string{"Availability for the interview"}, subjects(partial), "part of an address")
+	assert.Equal(t, "Searched HyPlug's copy only: Outlook did not answer.", note(partial))
+	assert.Equal(t, []string{"Availability for the interview"}, subjects(list(token, url.Values{"search": {"NADIA@EXAMPLE.T"}})))
+
+	// Asked to wait: HyPlug waits as Microsoft asked, searching its copy
+	// meanwhile without asking again.
+	f.answer(http.StatusTooManyRequests)
+	assert.NotEmpty(t, note(list(token, url.Values{"search": {"Daniel"}})))
+	before, _ := f.asked()
+	waited := list(token, url.Values{"search": {"Daniel"}})
+	after, _ := f.asked()
+	assert.Len(t, after, len(before), "not asked again before Microsoft's wait is over")
+	assert.Equal(t, []string{"Offer letter"}, subjects(waited), "what an earlier search kept is in the copy")
+	assert.NotEmpty(t, note(waited))
+
+	// The words searched are never logged; why Outlook failed is.
+	written := logs.String()
+	assert.Contains(t, written, "search in Outlook failed")
+	assert.Contains(t, written, `"status":500`)
+	for _, term := range []string{"onboarding", "Daniel Tan", `"nadia@exam"`, "nadia%40exam", "tuesday", "NADIA@EXAMPLE.T", "search="} {
+		assert.NotContains(t, written, term)
+	}
+}

@@ -97,7 +97,9 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     queryKey: ["outlook", "list", queryParams],
     queryFn: async () => unwrap(await api.GET("/v1/outlook/mail", { params: { query: queryParams } })),
     // Every 2 seconds while new mail asked for is checked, then every 10 (Outlook's Inbox is checked every 20 or so).
-    refetchInterval: (q) => q.state.data?.enabled ? (mailChecking(q.state.data) ? 2000 : q.state.data.syncing ? 5000 : 10_000) : false,
+    // A search is asked of Outlook itself, so it is asked again only once a minute.
+    refetchInterval: (q) => !q.state.data?.enabled ? false
+      : mailChecking(q.state.data) ? 2000 : search ? 60_000 : q.state.data.syncing ? 5000 : 10_000,
   });
   const sync = useMutation({
     mutationFn: async (disable: boolean) => {
@@ -258,7 +260,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
             onMove={(folderId) => { if (active) move(active.id, folderId); }}
             onRead={(isRead) => { if (active) change.mutate({ id: active.id, change: { isRead } }); }} />
           <form className="row outlook-search" role="search" onSubmit={(e) => { e.preventDefault(); setSearch(searchInput.trim()); setFolder(""); setThread(""); setLinked(false); setOffset(0); setSelected(undefined); }}>
-            <input type="search" aria-label="Search Outlook mail" placeholder="Search by subject, name or email address" maxLength={254} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); }}/>
+            <input type="search" aria-label="Search Outlook mail" placeholder="Search mail: words, names or addresses" maxLength={254} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); }}/>
             <button type="submit">Search</button>
             {profile && <button type="button" aria-pressed={linked} onClick={() => {
               setLinked(true); setThread(""); setFolder(""); setSearch(""); setSearchInput(""); setOffset(0); setSelected(undefined);
@@ -269,6 +271,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
           <ErrorMessage error={change.error} />
           <div className="outlook-columns">
             <div className="outlook-messages" aria-label="Messages">
+              {search && data.searchNote && <p className="muted outlook-search-note" role="status">{data.searchNote}</p>}
               {data.items.length === 0 && <p className="muted">No messages to display.</p>}
               {data.items.map((item) => <OutlookMessageRow key={item.id} item={item} selected={item.id === selected} folders={folders}
                 cvImport={messageState(imports, item.id, greenNow)}

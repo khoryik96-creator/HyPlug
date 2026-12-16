@@ -100,7 +100,11 @@ WHERE m.mailbox_id= @mailbox_id
  AND (@thread::text='' OR m.conversation= @thread)
  AND (@candidate::text='' OR l.candidate_id= @candidate)
  AND (@contact::text='' OR l.contact_id= @contact)
- AND (@search::text='' OR strpos(lower(m.subject),lower(@search))>0 OR strpos(lower(m.sender_name),lower(@search))>0 OR lower(@search)=ANY(m.participants))
+ -- A search: what Outlook found (hits: its ids, asked of Microsoft), and what
+ -- HyPlug's copy shows: part of the subject, the sender's name or any address
+ -- (addresses are kept in lower case).
+ AND (@search::text='' OR m.remote_id=ANY(@hits::text[]) OR strpos(lower(m.subject),lower(@search))>0
+   OR strpos(lower(m.sender_name),lower(@search))>0 OR EXISTS(SELECT 1 FROM unnest(m.participants) AS a(address) WHERE strpos(a.address,lower(@search))>0))
 ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET @skip::integer;
 
 -- name: SetOutlookRead :exec

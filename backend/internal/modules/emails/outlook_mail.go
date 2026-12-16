@@ -96,6 +96,19 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 	out := api.OutlookMailPage{
 		Folders: []api.OutlookMailFolder{}, Items: []api.OutlookMessage{},
 		Error: apiconv.OrNull[string](nil), LastSyncAt: apiconv.OrNull[time.Time](nil), NextOffset: apiconv.OrNull[int](nil),
+		SearchNote: apiconv.OrNull[string](nil),
+	}
+	// A search is asked of Outlook itself, before the list is read: what it
+	// finds is then in HyPlug's copy (searchOutlook). Within a thread or a
+	// profile's mail, HyPlug's copy is enough.
+	var hits []string
+	if search := deref(params.Search); search != "" && params.Conversation == nil && params.CandidateId == nil && params.ContactId == nil {
+		var unanswered bool
+		hits, unanswered = s.searchOutlook(ctx, p, deref(params.Folder), search, deref(params.Offset)+51)
+		if unanswered {
+			note := outlookSearchFallback
+			out.SearchNote = apiconv.OrNull(&note)
+		}
 	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if params.CandidateId != nil || params.ContactId != nil {
@@ -164,7 +177,7 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 				}
 			}
 		}
-		rows, err := q.ListOutlookMessages(ctx, store.ListOutlookMessagesParams{MailboxID: box.ID, Folder: folderID, Thread: deref(params.Conversation), Candidate: deref(params.CandidateId), Contact: deref(params.ContactId), Search: deref(params.Search), Skip: int32(offset)}) //nolint:gosec // range checked above
+		rows, err := q.ListOutlookMessages(ctx, store.ListOutlookMessagesParams{MailboxID: box.ID, Folder: folderID, Thread: deref(params.Conversation), Candidate: deref(params.CandidateId), Contact: deref(params.ContactId), Search: deref(params.Search), Hits: hits, Skip: int32(offset)}) //nolint:gosec // range checked above
 		if err != nil {
 			return err
 		}
