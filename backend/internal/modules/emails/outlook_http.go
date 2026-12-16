@@ -14,19 +14,19 @@ func (h *HTTP) ListOutlookMail(ctx context.Context, r api.ListOutlookMailRequest
 	out, err := h.svc.listOutlook(ctx, p, r.Params)
 	return api.ListOutlookMail200JSONResponse(out), err
 }
-func (h *HTTP) SyncOutlookMail(ctx context.Context, _ api.SyncOutlookMailRequestObject) (api.SyncOutlookMailResponseObject, error) {
+func (h *HTTP) SyncOutlookMail(ctx context.Context, r api.SyncOutlookMailRequestObject) (api.SyncOutlookMailResponseObject, error) {
 	p, err := mailboxUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return api.SyncOutlookMail204Response{}, h.svc.requestOutlook(ctx, p, false)
+	return api.SyncOutlookMail204Response{}, h.svc.requestOutlook(ctx, p, false, r.Params.Folder)
 }
 func (h *HTTP) DisableOutlookMail(ctx context.Context, _ api.DisableOutlookMailRequestObject) (api.DisableOutlookMailResponseObject, error) {
 	p, err := mailboxUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return api.DisableOutlookMail204Response{}, h.svc.requestOutlook(ctx, p, true)
+	return api.DisableOutlookMail204Response{}, h.svc.requestOutlook(ctx, p, true, nil)
 }
 func (h *HTTP) GetOutlookMessage(ctx context.Context, r api.GetOutlookMessageRequestObject) (api.GetOutlookMessageResponseObject, error) {
 	p, err := mailboxUser(ctx)

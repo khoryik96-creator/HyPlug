@@ -1203,6 +1203,7 @@ type EmailOutlookFolder struct {
 	CursorUrl *string
 	Complete  bool
 	CheckedAt *time.Time
+	AskedAt   *time.Time
 }
 
 type EmailOutlookLink struct {
@@ -1278,6 +1279,8 @@ type EmailOutlookSync struct {
 	LastSyncAt  *time.Time
 	FoldersAt   *time.Time
 	SyncError   *string
+	RetryAt     *time.Time
+	RanAt       *time.Time
 }
 
 type EmailReaction struct {

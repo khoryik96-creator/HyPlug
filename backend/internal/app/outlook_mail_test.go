@@ -268,7 +268,7 @@ func TestOutlookMailSyncActionsAndProfilePrivacy(t *testing.T) {
 
 	// The old folder can report a removal after Outlook has moved the
 	// immutable message. Refresh through OData continuations and keep its link.
-	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at=now()-interval '1 minute' WHERE tenant_id=$1", tenant.ID)
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at=now()-interval '1 minute', last_sync_at=now()-interval '1 minute', ran_at=now()-interval '1 minute' WHERE tenant_id=$1", tenant.ID)
 	require.NoError(t, err)
 	require.Equal(t, 204, a.request("POST", root, token, nil).Status)
 	runCoreJobsUntilIdle(t, a, tenant.ID)

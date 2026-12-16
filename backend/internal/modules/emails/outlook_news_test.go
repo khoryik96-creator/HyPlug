@@ -2,6 +2,7 @@ package emails
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -34,4 +35,12 @@ func TestARunChecksTheFoldersWithNewMailAfterTheInboxAndKeepsToItsTime(t *testin
 	assert.Len(t, got, outlookFoldersPerRun, "no more folders than a run has time for")
 	assert.Equal(t, "inbox", got[0].ID)
 	assert.Equal(t, []string{"inbox", "a", "b", "c", "d", "e"}, ids(got), "the rest wait for the next run, 20 seconds on")
+
+	// Refresh clicked with Junk Email on screen: it comes right after the
+	// Inbox, ahead of every folder with new mail.
+	now := time.Now()
+	junk := folder("junk", "junkemail")
+	junk.AskedAt = &now
+	got = withNews([]store.EmailOutlookFolder{inbox, junk, drafts, sent}, news)
+	assert.Equal(t, []string{"inbox", "junk", "a", "b", "c", "d"}, ids(got), "the folder on screen right after the Inbox")
 }

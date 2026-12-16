@@ -93,7 +93,7 @@ func TestNewMailInTheInboxArrivesWithinSeconds(t *testing.T) {
 	assert.Len(t, got, 4, "four folders a run")
 
 	t.Run("Refresh says when its check is done", func(t *testing.T) {
-		_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", tenant.ID)
+		_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute' WHERE tenant_id = $1", tenant.ID)
 		require.NoError(t, err)
 		before := mail()
 		require.Equal(t, http.StatusNoContent, a.request("POST", "/v1/outlook/mail", token, nil).Status)
@@ -232,7 +232,7 @@ func TestMailAnOutlookRuleMovesToTheOwnersFolderArrivesWithinSeconds(t *testing.
 		// Another email from JobStreet, which HyPlug does not have yet.
 		_, err := testutil.Current.Admin.Exec(t.Context(), "DELETE FROM email_outlook_message WHERE tenant_id = $1", m.tenant)
 		require.NoError(t, err)
-		_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+		_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute', ran_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusNoContent, m.a.request("POST", "/v1/outlook/mail", m.token, nil).Status)
 		runCoreJobsUntilIdle(t, m.a, m.tenant) // Refresh's one run, with every folder due

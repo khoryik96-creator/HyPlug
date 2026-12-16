@@ -13,13 +13,29 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
 func outlookDisconnected() error {
 	return apperr.New(api.ErrorCodeOUTLOOKNOTCONNECTED, "Connect a Microsoft mailbox in Email connection and enable Outlook sync.")
 }
 
-func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool) error {
+// outlookRefreshGap is how soon after the last run, or the refresh asked
+// before, a refresh is checked: at most one check every few seconds however
+// often Refresh is clicked, far inside Microsoft's limits. After a failed
+// check, outlookRefreshGapAfterError: a click does not keep asking a
+// Microsoft that said no. While Microsoft asked HyPlug to wait, a click asks
+// nothing (RequestOutlookSync).
+const (
+	outlookRefreshGap           = 5 * time.Second
+	outlookRefreshGapAfterError = 20 * time.Second
+)
+
+// requestOutlook turns sync on, or asks for a refresh; folder is the folder on
+// screen, checked right after the Inbox. A refresh is never dropped: asked
+// while an earlier one is still to come, it joins it; otherwise it is checked
+// now, or outlookRefreshGap after the last run or the one asked before.
+func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool, folder *string) error {
 	var gone []string // PDFs of its attachments
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -46,17 +62,36 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		if box.Provider != ProviderMicrosoft {
 			return outlookDisconnected()
 		}
+		var at time.Time // when its check runs: now (zero), or a gap after the last run or ask (all by the database's clock)
+		before, err := q.OutlookSync(ctx, box.ID)
+		if err != nil && !database.IsNoRows(err) {
+			return err
+		}
+		if err == nil {
+			gap := outlookRefreshGap
+			if before.SyncError != nil {
+				gap = outlookRefreshGapAfterError
+			}
+			last := before.RequestedAt // the last ask, or the last run (checked or failed), whichever came later
+			for _, t := range []*time.Time{before.LastSyncAt, before.RanAt} {
+				if t != nil && t.After(last) {
+					last = *t
+				}
+			}
+			at = last.Add(gap) // passed already: now
+		}
 		state, err := q.RequestOutlookSync(ctx, store.RequestOutlookSyncParams{MailboxID: box.ID, Generation: randomMailboxToken()})
-		if database.IsNoRows(err) {
-			return nil
+		nudge := store.NudgeOutlookFoldersParams{MailboxID: box.ID, First: folder}
+		if database.IsNoRows(err) { // the check still to come (or Microsoft's wait) answers it, the folder on screen first
+			return s.joinOutlookCheck(ctx, tx, q, p, before, nudge)
 		}
 		if err != nil {
 			return err
 		}
-		if err := q.NudgeOutlookFolders(ctx, box.ID); err != nil {
+		if err := q.NudgeOutlookFolders(ctx, nudge); err != nil {
 			return err
 		}
-		if err := enqueueOutlook(ctx, tx, api.OutlookMailSyncJob{MailboxId: box.ID, UserId: p.UserID, Generation: state.Generation}, p.TenantID, time.Time{}); err != nil {
+		if err := enqueueOutlook(ctx, tx, api.OutlookMailSyncJob{MailboxId: box.ID, UserId: p.UserID, Generation: state.Generation}, p.TenantID, at); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "outlook.sync_requested", EntityType: "user", EntityID: p.UserID})
@@ -65,6 +100,25 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		s.deleteFiles(ctx, gone)
 	}
 	return err
+}
+
+// joinOutlookCheck is a refresh asked while a check is still to come (or
+// while Microsoft asked HyPlug to wait): that check answers it, the folder on
+// screen first. Should no run be queued for it (the sync stopped after a
+// restore, or its run died), one is, no sooner than Microsoft asked.
+func (s *Service) joinOutlookCheck(ctx context.Context, tx pgx.Tx, q *store.Queries, p authz.Principal, state store.EmailOutlookSync, nudge store.NudgeOutlookFoldersParams) error {
+	if err := q.NudgeOutlookFolders(ctx, nudge); err != nil {
+		return err
+	}
+	live, err := jobqueue.Active(ctx, tx, []api.JobKind{api.JobKindEmailOutlookSync}, "generation", state.Generation)
+	if err != nil || live {
+		return err
+	}
+	var at time.Time
+	if state.RetryAt != nil {
+		at = *state.RetryAt
+	}
+	return enqueueOutlook(ctx, tx, api.OutlookMailSyncJob{MailboxId: state.MailboxID, UserId: p.UserID, Generation: state.Generation}, p.TenantID, at)
 }
 
 func (s *Service) profileAddress(ctx context.Context, tx pgx.Tx, p authz.Principal, candidate, contact *string) (*string, error) {
