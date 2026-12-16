@@ -21,7 +21,7 @@ const job: JobOrder = {
 const reads = (ads: Schemas["JobAd"][]) =>
   vi.spyOn(api, "GET").mockImplementation(((path: string) =>
     Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
-      : path === "/v1/jobs/{jobId}/jd-files" ? ok({ items: [] }) : ok({ items: ads }))) as never);
+      : path === "/v1/jobs/{jobId}/jd-files" || path === "/v1/job-ads/{adId}/blind-rewrites" ? ok({ items: [] }) : ok({ items: ads }))) as never);
 
 const draft: Schemas["JobAd"] = {
   id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w7", version: 1, jobId: job.id, title: "Senior Auditor", location: "Kuala Lumpur",
@@ -171,7 +171,7 @@ describe("job ads", () => {
     reads([{ ...draft, status: "published", publishBlind: false }]);
     renderWithClient(<JobAds job={job} canEdit={false} />);
     const ad = await screen.findByRole("article", { name: "Senior Auditor" });
-    expect(within(ad).getByRole("region", { name: "As written" })).toBeTruthy();
+    expect(within(ad).getByRole("region", { name: "Original" })).toBeTruthy();
     expect(within(ad).queryByRole("region", { name: "Blind" })).toBeNull();
   });
 
@@ -182,7 +182,8 @@ describe("job ads", () => {
     );
     renderWithClient(<JobAds job={job} canEdit />);
     const ad = await screen.findByRole("article", { name: "Senior Auditor" });
-    fireEvent.click(within(ad).getByRole("button", { name: "Publish" }));
+    fireEvent.click(within(ad).getByRole("button", { name: "Draft" })); // the status is a menu (1.209.0)
+    fireEvent.click(within(ad).getByRole("menuitem", { name: /^Publish/ }));
     expect(await screen.findByText("Write the ad's text before publishing it.")).toBeTruthy();
     expect(sentBody(patch)).toEqual({ version: 1, status: "published" });
   });
@@ -190,35 +191,13 @@ describe("job ads", () => {
   it("gives viewers no buttons", async () => {
     reads([draft]);
     renderWithClient(<JobAds job={job} canEdit={false} />);
-    await screen.findByRole("article", { name: "Senior Auditor" });
-    expect((await screen.findByRole("link", { name: "Careers page" })).getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);
-    // The address to give LinkedIn for job wrapping (1.134.0), beside the job feed.
-    expect(screen.getByRole("link", { name: "LinkedIn job feed (job wrapping)" }).getAttribute("href"))
-      .toBe(`${window.location.origin}/v1/public/careers/demo-company/linkedin.xml`);
-    // They may fold the panel and the ad, pick a version to read, and download the ad (Word, PDF); not change it.
-    expect(screen.queryAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(
-      ["Job ads", "Senior Auditor", "Download the blind ad as Word", "Download the blind ad as PDF", "Blind", "As written", "Side by side"],
-    );
-  });
-
-  it("downloads beside Publish on the card's head, the version icons beside Rewrite with AI", async () => {
-    reads([draft]);
-    renderWithClient(<JobAds job={job} canEdit />);
     const card = await screen.findByRole("article", { name: "Senior Auditor" });
-    const head = card.querySelector("header") as HTMLElement;
-    const named = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(named(head.querySelector(".posting-card-actions") as HTMLElement)).toEqual(
-      ["Download the blind ad as Word", "Download the blind ad as PDF", "Edit", "Publish", "Close ad"],
+    await screen.findByRole("button", { name: "Links" });
+    // They may fold the panel and the ad, download it, see the links and pick a version to read; not change it.
+    expect(screen.queryAllByRole("button").map((b) => b.textContent.replace(" ▾", ""))).toEqual(
+      ["Job ads", "Download", "Links", "Senior Auditor", "Blind", "Original", "Both"],
     );
-    const top = within(card).getByRole("region", { name: "Blind" }).querySelector(".blind-rewrite-row") as HTMLElement;
-    expect(named(top)).toEqual(["Rewrite with AI", "Blind", "As written", "Side by side"]);
-    // As written: the icons stay at the top right, and the downloads are the ad as written's.
-    fireEvent.click(within(card).getByRole("button", { name: "As written" }));
-    expect(within(within(card).getByRole("region", { name: "As written" })).getByRole("button", { name: "Blind" })).toBeTruthy();
-    expect(within(head).getByRole("button", { name: "Download the ad as written as PDF" })).toBeTruthy();
-    // Side by side: each column has its own downloads, none on the head.
-    fireEvent.click(within(card).getByRole("button", { name: "Side by side" }));
-    expect(within(head).queryByRole("button", { name: /^Download/ })).toBeNull();
+    expect(within(card).getByText("Draft").tagName, "the status a plain badge").toBe("SPAN");
   });
 
   it("folds into a card per ad: the newest open, older ones closed; one version at a time if wanted", async () => {
@@ -228,31 +207,19 @@ describe("job ads", () => {
     const newest = await screen.findByRole("article", { name: "Senior Auditor" });
     const old = screen.getByRole("article", { name: "Auditor (old)" });
     expect(within(newest).getByRole("region", { name: "Blind" }), "what candidates see, first").toBeTruthy();
-    expect(within(newest).queryByRole("region", { name: "As written" })).toBeNull();
+    expect(within(newest).queryByRole("region", { name: "Original" })).toBeNull();
     expect(within(old).queryByRole("region", { name: "Blind" })).toBeNull();
     expect(screen.getByText("2 ads · 0 on the careers page")).toBeTruthy();
 
-    fireEvent.click(within(newest).getByRole("button", { name: "Side by side" }));
-    expect(within(newest).getByRole("region", { name: "As written" })).toBeTruthy();
+    fireEvent.click(within(newest).getByRole("button", { name: "Both" }));
+    expect(within(newest).getByRole("region", { name: "Original" })).toBeTruthy();
     expect(within(newest).getByRole("region", { name: "Blind" })).toBeTruthy();
 
     fireEvent.click(within(old).getByRole("button", { name: "Auditor (old)" }));
-    fireEvent.click(within(old).getByRole("button", { name: "As written" }));
-    expect(within(old).getByRole("region", { name: "As written" })).toBeTruthy();
+    fireEvent.click(within(old).getByRole("button", { name: "Original" }));
+    expect(within(old).getByRole("region", { name: "Original" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Job ads" }));
     expect(screen.queryByRole("article")).toBeNull();
-  });
-
-  it("links the careers page to this job's ad on it, not the whole page; the whole page while none is shown", async () => {
-    const live = { ...draft, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", status: "published" as const, publishedAt: "2026-11-02T00:00:00Z" };
-    const closed = { ...live, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w9", closesOn: "2020-01-01" };
-    reads([closed, draft, live]);
-    renderWithClient(<JobAds job={job} canEdit={false} />);
-    expect((await screen.findByRole("link", { name: "This job's ad on the careers page" })).getAttribute("href"))
-      .toBe(`${window.location.origin}/careers/demo-company/${live.id}`);
-    expect(screen.getByRole("link", { name: "Careers page" }).getAttribute("href"), "and beside it, the whole careers page")
-      .toBe(`${window.location.origin}/careers/demo-company`);
-    expect(screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.includes(closed.id)), "past its closing date: not linked").toEqual([]);
   });
 
   it("gives published ads a link per job board", async () => {

@@ -47,7 +47,21 @@ describe("rewriting a blind ad with the AI", () => {
     renderWithClient(<BlindRewrite adId="ad_1" jobId="jo_1" canEdit />);
     // A new ad is blinded by the AI on its own: this is what shows meanwhile.
     expect((await screen.findByRole("status")).textContent).toContain("Blinding it with the AI");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Rewrite with AI again" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Rewrite again" }).disabled).toBe(true);
+  });
+
+  it("ends the AI's line with a Rewrite again link, which opens the form (1.209.0)", async () => {
+    lists([run({ warnings: ["Check the tech stack."] })]);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued" })));
+    renderWithClient(<BlindRewrite adId="ad_1" jobId="jo_1" canEdit />);
+    const again = await screen.findByRole("button", { name: "Rewrite again" });
+    expect(again.className).toBe("link");
+    const line = again.closest(".blind-check") as HTMLElement;
+    expect(line.textContent).toBe("Rewritten by the AI · 1 thing to check before sharingCheck the tech stack.·Rewrite again");
+    fireEvent.click(again);
+    expect(screen.queryByRole("button", { name: "Rewrite again" }), "the form is open").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Rewrite" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
   });
 
   it("says when the AI is off", async () => {

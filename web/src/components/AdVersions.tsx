@@ -2,10 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { downloadFrom } from "../api/files";
 import { jobAdsKey } from "../api/keys";
 import { countryName } from "../labels";
-import { EditIcon, RefreshIcon, WordPdfButtons } from "./ActionIcons";
+import { EditIcon, RefreshIcon } from "./ActionIcons";
 import { AdText } from "./AdText";
 import { BlindRewrite } from "./BlindRewrite";
 import { ErrorMessage } from "./ErrorMessage";
@@ -16,33 +15,18 @@ import { useFieldSettings } from "./useFieldSettings";
 type Ad = Schemas["JobAd"];
 type Version = Schemas["JobAdVersion"];
 
-const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
+export const EXPORT_TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
 
 /** The file name the API also gives: "Finance Manager (blind).pdf". */
-export function exportName(title: string, version: Version, format: keyof typeof TYPES): string {
+export function exportName(title: string, version: Version, format: keyof typeof EXPORT_TYPES): string {
   const name = title.replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 80) || "Job ad";
   return `${name}${version === "blind" ? " (blind)" : ""}.${format}`;
-}
-
-export function Exports({ ad, version, title }: { ad: Ad; version: Version; title: string }) {
-  const [error, setError] = useState<unknown>(null);
-  const get = (format: keyof typeof TYPES) => {
-    setError(null);
-    downloadFrom(`/v1/job-ads/${ad.id}/export?version=${version}&format=${format}`, exportName(title, version, format), TYPES[format])
-      .catch((e: unknown) => { setError(e); });
-  };
-  return (
-    <span className="row">
-      <WordPdfButtons get={get} what={version === "blind" ? "the blind ad" : "the ad as written"} />
-      <ErrorMessage error={error} />
-    </span>
-  );
 }
 
 /** Which of an ad's versions to show. */
 export type Shown = "both" | "original" | "blind";
 
-/** An ad as written and its blind version (client not named), side by side (or one of them). */
+/** An ad as written (the original) and its blind version (client not named), side by side (or one of them). */
 export function AdVersions({ ad, canEdit, show = "both", tools }: {
   ad: Ad; canEdit: boolean; show?: Shown;
   /** Shown at the top right: beside Rewrite with AI on the blind ad, else above the ad as written. */
@@ -56,19 +40,13 @@ export function AdVersions({ ad, canEdit, show = "both", tools }: {
   const live = ad.status === "published";
   return (
     <div className={show === "both" ? "jd-columns" : "jd-columns single"}>
-      {/* One version on its own: its name is the pressed view and its downloads are on the card's head. */}
-      {show !== "blind" && <section aria-label="As written">
-        {show === "both" && <div className="row spread">
-          <h5>As written {live && !ad.publishBlind && <span className="badge published">On the careers page</span>}</h5>
-          <Exports ad={ad} version="original" title={ad.title} />
-        </div>}
+      {/* One version on its own: its name is the pressed view. Downloads are in the panel's Download menu (1.209.0). */}
+      {show !== "blind" && <section aria-label="Original">
+        {show === "both" && <h5>Original {live && !ad.publishBlind && <span className="badge published">On the careers page</span>}</h5>}
         <AsWritten ad={ad} facts={factsOf(ad.location, ad.salaryText)} tools={show === "original" ? tools : undefined} />
       </section>}
       {show !== "original" && <section aria-label="Blind">
-        {show === "both" && <div className="row spread">
-          <h5>Blind {live && ad.publishBlind && <span className="badge published">On the careers page</span>}</h5>
-          <Exports ad={ad} version="blind" title={ad.blindTitle} />
-        </div>}
+        {show === "both" && <h5>Blind {live && ad.publishBlind && <span className="badge published">On the careers page</span>}</h5>}
         <BlindRewrite adId={ad.id} jobId={ad.jobId} canEdit={canEdit} tools={tools} />
         <BlindText ad={ad} canEdit={canEdit} facts={factsOf(ad.blindLocation, ad.blindSalaryText)} />
       </section>}
