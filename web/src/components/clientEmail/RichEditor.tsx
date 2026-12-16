@@ -9,7 +9,7 @@ import {
   AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, StepsIcon,
   StrikeIcon,
 } from "../ActionIcons";
-import { pastedHtml } from "./pasteHtml";
+import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useTableResize } from "./tableResize";
 
@@ -268,8 +268,11 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
         onDrop={cleanPaste ? (event) => { event.preventDefault(); } : undefined}
         onPaste={cleanPaste ? (event) => {
           event.preventDefault();
-          const pasted = event.clipboardData;
-          if (!readOnly && box.current) { insertHtml(box.current, pastedHtml(pasted.getData("text/html")) || plainToHtml(pasted.getData("text/plain"))); changed(); }
+          const pasted = event.clipboardData, kept = pastedHtml(pasted.getData("text/html"));
+          if (readOnly || !box.current) return;
+          if (kept) pasteInto(box.current, kept);
+          else insertHtml(box.current, plainToHtml(pasted.getData("text/plain")));
+          changed();
         } : undefined} />
       {corner && <span className="rich-corner">{corner}</span>}
       </div>

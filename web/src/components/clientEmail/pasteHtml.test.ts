@@ -1,11 +1,11 @@
 // A paste keeps a table and plain formatting, nothing else (1.207.2).
 import { describe, expect, it } from "vitest";
 
-import { pastedHtml } from "./pasteHtml";
-import { DETAILS, tableHtml } from "./shortlistHtml";
+import { pastedHtml, pasteInto } from "./pasteHtml";
+import { DETAILS, type Person, tableHtml } from "./shortlistHtml";
 
 const details = DETAILS.filter((d) => ["currentSalary", "expectedSalary", "noticePeriod"].includes(d.id));
-const people = [
+const people: Person[] = [
   { id: "cand_01jdx3p4q5r6s7t8v9w0x1y2z3", name: "Daniel Tan", values: { "[Current salary]": "RM 8,500 / month", "[Expected salary]": "RM 9,800 / month", "[Notice period]": "1 month" } },
   { name: "Aisyah Rahman", values: { "[Current salary]": "RM 7,200 / month" } },
 ];
@@ -59,8 +59,57 @@ describe("pasting into a message", () => {
       .toBe("<p>Shortlist</p><p><b>Daniel</b> <i>Tan</i> <u>now</u><br>next</p><ul><li>one</li></ul><ol><li>two</li></ol>");
   });
 
+  it("leaves out the browser's mark of a copy ending at a line's end", () => {
+    expect(pastedHtml('<table><tr><td>a</td></tr></table><br class="Apple-interchange-newline">')).toBe("<table><tbody><tr><td>a</td></tr></tbody></table>");
+  });
+
   it("gives nothing when there is nothing to show, so the plain text is pasted", () => {
     expect(pastedHtml("")).toBe("");
     expect(pastedHtml("<meta charset='utf-8'><img src='https://x.example.test/a.png'><style>p{}</style>")).toBe("");
+  });
+});
+
+describe("putting a pasted table in", () => {
+  const table = '<table style="border-collapse: collapse"><tbody><tr><th style="text-align: left">Daniel Tan</th></tr></tbody></table>';
+  /** An editor holding html, the cursor after `at` characters of its first paragraph. */
+  function editor(html: string, at: number) {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    document.body.append(box);
+    const range = document.createRange();
+    const text = box.querySelector("p")?.firstChild;
+    if (text?.nodeType === Node.TEXT_NODE) range.setStart(text, at);
+    else range.setStart(box.querySelector("p") ?? box, 0);
+    range.collapse(true);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    return box;
+  }
+
+  it("splits the paragraph it lands in, keeping the table's styles as written", () => {
+    const box = editor("<p>Hello world</p>", 6);
+    pasteInto(box, table);
+    expect(box.innerHTML).toBe(`<p>Hello </p>${table}<p>world</p>`);
+    box.remove();
+  });
+
+  it("takes the place of an empty line, with a line to type on after it", () => {
+    const box = editor("<p>Hi,</p><p><br></p>", 0);
+    const empty = box.querySelectorAll("p")[1];
+    const range = document.createRange();
+    if (empty) range.setStart(empty, 0);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    pasteInto(box, table);
+    expect(box.innerHTML).toBe(`<p>Hi,</p>${table}<p><br></p>`);
+    expect(window.getSelection()?.anchorNode).toBe(box.lastChild); // the cursor on that line
+    box.remove();
+  });
+
+  it("puts words without a table in as the browser would", () => {
+    const box = editor("<p>Hello world</p>", 6);
+    pasteInto(box, "<b>dear</b> ");
+    expect(box.innerHTML).toBe("<p>Hello <b>dear</b> world</p>");
+    box.remove();
   });
 });
