@@ -332,7 +332,10 @@ class ImagesGetSecurityFixes(unittest.TestCase):
         # database's pgvector:pg16 follows PostgreSQL 16's fixes on purpose.)
         self.assertRegex(PROD, r"\n    image: caddy:\d+\.\d+\.\d+-alpine\n")
         backup = (ROOT / "deploy" / "backup.Dockerfile").read_text(encoding="utf-8")
-        self.assertRegex(backup, r"\nFROM rclone/rclone:\d+\.\d+\.\d+ AS rclone\n")
+        self.assertRegex(backup, r"\nFROM golang:\d+\.\d+ AS rclone\n")
+        self.assertRegex(backup, r" --branch v\d+\.\d+\.\d+ https://github\.com/rclone/rclone\.git ",
+                         "rclone from an exact release's source")
+        self.assertRegex(backup, r" go get golang\.org/x/net@v\d+\.\d+\.\d+ ", "with an exact golang.org/x/net")
 
 
 class EnvValues(unittest.TestCase):

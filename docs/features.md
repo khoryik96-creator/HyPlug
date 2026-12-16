@@ -2178,8 +2178,10 @@ the ad you are viewing, and AI-suggested titles.
   be picked (1.101.0). The one **New ad** menu (1.104.0) also starts a **Blank
   ad** from the job's details, or reads **another file**; a JD dropped anywhere
   on the Job ads panel does the same. The panel's top row (1.209.0) is
-  **Download ▾** (Word or PDF of the version on screen; side by side, either)
-  and **Edit** for the open ad (the first, if several are open), then
+  **Download ▾** (Word or PDF of the version on screen; side by side, either;
+  the ad's name on its first line)
+  and **Edit** for the open ad (the one opened last, if several are open;
+  1.209.1), then
   **Links ▾** (this ad on the careers page, the careers page, the job feed and
   LinkedIn's job feed) and **New ad ▾**. Each ad is a card with its title, its
   status and a line of facts; for editors the status is a menu of its changes
@@ -2367,7 +2369,7 @@ the ad you are viewing, and AI-suggested titles.
 - **Job details** show the latest uploaded job description as it looks (a PDF
   or picture in a preview; a Word, RTF or ODT file as its PDF copy, made by
   the AI worker with LibreOffice, also for files uploaded earlier, on first
-  view), else the description pasted. On **Job ads**, the "As written" side
+  view), else the description pasted. On **Job ads**, the "Original" side
   shows that file too (Original file), with the ad's own text a click away.
   A PDF opens showing a page's whole width but never above its actual size
   (1.105.1: told to fit the width, the browser's viewer blew a page up to

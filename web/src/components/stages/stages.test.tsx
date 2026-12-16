@@ -99,8 +99,10 @@ describe("the board with a job's own stages", () => {
     expect(screen.queryByRole("region", { name: "Stages of this job" })).toBeNull();
 
     fireEvent.click(toggle);
-    fireEvent.keyDown(document, { key: "Escape" });
+    within(screen.getByRole("region", { name: "Stages of this job" })).getByRole("button", { name: "Edit stages for this job" }).focus();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Stages of this job" })).toBeNull();
+    expect(document.activeElement, "Escape from inside: back on the Stages button").toBe(toggle);
 
     fireEvent.click(toggle);
     fireEvent.click(within(screen.getByRole("region", { name: "Stages of this job" })).getByRole("button", { name: "Edit stages for this job" }));

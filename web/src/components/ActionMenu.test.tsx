@@ -54,3 +54,14 @@ it("moves its list back inside the window, 16px from the edge (a phone)", () => 
   expect(screen.getByRole("menu").style.transform, "inside: left where it is").toBe("");
   Reflect.deleteProperty(document.documentElement, "clientWidth");
 });
+
+it("gives the focus back to its button once a choice is taken, as Escape does", () => {
+  menu();
+  const button = screen.getByRole("button", { name: "Links" });
+  fireEvent.click(button);
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Publish/ }));
+  expect(document.activeElement, "a button: not left on nothing").toBe(button);
+  fireEvent.click(button);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Careers page" }));
+  expect(document.activeElement, "a link").toBe(button);
+});

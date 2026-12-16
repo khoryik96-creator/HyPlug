@@ -50,7 +50,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   });
   const list = ads.data ?? [];
   const cards = useAdCards(list, linkedAd);
-  // Download and Edit act on the open ad (the first, if several are), while it is in sight and no ad is being written.
+  // Download and Edit act on the open ad (the one opened last, if several are), while it is in sight and no ad is being written.
   const current = shown && !editing ? cards.current : undefined;
   const live = list.filter((a) => a.status === "published").length;
   // The job's own ad on the careers page (the newest shown there), else the whole page (1.152.0: it was always the whole page).
