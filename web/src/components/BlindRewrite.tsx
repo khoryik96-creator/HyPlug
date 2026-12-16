@@ -29,7 +29,7 @@ const STRENGTHS: { value: Strength; label: string }[] = [
 /** The latest rewrite (being made, done with what to check, or why not) and, for editors, the form. */
 export function BlindRewrite({ adId, jobId, canEdit, tools }: {
   adId: string; jobId: string; canEdit: boolean;
-  /** Beside Rewrite with AI, at the right (the card's choice of version to show). */
+  /** At the right of the rewrite line (the card's choice of version to show). */
   tools?: ReactNode;
 }) {
   const queryClient = useQueryClient();
@@ -59,29 +59,34 @@ export function BlindRewrite({ adId, jobId, canEdit, tools }: {
   });
   const latest = runs.data?.[0];
   const busy = latest?.status === "queued";
+  // Where the button was: for editors, while the form is shut (still there, not to be pressed, while one is being made).
+  const again = canEdit && !open && (
+    <span className="rewrite-again">
+      {latest?.status === "done" || latest?.status === "failed" ? <span aria-hidden="true">·</span> : null}
+      <button type="button" className="link" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite again" : "Rewrite with AI"}</button>
+    </span>
+  );
   return (
     <div className="blind-rewrite">
       {latest?.status === "queued" && <p role="status" className="small">Blinding it with the AI… this takes a minute. Until then this is the blind version made by the rules.</p>}
-      {/* What the AI's rewrite needs checked, folded into one line beside Rewrite. */}
+      {/* What the AI's rewrite needs checked, folded into one line, ending in a Rewrite again link (1.209.0); the card's choice of version at the right. */}
       <div className="row spread blind-rewrite-row">
-        {latest?.status === "done" && latest.warnings.length > 0 && (
-          <div className="blind-check" role="status">
-            <details className="warning">
-              <summary>Rewritten by the AI · {latest.warnings.length} thing{latest.warnings.length === 1 ? "" : "s"} to check before sharing</summary>
-              <ul>{latest.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-            </details>
+        {(latest?.status === "done" || latest?.status === "failed" || again) && (
+          <div className="blind-check">
+            {latest?.status === "done" && latest.warnings.length > 0 && (
+              <div role="status">
+                <details className="warning">
+                  <summary>Rewritten by the AI · {latest.warnings.length} thing{latest.warnings.length === 1 ? "" : "s"} to check before sharing</summary>
+                  <ul>{latest.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+                </details>
+              </div>
+            )}
+            {latest?.status === "done" && latest.warnings.length === 0 && <span className="muted small">Rewritten by the AI. Read it before sharing.</span>}
+            {latest?.status === "failed" && <span className="warning" role="alert">{latest.error}</span>}
+            {again}
           </div>
         )}
-        {latest?.status === "done" && latest.warnings.length === 0 && <span className="muted small">Rewritten by the AI. Read it before sharing.</span>}
-        {latest?.status === "failed" && <span className="warning" role="alert">{latest.error}</span>}
-        {((canEdit && !open) || tools) && (
-          <span className="row posting-tools">
-            {canEdit && !open && (
-              <button type="button" className="doc-btn" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite with AI again" : "Rewrite with AI"}</button>
-            )}
-            {tools}
-          </span>
-        )}
+        {tools && <span className="row posting-tools">{tools}</span>}
       </div>
       {canEdit && open && (
         <form aria-label="Rewrite blind ad" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>

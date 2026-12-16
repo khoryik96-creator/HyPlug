@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Job ads tidy-up (fewer buttons: Download, Edit, Links and status menus)
+- Who: Claude (account A), job ads tidy-up session
+- Branch: claude/job-ads-tidy
+- Touches: web/src/components/JobAds*, JobAdCard*, AdVersions*, BlindRewrite*, NewAdMenu*, a shared menu, styles.css (job ads part)
+- Started: 16 Dec 2026    Last update: 16 Dec 2026
+- State: ready to merge after checks (1.209.0, PR open; not merged)
+- Next: once merged, remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg

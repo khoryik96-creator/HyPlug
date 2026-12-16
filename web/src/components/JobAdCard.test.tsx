@@ -1,12 +1,11 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, testFieldSettings } from "../test-utils";
 import { adFreshness, FRESH_MS } from "./adFresh";
+import type { Shown } from "./AdVersions";
 import { AdCard } from "./JobAdCard";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -24,11 +23,20 @@ const rewrite = (status: Schemas["BlindRewrite"]["status"], finishedAt: string |
   model: "m", tokens: 1, createdAt: ago(120_000), finishedAt,
 });
 
-function card(theAd: Schemas["JobAd"], rewrites: Schemas["BlindRewrite"][]) {
+/** A card as the panel holds it: open, on the blind version, its folding and version its own. */
+function Card({ ad: theAd, canEdit = true, busy = false, onStatus = vi.fn() }: {
+  ad: Schemas["JobAd"]; canEdit?: boolean; busy?: boolean; onStatus?: (s: Schemas["JobAd"]["status"]) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const [view, setView] = useState<Shown>("blind");
+  return <AdCard ad={theAd} open={open} view={view} canEdit={canEdit} busy={busy} onOpen={setOpen} onView={setView} onStatus={onStatus} />;
+}
+
+function card(theAd: Schemas["JobAd"], rewrites: Schemas["BlindRewrite"][], over: Omit<Parameters<typeof Card>[0], "ad"> = {}) {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/job-ads/{adId}/blind-rewrites" ? { items: rewrites } : testFieldSettings(),
   ))) as never);
-  return renderWithClient(<AdCard ad={theAd} startOpen canEdit busy={false} onEdit={vi.fn()} onStatus={vi.fn()} />);
+  return renderWithClient(<Card ad={theAd} {...over} />);
 }
 
 describe("an ad that just changed", () => {
@@ -83,7 +91,7 @@ it("turns green when the AI finishes long after the card was opened (its clock k
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
       path === "/v1/job-ads/{adId}/blind-rewrites" ? { items: rewrites } : testFieldSettings(),
     ))) as never);
-    renderWithClient(<AdCard ad={ad()} startOpen canEdit busy={false} onEdit={vi.fn()} onStatus={vi.fn()} />);
+    renderWithClient(<Card ad={ad()} />);
     expect(await screen.findByText("AI writing the blind ad…")).toBeTruthy();
     await vi.advanceTimersByTimeAsync(10 * 60_000); // ten minutes on
     rewrites[0] = rewrite("done", new Date().toISOString());
@@ -94,7 +102,71 @@ it("turns green when the AI finishes long after the card was opened (its clock k
   }
 });
 
-it("opens the card head's last tips leftwards, so they never run past the window (1.197.3)", () => {
-  const css = readFileSync(join(__dirname, "..", "styles.css"), "utf8");
-  expect(css).toContain(".posting-card-actions .icon-action:nth-last-child(-n+2)[data-tip]::after { left: auto; right: 0; transform: none; }");
+describe("an ad's status, a menu (1.209.0)", () => {
+  const choices = () => screen.getAllByRole("menuitem").map((m) => m.querySelector("strong")?.textContent);
+
+  it("offers a draft Publish and Close ad, each saying what it does", async () => {
+    const onStatus = vi.fn();
+    card(ad(), [], { onStatus });
+    fireEvent.click(await screen.findByRole("button", { name: "Draft" }));
+    expect(choices()).toEqual(["Publish", "Close ad"]);
+    expect(screen.getByRole("menuitem", { name: /^Publish/ }).textContent).toContain("On the careers page");
+    expect(document.activeElement, "the first choice has the focus").toBe(screen.getByRole("menuitem", { name: /^Publish/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Close ad/ }));
+    expect(onStatus).toHaveBeenCalledWith("closed");
+    expect(screen.queryByRole("menu"), "chosen: shut").toBeNull();
+  });
+
+  it("offers a published ad Unpublish (back to a draft) and Close ad; a closed one only Publish", async () => {
+    const onStatus = vi.fn();
+    card(ad({ status: "published", publishedAt: ago(FRESH_MS + 60_000) }), [], { onStatus });
+    fireEvent.click(await screen.findByRole("button", { name: "Published" }));
+    expect(choices()).toEqual(["Unpublish", "Close ad"]);
+    expect(screen.getByRole("menuitem", { name: /^Unpublish/ }).textContent).toContain("Off the careers page, back to a draft");
+    expect(screen.getByRole("menuitem", { name: /^Close ad/ }).textContent).toContain("Off the careers page, kept here");
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Unpublish/ }));
+    expect(onStatus).toHaveBeenCalledWith("draft");
+    cleanup();
+    card(ad({ status: "closed" }), []);
+    fireEvent.click(await screen.findByRole("button", { name: "Closed" }));
+    expect(choices()).toEqual(["Publish"]);
+  });
+
+  it("shuts on Escape and on a click elsewhere, and waits while a change is being saved", async () => {
+    card(ad(), [], { busy: true });
+    const badge = await screen.findByRole("button", { name: "Draft" });
+    fireEvent.click(badge);
+    expect(screen.getAllByRole("menuitem").every((m) => (m as HTMLButtonElement).disabled), "busy: nothing to press").toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement, "back on the badge").toBe(badge);
+    fireEvent.click(badge);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("is a plain badge for someone who may not change the ad", async () => {
+    card(ad({ status: "published" }), [], { canEdit: false });
+    const article = await screen.findByRole("article", { name: "Finance Manager" });
+    expect(within(article).getByText("Published").tagName).toBe("SPAN");
+    expect(within(article).queryByRole("button", { name: "Published" })).toBeNull();
+  });
+});
+
+it("switches the version shown in words: Blind, Original, Both", async () => {
+  card(ad({ description: "The ad as the client wrote it." }), []);
+  // The group moves with the version (beside the AI's line on the blind one), so it is looked up each time.
+  const show = () => within(screen.getByRole("group", { name: "Show" }));
+  const pressed = () => show().getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+  await screen.findByRole("group", { name: "Show" });
+  expect(show().getAllByRole("button").map((b) => b.textContent)).toEqual(["Blind", "Original", "Both"]);
+  expect(pressed()).toEqual(["Blind"]);
+  fireEvent.click(show().getByRole("button", { name: "Original" }));
+  expect(pressed()).toEqual(["Original"]);
+  expect(screen.getByRole("region", { name: "Original" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Blind" })).toBeNull();
+  fireEvent.click(show().getByRole("button", { name: "Both" }));
+  expect(pressed()).toEqual(["Both"]);
+  expect(screen.getByRole("region", { name: "Original" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Blind" })).toBeTruthy();
 });

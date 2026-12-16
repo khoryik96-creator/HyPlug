@@ -1,32 +1,35 @@
 // One job ad on the job page: a card with its title, status and facts that
 // opens to the ad as written and its blind version (both, or one at a time).
-import { type ReactNode, useState } from "react";
-
+// Its status is a menu (1.209.0): Publish, Unpublish, Close ad; the panel's
+// top row has its Download and Edit.
 import type { Schemas } from "../api/client";
 import { careersUrl } from "../careersRoute";
 import { CHANNEL, countryName } from "../labels";
-import { ArchiveIcon, BlindIcon, EditIcon, IconButton, PageIcon, SendIcon, SideBySideIcon, UndoIcon } from "./ActionIcons";
-import { AdVersions, Exports, type Shown } from "./AdVersions";
+import { ActionMenu, MenuChoice } from "./ActionMenu";
+import { AdVersions, type Shown } from "./AdVersions";
 import { CopyButton } from "./CopyButton";
 import { useFieldSettings } from "./useFieldSettings";
 import { useAdFreshness } from "./adFresh";
 
 type Ad = Schemas["JobAd"];
 const STATUS: Record<Ad["status"], string> = { draft: "Draft", published: "Published", closed: "Closed" };
-const VIEWS: [Shown, string, ReactNode][] = [["blind", "Blind", <BlindIcon key="b" />], ["original", "As written", <PageIcon key="o" />], ["both", "Side by side", <SideBySideIcon key="s" />]];
+const VIEWS: [Shown, string, string][] = [
+  ["blind", "Blind", "The blind ad: the client not named"], ["original", "Original", "The ad as written"], ["both", "Both", "Both, side by side"],
+];
 
-export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onStatus }: {
+export function AdCard({ ad, open, view, canEdit, busy, careersSlug, onOpen, onView, onStatus }: {
   ad: Ad;
-  startOpen: boolean;
+  open: boolean;
+  /** Which version it shows. */
+  view: Shown;
   /** May change it now (not while another ad is being written). */
   canEdit: boolean;
   busy: boolean;
   careersSlug?: string;
-  onEdit: () => void;
+  onOpen: (open: boolean) => void;
+  onView: (view: Shown) => void;
   onStatus: (status: Ad["status"]) => void;
 }) {
-  const [open, setOpen] = useState(startOpen);
-  const [view, setView] = useState<Shown>(ad.publishBlind ? "blind" : "original"); // what candidates see on the careers page
   const { blinding, blindFresh, publishedFresh } = useAdFreshness(ad);
   const fs = useFieldSettings();
   const facts = [
@@ -40,10 +43,10 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
       <header className="posting-card-head">
         <div className="posting-card-name">
           <div className="row">
-            <button type="button" className="fold-toggle posting-card-title" aria-expanded={open} onClick={() => { setOpen(!open); }}>
+            <button type="button" className="fold-toggle posting-card-title" aria-expanded={open} onClick={() => { onOpen(!open); }}>
               {ad.title}
             </button>
-            <span className={`badge ${ad.status}`}>{STATUS[ad.status]}</span>
+            {canEdit ? <StatusMenu ad={ad} busy={busy} onStatus={onStatus} /> : <span className={`badge ${ad.status}`}>{STATUS[ad.status]}</span>}
             {blinding && <span className="badge posting-blinding" role="status">AI writing the blind ad…</span>}
             {blindFresh && <span className="badge posting-fresh" role="status">✓ Blind ad ready</span>}
             {publishedFresh && <span className="badge posting-fresh" role="status">✓ Just published</span>}
@@ -52,42 +55,38 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
             {[facts, ad.status === "published" && `${ad.publishBlind ? "blind" : "as written"} on the careers page`].filter(Boolean).join(" · ")}
           </span>
         </div>
-        <span className="row posting-card-actions">
-          {/* The shown version's downloads, beside Publish (Side by side: each column has its own). */}
-          {open && view !== "both" && <Exports ad={ad} version={view} title={view === "blind" ? ad.blindTitle : ad.title} />}
-          {canEdit && <>
-            <IconButton label="Edit" tip="Edit ad" icon={<EditIcon />} className="icon-outline" onClick={() => { setOpen(true); onEdit(); }} />
-            {ad.status !== "published" && (
-              <IconButton label="Publish" tip="Publish on the careers page" icon={<SendIcon />} className="icon-outline" disabled={busy} onClick={() => { onStatus("published"); }} />
-            )}
-            {ad.status === "published" && (
-              <IconButton label="Unpublish" tip="Take off the careers page" icon={<UndoIcon />} className="icon-outline" disabled={busy} onClick={() => { onStatus("draft"); }} />
-            )}
-            {ad.status !== "closed" && (
-              <IconButton label="Close ad" tip="Close the ad: off the careers page, kept here" icon={<ArchiveIcon />} className="icon-outline" disabled={busy} onClick={() => { onStatus("closed"); }} />
-            )}
-          </>}
-        </span>
       </header>
       {open && (
         <div className="posting-card-body">
           <AdVersions ad={ad} canEdit={canEdit} show={view} tools={(
-            // Which version to show, as icons beside Rewrite with AI at the top.
-            <div className="segmented icon-views" role="group" aria-label="Show">
-              {VIEWS.map(([v, label, icon]) => {
-                const name = v === "blind" && blindFresh ? `✓ ${label}` : label;
-                return (
-                  <button key={v} type="button" aria-pressed={view === v} aria-label={name} title={name}
-                    className={[view === v && "on", v === "blind" && blindFresh && "fresh", v === "blind" && blinding && "blinding"].filter(Boolean).join(" ") || undefined}
-                    onClick={() => { setView(v); }}>{icon}</button>
-                );
-              })}
+            // Which version to show, in words, at the top right (beside the AI's rewrite line).
+            <div className="segmented posting-views" role="group" aria-label="Show">
+              {VIEWS.map(([v, label, tip]) => (
+                <button key={v} type="button" aria-pressed={view === v} title={tip}
+                  className={[view === v && "on", v === "blind" && blindFresh && "fresh", v === "blind" && blinding && "blinding"].filter(Boolean).join(" ") || undefined}
+                  onClick={() => { onView(v); }}>{v === "blind" && blindFresh ? `✓ ${label}` : label}</button>
+              ))}
             </div>
           )} />
           {ad.status === "published" && careersSlug && <ShareLinks slug={careersSlug} adId={ad.id} />}
         </div>
       )}
     </article>
+  );
+}
+
+/** The ad's status as a menu of the changes it allows (the same ones the card's buttons gave before 1.209.0). */
+function StatusMenu({ ad, busy, onStatus }: { ad: Ad; busy: boolean; onStatus: (status: Ad["status"]) => void }) {
+  const to = (status: Ad["status"], close: () => void) => () => { close(); onStatus(status); };
+  return (
+    <ActionMenu label={STATUS[ad.status]} name={`Status of ${ad.title}`} buttonClass={`badge ${ad.status} status-menu`}
+      title="Change the ad's status" menuClass="status-menu-list">
+      {(close) => <>
+        {ad.status !== "published" && <MenuChoice disabled={busy} note="On the careers page" onClick={to("published", close)}>Publish</MenuChoice>}
+        {ad.status === "published" && <MenuChoice disabled={busy} note="Off the careers page, back to a draft" onClick={to("draft", close)}>Unpublish</MenuChoice>}
+        {ad.status !== "closed" && <MenuChoice disabled={busy} note="Off the careers page, kept here" onClick={to("closed", close)}>Close ad</MenuChoice>}
+      </>}
+    </ActionMenu>
   );
 }
 

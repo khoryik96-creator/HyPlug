@@ -3,16 +3,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type JobOrder, type Schemas, unwrap } from "../api/client";
 import { jobAdsKey } from "../api/keys";
-import { careersUrl } from "../careersRoute";
 import { regionName } from "../labels";
 import { useFieldSettings } from "./useFieldSettings";
 import { AdText } from "./AdText";
 import { AdCard } from "./JobAdCard";
+import { useAdCards } from "./adCards";
+import { LinksMenu, OpenAdTools } from "./JobAdsTools";
 import { ErrorMessage } from "./ErrorMessage";
 import { COUNTRIES } from "./forms";
 import { acceptable } from "./DropZone";
 import { JdDrop, type JdDetails, JD_TYPES } from "./JdDrop";
-import { GlobeIcon, IconLink, LinkIcon, ShareIcon } from "./ActionIcons";
 import { useJdFiles } from "./JobDescriptionView";
 import { NewAdMenu } from "./NewAdMenu";
 import { onCareersPage } from "./JobFilePicker";
@@ -28,7 +28,8 @@ const orNull = (v: string) => (v.trim() === "" ? null : v);
  * A job's ads: the advertised text, separate from the internal job order.
  * The panel folds away; each ad is a card that opens to its two versions.
  * One "New ad" menu starts an ad (from the job's JD, blank, or another file),
- * and a JD dropped anywhere on the panel starts one from it.
+ * and a JD dropped anywhere on the panel starts one from it. The top row
+ * (1.209.0) downloads and edits the open ad, and has the careers page's links.
  */
 export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const queryClient = useQueryClient();
@@ -48,7 +49,9 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: jobAdsKey(job.id) }),
   });
   const list = ads.data ?? [];
-  const linked = linkedAd !== "" && list.some((a) => a.id === linkedAd);
+  const cards = useAdCards(list, linkedAd);
+  // Download and Edit act on the open ad (the first, if several are), while it is in sight and no ad is being written.
+  const current = shown && !editing ? cards.current : undefined;
   const live = list.filter((a) => a.status === "published").length;
   // The job's own ad on the careers page (the newest shown there), else the whole page (1.152.0: it was always the whole page).
   const shownAd = list.find(onCareersPage);
@@ -77,16 +80,13 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
             </span>
           )}
         </h3>
-        <div className="row">
-          {me.data && <>
-            {shownAd && <IconLink label="This job's ad on the careers page" icon={<ShareIcon />} external
-              href={careersUrl(window.location.origin, me.data.tenant.careersSlug, shownAd.id)} />}
-            <IconLink label="Careers page" icon={<GlobeIcon />} external href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} />
-            <IconLink label="Job feed" icon={<LinkIcon />} external href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/jobs.xml`} />
-            {/* The address LinkedIn is given for job wrapping (1.134.0). */}
-            <IconLink label="LinkedIn job feed (job wrapping)" icon={<span className="linkedin-mark" aria-hidden="true">in</span>} external
-              href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/linkedin.xml`} />
+        <div className="row job-ads-tools">
+          {current && <>
+            <OpenAdTools key={current.id} ad={current} view={cards.stateOf(current).view} canEdit={canEdit}
+              onEdit={() => { setEditing(current); }} />
+            <span className="icon-sep" aria-hidden="true" />
           </>}
+          {me.data && <LinksMenu slug={me.data.tenant.careersSlug} shownAd={shownAd} />}
           {canEdit && !editing && <NewAdMenu kept={kept} reading={stillReading}
             onFromJd={() => { start(true); }} onBlank={() => { start(false); }} onFile={(f) => { fromFiles([f]); }} />}
         </div>
@@ -99,10 +99,11 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
             onDone={() => { setEditing(null); setDropped(null); }} />}
           {canEdit && !editing && ads.data?.length === 0 && <p className="muted small">No ad yet: <strong>New ad</strong> writes one, or drop the client&apos;s JD here.</p>}
           <div className="posting-cards">
-            {list.map((ad, i) => (
-              <AdCard key={ad.id} ad={ad} startOpen={linked ? ad.id === linkedAd : i === 0 /* the one a link names (if still here), else the newest; others folded */} canEdit={canEdit && editing === null} busy={setStatus.isPending}
-                careersSlug={me.data?.tenant.careersSlug}
-                onEdit={() => { setEditing(ad); }} onStatus={(status) => { setStatus.mutate({ ad, status }); }} />
+            {list.map((ad) => (
+              <AdCard key={ad.id} ad={ad} {...cards.stateOf(ad) /* the one a link names (if still here), else the newest open; others folded */}
+                canEdit={canEdit && editing === null} busy={setStatus.isPending} careersSlug={me.data?.tenant.careersSlug}
+                onOpen={(o) => { cards.setOpen(ad.id, o); }} onView={(v) => { cards.setView(ad.id, v); }}
+                onStatus={(status) => { setStatus.mutate({ ad, status }); }} />
             ))}
           </div>
         </>

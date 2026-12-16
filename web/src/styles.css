@@ -963,9 +963,6 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .segmented button.blinding { outline: 2px dashed #f59e0b; outline-offset: -2px; }
 .posting-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem 0.75rem; padding: 0.6rem 0.8rem; }
 .posting-card-title { font-size: 0.98rem; }
-.posting-card-actions { margin-left: auto; }
-/* The last icons' tips open leftwards from their right edge: centred, they ran past the window and made it scroll sideways. */
-.posting-card-actions .icon-action:nth-last-child(-n+2)[data-tip]::after { left: auto; right: 0; transform: none; }
 .posting-card-body { border-top: 1px solid var(--line, #e5e7eb); padding: 0.6rem 0.8rem 0.8rem; }
 .posting-card-body > .segmented { margin-bottom: 0.6rem; }
 .jd-columns.single { grid-template-columns: 1fr; }
@@ -2087,25 +2084,47 @@ td > .doc-btn { white-space: nowrap; }
 .job-ads.dropping { outline: 2px dashed var(--accent, #6d4fd8); outline-offset: -6px; }
 .job-ads.dropping::after { content: "Drop the JD to write an ad from it"; position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 1.1rem;
   background: rgb(239 234 253 / 0.85); color: var(--accent, #6d4fd8); font-weight: 600; border-radius: inherit; pointer-events: none; }
+/* A button's menu of choices (1.209.0, the shared ActionMenu): New ad, Download, Links, an ad's status. */
+.action-menu { position: relative; }
+.action-menu > button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.action-menu > button .caret { font-size: 0.7em; opacity: 0.75; }
+.action-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: max-content; min-width: 12rem; max-width: min(24rem, calc(100vw - 32px)); box-sizing: border-box;
+  display: grid; gap: 2px; padding: 6px; background: #fff; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; box-shadow: 0 10px 30px rgb(40 20 90 / 0.15); }
+.action-menu-list [role=menuitem] { display: flex; gap: 0.6rem; align-items: flex-start; text-align: left; width: 100%; box-sizing: border-box; border: 0; background: none; border-radius: 8px;
+  padding: 0.5rem 0.6rem; min-height: 0; font-weight: 400; color: inherit; text-decoration: none; }
+.action-menu-list [role=menuitem]:hover:not(:disabled), .action-menu-list [role=menuitem]:focus-visible { background: var(--accent-soft, #efeafd); outline: none; }
+.action-menu-list [role=menuitem] > span { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
+.action-menu-list [role=menuitem] strong { font-weight: 500; }
+.action-menu-list svg { flex: none; margin-top: 2px; }
+.action-menu-list .linkedin-mark { margin-right: 0.35rem; vertical-align: -2px; }
+.action-menu-sep { height: 1px; margin: 4px 6px; background: var(--line, #e5e7eb); }
+.action-menu-group { display: grid; gap: 2px; }
+.action-menu-group + .action-menu-group { border-top: 1px solid var(--line, #e5e7eb); padding-top: 4px; margin-top: 2px; }
+.action-menu-head { padding: 0.25rem 0.6rem 0; font-weight: 600; }
 .new-ad { position: relative; }
-.new-ad-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 320px; display: grid; gap: 2px; padding: 6px;
-  background: #fff; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; box-shadow: 0 10px 30px rgb(40 20 90 / 0.15); }
-.new-ad-menu button { display: flex; gap: 0.6rem; align-items: flex-start; text-align: left; width: 100%; border: 0; background: none; border-radius: 8px;
-  padding: 0.5rem 0.6rem; min-height: 0; font-weight: 400; color: inherit; }
-.new-ad-menu button:hover:not(:disabled), .new-ad-menu button:focus-visible { background: var(--accent-soft, #efeafd); }
+.new-ad-menu { width: 320px; }
+.download-menu { min-width: 13rem; }
+.new-ad-menu [role=menuitem] strong { font-weight: 700; }
 /* The usual choice: the job's own JD. */
 .new-ad-menu button.suggested { background: var(--accent-soft, #efeafd); }
-.new-ad-menu button > span { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
-.new-ad-menu svg { flex: none; margin-top: 2px; }
+.job-ads-tools { flex-wrap: wrap; justify-content: flex-end; }
+.job-ads-tools .icon-sep { height: 26px; }
+/* An ad's status, a menu for editors: the badge with a ▾. */
+.action-menu > button.status-menu { min-height: 0; padding: 0.1rem 0.6rem; border: 1px solid transparent; gap: 0.3rem; }
+.action-menu > button.status-menu.published { border-color: #bbf7d0; }
+.action-menu > button.status-menu:hover:not(:disabled) { border-color: currentColor; filter: brightness(0.98); }
+.status-menu-list { left: 0; right: auto; min-width: 17rem; }
 .posting-card-name { display: grid; gap: 0.2rem; min-width: 0; }
-/* A job ad's choice of version (icons) beside Rewrite with AI, at the right. */
+/* A job ad's choice of version (Blind, Original, Both) at the right of the AI's rewrite line. */
 .posting-tools { margin-left: auto; gap: 0.5rem; align-items: center; flex-wrap: nowrap; }
 .posting-tools-row { margin-bottom: 0.5rem; gap: 0.5rem; }
-.segmented.icon-views > button { padding: 0.35rem 0.6rem; display: inline-flex; align-items: center; }
+.segmented.posting-views > button { min-height: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem; }
 .blind-rewrite-row { gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .blind-rewrite-row:empty { display: none; }
-.blind-check { flex: 1; }
-.blind-check details { margin: 0; border-radius: 10px; padding: 0.35rem 0.6rem; }
+.blind-check { flex: 1 1 16rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.4rem; min-width: 0; }
+.rewrite-again { display: inline-flex; gap: 0.4rem; align-items: baseline; color: #92400e; }
+.rewrite-again button.link { text-decoration: underline; }
+.blind-check details { margin: 0; }
 .blind-check summary { cursor: pointer; }
 .blind-check ul { margin: 0.35rem 0 0; }
 

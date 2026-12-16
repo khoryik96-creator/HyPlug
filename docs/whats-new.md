@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.209.0
+- The Job ads panel has fewer buttons: Download and Edit for the open ad, then Links (careers page, job feeds) and New ad. Click an ad's status (Published, Draft or Closed) to publish, unpublish or close it, and pick Blind, Original or Both to choose what you read.
+
 ## 1.208.4
 
 - When you reply in an Outlook thread, the files you attach now show right under the subject, above your message, so you no longer scroll past the whole earlier conversation to see or remove them.

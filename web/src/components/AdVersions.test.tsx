@@ -22,10 +22,10 @@ const ad: Schemas["JobAd"] = {
 };
 
 describe("ad versions", () => {
-  it("shows the ad as written and its blind version side by side", async () => {
+  it("shows the ad as written (the original) and its blind version side by side", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(testFieldSettings()));
     renderWithClient(<AdVersions ad={ad} canEdit />);
-    const written = screen.getByRole("region", { name: "As written" });
+    const written = screen.getByRole("region", { name: "Original" });
     const blind = screen.getByRole("region", { name: "Blind" });
     expect(written.textContent).toContain("Maju is growing.");
     expect(written.textContent).toContain("Maju hub, Shah Alam");
@@ -48,7 +48,7 @@ describe("ad versions", () => {
     globalThis.URL.createObjectURL = vi.fn(() => "blob:jd");
     globalThis.URL.revokeObjectURL = vi.fn();
     renderWithClient(<AdVersions ad={ad} canEdit />);
-    const written = screen.getByRole("region", { name: "As written" });
+    const written = screen.getByRole("region", { name: "Original" });
     await within(written).findByTitle("Ops Manager JD.pdf");
     await waitFor(() => { expect(within(written).getByTitle("Ops Manager JD.pdf").getAttribute("src")).toContain("blob:jd"); }); // opened once its page is measured
     expect(within(written).getByRole("button", { name: "Job description file" }).getAttribute("aria-pressed")).toBe("true");
@@ -75,18 +75,14 @@ describe("ad versions", () => {
     expect(sentBody(patch, 1)).toEqual({ version: 3, remakeBlind: true });
   });
 
-  it("downloads either version as Word or PDF", () => {
+  it("names the files as the API does, and gives viewers no edits", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(testFieldSettings()));
-    const download = vi.spyOn(files, "downloadFrom").mockResolvedValue();
     renderWithClient(<AdVersions ad={ad} canEdit={false} />);
-    const blind = within(screen.getByRole("region", { name: "Blind" }));
-    expect(blind.getByRole("button", { name: "Download the blind ad as Word" }).querySelector("svg"), "an icon, not the word").toBeTruthy();
-    fireEvent.click(blind.getByRole("button", { name: "Download the blind ad as PDF" }));
-    expect(download).toHaveBeenCalledWith("/v1/job-ads/ad_1/export?version=blind&format=pdf", "Ops Manager at our client (blind).pdf", "application/pdf");
-    fireEvent.click(within(screen.getByRole("region", { name: "As written" })).getByRole("button", { name: "Download the ad as written as Word" }));
-    expect(download).toHaveBeenLastCalledWith(expect.stringContaining("version=original&format=docx"), expect.stringMatching(/\.docx$/), expect.any(String));
+    // Downloads are in the Job ads panel's Download menu (1.209.0), not in the columns.
+    expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit blind ad" })).toBeNull();
     expect(exportName("C++ / Developer", "original", "docx")).toBe("C Developer.docx");
+    expect(exportName("Ops Manager at our client", "blind", "pdf")).toBe("Ops Manager at our client (blind).pdf");
   });
 });
 
