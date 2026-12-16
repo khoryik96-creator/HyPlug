@@ -68,4 +68,17 @@ describe("resizing a table's column in the message", () => {
     fireEvent.pointerMove(notice, { clientX: 258, pointerId: 1 });
     expect(notice.getAttribute("width")).toBeNull();
   });
+
+  it("leaves a table with merged cells (one pasted) as it is: its columns are not in the same place in every row", () => {
+    const merged = TABLE.replace("<th ${PAD}>Candidate</th><th ${PAD}>Notice period</th>".replace("${PAD}", PAD).replace("${PAD}", PAD),
+      `<th ${PAD} colspan="2">Candidate and notice period</th>`);
+    const box = render(<RichEditor compact html={merged} resetKey={0} onChange={vi.fn()} />).getByRole("textbox", { name: "Message" });
+    const immediate = screen.getByText("Immediate");
+    fireEvent.pointerMove(immediate, { clientX: 198 });
+    expect(box.classList.contains("col-edge")).toBe(false);
+    fireEvent.pointerDown(immediate, { clientX: 198, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(box, { clientX: 258, pointerId: 1 });
+    fireEvent.pointerUp(box, { pointerId: 1 });
+    expect(box.querySelector("[width]")).toBeNull();
+  });
 });

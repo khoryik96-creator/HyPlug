@@ -269,7 +269,7 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
             <span className="message-label">Message</span>
-            <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || (fresh && !toFirst)} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
+            <RichEditor compact iconTools cleanPaste focusAtStart={focusMessage || (fresh && !toFirst)} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
               invalid={!!(errorFor("bodyHtml") ?? errorFor("body"))} onChange={(html) => { update("html", html); }}
               fields={tools.fields} values={tools.values} withheld={tools.withheld} banners={tools.banners} bannerUrls={tools.bannerUrls} inserting={packages.inserting}
               onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} tools={attach.tools}

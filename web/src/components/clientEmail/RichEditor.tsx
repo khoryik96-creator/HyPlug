@@ -9,6 +9,7 @@ import {
   AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, StepsIcon,
   StrikeIcon,
 } from "../ActionIcons";
+import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useTableResize } from "./tableResize";
 
@@ -23,7 +24,8 @@ type Props = {
   iconTools?: boolean;
   invalid?: boolean;
   readOnly?: boolean;
-  plainPaste?: boolean;
+  /** A paste keeps only tables and plain formatting (pasteHtml), else its words; nothing is dropped in (Outlook drafts). */
+  cleanPaste?: boolean;
   focusAtStart?: boolean;
   /** What the box starts with; changing `resetKey` puts it back in. */
   html: string;
@@ -66,7 +68,7 @@ type Props = {
   extraTools?: ReactNode;
 };
 
-export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, plainPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
+export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [expanded, setExpanded] = useState(false);
   const extras = !compact || expanded;
   const vals = values ?? NONE;
@@ -263,10 +265,14 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
         onInput={typed} onBlur={changed} onKeyUp={remember} onMouseUp={remember} onFocus={onFocus} {...resizing}
-        onDrop={plainPaste ? (event) => { event.preventDefault(); } : undefined}
-        onPaste={plainPaste ? (event) => {
+        onDrop={cleanPaste ? (event) => { event.preventDefault(); } : undefined}
+        onPaste={cleanPaste ? (event) => {
           event.preventDefault();
-          if (!readOnly && box.current) { insertHtml(box.current, plainToHtml(event.clipboardData.getData("text/plain"))); changed(); }
+          const pasted = event.clipboardData, kept = pastedHtml(pasted.getData("text/html"));
+          if (readOnly || !box.current) return;
+          if (kept) pasteInto(box.current, kept);
+          else insertHtml(box.current, plainToHtml(pasted.getData("text/plain")));
+          changed();
         } : undefined} />
       {corner && <span className="rich-corner">{corner}</span>}
       </div>

@@ -58,6 +58,8 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	// A column's width, as resized in the message (1.141.0): a style, and Outlook's attribute.
 	p.AllowStyles("width").OnElements("td", "th")
 	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th")
+	// A cell across columns or rows, as a table pasted from another email has (1.208.1).
+	p.AllowAttrs("colspan", "rowspan").Matching(regexp.MustCompile(`^[1-9][0-9]{0,2}$`)).OnElements("td", "th")
 	return p
 }
 
