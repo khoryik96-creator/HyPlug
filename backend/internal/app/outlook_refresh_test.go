@@ -24,14 +24,15 @@ type refreshMailbox struct {
 	tenant string
 	token  string
 	f      *outlookMailFixture
+	asked  *pulls // the folders Outlook was asked for
 }
 
 // newRefreshMailbox is a connected mailbox, every folder loaded, no mail yet.
 func newRefreshMailbox(t *testing.T) *refreshMailbox {
 	t.Helper()
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
-	m := &refreshMailbox{a: newTestApp(t), tenant: tenant.ID, token: tenant.Users[api.RoleRecruiter].Token, f: &outlookMailFixture{}}
-	connectTestOutlook(t, m.a, m.token, http.HandlerFunc(m.f.serve))
+	m := &refreshMailbox{a: newTestApp(t), tenant: tenant.ID, token: tenant.Users[api.RoleRecruiter].Token, f: &outlookMailFixture{}, asked: &pulls{by: map[string]int{}}}
+	connectTestOutlook(t, m.a, m.token, m.asked.wrap(m.f.serve))
 	require.Equal(t, http.StatusNoContent, m.a.request("POST", "/v1/outlook/mail", m.token, nil).Status)
 	runCoreJobsUntilIdle(t, m.a, m.tenant)
 	runPostponedCalendarJobs(t, m.a, m.tenant) // six folders: the second run reaches the rest
@@ -161,4 +162,23 @@ func TestRefreshAfterAFailedCheckWaitsLonger(t *testing.T) {
 	assert.True(t, checking(m.mail(t, "")), "not dropped")
 	next := m.nextCheck(t)
 	assert.False(t, next.Before(asked.Add(19900*time.Millisecond)), "not sooner than 20 seconds after the click before: %v after it", next.Sub(asked))
+}
+
+// A folder Outlook would not hand over waits its ten minutes whatever is
+// clicked; the Inbox does not (its failure is the mailbox's, and refreshes
+// are then 20 seconds apart).
+func TestRefreshKeepsARefusedFoldersWait(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE email_outlook_folder SET checked_at = now() + interval '10 minutes'
+		WHERE tenant_id = $1 AND remote_id IN ('inbox', 'drafts')`, m.tenant)
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	require.NoError(t, err)
+	m.asked.take()
+	m.refresh(t, "")
+	runCoreJobsUntilIdle(t, m.a, m.tenant)
+	got := m.asked.take()
+	assert.Equal(t, 1, got["inbox"], "the Inbox is asked for again: %v", got)
+	assert.Zero(t, got["drafts"], "Drafts waits: %v", got)
 }

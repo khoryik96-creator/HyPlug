@@ -614,21 +614,23 @@ func (q *Queries) MarkOutlookFolders(ctx context.Context, mailboxID string) erro
 }
 
 const markOutlookSync = `-- name: MarkOutlookSync :exec
-UPDATE email_outlook_sync SET generation= $1,last_sync_at=COALESCE($2,last_sync_at),sync_error=$3
+UPDATE email_outlook_sync SET generation= $1,last_sync_at=CASE WHEN $2::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=$3
 WHERE mailbox_id= $4
 `
 
 type MarkOutlookSyncParams struct {
 	Generation string
-	LastSyncAt *time.Time
+	Checked    bool
 	SyncError  *string
 	MailboxID  string
 }
 
+// checked: by the database's clock, as requested_at is, so a check is never
+// taken for one before the refresh it answered (another server's clock).
 func (q *Queries) MarkOutlookSync(ctx context.Context, arg MarkOutlookSyncParams) error {
 	_, err := q.db.Exec(ctx, markOutlookSync,
 		arg.Generation,
-		arg.LastSyncAt,
+		arg.Checked,
 		arg.SyncError,
 		arg.MailboxID,
 	)
@@ -651,7 +653,8 @@ func (q *Queries) MoveOutlookMessage(ctx context.Context, arg MoveOutlookMessage
 }
 
 const nudgeOutlookFolders = `-- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at = CASE WHEN id = $1::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
+UPDATE email_outlook_folder SET checked_at = CASE WHEN checked_at > now() AND kind <> 'inbox' THEN checked_at
+  WHEN id = $1::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
 WHERE mailbox_id = $2
 `
 
@@ -663,7 +666,10 @@ type NudgeOutlookFoldersParams struct {
 // A refresh: every folder is due, the one on screen (first) right after the
 // Inbox (OutlookDueFolders takes unchecked ones first), the others in their
 // usual order (epoch: long due, after a folder never checked). One an earlier
-// refresh still to come put first stays first.
+// refresh still to come put first stays first. A folder Outlook would not hand
+// over keeps its wait (DelayOutlookFolder), so clicks do not ask for it again
+// and again; the Inbox does not (its failure is the mailbox's: refreshes are
+// then 20 seconds apart).
 func (q *Queries) NudgeOutlookFolders(ctx context.Context, arg NudgeOutlookFoldersParams) error {
 	_, err := q.db.Exec(ctx, nudgeOutlookFolders, arg.First, arg.MailboxID)
 	return err

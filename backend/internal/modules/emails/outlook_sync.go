@@ -86,7 +86,7 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 		changed := false
 		var graph *outlookGraphError
 		next := time.Now().Add(time.Minute)
-		var last *time.Time
+		checked := false
 		var failure *string
 		if accessErr != nil {
 			message := "Could not access this mailbox. Check the Microsoft connection."
@@ -95,9 +95,8 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 		} else {
 			changed, err = s.pullOutlook(work, q, state, token)
 			if err == nil && changed {
-				now := time.Now()
-				last = &now
-				next = now.Add(20 * time.Second)
+				checked = true
+				next = time.Now().Add(20 * time.Second)
 			} else if errors.As(err, &graph) {
 				logx.From(ctx).Warn("outlook mail: sync failed", "mailbox_id", box.ID, "status", graph.status, "reason", outlookReason(graph), "held_here", graph.paused)
 				next = time.Now().Add(2 * time.Minute)
@@ -111,7 +110,7 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 			}
 		}
 		generation := randomMailboxToken()
-		if err := q.MarkOutlookSync(ctx, store.MarkOutlookSyncParams{MailboxID: box.ID, Generation: generation, LastSyncAt: last, SyncError: failure}); err != nil {
+		if err := q.MarkOutlookSync(ctx, store.MarkOutlookSyncParams{MailboxID: box.ID, Generation: generation, Checked: checked, SyncError: failure}); err != nil {
 			return err
 		}
 		payload.Generation = generation

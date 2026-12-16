@@ -264,7 +264,9 @@ right after the Inbox (`POST /v1/outlook/mail?folder=`). A refresh is never
 dropped: asked while an earlier one is still to be checked, it joins it;
 otherwise it is checked at once, or 5 seconds after the refresh before it, so
 clicking again and again asks Microsoft at most once every 5 seconds (20
-after a check Microsoft refused or asked HyPlug to wait for). The
+after a check Microsoft refused or asked HyPlug to wait for); a folder
+Microsoft would not hand over keeps its ten-minute wait. Whether a check
+came after a refresh is told by the database's clock alone. The
 list shows it checking (asked after the last check, polled every 2 seconds)
 until the check lands.
 

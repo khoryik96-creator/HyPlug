@@ -17,8 +17,10 @@ RETURNING *;
 -- name: RemoveOutlookSync :exec
 DELETE FROM email_outlook_sync WHERE user_id=app_current_user();
 
+-- checked: by the database's clock, as requested_at is, so a check is never
+-- taken for one before the refresh it answered (another server's clock).
 -- name: MarkOutlookSync :exec
-UPDATE email_outlook_sync SET generation= @generation,last_sync_at=COALESCE(sqlc.narg(last_sync_at),last_sync_at),sync_error=sqlc.narg(sync_error)
+UPDATE email_outlook_sync SET generation= @generation,last_sync_at=CASE WHEN @checked::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=sqlc.narg(sync_error)
 WHERE mailbox_id= @mailbox_id;
 
 -- name: MarkOutlookFolders :exec
@@ -164,9 +166,13 @@ SELECT EXISTS(SELECT 1 FROM email_outlook_message WHERE mailbox_id= @mailbox_id 
 -- A refresh: every folder is due, the one on screen (first) right after the
 -- Inbox (OutlookDueFolders takes unchecked ones first), the others in their
 -- usual order (epoch: long due, after a folder never checked). One an earlier
--- refresh still to come put first stays first.
+-- refresh still to come put first stays first. A folder Outlook would not hand
+-- over keeps its wait (DelayOutlookFolder), so clicks do not ask for it again
+-- and again; the Inbox does not (its failure is the mailbox's: refreshes are
+-- then 20 seconds apart).
 -- name: NudgeOutlookFolders :exec
-UPDATE email_outlook_folder SET checked_at = CASE WHEN id = sqlc.narg(first)::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
+UPDATE email_outlook_folder SET checked_at = CASE WHEN checked_at > now() AND kind <> 'inbox' THEN checked_at
+  WHEN id = sqlc.narg(first)::text OR checked_at IS NULL THEN NULL ELSE 'epoch'::timestamptz END
 WHERE mailbox_id = @mailbox_id;
 
 -- name: OutlookDraftFolder :one

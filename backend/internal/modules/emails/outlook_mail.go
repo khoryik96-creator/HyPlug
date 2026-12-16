@@ -61,7 +61,7 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		if box.Provider != ProviderMicrosoft {
 			return outlookDisconnected()
 		}
-		var at time.Time // when its check runs: now, or outlookRefreshGap after the refresh asked before
+		var at time.Time // when its check runs: now (zero), or outlookRefreshGap after the refresh asked before (by the database's clock)
 		before, err := q.OutlookSync(ctx, box.ID)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -71,9 +71,7 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 			if before.SyncError != nil {
 				gap = outlookRefreshGapAfterError
 			}
-			if next := before.RequestedAt.Add(gap); time.Until(next) > 0 {
-				at = next
-			}
+			at = before.RequestedAt.Add(gap) // passed already: now
 		}
 		state, err := q.RequestOutlookSync(ctx, store.RequestOutlookSyncParams{MailboxID: box.ID, Generation: randomMailboxToken()})
 		nudge := store.NudgeOutlookFoldersParams{MailboxID: box.ID, First: folder}
