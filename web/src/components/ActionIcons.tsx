@@ -63,10 +63,6 @@ export const InfoIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 
 export const RecordIcon = () => <Svg><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /></Svg>;
 export const CloseIcon = () => <Svg><path d="m6 6 12 12M18 6 6 18" /></Svg>;
 export const SideBySideIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14" /></Svg>;
-/** An eye struck through: the blind version (client not named). */
-export const BlindIcon = () => (
-  <Svg><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /><path d="M4 20 20 4" /></Svg>
-);
 /** A page of text: as written. */
 export const PageIcon = () => <Svg><path d="M6 3h8l4 4v14H6Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></Svg>;
 /** A briefcase with a magnifier: find job leads. */

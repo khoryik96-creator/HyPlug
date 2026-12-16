@@ -2128,7 +2128,7 @@ the ad you are viewing, and AI-suggested titles.
   ones, such as Chinese, print as "?").
 - **Blind ads rewritten by the AI, CV Studio's way** ✅ (on its own when an ad
   is added and the company has the AI, as CV Studio blinds a JD on upload;
-  again with "Rewrite with AI" at the top of the blind version, choosing tone
+  again with "Rewrite again" at the top of the blind version, choosing tone
   and rewording; until the AI answers, and without the AI, the blind version
   is the one made by the rules): a pattern can take out names, but
   not "40 hubs across 12 countries", which finds the client just as well. CV
@@ -2177,11 +2177,16 @@ the ad you are viewing, and AI-suggested titles.
   fills it in from the newest one read, with no upload again; another kept JD can
   be picked (1.101.0). The one **New ad** menu (1.104.0) also starts a **Blank
   ad** from the job's details, or reads **another file**; a JD dropped anywhere
-  on the Job ads panel does the same. Each ad is a card with icon buttons (edit,
-  publish or take down, close; the shown version's Word and PDF downloads
-  beside them), opens on its blind version with **Blind**, **As written** and
-  **Side by side** as icons beside **Rewrite with AI**, and the AI's notes on its blind rewrite fold under one line. Status:
-  draft, published or closed. Publishing needs an open job, the ad's text and
+  on the Job ads panel does the same. The panel's top row (1.209.0) is
+  **Download ▾** (Word or PDF of the version on screen; side by side, either)
+  and **Edit** for the open ad (the first, if several are open), then
+  **Links ▾** (this ad on the careers page, the careers page, the job feed and
+  LinkedIn's job feed) and **New ad ▾**. Each ad is a card with its title, its
+  status and a line of facts; for editors the status is a menu of its changes
+  (a draft: Publish, Close ad; published: Unpublish, Close ad; closed:
+  Publish). It opens on its blind version with **Blind · Original · Both** at
+  the right of the AI's line, which folds the AI's notes on its blind rewrite
+  and ends in **Rewrite again**. Status: draft, published or closed. Publishing needs an open job, the ad's text and
   a closing date that has not passed, and says which is missing. A published
   ad stays up while its job is on hold; a job that is filled or closed takes
   its published ads down in the same change. The careers page (3.2) shows
