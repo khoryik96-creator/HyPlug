@@ -63,6 +63,20 @@ export async function companiesNamed(name: string, page = ""): Promise<CompanyMa
     .map((c) => ({ id: c.id, name: c.name, detail: c.city, samePage: !!page && companyPage(c.linkedinUrl ?? "") === page }));
 }
 
+/**
+ * LinkedIn's people search for a contact, by name and then company (its
+ * legal suffixes left out: "Sdn Bhd" finds no one), or "" before a name is
+ * typed.
+ */
+export function peopleSearchUrl(firstName: string, lastName: string, company = ""): string {
+  const name = `${firstName} ${lastName}`.trim();
+  if (!name) return "";
+  // Only words: the dots and commas a suffix leaves ("Sdn. Bhd.") go too.
+  const firm = company.replace(SUFFIX, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}&]/u.test(w));
+  const keywords = [...name.split(/\s+/), ...firm].join(" ");
+  return `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords }).toString()}`;
+}
+
 /** "Farah binti Aziz" -> first "Farah binti", last "Aziz". */
 export function nameParts(full: string): { firstName: string; lastName: string } {
   const words = full.trim().split(/\s+/);
