@@ -614,14 +614,16 @@ func (q *Queries) MarkOutlookFolders(ctx context.Context, mailboxID string) erro
 }
 
 const markOutlookSync = `-- name: MarkOutlookSync :exec
-UPDATE email_outlook_sync SET generation= $1,last_sync_at=CASE WHEN $2::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=$3
-WHERE mailbox_id= $4
+UPDATE email_outlook_sync SET generation= $1,last_sync_at=CASE WHEN $2::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=$3,
+  retry_at=$4
+WHERE mailbox_id= $5
 `
 
 type MarkOutlookSyncParams struct {
 	Generation string
 	Checked    bool
 	SyncError  *string
+	RetryAt    *time.Time
 	MailboxID  string
 }
 
@@ -632,6 +634,7 @@ func (q *Queries) MarkOutlookSync(ctx context.Context, arg MarkOutlookSyncParams
 		arg.Generation,
 		arg.Checked,
 		arg.SyncError,
+		arg.RetryAt,
 		arg.MailboxID,
 	)
 	return err
@@ -1125,7 +1128,7 @@ func (q *Queries) OutlookSendForDraftIndex(ctx context.Context, arg OutlookSendF
 }
 
 const outlookSync = `-- name: OutlookSync :one
-SELECT mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error FROM email_outlook_sync WHERE mailbox_id = $1
+SELECT mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at FROM email_outlook_sync WHERE mailbox_id = $1
 `
 
 func (q *Queries) OutlookSync(ctx context.Context, mailboxID string) (EmailOutlookSync, error) {
@@ -1140,6 +1143,7 @@ func (q *Queries) OutlookSync(ctx context.Context, mailboxID string) (EmailOutlo
 		&i.LastSyncAt,
 		&i.FoldersAt,
 		&i.SyncError,
+		&i.RetryAt,
 	)
 	return i, err
 }
@@ -1245,10 +1249,11 @@ func (q *Queries) RemoveOutlookSync(ctx context.Context) error {
 
 const requestOutlookSync = `-- name: RequestOutlookSync :one
 INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES ($1,$2,clock_timestamp())
-ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
+ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL, retry_at=NULL
 WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
-  AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at))
-RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error
+    AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at)
+  OR email_outlook_sync.sync_error IS NOT NULL AND email_outlook_sync.retry_at IS NOT NULL AND email_outlook_sync.retry_at > clock_timestamp())
+RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error, retry_at
 `
 
 type RequestOutlookSyncParams struct {
@@ -1260,8 +1265,10 @@ type RequestOutlookSyncParams struct {
 // (the mailbox's lock) ended before, so only a run after it counts as its
 // check (refreshRequestedAt).
 // No row: a check asked moments ago has not run yet (and has not failed), so
-// this ask is that check. One already answered never holds a new ask back
-// (Refresh soon after the Outlook icon asked once): it is a new check.
+// this ask is that check; or Microsoft asked HyPlug to wait (retry_at), and
+// the check it waits for is this ask's. One already answered never holds a
+// new ask back (Refresh soon after the Outlook icon asked once): it is a new
+// check.
 func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSyncParams) (EmailOutlookSync, error) {
 	row := q.db.QueryRow(ctx, requestOutlookSync, arg.MailboxID, arg.Generation)
 	var i EmailOutlookSync
@@ -1274,6 +1281,7 @@ func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSync
 		&i.LastSyncAt,
 		&i.FoldersAt,
 		&i.SyncError,
+		&i.RetryAt,
 	)
 	return i, err
 }

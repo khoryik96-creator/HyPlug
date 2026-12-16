@@ -5,13 +5,16 @@ SELECT * FROM email_outlook_sync WHERE mailbox_id = @mailbox_id;
 -- (the mailbox's lock) ended before, so only a run after it counts as its
 -- check (refreshRequestedAt).
 -- No row: a check asked moments ago has not run yet (and has not failed), so
--- this ask is that check. One already answered never holds a new ask back
--- (Refresh soon after the Outlook icon asked once): it is a new check.
+-- this ask is that check; or Microsoft asked HyPlug to wait (retry_at), and
+-- the check it waits for is this ask's. One already answered never holds a
+-- new ask back (Refresh soon after the Outlook icon asked once): it is a new
+-- check.
 -- name: RequestOutlookSync :one
 INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES (@mailbox_id,@generation,clock_timestamp())
-ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
+ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL, retry_at=NULL
 WHERE NOT (email_outlook_sync.requested_at >= clock_timestamp()-interval '20 seconds' AND email_outlook_sync.sync_error IS NULL
-  AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at))
+    AND (email_outlook_sync.last_sync_at IS NULL OR email_outlook_sync.last_sync_at < email_outlook_sync.requested_at)
+  OR email_outlook_sync.sync_error IS NOT NULL AND email_outlook_sync.retry_at IS NOT NULL AND email_outlook_sync.retry_at > clock_timestamp())
 RETURNING *;
 
 -- name: RemoveOutlookSync :exec
@@ -20,7 +23,8 @@ DELETE FROM email_outlook_sync WHERE user_id=app_current_user();
 -- checked: by the database's clock, as requested_at is, so a check is never
 -- taken for one before the refresh it answered (another server's clock).
 -- name: MarkOutlookSync :exec
-UPDATE email_outlook_sync SET generation= @generation,last_sync_at=CASE WHEN @checked::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=sqlc.narg(sync_error)
+UPDATE email_outlook_sync SET generation= @generation,last_sync_at=CASE WHEN @checked::boolean THEN clock_timestamp() ELSE last_sync_at END,sync_error=sqlc.narg(sync_error),
+  retry_at=sqlc.narg(retry_at)
 WHERE mailbox_id= @mailbox_id;
 
 -- name: MarkOutlookFolders :exec

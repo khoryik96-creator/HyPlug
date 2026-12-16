@@ -262,13 +262,15 @@ every two minutes). **Refresh** (and the Outlook icon or the mail dock
 opening) asks for a check now: every folder becomes due, the folder on screen
 right after the Inbox (`POST /v1/outlook/mail?folder=`). A refresh is never
 dropped: asked while an earlier one is still to be checked, it joins it;
-otherwise it is checked at once, or 5 seconds after the refresh before it, so
-clicking again and again asks Microsoft at most once every 5 seconds (20
-after a check Microsoft refused or asked HyPlug to wait for); a folder
-Microsoft would not hand over keeps its ten-minute wait. Whether a check
-came after a refresh is told by the database's clock alone. The
-list shows it checking (asked after the last check, polled every 2 seconds)
-until the check lands.
+otherwise it is checked at once, or 5 seconds after the last check or the
+refresh before it, so clicking again and again asks Microsoft at most once
+every 5 seconds (20 after a check that failed). While Microsoft asked HyPlug
+to wait (`email_outlook_sync.retry_at`, 00315), a click asks nothing: the
+mailbox keeps saying when HyPlug carries on. A folder Microsoft would not hand
+over keeps its ten-minute wait. A run that checked Outlook answers the refresh
+even with no folder due; whether it came after the refresh is told by the
+database's clock alone. The list shows it checking (asked after the last
+check, polled every 2 seconds) until the check lands.
 
 **Microsoft's limits.** Microsoft lets one app have at most four requests in
 flight at once for a mailbox (more are refused with 429

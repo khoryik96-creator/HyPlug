@@ -1278,6 +1278,7 @@ type EmailOutlookSync struct {
 	LastSyncAt  *time.Time
 	FoldersAt   *time.Time
 	SyncError   *string
+	RetryAt     *time.Time
 }
 
 type EmailReaction struct {

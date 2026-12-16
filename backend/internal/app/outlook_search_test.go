@@ -205,7 +205,7 @@ func TestOutlookSearchFindsWhatOutlookFinds(t *testing.T) {
 	// It is let go a week after a search last found it.
 	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_message SET search_hit_at=now()-interval '8 days' WHERE tenant_id=$1 AND remote_id='remote-sent-old'", tenant.ID)
 	require.NoError(t, err)
-	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at=now()-interval '1 minute' WHERE tenant_id=$1", tenant.ID)
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at=now()-interval '1 minute', last_sync_at=now()-interval '1 minute' WHERE tenant_id=$1", tenant.ID)
 	require.NoError(t, err)
 	require.Equal(t, 204, a.request("POST", "/v1/outlook/mail", token, nil).Status)
 	runCoreJobsUntilIdle(t, a, tenant.ID)

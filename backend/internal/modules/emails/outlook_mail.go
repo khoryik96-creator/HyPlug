@@ -19,12 +19,12 @@ func outlookDisconnected() error {
 	return apperr.New(api.ErrorCodeOUTLOOKNOTCONNECTED, "Connect a Microsoft mailbox in Email connection and enable Outlook sync.")
 }
 
-// outlookRefreshGap is how soon after one refresh another is checked: at
-// most one check every few seconds however often Refresh is clicked, far
-// inside Microsoft's limits. After a failed check (Outlook refused the
-// mailbox, or asked HyPlug to wait), outlookRefreshGapAfterError: a click
-// does not keep asking a Microsoft that said no (the worker also holds the
-// mailbox for as long as Microsoft asked, without asking it).
+// outlookRefreshGap is how soon after the last check, or the refresh asked
+// before, a refresh is checked: at most one check every few seconds however
+// often Refresh is clicked, far inside Microsoft's limits. After a failed
+// check, outlookRefreshGapAfterError: a click does not keep asking a
+// Microsoft that said no. While Microsoft asked HyPlug to wait, a click asks
+// nothing (RequestOutlookSync).
 const (
 	outlookRefreshGap           = 5 * time.Second
 	outlookRefreshGapAfterError = 20 * time.Second
@@ -33,7 +33,7 @@ const (
 // requestOutlook turns sync on, or asks for a refresh; folder is the folder on
 // screen, checked right after the Inbox. A refresh is never dropped: asked
 // while an earlier one is still to come, it joins it; otherwise it is checked
-// now, or outlookRefreshGap after the one asked before.
+// now, or outlookRefreshGap after the last check or the one asked before.
 func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool, folder *string) error {
 	var gone []string // PDFs of its attachments
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -61,7 +61,7 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		if box.Provider != ProviderMicrosoft {
 			return outlookDisconnected()
 		}
-		var at time.Time // when its check runs: now (zero), or outlookRefreshGap after the refresh asked before (by the database's clock)
+		var at time.Time // when its check runs: now (zero), or a gap after the last check or ask (both by the database's clock)
 		before, err := q.OutlookSync(ctx, box.ID)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -71,11 +71,15 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 			if before.SyncError != nil {
 				gap = outlookRefreshGapAfterError
 			}
-			at = before.RequestedAt.Add(gap) // passed already: now
+			last := before.RequestedAt
+			if before.LastSyncAt != nil && before.LastSyncAt.After(last) {
+				last = *before.LastSyncAt
+			}
+			at = last.Add(gap) // passed already: now
 		}
 		state, err := q.RequestOutlookSync(ctx, store.RequestOutlookSyncParams{MailboxID: box.ID, Generation: randomMailboxToken()})
 		nudge := store.NudgeOutlookFoldersParams{MailboxID: box.ID, First: folder}
-		if database.IsNoRows(err) { // the check still to come answers it, the folder on screen first
+		if database.IsNoRows(err) { // the check still to come (or Microsoft's wait) answers it, the folder on screen first
 			return q.NudgeOutlookFolders(ctx, nudge)
 		}
 		if err != nil {

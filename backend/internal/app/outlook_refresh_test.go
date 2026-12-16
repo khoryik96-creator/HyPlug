@@ -92,7 +92,7 @@ func TestRefreshMomentsAfterACheckIsNotDropped(t *testing.T) {
 	m := newRefreshMailbox(t)
 
 	// The Outlook icon asked for new mail, and it was checked at once.
-	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.refresh(t, "")
 	runCoreJobsUntilIdle(t, m.a, m.tenant)
@@ -139,10 +139,10 @@ func TestRefreshChecksTheFolderOnScreen(t *testing.T) {
 	// mail across folders, so only checking that folder finds it), and
 	// Refresh is clicked there.
 	m.arrives("junkemail")
-	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err := testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.refresh(t, junk)
-	m.refresh(t, "") // the Outlook icon asks too, before that check runs: it joins it, Junk Email still first
+	m.refresh(t, "")                       // the Outlook icon asks too, before that check runs: it joins it, Junk Email still first
 	runCoreJobsUntilIdle(t, m.a, m.tenant) // Refresh's one run
 	page := m.mail(t, junk)
 	assert.False(t, checking(page), "done")
@@ -173,7 +173,7 @@ func TestRefreshKeepsARefusedFoldersWait(t *testing.T) {
 	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE email_outlook_folder SET checked_at = now() + interval '10 minutes'
 		WHERE tenant_id = $1 AND remote_id IN ('inbox', 'drafts')`, m.tenant)
 	require.NoError(t, err)
-	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
 	require.NoError(t, err)
 	m.asked.take()
 	m.refresh(t, "")
@@ -181,4 +181,56 @@ func TestRefreshKeepsARefusedFoldersWait(t *testing.T) {
 	got := m.asked.take()
 	assert.Equal(t, 1, got["inbox"], "the Inbox is asked for again: %v", got)
 	assert.Zero(t, got["drafts"], "Drafts waits: %v", got)
+}
+
+// A click moments after the background run checked Outlook is checked a few
+// seconds after that run, not at once: Microsoft is asked at most once every
+// few seconds however Refresh is clicked.
+func TestRefreshMomentsAfterTheBackgroundRun(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	var checked time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = clock_timestamp()
+		WHERE tenant_id = $1 RETURNING last_sync_at`, m.tenant).Scan(&checked))
+	m.refresh(t, "")
+	assert.True(t, checking(m.mail(t, "")), "not dropped")
+	next := m.nextCheck(t)
+	assert.False(t, next.Before(checked.Add(4900*time.Millisecond)), "%v after the run", next.Sub(checked))
+}
+
+// While Microsoft asked HyPlug to wait, a click asks Microsoft nothing: the
+// mailbox still says when HyPlug carries on, and the run it waits for stays.
+func TestRefreshWhileOutlookAskedHyPlugToWait(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	const slowDown = "Outlook asked HyPlug to slow down; HyPlug will carry on in 2 minutes."
+	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute',
+		sync_error = $2, retry_at = now() + interval '2 minutes' WHERE tenant_id = $1`, m.tenant, slowDown)
+	require.NoError(t, err)
+	waiting := m.nextCheck(t)
+	m.refresh(t, "")
+	page := m.mail(t, "")
+	assert.Equal(t, slowDown, page.Error.MustGet(), "still says why, and when it carries on")
+	assert.Equal(t, waiting, m.nextCheck(t), "no run sooner than Microsoft asked")
+
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET retry_at = now() - interval '1 second' WHERE tenant_id = $1", m.tenant)
+	require.NoError(t, err)
+	m.refresh(t, "")
+	assert.True(t, checking(m.mail(t, "")), "once the wait is over, a click checks again")
+}
+
+// A run with no folder due (all of them waiting) still answers the refresh:
+// the page does not spin on, and the next click is checked.
+func TestRefreshAnsweredWhenNoFolderIsDue(t *testing.T) {
+	t.Parallel()
+	m := newRefreshMailbox(t)
+	_, err := testutil.Current.Admin.Exec(t.Context(), `DELETE FROM email_outlook_folder WHERE tenant_id = $1 AND remote_id = 'inbox'`, m.tenant)
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(t.Context(), `UPDATE email_outlook_folder SET checked_at = now() + interval '10 minutes' WHERE tenant_id = $1`, m.tenant)
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(t.Context(), "UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute', last_sync_at = now() - interval '1 minute' WHERE tenant_id = $1", m.tenant)
+	require.NoError(t, err)
+	m.refresh(t, "")
+	runCoreJobsUntilIdle(t, m.a, m.tenant)
+	assert.False(t, checking(m.mail(t, "")), "answered")
 }
