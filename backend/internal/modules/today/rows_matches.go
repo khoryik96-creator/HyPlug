@@ -20,13 +20,13 @@ func matchRows(in Inputs) []Item {
 		if !ok || len(m.People) == 0 {
 			continue
 		}
+		// Only those named are the row's People: Bola labels each of them,
+		// and a job's week of finds can run to hundreds.
 		names := make([]string, 0, matchNames)
-		people := make([]string, len(m.People))
-		for i, p := range m.People {
-			people[i] = p.ID
-			if i < matchNames {
-				names = append(names, p.Name)
-			}
+		people := make([]string, 0, matchNames)
+		for _, p := range m.People[:min(len(m.People), matchNames)] {
+			people = append(people, p.ID)
+			names = append(names, p.Name)
 		}
 		why := strings.Join(names, ", ")
 		if more := len(m.People) - len(names); more > 0 {

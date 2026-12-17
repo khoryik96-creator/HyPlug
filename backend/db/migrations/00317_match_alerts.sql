@@ -3,9 +3,10 @@
 -- their open or on-hold jobs. Every hour, each such job's possible
 -- candidates are worked out as its owner; those found by meaning as a
 -- strong or good match (or checked by the AI as a strong fit) are kept
--- here once each. The job's first check only notes who is there already
--- (baseline), so a job does not alert on everyone at once; later checks
--- note the new ones, which the owner's Today list shows for 7 days.
+-- here once each. Only someone added to HyPlug, or with a new CV, since the
+-- job's first check is new for it: everyone else found is noted with no
+-- alert (baseline), however the ranking shifts. The owner's Today list
+-- shows the new ones for 7 days.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 CREATE TABLE match_alert (
   tenant_id    text NOT NULL REFERENCES tenant (id),
@@ -22,14 +23,14 @@ CREATE POLICY tenant_isolation ON match_alert
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
 
 -- When each job's possible candidates were last checked for new ones, and
--- whether its first full check (the baseline) was done: a job passed over
--- (its owner may not find candidates, or its reading by meaning was not
--- ready) waits an hour and still has its first check, with no alert.
+-- when its first full check was done (baselined_at; null: still to come,
+-- as for a job passed over because its owner may not find candidates or
+-- its reading by meaning was not ready).
 CREATE TABLE match_watch (
-  tenant_id  text NOT NULL REFERENCES tenant (id),
-  job_id     text NOT NULL CHECK (length(job_id) <= 40),
-  checked_at timestamptz NOT NULL DEFAULT now(),
-  baselined  boolean NOT NULL DEFAULT false,
+  tenant_id    text NOT NULL REFERENCES tenant (id),
+  job_id       text NOT NULL CHECK (length(job_id) <= 40),
+  checked_at   timestamptz NOT NULL DEFAULT now(),
+  baselined_at timestamptz,
   PRIMARY KEY (tenant_id, job_id)
 );
 

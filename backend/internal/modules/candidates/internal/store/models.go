@@ -2165,10 +2165,10 @@ type MatchAlert struct {
 }
 
 type MatchWatch struct {
-	TenantID  string
-	JobID     string
-	CheckedAt time.Time
-	Baselined bool
+	TenantID    string
+	JobID       string
+	CheckedAt   time.Time
+	BaselinedAt *time.Time
 }
 
 type MeaningCandidate struct {

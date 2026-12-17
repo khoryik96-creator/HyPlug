@@ -46,3 +46,15 @@ func TestAlertableIsAStrongOrGoodMatchOrAStrongFitNotOneTheClientTurnedDown(t *t
 	assert.Equal(t, []string{"strong", "good", "ai"}, Alertable(items))
 	assert.Empty(t, Alertable(nil))
 }
+
+func TestNewSinceIsWhoArrivedAfterTheJobsFirstFullCheck(t *testing.T) {
+	first := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	arrived := map[string]time.Time{"before": first.Add(-time.Hour), "after": first.Add(time.Hour), "same": first}
+	found := []string{"before", "after", "same", "unknown"}
+	fresh, known := NewSince(found, arrived, &first)
+	assert.Equal(t, []string{"after"}, fresh)
+	assert.Equal(t, []string{"before", "same", "unknown"}, known, "there all along, or not known: no alert")
+	fresh, known = NewSince(found, arrived, nil)
+	assert.Empty(t, fresh, "the first full check alerts on nobody")
+	assert.Equal(t, found, known)
+}

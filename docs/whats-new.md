@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.218.0
 
 - Bola now tells you when someone new could fit one of your open or on-hold jobs: every hour it checks each job's possible candidates, and a strong or good match it has not seen before shows on your Today list as "Possible match", named, with See them to open the job.
-- When a job is first checked, the people already there are only noted, so you are told about new people, not everyone at once. Someone put on the job or marked not for it drops off the row.
+- Only people added to HyPlug, or who sent a new CV, since the job was first checked count as new, so you are not told about everyone already there. Someone put on the job or marked not for it drops off the row.
 
 ## 1.217.0
 - Bola can now find candidates for you: ask "find me candidates for the Finance Manager job" and it suggests the best people from your own database, with why each fits and any gaps.

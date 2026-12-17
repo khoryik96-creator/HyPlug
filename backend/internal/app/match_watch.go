@@ -70,3 +70,21 @@ func watchForMatches(ctx context.Context, m *Modules) (int, error) {
 	}
 	return queued, nil
 }
+
+// Arrived is when each candidate was added or last sent a CV, whichever is later.
+func (w matchWatch) Arrived(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]time.Time, error) {
+	added, err := w.m.Candidates.AddedAt(ctx, tx, candidateIDs)
+	if err != nil {
+		return nil, err
+	}
+	cvs, err := w.m.Documents.NewestCVAddedAt(ctx, tx, candidateIDs)
+	if err != nil {
+		return nil, err
+	}
+	for id, at := range cvs {
+		if a, ok := added[id]; ok && at.After(a) {
+			added[id] = at
+		}
+	}
+	return added, nil
+}

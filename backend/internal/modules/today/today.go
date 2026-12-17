@@ -95,7 +95,7 @@ type Sources interface {
 type JobMatches struct {
 	JobID  string
 	People []Named
-	At     time.Time // when the newest was found
+	At     time.Time // when the newest was noted, shown or not (the row's key: only someone new makes it anew)
 }
 
 // Named is a candidate and their name.

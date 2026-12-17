@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -32,6 +33,10 @@ func TestBolaTellsTheOwnerWhenSomeoneNewCouldFitTheirJob(t *testing.T) {
 	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Talent Acquisition Lead",
 		"description": "Own hiring for our engineering teams: sourcing, interviews and offers."})
 	a.createCandidate(rec, map[string]any{"firstName": "Aina", "lastName": "Yusof", "currentTitle": "Senior Recruiter"})
+	// Cara was there all along, marked not for the job until later.
+	cara := a.createCandidate(rec, map[string]any{"firstName": "Cara", "lastName": "Tan", "currentTitle": "Headhunter"})
+	res := a.request(http.MethodPut, "/v1/matches/dismissals", rec, map[string]any{"jobId": job.Id, "candidateId": cara.Id})
+	require.Less(t, res.Status, 300, "%s", res.Body)
 	a.request(http.MethodGet, "/v1/meaning/status", rec, nil) // meaning starts reading the company's candidates
 	readByMeaning(t, a, aiConn, tenant.ID)
 
@@ -96,6 +101,14 @@ func TestBolaTellsTheOwnerWhenSomeoneNewCouldFitTheirJob(t *testing.T) {
 	n, _ = alerts()
 	assert.Equal(t, 1, n, "a later check does not note her again")
 
+	// Cara shows up once undone, but she was in HyPlug before the job's first check: no alert.
+	res = a.request(http.MethodDelete, "/v1/matches/dismissals?jobId="+job.Id+"&candidateId="+cara.Id, rec, nil)
+	require.Less(t, res.Status, 300, "%s", res.Body)
+	watch()
+	n, baseline = alerts()
+	assert.Equal(t, 1, n, "someone there all along is not new, however the ranking shifts")
+	assert.Equal(t, 2, baseline, "she is noted, with no alert")
+
 	rows := matchRows(rec)
 	require.Len(t, rows, 1)
 	row := rows[0]
@@ -110,7 +123,7 @@ func TestBolaTellsTheOwnerWhenSomeoneNewCouldFitTheirJob(t *testing.T) {
 	assert.Empty(t, matchRows(owner), "only the job's owner is told")
 
 	// Bola reads the row, the name as a label.
-	res := a.ask(rec, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "What should I do today?"})
+	res = a.ask(rec, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "What should I do today?"})
 	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	var answer api.AssistantAnswer
 	res.JSON(&answer)
@@ -125,6 +138,54 @@ func TestBolaTellsTheOwnerWhenSomeoneNewCouldFitTheirJob(t *testing.T) {
 
 	a.addToJob(rec, job.Id, bea.Id)
 	assert.Empty(t, matchRows(rec), "once on the job, no longer an alert")
+}
+
+// Done on a Possible match row holds until someone new is found: putting
+// the newest of those found on the job does not bring the row back with the
+// rest (its key is the newest noted, shown or not).
+func TestAPossibleMatchDoneStaysDoneWhenTheNewestIsPutOnTheJob(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(rec, map[string]any{"name": "Bluewater Logistics"})
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Talent Acquisition Lead"})
+	older := a.createCandidate(rec, map[string]any{"firstName": "Aina", "lastName": "Yusof"})
+	newer := a.createCandidate(rec, map[string]any{"firstName": "Bea", "lastName": "Lim"})
+	note := func(candidateID, ago string) {
+		t.Helper()
+		_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO match_alert (tenant_id, job_id, candidate_id, found_at)
+			VALUES ($1, $2, $3, now() - $4::interval)`, tenant.ID, job.Id, candidateID, ago)
+		require.NoError(t, err)
+	}
+	rows := func() []api.TodayItem {
+		t.Helper()
+		var out []api.TodayItem
+		for _, it := range a.today(rec, "").Items {
+			if it.Kind == api.TodayKindPossibleMatch {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	note(older.Id, "2 hours")
+	note(newer.Id, "1 hour")
+	got := rows()
+	require.Len(t, got, 1)
+	assert.Equal(t, "Bea Lim, Aina Yusof", got[0].Why)
+	res := a.markToday(rec, got[0].Key, "done")
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	require.Empty(t, rows())
+
+	a.addToJob(rec, job.Id, newer.Id)
+	assert.Empty(t, rows(), "nobody new was found: Done holds")
+
+	someone := a.createCandidate(rec, map[string]any{"firstName": "Farah", "lastName": "Aziz"})
+	note(someone.Id, "0 minutes")
+	got = rows()
+	require.Len(t, got, 1, "someone new makes the row anew")
+	assert.Equal(t, "Farah Aziz, Aina Yusof", got[0].Why)
 }
 
 // A job whose owner may not find candidates (no documents:read) is passed
@@ -145,7 +206,49 @@ func TestBolaWatchPassesOverAJobItsOwnerMayNotSearch(t *testing.T) {
 	require.True(t, queued)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	var baselined bool
-	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT baselined FROM match_watch WHERE tenant_id = $1 AND job_id = $2`,
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT baselined_at IS NOT NULL FROM match_watch WHERE tenant_id = $1 AND job_id = $2`,
 		tenant.ID, job.Id).Scan(&baselined))
 	assert.False(t, baselined, "waits an hour, its first check still to come")
+}
+
+// Without the meaning model in the AI worker, a job still has its first
+// full check (only the AI check's strong fits can be noted then), instead
+// of waiting for a model that may never come.
+func TestBolaWatchChecksJobsWithoutTheMeaningModel(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	rec := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnFor(t)
+	company := a.createCompany(rec, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "Accountant", "description": "Bookkeeping and ledger reconciliations."})
+
+	watch := func() {
+		t.Helper()
+		_, err := testutil.Current.Admin.Exec(ctx, `UPDATE match_watch SET checked_at = now() - interval '2 hours' WHERE tenant_id = $1`, tenant.ID)
+		require.NoError(t, err)
+		_, err = a.modules.Matching.ScheduleWatch(ctx, tenant.ID)
+		require.NoError(t, err)
+		runCoreJobsUntilIdle(t, a, tenant.ID)
+	}
+	baselined := func() bool {
+		t.Helper()
+		var done bool
+		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT baselined_at IS NOT NULL FROM match_watch WHERE tenant_id = $1 AND job_id = $2`,
+			tenant.ID, job.Id).Scan(&done))
+		return done
+	}
+	watch() // asks for the job to be read by meaning
+	assert.False(t, baselined(), "waits while the job is being read")
+	asked, ok := claimAIJobOfKind(t, aiConn, tenant.ID, api.JobKindMeaningReadQuery)
+	require.True(t, ok)
+	var q api.MeaningReadQueryJob
+	require.NoError(t, json.Unmarshal(asked.Payload, &q))
+	yes := true
+	answerAIJob(t, a, aiConn, asked, api.JobKindMeaningQueryRead, api.MeaningQueryReadJob{
+		QueryId: q.QueryId, Model: "none", Unavailable: &yes, Needs: []api.MeaningNeedRead{},
+	})
+	watch()
+	assert.True(t, baselined(), "no model: checked on what there is")
 }

@@ -23,7 +23,7 @@ func TestAPossibleMatchRowNamesTheFirstFewAndCountsTheRest(t *testing.T) {
 	assert.Equal(t, "possible_match:job_1:"+"1797498000", r.Key, "a later find makes the row anew")
 	assert.Equal(t, []Text{strong("5 possible candidates"), plain(" for Talent Acquisition Lead · Bluewater Logistics")}, r.Title)
 	assert.Equal(t, "Dana Lim, Arif Rahman, Mei Tan and 2 more", r.Why)
-	assert.Equal(t, []string{"c1", "c2", "c3", "c4", "c5"}, r.People, "for Bola to take every name out")
+	assert.Equal(t, []string{"c1", "c2", "c3"}, r.People, "those named, for Bola to take the names out (not everyone found: each gets a label)")
 	assert.Equal(t, Action{Kind: "open", Label: "See them", Href: "#/jobs/job_1"}, r.Action)
 	assert.Equal(t, CatCandidates, r.Category)
 	assert.Empty(t, r.Refs.CandidateID)

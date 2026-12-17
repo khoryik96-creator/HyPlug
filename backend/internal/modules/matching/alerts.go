@@ -19,7 +19,10 @@ type MatchedCandidate struct{ ID, Name string }
 type JobMatches struct {
 	JobID      string
 	Candidates []MatchedCandidate
-	Newest     time.Time // when the newest was found
+	// Newest is when the newest was noted, shown or not: someone since put on
+	// the job (or marked not for it) does not change it, so the Today row's
+	// Done stays until someone new is found.
+	Newest time.Time
 }
 
 // NewMatches returns, for these jobs, who the hourly check found since
@@ -58,7 +61,7 @@ func (s *Service) newMatches(ctx context.Context, tx pgx.Tx, jobIDs []string, si
 		if err != nil {
 			return nil, err
 		}
-		jm := JobMatches{JobID: jobID}
+		jm := JobMatches{JobID: jobID, Newest: byJob[jobID][0].FoundAt} // the newest first
 		for _, r := range byJob[jobID] {
 			b, ok := briefs[r.CandidateID]
 			if !ok || skip[r.CandidateID] {
@@ -68,9 +71,6 @@ func (s *Service) newMatches(ctx context.Context, tx pgx.Tx, jobIDs []string, si
 				return nil, err
 			} else if no {
 				continue
-			}
-			if len(jm.Candidates) == 0 {
-				jm.Newest = r.FoundAt
 			}
 			jm.Candidates = append(jm.Candidates, MatchedCandidate{ID: r.CandidateID, Name: b.Name})
 		}

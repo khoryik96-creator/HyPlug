@@ -22,7 +22,7 @@ type AddMatchAlertsParams struct {
 	CandidateIds []string
 }
 
-// Who was found for a job, noted once (baseline: on the job's first check, no alert).
+// Who was found for a job, noted once (baseline: there before the job's first check, no alert).
 func (q *Queries) AddMatchAlerts(ctx context.Context, arg AddMatchAlertsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, addMatchAlerts, arg.JobID, arg.Baseline, arg.CandidateIds)
 	if err != nil {
@@ -719,8 +719,10 @@ func (q *Queries) LockTalentSearch(ctx context.Context, id string) (TalentSearch
 }
 
 const markWatched = `-- name: MarkWatched :exec
-INSERT INTO match_watch (tenant_id, job_id, checked_at, baselined) VALUES (app_current_tenant(), $1, now(), $2)
-ON CONFLICT (tenant_id, job_id) DO UPDATE SET checked_at = now(), baselined = match_watch.baselined OR excluded.baselined
+INSERT INTO match_watch (tenant_id, job_id, checked_at, baselined_at)
+VALUES (app_current_tenant(), $1, now(), CASE WHEN $2::boolean THEN now() END)
+ON CONFLICT (tenant_id, job_id) DO UPDATE SET checked_at = now(),
+  baselined_at = coalesce(match_watch.baselined_at, excluded.baselined_at)
 `
 
 type MarkWatchedParams struct {
@@ -728,6 +730,7 @@ type MarkWatchedParams struct {
 	Baselined bool
 }
 
+// A check done (baselined: it was a full one; the first full check's time is kept).
 func (q *Queries) MarkWatched(ctx context.Context, arg MarkWatchedParams) error {
 	_, err := q.db.Exec(ctx, markWatched, arg.JobID, arg.Baselined)
 	return err
@@ -944,13 +947,13 @@ func (q *Queries) UndismissForJob(ctx context.Context, arg UndismissForJobParams
 }
 
 const watchCheckedAt = `-- name: WatchCheckedAt :many
-SELECT job_id, checked_at, baselined FROM match_watch WHERE job_id = ANY($1::text[])
+SELECT job_id, checked_at, baselined_at FROM match_watch WHERE job_id = ANY($1::text[])
 `
 
 type WatchCheckedAtRow struct {
-	JobID     string
-	CheckedAt time.Time
-	Baselined bool
+	JobID       string
+	CheckedAt   time.Time
+	BaselinedAt *time.Time
 }
 
 // Bola's alerts (1.218.0): when each job's possible candidates were last
@@ -964,7 +967,7 @@ func (q *Queries) WatchCheckedAt(ctx context.Context, jobIds []string) ([]WatchC
 	var items []WatchCheckedAtRow
 	for rows.Next() {
 		var i WatchCheckedAtRow
-		if err := rows.Scan(&i.JobID, &i.CheckedAt, &i.Baselined); err != nil {
+		if err := rows.Scan(&i.JobID, &i.CheckedAt, &i.BaselinedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

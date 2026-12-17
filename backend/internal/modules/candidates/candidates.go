@@ -136,3 +136,14 @@ func (m *Module) ViewIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id st
 	}
 	return m.service.loadView(ctx, tx, m.service.users, p, fromRow(row))
 }
+
+// AddedAt returns when candidates were added (missing ones are left out),
+// in the caller's transaction (Bola's alerts, 1.218.0).
+func (m *Module) AddedAt(ctx context.Context, tx pgx.Tx, ids []string) (map[string]time.Time, error) {
+	rows, err := store.New(tx).CandidatesAddedAt(ctx, ids)
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.CreatedAt
+	}
+	return out, err
+}

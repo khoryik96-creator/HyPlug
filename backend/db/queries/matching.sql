@@ -128,13 +128,16 @@ UPDATE talent_search_writing
 -- Bola's alerts (1.218.0): when each job's possible candidates were last
 -- checked for new ones, and who was found once each.
 -- name: WatchCheckedAt :many
-SELECT job_id, checked_at, baselined FROM match_watch WHERE job_id = ANY(@job_ids::text[]);
+SELECT job_id, checked_at, baselined_at FROM match_watch WHERE job_id = ANY(@job_ids::text[]);
 
+-- A check done (baselined: it was a full one; the first full check's time is kept).
 -- name: MarkWatched :exec
-INSERT INTO match_watch (tenant_id, job_id, checked_at, baselined) VALUES (app_current_tenant(), @job_id, now(), @baselined)
-ON CONFLICT (tenant_id, job_id) DO UPDATE SET checked_at = now(), baselined = match_watch.baselined OR excluded.baselined;
+INSERT INTO match_watch (tenant_id, job_id, checked_at, baselined_at)
+VALUES (app_current_tenant(), @job_id, now(), CASE WHEN @baselined::boolean THEN now() END)
+ON CONFLICT (tenant_id, job_id) DO UPDATE SET checked_at = now(),
+  baselined_at = coalesce(match_watch.baselined_at, excluded.baselined_at);
 
--- Who was found for a job, noted once (baseline: on the job's first check, no alert).
+-- Who was found for a job, noted once (baseline: there before the job's first check, no alert).
 -- name: AddMatchAlerts :execrows
 INSERT INTO match_alert (tenant_id, job_id, candidate_id, baseline)
 SELECT app_current_tenant(), @job_id, c, @baseline FROM unnest(@candidate_ids::text[]) AS c

@@ -3,8 +3,10 @@ package matching
 // Bola's alerts (1.218.0): every hour the worker checks each company's open
 // and on-hold jobs for new possible candidates, as each job's owner (so it
 // finds only who they may see), and notes those found as a strong or good
-// match once each. A job's first check notes who is there already, with no
-// alert; the owner's Today list shows the new ones (NewMatches).
+// match once each. Only someone added to HyPlug, or with a new CV, since the
+// job's first full check is new for it: anyone else found (there all along,
+// however the ranking shifts) is noted with no alert. The owner's Today list
+// shows the new ones (NewMatches).
 
 import (
 	"context"
@@ -39,6 +41,9 @@ type Watch interface {
 	// ActAs returns a user as they are signed in (identity); false when
 	// they cannot sign in (removed, suspended).
 	ActAs(ctx context.Context, tx pgx.Tx, userID string) (authz.Principal, bool, error)
+	// Arrived returns when each candidate was added or last sent a CV,
+	// whichever is later (candidates, documents; missing ones left out).
+	Arrived(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]time.Time, error)
 }
 
 // UseWatch turns the hourly check on (internal/app wires it).
@@ -70,13 +75,13 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 type dueJob struct {
 	id    string
 	as    authz.Principal
-	first bool // never checked: who is found is noted with no alert
+	since *time.Time // its first full check (nil: this is it, and who is found is noted with no alert)
 }
 
 // watch checks the company's jobs due a check. A job that cannot be
 // checked as its owner (none, or they may not find candidates), or not
-// fully yet (no text, its reading by meaning not ready), waits an hour, its
-// first check (no alert) still to come.
+// fully yet (no text, the job still being read by meaning), waits an hour,
+// its first full check still to come.
 func (s *Service) watch(ctx context.Context, job jobqueue.Job) error {
 	if s.watcher == nil {
 		return nil
@@ -96,9 +101,9 @@ func (s *Service) watch(ctx context.Context, job jobqueue.Job) error {
 		if err != nil {
 			return err
 		}
-		checked, baselined := make(map[string]time.Time, len(rows)), map[string]bool{}
+		checked, baselined := make(map[string]time.Time, len(rows)), map[string]*time.Time{}
 		for _, r := range rows {
-			checked[r.JobID], baselined[r.JobID] = r.CheckedAt, r.Baselined
+			checked[r.JobID], baselined[r.JobID] = r.CheckedAt, r.BaselinedAt
 		}
 		for _, j := range DueForWatch(jobs, checked, s.now(), watchPerRun) {
 			p, ok, err := s.actAs(ctx, tx, j.OwnerID)
@@ -109,7 +114,7 @@ func (s *Service) watch(ctx context.Context, job jobqueue.Job) error {
 				skipped = append(skipped, j.ID)
 				continue
 			}
-			due = append(due, dueJob{id: j.ID, as: p, first: !baselined[j.ID]})
+			due = append(due, dueJob{id: j.ID, as: p, since: baselined[j.ID]})
 		}
 		for _, id := range skipped {
 			if err := store.New(tx).MarkWatched(ctx, store.MarkWatchedParams{JobID: id}); err != nil {
@@ -144,24 +149,55 @@ func (s *Service) actAs(ctx context.Context, tx pgx.Tx, userID string) (authz.Pr
 }
 
 // watchJob notes who a job's possible candidates now find as a strong or
-// good match, once each, in the owner's transaction.
+// good match, once each, in the owner's transaction: as new only those who
+// arrived (were added, or sent a CV) since the job's first full check.
+// Without the meaning model the AI check's strong fits are still noted;
+// the arrival rule keeps everyone already there from counting as new once
+// a model comes.
 func (s *Service) watchJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	q := store.New(tx)
 	possible, err := s.suggestIn(ctx, tx, d.as, d.id)
 	if err != nil {
 		return err
 	}
-	if possible.NeedsText || (possible.Meaning != nil && possible.Meaning.Status != api.MeaningOutcomeStatusReady) {
-		// No text to match on, or being read by meaning, or meaning is
-		// unavailable: checked again in an hour, its first check still to come.
+	if possible.NeedsText || (possible.Meaning != nil && possible.Meaning.Status == api.MeaningOutcomeStatusReading) {
+		// No text to match on, or the job is being read by meaning:
+		// checked again in an hour, its first full check still to come.
 		return q.MarkWatched(ctx, store.MarkWatchedParams{JobID: d.id})
 	}
 	if found := Alertable(possible.Items); len(found) > 0 {
-		if _, err := q.AddMatchAlerts(ctx, store.AddMatchAlertsParams{JobID: d.id, CandidateIds: found, Baseline: d.first}); err != nil {
+		arrived, err := s.watcher.Arrived(ctx, tx, found)
+		if err != nil {
 			return err
+		}
+		fresh, known := NewSince(found, arrived, d.since)
+		for _, batch := range []struct {
+			ids      []string
+			baseline bool
+		}{{fresh, false}, {known, true}} {
+			if len(batch.ids) == 0 {
+				continue
+			}
+			if _, err := q.AddMatchAlerts(ctx, store.AddMatchAlertsParams{JobID: d.id, CandidateIds: batch.ids, Baseline: batch.baseline}); err != nil {
+				return err
+			}
 		}
 	}
 	return q.MarkWatched(ctx, store.MarkWatchedParams{JobID: d.id, Baselined: true})
+}
+
+// NewSince splits who was found into those new for a job (arrived after its
+// first full check) and those already there (arrived before, or when not
+// known); on the first check (since nil) everyone was already there.
+func NewSince(found []string, arrived map[string]time.Time, since *time.Time) (fresh, known []string) {
+	for _, id := range found {
+		if at, ok := arrived[id]; since != nil && ok && at.After(*since) {
+			fresh = append(fresh, id)
+		} else {
+			known = append(known, id)
+		}
+	}
+	return fresh, known
 }
 
 // DueForWatch picks the jobs to check now, at most limit: those never
