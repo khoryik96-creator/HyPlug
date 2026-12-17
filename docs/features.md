@@ -1185,6 +1185,10 @@ when Bola says the AI is not set up). The **microphone** (for those who may
 dictate) records a question, HyPlug's Whisper writes it out and Bola asks it at
 once; said aloud, "find Dana Lim" is a /find. Only for those who may use the AI
 assistant. Next steps are in the Bola proposal (skills, voice, missions).
+The chat can be **minimised** (1.214.0): it folds into a small bar at the
+bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
+double-click on the ball; an answer that comes in meanwhile shows as "New
+answer" on the bar.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

@@ -32,8 +32,9 @@ export function useBolaChat(enabled: boolean) {
  * own records without the AI. The mic asks aloud: HyPlug's Whisper writes the
  * words out and Bola asks them (or runs a spoken /find).
  */
-export function BolaChat({ side, permissions, onSide, onClose }: {
-  side: BolaSide; permissions: Permission[]; onSide: (side: BolaSide) => void; onClose: () => void;
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose }: {
+  side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
+  onSide: (side: BolaSide) => void; onClose: () => void;
 }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: assistantKey, queryFn: async () => unwrap(await api.GET("/v1/assistant")) });
@@ -62,9 +63,17 @@ export function BolaChat({ side, permissions, onSide, onClose }: {
     ...messages.map((m) => ({ at: Date.parse(m.createdAt), m, f: undefined })),
     ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f })),
   ].sort((a, b) => a.at - b.at);
-  useEffect(() => { box.current?.focus(); }, []);
   const newest = chat.data?.[0]?.status ?? null; // its answer coming in scrolls too
-  useEffect(() => { const b = body.current; if (b) b.scrollTop = b.scrollHeight; }, [count, newest]);
+  const restore = useRef<HTMLButtonElement>(null);
+  // Focus follows: to the box when open, to the bar's Open button when folded (the Minimise button is gone).
+  useEffect(() => { (minimised ? restore.current : box.current)?.focus(); }, [minimised]);
+  useEffect(() => { const b = body.current; if (b) b.scrollTop = b.scrollHeight; }, [count, newest, minimised]);
+  // Folded to a bar, an answer that comes in shows as "New answer" until the chat is opened again.
+  const [seen, setSeen] = useState({ newest, minimised, unseen: false }); // worked out while rendering, as React advises
+  if (seen.newest !== newest || seen.minimised !== minimised) {
+    setSeen({ newest, minimised, unseen: minimised && (seen.unseen || (seen.newest === "queued" && newest !== "queued")) });
+  }
+  const unseen = seen.unseen;
 
   const enabled = status.data?.enabled ?? false;
   const busy = ask.isPending || find.isPending;
@@ -87,23 +96,29 @@ export function BolaChat({ side, permissions, onSide, onClose }: {
   };
   const other: BolaSide = side === "right" ? "left" : "right";
   const thinking = messages.some((m) => m.status === "queued");
-  const mood = !status.data ? "" : !enabled ? "No AI yet · /find still works" : thinking ? "Thinking…" : "Ready · pass it to Bola";
+  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI yet · /find still works" : thinking ? "Thinking…" : "Ready · pass it to Bola";
+  const chevron = (d: string) => (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  );
   return (
-    <section id="bola-chat" className={`bola-chat ${side}`} role="dialog" aria-label="Bola"
+    <section id="bola-chat" className={`bola-chat ${side}${minimised ? " min" : ""}`} role="dialog" aria-label="Bola"
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
-      <header className="bola-chat-head bola-aurora">
+      <header className="bola-chat-head bola-aurora" onClick={minimised ? () => { onMinimise(false); } : undefined}>
         <BolaOrb size="m" thinking={thinking} />
         <span className="bola-chat-title"><strong>Bola</strong>
-          {mood && <span><i className={`bola-dot${!enabled ? " off" : thinking ? " busy" : ""}`} aria-hidden="true" />{mood}</span>}
+          {mood && <span><i className={`bola-dot${unseen ? " new" : !enabled ? " off" : thinking ? " busy" : ""}`} aria-hidden="true" />{mood}</span>}
         </span>
-        <button type="button" className="icon-action" aria-label={`Move to the bottom ${other}`} data-tip={`Move to the bottom ${other}`} onClick={() => { onSide(other); }}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {other === "left" ? <path d="M10 6 4 12l6 6M4 12h16" /> : <path d="m14 6 6 6-6 6M20 12H4" />}
-          </svg>
-        </button>
-        <button type="button" className="icon-action" aria-label="Back to a ball" data-tip="Back to a ball" onClick={onClose}><CloseIcon /></button>
+        {minimised
+          ? <button ref={restore} type="button" className="icon-action" aria-label="Open the chat" data-tip="Open the chat" onClick={(e) => { e.stopPropagation(); onMinimise(false); }}>{chevron("m6 15 6-6 6 6")}</button>
+          : <>
+            <button type="button" className="icon-action" aria-label={`Move to the bottom ${other}`} data-tip={`Move to the bottom ${other}`} onClick={() => { onSide(other); }}>
+              {chevron(other === "left" ? "M10 6 4 12l6 6M4 12h16" : "m14 6 6 6-6 6M20 12H4")}
+            </button>
+            <button type="button" className="icon-action" aria-label="Minimise" data-tip="Minimise" onClick={() => { onMinimise(true); }}>{chevron("m6 9 6 6 6-6")}</button>
+          </>}
+        <button type="button" className="icon-action" aria-label="Back to a ball" data-tip="Back to a ball" onClick={(e) => { e.stopPropagation(); onClose(); }}><CloseIcon /></button>
       </header>
-      <div ref={body} className="bola-chat-body" aria-live="polite">
+      <div ref={body} className="bola-chat-body" aria-live="polite" hidden={minimised}>
         <ErrorMessage error={status.error ?? chat.error ?? ask.error} />
         {status.data && !enabled && (
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
@@ -137,9 +152,9 @@ export function BolaChat({ side, permissions, onSide, onClose }: {
           </div>
         ))}
       </div>
-      <form className="bola-chat-ask bola-aurora" onSubmit={send}>
+      <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>
         <div className="bola-pill">
-          <textarea ref={box} rows={1} maxLength={1000} aria-label="Ask Bola" placeholder={enabled ? "Ask Bola anything…" : "/find a name, email or phone"}
+          <textarea ref={box} rows={1} maxLength={1000} aria-label="Ask Bola"
             value={text} onChange={(e) => { setText(e.target.value); }} onKeyDown={keys} />
           {permissions.includes("dictations:create") && <DictateButton what="your question to Bola" onText={(said) => { send(undefined, said); }} />}
           <button type="submit" className="bola-send" aria-label="Send" data-tip="Send" disabled={!text.trim() || busy || (!enabled && !isFind)}>

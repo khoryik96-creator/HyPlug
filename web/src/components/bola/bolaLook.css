@@ -75,6 +75,7 @@
 .bola-dot { width: 7px; height: 7px; border-radius: 50%; background: #3ccf8e; box-shadow: 0 0 0 2px rgba(60, 207, 142, 0.25); }
 .bola-dot.busy { background: #b89cff; box-shadow: 0 0 0 2px rgba(184, 156, 255, 0.3); animation: bola-pulse 1.2s ease-in-out infinite; }
 .bola-dot.off { background: #9a94ad; box-shadow: none; }
+.bola-dot.new { background: #ffb35c; box-shadow: 0 0 0 2px rgba(255, 179, 92, 0.3); }
 @keyframes bola-pulse { 50% { opacity: 0.35; } }
 
 .bola-chat-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0.9rem 0.85rem; display: flex; flex-direction: column; gap: 0.65rem; background: var(--surface); }
@@ -132,7 +133,15 @@
 .bola-hint { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0.4rem 0.4rem 0; font-size: 0.7rem; color: rgba(255, 255, 255, 0.55); }
 .bola-hint kbd { font: inherit; font-weight: 600; color: rgba(255, 255, 255, 0.8); }
 
+/* Minimised (1.214.0): only the top is left, a small bar at the bottom; a click on it opens the chat again. */
+.bola-chat.min { width: 300px; height: auto; }
+.bola-chat.min .bola-chat-head { cursor: pointer; padding-block: 0.55rem; }
+.bola-chat.min .bola-orb.m { width: 28px; height: 28px; }
+.bola-chat.min .bola-chat-title strong { font-size: 1.15rem; }
+.bola-chat [hidden] { display: none; }
+
 @media (max-width: 520px) {
   .bola-chat, .bola-chat.left, .bola-chat.right { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(70dvh, calc(100dvh - 90px)); }
+  .bola-chat.min { height: auto; }
   .bola-hint span:last-child { display: none; } /* phones have no Shift key to hint at */
 }

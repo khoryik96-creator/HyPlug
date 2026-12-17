@@ -22,7 +22,7 @@ const answer = (id: string, question: string, status: "queued" | "done" | "faile
 function serve(items: unknown[], enabled = true) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/assistant") return Promise.resolve(ok({ enabled, usedPercent: 10 }));
-    if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items }));
+    if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items: [...items] })); // a fresh list each time, as from the server
     return Promise.reject(new Error(`unexpected GET ${path}`));
   }) as never);
 }
@@ -123,7 +123,7 @@ describe("Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     const mic = await screen.findByRole("button", { name: "Speak your question to Bola" });
-    await screen.findByPlaceholderText("Ask Bola anything…");
+    await screen.findByText("Ready · pass it to Bola"); // the AI is known to be on
     said = "Who interviews today?";
     fireEvent.click(mic);
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
@@ -165,7 +165,7 @@ describe("Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     const box = await screen.findByLabelText<HTMLTextAreaElement>("Ask Bola");
-    await screen.findByPlaceholderText("Ask Bola anything…");
+    await screen.findByText("Ready · pass it to Bola"); // the AI is known to be on
     fireEvent.change(box, { target: { value: "Who to call?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
@@ -193,5 +193,29 @@ describe("Bola", () => {
     await within(chat).findByText("Who to call?");
     const asked = [...chat.querySelectorAll(".bola-msg.you")].map((n) => n.textContent);
     expect(asked).toEqual(["Good morning", "/find Dana", "Who to call?"]);
+  });
+
+  it("folds down to a bar at the bottom and opens up again; an answer that comes in shows as New answer (1.214.0)", async () => {
+    const items = [answer("a1", "Who to call?", "queued")];
+    serve(items);
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    const ball = screen.getByRole("button", { name: "Bola" });
+    fireEvent.doubleClick(ball);
+    const chat = await screen.findByRole("dialog");
+    const box = within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola");
+    expect(box.getAttribute("placeholder"), "an empty box, no placeholder text").toBeNull();
+    fireEvent.click(within(chat).getByRole("button", { name: "Minimise" }));
+    expect(chat.className).toContain("min");
+    expect(box.closest("form")?.hidden, "only the bar is left").toBe(true);
+    await waitFor(() => { expect(document.activeElement, "focus stays in the bar").toBe(within(chat).getByRole("button", { name: "Open the chat" })); });
+    items[0] = answer("a1", "Who to call?", "done", "Dana first.");
+    expect(await within(chat).findByText("New answer", {}, { timeout: 4000 })).toBeTruthy();
+    fireEvent.click(within(chat).getByRole("button", { name: "Open the chat" }));
+    expect(chat.className).not.toContain("min");
+    expect(within(chat).queryByText("New answer"), "seen once opened").toBeNull();
+    await waitFor(() => { expect(document.activeElement).toBe(box); });
+    fireEvent.click(within(chat).getByRole("button", { name: "Minimise" }));
+    fireEvent.doubleClick(ball);
+    expect(screen.getByRole("dialog").className, "the ball opens a folded chat, not closes it").not.toContain("min");
   });
 });
