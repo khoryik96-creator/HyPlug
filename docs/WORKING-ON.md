@@ -21,11 +21,11 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 ### Bola: minimise to a bar, and Bola reads HyPlug (1.214.0, 1.215.0)
 - Who: Claude (account A), main session
-- Branch: claude/bola-minimise, then claude/bola-reads
-- Touches: web/src/components/bola/*; then backend/internal/modules/assistant (chat sections), internal/app wiring, contracts/modules/assistant.yaml, a new migration; VERSION, docs
+- Branch: claude/bola-reads (claude/bola-minimise merged as 1.214.0)
+- Touches: web/src/components/bola/*, owl/owlAsks.ts; backend/internal/modules/assistant (chat sections), today (ItemsIn, Item.People), pipeline (BriefsOf), platform/redact (ScrubTyped), internal/app wiring, contracts/modules/assistant.yaml, migration 00316; VERSION, docs
 - Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: in progress
-- Next: minimise the chat to a small bar at the bottom (as LinkedIn's); then Bola's chat reads the recruiter's Today list, open jobs, companies and candidates (unnamed to the AI, names put back for the reader)
+- State: 1.214.0 merged; 1.215.0 reviewed, in CI
+- Next: merge 1.215.0 when CI is green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
