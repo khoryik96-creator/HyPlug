@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.214.0
+- Bola's chat can be minimised: press the down arrow at its top and it folds into a small bar at the bottom, like a LinkedIn chat. Click the bar to open it again; if an answer comes in meanwhile, the bar says "New answer".
+- Bola's message box no longer has grey placeholder text.
+
 ## 1.213.1
 - The search box in the top bar is empty now, without the grey placeholder text. Click it, or press Ctrl+K, to search names, phones, companies and jobs as before.
 
