@@ -1482,6 +1482,7 @@ dialog.quick-add-dialog { box-sizing: border-box; width: min(46rem, calc(100% - 
 
 /* A new contact from their LinkedIn profile */
 .from-linkedin { display: grid; gap: 0.4rem; justify-items: start; }
+.from-linkedin:empty, .company-linkedin-fill:empty { display: none; }
 .linkedin-read { display: grid; gap: 0.4rem; font-size: 0.9rem; }
 .linkedin-read .row { flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 

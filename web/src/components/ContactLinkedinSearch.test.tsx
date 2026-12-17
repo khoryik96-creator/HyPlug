@@ -30,29 +30,47 @@ const change = (label: string, value: string) => {
 const SEARCH = "https://www.linkedin.com/search/results/people/?keywords=";
 
 describe("Search LinkedIn for a contact", () => {
-  it("on a new contact's form: waits for a name, then searches the name and company in a new tab", () => {
+  it("on a new contact's form: a search bar at the top, filled from the name until typed in, searching with the company", () => {
     reads({ items: [], nextCursor: null });
+    const post = vi.spyOn(api, "POST");
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
     renderWithClient(<ContactForm contact={null} company={{ id: contact.companyId, name: "Northwind Trading" }} onDone={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Search LinkedIn" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.queryByRole("link", { name: "Search LinkedIn" })).toBeNull();
+    const form = screen.getByRole("form", { name: "Add contact" });
+    const box = screen.getByLabelText<HTMLInputElement>("Search LinkedIn for the contact");
+    expect(form.querySelector("input, select, textarea")).toBe(box);
+    expect(screen.getByRole("button", { name: "Search" }).hasAttribute("disabled")).toBe(true);
 
     change("First name", "Dana");
     change("Last name", "Lim");
-    const link = screen.getByRole("link", { name: "Search LinkedIn" });
+    expect(box.value).toBe("Dana Lim");
+    let link = screen.getByRole("link", { name: "Search" });
     expect(link.getAttribute("href")).toBe(`${SEARCH}Dana+Lim+Northwind+Trading`);
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(screen.getByText(/then Fill in from LinkedIn/)).toBeTruthy();
+    expect(screen.getByText(/the form fills in from it\./)).toBeTruthy();
+
+    // Typed in the bar: that name is searched, whatever the name boxes say.
+    fireEvent.change(box, { target: { value: "Dana Lim Mei Ling" } });
+    change("First name", "D");
+    expect(box.value).toBe("Dana Lim Mei Ling");
+    link = screen.getByRole("link", { name: "Search" });
+    expect(link.getAttribute("href")).toBe(`${SEARCH}Dana+Lim+Mei+Ling+Northwind+Trading`);
+
+    // Enter searches in a new tab and never saves the contact.
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(opened).toHaveBeenCalledWith(`${SEARCH}Dana+Lim+Mei+Ling+Northwind+Trading`, "_blank", "noopener,noreferrer");
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("on the edit form of a contact with no LinkedIn profile, and not of one with a profile", () => {
     reads({ items: [], nextCursor: null });
     renderWithClient(<ContactForm contact={contact} onDone={vi.fn()} />);
-    expect(screen.getByRole("link", { name: "Search LinkedIn" }).getAttribute("href")).toBe(`${SEARCH}Dana+Lim+Northwind+Trading`);
+    expect(screen.getByLabelText<HTMLInputElement>("Search LinkedIn for the contact").value).toBe("Dana Lim");
+    expect(screen.getByRole("link", { name: "Search" }).getAttribute("href")).toBe(`${SEARCH}Dana+Lim+Northwind+Trading`);
+    expect(screen.getByText(/LinkedIn box and Save\./)).toBeTruthy();
     cleanup();
     renderWithClient(<ContactForm contact={{ ...contact, linkedinUrl: "https://www.linkedin.com/in/dana-lim" }} onDone={vi.fn()} />);
-    expect(screen.queryByRole("link", { name: "Search LinkedIn" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Search LinkedIn" })).toBeNull();
+    expect(screen.queryByLabelText("Search LinkedIn for the contact")).toBeNull();
   });
 
   it("on a contact's card: in place of a missing LinkedIn profile only", async () => {

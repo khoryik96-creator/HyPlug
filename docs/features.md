@@ -1449,10 +1449,13 @@ for each of their jobs, with **Score fit** / **Score again**.
   number, description) and replaces a guessed name with the company's own;
   what was typed stays, and differences are suggestions. The server never
   reads LinkedIn; with the HyPlug LinkedIn companion in the recruiter's
-  browser, **Fill in from LinkedIn** reads the company's About page there
-  (name, size, website, overview; CV Studio's access rules stop it at any
-  sign-in, check or restriction). LinkedIn's industry is kept only as a hint.
-  On Add company, **Find on LinkedIn** searches LinkedIn by the name typed
+  browser, the company's About page there is read by itself as soon as its
+  LinkedIn page is in the form (name, size, website, overview; CV Studio's
+  access rules stop it at any sign-in, check or restriction; Try again after
+  a failure), and a company in HyPlug with a LinkedIn page has **Update from
+  LinkedIn** (1.212.1): what LinkedIn says replaces what differs, the name
+  staying, until Save. LinkedIn's industry is kept only as a hint.
+  On Add company, **Find on LinkedIn** (the form's first row since 1.212.1) searches LinkedIn by the name typed
   (through the companion) and lists up to 5 companies with a ↗ link to each;
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
@@ -2396,10 +2399,13 @@ the ad you are viewing, and AI-suggested titles.
   stays. For those who may add companies; not where the company is fixed
   (a hiring contact added from the job form).
 - **A new contact from LinkedIn** ✅: on the Add contact form, their
-  LinkedIn profile and "Fill in from LinkedIn" (the companion, 1.3) fill in
-  their name and job title from the profile and say where LinkedIn shows them
-  now and since when; the companies in HyPlug that may be theirs are
-  offered, the one with the same LinkedIn page first (then similar names).
+  LinkedIn profile (read by itself once its link is in the box, 1.212.1; the
+  companion, 1.3) fills in their name and job title from the profile and
+  says where LinkedIn shows them now and since when; the companies in HyPlug
+  that may be theirs are offered, the one with the same LinkedIn page first
+  (then similar names). Editing a contact with a LinkedIn profile offers
+  **Update from LinkedIn** (1.212.1): their job title there now replaces the
+  one in the form (a name already there stays) until Save.
   An email that belongs to a contact already is flagged as you type it. Once
   saved, a contact with no email gets one guessed from colleagues' (then
   verified like every new address), and their time at the company is checked
@@ -2408,11 +2414,14 @@ the ad you are viewing, and AI-suggested titles.
   heading: from companion 1.10.2 the name is also read from the page's
   title ("Ana Lim | LinkedIn"), and a profile still drawing is waited for
   before saying "LinkedIn showed no name on this profile".
-  **Search LinkedIn** (1.211.0), beside the profile box, opens LinkedIn's
-  people search for the name typed and the chosen company (its legal suffix
-  left out) in a new tab, to copy the right profile's link back; editing a
-  contact with no profile offers it too, and a contact's card shows it in
-  place of a missing LinkedIn link. Nothing is read or kept by HyPlug.
+  **Search LinkedIn for the contact** (1.211.0; a search bar at the top of
+  the form since 1.212.1) takes the name, the First and Last name until
+  something is typed in it, and opens LinkedIn's people search for it and
+  the chosen company (its legal suffix left out, and not added twice) in a
+  new tab, to copy the right profile's link back; Enter searches, never
+  saving the form. Editing a contact with no profile offers it too, and a
+  contact's card shows a Search LinkedIn link in place of a missing LinkedIn
+  link. Nothing is read or kept by HyPlug.
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
   country, the job titles and how many pages; the titles are run as a few

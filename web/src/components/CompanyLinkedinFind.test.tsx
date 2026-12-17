@@ -52,6 +52,8 @@ describe("Add company: Find on LinkedIn", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(saved));
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} onSaved={vi.fn()} />);
     const box = await screen.findByLabelText<HTMLInputElement>("Find on LinkedIn");
+    expect(screen.getByRole("form", { name: "Add company" }).querySelector("input, select, textarea"), "the form's first field").toBe(box);
+    expect(box.closest(".field")?.classList.contains("full"), "on a row of its own").toBe(true);
     expect(box.value, "empty until a name is typed").toBe("");
     change("Name", "Contoh");
     expect(box.value, "prefilled from the name").toBe("Contoh");
