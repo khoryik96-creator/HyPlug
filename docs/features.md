@@ -1169,6 +1169,23 @@ speech reader (Whisper, as dictation; the language last chosen there) writes it
 out and Owl asks it. The first time, Chrome asks for the microphone in a tab
 of the companion's own (a side panel cannot ask).
 
+**Bola, the upgrade of Owl, in HyPlug itself ✅ (1.213.0, step 1)**: a small
+aurora orb (blue, purple, pink and orange, 24px like the bar's icons: the
+owner's choice of five designs) fixed in the top bar between the search and
+Outlook (on a phone, just before Outlook, the search having its own row). A
+**double-click** (a double tap on a phone; Enter or Space from the keyboard)
+turns it into a chat docked at the **bottom right**, and back; the arrow in
+the chat's header moves it to the **bottom left** and back, remembered in that
+browser; ✕ (*Back to a ball*) or Escape closes it. The orb swirls while Bola is
+thinking. The chat is Owl's (the same conversation as the companion's side
+panel, newest at the foot): a question goes to the agency's AI with its
+allowance, as Owl's do; **/find** a name, email or phone searches HyPlug's own
+records the person may read, with links (no AI; still there with the AI off,
+when Bola says the AI is not set up). The **microphone** (for those who may
+dictate) records a question, HyPlug's Whisper writes it out and Bola asks it at
+once; said aloud, "find Dana Lim" is a /find. Only for those who may use the AI
+assistant. Next steps are in the Bola proposal (skills, voice, missions).
+
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
 A fit score for a candidate on a job, with its reasons, so a recruiter can see
