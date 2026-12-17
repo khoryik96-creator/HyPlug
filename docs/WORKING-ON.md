@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Bola, step 1: the ball in the top bar and its docked chat (1.213.0)
+- Who: Claude (account A), main session
+- Branch: claude/bola-ball
+- Touches: web/src/components/bola/* (new), web/src/App.tsx (the ball between the search and Outlook), web/src/components/owl/owlAsks.ts (read only); VERSION, docs/whats-new.md, docs/roadmap.md, docs/features.md
+- Started: 17 Dec 2026    Last update: 17 Dec 2026
+- State: in progress
+- Next: Bola as a ball fixed between the search and Outlook; a double-click opens it as a chat box docked bottom left or bottom right (switchable, remembered), the same chat as Owl (history, /find); then the owner's next Bola steps (docs/bola-proposal.md on claude/contact-moves-bola-notes)
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
