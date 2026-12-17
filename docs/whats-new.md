@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.216.0
+- Bola now knows what you did for each client: every job (open, filled or closed), the fill rate, placements and how many days jobs took to fill. Ask "what jobs did we work on for Northwind?" or "which client fills fastest?".
+- Name a client and Bola goes through its jobs one by one: how many candidates were added, sent, interviewed, offered and placed. Check: ask Bola about one of your clients.
+
 ## 1.215.1
 - A recorded screening call is no longer cut down to a few words: each box gets full notes with every detail the person gave (companies, team size, reasons, other offers, conditions), and a short "yes" is kept with what it answered.
 - The call's Summary keeps the specifics too, still as bullet points. Check: sort your next recorded call into its boxes.

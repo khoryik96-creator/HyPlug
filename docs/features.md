@@ -1199,6 +1199,20 @@ typed in a question is swapped for its label too), never by name, email or
 phone; the answer row keeps which candidate each label is, and Bola (and the
 companion's chat) show the names again, or "a candidate" for one the reader may
 no longer see.
+Bola knows **each client's history** (1.216.0): the same chat question also
+gets every job of any status (the newest 2,000) grouped by client, in a line a
+client (the 25 with the most jobs): jobs by status, the fill rate (of the jobs
+that ended, filled or closed, the share filled), placements and the median days
+to fill (from a job opening to its first placement, as the performance report
+counts it). A client the question names, by its name without the legal words
+("Northwind Trading" for Northwind Trading Sdn Bhd) or by a first word only it
+has ("Northwind"), is written out job by job (40 at most): status, when it
+opened, how many candidates were added, sent, interviewed, offered and placed
+(one placed passed the interview and offer, as reports count it) and the days
+to its first placement. Counts only: no candidate, fee or amount (taken out of
+job titles too); the candidate counts only with pipeline:read, and nothing
+without jobs:read. So "what did we do for Bluewater?", "what is our fill rate
+with Northwind?" or "which client fills fastest?" get real answers.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

@@ -68,6 +68,12 @@ type Deps struct {
 		Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (Desk, error)
 		Names(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]string, error)
 	}
+	// Clients is what the agency did for each client (1.216.0): every job
+	// of any status by client and how far its candidates got (counts only),
+	// as the user may see it. Nil: Bola reads none.
+	Clients interface {
+		Clients(ctx context.Context, tx pgx.Tx, p authz.Principal) (ClientHistory, error)
+	}
 	// Zone is the company's time zone, for the days Catch me up gives
 	// (nil: UTC).
 	Zone *time.Location

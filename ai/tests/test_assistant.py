@@ -206,6 +206,38 @@ def test_bola_reads_the_recruiters_hyplug_and_calls_candidates_by_their_labels()
     assert "<<< The recruiter's HyPlug: their Today list >>>" in user
 
 
+def test_bola_answers_what_was_done_for_a_client_from_its_figures() -> None:
+    # Client history (1.216.0): jobs of any status per client, fill rate and days to fill, quoted as given.
+    ai = FakeProvider(
+        Completion(text="Fill rate 75% over 4 ended jobs.", model="m", input_tokens=10, output_tokens=5)
+    )
+    job = AssistantAskJob.model_validate(
+        {
+            "answerId": ANSWER_ID,
+            "kind": "question",
+            "subjectType": "chat",
+            "question": "What is our fill rate with Northwind?",
+            "sections": [
+                {
+                    "title": "The agency's clients: jobs, fill rate and time to fill",
+                    "text": "- Northwind Trading Sdn Bhd: 6 jobs (3 filled, 1 closed); fill rate 75%",
+                },
+                {
+                    "title": "Jobs for Northwind Trading Sdn Bhd, newest first",
+                    "text": "- Finance Manager: filled",
+                },
+            ],
+        }
+    )
+    out = result(assistant_ask.run(job, deps(ai)))
+    assert out.answer == "Fill rate 75% over 4 ended jobs."
+    [(system, user)] = ai.calls
+    assert "fill rate, placements and days to fill" in system
+    assert "quote its\nfigures as given" in system
+    assert "<<< The agency's clients: jobs, fill rate and time to fill >>>" in user
+    assert "<<< Jobs for Northwind Trading Sdn Bhd, newest first >>>" in user
+
+
 def test_market_insights_may_use_market_knowledge_marked_as_estimates() -> None:
     ai = FakeProvider(Completion(text="Talent supply\n- Tight.", model="m", input_tokens=10, output_tokens=5))
     r = result(assistant_ask.run(ask("market_map"), deps(ai)))

@@ -361,3 +361,8 @@ UPDATE job_order SET company_id = @company_id, contact_id = sqlc.narg(contact_id
   version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version AND imported_from IS NOT NULL
 RETURNING version;
+
+-- Every job, newest first, for Bola's client history (1.216.0): what the
+-- agency worked on for each client, open or not.
+-- name: JobHistory :many
+SELECT id, title, company_id, status, openings, created_at FROM job_order ORDER BY id DESC LIMIT @row_limit;

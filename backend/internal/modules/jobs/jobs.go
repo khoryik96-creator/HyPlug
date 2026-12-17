@@ -148,3 +148,21 @@ func (m *Module) Open(ctx context.Context, tx pgx.Tx, limit int, owners []string
 func (m *Module) IDsOwnedBy(ctx context.Context, tx pgx.Tx, owners []string) ([]string, error) {
 	return store.New(tx).JobIDsOwnedBy(ctx, owners)
 }
+
+// HistoryJob is a job of any status, for what the agency did for a client.
+type HistoryJob struct {
+	ID, Title, CompanyID, Status string // open, on_hold, filled or closed
+	Openings                     int
+	CreatedAt                    time.Time
+}
+
+// History returns the newest jobs of any status, at most limit, in the
+// caller's transaction (Bola's client history).
+func (m *Module) History(ctx context.Context, tx pgx.Tx, limit int) ([]HistoryJob, error) {
+	rows, err := store.New(tx).JobHistory(ctx, int32(limit)) //nolint:gosec // small constant
+	out := make([]HistoryJob, len(rows))
+	for i, r := range rows {
+		out[i] = HistoryJob{ID: r.ID, Title: r.Title, CompanyID: r.CompanyID, Status: r.Status, Openings: int(r.Openings), CreatedAt: r.CreatedAt}
+	}
+	return out, err
+}

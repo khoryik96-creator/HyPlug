@@ -782,6 +782,70 @@ func (q *Queries) JobActivity(ctx context.Context, jobIds []string) ([]JobActivi
 	return items, nil
 }
 
+const jobReach = `-- name: JobReach :many
+WITH furthest AS (
+  SELECT a.job_order_id,
+    max(array_position(ARRAY['applied', 'screening', 'submitted', 'interview', 'offer', 'placed']::text[], c.to_stage)) AS furthest,
+    min(c.changed_at) FILTER (WHERE c.to_stage = 'placed') AS placed_at
+  FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id
+  WHERE a.job_order_id = ANY($1::text[])
+  GROUP BY a.id
+)
+SELECT job_order_id,
+  count(*)::int AS added,
+  (count(*) FILTER (WHERE furthest >= 3))::int AS submitted,
+  (count(*) FILTER (WHERE furthest >= 4))::int AS interviewed,
+  (count(*) FILTER (WHERE furthest >= 5))::int AS offered,
+  (count(*) FILTER (WHERE furthest >= 6))::int AS placed,
+  coalesce(min(placed_at), now())::timestamptz AS first_placed_at -- now when never placed: read only with placed > 0
+FROM furthest
+GROUP BY job_order_id
+`
+
+type JobReachRow struct {
+	JobOrderID    string
+	Added         int32
+	Submitted     int32
+	Interviewed   int32
+	Offered       int32
+	Placed        int32
+	FirstPlacedAt time.Time
+}
+
+// How far each job's candidates got, ever (Bola's client history, 1.216.0):
+// per job, the candidates added and how many reached CV sent, interview,
+// offer and placed (one added straight at a later stage passed the earlier
+// ones, as reports count it), and its first placement (the first move to
+// placed, as reports' time to fill). Through each job's
+// own applications (application_job_idx) and their moves.
+func (q *Queries) JobReach(ctx context.Context, jobIds []string) ([]JobReachRow, error) {
+	rows, err := q.db.Query(ctx, jobReach, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobReachRow
+	for rows.Next() {
+		var i JobReachRow
+		if err := rows.Scan(
+			&i.JobOrderID,
+			&i.Added,
+			&i.Submitted,
+			&i.Interviewed,
+			&i.Offered,
+			&i.Placed,
+			&i.FirstPlacedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobStagePlans = `-- name: JobStagePlans :many
 SELECT job_order_id, steps FROM job_stage_plan WHERE job_order_id = ANY($1::text[])
 `

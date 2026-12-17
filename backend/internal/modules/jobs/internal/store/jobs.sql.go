@@ -896,6 +896,48 @@ func (q *Queries) JdPdfKey(ctx context.Context, id string) (*string, error) {
 	return pdf_key, err
 }
 
+const jobHistory = `-- name: JobHistory :many
+SELECT id, title, company_id, status, openings, created_at FROM job_order ORDER BY id DESC LIMIT $1
+`
+
+type JobHistoryRow struct {
+	ID        string
+	Title     string
+	CompanyID string
+	Status    string
+	Openings  int32
+	CreatedAt time.Time
+}
+
+// Every job, newest first, for Bola's client history (1.216.0): what the
+// agency worked on for each client, open or not.
+func (q *Queries) JobHistory(ctx context.Context, rowLimit int32) ([]JobHistoryRow, error) {
+	rows, err := q.db.Query(ctx, jobHistory, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobHistoryRow
+	for rows.Next() {
+		var i JobHistoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.CompanyID,
+			&i.Status,
+			&i.Openings,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobIDsOwnedBy = `-- name: JobIDsOwnedBy :many
 SELECT id FROM job_order WHERE owner_id = ANY($1::text[])
 `
