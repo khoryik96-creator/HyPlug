@@ -19,13 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Bola tells recruiters when a candidate could fit their jobs (1.218.0)
-- Who: Claude (account A), session "Bola"
-- Branch: claude/bola-match-alerts
-- Touches: matching module (a background check, new table), jobs module (tenant list), today module (a new row kind), web todayModel.ts, migration 00317
-- Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: in progress
-- Next: build, test, review, merge
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
