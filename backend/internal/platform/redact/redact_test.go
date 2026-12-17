@@ -75,3 +75,15 @@ func TestNamesInScriptsWithoutCapitalsAreFound(t *testing.T) {
 
 	assert.Equal(t, "a grace period", Scrub("a grace period", IdentityOf("Grace Tan", "", "")), "Latin keeps its rule: capitals only")
 }
+
+// What a recruiter types in a chat often has names in small letters ("has
+// siti replied?"): ScrubTyped takes them out too, but never an everyday word.
+func TestATypedNameIsTakenOutInSmallLettersToo(t *testing.T) {
+	siti := IdentityOf("Siti Aminah", "", "")
+	assert.Equal(t, "has siti replied?", ScrubWith("has siti replied?", siti, "X"), "a CV's rules: only with a capital")
+	assert.Equal(t, "has X replied? and X?", ScrubTyped("has siti replied? and aminah?", siti, "X"))
+	grace := IdentityOf("Grace Lim", "", "")
+	assert.Equal(t, "what grace period does X have?", ScrubTyped("what grace period does lim have?", grace, "X"), "an everyday word is not the person")
+	may := IdentityOf("May", "", "")
+	assert.Equal(t, "may I ask about X?", ScrubTyped("may I ask about May?", may, "X"))
+}

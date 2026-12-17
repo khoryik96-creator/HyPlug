@@ -22,6 +22,18 @@ describe("withNames", () => {
     expect(withNames("Call the Candidate 2.", people)).toBe("Call the candidate.");
   });
 
+  it("leaves a number with its unit after the word candidate as written", () => {
+    expect(withNames("You placed a candidate 2 weeks ago; chase the candidate 1 day after.", people))
+      .toBe("You placed a candidate 2 weeks ago; chase the candidate 1 day after.");
+    expect(withNames("Candidate 1 days ago became Candidate 12.", people)).toBe("Candidate 1 days ago became Arif Rahman.");
+  });
+
+  it("names several candidates at once", () => {
+    expect(withNames("Candidates 1 and 12 are at Interview; chase candidates 1, 2 or 12.", people))
+      .toBe("Dana Lim and Arif Rahman are at Interview; chase Dana Lim, a candidate or Arif Rahman.");
+    expect(withNames("Candidates 1 and 3 applied.", people)).toBe("Candidates 1 and 3 applied."); // one it does not know: as written
+  });
+
   it("leaves labels it does not know, and text with no people, as written", () => {
     expect(withNames("Candidate 3 is new.", people)).toBe("Candidate 3 is new.");
     expect(withNames("Candidate 1", [])).toBe("Candidate 1");

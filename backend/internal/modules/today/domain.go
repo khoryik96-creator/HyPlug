@@ -92,6 +92,7 @@ type Item struct {
 	Choices                    []string
 	Refs                       Refs
 	Draft                      *Draft
+	People                     []string // the candidates it names (a row about several names them in Why), for Bola to take out
 }
 
 // tier is where a kind ranks: lower first. Within a tier, what is due

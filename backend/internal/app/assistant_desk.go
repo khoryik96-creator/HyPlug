@@ -8,6 +8,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -37,7 +38,11 @@ func (a assistantDesk) Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (
 			for _, t := range it.Title {
 				words = append(words, t.Text)
 			}
-			d.Today = append(d.Today, assistant.ToDo{Kind: it.Kind, Text: strings.Join(words, ""), Why: it.Why, Due: it.Due, CandidateID: it.Refs.CandidateID})
+			named := slices.Clone(it.People)
+			if id := it.Refs.CandidateID; id != "" && !slices.Contains(named, id) {
+				named = append([]string{id}, named...)
+			}
+			d.Today = append(d.Today, assistant.ToDo{Kind: it.Kind, Text: strings.Join(words, ""), Why: it.Why, Due: it.Due, CandidateIDs: named})
 		}
 	}
 	if !p.Can(api.PermissionJobsRead) {
@@ -96,8 +101,10 @@ func (a assistantDesk) Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (
 func (a assistantDesk) todayNames(ctx context.Context, tx pgx.Tx, d *assistant.Desk) error {
 	var missing []string
 	for _, t := range d.Today {
-		if _, ok := d.Names[t.CandidateID]; t.CandidateID != "" && !ok {
-			missing = append(missing, t.CandidateID)
+		for _, id := range t.CandidateIDs {
+			if _, ok := d.Names[id]; id != "" && !ok && !slices.Contains(missing, id) {
+				missing = append(missing, id)
+			}
 		}
 	}
 	if len(missing) == 0 {

@@ -6,7 +6,6 @@ package assistant
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -55,6 +54,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				return chat{}, err
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
+			if Restarted(known, out.labels) { // the earlier answers' "Candidate 3" is someone else now
+				rows = nil
+			}
 		}
 		// The names of the chat's earlier candidates too, to take them out of what was typed.
 		var missing []string
@@ -100,15 +102,17 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 // left out: shown as "a candidate").
 func (s *Service) chatNames(ctx context.Context, tx pgx.Tx, rows []store.AssistantAnswer) (map[string]string, error) {
 	var ids []string
+	seen := map[string]bool{}
 	for _, r := range rows {
 		for _, id := range r.People {
-			if !slices.Contains(ids, id) {
+			if !seen[id] {
+				seen[id] = true
 				ids = append(ids, id)
 			}
 		}
 	}
 	if len(ids) == 0 || s.deps.Desk == nil {
-		return nil, nil
+		return map[string]string{}, nil
 	}
 	return s.deps.Desk.Names(ctx, tx, ids)
 }

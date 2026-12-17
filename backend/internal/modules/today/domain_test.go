@@ -161,8 +161,8 @@ func TestChasersAreDraftsToTheClientNamingTheJobAndHowMany(t *testing.T) {
 		},
 		Links: []Link{{ID: "shl_1", JobID: "job_1", ContactID: "cont_1", OpenedAt: now.AddDate(0, 0, -4), Waiting: 3}},
 		Apps: map[string]Application{
-			"appl_1": {ID: "appl_1", Stage: "submitted", CandidateName: "Daniel Ong", JobID: "job_1"},
-			"appl_2": {ID: "appl_2", Stage: "submitted", CandidateName: "Siti Aminah", JobID: "job_1"},
+			"appl_1": {ID: "appl_1", Stage: "submitted", CandidateID: "can_1", CandidateName: "Daniel Ong", JobID: "job_1"},
+			"appl_2": {ID: "appl_2", Stage: "submitted", CandidateID: "can_2", CandidateName: "Siti Aminah", JobID: "job_1"},
 		},
 		Jobs:     map[string]Job{"job_1": {ID: "job_1", Title: "HR Executive", Company: "Petronas Dagangan", ContactID: "cont_2"}},
 		Contacts: map[string]Contact{"cont_1": {ID: "cont_1", Name: "Kenji Lim", Email: "kenji@example.test"}, "cont_2": {ID: "cont_2", Name: "Aminah Yusof"}},
@@ -182,6 +182,7 @@ func TestChasersAreDraftsToTheClientNamingTheJobAndHowMany(t *testing.T) {
 	assert.Equal(t, "no_feedback:job_1", sub.Key)
 	assert.Equal(t, "2 candidates have been at Submitted for 7+ days · HR Executive · Petronas Dagangan", text(sub.Title))
 	assert.Equal(t, "Daniel Ong (9 days), Siti Aminah (8 days)", sub.Why)
+	assert.Equal(t, []string{"can_1", "can_2"}, sub.People, "who it names, so Bola can take their names out (1.215.0)")
 	assert.Equal(t, "cont_2", sub.Draft.ContactID, "the job's hiring contact")
 	assert.Contains(t, sub.Draft.Body, "the 2 candidates I submitted for the HR Executive role")
 	for _, d := range []*Draft{link.Draft, sub.Draft} {

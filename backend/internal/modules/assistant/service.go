@@ -60,7 +60,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		}
 		switch subjectType {
 		case SubjectChat:
-			names, err = s.chatNames(ctx, tx, out)
+			if p.Can(api.PermissionCandidatesRead) { // else every label shows as "a candidate"
+				names, err = s.chatNames(ctx, tx, out)
+			}
 		case "candidate":
 			_, err = s.deps.Candidates.ForAssistant(ctx, tx, p, subjectID)
 		case "application":
@@ -102,7 +104,10 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		switch {
 		case q.SubjectType == SubjectChat:
 			c, err = s.chatSections(ctx, tx, p, q)
-			sections, names = c.sections, c.names
+			sections = c.sections
+			if p.Can(api.PermissionCandidatesRead) { // the names go back only to who may read candidates
+				names = c.names
+			}
 		case q.Kind == KindCatchUp:
 			var words string
 			sections, person, words, err = s.catchUpSections(ctx, tx, p, q)

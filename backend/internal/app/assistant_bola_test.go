@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -100,5 +101,46 @@ func TestBolaReadsTheRecruitersHyPlugWithCandidatesUnnamed(t *testing.T) {
 	}
 	for _, gone := range []string{"Dana", "Arif", "Mei"} {
 		assert.NotContains(t, all.String(), gone)
+	}
+}
+
+// The names behind the labels go only to who may read candidates: with
+// candidates:read taken from their role, each label shows as "a candidate".
+func TestBolaNamesCandidatesOnlyToWhoMayReadThem(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, assistantOn)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, token := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = aiConn.Close(ctx) }()
+
+	company := a.createCompany(token, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	job := a.createJob(token, map[string]any{"companyId": company.Id, "title": "Finance Manager"})
+	a.addToJob(token, job.Id, a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"}).Id)
+	res := a.ask(token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Where is Dana Lim at?"})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var first api.AssistantAnswer
+	res.JSON(&first)
+	aiAnswers(t, a, aiConn, first.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Candidate 1 applied."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
+	mine := a.answers(token, "chat", "me")
+	require.Len(t, mine, 1)
+	require.Len(t, mine[0].People, 1)
+	assert.Equal(t, "Dana Lim", mine[0].People[0].Name.MustGet())
+
+	perms := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesRead)
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": perms, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+	mine = a.answers(token, "chat", "me")
+	require.Len(t, mine, 1)
+	require.Len(t, mine[0].People, 1)
+	assert.True(t, mine[0].People[0].Name.IsNull(), "no name without candidates:read")
+
+	res = a.ask(token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "And Dana?"})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var second api.AssistantAnswer
+	res.JSON(&second)
+	for _, p := range second.People {
+		assert.True(t, p.Name.IsNull(), "nor in the answer asked")
 	}
 }

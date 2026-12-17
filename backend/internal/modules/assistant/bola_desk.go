@@ -8,7 +8,9 @@ package assistant
 // shows the name to the reader); no contact details, salary or amounts.
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -27,9 +29,9 @@ type Desk struct {
 
 // ToDo is one row of the Today list.
 type ToDo struct {
-	Kind, Text, Why string // Text may hold a candidate's name: taken out here
+	Kind, Text, Why string // Text and Why may hold candidates' names: taken out here
 	Due             *time.Time
-	CandidateID     string
+	CandidateIDs    []string // the candidates it names
 }
 
 // DeskJob is one of the recruiter's open jobs and where its candidates are.
@@ -50,7 +52,7 @@ type DeskApp struct {
 const (
 	deskJobs      = 30
 	deskPerJob    = 12
-	deskPeopleMax = 300 // labels kept through a chat; past it they start again
+	deskPeopleMax = 400 // labels kept through a chat (the database keeps at most 400); past it they start again
 )
 
 // DeskTitle is the first of Bola's sections (the AI is told what they are).
@@ -61,38 +63,88 @@ const DeskTitle = "The recruiter's HyPlug: their Today list"
 // through the chat and the reader sees names.
 type Labels []string
 
-// label is the candidate's label, given the next one when new.
-func (l *Labels) label(id string) string {
-	i := slices.Index(*l, id)
-	if i < 0 {
-		*l = append(*l, id)
-		i = len(*l) - 1
+// of is the candidate's label, or "a candidate" when they have none.
+func (l Labels) of(id string) string {
+	if i := slices.Index(l, id); i >= 0 {
+		return labelAt(i)
 	}
-	return labelAt(i)
+	return "a candidate"
 }
 
 // labelAt is the label of the i-th candidate of a chat (from 0).
 func labelAt(i int) string { return fmt.Sprintf("Candidate %d", i+1) }
 
-// DeskSections is what the AI sees of the desk, and the chat's labels after
-// it (the earlier ones kept, new candidates added).
-func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]Section, Labels) {
-	labels := slices.Clone(known)
-	if len(labels) > deskPeopleMax {
-		labels = nil
+// labelsFor is the chat's labels after the desk: the earlier ones kept and
+// the candidates the desk writes out added; when that would pass
+// deskPeopleMax they start again from the desk's own (at most deskPeopleMax:
+// any more are "a candidate").
+func labelsFor(known Labels, ids []string) Labels {
+	add := func(l Labels, limit int) Labels {
+		for _, id := range ids {
+			if id != "" && len(l) < limit && !slices.Contains(l, id) {
+				l = append(l, id)
+			}
+		}
+		return l
 	}
+	if labels := add(slices.Clone(known), deskPeopleMax+1); len(labels) <= deskPeopleMax {
+		return labels
+	}
+	return add(nil, deskPeopleMax)
+}
+
+// Restarted reports labels that started again: the earlier ones no longer
+// mean the same candidates, so the chat's earlier turns are left out.
+func Restarted(known, labels Labels) bool {
+	return len(labels) < len(known) || !slices.Equal(labels[:len(known)], known)
+}
+
+// stageRank is how far along a stage is, for the candidates a job lists
+// first: an offer and interviews before the applicants, the placed last.
+func stageRank(stage string) int {
+	return slices.Index([]string{"placed", "applied", "screening", "submitted", "interview", "offer"}, stage)
+}
+
+// listed is each job's candidates as written out: the furthest along first
+// (then who moved last), at most deskPerJob of them.
+func listed(apps []DeskApp) map[string][]DeskApp {
+	byJob := map[string][]DeskApp{}
+	for _, a := range apps {
+		byJob[a.JobID] = append(byJob[a.JobID], a)
+	}
+	for id, list := range byJob {
+		slices.SortStableFunc(list, func(x, y DeskApp) int {
+			if c := cmp.Compare(stageRank(y.Stage), stageRank(x.Stage)); c != 0 {
+				return c
+			}
+			return y.Since.Compare(x.Since)
+		})
+		byJob[id] = list
+	}
+	return byJob
+}
+
+// DeskSections is what the AI sees of the desk, and the chat's labels after
+// it (the earlier ones kept, the candidates it writes out added).
+func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]Section, Labels) {
+	notRead := func(what string) bool { return slices.Contains(d.NotRead, what) }
+	byJob := listed(d.Apps)
+	jobs := d.Jobs[:min(len(d.Jobs), deskJobs)]
+	var shown []string // who is written out: the Today list's candidates, then each job's listed ones
 	for _, t := range d.Today {
-		if t.CandidateID != "" {
-			labels.label(t.CandidateID)
+		shown = append(shown, t.CandidateIDs...)
+	}
+	if !notRead("candidates") {
+		for _, j := range jobs {
+			for _, a := range byJob[j.ID][:min(len(byJob[j.ID]), deskPerJob)] {
+				shown = append(shown, a.CandidateID)
+			}
 		}
 	}
-	for _, a := range d.Apps {
-		labels.label(a.CandidateID)
-	}
+	labels := labelsFor(known, shown)
 	text := deskText(d, labels)
 	day := func(t time.Time) string { return t.In(zone).Format("Mon 2 Jan 2006") }
 	var out []Section
-	notRead := func(what string) bool { return slices.Contains(d.NotRead, what) }
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "Today is %s.\n", day(now))
@@ -103,9 +155,9 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 		b.WriteString("Nothing on the list: nothing needs them today.")
 	}
 	for _, t := range d.Today {
-		line := "- " + text.clean(t.Text, 300)
+		line := "- " + text.row(t.Text, 300)
 		if w := strings.TrimSpace(t.Why); w != "" {
-			line += " (" + text.clean(w, 200) + ")"
+			line += " (" + text.row(w, 200) + ")"
 		}
 		if t.Due != nil {
 			line += "; due " + day(*t.Due)
@@ -120,13 +172,9 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 	} else if len(d.Jobs) == 0 {
 		b.WriteString("No open jobs.")
 	}
-	byJob := map[string][]DeskApp{}
-	for _, a := range d.Apps {
-		byJob[a.JobID] = append(byJob[a.JobID], a)
-	}
 	clients := map[string][]string{}
 	var clientOrder []string
-	for _, j := range d.Jobs[:min(len(d.Jobs), deskJobs)] {
+	for _, j := range jobs {
 		company := strings.TrimSpace(j.Company)
 		fmt.Fprintf(&b, "- %s at %s: open since %s", strings.TrimSpace(j.Title), orUnknown(company), day(j.Opened))
 		if counts := stageCounts(j.Counts); counts != "" {
@@ -141,7 +189,7 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 		if apps := byJob[j.ID]; len(apps) > 0 && !notRead("candidates") {
 			parts := make([]string, 0, len(apps))
 			for _, a := range apps[:min(len(apps), deskPerJob)] {
-				parts = append(parts, fmt.Sprintf("%s (%s since %s)", labels.label(a.CandidateID), stageWords[a.Stage], day(a.Since)))
+				parts = append(parts, fmt.Sprintf("%s (%s since %s)", labels.of(a.CandidateID), stageWords[a.Stage], day(a.Since)))
 			}
 			if len(apps) > deskPerJob {
 				parts = append(parts, fmt.Sprintf("and %d more", len(apps)-deskPerJob))
@@ -177,7 +225,9 @@ func LabelNames(s string, d Desk, labels Labels) string {
 }
 
 // deskText cleans the desk's words as Catch me up does: names as labels, no
-// contact details, amounts or numbers.
+// contact details, amounts or numbers. A candidate read but not written out
+// (past a job's first few, or past the labels' limit) has no label: still
+// never named, as "a candidate".
 func deskText(d Desk, labels Labels) catchUpText {
 	var t catchUpText
 	for i, id := range labels {
@@ -185,11 +235,37 @@ func deskText(d Desk, labels Labels) catchUpText {
 			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: labelAt(i)})
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(d.Names)) {
+		if name := strings.TrimSpace(d.Names[id]); name != "" && !slices.Contains(labels, id) {
+			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: "a candidate"})
+		}
+	}
 	return t.withShared()
 }
 
-// names takes only the names out (a question keeps its numbers: "the top 3").
+// names takes only the names out of what the recruiter typed (a question
+// keeps its numbers: "the top 3"), as clean does: whole names, then the words
+// only one of them has, then the words two share ("Tan") as "a candidate";
+// typed in small letters too ("where is dana at?").
 func (c catchUpText) names(text string) string {
+	for _, p := range c.people {
+		text = redact.ScrubTyped(text, redact.Identity{Full: p.id.Full}, p.label)
+	}
+	for _, p := range c.people {
+		own := slices.DeleteFunc(slices.Clone(p.id.Names), func(w string) bool { return slices.Contains(c.shared, strings.ToLower(w)) })
+		text = redact.ScrubTyped(text, redact.Identity{Full: p.id.Full, Names: own}, p.label)
+	}
+	if len(c.shared) > 0 {
+		text = redact.ScrubTyped(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
+	}
+	return text
+}
+
+// row is a Today row as the AI reads it: no contact details or amounts and
+// the candidates as their labels, but its counts, days and times kept ("at
+// Submitted for 9 days", "Today, 3:00 PM"): HyPlug wrote them, not a person.
+func (c catchUpText) row(text string, n int) string {
+	text = redact.WithoutAmounts(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(text), redact.Identity{})))
 	for _, p := range c.people {
 		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full}, p.label)
 	}
@@ -197,7 +273,10 @@ func (c catchUpText) names(text string) string {
 		own := slices.DeleteFunc(slices.Clone(p.id.Names), func(w string) bool { return slices.Contains(c.shared, strings.ToLower(w)) })
 		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full, Names: own}, p.label)
 	}
-	return text
+	if len(c.shared) > 0 {
+		text = redact.ScrubWith(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
+	}
+	return clip(text, n)
 }
 
 // stageCounts is "Applied 3, Interview 1" in the stages' order.
