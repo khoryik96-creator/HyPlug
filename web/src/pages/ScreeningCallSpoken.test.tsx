@@ -49,7 +49,7 @@ const now = new Date();
 const today = `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
 describe("screening call spoken in any order", () => {
-  it("sorts it into the items, the salaries and the notice period, and saves what was not sorted", async () => {
+  it("sorts it into the items, the salary notes and the notice period, and saves what was not sorted", async () => {
     const c = testCandidate({ id: "cand_1" });
     reads(c);
     const get = vi.mocked(api.GET);
@@ -66,8 +66,10 @@ describe("screening call spoken in any order", () => {
     expect(screen.queryByText(/is set in Settings/)).toBeNull(); // the call box has no explanations above it
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth."); }, { timeout: 4000 });
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("RM 8,200 with 2 months bonus.");
-    expect(screen.getByLabelText<HTMLInputElement>("Expected salary").value).toBe("RM 9,500.");
+    // Salary talk always goes to Salary notes, never to the breakdown or the expected salary (1.212.2).
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Salary notes").value).toBe("CS: RM 8,200 with 2 months bonus.\nES: RM 9,500.");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("Expected salary").value).toBe("");
     expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("NP: 1 month.\nHas a cat.");
     const asked = (sentBody(post) as { sections: { key: string }[] }).sections.map((x) => x.key);
     expect(asked).toEqual(expect.arrayContaining(["rfl", "lf", "current_salary", "expected_salary", "notice_period"]));

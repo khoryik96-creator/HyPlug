@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.212.2
+
+- Sorting a screening call's notes now puts everything about salary in Salary notes, as "CS: …" and "ES: …" lines. The current salary breakdown and the expected salary are left for you to fill in.
+
 ## 1.212.0
 - Adding or editing a contact at a company not in HyPlug yet: type its name in the Company box and choose "+ Add company". Add company opens over the contact form, filled in with that name; once it is saved, the contact is at the new company and what you typed stays.
 

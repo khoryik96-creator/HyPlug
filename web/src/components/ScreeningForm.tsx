@@ -199,16 +199,10 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
       return next;
     });
-    const cs = byKey.get(CS);
-    const es = byKey.get(ES);
-    if (cs || es) {
-      setSalary((f) => ({
-        ...f,
-        ...(cs ? { currentDescription: addTo(f.currentDescription, cs), currentNeedsReview: true } : {}),
-        ...(es ? { expectedDescription: [f.expectedDescription?.trim(), es].filter(Boolean).join(" ") , expectedNeedsReview: true } : {}),
-        calculationPending: true,
-      }));
-    }
+    // Salary talk always goes to Salary notes (1.212.2): the breakdown and the
+    // expected salary are left for the recruiter to fill in.
+    const pay = [byKey.get(CS) ? `CS: ${byKey.get(CS)}` : "", byKey.get(ES) ? `ES: ${byKey.get(ES)}` : ""].filter((t) => t.trim() !== "");
+    if (pay.length) setSalary((f) => ({ ...f, salaryNotes: pay.reduce((all, t) => addTo(all, t), f.salaryNotes ?? "") }));
     const np = byKey.get(NP);
     const extra = [np ? `NP: ${np}` : "", got.other].filter((t) => t.trim() !== "");
     setNotes((n) => extra.reduce((all, t) => addTo(all, t), n));
