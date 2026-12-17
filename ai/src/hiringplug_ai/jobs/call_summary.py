@@ -60,7 +60,7 @@ SYSTEM = (
     "Leave out greetings and small talk. Keep the specifics (companies, roles, team size, scope, tools, "
     "dates, reasons and what lies behind them, other interviews and offers, conditions) rather than a "
     'general word; a short answer is written with what it answers ("managed a team of 3 for 2 years", '
-    'not "yes").\n'
+    'not "yes"); a question is never a point on its own ("asked about notice" is not a point).\n'
     "Write bullet points, never paragraphs: each point one line of plain text (at most about 35 words), "
     "no markup, no bullet marks. Put each point under the heading it belongs to:\n"
     + "\n".join(f"- {heading.value}: {about}" for heading, about in HEADINGS.items())
@@ -90,7 +90,7 @@ def answer_of(text: str) -> dict[str, Any]:
     m = re.search(r"\{.*\}", text, re.DOTALL)
     if not m:
         raise ValueError("no JSON object")
-    got = json.loads(m.group())
+    got = json.loads(m.group(), strict=False)  # a line break written as is inside a string is read too
     if not isinstance(got, dict):
         raise ValueError("not a JSON object")  # noqa: TRY004 (read as an unreadable answer, as a ValueError)
     return got

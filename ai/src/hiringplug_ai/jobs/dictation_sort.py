@@ -9,7 +9,8 @@ not moved word for word: each section gets full notes of what was said
 about it (every specific; a short answer with what it answers), without the
 small talk. A note said aloud on any
 record, or a call recorded into one (kind note), has no sections: it comes
-back as short notes, one point a line, in "other".
+back as notes, one point a line, in "other" (a call's with every specific and
+a short answer with what it answers, 1.215.1).
 
 With the AI off, its limit used, or failing (1.195.0), a call's notes are
 sorted roughly instead, on this server and free: each sentence, as said, in
@@ -58,6 +59,11 @@ SYSTEM = (
     + ANSWER
 )
 
+# The most a call's notes may be, all sections together: a screening call's notes (and a
+# contact's call notes) are saved in at most 10,000 characters with their labels, and this
+# stays well inside the answer's tokens, so nothing is cut off (1.215.1).
+CALL_ROOM = 8000
+
 # A recorded call (1.215.1, owner: "the screening call tend to be oversimplified by ai"): full
 # notes with every specific, a short answer kept with what it answers, nothing merged or cut down.
 SYSTEM_CALL = (
@@ -69,9 +75,10 @@ SYSTEM_CALL = (
     'starting with "- ". Keep every specific they gave: companies, roles and titles, team size and who '
     "they report to, scope, products, clients, tools and systems, dates and how long, reasons and what "
     "lies behind them, other interviews and offers, conditions, and who decides. A short answer is noted "
-    'with what it answers ("- Managed a team: yes, 3 people for 2 years"), never the question alone. Do '
+    'with what it answers ("- Managed a team: yes, ⟨1⟩ people for ⟨2⟩ years"), never the question alone. Do '
     "not merge separate points, shorten a reason to a word, or leave a detail out because it seems "
-    "small; the recruiter decides what matters. Keep the language spoken (never translate). Leave out "
+    "small; the recruiter decides what matters (within the room given with the notes, the fullest notes "
+    "it holds). Keep the language spoken (never translate). Leave out "
     "only greetings, small talk and filler; never add what was not said. What matters for the role, the "
     'candidate or the client but answers no section goes to "other", noted the same way. Placeholders '
     "such as ⟨1⟩ stand for numbers (salaries, fees, dates, notice): copy each one you use exactly as "
@@ -83,10 +90,12 @@ SYSTEM_NOTE = (
     "You write a recruiter's note for a record in their recruitment system (a candidate, a contact at a "
     "client, a company or a job). It was said aloud and written down by a speech model, so it may have "
     "filler words, repeats, corrections and misheard words; it may be the recruiter's own words or a "
-    "recorded phone call, both sides run together without names. Write it as short clear notes: one point "
+    "recorded phone call, both sides run together without names. Write it as clear notes: one point "
     'a line, each starting with "- ", correct grammar and punctuation, in the order it matters. Keep every '
     "fact, name, date and commitment said, and the recruiter's own open questions and things to do; on a "
-    "call, leave out the questions asked; always leave out filler, greetings and small talk; never "
+    "call, keep every specific the other person gave and note a short answer with what it answers "
+    '("- Managed a team: yes, ⟨1⟩ people"), never the question alone; always leave out filler, greetings '
+    "and small talk; never "
     "add, guess or translate (keep the language spoken). Placeholders such as ⟨1⟩ stand for numbers: copy "
     "each one you use exactly as written, and never write a figure yourself.\n"
     'Answer with JSON only: {"sections": {}, "other": "<the notes>"}.'
@@ -99,6 +108,11 @@ def prompt(payload: DictationSortJob) -> str:
     lines = ["Sections (key: what it is about):"]
     lines.extend(f"- {s.key}: {s.label}" for s in payload.sections)
     lines.append("")
+    if is_call(payload):
+        lines.append(
+            f"Room: all the notes together (every section and other) at most about {CALL_ROOM:,} characters."
+        )
+        lines.append("")
     lines.append("Notes:")
     lines.append(payload.text)
     return "\n".join(lines)
@@ -138,7 +152,8 @@ def answer_of(text: str) -> dict[str, Any]:
     m = re.search(r"\{.*\}", text, re.DOTALL)
     if not m:
         raise ValueError("no JSON object")
-    got: dict[str, Any] = json.loads(m.group())  # it starts with "{": an object
+    # strict=False: a line break written as is inside a string (notes one point a line) is read too.
+    got: dict[str, Any] = json.loads(m.group(), strict=False)  # it starts with "{": an object
     return got
 
 

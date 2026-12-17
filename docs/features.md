@@ -3231,10 +3231,11 @@ sourcers, hiring managers): speak instead of typing.
   notes; the Kind stays as it is until the AI answers; a long call is waited
   for up to 6 minutes). Kind *Call* also offers **● Record call** (both sides, as on the
   screening call, the (i) says how to share the call's sound): the call is
-  written in a few seconds behind you, then, on **End**, written as short notes the
+  written in a few seconds behind you, then, on **End**, written as notes the
   same way (a call that heard nothing, or fills the note, says so). The
   recruiter's own open questions and things to do are kept as notes; on a
-  call, the questions asked are left out. Every number and amount said in words is hidden from the AI (the
+  call, every specific the other person gave is kept and a short answer is
+  noted with what it answers (1.215.1), never the question alone. Every number and amount said in words is hidden from the AI (the
   call notes' sort, kind *note*); without the AI the words stay as said. A
   call note may hold up to 100,000 characters (a whole call the AI could not
   shorten); other notes 10,000. Counted in Settings › AI usage as *Call notes
@@ -3268,7 +3269,8 @@ sourcers, hiring managers): speak instead of typing.
   next recording ends it and saves them all in the one note, as for one. **Sort into the boxes**, pressed when
   ready, then takes the call out of the box and sorts it into **full notes per section**
   (1.215.1: every specific said, one point a line, a short answer kept with
-  what it answers; no greetings or small talk); amounts said in
+  what it answers, all the notes within about 8,000 characters so the call
+  saves; no greetings or small talk); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
   "八千五") are hidden from the AI like figures. The call is kept, folded
   above Save, as **Full call · N min**: saved with the call as its own

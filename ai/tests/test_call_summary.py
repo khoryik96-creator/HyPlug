@@ -90,11 +90,22 @@ def test_the_summary_keeps_the_specifics_of_a_screening_call() -> None:
     assert "with what it answers" in call_summary.SYSTEM
     assert "15 words" not in call_summary.SYSTEM
     assert "the recruiter's questions" not in call_summary.SYSTEM
+    assert "a question is never a point on its own" in call_summary.SYSTEM
     assert call_summary.MAX_POINT == 300, "as long as the contract allows"
     assert call_summary.MAX_TOKENS >= 2000
     ai = FakeProvider(Completion(text='{"situation": ["x"]}', model="m", input_tokens=1, output_tokens=1))
     answer(call_summary.run(job(), deps(ai)))
     assert ai.calls
+
+
+def test_points_written_with_line_breaks_inside_the_json_are_read() -> None:
+    reply = '{"situation": ["Acquired last year", "Manager left"],\n "wants": ["A larger\nteam"]}'
+    got = answer(
+        call_summary.run(
+            job(), deps(FakeProvider(Completion(text=reply, model="m", input_tokens=1, output_tokens=1)))
+        )
+    )
+    assert [s.heading.value for s in got.sections] == ["situation", "wants"]
 
 
 def test_long_or_many_points_are_kept_short() -> None:
