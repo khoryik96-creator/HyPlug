@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### No placeholder text in the top bar's search (1.213.1)
+- Who: Claude (account A), main session
+- Branch: claude/search-no-placeholder
+- Touches: web/src/components/GlobalSearch.tsx (placeholder only); VERSION, docs/whats-new.md, docs/roadmap.md
+- Started: 17 Dec 2026    Last update: 17 Dec 2026
+- State: in progress
+- Next: remove the placeholder, test, merge once green
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
