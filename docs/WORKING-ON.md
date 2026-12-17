@@ -26,13 +26,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 17 Dec 2026    Last update: 17 Dec 2026
 - State: in progress
 - Next: CS/ES text from the sort goes to Salary notes as "CS: …"/"ES: …" lines, never the breakdown or expected salary; screenshot, PR, merge after 1.212.1
-### Contact form: Search LinkedIn as a search bar (1.212.1)
-- Who: Claude (account A), main session
-- Branch: claude/contact-linkedin-searchbar
-- Touches: web/src/components/ContactLinkedinSearch.tsx, contactLinkedin.ts, ContactForm.tsx, ContactFromLinkedin.tsx, CompanyForm.tsx, CompanyLinkedinFind.tsx, CompanyLinkedinFill.tsx; VERSION, docs/whats-new.md, docs/roadmap.md
-- Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: ready to merge (1.212.1)
-- Next: merge once CI is green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
