@@ -19,6 +19,9 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.213.1
+- The search box in the top bar is empty now, without the grey placeholder text. Click it, or press Ctrl+K, to search names, phones, companies and jobs as before.
+
 ## 1.213.0
 - Meet Bola, the upgrade of Owl: the small colourful orb in the top bar, between Search and Outlook. Double-click it to chat; the arrow moves the chat between the bottom right and bottom left. Double-click again, or ✕, to make it a ball.
 - Ask Bola anything, type /find and a name, email or phone to search HyPlug, or press the mic and just say it. It is the same chat as Owl in the LinkedIn companion.

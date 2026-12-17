@@ -122,7 +122,7 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
         <svg className="global-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
         </svg>
-        <input ref={input} type="search" value={text} aria-label="Search everything" placeholder="Search names, phones, companies, jobs…"
+        <input ref={input} type="search" value={text} aria-label="Search everything"
           role="combobox" aria-expanded={shown} aria-controls="global-search-results" aria-autocomplete="list"
           aria-activedescendant={shown && at >= 0 ? `global-search-${String(active)}` : undefined}
           onFocus={() => { setOpen(true); }}
