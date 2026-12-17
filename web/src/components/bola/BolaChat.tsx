@@ -5,6 +5,7 @@ import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey, assistantKey } from "../../api/keys";
 import { CloseIcon } from "../ActionIcons";
 import { AdText } from "../AdText";
+import { withNames } from "./bolaNames";
 import { DictateButton } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
@@ -134,7 +135,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <BolaSays>
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">Thinking…</span><i /><i /><i /></p>}
               {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}
-              {m.status === "done" && <AdText text={m.answer ?? ""} />}
+              {m.status === "done" && <AdText text={withNames(m.answer ?? "", m.people)} />}
             </BolaSays>
           </div>
         ) : (

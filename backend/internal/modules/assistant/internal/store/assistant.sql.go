@@ -65,10 +65,10 @@ func (q *Queries) GetEmail(ctx context.Context, id string) (AssistantEmail, erro
 
 const insertAnswer = `-- name: InsertAnswer :one
 
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, market_scope)
-VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6,
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7::text[],
         CASE WHEN $3 = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END)
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people
 `
 
 type InsertAnswerParams struct {
@@ -78,6 +78,7 @@ type InsertAnswerParams struct {
 	Question    *string
 	UsedCv      bool
 	Read        *string
+	People      []string
 }
 
 // Queries owned by the assistant module. Run inside a tenant-scoped transaction.
@@ -89,6 +90,7 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		arg.Question,
 		arg.UsedCv,
 		arg.Read,
+		arg.People,
 	)
 	var i AssistantAnswer
 	err := row.Scan(
@@ -110,6 +112,7 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		&i.UsedCv,
 		&i.MarketScope,
 		&i.Read,
+		&i.People,
 	)
 	return i, err
 }
@@ -142,7 +145,7 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 }
 
 const listAnswers = `-- name: ListAnswers :many
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read FROM assistant_answer
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (NOT used_cv OR app_has_permission('documents:read'))
   AND (subject_type NOT IN ('candidate','application') OR app_has_permission('candidates:read'))
@@ -189,6 +192,7 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 			&i.UsedCv,
 			&i.MarketScope,
 			&i.Read,
+			&i.People,
 		); err != nil {
 			return nil, err
 		}

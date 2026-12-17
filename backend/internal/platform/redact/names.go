@@ -158,7 +158,9 @@ var (
 
 // nameSpans is where text names the person: the whole name, and single
 // words by the rules above, as sorted byte ranges that do not overlap.
-func (id Identity) nameSpans(text string) [][2]int {
+// typed is what someone typed in a chat ("where is dana at?"): a name word
+// counts in small letters too, unless it is an everyday word.
+func (id Identity) nameSpans(text string, typed bool) [][2]int {
 	var spans [][2]int
 	if len(id.Full) >= 2 {
 		parts := make([]string, len(id.Full))
@@ -179,7 +181,7 @@ func (id Identity) nameSpans(text string) [][2]int {
 		}
 		for _, m := range wordMatches(text, n) {
 			first, _ := utf8.DecodeRuneInString(text[m[0]:])
-			if cased(first) && !unicode.IsUpper(first) { // "a grace period", "able to do"; 伟明 has no capitals
+			if cased(first) && !unicode.IsUpper(first) && (!typed || common) { // "a grace period", "able to do"; 伟明 has no capitals
 				continue
 			}
 			if b := wordBefore.FindStringSubmatch(text[:m[0]]); b != nil && isParticle(b[1]) {
@@ -208,8 +210,8 @@ func (id Identity) nameSpans(text string) [][2]int {
 }
 
 // replaceNames puts label wherever text names the person.
-func (id Identity) replaceNames(text, label string) string {
-	spans := id.nameSpans(text)
+func (id Identity) replaceNames(text, label string, typed bool) string {
+	spans := id.nameSpans(text, typed)
 	for i := len(spans) - 1; i >= 0; i-- {
 		text = text[:spans[i][0]] + label + text[spans[i][1]:]
 	}

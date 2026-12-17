@@ -35,7 +35,8 @@ func (m *Module) BriefsOf(ctx context.Context, tx pgx.Tx, candidateID, jobID str
 	}
 	out := make([]Brief, len(views))
 	for i, v := range views {
-		out[i] = Brief{ID: v.ID, Stage: v.Stage, JobID: v.JobID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, CandidateID: v.CandidateID, CandidateName: v.CandidateName}
+		out[i] = Brief{ID: v.ID, Stage: v.Stage, JobID: v.JobID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, CandidateID: v.CandidateID, CandidateName: v.CandidateName,
+			CompanyID: v.CompanyID, Version: v.Version, StageChangedAt: v.StageChangedAt, Channel: v.Channel}
 	}
 	return out, nil
 }

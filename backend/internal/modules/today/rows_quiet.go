@@ -126,11 +126,15 @@ func submittedRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if len(waiting) == 1 {
 			refs.CandidateID, refs.ApplicationID = first.CandidateID, first.ID
 		}
+		people := make([]string, len(waiting))
+		for i, s := range waiting {
+			people[i] = in.Apps[s.ID].CandidateID
+		}
 		out = append(out, Item{
 			Key: KindNoFeedback + ":" + jobID, Kind: KindNoFeedback, Category: CatClients, Label: "No feedback",
 			Title: title, Why: why, At: waiting[0].Since,
 			Action:  Action{Kind: "send_chaser", Label: "Send chaser", Href: jobHref(jobID) + "?stage=submitted"},
-			Choices: []string{Later, Stop}, Refs: refs, Draft: draft,
+			Choices: []string{Later, Stop}, Refs: refs, Draft: draft, People: people,
 		})
 	}
 	return out

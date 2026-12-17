@@ -26,13 +26,13 @@ func (h *HTTP) GetAssistant(ctx context.Context, _ api.GetAssistantRequestObject
 
 // ListAssistantAnswers handles GET /v1/assistant/answers.
 func (h *HTTP) ListAssistantAnswers(ctx context.Context, req api.ListAssistantAnswersRequestObject) (api.ListAssistantAnswersResponseObject, error) {
-	rows, err := h.svc.List(ctx, authz.MustFromContext(ctx), string(req.Params.SubjectType), req.Params.SubjectId)
+	rows, names, err := h.svc.List(ctx, authz.MustFromContext(ctx), string(req.Params.SubjectType), req.Params.SubjectId)
 	if err != nil {
 		return nil, err
 	}
 	out := api.AssistantAnswerList{Items: make([]api.AssistantAnswer, len(rows))}
 	for i, r := range rows {
-		out.Items[i] = answerToAPI(r)
+		out.Items[i] = answerToAPI(r, names)
 	}
 	return api.ListAssistantAnswers200JSONResponse(out), nil
 }
@@ -53,11 +53,11 @@ func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObje
 	if b.Page != nil {
 		q.Page = &Page{URL: b.Page.Url, Text: b.Page.Text, Title: deref(b.Page.Title), Person: deref(b.Page.Person)}
 	}
-	a, err := h.svc.Ask(ctx, authz.MustFromContext(ctx), q)
+	a, names, err := h.svc.Ask(ctx, authz.MustFromContext(ctx), q)
 	if err != nil {
 		return nil, err
 	}
-	return api.AskAssistant202JSONResponse(answerToAPI(a)), nil
+	return api.AskAssistant202JSONResponse(answerToAPI(a, names)), nil
 }
 
 // DraftEmailWithAi handles POST /v1/assistant/email-drafts.
@@ -90,11 +90,11 @@ func emailToAPI(r store.AssistantEmail) api.AssistantEmailDraft {
 		Body: apiconv.OrNull(r.Body), Error: apiconv.OrNull(r.Error), CreatedAt: r.CreatedAt}
 }
 
-func answerToAPI(r store.AssistantAnswer) api.AssistantAnswer {
+func answerToAPI(r store.AssistantAnswer, names map[string]string) api.AssistantAnswer {
 	return api.AssistantAnswer{
 		Id: r.ID, SubjectType: api.AssistantSubjectType(r.SubjectType), SubjectId: r.SubjectID, Kind: api.AssistantKind(r.Kind),
 		Question: apiconv.OrNull(r.Question), Status: api.AssistantAnswerStatus(r.Status), Answer: apiconv.OrNull(r.Answer),
-		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
+		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), People: peopleToAPI(r.People, names), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
 	}
 }
 

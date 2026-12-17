@@ -47,18 +47,22 @@ func (s *Service) Status(ctx context.Context, p authz.Principal) (Status, error)
 }
 
 // List returns the user's own latest answers about one subject.
-func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subjectID string) ([]store.AssistantAnswer, error) {
+// names are the names behind a chat's labels (Bola, 1.215.0), as they may see them.
+func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subjectID string) (out []store.AssistantAnswer, names map[string]string, err error) {
 	if subjectType == SubjectChat {
 		subjectID = p.UserID // Owl: always one's own chat
 	}
-	var out []store.AssistantAnswer
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
 		out, err = store.New(tx).ListAnswers(ctx, store.ListAnswersParams{SubjectType: subjectType, SubjectID: subjectID})
 		if err != nil || len(out) == 0 {
 			return err
 		}
 		switch subjectType {
+		case SubjectChat:
+			if p.Can(api.PermissionCandidatesRead) { // else every label shows as "a candidate"
+				names, err = s.chatNames(ctx, tx, out)
+			}
 		case "candidate":
 			_, err = s.deps.Candidates.ForAssistant(ctx, tx, p, subjectID)
 		case "application":
@@ -73,20 +77,18 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		}
 		return err
 	})
-	return out, err
+	return out, names, err
 }
 
 // Ask queues a question for the AI, with what the user may see of its
 // subject.
-func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store.AssistantAnswer, error) {
+func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out store.AssistantAnswer, names map[string]string, err error) {
 	if q.SubjectType == SubjectChat {
 		q.SubjectID = p.UserID // Owl: always one's own chat
 	}
-	q, err := CheckQuestion(q)
-	if err != nil {
-		return store.AssistantAnswer{}, err
+	if q, err = CheckQuestion(q); err != nil {
+		return out, nil, err
 	}
-	var out store.AssistantAnswer
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		qs := store.New(tx)
 		ai, err := s.ready(ctx, tx, p.TenantID, "assistant")
@@ -97,12 +99,20 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 			sections []Section
 			person   redact.Identity
 			read     *string // what Catch me up read, in words
+			c        chat    // Bola: the chat's labels and the question as the AI sees it
 		)
-		if q.Kind == KindCatchUp {
+		switch {
+		case q.SubjectType == SubjectChat:
+			c, err = s.chatSections(ctx, tx, p, q)
+			sections = c.sections
+			if p.Can(api.PermissionCandidatesRead) { // the names go back only to who may read candidates
+				names = c.names
+			}
+		case q.Kind == KindCatchUp:
 			var words string
 			sections, person, words, err = s.catchUpSections(ctx, tx, p, q)
 			read = &words
-		} else {
+		default:
 			sections, person, err = s.sections(ctx, tx, p, q)
 		}
 		if err != nil {
@@ -110,17 +120,17 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 		}
 		out, err = qs.InsertAnswer(ctx, store.InsertAnswerParams{
 			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
-			Read: read,
+			Read: read, People: orEmpty(c.labels),
 		})
 		if err != nil {
 			return err
 		}
-		clean := CleanQuestion
+		question := CleanQuestion(q.Question, person)
 		if q.SubjectType == SubjectChat {
-			clean = CleanChat // the page's words: "the person", not "the candidate"
+			question = c.question // the page's words ("the person") and the candidates as labels
 		}
 		job := api.AssistantAskJob{
-			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(clean(q.Question, person)), Sections: toAPISections(sections), Ai: ai,
+			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(question), Sections: toAPISections(sections), Ai: ai,
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err
@@ -136,7 +146,14 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 			Changes: map[string]any{"subjectType": q.SubjectType, "subjectId": q.SubjectID, "kind": q.Kind},
 		})
 	})
-	return out, err
+	return out, names, err
+}
+
+func orEmpty(l Labels) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
 }
 
 // sections gathers what the AI may see of the subject: only what the user
@@ -163,18 +180,6 @@ func (s *Service) sections(ctx context.Context, tx pgx.Tx, p authz.Principal, q 
 		return s.deps.Jobs.ForAssistant(ctx, tx, p, id)
 	}
 	switch q.SubjectType {
-	case SubjectChat:
-		rows, err := store.New(tx).ListAnswers(ctx, store.ListAnswersParams{SubjectType: SubjectChat, SubjectID: p.UserID})
-		if err != nil {
-			return nil, person, err
-		}
-		// The earlier turns as the question is: the page's person out of them too (they were kept as typed).
-		person := PageIdentity(q.Page)
-		earlier := make([]Turn, len(rows))
-		for i, r := range rows {
-			earlier[i] = Turn{Question: deref(CleanChat(r.Question, person)), Answer: redact.ScrubWith(deref(r.Answer), person, "the person")}
-		}
-		return ChatSections(q.Page, RecentTurns(earlier)), person, nil
 	case "candidate":
 		c, text, err := candidate(q.SubjectID)
 		return CandidateSections(c, text), person, err

@@ -257,7 +257,7 @@ components:
         person: { type: string, maxLength: 200, description: "The person the page is about (a LinkedIn profile's name), to take out of the text." }
     AssistantAnswer:
       type: object
-      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, read, createdAt, answeredAt]
+      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, read, people, createdAt, answeredAt]
       properties:
         id: { $ref: '#/components/schemas/AssistantAnswerId' }
         subjectType: { $ref: '#/components/schemas/AssistantSubjectType' }
@@ -269,8 +269,20 @@ components:
         error: { type: string, nullable: true }
         model: { type: string, nullable: true, description: The AI model that answered. }
         read: { type: string, nullable: true, description: "What Catch me up read, in words (\"6 notes, 2 calls, 1 interview, 4 stage moves\"); null for other kinds." }
+        people:
+          type: array
+          maxItems: 400
+          description: "Bola (1.215.0): who each \"Candidate n\" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers."
+          items: { $ref: '#/components/schemas/AssistantPerson' }
         createdAt: { type: string, format: date-time }
         answeredAt: { type: string, format: date-time, nullable: true }
+    AssistantPerson:
+      type: object
+      required: [label, candidateId, name]
+      properties:
+        label: { type: string, maxLength: 20, description: "\"Candidate 2\"" }
+        candidateId: { type: string }
+        name: { type: string, nullable: true, description: "The candidate's name, or null when the reader may not see them (or they were removed): show \"a candidate\"." }
     AssistantAnswerList:
       type: object
       required: [items]

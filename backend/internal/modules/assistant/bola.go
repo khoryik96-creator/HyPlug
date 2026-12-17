@@ -1,0 +1,130 @@
+package assistant
+
+// Bola reads HyPlug (1.215.0): the chat's question with the recruiter's own
+// work beside it, in the caller's transaction. See bola_desk.go for what the
+// AI sees of it.
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/oapi-codegen/nullable"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
+)
+
+// chat is what one chat question sends: the sections, the question as the
+// AI may see it, the chat's labels after it and the names behind them (for
+// the reader only).
+type chat struct {
+	sections []Section
+	question *string
+	labels   Labels
+	names    map[string]string
+}
+
+// chatSections gathers a chat question's sections: the earlier turns, then
+// the page (Read page, from the companion) or else the recruiter's desk (in
+// HyPlug); every candidate of the chat is a label, in the question and the
+// earlier turns too.
+func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question) (chat, error) {
+	rows, err := store.New(tx).ListAnswers(ctx, store.ListAnswersParams{SubjectType: SubjectChat, SubjectID: p.UserID})
+	if err != nil {
+		return chat{}, err
+	}
+	var known Labels
+	for _, r := range rows { // newest first: the newest labels hold the earlier ones
+		if len(r.People) > 0 {
+			known = r.People
+			break
+		}
+	}
+	var (
+		desk Desk
+		out  chat
+	)
+	out.labels = known
+	if s.deps.Desk != nil {
+		if q.Page == nil { // in HyPlug (a page sent is the companion's question about that page)
+			if desk, err = s.deps.Desk.Desk(ctx, tx, p); err != nil {
+				return chat{}, err
+			}
+			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
+			if Restarted(known, out.labels) { // the earlier answers' "Candidate 3" is someone else now
+				rows = nil
+			}
+		}
+		// The names of the chat's earlier candidates too, to take them out of what was typed.
+		var missing []string
+		for _, id := range out.labels {
+			if _, ok := desk.Names[id]; !ok {
+				missing = append(missing, id)
+			}
+		}
+		if len(missing) > 0 {
+			more, err := s.deps.Desk.Names(ctx, tx, missing)
+			if err != nil {
+				return chat{}, err
+			}
+			if desk.Names == nil {
+				desk.Names = map[string]string{}
+			}
+			for id, n := range more {
+				desk.Names[id] = n
+			}
+		}
+	}
+	out.names = desk.Names
+	// The earlier turns as the question is: the page's person and the candidates out of them (they were kept as typed).
+	person := PageIdentity(q.Page)
+	label := func(s *string) *string {
+		if s == nil {
+			return nil
+		}
+		v := LabelNames(*s, desk, out.labels)
+		return &v
+	}
+	earlier := make([]Turn, len(rows))
+	for i, r := range rows {
+		earlier[i] = Turn{Question: deref(label(CleanChat(r.Question, person))), Answer: redact.ScrubWith(deref(r.Answer), person, "the person")}
+	}
+	out.sections = append(ChatSections(q.Page, RecentTurns(earlier)), out.sections...)
+	out.question = label(CleanChat(q.Question, person))
+	return out, nil
+}
+
+// chatNames are the names behind the labels of the given answers, as the
+// user may see them now (a candidate they may not see, or one removed, is
+// left out: shown as "a candidate").
+func (s *Service) chatNames(ctx context.Context, tx pgx.Tx, rows []store.AssistantAnswer) (map[string]string, error) {
+	var ids []string
+	seen := map[string]bool{}
+	for _, r := range rows {
+		for _, id := range r.People {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 || s.deps.Desk == nil {
+		return map[string]string{}, nil
+	}
+	return s.deps.Desk.Names(ctx, tx, ids)
+}
+
+// peopleToAPI is who each label of an answer is.
+func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
+	out := make([]api.AssistantPerson, len(ids))
+	for i, id := range ids {
+		out[i] = api.AssistantPerson{Label: labelAt(i), CandidateId: id, Name: nullable.NewNullNullable[string]()}
+		if n := names[id]; n != "" {
+			out[i].Name = nullable.NewNullableWithValue(n)
+		}
+	}
+	return out
+}

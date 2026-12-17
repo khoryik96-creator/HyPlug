@@ -879,28 +879,15 @@ class AssistantPage(BaseModel):
     ] = None
 
 
-class AssistantAnswer(BaseModel):
-    id: AssistantAnswerId
-    subjectType: AssistantSubjectType
-    subjectId: str
-    kind: AssistantKind
-    question: Annotated[str | None, Field(...)]
-    status: AssistantAnswerStatus
-    answer: Annotated[str | None, Field(...)]
-    error: Annotated[str | None, Field(...)]
-    model: Annotated[str | None, Field(description="The AI model that answered.")]
-    read: Annotated[
+class AssistantPerson(BaseModel):
+    label: Annotated[str, Field(description='"Candidate 2"', max_length=20)]
+    candidateId: str
+    name: Annotated[
         str | None,
         Field(
-            description='What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds.'
+            description='The candidate\'s name, or null when the reader may not see them (or they were removed): show "a candidate".'
         ),
     ]
-    createdAt: AwareDatetime
-    answeredAt: Annotated[AwareDatetime | None, Field(...)]
-
-
-class AssistantAnswerList(BaseModel):
-    items: list[AssistantAnswer]
 
 
 class AssistantCatchUpSubject(StrEnum):
@@ -11315,6 +11302,37 @@ class AssistantQuestion(BaseModel):
     page: Annotated[
         AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
     ] = None
+
+
+class AssistantAnswer(BaseModel):
+    id: AssistantAnswerId
+    subjectType: AssistantSubjectType
+    subjectId: str
+    kind: AssistantKind
+    question: Annotated[str | None, Field(...)]
+    status: AssistantAnswerStatus
+    answer: Annotated[str | None, Field(...)]
+    error: Annotated[str | None, Field(...)]
+    model: Annotated[str | None, Field(description="The AI model that answered.")]
+    read: Annotated[
+        str | None,
+        Field(
+            description='What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds.'
+        ),
+    ]
+    people: Annotated[
+        list[AssistantPerson],
+        Field(
+            description='Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers.',
+            max_length=400,
+        ),
+    ]
+    createdAt: AwareDatetime
+    answeredAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class AssistantAnswerList(BaseModel):
+    items: list[AssistantAnswer]
 
 
 class AssistantCatchUpMove(BaseModel):

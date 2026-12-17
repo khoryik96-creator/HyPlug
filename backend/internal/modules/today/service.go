@@ -39,26 +39,11 @@ func (s *Service) List(ctx context.Context, p authz.Principal, category string) 
 	now := s.now()
 	out := List{AsOf: now}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		in, err := s.gather(ctx, tx, p, now)
+		items, err := s.items(ctx, tx, p, now)
 		if err != nil {
 			return err
-		}
-		items := Build(in, now, s.zone)
-		keys := make([]string, len(items))
-		for i, it := range items {
-			keys[i] = it.Key
 		}
 		q := store.New(tx)
-		rows, err := q.MarksFor(ctx, keys)
-		if err != nil {
-			return err
-		}
-		marks := make(map[string]Mark, len(rows))
-		for _, r := range rows {
-			marks[r.ItemKey] = Mark{Mark: r.Mark, Until: r.Until}
-		}
-		items = slices.DeleteFunc(items, func(it Item) bool { m, ok := marks[it.Key]; return !Shows(it.Kind, m, ok, now) })
-		Rank(items, Day(now, s.zone), s.zone)
 		out.Counts = Count(items)
 		if category != "" {
 			items = slices.DeleteFunc(items, func(it Item) bool { return it.Category != category })
@@ -75,6 +60,31 @@ func (s *Service) List(ctx context.Context, p authz.Principal, category string) 
 		return nil
 	})
 	return out, err
+}
+
+// items is the user's list as shown: built, without the rows they marked
+// done, later or stop, best first.
+func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time) ([]Item, error) {
+	in, err := s.gather(ctx, tx, p, now)
+	if err != nil {
+		return nil, err
+	}
+	items := Build(in, now, s.zone)
+	keys := make([]string, len(items))
+	for i, it := range items {
+		keys[i] = it.Key
+	}
+	rows, err := store.New(tx).MarksFor(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	marks := make(map[string]Mark, len(rows))
+	for _, r := range rows {
+		marks[r.ItemKey] = Mark{Mark: r.Mark, Until: r.Until}
+	}
+	items = slices.DeleteFunc(items, func(it Item) bool { m, ok := marks[it.Key]; return !Shows(it.Kind, m, ok, now) })
+	Rank(items, Day(now, s.zone), s.zone)
+	return items, nil
 }
 
 // Mark marks one of the user's rows: done (gone for good; a task is ticked

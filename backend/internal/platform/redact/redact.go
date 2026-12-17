@@ -92,7 +92,14 @@ func isPhone(m string) bool {
 func Scrub(text string, id Identity) string { return ScrubWith(text, id, "the candidate") }
 
 // ScrubWith is Scrub with the words that replace a name.
-func ScrubWith(text string, id Identity, name string) string {
+func ScrubWith(text string, id Identity, name string) string { return scrub(text, id, name, false) }
+
+// ScrubTyped is ScrubWith for what someone typed in a chat, where a name is
+// often written in small letters ("has siti replied?"): a name word counts
+// in any case, unless it is an everyday word ("may", "grace").
+func ScrubTyped(text string, id Identity, name string) string { return scrub(text, id, name, true) }
+
+func scrub(text string, id Identity, name string, typed bool) string {
 	text = emailRe.ReplaceAllString(text, "[email removed]")
 	text = linkRe.ReplaceAllString(text, "[link removed]")
 	text = phoneRe.ReplaceAllStringFunc(text, func(m string) string {
@@ -101,7 +108,7 @@ func ScrubWith(text string, id Identity, name string) string {
 		}
 		return m
 	})
-	return id.replaceNames(text, name)
+	return id.replaceNames(text, name, typed)
 }
 
 // Found returns what kinds of the person's details text still holds:
@@ -109,7 +116,7 @@ func ScrubWith(text string, id Identity, name string) string {
 func Found(text string, id Identity) []string {
 	lower := strings.ToLower(text)
 	var kinds []string
-	if len(id.nameSpans(text)) > 0 {
+	if len(id.nameSpans(text, false)) > 0 {
 		kinds = append(kinds, "name")
 	}
 	for _, e := range id.Emails {
