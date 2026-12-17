@@ -207,6 +207,7 @@ describe("Bola", () => {
     fireEvent.click(within(chat).getByRole("button", { name: "Minimise" }));
     expect(chat.className).toContain("min");
     expect(box.closest("form")?.hidden, "only the bar is left").toBe(true);
+    await waitFor(() => { expect(document.activeElement, "focus stays in the bar").toBe(within(chat).getByRole("button", { name: "Open the chat" })); });
     items[0] = answer("a1", "Who to call?", "done", "Dana first.");
     expect(await within(chat).findByText("New answer", {}, { timeout: 4000 })).toBeTruthy();
     fireEvent.click(within(chat).getByRole("button", { name: "Open the chat" }));

@@ -64,7 +64,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f })),
   ].sort((a, b) => a.at - b.at);
   const newest = chat.data?.[0]?.status ?? null; // its answer coming in scrolls too
-  useEffect(() => { if (!minimised) box.current?.focus(); }, [minimised]);
+  const restore = useRef<HTMLButtonElement>(null);
+  // Focus follows: to the box when open, to the bar's Open button when folded (the Minimise button is gone).
+  useEffect(() => { (minimised ? restore.current : box.current)?.focus(); }, [minimised]);
   useEffect(() => { const b = body.current; if (b) b.scrollTop = b.scrollHeight; }, [count, newest, minimised]);
   // Folded to a bar, an answer that comes in shows as "New answer" until the chat is opened again.
   const [seen, setSeen] = useState({ newest, minimised, unseen: false }); // worked out while rendering, as React advises
@@ -107,7 +109,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           {mood && <span><i className={`bola-dot${unseen ? " new" : !enabled ? " off" : thinking ? " busy" : ""}`} aria-hidden="true" />{mood}</span>}
         </span>
         {minimised
-          ? <button type="button" className="icon-action" aria-label="Open the chat" data-tip="Open the chat" onClick={(e) => { e.stopPropagation(); onMinimise(false); }}>{chevron("m6 15 6-6 6 6")}</button>
+          ? <button ref={restore} type="button" className="icon-action" aria-label="Open the chat" data-tip="Open the chat" onClick={(e) => { e.stopPropagation(); onMinimise(false); }}>{chevron("m6 15 6-6 6 6")}</button>
           : <>
             <button type="button" className="icon-action" aria-label={`Move to the bottom ${other}`} data-tip={`Move to the bottom ${other}`} onClick={() => { onSide(other); }}>
               {chevron(other === "left" ? "M10 6 4 12l6 6M4 12h16" : "m14 6 6 6-6 6M20 12H4")}
