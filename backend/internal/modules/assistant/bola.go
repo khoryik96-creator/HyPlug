@@ -59,7 +59,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				rows = nil
 			}
 			if s.deps.Clients != nil {
-				h, err := s.deps.Clients.Clients(ctx, tx, p)
+				h, err := s.deps.Clients.Clients(ctx, tx, p, deref(q.Question))
 				if err != nil {
 					return chat{}, err
 				}

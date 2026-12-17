@@ -1211,7 +1211,11 @@ opened, how many candidates were added, sent, interviewed, offered and placed
 (one placed passed the interview and offer, as reports count it) and the days
 to its first placement. Counts only: no candidate, fee or amount (taken out of
 job titles too); the candidate counts only with pipeline:read, and nothing
-without jobs:read. So "what did we do for Bluewater?", "what is our fill rate
+without jobs:read. Every client's line reads only the moves to placed, and the
+full counts are read only for the clients named, so a question stays quick on a
+large agency; one who sees only their own (or their team's) candidates is told
+the counts are theirs, not the agency's. Jobs go by the day they opened, so an
+imported archive keeps its order. So "what did we do for Bluewater?", "what is our fill rate
 with Northwind?" or "which client fills fastest?" get real answers.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)

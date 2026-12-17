@@ -420,3 +420,12 @@ SELECT job_order_id,
   coalesce(min(placed_at), now())::timestamptz AS first_placed_at -- now when never placed: read only with placed > 0
 FROM furthest
 GROUP BY job_order_id;
+
+-- Each job's placements and its first (Bola's client history, every
+-- client's line): only the moves to placed (application_stage_change_to_idx),
+-- never the whole history, so it stays quick on a large agency.
+-- name: JobPlacements :many
+SELECT a.job_order_id, count(DISTINCT a.id)::int AS placed, min(c.changed_at)::timestamptz AS first_placed_at
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'placed' AND a.job_order_id = ANY(@job_ids::text[])
+GROUP BY a.job_order_id;

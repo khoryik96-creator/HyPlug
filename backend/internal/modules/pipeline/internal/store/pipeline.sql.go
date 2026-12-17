@@ -782,6 +782,42 @@ func (q *Queries) JobActivity(ctx context.Context, jobIds []string) ([]JobActivi
 	return items, nil
 }
 
+const jobPlacements = `-- name: JobPlacements :many
+SELECT a.job_order_id, count(DISTINCT a.id)::int AS placed, min(c.changed_at)::timestamptz AS first_placed_at
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'placed' AND a.job_order_id = ANY($1::text[])
+GROUP BY a.job_order_id
+`
+
+type JobPlacementsRow struct {
+	JobOrderID    string
+	Placed        int32
+	FirstPlacedAt time.Time
+}
+
+// Each job's placements and its first (Bola's client history, every
+// client's line): only the moves to placed (application_stage_change_to_idx),
+// never the whole history, so it stays quick on a large agency.
+func (q *Queries) JobPlacements(ctx context.Context, jobIds []string) ([]JobPlacementsRow, error) {
+	rows, err := q.db.Query(ctx, jobPlacements, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobPlacementsRow
+	for rows.Next() {
+		var i JobPlacementsRow
+		if err := rows.Scan(&i.JobOrderID, &i.Placed, &i.FirstPlacedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobReach = `-- name: JobReach :many
 WITH furthest AS (
   SELECT a.job_order_id,

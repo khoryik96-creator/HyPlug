@@ -363,6 +363,7 @@ WHERE id = @id AND version = @expected_version AND imported_from IS NOT NULL
 RETURNING version;
 
 -- Every job, newest first, for Bola's client history (1.216.0): what the
--- agency worked on for each client, open or not.
+-- agency worked on for each client, open or not. By when it opened, not its
+-- id: a job brought in from an archive (JobAdder) keeps its own date.
 -- name: JobHistory :many
-SELECT id, title, company_id, status, openings, created_at FROM job_order ORDER BY id DESC LIMIT @row_limit;
+SELECT id, title, company_id, status, openings, created_at FROM job_order ORDER BY created_at DESC, id DESC LIMIT @row_limit;

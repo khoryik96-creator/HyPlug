@@ -69,10 +69,12 @@ type Deps struct {
 		Names(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]string, error)
 	}
 	// Clients is what the agency did for each client (1.216.0): every job
-	// of any status by client and how far its candidates got (counts only),
-	// as the user may see it. Nil: Bola reads none.
+	// of any status by client with its placements, and how far the
+	// candidates got on the jobs of the clients the question names
+	// (NamedClients), counts only, as the user may see it. Nil: Bola reads
+	// none.
 	Clients interface {
-		Clients(ctx context.Context, tx pgx.Tx, p authz.Principal) (ClientHistory, error)
+		Clients(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (ClientHistory, error)
 	}
 	// Zone is the company's time zone, for the days Catch me up gives
 	// (nil: UTC).

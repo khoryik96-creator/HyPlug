@@ -40,3 +40,22 @@ func (m *Module) ReachOf(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]Job
 	}
 	return out, nil
 }
+
+// PlacedOf returns the placements of some jobs and the first of each (a job
+// never placed is left out), in the caller's transaction: only the moves to
+// placed are read, for every client's line of Bola's client history.
+func (m *Module) PlacedOf(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]JobReach, error) {
+	if len(jobIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := store.New(tx).JobPlacements(ctx, jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]JobReach, len(rows))
+	for i, r := range rows {
+		at := r.FirstPlacedAt
+		out[i] = JobReach{JobID: r.JobOrderID, Placed: int(r.Placed), FirstPlaced: &at}
+	}
+	return out, nil
+}

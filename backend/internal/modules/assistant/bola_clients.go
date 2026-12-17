@@ -24,6 +24,7 @@ type ClientHistory struct {
 	Since    *time.Time // the oldest job read (nil: no jobs)
 	More     bool       // older jobs were not read
 	NoFunnel bool       // the user may not see the pipeline: no candidate counts
+	Partial  bool       // the user sees only some candidates: the counts are theirs, not the agency's
 	NotRead  bool       // the user may not see jobs: nothing is known
 }
 
@@ -52,6 +53,11 @@ const (
 
 // ClientsTitle is the overview section's title.
 const ClientsTitle = "The agency's clients: jobs, fill rate and time to fill"
+
+// clientsPartial says the candidate figures are only the recruiter's share,
+// for one who sees only some candidates (their own, or their team's).
+const clientsPartial = "Candidates, placements and days to fill count only the candidates the recruiter may see " +
+	"(their own or their team's), not the whole agency's: say so when quoting them."
 
 // legalWords are the words a company's legal name adds ("Sdn Bhd"), left out
 // when matching what the recruiter typed.
@@ -186,9 +192,10 @@ func funnel(added, submitted, interviewed, offered, placed int) string {
 	return s
 }
 
-// title is a job's title as the AI reads it: no amounts ("Sales RM8k").
+// title is a job's title as the AI reads it: no amounts ("Sales RM8k",
+// "Accountant 8000 MYR", "basic 4500 + comm"); years and counts stay.
 func title(s string) string {
-	return clip(redact.WithoutMoney(strings.TrimSpace(s)), 120)
+	return clip(redact.WithoutAmounts(redact.WithoutMoney(strings.TrimSpace(s))), 120)
 }
 
 // ClientSections is what the AI sees of the client history: the overview,
@@ -213,7 +220,11 @@ func ClientSections(h ClientHistory, question string, zone *time.Location) []Sec
 		b.WriteString(" (older jobs were not read)")
 	}
 	b.WriteString(". Fill rate: of the jobs that ended (filled, or closed: cancelled or lost), the share filled. " +
-		"Days to fill: from a job opening to its first placement. Clients without a job are not listed.\n")
+		"Days to fill: from a job opening to its first placement. Clients without a job are not listed.")
+	if h.Partial && !h.NoFunnel {
+		b.WriteString(" " + clientsPartial)
+	}
+	b.WriteString("\n")
 	clients := byJobs(h.Clients)
 	for _, c := range clients[:min(len(clients), clientsListed)] {
 		t := totalsOf(c)
@@ -243,6 +254,9 @@ func ClientSections(h ClientHistory, question string, zone *time.Location) []Sec
 		b.WriteString(".\n")
 		if !h.NoFunnel {
 			b.WriteString("Candidates on all of them: " + funnel(t.Added, t.Submitted, t.Interviewed, t.Offered, t.Placed) + ".\n")
+			if h.Partial {
+				b.WriteString(clientsPartial + "\n")
+			}
 		}
 		for _, j := range c.Jobs[:min(len(c.Jobs), clientJobsShown)] {
 			fmt.Fprintf(&b, "- %s", title(j.Title))

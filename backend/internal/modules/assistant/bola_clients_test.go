@@ -72,6 +72,12 @@ func TestBolaClientHistoryGivesFillRateAndStaysShort(t *testing.T) {
 	assert.Contains(t, text, "- Job 1: filled; opened 17 Dec 2026; 10 added, 4 CVs sent, 2 interviewed, 1 offered, 1 placed; first placement after 21 days")
 	assert.Contains(t, text, "- Job 5: open; opened 13 Dec 2026; no candidates")
 
+	assert.NotContains(t, text, "count only the candidates the recruiter may see", "all candidates seen: the agency's own figures")
+	h.Partial = true
+	text = deskWords(ClientSections(h, "Northwind?", time.UTC))
+	assert.Contains(t, text, "Clients without a job are not listed. Candidates, placements and days to fill count only the candidates the recruiter may see")
+	assert.Contains(t, text, "offer to placed 100%).\nCandidates, placements and days to fill count only", "in the client's own section too")
+
 	h.NoFunnel = true
 	text = deskWords(ClientSections(h, "Northwind?", time.UTC))
 	assert.NotContains(t, text, "added", "no candidate counts without the pipeline")
@@ -94,10 +100,19 @@ func TestBolaClientHistoryGivesFillRateAndStaysShort(t *testing.T) {
 }
 
 func TestBolaClientHistoryLeavesAmountsOutOfJobTitles(t *testing.T) {
-	c := ClientRecord{ID: "co_1", Name: "Northwind", Jobs: []ClientJob{{Title: "Sales Manager RM8,000 + commission", Status: "open", Opened: deskNow}}}
+	c := ClientRecord{ID: "co_1", Name: "Northwind", Jobs: []ClientJob{
+		{Title: "Sales Manager RM8,000 + commission", Status: "open", Opened: deskNow},
+		{Title: "Accountant 8000 MYR", Status: "filled", Opened: deskNow},
+		{Title: "Sales Exec basic 4500 + comm", Status: "closed", Opened: deskNow},
+		{Title: "HR Manager (8500-9500), 5 years", Status: "closed", Opened: deskNow},
+	}}
 	text := deskWords(ClientSections(ClientHistory{Clients: []ClientRecord{c}}, "northwind", time.UTC))
-	assert.NotContains(t, text, "8,000")
+	for _, amount := range []string{"8,000", "8000", "4500", "8500", "9500"} {
+		assert.NotContains(t, text, amount)
+	}
 	assert.Contains(t, text, "- Sales Manager")
+	assert.Contains(t, text, "- Accountant")
+	assert.Contains(t, text, "5 years", "counts stay")
 }
 
 func indexOf(s, sub string) int { return strings.Index(s, sub) }

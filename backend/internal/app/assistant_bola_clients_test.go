@@ -50,10 +50,14 @@ func TestBolaReadsWhatTheAgencyDidForEachClient(t *testing.T) {
 	require.Equal(t, http.StatusOK, a.move(token, interviewed, map[string]any{"stage": "interview"}).Status)
 	status(filled, "filled")
 	status(a.createJob(token, map[string]any{"companyId": northwind.Id, "title": "Warehouse Supervisor"}), "closed")
-	a.createJob(token, map[string]any{"companyId": northwind.Id, "title": "Account Executive"})
-	// The filled job opened 30 days before its placement.
-	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job_order SET created_at = created_at - interval '30 days' WHERE tenant_id = $1 AND id = $2`, tenant.ID, filled.Id)
-	require.NoError(t, err)
+	archived := a.createJob(token, map[string]any{"companyId": northwind.Id, "title": "Account Executive"})
+	// The filled job opened 30 days before its placement; the newest one
+	// added came from an archive (JobAdder) and opened 60 days ago, so it is
+	// the oldest (by when it opened, not when it was added).
+	for id, days := range map[string]int{filled.Id: 30, archived.Id: 60} {
+		_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job_order SET created_at = created_at - make_interval(days => $3) WHERE tenant_id = $1 AND id = $2`, tenant.ID, id, days)
+		require.NoError(t, err)
+	}
 	// Bluewater: one open job.
 	a.createJob(token, map[string]any{"companyId": bluewater.Id, "title": "Driver"})
 
@@ -85,12 +89,17 @@ func TestBolaReadsWhatTheAgencyDidForEachClient(t *testing.T) {
 	assert.Contains(t, seen, "2 added, 2 CVs sent, 2 interviewed, 1 offered, 1 placed; first placement after 30 days")
 	assert.Contains(t, seen, "- Warehouse Supervisor: closed (cancelled or lost); opened")
 	assert.Contains(t, seen, "- Account Executive: open; opened")
+	warehouse, finance, account := strings.Index(seen, "- Warehouse Supervisor:"), strings.Index(seen, "- Finance Manager"), strings.Index(seen, "- Account Executive:")
+	assert.True(t, warehouse < finance && finance < account, "newest first by when each opened, the archived job last:\n%s", seen)
 	for _, gone := range []string{"Arif", "Farah", "Rahman", "12,000"} {
 		assert.NotContains(t, seen, gone, "no candidates or amounts reach the AI from the client history")
 	}
 
-	_, titles = ask(token, "How are Bluewater Logistics doing?")
+	seen, titles = ask(token, "How are Bluewater Logistics doing?")
 	assert.Contains(t, titles, "Jobs for Bluewater Logistics, newest first", "named in full")
+	assert.Contains(t, seen, "- Northwind Trading Sdn Bhd: 3 jobs (1 open, 1 filled, 1 closed (cancelled or lost)); fill rate 50% (1 of 2 jobs that ended were filled); 1 placed; median 30 days to fill",
+		"a client not named keeps its placements and days to fill (read from the placements only)")
+	assert.NotContains(t, seen, "2 CVs sent", "Northwind's full candidate counts only when it is named")
 
 	// Without pipeline:read, the jobs only: no candidate counts.
 	perms := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionPipelineRead)
@@ -99,4 +108,9 @@ func TestBolaReadsWhatTheAgencyDidForEachClient(t *testing.T) {
 	assert.Contains(t, seen, "- Northwind Trading Sdn Bhd: 3 jobs (1 open, 1 filled, 1 closed (cancelled or lost)); fill rate 50%")
 	assert.NotContains(t, seen, "CVs sent")
 	assert.NotContains(t, seen, "placed;")
+
+	// Seeing only their own candidates: the counts are said to be theirs, not the agency's.
+	a.setRole(owner, "recruiter", map[string]any{"version": 1, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	seen, _ = ask(token, "Jobs for Northwind?")
+	assert.Contains(t, seen, "count only the candidates the recruiter may see (their own or their team's)")
 }
