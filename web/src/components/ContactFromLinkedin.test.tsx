@@ -46,7 +46,6 @@ describe("a new contact from LinkedIn", () => {
     ] });
     renderWithClient(<ContactForm contact={null} company={{ id: "comp_1", name: "Other Co" }} onDone={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "linkedin.com/in/farah-aziz" } });
-    fireEvent.click(screen.getByRole("button", { name: "Fill in from LinkedIn" }));
     expect(await screen.findByText(/Not at Other Co on LinkedIn now/)).toBeTruthy();
   });
 
@@ -56,7 +55,6 @@ describe("a new contact from LinkedIn", () => {
       roles: [{ company_url: page, company_name: "Maju Bank", title: "Head of Talent Acquisition", since: "2023-03" }] });
     renderWithClient(<ContactForm contact={null} onDone={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "linkedin.com/in/farah-aziz/" } });
-    fireEvent.click(screen.getByRole("button", { name: "Fill in from LinkedIn" }));
     expect((await screen.findByRole("status")).textContent).toContain("Head of Talent Acquisition at Maju Bank since Mar 2023");
     expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Farah binti");
     expect(screen.getByLabelText<HTMLInputElement>("Last name").value).toBe("Aziz");
@@ -65,6 +63,38 @@ describe("a new contact from LinkedIn", () => {
     expect(offered.map((b) => b.textContent)).toEqual(["Maju Bank Berhad (same LinkedIn page)", "Maju Group"]);
     fireEvent.click(offered[0] as HTMLElement);
     await waitFor(() => { expect(screen.queryByRole("button", { name: "Maju Group" })).toBeNull(); }); // chosen
+  });
+
+  it("reads a new contact's profile by itself, once, with no button to click", async () => {
+    serve();
+    const call = vi.spyOn(companion, "companionCall").mockResolvedValue({ url: "https://www.linkedin.com/in/farah-aziz", name: "Farah Aziz", roles: [] });
+    renderWithClient(<ContactForm contact={null} onDone={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /from LinkedIn/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "linkedin.com/in/farah-aziz" } });
+    expect(await screen.findByText("LinkedIn shows no current role.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("LinkedIn profile"), { target: { value: "https://www.linkedin.com/in/farah-aziz/" } });
+    await new Promise((r) => { setTimeout(r, 700); });
+    expect(call, "the same profile, not read again").toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Farah");
+  });
+
+  it("a contact in HyPlug: Update from LinkedIn, on a click only, takes their job title there now and keeps their name", async () => {
+    const get = serve();
+    get.mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())
+      : ok({ id: "comp_1", linkedinUrl: page }))) as never);
+    const call = vi.spyOn(companion, "companionCall").mockResolvedValue({ url: "https://www.linkedin.com/in/farah-aziz", name: "Farah binti Aziz", roles: [
+      { company_url: page, company_name: "Maju Bank", title: "Head of Talent Acquisition", since: "2023-03" },
+    ] });
+    const contact = { id: "ct_9", version: 1, companyId: "comp_1", companyName: "Maju Bank Berhad", firstName: "Farah", lastName: "Aziz", fullName: "Farah Aziz",
+      title: "Talent Manager", email: null, phone: null, mobile: null, linkedinUrl: "https://www.linkedin.com/in/farah-aziz", status: "active", role: "hr", notes: null } as unknown as Contact;
+    renderWithClient(<ContactForm contact={contact} onDone={vi.fn()} />);
+    const update = screen.getByRole("button", { name: "Update from LinkedIn" });
+    await new Promise((r) => { setTimeout(r, 700); });
+    expect(call, "never read by itself").not.toHaveBeenCalled();
+    fireEvent.click(update);
+    expect(await screen.findByText(/Job title updated from LinkedIn: Save to keep it/)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Head of Talent Acquisition");
+    expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Farah");
   });
 
   it("says at once when the email belongs to a contact already", async () => {

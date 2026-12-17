@@ -191,7 +191,6 @@ describe("company form", () => {
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} onSaved={vi.fn()} />);
     change("LinkedIn page", "my.linkedin.com/company/maju-logistik/about");
     change("City", "Klang");
-    fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
     expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, size, website, about, country.");
     expect(fake.asked[0]).toMatchObject({ action: "companyAbout", args: { company_url: "https://www.linkedin.com/company/maju-logistik/" } });
     expect(screen.getByLabelText<HTMLInputElement>("Name").value, "LinkedIn's name replaces the one guessed from the address").toBe("Maju Logistik Sdn Bhd");
@@ -210,7 +209,6 @@ describe("company form", () => {
     stopCompanion = fake.stop;
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
-    fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
     expect((await screen.findByRole("status")).textContent).toContain("From LinkedIn: name, city, country.");
     expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Shah Alam");
     expect(screen.getByLabelText<HTMLSelectElement>("Country").value, "as a lead's new company gets it").toBe("MY");
@@ -221,8 +219,10 @@ describe("company form", () => {
     stopCompanion = fake.stop;
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
-    fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
     expect((await screen.findByRole("alert")).textContent).toContain("verification check");
+    expect(fake.asked.filter((a) => a.action === "companyAbout"), "read by itself, once").toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => { expect(fake.asked.filter((a) => a.action === "companyAbout")).toHaveLength(2); });
     fake.stop();
     cleanup();
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
@@ -238,7 +238,6 @@ describe("Fill in from LinkedIn, by CV Studio's companion rules", () => {
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
     change("Name", "Typed Co");
-    fireEvent.click(await screen.findByRole("button", { name: "Fill in from LinkedIn" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
     await waitFor(() => { expect(fake.asked.map((a) => a.action)).toContain("cancel"); });
     const read = fake.asked.find((a) => a.action === "companyAbout");
@@ -257,7 +256,27 @@ describe("Fill in from LinkedIn, by CV Studio's companion rules", () => {
     renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
     change("LinkedIn page", "linkedin.com/company/maju-logistik");
     expect(await screen.findByText(/Update the HyPlug LinkedIn companion/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Fill in from LinkedIn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /from LinkedIn/ })).toBeNull();
+  });
+
+  it("a company in HyPlug: Update from LinkedIn, on a click only, replaces what differs and keeps its name", async () => {
+    const fake = fakeCompanion(() => ({ result: {
+      company_url: "https://www.linkedin.com/company/maju-logistik/", name: "Maju Logistik Sdn Bhd", industry: "Truck Transportation",
+      size: "201-500 employees", website: "https://maju.example.my", headquarters: "Shah Alam, Selangor", about: "Trucks across the peninsula.",
+    } }));
+    stopCompanion = fake.stop;
+    withPages();
+    renderWithClient(<CompanyForm company={{ ...company, name: "Maju Logistik", linkedinUrl: "https://www.linkedin.com/company/maju-logistik/",
+      size: "small", website: "https://old.example.my", city: "Klang" }} onDone={vi.fn()} />);
+    const update = await screen.findByRole("button", { name: "Update from LinkedIn" });
+    await new Promise((r) => { setTimeout(r, 700); });
+    expect(fake.asked.filter((a) => a.action === "companyAbout"), "never read by itself").toHaveLength(0);
+    fireEvent.click(update);
+    expect((await screen.findByRole("status")).textContent).toContain("Updated from LinkedIn: size, website, about, city. Save to keep it.");
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Maju Logistik");
+    expect(screen.getByLabelText<HTMLSelectElement>("Size").value).toBe("large");
+    expect(screen.getByLabelText<HTMLInputElement>("Website").value).toBe("https://maju.example.my");
+    expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Shah Alam");
   });
 });
 

@@ -1,6 +1,8 @@
 // On a new contact's form: their LinkedIn profile fills in their name and job
-// title, and offers the companies in HyPlug that may be where they work.
-import { useState } from "react";
+// title, and offers the companies in HyPlug that may be where they work. It is
+// read by itself as soon as a profile's link is in the box (1.212.1: no Fill
+// in from LinkedIn button to click), once per link.
+import { useEffect, useRef, useState } from "react";
 
 import { api, unwrap } from "../api/client";
 import { companionAtLeast, useCompanion } from "../companion";
@@ -11,8 +13,10 @@ import type { PickedCompany } from "./CompanyPicker";
 
 const recent = (v: string | null) => companionAtLeast(v, "1.3.0");
 
-export function ContactFromLinkedin({ url, company, onRead, onCompany }: {
+export function ContactFromLinkedin({ url, company, onRead, onCompany, update = false }: {
   url: string;
+  /** A contact in HyPlug: Update from LinkedIn, on a click (a new contact's profile is read by itself). */
+  update?: boolean;
   company: PickedCompany | null;
   /** What to fill in: only what is empty is filled by the form. */
   onRead: (fill: { firstName: string; lastName: string; title: string; linkedinUrl: string }) => void;
@@ -25,6 +29,7 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany }: {
   const [matches, setMatches] = useState<CompanyMatch[] | null>(null);
   const [at, setAt] = useState<string | null>(null); // the chosen company's LinkedIn page
   const page = profilePage(url);
+  const able = companion.ready === true && recent(companion.version);
 
   const fill = async () => {
     setBusy(true); setError(""); setMatches(null);
@@ -45,21 +50,31 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany }: {
     }
   };
 
+  // Read once per link, a moment after the last key, so a link being typed is not read half-way.
+  const readFor = useRef("");
+  useEffect(() => {
+    if (update || !page || !able || readFor.current === page) return;
+    const t = setTimeout(() => { readFor.current = page; void fill(); }, 500);
+    return () => { clearTimeout(t); };
+  }, [page, able, update]); // eslint-disable-line react-hooks/exhaustive-deps -- fill reads the form as it is then
+
   const role = read ? roleAt(read.roles, at) : undefined;
   const elsewhere = !!company && !!at && !!role && companyPage(at) !== role.company_url;
   return (
     <div className="full from-linkedin">
-      <button type="button" disabled={!page || busy || companion.ready !== true || !recent(companion.version)} onClick={() => { void fill(); }}
-        title={companion.ready ? "Your browser reads their LinkedIn profile" : "Install the LinkedIn companion first"}>
-        {busy ? "Reading LinkedIn…" : "Fill in from LinkedIn"}
-      </button>
+      {update && page && able && (
+        <button type="button" className="pill-btn" disabled={busy} onClick={() => { void fill(); }}>{busy ? "Reading LinkedIn…" : "Update from LinkedIn"}</button>
+      )}
+      {busy && !update && <span className="muted small" aria-live="polite">Reading their LinkedIn profile…</span>}
+      {companion.ready === false && page && <span className="muted small">Install the HyPlug LinkedIn companion to fill this in from their profile: <a href="#/companion">set it up</a>.</span>}
       {companion.ready === true && !recent(companion.version) && <span className="muted small"> Update the LinkedIn companion to 1.3 to fill in from LinkedIn.</span>}
-      {error && <p className="warning small" role="alert">{error}</p>}
+      {error && <p className="warning small" role="alert">{error} <button type="button" className="link small" onClick={() => { void fill(); }}>Try again</button></p>}
       {read && (
         <div className="linkedin-read" role="status">
           {role
             ? <span>LinkedIn: <strong>{role.title || "a role"}</strong> at <strong>{role.company_name}</strong> since {linkedinDates(role.since)}</span>
             : <span className="muted">LinkedIn shows no current role.</span>}
+          {update && role?.title && <span className="muted small">Job title updated from LinkedIn: Save to keep it.</span>}
           {elsewhere && <span className="warning small">Not at {company.name} on LinkedIn now: check before adding them here.</span>}
           {matches && !company && (matches.length > 0
             ? <span className="row">Their company: {matches.slice(0, 4).map((m) => (
