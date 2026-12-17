@@ -149,7 +149,7 @@ def test_a_recorded_call_is_noted_with_time_to_answer() -> None:
 
 def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:
     """1.215.1, owner: "the screening call tend to be oversimplified by ai"."""
-    call = "We were acquired last year and my manager left. Did you manage a team? Yes, three people. " * 200
+    call = "We were acquired last year and my manager left. Did you manage a team? Yes, three people. " * 300
     payload = DictationSortJob.model_validate(
         {"sortId": SORT, "text": call, "kind": "call", "sections": [{"key": "rfl", "label": "RFL"}]}
     )
