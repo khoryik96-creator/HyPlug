@@ -205,6 +205,7 @@ func NewModules(d Deps) *Modules {
 		History:      assistantHistory{m}, // Catch me up (1.189.0)
 		Desk:         assistantDesk{m},    // Bola reads HyPlug (1.215.0)
 		Clients:      assistantClients{m}, // and what the agency did for each client (1.216.0)
+		Finder:       assistantFinder{m},  // and finds candidates for a job (1.217.0)
 		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
 		Agency:       m.Identity,

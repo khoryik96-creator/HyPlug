@@ -163,39 +163,45 @@ func (s *Service) Suggest(ctx context.Context, p authz.Principal, jobID string) 
 		return out, err
 	}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		j, onJob, dismissed, err := s.jobFor(ctx, tx, p, jobID)
-		if err != nil {
-			return err
-		}
-		if out.Dismissed, err = s.dismissedList(ctx, tx, dismissed); err != nil {
-			return err
-		}
-		st, err := s.scopeOf(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		out.Scope = ScopeProgress{Checked: len(st.results), Waiting: len(st.waiting), Failed: len(st.failed)}
-		if _, ok := JobText(j); !ok {
-			out.NeedsText = true
-			return nil
-		}
-		exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
-		// The checked are listed from their readings: the ranking finds the
-		// best of the rest, however many were checked.
-		rest := append([]string{}, exclude...)
-		for id := range st.results {
-			rest = append(rest, id)
-		}
-		ids, found, hits, briefs, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions)
-		if err != nil {
-			return err
-		}
-		if s.deps.Meaning != nil {
-			out.Meaning = &found.Outcome
-		}
-		out.Items, err = s.possibleItems(ctx, tx, j, exclude, st, ids, found, hits, briefs)
+		out, err = s.suggestIn(ctx, tx, p, jobID)
 		return err
 	})
+	return out, err
+}
+
+// suggestIn is Suggest in the caller's transaction (its permission checked).
+func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string) (out Possible, err error) {
+	j, onJob, dismissed, err := s.jobFor(ctx, tx, p, jobID)
+	if err != nil {
+		return out, err
+	}
+	if out.Dismissed, err = s.dismissedList(ctx, tx, dismissed); err != nil {
+		return out, err
+	}
+	st, err := s.scopeOf(ctx, tx, jobID)
+	if err != nil {
+		return out, err
+	}
+	out.Scope = ScopeProgress{Checked: len(st.results), Waiting: len(st.waiting), Failed: len(st.failed)}
+	if _, ok := JobText(j); !ok {
+		out.NeedsText = true
+		return out, nil
+	}
+	exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
+	// The checked are listed from their readings: the ranking finds the
+	// best of the rest, however many were checked.
+	rest := append([]string{}, exclude...)
+	for id := range st.results {
+		rest = append(rest, id)
+	}
+	ids, found, hits, briefs, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions)
+	if err != nil {
+		return out, err
+	}
+	if s.deps.Meaning != nil {
+		out.Meaning = &found.Outcome
+	}
+	out.Items, err = s.possibleItems(ctx, tx, j, exclude, st, ids, found, hits, briefs)
 	return out, err
 }
 

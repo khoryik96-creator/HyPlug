@@ -1,0 +1,83 @@
+package app
+
+// Bola finds candidates for a job (1.217.0): when a question asks to find
+// candidates and names one of the open jobs by its title, the job's possible
+// candidates as its page shows them (matching module), in the caller's
+// transaction, as the user may see them.
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+)
+
+// finderJobs is how many open jobs a question's job is looked for among.
+const finderJobs = 300
+
+type assistantFinder struct{ m *Modules }
+
+func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (assistant.Found, error) {
+	f := assistant.Found{Asked: assistant.AsksToFind(question)}
+	if !f.Asked {
+		return f, nil
+	}
+	if !p.Can(api.PermissionJobsRead) || !p.Can(api.PermissionCandidatesRead) || !p.Can(api.PermissionDocumentsRead) || !p.Can(api.PermissionPipelineRead) {
+		f.NotRead = true
+		return f, nil
+	}
+	open, err := a.m.Jobs.Open(ctx, tx, finderJobs, nil)
+	if err != nil {
+		return f, err
+	}
+	companyIDs := make([]string, len(open))
+	for i, j := range open {
+		companyIDs[i] = j.CompanyID
+	}
+	companies, err := a.m.Companies.Names(ctx, tx, companyIDs)
+	if err != nil {
+		return f, err
+	}
+	refs := make([]assistant.OpenJobRef, len(open))
+	for i, j := range open {
+		refs[i] = assistant.OpenJobRef{ID: j.ID, Title: j.Title, Company: companies[j.CompanyID]}
+	}
+	if f.JobID = assistant.JobAsked(question, refs); f.JobID == "" {
+		return f, nil
+	}
+	for _, r := range refs {
+		if r.ID == f.JobID {
+			f.JobTitle, f.Company = r.Title, r.Company
+		}
+	}
+	possible, err := a.m.Matching.PossibleIn(ctx, tx, p, f.JobID)
+	if err != nil {
+		return f, err
+	}
+	f.NeedsText = possible.NeedsText
+	f.Names = map[string]string{}
+	for _, s := range possible.Items {
+		c := assistant.FoundCandidate{ID: s.CandidateID, ByWords: s.Rank > 0}
+		if s.Title != nil {
+			c.Title = *s.Title
+		}
+		if w := s.Why; w != nil {
+			c.Strength, c.Words = string(w.Strength), w.Words
+			c.MatchedTitle, c.TitleWhen, c.Level = deref(w.Title), deref(w.TitleWhen), deref(w.Level)
+		}
+		if sc := s.Scope; sc != nil {
+			fit := sc.Fit
+			c.Fit, c.Verdict, c.Reasons, c.Gaps = &fit, sc.Verdict, sc.Reasons, sc.Gaps
+		}
+		if t := s.TurnedDown; t != nil {
+			at := t.At
+			c.TurnedDown = &at
+		}
+		f.Candidates = append(f.Candidates, c)
+		f.Names[s.CandidateID] = s.Name
+	}
+	return f, nil
+}

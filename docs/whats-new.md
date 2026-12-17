@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.217.0
+- Bola can now find candidates for you: ask "find me candidates for the Finance Manager job" and it suggests the best people from your own database, with why each fits and any gaps.
+- It uses the job's Possible candidates (not those already on the job), so add them from there. Check: ask Bola to find candidates for one of your open jobs.
+
 ## 1.216.0
 - Bola now knows what you did for each client: every job (open, filled or closed), the fill rate, placements and how many days jobs took to fill. Ask "what jobs did we work on for Northwind?" or "which client fills fastest?".
 - Name a client and Bola goes through its jobs one by one: how many candidates were added, sent, interviewed, offered and placed. Check: ask Bola about one of your clients.

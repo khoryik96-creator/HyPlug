@@ -76,6 +76,13 @@ type Deps struct {
 	Clients interface {
 		Clients(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (ClientHistory, error)
 	}
+	// Finder finds candidates for the open job a question names (1.217.0):
+	// its possible candidates as its page shows them, as the user may see
+	// them (Found.Asked false: the question asks no such thing). Nil: Bola
+	// finds none.
+	Finder interface {
+		Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (Found, error)
+	}
 	// Zone is the company's time zone, for the days Catch me up gives
 	// (nil: UTC).
 	Zone *time.Location

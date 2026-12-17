@@ -238,6 +238,33 @@ def test_bola_answers_what_was_done_for_a_client_from_its_figures() -> None:
     assert "<<< Jobs for Northwind Trading Sdn Bhd, newest first >>>" in user
 
 
+def test_bola_suggests_the_candidates_found_for_a_job_by_their_labels() -> None:
+    # Find candidates (1.217.0): a job's possible candidates come as "Candidate n", best first.
+    ai = FakeProvider(
+        Completion(text="Candidate 2 fits best: strong match.", model="m", input_tokens=10, output_tokens=5)
+    )
+    job = AssistantAskJob.model_validate(
+        {
+            "answerId": ANSWER_ID,
+            "kind": "question",
+            "subjectType": "chat",
+            "question": "Find candidates for the Finance Manager job",
+            "sections": [
+                {
+                    "title": "Possible candidates from HyPlug's own database",
+                    "text": "- Candidate 2: Finance Manager; strong match by meaning",
+                },
+            ],
+        }
+    )
+    out = result(assistant_ask.run(job, deps(ai)))
+    assert out.answer == "Candidate 2 fits best: strong match."
+    [(system, user)] = ai.calls
+    assert "suggest the best few by their labels" in system
+    assert "Possible candidates" in system
+    assert "<<< Possible candidates from HyPlug's own database >>>" in user
+
+
 def test_market_insights_may_use_market_knowledge_marked_as_estimates() -> None:
     ai = FakeProvider(Completion(text="Talent supply\n- Tight.", model="m", input_tokens=10, output_tokens=5))
     r = result(assistant_ask.run(ask("market_map"), deps(ai)))
