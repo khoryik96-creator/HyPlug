@@ -17,7 +17,7 @@ vi.mock("../owl/owlAsks", () => ({ owlFind: vi.fn() }));
 const ALLOWED: Permission[] = ["assistant:use", "dictations:create"];
 const at = "2026-12-17T03:30:00Z";
 const answer = (id: string, question: string, status: "queued" | "done" | "failed", text: string | null = null) =>
-  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question, status, answer: text, error: status === "failed" ? "The AI is busy." : null, createdAt: at });
+  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question, status, answer: text, error: status === "failed" ? "The AI is busy." : null, people: [] as { label: string; candidateId: string; name: string | null }[], createdAt: at });
 
 function serve(items: unknown[], enabled = true) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => {
@@ -193,6 +193,15 @@ describe("Bola", () => {
     await within(chat).findByText("Who to call?");
     const asked = [...chat.querySelectorAll(".bola-msg.you")].map((n) => n.textContent);
     expect(asked).toEqual(["Good morning", "/find Dana", "Who to call?"]);
+  });
+
+  it("names the candidates Bola's answer calls Candidate 1, Candidate 2… (1.215.0)", async () => {
+    serve([{ ...answer("ask_1", "Where is Dana at?", "done", "Candidate 1 is at Interview. Chase Candidate 2."),
+      people: [{ label: "Candidate 1", candidateId: "can_1", name: "Dana Lim" }, { label: "Candidate 2", candidateId: "can_2", name: null }] }]);
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+    expect(await screen.findByText("Dana Lim is at Interview. Chase a candidate.")).toBeTruthy();
+    expect(screen.queryByText(/Candidate 1/)).toBeNull();
   });
 
   it("folds down to a bar at the bottom and opens up again; an answer that comes in shows as New answer (1.214.0)", async () => {

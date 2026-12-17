@@ -1189,6 +1189,16 @@ The chat can be **minimised** (1.214.0): it folds into a small bar at the
 bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
 double-click on the ball; an answer that comes in meanwhile shows as "New
 answer" on the bar.
+Bola **reads HyPlug** (1.215.0), as a personal assistant would: a question in
+the chat (not one sent with a web page from the companion) also gets the
+person's Today list, their open jobs (the agency's when they own none) with how
+many candidates are at each stage and who they are, and the clients of those
+jobs, each part only with the permission to read it. Candidates reach the AI
+as "Candidate 1", "Candidate 2"… (the same labels through the chat; a name
+typed in a question is swapped for its label too), never by name, email or
+phone; the answer row keeps which candidate each label is, and Bola (and the
+companion's chat) show the names again, or "a candidate" for one the reader may
+no longer see.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

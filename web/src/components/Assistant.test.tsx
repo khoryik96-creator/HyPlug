@@ -13,7 +13,7 @@ afterEach(() => {
 
 const on: Schemas["AssistantStatus"] = { enabled: true, usedTokens: 1_500_000, monthlyTokens: 2_000_000, usedPercent: 75 };
 const answer = (over: Partial<Schemas["AssistantAnswer"]>): Schemas["AssistantAnswer"] => ({
-  id: "ask_1", subjectType: "candidate", subjectId: "cand_1", kind: "summary", question: null, status: "done",
+  id: "ask_1", people: [], subjectType: "candidate", subjectId: "cand_1", kind: "summary", question: null, status: "done",
   answer: "An experienced accountant.", error: null, model: "deepseek-chat", read: null, createdAt: "2026-11-03T02:00:00Z", answeredAt: null, ...over,
 });
 const reads = (status: Schemas["AssistantStatus"], items: Schemas["AssistantAnswer"][], plain?: Schemas["AssistantCatchUp"]) =>

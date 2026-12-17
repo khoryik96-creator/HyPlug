@@ -12,6 +12,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
+import { withNames } from "../bola/bolaNames";
 import { readText, savedLanguage, uploadPiece } from "../dictation/useDictation";
 import { BOXES } from "../searchSources";
 import { link } from "../whatsapp/whatsappImports";
@@ -23,7 +24,7 @@ const NOT_ALLOWED = "Your role cannot use the AI assistant in HyPlug.";
 const why = (e: unknown, fallback: string) => ({ error: e instanceof ApiError && e.code === "FORBIDDEN" ? NOT_ALLOWED : e instanceof Error ? e.message : fallback });
 
 const message = (a: Schemas["AssistantAnswer"]): OwlMessage =>
-  ({ id: a.id, question: a.question ?? "", status: a.status, answer: a.answer, error: a.error, at: a.createdAt });
+  ({ id: a.id, question: a.question ?? "", status: a.status, answer: a.answer === null ? null : withNames(a.answer, a.people), error: a.error, at: a.createdAt });
 
 /** The chat as it is now, and whether the AI is on. */
 export async function owlChat(): Promise<object> {
