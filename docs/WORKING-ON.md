@@ -19,13 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Screening calls noted in full (1.215.1)
-- Who: Claude (account A), main session
-- Branch: claude/screening-detail
-- Touches: ai/src/hiringplug_ai/jobs/dictation_sort.py, call_summary.py and their tests; VERSION, docs
-- Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: reviewed, in CI (Bola 1.214.0 and 1.215.0 merged)
-- Next: merge when CI is green, update the server (asked by the owner), then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
