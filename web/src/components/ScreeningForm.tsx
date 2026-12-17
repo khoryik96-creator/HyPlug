@@ -201,7 +201,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     });
     // Salary talk always goes to Salary notes (1.212.2): the breakdown and the
     // expected salary are left for the recruiter to fill in.
-    const pay = [byKey.get(CS) ? `CS: ${byKey.get(CS)}` : "", byKey.get(ES) ? `ES: ${byKey.get(ES)}` : ""].filter((t) => t.trim() !== "");
+    const pay = ([[CS, "CS"], [ES, "ES"]] as const).flatMap(([key, tag]) => { const t = byKey.get(key)?.trim(); return t ? [`${tag}: ${t}`] : []; });
     if (pay.length) setSalary((f) => ({ ...f, salaryNotes: pay.reduce((all, t) => addTo(all, t), f.salaryNotes ?? "") }));
     const np = byKey.get(NP);
     const extra = [np ? `NP: ${np}` : "", got.other].filter((t) => t.trim() !== "");

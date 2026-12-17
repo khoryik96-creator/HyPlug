@@ -75,6 +75,25 @@ describe("screening call spoken in any order", () => {
     expect(asked).toEqual(expect.arrayContaining(["rfl", "lf", "current_salary", "expected_salary", "notice_period"]));
   });
 
+  it("adds no empty CS or ES line to Salary notes, under what was typed there (1.212.2)", async () => {
+    const c = testCandidate({ id: "cand_1" });
+    reads(c);
+    const get = vi.mocked(api.GET);
+    const base = get.getMockImplementation();
+    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
+      ? Promise.resolve(ok({ id: "dso_1", status: "done", other: "", error: null, sections: [
+        { key: "rfl", text: "No growth." }, { key: "current_salary", text: "  " }, { key: "expected_salary", text: "RM 9,500." },
+      ] }))
+      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
+    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
+    fireEvent.change(await screen.findByLabelText("Salary notes"), { target: { value: "Bonus paid in March." } });
+    fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "anything" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth."); }, { timeout: 4000 });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Salary notes").value).toBe("Bonus paid in March.\nES: RM 9,500.");
+  });
+
   it("keeps a recorded call whole with the call, unless unticked", async () => {
     const c = testCandidate({ id: "cand_1" });
     reads(c);
