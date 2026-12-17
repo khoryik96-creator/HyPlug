@@ -1,0 +1,62 @@
+/* Bola (1.213.0): the ball in the top bar and its chat docked at a bottom corner. */
+.bola-ball {
+  position: relative; flex-shrink: 0; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0 8%, #d9ccff 22%, #9b7cf2 52%, #5a37c9 82%, #3f2296 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 0 14px rgba(200, 180, 255, 0.75), inset -3px -4px 8px rgba(40, 10, 110, 0.45);
+  touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+.bola-ball:hover { transform: scale(1.08); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6), 0 0 20px rgba(220, 205, 255, 0.95), inset -3px -4px 8px rgba(40, 10, 110, 0.45); }
+.bola-ball:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.bola-ball.open { box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(220, 205, 255, 0.95), inset -3px -4px 8px rgba(40, 10, 110, 0.45); }
+.bola-ball.thinking { animation: bola-think 1.4s ease-in-out infinite; }
+@keyframes bola-think {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4), 0 0 10px rgba(190, 160, 255, 0.6), inset -3px -4px 8px rgba(40, 10, 110, 0.45); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.7), 0 0 26px rgba(210, 190, 255, 1), inset -3px -4px 8px rgba(40, 10, 110, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) { .bola-ball, .bola-ball:hover { transition: none; transform: none; } .bola-ball.thinking { animation: none; } }
+.bola-shine { position: absolute; top: 6px; left: 8px; width: 9px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); filter: blur(0.5px); transform: rotate(-25deg); pointer-events: none; }
+.topbar .bola-ball[data-tip]::after { top: calc(100% + 8px); }
+/* Close to the search and the Outlook button either side, not the bar's wide gap. */
+.topbar .bola-ball { margin-inline: -0.7rem -0.5rem; }
+@media (max-width: 700px) {
+  /* Phones: the search has its own row; the ball sits just before Outlook. */
+  .topbar .bola-ball { width: 30px; height: 30px; margin: 0 0.1rem 0 auto; }
+  .topbar .bola-ball ~ .topbar-tools { margin-left: 0; }
+  .topbar .bola-ball .bola-shine { top: 5px; left: 7px; }
+}
+
+.bola-chat {
+  position: fixed; bottom: 16px; z-index: 30; display: flex; flex-direction: column;
+  width: 380px; height: min(560px, calc(100dvh - 110px));
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(40, 20, 90, 0.22), 0 2px 8px rgba(40, 20, 90, 0.08); overflow: hidden;
+}
+.bola-chat.right { right: 16px; }
+.bola-chat.left { left: 16px; }
+.bola-chat-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.6rem 0.6rem 0.85rem; background: var(--topbar); color: #fff; }
+.bola-chat-head .icon-action { color: #fff; }
+.bola-chat-head .icon-action:hover { background: rgba(255, 255, 255, 0.18); }
+.bola-chat-head .icon-action[data-tip]::after { left: auto; right: 0; transform: none; }
+.bola-mini { position: relative; width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  background: radial-gradient(circle at 32% 28%, #fff 0 8%, #d9ccff 22%, #9b7cf2 52%, #5a37c9 82%, #3f2296 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4), inset -2px -3px 6px rgba(40, 10, 110, 0.45); }
+.bola-mini .bola-shine { top: 5px; left: 6px; width: 7px; height: 5px; }
+.bola-chat-title { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.bola-chat-title strong { font-family: var(--display); font-size: 1.25rem; letter-spacing: 0.02em; }
+.bola-chat-title span { font-size: 0.75rem; opacity: 0.85; }
+.bola-chat-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.6rem; background: var(--soft); }
+.bola-note { margin: 0; font-size: 0.88rem; color: var(--muted); background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 12px; padding: 0.6rem 0.75rem; }
+.bola-turn { display: flex; flex-direction: column; gap: 0.35rem; }
+.bola-msg { margin: 0; max-width: 88%; padding: 0.5rem 0.75rem; border-radius: 14px; font-size: 0.92rem; line-height: 1.4; overflow-wrap: anywhere; }
+.bola-msg.you { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.bola-msg.bola { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.bola-msg.bola > :first-child { margin-top: 0; }
+.bola-msg.bola > :last-child { margin-bottom: 0; }
+.bola-found ul { margin: 0.2rem 0 0.4rem; padding-left: 1.1rem; }
+.bola-chat-ask { display: flex; align-items: flex-end; gap: 0.4rem; padding: 0.6rem; border-top: 1px solid var(--line); background: var(--surface); }
+.bola-chat-ask textarea { flex: 1; min-width: 0; resize: none; border-radius: 12px; }
+.bola-chat-ask .dictate { position: static; display: inline-flex; align-items: center; gap: 0.2rem; }
+@media (max-width: 520px) {
+  .bola-chat, .bola-chat.left, .bola-chat.right { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(70dvh, calc(100dvh - 90px)); }
+}

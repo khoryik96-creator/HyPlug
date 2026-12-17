@@ -37,6 +37,7 @@ import { stayIfGuarded } from "./leaveGuard";
 import { Calendar, menu, OutlookMail, resolve, ROUTES } from "./routes";
 import { SectionTitle } from "./pageTitle";
 import { GlobalSearch } from "./components/GlobalSearch";
+import { Bola } from "./components/bola/Bola";
 
 const newSessionQueries = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -161,6 +162,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         <AppVersion />
         <MainMenu routes={menu("main", permissions)} current={route.section} />
         <GlobalSearch permissions={permissions} />
+        <Bola permissions={permissions} />
         <div className="topbar-tools" onClickCapture={glowClicked}>
           {canUseMail && <TopbarDockMenu name="Outlook" href="#/outlook" icon={<OutlookIcon />} iconRef={mailLink} current={route.section === "outlook"} docked={showMailDock}
             onOpen={() => { askInboxRefresh(); if (dock === "mail") setDock(null); }} onDock={() => { dockBeside("mail"); }} onUndock={closeMailDock} />}
