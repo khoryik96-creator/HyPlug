@@ -34,6 +34,7 @@ describe("the search for everything", () => {
   it("finds candidates, contacts, companies and jobs at once, grouped, from a phone number as typed", async () => {
     const get = serve();
     renderWithClient(<GlobalSearch permissions={ALL} />);
+    expect(box().getAttribute("placeholder"), "an empty box, no placeholder text (1.213.1)").toBeNull();
     fireEvent.focus(box());
     fireEvent.change(box(), { target: { value: "012-345 6789" } });
     const results = await screen.findByRole("listbox", { name: "Results" });
