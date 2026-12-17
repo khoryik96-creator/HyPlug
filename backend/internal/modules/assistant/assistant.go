@@ -60,6 +60,14 @@ type Deps struct {
 	History interface {
 		CatchUp(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID string, since time.Time) (History, error)
 	}
+	// Desk is the recruiter's own work that Bola reads (1.215.0): their
+	// Today list, open jobs, the candidates on them and their clients, as
+	// they may see it; Names are candidates' names as they may see them
+	// (one they may not see is left out). Nil: Bola reads nothing.
+	Desk interface {
+		Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (Desk, error)
+		Names(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]string, error)
+	}
 	// Zone is the company's time zone, for the days Catch me up gives
 	// (nil: UTC).
 	Zone *time.Location

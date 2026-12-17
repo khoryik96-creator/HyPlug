@@ -184,6 +184,7 @@ type AssistantAnswer struct {
 	UsedCv       bool
 	MarketScope  *string
 	Read         *string
+	People       []string
 }
 
 type AssistantEmail struct {

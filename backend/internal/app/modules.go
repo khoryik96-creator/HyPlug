@@ -203,6 +203,7 @@ func NewModules(d Deps) *Modules {
 		Applications: assistantApplications{m.Pipeline},
 		Market:       assistantMarket{m},
 		History:      assistantHistory{m}, // Catch me up (1.189.0)
+		Desk:         assistantDesk{m},    // Bola reads HyPlug (1.215.0)
 		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
 		Agency:       m.Identity,

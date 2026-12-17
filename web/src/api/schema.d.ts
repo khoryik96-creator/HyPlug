@@ -8624,10 +8624,19 @@ export interface components {
             model: string | null;
             /** @description What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds. */
             read: string | null;
+            /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
+            people: components["schemas"]["AssistantPerson"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             answeredAt: string | null;
+        };
+        AssistantPerson: {
+            /** @description "Candidate 2" */
+            label: string;
+            candidateId: string;
+            /** @description The candidate's name, or null when the reader may not see them (or they were removed): show "a candidate". */
+            name: string | null;
         };
         AssistantAnswerList: {
             items: components["schemas"]["AssistantAnswer"][];

@@ -1,0 +1,123 @@
+package app
+
+// What Bola reads (1.215.0): the recruiter's Today list, their open jobs (the
+// agency's when they own none) with where the candidates are, and the
+// candidates on them, from the modules that own them, in the caller's
+// transaction (scoped to the user, so row-level security leaves out what they
+// may not see), each part only with its permission.
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+)
+
+// deskJobs is how many open jobs Bola reads (one more, to know there are more).
+const deskJobs = 31
+
+type assistantDesk struct{ m *Modules }
+
+func (a assistantDesk) Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (assistant.Desk, error) {
+	d := assistant.Desk{Names: map[string]string{}}
+	if !p.Can(api.PermissionTodayRead) || a.m.Today == nil {
+		d.NotRead = append(d.NotRead, "today")
+	} else {
+		items, err := a.m.Today.ItemsIn(ctx, tx, p)
+		if err != nil {
+			return d, err
+		}
+		for _, it := range items {
+			var words []string
+			for _, t := range it.Title {
+				words = append(words, t.Text)
+			}
+			d.Today = append(d.Today, assistant.ToDo{Kind: it.Kind, Text: strings.Join(words, ""), Why: it.Why, Due: it.Due, CandidateID: it.Refs.CandidateID})
+		}
+	}
+	if !p.Can(api.PermissionJobsRead) {
+		d.NotRead = append(d.NotRead, "jobs")
+		return d, a.todayNames(ctx, tx, &d)
+	}
+	open, err := a.m.Jobs.Open(ctx, tx, deskJobs, []string{p.UserID})
+	if err == nil && len(open) == 0 {
+		open, err = a.m.Jobs.Open(ctx, tx, deskJobs, nil) // they own none: the agency's
+	}
+	if err != nil {
+		return d, err
+	}
+	ids, companyIDs := make([]string, len(open)), make([]string, len(open))
+	for i, j := range open {
+		ids[i], companyIDs[i] = j.ID, j.CompanyID
+	}
+	companies, err := a.m.Companies.Names(ctx, tx, companyIDs)
+	if err != nil {
+		return d, err
+	}
+	progress, err := a.m.Pipeline.ProgressOf(ctx, tx, ids)
+	if err != nil {
+		return d, err
+	}
+	byJob := make(map[string]pipeline.JobProgress, len(progress))
+	for _, pr := range progress {
+		byJob[pr.JobID] = pr
+	}
+	candidates := p.Can(api.PermissionCandidatesRead) && p.Can(api.PermissionPipelineRead)
+	if !candidates {
+		d.NotRead = append(d.NotRead, "candidates")
+	}
+	for _, j := range open {
+		pr := byJob[j.ID]
+		d.Jobs = append(d.Jobs, assistant.DeskJob{ID: j.ID, Title: j.Title, Company: companies[j.CompanyID], Opened: j.CreatedAt, Counts: pr.Counts, LastMoved: pr.LastMoved})
+		if !candidates || len(d.Jobs) >= deskJobs {
+			continue
+		}
+		apps, err := a.m.Pipeline.BriefsOf(ctx, tx, "", j.ID)
+		if err != nil {
+			return d, err
+		}
+		for _, b := range apps {
+			if pipeline.IsClosed(b.Stage) {
+				continue
+			}
+			d.Apps = append(d.Apps, assistant.DeskApp{CandidateID: b.CandidateID, JobID: j.ID, Stage: b.Stage, Since: b.StageChangedAt})
+			d.Names[b.CandidateID] = b.CandidateName
+		}
+	}
+	return d, a.todayNames(ctx, tx, &d)
+}
+
+// todayNames are the names of the Today list's candidates not on the jobs.
+func (a assistantDesk) todayNames(ctx context.Context, tx pgx.Tx, d *assistant.Desk) error {
+	var missing []string
+	for _, t := range d.Today {
+		if _, ok := d.Names[t.CandidateID]; t.CandidateID != "" && !ok {
+			missing = append(missing, t.CandidateID)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	names, err := a.Names(ctx, tx, missing)
+	for id, n := range names {
+		d.Names[id] = n
+	}
+	return err
+}
+
+func (a assistantDesk) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	briefs, err := a.m.Candidates.Briefs(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(briefs))
+	for id, b := range briefs {
+		out[id] = b.Name
+	}
+	return out, nil
+}

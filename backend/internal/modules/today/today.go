@@ -215,3 +215,10 @@ func New(pool *pgxpool.Pool, src Sources, cfg Settings) *Module {
 
 // UseClock replaces the clock (tests: a row put off comes back).
 func (m *Module) UseClock(now func() time.Time) { m.service.now = now }
+
+// ItemsIn is the user's Today list as they see it (at most Shown rows, best
+// first), in the caller's transaction: what Bola reads (1.215.0).
+func (m *Module) ItemsIn(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]Item, error) {
+	items, err := m.service.items(ctx, tx, p, m.service.now())
+	return items[:min(len(items), Shown)], err
+}
