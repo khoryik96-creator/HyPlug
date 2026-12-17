@@ -107,7 +107,9 @@ describe("Bola", () => {
     fireEvent.change(box, { target: { value: "Who is Dana?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(box.value, "a question waits while the AI is off").toBe("Who is Dana?");
+    expect(within(chat).getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled, "Send cannot ask without the AI").toBe(true);
     fireEvent.change(box, { target: { value: "/find Dana" } });
+    expect(within(chat).getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled, "but it can find").toBe(false);
     fireEvent.keyDown(box, { key: "Enter" });
     expect((await within(chat).findByRole("link", { name: "Dana Lim" })).getAttribute("href")).toBe("http://localhost/#/candidates/cand_1");
     expect(vi.mocked(owlFind).mock.calls[0]?.[1]).toBe("Dana");
@@ -121,7 +123,7 @@ describe("Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     const mic = await screen.findByRole("button", { name: "Speak your question to Bola" });
-    await screen.findByPlaceholderText("Ask Bola, or /find a name");
+    await screen.findByPlaceholderText("Ask Bola anything…");
     said = "Who interviews today?";
     fireEvent.click(mic);
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
@@ -141,5 +143,55 @@ describe("Bola", () => {
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     await screen.findByRole("dialog");
     expect(screen.queryByRole("button", { name: /^Speak/ })).toBeNull();
+  });
+
+  // Review of 1.213.0: a phone's own double-click after a double tap, a held key, Enter twice, and the order of finds.
+  it("opens once on a double tap even when the phone adds its own double-click, and a held Enter does not flicker it", async () => {
+    serve([]);
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    const ball = screen.getByRole("button", { name: "Bola" });
+    fireEvent.pointerUp(ball, { pointerType: "touch", timeStamp: 1000 });
+    fireEvent.pointerUp(ball, { pointerType: "touch", timeStamp: 1200 });
+    fireEvent.doubleClick(ball, { timeStamp: 1250 });
+    expect(await screen.findByRole("dialog"), "still open").toBeTruthy();
+    fireEvent.keyDown(ball, { key: "Enter", repeat: true });
+    expect(screen.queryByRole("dialog"), "a repeat of a held key is not a press").not.toBeNull();
+  });
+
+  it("sends a question once when Enter is pressed again while it is sending", async () => {
+    serve([]);
+    let done: (v: unknown) => void = () => undefined;
+    const post = vi.spyOn(api, "POST").mockReturnValue(new Promise((r) => { done = r; }));
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+    const box = await screen.findByLabelText<HTMLTextAreaElement>("Ask Bola");
+    await screen.findByPlaceholderText("Ask Bola anything…");
+    fireEvent.change(box, { target: { value: "Who to call?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    fireEvent.change(box, { target: { value: "Who to call?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await new Promise((r) => setTimeout(r, 30)); // a second ask would reach the API by now
+    expect(post).toHaveBeenCalledTimes(1);
+    done(ok(answer("a1", "Who to call?", "queued")));
+  });
+
+  it("shows finds and questions in the order they were asked", async () => {
+    serve([answer("a1", "Good morning", "done", "Morning!")]);
+    vi.mocked(owlFind).mockResolvedValue({ groups: [], searched: ["Candidates"] });
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ ...answer("a2", "Who to call?", "queued"), createdAt: "2099-01-01T00:00:00Z" }));
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+    const chat = await screen.findByRole("dialog");
+    await within(chat).findByText("Morning!");
+    const box = within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola");
+    fireEvent.change(box, { target: { value: "/find Dana" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await within(chat).findByText(/Nothing found for “Dana”/);
+    fireEvent.change(box, { target: { value: "Who to call?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await within(chat).findByText("Who to call?");
+    const asked = [...chat.querySelectorAll(".bola-msg.you")].map((n) => n.textContent);
+    expect(asked).toEqual(["Good morning", "/find Dana", "Who to call?"]);
   });
 });

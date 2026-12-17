@@ -5,7 +5,7 @@ import type { Permission } from "../../api/client";
 import { BolaBall } from "./BolaBall";
 import { BolaChat, useBolaChat } from "./BolaChat";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
-import "./bola.css";
+import "./bolaLook.css";
 
 /**
  * Bola (1.213.0), the upgrade of Owl: a ball fixed in the top bar between the
