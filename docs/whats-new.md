@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.215.1
+- A recorded screening call is no longer cut down to a few words: each box gets full notes with every detail the person gave (companies, team size, reasons, other offers, conditions), and a short "yes" is kept with what it answered.
+- The call's Summary keeps the specifics too, still as bullet points. Check: sort your next recorded call into its boxes.
+
 ## 1.215.0
 - Bola now reads your HyPlug like a personal assistant: your Today list, your open jobs and who is at which stage, and their clients. Ask "where is Dana at?" or "what should I chase today?" in the chat.
 - The AI never sees candidates' names: it reads them as Candidate 1, Candidate 2… and Bola shows you the real names. Check: ask Bola about one of your jobs.

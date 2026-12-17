@@ -3,9 +3,10 @@ its sections by the AI, in the recruiter's words."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
-from hiringplug_ai.contracts import DictationSortedJob, DictationSortJob, JobKind
+from hiringplug_ai.contracts import DictationNotesKind, DictationSortedJob, DictationSortJob, JobKind
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, dictation_sort
 from hiringplug_ai.providers import Completion, ProviderError
@@ -115,7 +116,7 @@ class TimedProvider:
         return self.reply
 
 
-def test_a_recorded_call_is_noted_briefly_with_time_to_answer() -> None:
+def test_a_recorded_call_is_noted_with_time_to_answer() -> None:
     call = (
         "Hi, thanks for taking the call, how was your weekend? Good. " * 400
     ) + "No growth since the merger."
@@ -139,12 +140,42 @@ def test_a_recorded_call_is_noted_briefly_with_time_to_answer() -> None:
     )
     assert [(s.key, s.text) for s in got.sections] == [("rfl", "No growth since the merger.")]
     ((system, max_tokens, timeout),) = ai.calls
-    assert "short notes" in system, "a call is noted, not moved word for word"
+    assert "full, detailed notes" in system, "a call is noted, not moved word for word"
     assert "small talk" in system
     assert "push factor" in system, "the shorthand still applies"
-    assert max_tokens <= 6000, "short notes need far less room than the call"
+    assert max_tokens <= 6000, "answered within the long timeout"
     assert max_tokens < len(call) // 2
     assert timeout == 300.0, "a long call may take minutes to answer"
+
+
+def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:
+    """1.215.1, owner: "the screening call tend to be oversimplified by ai"."""
+    call = "We were acquired last year and my manager left. Did you manage a team? Yes, three people. " * 300
+    payload = DictationSortJob.model_validate(
+        {"sortId": SORT, "text": call, "kind": "call", "sections": [{"key": "rfl", "label": "RFL"}]}
+    )
+    system, _ = dictation_sort.instructions(payload)
+    assert "Keep every specific" in system
+    assert "team size" in system
+    assert "other interviews and offers" in system
+    assert "with what it answers" in system, "a bare 'yes' means nothing without its question"
+    assert "Do not merge separate points" in system
+    assert "the recruiter's questions" not in system, "the questions give the answers their meaning"
+    assert dictation_sort.budget(payload) == 6000, "room for full notes of a long call"
+    short = payload.model_copy(update={"text": call[:8000]})
+    assert dictation_sort.budget(short) >= 3000, "a shorter call gets room for full notes too"
+    assert "⟨1⟩ people for ⟨2⟩ years" in system, "the example keeps numbers as placeholders"
+    assert not re.search(r"\b\d+ (people|years)", system), "a bare figure would teach the AI to write its own"
+    request = dictation_sort.prompt(payload)
+    assert "at most about 8,000 characters" in request, "a screening call's notes are saved in 10,000"
+    assert "at most about" not in dictation_sort.prompt(
+        payload.model_copy(update={"kind": DictationNotesKind.notes})
+    ), "a person's own notes come back whole"
+
+
+def test_notes_written_one_point_a_line_are_read_with_their_line_breaks() -> None:
+    got = dictation_sort.answer_of('{"sections": {"rfl": "- Acquired in ⟨1⟩\n- Manager left"}, "other": ""}')
+    assert got["sections"]["rfl"] == "- Acquired in ⟨1⟩\n- Manager left"
 
 
 def test_a_call_with_a_clients_contact_is_sorted_into_its_own_sections() -> None:
@@ -208,7 +239,7 @@ def test_own_notes_are_still_moved_word_for_word() -> None:
     assert timeout == 90.0
 
 
-def test_a_note_said_aloud_is_written_as_short_notes_without_sections() -> None:
+def test_a_note_said_aloud_is_written_as_notes_without_sections() -> None:
     payload = DictationSortJob.model_validate(
         {
             "sortId": SORT,
@@ -223,7 +254,11 @@ def test_a_note_said_aloud_is_written_as_short_notes_without_sections() -> None:
     assert got.sections == []
     assert got.other == "- Spoke to Siti at Acme.\n- They want ⟨1⟩ CVs by Friday."
     ((system, user),) = ai.calls
-    assert "short clear notes" in system
+    assert "clear notes" in system
+    assert "with what it answers" in system, (
+        "a call recorded into a note keeps what each answer answers (1.215.1)"
+    )
+    assert "leave out the questions asked" not in system
     assert 'one point a line, each starting with "- "' in system
     assert "Keep every fact, name, date and commitment said" in system
     assert "the recruiter's own open questions and things to do" in system  # a note's questions are kept
