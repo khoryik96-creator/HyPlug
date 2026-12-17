@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Sorted call notes: salary talk into Salary notes (1.212.2)
+- Who: Claude (account A), main session
+- Branch: claude/sort-salary-to-notes
+- Touches: web/src/components/ScreeningForm.tsx (the sorted() handler), web/src/pages/ScreeningCallSpoken.test.tsx; VERSION, docs/whats-new.md, docs/roadmap.md, docs/features.md
+- Started: 17 Dec 2026    Last update: 17 Dec 2026
+- State: in progress
+- Next: CS/ES text from the sort goes to Salary notes as "CS: …"/"ES: …" lines, never the breakdown or expected salary; screenshot, PR, merge after 1.212.1
 ### Contact form: Search LinkedIn as a search bar (1.212.1)
 - Who: Claude (account A), main session
 - Branch: claude/contact-linkedin-searchbar
