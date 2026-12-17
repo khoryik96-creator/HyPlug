@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Bola: minimise to a bar, and Bola reads HyPlug (1.214.0, 1.215.0)
+- Who: Claude (account A), main session
+- Branch: claude/bola-minimise, then claude/bola-reads
+- Touches: web/src/components/bola/*; then backend/internal/modules/assistant (chat sections), internal/app wiring, contracts/modules/assistant.yaml, a new migration; VERSION, docs
+- Started: 17 Dec 2026    Last update: 17 Dec 2026
+- State: in progress
+- Next: minimise the chat to a small bar at the bottom (as LinkedIn's); then Bola's chat reads the recruiter's Today list, open jobs, companies and candidates (unnamed to the AI, names put back for the reader)
 ### No placeholder text in the top bar's search (1.213.1)
 - Who: Claude (account A), main session
 - Branch: claude/search-no-placeholder
