@@ -1,0 +1,99 @@
+package matching
+
+// The new possible candidates the hourly check found (watch.go), as the
+// Today list shows them to the jobs' owners (1.218.0).
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching/internal/store"
+)
+
+// MatchedCandidate is someone found for a job.
+type MatchedCandidate struct{ ID, Name string }
+
+// JobMatches is who was found for one job, the newest first.
+type JobMatches struct {
+	JobID      string
+	Candidates []MatchedCandidate
+	// Newest is when the newest was noted, shown or not: someone since put on
+	// the job (or marked not for it) does not change it, so the Today row's
+	// Done stays until someone new is found.
+	Newest time.Time
+}
+
+// NewMatches returns, for these jobs, who the hourly check found since
+// then, in the caller's transaction (as the user may see them), leaving
+// out anyone since put on the job or marked not for it, or who withdrew
+// consent; jobs with nobody left are left out. The newest finds first.
+func (m *Module) NewMatches(ctx context.Context, tx pgx.Tx, jobIDs []string, since time.Time) ([]JobMatches, error) {
+	return m.service.newMatches(ctx, tx, jobIDs, since)
+}
+
+func (s *Service) newMatches(ctx context.Context, tx pgx.Tx, jobIDs []string, since time.Time) ([]JobMatches, error) {
+	if len(jobIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := store.New(tx).NewMatchAlerts(ctx, store.NewMatchAlertsParams{JobIds: jobIDs, Since: since})
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	var order []string
+	byJob := map[string][]store.NewMatchAlertsRow{}
+	var everyone []string
+	for _, r := range rows {
+		if _, ok := byJob[r.JobID]; !ok {
+			order = append(order, r.JobID)
+		}
+		byJob[r.JobID] = append(byJob[r.JobID], r)
+		everyone = append(everyone, r.CandidateID)
+	}
+	briefs, err := s.deps.Candidates.Briefs(ctx, tx, everyone)
+	if err != nil {
+		return nil, err
+	}
+	var out []JobMatches
+	for _, jobID := range order {
+		skip, err := s.leftOut(ctx, tx, jobID)
+		if err != nil {
+			return nil, err
+		}
+		jm := JobMatches{JobID: jobID, Newest: byJob[jobID][0].FoundAt} // the newest first
+		for _, r := range byJob[jobID] {
+			b, ok := briefs[r.CandidateID]
+			if !ok || skip[r.CandidateID] {
+				continue
+			}
+			if no, err := s.consentWithdrawn(ctx, tx, r.CandidateID); err != nil {
+				return nil, err
+			} else if no {
+				continue
+			}
+			jm.Candidates = append(jm.Candidates, MatchedCandidate{ID: r.CandidateID, Name: b.Name})
+		}
+		if len(jm.Candidates) > 0 {
+			out = append(out, jm)
+		}
+	}
+	return out, nil
+}
+
+// leftOut is who is on a job (any stage) or marked not for it.
+func (s *Service) leftOut(ctx context.Context, tx pgx.Tx, jobID string) (map[string]bool, error) {
+	onJob, err := s.deps.Applications.CandidatesOnJob(ctx, tx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	dismissed, err := store.New(tx).JobDismissals(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	skip := make(map[string]bool, len(onJob)+len(dismissed))
+	for _, id := range append(onJob, dismissedIDs(dismissed)...) {
+		skip[id] = true
+	}
+	return skip, nil
+}

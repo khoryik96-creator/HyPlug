@@ -1115,6 +1115,41 @@ func (q *Queries) NewDocumentID(ctx context.Context) (string, error) {
 	return id, err
 }
 
+const newestCVAddedAt = `-- name: NewestCVAddedAt :many
+SELECT candidate_id, max(created_at)::timestamptz AS added_at
+FROM document
+WHERE candidate_id = ANY($1::text[]) AND binned_at IS NULL AND source IN ('original', 'linkedin', 'jobstreet')
+GROUP BY candidate_id
+`
+
+type NewestCVAddedAtRow struct {
+	CandidateID string
+	AddedAt     time.Time
+}
+
+// When each candidate's newest CV they sent came in (not one the app made or
+// one in the bin): Bola's alerts count someone with a CV since a job's first
+// check as new for it (1.218.0).
+func (q *Queries) NewestCVAddedAt(ctx context.Context, candidateIds []string) ([]NewestCVAddedAtRow, error) {
+	rows, err := q.db.Query(ctx, newestCVAddedAt, candidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NewestCVAddedAtRow
+	for rows.Next() {
+		var i NewestCVAddedAtRow
+		if err := rows.Scan(&i.CandidateID, &i.AddedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const newestCVID = `-- name: NewestCVID :one
 SELECT id FROM document
 WHERE candidate_id = $1 AND source NOT IN ('formatted', 'reference') AND binned_at IS NULL

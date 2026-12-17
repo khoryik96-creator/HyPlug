@@ -78,6 +78,9 @@ type Sources interface {
 	// LeadFollowUps is the follow-ups due today of the leads the user
 	// follows up (Leads › Today's lists everyone's).
 	LeadFollowUps(ctx context.Context, tx pgx.Tx, p authz.Principal) ([]FollowUp, error)
+	// PossibleMatches is who Bola found since then who could fit the open
+	// and on-hold jobs the user owns (1.218.0), named, the newest first.
+	PossibleMatches(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]JobMatches, error)
 	// Applications names applications (missing ones are left out).
 	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
 	// Jobs names jobs, with their hiring contact (missing ones are left out).
@@ -87,6 +90,16 @@ type Sources interface {
 	// ContactsByEmail finds contacts by address: address -> contact id.
 	ContactsByEmail(ctx context.Context, tx pgx.Tx, addresses []string) (map[string]string, error)
 }
+
+// JobMatches is who Bola found who could fit a job, the newest first.
+type JobMatches struct {
+	JobID  string
+	People []Named
+	At     time.Time // when the newest was noted, shown or not (the row's key: only someone new makes it anew)
+}
+
+// Named is a candidate and their name.
+type Named struct{ ID, Name string }
 
 // Offer is an offer: one that lapses (Due), or waits for approval (At).
 type Offer struct {

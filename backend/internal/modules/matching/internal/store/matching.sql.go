@@ -10,6 +10,27 @@ import (
 	"time"
 )
 
+const addMatchAlerts = `-- name: AddMatchAlerts :execrows
+INSERT INTO match_alert (tenant_id, job_id, candidate_id, baseline)
+SELECT app_current_tenant(), $1, c, $2 FROM unnest($3::text[]) AS c
+ON CONFLICT (tenant_id, job_id, candidate_id) DO NOTHING
+`
+
+type AddMatchAlertsParams struct {
+	JobID        string
+	Baseline     bool
+	CandidateIds []string
+}
+
+// Who was found for a job, noted once (baseline: there before the job's first check, no alert).
+func (q *Queries) AddMatchAlerts(ctx context.Context, arg AddMatchAlertsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addMatchAlerts, arg.JobID, arg.Baseline, arg.CandidateIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteApplicationMatches = `-- name: DeleteApplicationMatches :exec
 DELETE FROM job_match WHERE application_id = ANY($1::text[])
 `
@@ -697,6 +718,62 @@ func (q *Queries) LockTalentSearch(ctx context.Context, id string) (TalentSearch
 	return i, err
 }
 
+const markWatched = `-- name: MarkWatched :exec
+INSERT INTO match_watch (tenant_id, job_id, checked_at, baselined_at)
+VALUES (app_current_tenant(), $1, now(), CASE WHEN $2::boolean THEN now() END)
+ON CONFLICT (tenant_id, job_id) DO UPDATE SET checked_at = now(),
+  baselined_at = coalesce(match_watch.baselined_at, excluded.baselined_at)
+`
+
+type MarkWatchedParams struct {
+	JobID     string
+	Baselined bool
+}
+
+// A check done (baselined: it was a full one; the first full check's time is kept).
+func (q *Queries) MarkWatched(ctx context.Context, arg MarkWatchedParams) error {
+	_, err := q.db.Exec(ctx, markWatched, arg.JobID, arg.Baselined)
+	return err
+}
+
+const newMatchAlerts = `-- name: NewMatchAlerts :many
+SELECT job_id, candidate_id, found_at FROM match_alert
+WHERE job_id = ANY($1::text[]) AND NOT baseline AND found_at >= $2
+ORDER BY found_at DESC, candidate_id
+`
+
+type NewMatchAlertsParams struct {
+	JobIds []string
+	Since  time.Time
+}
+
+type NewMatchAlertsRow struct {
+	JobID       string
+	CandidateID string
+	FoundAt     time.Time
+}
+
+// The new possible candidates found for these jobs since then, newest first.
+func (q *Queries) NewMatchAlerts(ctx context.Context, arg NewMatchAlertsParams) ([]NewMatchAlertsRow, error) {
+	rows, err := q.db.Query(ctx, newMatchAlerts, arg.JobIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NewMatchAlertsRow
+	for rows.Next() {
+		var i NewMatchAlertsRow
+		if err := rows.Scan(&i.JobID, &i.CandidateID, &i.FoundAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveScore = `-- name: SaveScore :execrows
 UPDATE job_match
 SET status = $1, score = $2, summary = $3, reasons = $4, dropped = $5,
@@ -867,4 +944,36 @@ func (q *Queries) UndismissForJob(ctx context.Context, arg UndismissForJobParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const watchCheckedAt = `-- name: WatchCheckedAt :many
+SELECT job_id, checked_at, baselined_at FROM match_watch WHERE job_id = ANY($1::text[])
+`
+
+type WatchCheckedAtRow struct {
+	JobID       string
+	CheckedAt   time.Time
+	BaselinedAt *time.Time
+}
+
+// Bola's alerts (1.218.0): when each job's possible candidates were last
+// checked for new ones, and who was found once each.
+func (q *Queries) WatchCheckedAt(ctx context.Context, jobIds []string) ([]WatchCheckedAtRow, error) {
+	rows, err := q.db.Query(ctx, watchCheckedAt, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WatchCheckedAtRow
+	for rows.Next() {
+		var i WatchCheckedAtRow
+		if err := rows.Scan(&i.JobID, &i.CheckedAt, &i.BaselinedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

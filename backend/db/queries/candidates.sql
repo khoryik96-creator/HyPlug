@@ -520,3 +520,7 @@ FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) ORDER BY candidate_id
 UPDATE candidate c SET availability = 'placed', availability_since = now(), version = c.version + 1, updated_at = now()
   FROM candidate was WHERE c.id = sqlc.arg(id) AND was.id = c.id AND was.availability IS DISTINCT FROM 'placed'
 RETURNING was.availability;
+
+-- When candidates were added (Bola's alerts, 1.218.0).
+-- name: CandidatesAddedAt :many
+SELECT id, created_at FROM candidate WHERE id = ANY(@ids::text[]);

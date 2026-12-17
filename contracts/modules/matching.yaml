@@ -55,6 +55,14 @@ x-module:
       queue: core
       payload: TalentRankedJob
       description: Save the AI's ranking and sourcing notes on the search (Go worker).
+    match.watch:
+      queue: core
+      payload: MatchWatchJob
+      priority: low
+      description: >
+        Bola's alerts (1.218.0): check a company's open and on-hold jobs, those not checked in the last hour, for new
+        possible candidates, each as the job's owner, and note who is found as a strong or good match once each (a job's
+        first check notes who is there already, with no alert). Queued by the worker's hourly upkeep (Go worker).
     talent.write_search:
       queue: ai
       payload: TalentWriteSearchJob
@@ -813,6 +821,12 @@ components:
         verdict: { $ref: '#/components/schemas/MatchVerdict' }
         evidence: { type: string, nullable: true, maxLength: 2000, description: "Quoted from the CV's text." }
         note: { type: string, nullable: true, maxLength: 2000 }
+    MatchWatchJob:
+      type: object
+      additionalProperties: false
+      required: [watch]
+      properties:
+        watch: { type: string, enum: [jobs], description: What is checked (one check waits per company). }
     MatchScoredJob:
       type: object
       additionalProperties: false

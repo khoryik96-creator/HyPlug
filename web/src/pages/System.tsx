@@ -111,6 +111,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "exchange_rates.fetch": "Fetching exchange rates to the ringgit (for the whole server)",
   "match.score": "CV vs job fit scores",
   "match.scored": "Saving fit scores",
+  "match.watch": "Checking open jobs for new possible candidates (Bola's alerts)",
   "meaning.sweep": "Search by meaning: finding candidates to read",
   "meaning.read_candidates": "Search by meaning: reading candidates",
   "meaning.candidates_read": "Search by meaning: saving what was read",

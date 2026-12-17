@@ -445,3 +445,12 @@ UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id AND id =
 
 -- name: MoveReferenceFilesNoted :many
 SELECT x::text AS id FROM app_move_candidate_reference_files_noted(@from_id::text, @to_id::text, sqlc.narg(only_ids)::text[]) AS x;
+
+-- When each candidate's newest CV they sent came in (not one the app made or
+-- one in the bin): Bola's alerts count someone with a CV since a job's first
+-- check as new for it (1.218.0).
+-- name: NewestCVAddedAt :many
+SELECT candidate_id, max(created_at)::timestamptz AS added_at
+FROM document
+WHERE candidate_id = ANY(@candidate_ids::text[]) AND binned_at IS NULL AND source IN ('original', 'linkedin', 'jobstreet')
+GROUP BY candidate_id;

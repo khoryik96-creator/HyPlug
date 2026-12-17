@@ -202,6 +202,36 @@ func (q *Queries) CandidateWithLinkedin(ctx context.Context, linkedinUrl string)
 	return id, err
 }
 
+const candidatesAddedAt = `-- name: CandidatesAddedAt :many
+SELECT id, created_at FROM candidate WHERE id = ANY($1::text[])
+`
+
+type CandidatesAddedAtRow struct {
+	ID        string
+	CreatedAt time.Time
+}
+
+// When candidates were added (Bola's alerts, 1.218.0).
+func (q *Queries) CandidatesAddedAt(ctx context.Context, ids []string) ([]CandidatesAddedAtRow, error) {
+	rows, err := q.db.Query(ctx, candidatesAddedAt, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidatesAddedAtRow
+	for rows.Next() {
+		var i CandidatesAddedAtRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countCandidates = `-- name: CountCandidates :one
 SELECT count(*)::integer FROM candidate
 `

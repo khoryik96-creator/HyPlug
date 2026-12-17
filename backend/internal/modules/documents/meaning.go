@@ -67,3 +67,15 @@ func (m *Module) DocumentExists(ctx context.Context, tx pgx.Tx, id string) (bool
 	}
 	return err == nil, err
 }
+
+// NewestCVAddedAt returns when each candidate's newest CV they sent came in
+// (not one the app made or one in the bin; none: left out), in the caller's
+// transaction (Bola's alerts, 1.218.0).
+func (m *Module) NewestCVAddedAt(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]time.Time, error) {
+	rows, err := store.New(tx).NewestCVAddedAt(ctx, candidateIDs)
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.CandidateID] = r.AddedAt
+	}
+	return out, err
+}

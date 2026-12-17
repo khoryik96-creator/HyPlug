@@ -2060,3 +2060,67 @@ func (q *Queries) UpdateJobSalary(ctx context.Context, arg UpdateJobSalaryParams
 	)
 	return i, err
 }
+
+const watchedJobOrders = `-- name: WatchedJobOrders :many
+SELECT id, owner_id FROM job_order
+WHERE status IN ('open', 'on_hold') AND (cardinality($1::text[]) = 0 OR owner_id = ANY($1::text[]))
+ORDER BY updated_at DESC, id DESC LIMIT $2
+`
+
+type WatchedJobOrdersParams struct {
+	OwnerIds []string
+	RowLimit int32
+}
+
+type WatchedJobOrdersRow struct {
+	ID      string
+	OwnerID *string
+}
+
+// The open and on-hold jobs, with their owners (all: owners empty), the
+// most recently changed first: whose possible candidates Bola watches.
+func (q *Queries) WatchedJobOrders(ctx context.Context, arg WatchedJobOrdersParams) ([]WatchedJobOrdersRow, error) {
+	rows, err := q.db.Query(ctx, watchedJobOrders, arg.OwnerIds, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WatchedJobOrdersRow
+	for rows.Next() {
+		var i WatchedJobOrdersRow
+		if err := rows.Scan(&i.ID, &i.OwnerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const watchedTenants = `-- name: WatchedTenants :many
+SELECT tenant_id::text FROM job_order_watched_tenants() AS tenant_id
+`
+
+// The companies with an open or on-hold job (ids only; no one is signed in):
+// the worker's upkeep queues each one's check for new possible candidates.
+func (q *Queries) WatchedTenants(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, watchedTenants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var tenant_id string
+		if err := rows.Scan(&tenant_id); err != nil {
+			return nil, err
+		}
+		items = append(items, tenant_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

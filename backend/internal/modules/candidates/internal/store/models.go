@@ -2156,6 +2156,21 @@ type LeadWebResult struct {
 	SavedBy     *string
 }
 
+type MatchAlert struct {
+	TenantID    string
+	JobID       string
+	CandidateID string
+	Baseline    bool
+	FoundAt     time.Time
+}
+
+type MatchWatch struct {
+	TenantID    string
+	JobID       string
+	CheckedAt   time.Time
+	BaselinedAt *time.Time
+}
+
 type MeaningCandidate struct {
 	TenantID    string
 	CandidateID string
