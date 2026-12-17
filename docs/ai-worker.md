@@ -714,8 +714,8 @@ notice").
 `jobs/call_summary.py` asks the company's provider (the long timeout) for
 JSON, a list of short points per fixed heading (situation, wants,
 availability, concerns, next_steps), and sends back only those headings, in
-order, each point one plain line (at most 6 a heading, 200 characters a
-point), or why there is none. Go (`call_summary.written`) keeps it in
+order, each point one plain line (at most 6 a heading, 300 characters a
+point; the specifics kept, 1.215.1), or why there is none. Go (`call_summary.written`) keeps it in
 `call_summary` when it answers the run being written, cleaned again
 (`notes.CleanSummary`, money taken out should any be there), and counts the
 tokens as `call_notes`; a job given up marks it failed. **Summarize**

@@ -5,8 +5,9 @@ placeholder (⟨1⟩, ⟨2⟩...) before the notes were queued, so no salary rea
 the AI; Go puts the numbers back and checks none was lost.
 
 A recorded call (kind call: both sides, as the speech model wrote them) is
-not moved word for word: each section gets short notes of what was said
-about it, without the small talk or the questions. A note said aloud on any
+not moved word for word: each section gets full notes of what was said
+about it (every specific; a short answer with what it answers), without the
+small talk. A note said aloud on any
 record, or a call recorded into one (kind note), has no sections: it comes
 back as short notes, one point a line, in "other".
 
@@ -57,16 +58,24 @@ SYSTEM = (
     + ANSWER
 )
 
+# A recorded call (1.215.1, owner: "the screening call tend to be oversimplified by ai"): full
+# notes with every specific, a short answer kept with what it answers, nothing merged or cut down.
 SYSTEM_CALL = (
     "You take notes from a recorded phone call between a recruiter and a candidate, a referee about a "
     "candidate, or a client's contact (a hiring manager or HR, on business development or an update on "
     "the roles). The call was written down by a speech model: both sides run together, without names or "
-    "who is speaking, and some words may be misheard. For each section, write short notes of what the "
-    "other person said about it, in their own terms (keep the language spoken; never translate). "
-    "Leave out greetings, small talk and the recruiter's questions; never add what was not said. What "
-    'matters for the role, the candidate or the client but answers no section goes to "other" as short '
-    "notes. Placeholders such as ⟨1⟩ stand for numbers (salaries, fees, dates, notice): copy each one "
-    "you use exactly as written, and never write a figure yourself.\n" + SHORTHAND + ANSWER
+    "who is speaking, and some words may be misheard. For each section, write full, detailed notes of "
+    "what the other person said about it, as a recruiter's screening notes: one point a line, each "
+    'starting with "- ". Keep every specific they gave: companies, roles and titles, team size and who '
+    "they report to, scope, products, clients, tools and systems, dates and how long, reasons and what "
+    "lies behind them, other interviews and offers, conditions, and who decides. A short answer is noted "
+    'with what it answers ("- Managed a team: yes, 3 people for 2 years"), never the question alone. Do '
+    "not merge separate points, shorten a reason to a word, or leave a detail out because it seems "
+    "small; the recruiter decides what matters. Keep the language spoken (never translate). Leave out "
+    "only greetings, small talk and filler; never add what was not said. What matters for the role, the "
+    'candidate or the client but answers no section goes to "other", noted the same way. Placeholders '
+    "such as ⟨1⟩ stand for numbers (salaries, fees, dates, notice): copy each one you use exactly as "
+    "written, and never write a figure yourself.\n" + SHORTHAND + ANSWER
 )
 
 
@@ -116,9 +125,9 @@ def instructions(payload: DictationSortJob) -> tuple[str, str]:
 
 def budget(payload: DictationSortJob) -> int:
     """The answer's length in tokens: notes come back whole (JSON around them);
-    a call comes back as short notes, far shorter than the call."""
+    a call comes back as full notes (1.215.1), still shorter than the call."""
     if is_call(payload):
-        return min(6000, 800 + len(payload.text) // 8)
+        return min(8000, 1000 + len(payload.text) // 4)
     if is_note(payload):
         return min(6000, 400 + len(payload.text) // 3)
     return min(8000, 400 + len(payload.text) // 2)

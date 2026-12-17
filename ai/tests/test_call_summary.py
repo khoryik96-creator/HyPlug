@@ -84,6 +84,19 @@ def test_the_call_is_summarised_in_short_points_under_its_headings_in_order() ->
         assert asked in system
 
 
+def test_the_summary_keeps_the_specifics_of_a_screening_call() -> None:
+    """1.215.1, owner: "the screening call tend to be oversimplified by ai"."""
+    assert "Keep the specifics" in call_summary.SYSTEM
+    assert "with what it answers" in call_summary.SYSTEM
+    assert "15 words" not in call_summary.SYSTEM
+    assert "the recruiter's questions" not in call_summary.SYSTEM
+    assert call_summary.MAX_POINT == 300, "as long as the contract allows"
+    assert call_summary.MAX_TOKENS >= 2000
+    ai = FakeProvider(Completion(text='{"situation": ["x"]}', model="m", input_tokens=1, output_tokens=1))
+    answer(call_summary.run(job(), deps(ai)))
+    assert ai.calls
+
+
 def test_long_or_many_points_are_kept_short() -> None:
     many = ", ".join(f'"Point {i}"' for i in range(9))
     long = "word " * 80

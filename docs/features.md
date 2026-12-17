@@ -3266,8 +3266,9 @@ sourcers, hiring managers): speak instead of typing.
   95,000 characters in all; then it says to save and record the rest in a new
   call). Recordings not sorted yet are sorted together; Save pressed during the
   next recording ends it and saves them all in the one note, as for one. **Sort into the boxes**, pressed when
-  ready, then takes the call out of the box and sorts it into **short notes per section**
-  (no greetings, small talk or the recruiter's questions); amounts said in
+  ready, then takes the call out of the box and sorts it into **full notes per section**
+  (1.215.1: every specific said, one point a line, a short answer kept with
+  what it answers; no greetings or small talk); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
   "八千五") are hidden from the AI like figures. The call is kept, folded
   above Save, as **Full call · N min**: saved with the call as its own
@@ -3293,8 +3294,8 @@ sourcers, hiring managers): speak instead of typing.
   sound: the panel is not shown there.
 - **A summary under every full call** (1.203.0): a full call kept (the whole
   call as recorded, folded as *The whole call, as recorded*) gets a
-  **Summary** under it, shown without opening the call: short points, one
-  line each, under fixed headings (Situation, What they want, Notice /
+  **Summary** under it, shown without opening the call: points, one
+  line each with the specifics kept (1.215.1), under fixed headings (Situation, What they want, Notice /
   availability, Concerns, Next steps; a heading the call says nothing about
   is left out), never paragraphs. The company's AI writes it in the
   background as the call is saved (*The AI is writing the summary…*), from

@@ -115,7 +115,7 @@ class TimedProvider:
         return self.reply
 
 
-def test_a_recorded_call_is_noted_briefly_with_time_to_answer() -> None:
+def test_a_recorded_call_is_noted_with_time_to_answer() -> None:
     call = (
         "Hi, thanks for taking the call, how was your weekend? Good. " * 400
     ) + "No growth since the merger."
@@ -139,12 +139,28 @@ def test_a_recorded_call_is_noted_briefly_with_time_to_answer() -> None:
     )
     assert [(s.key, s.text) for s in got.sections] == [("rfl", "No growth since the merger.")]
     ((system, max_tokens, timeout),) = ai.calls
-    assert "short notes" in system, "a call is noted, not moved word for word"
+    assert "full, detailed notes" in system, "a call is noted, not moved word for word"
     assert "small talk" in system
     assert "push factor" in system, "the shorthand still applies"
-    assert max_tokens <= 6000, "short notes need far less room than the call"
+    assert max_tokens <= 8000, "notes need less room than the call"
     assert max_tokens < len(call) // 2
     assert timeout == 300.0, "a long call may take minutes to answer"
+
+
+def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:
+    """1.215.1, owner: "the screening call tend to be oversimplified by ai"."""
+    call = "We were acquired last year and my manager left. Did you manage a team? Yes, three people. " * 200
+    payload = DictationSortJob.model_validate(
+        {"sortId": SORT, "text": call, "kind": "call", "sections": [{"key": "rfl", "label": "RFL"}]}
+    )
+    system, _ = dictation_sort.instructions(payload)
+    assert "Keep every specific" in system
+    assert "team size" in system
+    assert "other interviews and offers" in system
+    assert "with what it answers" in system, "a bare 'yes' means nothing without its question"
+    assert "Do not merge separate points" in system
+    assert "the recruiter's questions" not in system, "the questions give the answers their meaning"
+    assert dictation_sort.budget(payload) >= len(call) // 4, "room for full notes of the whole call"
 
 
 def test_a_call_with_a_clients_contact_is_sorted_into_its_own_sections() -> None:

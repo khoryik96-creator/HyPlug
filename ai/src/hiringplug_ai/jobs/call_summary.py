@@ -35,9 +35,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
-MAX_TOKENS = 900
+MAX_TOKENS = 2000
 MAX_POINTS = 6  # a heading's points kept
-MAX_POINT = 200  # a point's characters kept (the contract allows 300)
+MAX_POINT = 300  # a point's characters kept (as many as the contract allows)
 
 # The headings, in order, and what each is about (the AI's JSON keys).
 HEADINGS: dict[CallSummaryHeading, str] = {
@@ -57,11 +57,14 @@ SYSTEM = (
     "was between the recruiter and a candidate (or a client's contact, or a referee) and was written down "
     "by a speech model: both sides run together, without names or who is speaking, and some words may be "
     "misheard. Summarise only what was said; never add, guess or invent facts, names, dates or numbers. "
-    "Leave out greetings, small talk and the recruiter's questions.\n"
-    "Write short bullet points, never paragraphs: each point one short line of plain text (at most about "
-    "15 words), no markup, no bullet marks. Put each point under the heading it belongs to:\n"
+    "Leave out greetings and small talk. Keep the specifics (companies, roles, team size, scope, tools, "
+    "dates, reasons and what lies behind them, other interviews and offers, conditions) rather than a "
+    'general word; a short answer is written with what it answers ("managed a team of 3 for 2 years", '
+    'not "yes").\n'
+    "Write bullet points, never paragraphs: each point one line of plain text (at most about 35 words), "
+    "no markup, no bullet marks. Put each point under the heading it belongs to:\n"
     + "\n".join(f"- {heading.value}: {about}" for heading, about in HEADINGS.items())
-    + "\nA heading the call says nothing about gets an empty list. At most 5 points a heading.\n"
+    + "\nA heading the call says nothing about gets an empty list. At most 6 points a heading.\n"
     "Salary, money, amounts and contact details were taken out of the call ([amount removed], [number], "
     "[salary removed]): never guess them, and never write about pay or money. Do not judge or guess race, "
     "religion, age, gender, marital status, health or nationality, and never mention them.\n"
