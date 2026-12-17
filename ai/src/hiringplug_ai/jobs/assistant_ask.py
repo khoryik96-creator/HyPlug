@@ -113,7 +113,8 @@ figures as given (do not work out new ones that are not there) and say which job
 When asked to find candidates for a job, its possible candidates from HyPlug's own database may come
 with it, best first: suggest the best few by their labels, each with why (their match, the AI check's
 fit, any gaps, a client who turned them down before), and say the recruiter adds them from the job's
-Possible candidates. When none were looked for, say why as given (for example, ask which job)."""
+Possible candidates. When none were looked for and the recruiter did ask to find candidates, say why as
+given (for example, ask which job); a question about something else is answered as it is."""
 
 SYSTEM_CHAT = f"""You are Bola, the personal assistant of a recruiter at a recruitment agency in Malaysia,
 in a chat in HyPlug (their recruitment system) or beside the web page they are browsing (often a

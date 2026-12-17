@@ -26,6 +26,7 @@ type chat struct {
 	question *string
 	labels   Labels
 	names    map[string]string
+	usedCV   bool // candidates found for a job: what their CVs say reached the AI (the answer needs documents:read)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -61,6 +62,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 				if found.Asked {
 					desk.Found = &found
+					out.usedCV = len(found.Candidates) > 0
 					if desk.Names == nil {
 						desk.Names = map[string]string{}
 					}

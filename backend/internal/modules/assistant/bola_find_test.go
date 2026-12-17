@@ -10,10 +10,17 @@ import (
 func TestBolaKnowsWhenItIsAskedToFindCandidates(t *testing.T) {
 	for _, q := range []string{"Find me candidates for the Finance Manager job", "who fits the Driver role?", "Any matches for Accountant?",
 		"shortlist for Senior Auditor", "candidates for the Driver job", "Tolong cari calon untuk Driver", "Can you source a Finance Manager?"} {
-		assert.True(t, AsksToFind(q), q)
+		asks, _ := AsksToFind(q)
+		assert.True(t, asks, q)
 	}
 	for _, q := range []string{"What should I do today?", "Where is Candidate 2 at?", "Who should I call first?", "Finder fee for Northwind?"} {
-		assert.False(t, AsksToFind(q), q)
+		asks, _ := AsksToFind(q)
+		assert.False(t, asks, q)
+	}
+	for q, want := range map[string]bool{"Find me candidates": true, "anyone for the Driver job?": true, "cari calon": true,
+		"What do you recommend I do first today?": false, "Is Candidate 2 a good fit?": false} {
+		_, outright := AsksToFind(q)
+		assert.Equal(t, want, outright, "%s: asked outright, or only with a job named", q)
 	}
 }
 
@@ -23,14 +30,18 @@ func TestBolaKnowsWhichJobItIsAskedToFindFor(t *testing.T) {
 		{ID: "jo_2", Title: "Finance Manager", Company: "Bluewater Logistics"},
 		{ID: "jo_3", Title: "Senior Finance Manager", Company: "Bluewater Logistics"},
 		{ID: "jo_4", Title: "Driver", Company: "Bluewater Logistics"},
+		{ID: "jo_5", Title: "Admin Executive", Company: "Global Logistics Sdn Bhd"},
+		{ID: "jo_6", Title: "Admin Executive", Company: "Global Trading Sdn Bhd"},
 	}
 	cases := map[string]string{
 		"Find candidates for the Finance Manager job":      "jo_1", // the newest of the same title
 		"Find candidates for Bluewater's finance manager":  "jo_2", // the client named too
 		"find someone for the senior finance manager role": "jo_3", // the longest title it holds
-		"who fits driver?":                    "jo_4",
-		"find me an accountant":               "",
-		"Find candidates for the Finance job": "", // a whole title only
+		"who fits driver?":                           "jo_4",
+		"find an admin executive for Global Trading": "jo_6", // its whole name: "Global" alone names both
+		"find an admin executive for Global":         "jo_5", // names neither: the newest
+		"find me an accountant":                      "",
+		"Find candidates for the Finance job":        "", // a whole title only
 	}
 	for q, want := range cases {
 		assert.Equal(t, want, JobAsked(q, jobs), q)
@@ -56,10 +67,12 @@ func TestBolaWritesOutTheCandidatesFoundAsLabelsWithWhy(t *testing.T) {
 	assert.NotContains(t, text, "Farah")
 
 	for f, want := range map[*Found]string{
-		{Asked: true}:                "None looked for: the question names none of the open jobs",
+		{Asked: true}:                "None looked for: the question names none of the open jobs by its title. Only if it asks to find candidates",
 		{Asked: true, NotRead: true}: "(not read: the recruiter may not read CVs or the pipeline",
-		{Asked: true, JobID: "jo", JobTitle: "Driver", NeedsText: true}: "None looked for: Driver has no description to match on.",
-		{Asked: true, JobID: "jo", JobTitle: "Driver"}:                  "For Driver: nobody in the database matches it",
+		{Asked: true, JobID: "jo", JobTitle: "Driver", NeedsText: true}:                                                                  "None looked for: Driver has no description to match on.",
+		{Asked: true, JobID: "jo", JobTitle: "Driver"}:                                                                                   "For Driver: nobody in the database matches it",
+		{Asked: true, JobID: "jo", JobTitle: "Driver", MeaningReading: true}:                                                             "For Driver: none found yet by the job's words in their CVs; HyPlug is still reading the job by meaning",
+		{Asked: true, JobID: "jo", JobTitle: "Driver", MeaningReading: true, Candidates: []FoundCandidate{{ID: "can_a", ByWords: true}}}: "these are found by the job's words only, for now",
 	} {
 		sections, _ := DeskSections(Desk{Found: f}, nil, deskNow, time.UTC)
 		assert.Contains(t, deskWords(sections), want)

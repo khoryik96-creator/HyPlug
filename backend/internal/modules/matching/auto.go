@@ -25,6 +25,7 @@ type Suggestion struct {
 	CVHit
 	Name       string
 	Title      *string
+	ByWords    bool             // found by the job's words in their CV (Rank is the meaning score when found by meaning too)
 	Why        *api.MeaningWhy  // found by meaning: why
 	Scope      *ScopeResult     // the AI scope check's reading (nil: not checked)
 	TurnedDown *ClientRejection // the latest time this job's client turned them down

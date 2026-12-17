@@ -21,6 +21,7 @@ type Found struct {
 	JobTitle, Company string
 	NotRead           bool // the user may not read CVs or the pipeline: nothing was looked for
 	NeedsText         bool // the job has no description to match on
+	MeaningReading    bool // the job is still being read by meaning: found by its words only, for now
 	Candidates        []FoundCandidate
 	Names             map[string]string // candidate id → name: only to take the names out
 }
@@ -42,23 +43,31 @@ type FoundCandidate struct {
 // findShown is how many possible candidates Bola writes out.
 const findShown = 10
 
-// findWords are words that ask to find candidates ("cari": find, in Malay).
-var findWords = []string{"find", "match", "matches", "matching", "source", "sourcing", "suggest", "suggestions",
-	"shortlist", "recommend", "fit", "fits", "fitting", "cari"}
+// findWords ask to find candidates outright ("cari": find, in Malay);
+// fitWords only together with a job named ("what do you recommend today?" is
+// no search).
+var (
+	findWords = []string{"find", "source", "sourcing", "shortlist", "cari"}
+	fitWords  = []string{"match", "matches", "matching", "suggest", "suggestions", "recommend", "fit", "fits", "fitting"}
+)
 
-// AsksToFind reports a question asking to find candidates for a job: one of
-// findWords, or "candidates for" / "anyone for".
-func AsksToFind(question string) bool {
+// AsksToFind reports a question asking to find candidates for a job:
+// outright (one of findWords, or "candidates for" / "anyone for"), or with
+// one of fitWords, which asks only when the question names a job.
+func AsksToFind(question string) (asks, outright bool) {
 	q := words(question)
 	for i, w := range q {
 		if slices.Contains(findWords, w) {
-			return true
+			return true, true
 		}
 		if (w == "candidates" || w == "candidate" || w == "anyone" || w == "someone") && i+1 < len(q) && q[i+1] == "for" {
-			return true
+			return true, true
+		}
+		if slices.Contains(fitWords, w) {
+			asks = true
 		}
 	}
-	return false
+	return asks, false
 }
 
 // OpenJobRef is an open job a question may name.
@@ -69,14 +78,23 @@ type OpenJobRef struct{ ID, Title, Company string }
 // title, the one whose client it names too, else the first (the newest).
 func JobAsked(question string, jobs []OpenJobRef) string {
 	q := words(question)
+	// The clients it names, as the client history reads them: by the whole
+	// name, or by a first word no other client has ("Global" names neither
+	// Global Logistics nor Global Trading).
+	var clients []ClientRecord
+	for _, j := range jobs {
+		if c := strings.TrimSpace(j.Company); c != "" && !slices.ContainsFunc(clients, func(r ClientRecord) bool { return r.ID == c }) {
+			clients = append(clients, ClientRecord{ID: c, Name: c})
+		}
+	}
+	named := NamedClients(question, clients)
 	best, bestLen, bestClient := "", 0, false
 	for _, j := range jobs {
 		t := words(j.Title)
 		if len(t) == 0 || !containsWords(q, t) {
 			continue
 		}
-		core := coreName(j.Company)
-		client := len(core) > 0 && containsWords(q, core[:1])
+		client := slices.Contains(named, strings.TrimSpace(j.Company))
 		if len(t) > bestLen || (len(t) == bestLen && client && !bestClient) {
 			best, bestLen, bestClient = j.ID, len(t), client
 		}
@@ -109,13 +127,21 @@ func foundSection(f *Found, labels Labels, text catchUpText, day func(time.Time)
 	case f.NotRead:
 		b.WriteString("(not read: the recruiter may not read CVs or the pipeline, so no candidates were looked for)")
 	case f.JobID == "":
-		b.WriteString("None looked for: the question names none of the open jobs by its title. Ask which job (its title), " +
-			"or suggest opening the job's Possible candidates.")
+		// Words such as "suggest", "fit" or "recommend" are asked about the day too: only a request to find candidates gets "which job?".
+		b.WriteString("None looked for: the question names none of the open jobs by its title. Only if it asks to find candidates, " +
+			"ask which job (its title) or suggest opening the job's Possible candidates; otherwise answer it and leave this out.")
 	case f.NeedsText:
 		fmt.Fprintf(&b, "None looked for: %s has no description to match on. Suggest adding one.", f.job())
+	case len(f.Candidates) == 0 && f.MeaningReading:
+		fmt.Fprintf(&b, "For %s: none found yet by the job's words in their CVs; HyPlug is still reading the job by meaning, "+
+			"so say to ask again in a minute (or open the job's Possible candidates).", f.job())
 	case len(f.Candidates) == 0:
 		fmt.Fprintf(&b, "For %s: nobody in the database matches it who is not already on it or marked not for it.", f.job())
 	default:
+		if f.MeaningReading {
+			b.WriteString("HyPlug is still reading the job by meaning: these are found by the job's words only, for now; " +
+				"asked again in a minute, those found by meaning come too.\n")
+		}
 		fmt.Fprintf(&b, "For %s, best first: found by meaning (the job's title and needs) and by the job's words in their CVs; "+
 			"not those already on it, marked not for it or who withdrew consent. Fit is the AI check's score out of 100, when it was run. "+
 			"The recruiter adds them from the job's Possible candidates.\n", f.job())

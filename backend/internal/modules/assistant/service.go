@@ -119,7 +119,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 			return err
 		}
 		out, err = qs.InsertAnswer(ctx, store.InsertAnswerParams{
-			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
+			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: c.usedCV || slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
 			Read: read, People: orEmpty(c.labels),
 		})
 		if err != nil {

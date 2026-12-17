@@ -268,7 +268,7 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 		if !ok {
 			hit = CVHit{CandidateID: id}
 		}
-		sug := Suggestion{CVHit: hit, Name: b.Name, Title: b.Title, UpdatedAt: b.UpdatedAt}
+		sug := Suggestion{CVHit: hit, ByWords: ok, Name: b.Name, Title: b.Title, UpdatedAt: b.UpdatedAt}
 		if m, ok := why[id]; ok {
 			w := m.Why
 			sug.Why, sug.Rank = &w, min(1, m.Score)

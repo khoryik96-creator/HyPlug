@@ -21,10 +21,11 @@ const finderJobs = 300
 type assistantFinder struct{ m *Modules }
 
 func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (assistant.Found, error) {
-	f := assistant.Found{Asked: assistant.AsksToFind(question)}
-	if !f.Asked {
-		return f, nil
+	asks, outright := assistant.AsksToFind(question)
+	if !asks {
+		return assistant.Found{}, nil
 	}
+	f := assistant.Found{Asked: true}
 	if !p.Can(api.PermissionJobsRead) || !p.Can(api.PermissionCandidatesRead) || !p.Can(api.PermissionDocumentsRead) || !p.Can(api.PermissionPipelineRead) {
 		f.NotRead = true
 		return f, nil
@@ -46,6 +47,7 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		refs[i] = assistant.OpenJobRef{ID: j.ID, Title: j.Title, Company: companies[j.CompanyID]}
 	}
 	if f.JobID = assistant.JobAsked(question, refs); f.JobID == "" {
+		f.Asked = outright // "is Candidate 2 a good fit?" names no job and asks no search
 		return f, nil
 	}
 	for _, r := range refs {
@@ -58,9 +60,10 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		return f, err
 	}
 	f.NeedsText = possible.NeedsText
+	f.MeaningReading = possible.Meaning != nil && possible.Meaning.Status == api.MeaningOutcomeStatusReading
 	f.Names = map[string]string{}
 	for _, s := range possible.Items {
-		c := assistant.FoundCandidate{ID: s.CandidateID, ByWords: s.Rank > 0}
+		c := assistant.FoundCandidate{ID: s.CandidateID, ByWords: s.ByWords}
 		if s.Title != nil {
 			c.Title = *s.Title
 		}
