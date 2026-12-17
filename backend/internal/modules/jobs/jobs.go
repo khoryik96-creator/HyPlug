@@ -166,3 +166,30 @@ func (m *Module) History(ctx context.Context, tx pgx.Tx, limit int) ([]HistoryJo
 	}
 	return out, err
 }
+
+// WatchedJob is an open or on-hold job and its owner ("" when none).
+type WatchedJob struct{ ID, OwnerID string }
+
+// Watched returns the open and on-hold jobs some people own (all: owners
+// empty), the most recently changed first, at most limit, in the caller's
+// transaction (Bola watches their possible candidates, 1.218.0).
+func (m *Module) Watched(ctx context.Context, tx pgx.Tx, limit int, owners []string) ([]WatchedJob, error) {
+	if owners == nil {
+		owners = []string{}
+	}
+	rows, err := store.New(tx).WatchedJobOrders(ctx, store.WatchedJobOrdersParams{OwnerIds: owners, RowLimit: int32(limit)}) //nolint:gosec // small constant
+	out := make([]WatchedJob, len(rows))
+	for i, r := range rows {
+		out[i] = WatchedJob{ID: r.ID}
+		if r.OwnerID != nil {
+			out[i].OwnerID = *r.OwnerID
+		}
+	}
+	return out, err
+}
+
+// WatchedTenants returns the companies with an open or on-hold job (ids
+// only, as no one is signed in): the worker's upkeep queues their checks.
+func (m *Module) WatchedTenants(ctx context.Context) ([]string, error) {
+	return store.New(m.service.pool).WatchedTenants(ctx)
+}

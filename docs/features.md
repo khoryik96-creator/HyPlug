@@ -1235,6 +1235,20 @@ still reading a new job by meaning, Bola says the list has word matches only so
 far and to ask again in a minute. An answer built from candidates found is
 hidden, as one from a CV is, from someone who no longer may read CVs. Bola does not search LinkedIn
 Recruiter or Sales Navigator (their terms forbid automated searching).
+Bola **tells a recruiter when someone could fit their jobs** (1.218.0): every
+hour the worker checks each company's open and on-hold jobs (those not checked
+in the last hour, 25 a run) for new possible candidates, as each job's owner,
+so it finds only who they may see; a job whose owner may not read CVs or the
+pipeline, or that HyPlug is still reading by meaning, waits an hour. Someone
+found as a strong or good match by meaning, or a strong fit by the AI scope
+check, and not turned down by the job's client before, is noted once for that
+job. A job's first full check only notes who is there already, so a recruiter
+is told about new people, not everyone at once. The owner's **Today** list
+shows one **Possible match** row per job ("2 possible candidates for Talent
+Acquisition Lead · Bluewater Logistics", the first three named, **See them**
+opens the job) for 7 days, leaving out anyone since put on the job, marked not
+for it or who withdrew consent; **Done** hides it until someone new is found.
+Bola reads the row like the rest of the Today list, each person as "Candidate n".
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

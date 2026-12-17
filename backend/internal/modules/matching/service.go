@@ -20,9 +20,10 @@ import (
 
 // Service holds the matching use cases.
 type Service struct {
-	pool *pgxpool.Pool
-	deps Deps
-	now  func() time.Time
+	pool    *pgxpool.Pool
+	deps    Deps
+	now     func() time.Time
+	watcher Watch // the hourly check for new possible candidates (nil: off)
 }
 
 // Match is a fit score of one application (or a request for one).

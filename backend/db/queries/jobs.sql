@@ -367,3 +367,15 @@ RETURNING version;
 -- id: a job brought in from an archive (JobAdder) keeps its own date.
 -- name: JobHistory :many
 SELECT id, title, company_id, status, openings, created_at FROM job_order ORDER BY created_at DESC, id DESC LIMIT @row_limit;
+
+-- The companies with an open or on-hold job (ids only; no one is signed in):
+-- the worker's upkeep queues each one's check for new possible candidates.
+-- name: WatchedTenants :many
+SELECT tenant_id::text FROM job_order_watched_tenants() AS tenant_id;
+
+-- The open and on-hold jobs, with their owners (all: owners empty), the
+-- most recently changed first: whose possible candidates Bola watches.
+-- name: WatchedJobOrders :many
+SELECT id, owner_id FROM job_order
+WHERE status IN ('open', 'on_hold') AND (cardinality(@owner_ids::text[]) = 0 OR owner_id = ANY(@owner_ids::text[]))
+ORDER BY updated_at DESC, id DESC LIMIT @row_limit;

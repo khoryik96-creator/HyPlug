@@ -358,6 +358,7 @@ class JobKind(StrEnum):
     lead_titles_suggested = "lead_titles.suggested"
     match_score = "match.score"
     match_scored = "match.scored"
+    match_watch = "match.watch"
     meaning_candidates_read = "meaning.candidates_read"
     meaning_query_read = "meaning.query_read"
     meaning_read_candidates = "meaning.read_candidates"
@@ -8426,6 +8427,17 @@ class MatchClaim(BaseModel):
     note: Annotated[str | None, Field(max_length=2000)]
 
 
+class Watch(StrEnum):
+    jobs = "jobs"
+
+
+class MatchWatchJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    watch: Annotated[Watch, Field(description="What is checked (one check waits per company).")]
+
+
 class Strength(RootModel[str]):
     root: Annotated[str, Field(max_length=1000)]
 
@@ -11132,6 +11144,7 @@ class TodayKind(StrEnum):
     automation_approval = "automation_approval"
     lead_follow_up = "lead_follow_up"
     waiting = "waiting"
+    possible_match = "possible_match"
 
 
 class TodayCategory(StrEnum):

@@ -234,7 +234,9 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // duplicates merged more than 30 days ago (no longer undone), queues the CV
 // reader's weekly training when due, queues the exchange rates' fetch and
 // the weekly gather of calls with an outcome when none is waiting (none done
-// yet, or one given up), and forgets call outcome suggestions over an hour old.
+// yet, or one given up), queues each company's check of its open and
+// on-hold jobs for new possible candidates (Bola's alerts) when none is
+// waiting, and forgets call outcome suggestions over an hour old.
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -308,6 +310,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if queued {
 		d.Logger.Info("call outcomes gather queued")
+	}
+	// Bola's alerts: each company's open and on-hold jobs checked for new possible candidates (1.218.0).
+	if n, err := watchForMatches(ctx, m); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("checks for new possible candidates not all queued", "error", err, "queued", n)
+		}
+	} else if n > 0 {
+		d.Logger.Info("checks for new possible candidates queued", "companies", n)
 	}
 	// Outcome suggestions are kept an hour, also where no one asked for one since.
 	if err := m.Notes.ForgetOldSuggestions(ctx); err != nil && ctx.Err() == nil {

@@ -177,6 +177,14 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 	for _, w := range in.Waiting {
 		jobs.add(w.JobID)
 	}
+	if p.Can(api.PermissionCandidatesRead) && p.Can(api.PermissionDocumentsRead) { // as the job's possible candidates are found
+		if in.Matches, err = s.src.PossibleMatches(ctx, tx, p.UserID, now.Add(-MatchDays*day)); err != nil {
+			return err
+		}
+		for _, m := range in.Matches {
+			jobs.add(m.JobID)
+		}
+	}
 	return nil
 }
 

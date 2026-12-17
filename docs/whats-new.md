@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.218.0
+
+- Bola now tells you when someone new could fit one of your open or on-hold jobs: every hour it checks each job's possible candidates, and a strong or good match it has not seen before shows on your Today list as "Possible match", named, with See them to open the job.
+- When a job is first checked, the people already there are only noted, so you are told about new people, not everyone at once. Someone put on the job or marked not for it drops off the row.
+
 ## 1.217.0
 - Bola can now find candidates for you: ask "find me candidates for the Finance Manager job" and it suggests the best people from your own database, with why each fits and any gaps.
 - It uses the job's Possible candidates (not those already on the job), so add them from there. Check: ask Bola to find candidates for one of your open jobs.
