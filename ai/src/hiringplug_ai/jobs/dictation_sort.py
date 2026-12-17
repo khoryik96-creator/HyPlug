@@ -127,7 +127,7 @@ def budget(payload: DictationSortJob) -> int:
     """The answer's length in tokens: notes come back whole (JSON around them);
     a call comes back as full notes (1.215.1), still shorter than the call."""
     if is_call(payload):
-        return min(8000, 1000 + len(payload.text) // 4)
+        return min(6000, 1000 + len(payload.text) // 4)  # 6000: answered within the long timeout
     if is_note(payload):
         return min(6000, 400 + len(payload.text) // 3)
     return min(8000, 400 + len(payload.text) // 2)

@@ -142,7 +142,7 @@ def test_a_recorded_call_is_noted_with_time_to_answer() -> None:
     assert "full, detailed notes" in system, "a call is noted, not moved word for word"
     assert "small talk" in system
     assert "push factor" in system, "the shorthand still applies"
-    assert max_tokens <= 8000, "notes need less room than the call"
+    assert max_tokens <= 6000, "answered within the long timeout"
     assert max_tokens < len(call) // 2
     assert timeout == 300.0, "a long call may take minutes to answer"
 
@@ -160,7 +160,9 @@ def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:
     assert "with what it answers" in system, "a bare 'yes' means nothing without its question"
     assert "Do not merge separate points" in system
     assert "the recruiter's questions" not in system, "the questions give the answers their meaning"
-    assert dictation_sort.budget(payload) >= len(call) // 4, "room for full notes of the whole call"
+    assert dictation_sort.budget(payload) == 6000, "room for full notes of a long call"
+    short = payload.model_copy(update={"text": call[:8000]})
+    assert dictation_sort.budget(short) >= 3000, "a shorter call gets room for full notes too"
 
 
 def test_a_call_with_a_clients_contact_is_sorted_into_its_own_sections() -> None:
