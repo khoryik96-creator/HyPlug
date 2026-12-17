@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/bola-find-candidates
 - Touches: backend/internal/modules/assistant (a found-candidates section), matching (possible candidates in the caller's transaction), internal/app wiring; ai assistant_ask prompt; VERSION, docs
 - Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: in progress
-- Next: Bola answers "find candidates for <job>" from the job's possible candidates, as Candidate n
+- State: reviewed (5 findings fixed), PR 185 in CI
+- Next: merge PR 185 when CI is green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
