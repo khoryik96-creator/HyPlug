@@ -82,7 +82,7 @@ export function BolaChat({ side, permissions, onSide, onClose }: {
     <section id="bola-chat" className={`bola-chat ${side}`} role="dialog" aria-label="Bola"
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       <header className="bola-chat-head">
-        <span className="bola-mini" aria-hidden="true"><span className="bola-shine" /></span>
+        <span className={messages.some((m) => m.status === "queued") ? "bola-mini thinking" : "bola-mini"} aria-hidden="true"><span className="bola-shine" /></span>
         <span className="bola-chat-title"><strong>Bola</strong><span>Pass it to Bola</span></span>
         <button type="button" className="icon-action" aria-label={`Move to the bottom ${other}`} data-tip={`Move to the bottom ${other}`} onClick={() => { onSide(other); }}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
