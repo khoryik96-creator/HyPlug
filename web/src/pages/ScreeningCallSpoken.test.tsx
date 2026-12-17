@@ -71,8 +71,10 @@ describe("screening call spoken in any order", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Expected salary").value).toBe("");
     expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("NP: 1 month.\nHas a cat.");
-    const asked = (sentBody(post) as { sections: { key: string }[] }).sections.map((x) => x.key);
-    expect(asked).toEqual(expect.arrayContaining(["rfl", "lf", "current_salary", "expected_salary", "notice_period"]));
+    const sent = (sentBody(post) as { sections: { key: string; label: string }[] }).sections;
+    expect(sent.map((x) => x.key)).toEqual(expect.arrayContaining(["rfl", "lf", "current_salary", "expected_salary", "notice_period"]));
+    // Any other talk about pay is asked for under ES, so it lands in Salary notes too, not Other notes.
+    expect(sent.find((x) => x.key === "expected_salary")?.label).toMatch(/any other talk about pay/);
   });
 
   it("adds no empty CS or ES line to Salary notes, under what was typed there (1.212.2)", async () => {

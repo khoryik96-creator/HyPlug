@@ -20,7 +20,7 @@ number is not the top one here.
   reaches the shared version with it.
 
 ## 1.212.2
-- Sorting a screening call's notes now puts everything about salary in Salary notes, as "CS: …" and "ES: …" lines. The current salary breakdown and the expected salary are left for you to fill in.
+- Sorting a screening call's notes now puts everything about salary (pay, allowances, bonus, increments, offers, benefits) in Salary notes, as "CS: …" and "ES: …" lines. The current salary breakdown and the expected salary are left for you to fill in.
 
 ## 1.212.1
 - Add contact and Add company now open with the LinkedIn search bar at the top: on Add contact, type the name there and press Enter or Search. Paste a LinkedIn link and the form fills itself in, with no button to click.
