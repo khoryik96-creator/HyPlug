@@ -110,6 +110,17 @@ func New(pool *pgxpool.Pool, deps Deps) *Module {
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
+// PossibleIn returns a job's possible candidates as its page shows them, in
+// the caller's transaction (Bola finds candidates for a job, 1.217.0). Not
+// allowed (FORBIDDEN) without candidates:read, documents:read and
+// pipeline:read; the job NotFound without jobs:read.
+func (m *Module) PossibleIn(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string) (Possible, error) {
+	if err := m.service.mayFind(p); err != nil {
+		return Possible{}, err
+	}
+	return m.service.suggestIn(ctx, tx, p, jobID)
+}
+
 // DeadJobHandlers say a written search failed when its AI job, or the
 // answer, was given up: it is not "writing" until it is deleted a day later.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {

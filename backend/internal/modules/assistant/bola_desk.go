@@ -25,6 +25,7 @@ type Desk struct {
 	Apps    []DeskApp         // candidates on those jobs, still in the running
 	Names   map[string]string // candidate id → name: only to take the names out
 	NotRead []string          // what they may not see ("the Today list"), so nothing is known of it
+	Found   *Found            // the candidates found for a job the question asks about (1.217.0); nil: none asked
 }
 
 // ToDo is one row of the Today list.
@@ -141,6 +142,7 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 			}
 		}
 	}
+	shown = append(shown, foundIDs(d.Found)...)
 	labels := labelsFor(known, shown)
 	text := deskText(d, labels)
 	day := func(t time.Time) string { return t.In(zone).Format("Mon 2 Jan 2006") }
@@ -208,6 +210,9 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 	}
 	out = append(out, Section{Title: "The recruiter's open jobs and their candidates", Text: strings.TrimSpace(b.String())})
 
+	if f := foundSection(d.Found, labels, text, day); f != nil {
+		out = append(out, *f)
+	}
 	if len(clientOrder) > 0 {
 		b.Reset()
 		for _, c := range clientOrder {

@@ -26,6 +26,7 @@ type chat struct {
 	question *string
 	labels   Labels
 	names    map[string]string
+	usedCV   bool // candidates found for a job: what their CVs say reached the AI (the answer needs documents:read)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -53,6 +54,22 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 		if q.Page == nil { // in HyPlug (a page sent is the companion's question about that page)
 			if desk, err = s.deps.Desk.Desk(ctx, tx, p); err != nil {
 				return chat{}, err
+			}
+			if s.deps.Finder != nil {
+				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question))
+				if err != nil {
+					return chat{}, err
+				}
+				if found.Asked {
+					desk.Found = &found
+					out.usedCV = len(found.Candidates) > 0
+					if desk.Names == nil {
+						desk.Names = map[string]string{}
+					}
+					for id, n := range found.Names {
+						desk.Names[id] = n
+					}
+				}
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
 			if Restarted(known, out.labels) { // the earlier answers' "Candidate 3" is someone else now

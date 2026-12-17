@@ -1217,6 +1217,24 @@ large agency; one who sees only their own (or their team's) candidates is told
 the counts are theirs, not the agency's. Jobs go by the day they opened, so an
 imported archive keeps its order. So "what did we do for Bluewater?", "what is our fill rate
 with Northwind?" or "which client fills fastest?" get real answers.
+Bola **finds candidates for a job** (1.217.0), its first skill: a chat question
+that asks to find, source or shortlist ("candidates for", "cari" too), or to
+match, suggest or recommend someone or who fits, and names one of the open jobs
+by its whole title (of jobs with the same title, the one whose client it names
+too, as the client history reads a client named, else the newest) gets
+that job's **Possible candidates** as its page shows them: found by meaning and
+by the job's words in their CVs, the AI scope check's fit, reasons and gaps when
+it was run, and a client who turned them down before; not those already on the
+job, marked not for it or who withdrew consent. The best 10 reach the AI as
+"Candidate n" (their title and why, never a name, contact detail or amount),
+and the answer shows the reader their names; they are added from the job's
+Possible candidates. A request to find candidates that names no open job is
+told to say which (a question that only says "recommend" or "fit" is answered
+as it is); one who may not read CVs or the pipeline gets none. While HyPlug is
+still reading a new job by meaning, Bola says the list has word matches only so
+far and to ask again in a minute. An answer built from candidates found is
+hidden, as one from a CV is, from someone who no longer may read CVs. Bola does not search LinkedIn
+Recruiter or Sales Navigator (their terms forbid automated searching).
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
