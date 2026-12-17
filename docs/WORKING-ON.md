@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/bola-client-history
 - Touches: backend/internal/modules/assistant (client section), jobs/pipeline/reports read functions for one company, internal/app wiring (assistant_desk.go); VERSION, docs
 - Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: in progress
-- Next: Bola answers "jobs we worked on for client X", fill rate, time to fill and funnel per client
+- State: reviewed (4 findings fixed), PR 184 in CI
+- Next: merge PR 184 when CI is green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
