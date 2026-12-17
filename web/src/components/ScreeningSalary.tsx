@@ -156,7 +156,7 @@ export function ScreeningSalary({ form, patch, set, errors }: {
             <input maxLength={2000} value={expected} onChange={(e) => { edit({ expectedDescription: e.target.value }); }} />
           </Field>
           <Field label="Salary notes" error={errors.salaryNotes}>
-            <textarea rows={2} maxLength={10000} value={form.salaryNotes ?? ""} onChange={(e) => { set("salaryNotes", e.target.value); }} />
+            <textarea rows={notesRows(form.salaryNotes)} maxLength={10000} value={form.salaryNotes ?? ""} onChange={(e) => { set("salaryNotes", e.target.value); }} />
           </Field>
         </div>
         <aside className={waiting ? "salary-receipt working" : "salary-receipt"} aria-label="Salary figures" aria-busy={waiting}>
@@ -204,4 +204,11 @@ function dependsOnCurrent(wording: string): boolean {
   const withoutPercent = primary.replace(percentage, "");
   const relative = /%|percent|\b(?:same|similar|lateral|horizontal|maintain|match|follow)\b|no\s+(?:increment|increase|change)|as\s+current|current\s+(?:salary|package)/i;
   return !/\d/.test(withoutPercent) && relative.test(primary);
+}
+
+/** Salary notes grow with their lines (the sorted call's salary talk lands
+ * there, 1.212.2): two rows at least, eight at most, a long line as the rows it wraps to. */
+function notesRows(notes: string | undefined): number {
+  const lines = (notes ?? "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 45)), 0);
+  return Math.min(8, Math.max(2, lines));
 }

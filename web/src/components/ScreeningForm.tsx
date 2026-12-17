@@ -188,7 +188,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   // What the spoken call is sorted into: the items, the salaries (when shown here) and the notice period.
   const sections = [
     ...items.map((i) => ({ key: i.key, label: i.label })),
-    ...(salaryShown ? [{ key: CS, label: "CS (current salary)" }, { key: ES, label: "ES (expected salary)" }] : []),
+    // Everything about pay goes to Salary notes (1.212.2): CS takes their pay now, ES any other pay talk.
+    ...(salaryShown ? [{ key: CS, label: "CS (current salary: pay, allowances, bonus, increments)" },
+      { key: ES, label: "ES (expected salary, and any other talk about pay: offers, negotiating, benefits)" }] : []),
     { key: NP, label: "NP (notice period)" },
   ].filter((s, i, all) => all.findIndex((t) => t.key === s.key) === i);
   const sorted = (got: SortedCall) => {
@@ -199,16 +201,10 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
       return next;
     });
-    const cs = byKey.get(CS);
-    const es = byKey.get(ES);
-    if (cs || es) {
-      setSalary((f) => ({
-        ...f,
-        ...(cs ? { currentDescription: addTo(f.currentDescription, cs), currentNeedsReview: true } : {}),
-        ...(es ? { expectedDescription: [f.expectedDescription?.trim(), es].filter(Boolean).join(" ") , expectedNeedsReview: true } : {}),
-        calculationPending: true,
-      }));
-    }
+    // Salary talk always goes to Salary notes (1.212.2): the breakdown and the
+    // expected salary are left for the recruiter to fill in.
+    const pay = ([[CS, "CS"], [ES, "ES"]] as const).flatMap(([key, tag]) => { const t = byKey.get(key)?.trim(); return t ? [`${tag}: ${t}`] : []; });
+    if (pay.length) setSalary((f) => ({ ...f, salaryNotes: pay.reduce((all, t) => addTo(all, t), f.salaryNotes ?? "") }));
     const np = byKey.get(NP);
     const extra = [np ? `NP: ${np}` : "", got.other].filter((t) => t.trim() !== "");
     setNotes((n) => extra.reduce((all, t) => addTo(all, t), n));

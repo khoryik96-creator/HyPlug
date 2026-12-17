@@ -3065,8 +3065,8 @@ the form by themselves; any figure, its currency or its period can be changed on
 the receipt, and a change by hand stays until the wording changes again (figures
 saved earlier are not replaced when a call opens). Currency and period are read
 from the wording ("INR 30k", "12 lakhs every year"); a currency the menu does
-not list is typed under **Other…**. Wording put in for the recruiter, as when
-the call notes are sorted, is worked out the same way. Removing all the salary
+not list is typed under **Other…**. Wording put in for the recruiter is worked
+out the same way. Removing all the salary
 wording clears the salary. A figure in another currency shows about how much it
 is in ringgit beside it, small and grey, for the same period ("≈ RM 15,928";
 for a range, "≈ RM 12,000 – 14,500"), worked out again as the figure, currency
@@ -3143,8 +3143,10 @@ sourcers, hiring managers): speak instead of typing.
   (🎤) or type the call as it went, in any order; **✦ Sort into the boxes**,
   pressed when ready (1.105.0: nothing is sorted by itself), has the company's AI move every part, in the speaker's
   words, to the box it answers: the call's items (RFL, the push factor; LF,
-  the pull factor; the reference questions), and on a screening call the
-  current and expected salary (into the salary fields) and the notice period
+  the pull factor; the reference questions), and on a screening call
+  anything about salary (always into **Salary notes**, as "CS: ..." and
+  "ES: ..." lines, never into the current salary breakdown or the expected
+  salary, which the recruiter fills in: 1.212.2) and the notice period
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
   reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
   back on the server; an answer that lost or invented a number is not used
