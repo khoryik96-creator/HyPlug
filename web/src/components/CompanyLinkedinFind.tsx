@@ -12,9 +12,10 @@ import { type LinkedinCompanyFound, LinkedinFoundList, SEARCH_NEEDS, useLinkedin
  * name: the company's name in the form, searched for until another is typed
  * here; value: its LinkedIn page. `first` (the job form's Add company): the
  * form's leading search bar, which searches the name once as it opens.
+ * `top`: Add company's own form, where it leads the form on a row of its own.
  */
-export function CompanyLinkedinFind({ name, value, onPick, disabled = false, first = false }: {
-  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; disabled?: boolean; first?: boolean;
+export function CompanyLinkedinFind({ name, value, onPick, disabled = false, first = false, top = false }: {
+  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; disabled?: boolean; first?: boolean; top?: boolean;
 }) {
   const companion = useCompanion();
   const id = useId();
@@ -34,7 +35,7 @@ export function CompanyLinkedinFind({ name, value, onPick, disabled = false, fir
   }, [first, canSearch]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the name it opened with
   return (
     <>
-      <div className={`field company-linkedin-find${first ? " full company-linkedin-first" : ""}`}>
+      <div className={`field company-linkedin-find${first ? " full company-linkedin-first" : top ? " full" : ""}`}>
         {canSearch ? (
           <>
             <label htmlFor={id}>{label}</label>

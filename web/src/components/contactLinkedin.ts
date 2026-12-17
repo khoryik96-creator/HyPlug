@@ -64,18 +64,22 @@ export async function companiesNamed(name: string, page = ""): Promise<CompanyMa
 }
 
 /**
- * LinkedIn's people search for a contact, by name and then company (its
- * legal suffixes left out: "Sdn Bhd" finds no one), or "" before a name is
- * typed.
+ * LinkedIn's people search for a contact: the name (or whatever was typed in
+ * the search box), then the company unless already typed (its legal suffixes
+ * left out: "Sdn Bhd" finds no one), or "" before anything is typed.
  */
-export function peopleSearchUrl(firstName: string, lastName: string, company = ""): string {
-  const name = `${firstName} ${lastName}`.trim();
-  if (!name) return "";
+export function peopleSearch(name: string, company = ""): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "";
   // Only words: the dots and commas a suffix leaves ("Sdn. Bhd.") go too.
   const firm = company.replace(SUFFIX, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}&]/u.test(w));
-  const keywords = [...name.split(/\s+/), ...firm].join(" ");
+  const typed = ` ${words.join(" ").toLowerCase()} `;
+  const keywords = [...words, ...(firm.length && !typed.includes(` ${firm.join(" ").toLowerCase()} `) ? firm : [])].join(" ");
   return `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords }).toString()}`;
 }
+
+/** The same search from a contact's first and last name. */
+export const peopleSearchUrl = (firstName: string, lastName: string, company = "") => peopleSearch(`${firstName} ${lastName}`, company);
 
 /** "Farah binti Aziz" -> first "Farah binti", last "Aziz". */
 export function nameParts(full: string): { firstName: string; lastName: string } {

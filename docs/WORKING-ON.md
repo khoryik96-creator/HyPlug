@@ -22,10 +22,10 @@ How to write an entry (newest at the top, one per task):
 ### Contact form: Search LinkedIn as a search bar (1.212.1)
 - Who: Claude (account A), main session
 - Branch: claude/contact-linkedin-searchbar
-- Touches: web/src/components/ContactLinkedinSearch.tsx, contactLinkedin.ts (people search URL); VERSION, docs/whats-new.md, docs/roadmap.md
+- Touches: web/src/components/ContactLinkedinSearch.tsx, contactLinkedin.ts, ContactForm.tsx, ContactFromLinkedin.tsx, CompanyForm.tsx, CompanyLinkedinFind.tsx, CompanyLinkedinFill.tsx; VERSION, docs/whats-new.md, docs/roadmap.md
 - Started: 17 Dec 2026    Last update: 17 Dec 2026
-- State: in progress
-- Next: a search box where the recruiter types the name (filled from First/Last name until typed in), Enter or Search opens LinkedIn's people search; tests, screenshot, merge
+- State: ready to merge (1.212.1)
+- Next: merge once CI is green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type InputHTMLAttributes, useRef, useState } from "react";
+import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 
 import { api, type Company, unwrap } from "../api/client";
 import { companiesKey, companyKey } from "../api/keys";
@@ -90,7 +90,9 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       const filled: string[] = [];
       const next = { ...form };
       for (const k of keysOf(read)) {
-        const free = !form[k].trim() || form[k] === before[k] || (k === "name" && nameGuessed);
+        // Update from LinkedIn (a company in HyPlug): what LinkedIn says replaces what differs, the name staying.
+        const free = isNew ? !form[k].trim() || form[k] === before[k] || (k === "name" && nameGuessed)
+          : k !== "name" && !!read[k] && read[k] !== form[k];
         if (!free || (k === "name" && !read.name)) continue;
         Object.assign(next, { [k]: read[k] });
         if (read[k]) filled.push(k);
@@ -115,6 +117,24 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
     return other;
   };
   const samePage = pageOwner && pageOwner.page === linkedinPage ? pageOwner : null;
+  // Its About page read, the read before stopped (a page picked or pasted before).
+  const readFor = useRef("");
+  const readPage = (page: string) => {
+    readFor.current = page;
+    if (!companionCan(companion.version)) return;
+    if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined);
+    readLinkedin.mutate(page);
+  };
+  // A page pasted or typed in is read by itself, once, a moment after the last key (no button to click).
+  useEffect(() => {
+    if (!isNew || !linkedinPage || companion.ready !== true || readFor.current === linkedinPage) return;
+    const t = setTimeout(() => {
+      setFromLinkedin(null);
+      void ownerOf(linkedinPage).catch(() => undefined); // checked again on saving
+      readPage(linkedinPage);
+    }, 500);
+    return () => { clearTimeout(t); };
+  }, [isNew, linkedinPage, companion.ready]); // eslint-disable-line react-hooks/exhaustive-deps -- readPage reads the form as it is then
   // Picked from what LinkedIn found: its page, its name when none is typed, and then what its About page says.
   const pick = (c: LinkedinCompanyFound) => {
     const page = companyPage(c.url);
@@ -124,9 +144,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
     setNameGuessed(false);
     setFromLinkedin(null);
     void ownerOf(page).catch(() => undefined); // checked again on saving
-    if (!companionCan(companion.version)) return;
-    if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined); // the page picked before
-    readLinkedin.mutate(page);
+    readPage(page);
   };
   const save = useMutation({
     mutationFn: async () => {
@@ -195,7 +213,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       </select>
     </Field>
   );
-  const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} first={quick} />;
+  const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} first={quick} top={!quick} />;
   // Quick (the job form's dialog): these fold away under More details, shown open when one of them is mandatory
   // (Settings) or has a problem, so a save it stops says why where it can be seen.
   const foldedOpen = FOLDED.some((k) => fs.mandatory("company", k) || errors[COMPANY_PATHS[k]] !== undefined);
@@ -224,21 +242,21 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
         save.mutate();
       }}
     >
-      {quick && linkedinFind}
+      {linkedinFind}
       {text("name", "Name")}
       {!quick && type}
       {quick && text("linkedinUrl", "LinkedIn page", { placeholder: "linkedin.com/company/…", inputMode: "url" })}
       {text("website", "Website", { placeholder: "example.com", inputMode: "url" })}
       {quick ? <>{country}{type}</> : text("linkedinUrl", "LinkedIn page", { placeholder: "linkedin.com/company/…", inputMode: "url" })}
-      {!quick && linkedinFind}
       {samePage && (
         <div className="full warning small" role="alert">
           {samePage.name} in HyPlug has this LinkedIn page. Choose another page, or open that company instead: <a href={`#/companies/${samePage.id}`} target="_blank" rel="noreferrer">Open {samePage.name} ↗</a>
         </div>
       )}
-      {isNew && linkedinPage && (
+      {linkedinPage && (
         <CompanyLinkedinFill companion={companion} reading={reading} busy={readLinkedin.isPending} error={readLinkedin.error} filled={fromLinkedin}
-          industryChosen={!!form.industrySelections?.ids.length} onRead={() => { readLinkedin.mutate(linkedinPage); }}
+          update={!isNew} industryChosen={!isNew || !!form.industrySelections?.ids.length}
+          onRead={() => { setFromLinkedin(null); readPage(linkedinPage); }}
           onStop={() => {
             if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined);
             current.current = null;
