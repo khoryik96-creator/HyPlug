@@ -51,7 +51,8 @@ func TestBolaReadsTheRecruitersHyPlugWithCandidatesUnnamed(t *testing.T) {
 		all.WriteString(s.Text + "\n")
 	}
 	seen := all.String()
-	assert.Equal(t, []string{"The recruiter's HyPlug: their Today list", "The recruiter's open jobs and their candidates", "The clients of those jobs"}, titles)
+	assert.Equal(t, []string{"The recruiter's HyPlug: their Today list", "The recruiter's open jobs and their candidates", "The clients of those jobs",
+		"The agency's clients: jobs, fill rate and time to fill"}, titles, "no client named: the overview only")
 	assert.Contains(t, seen, "Finance Manager at Northwind Trading Sdn Bhd")
 	assert.Contains(t, seen, "Applied 1, Interview 1")
 	assert.Contains(t, seen, "Candidate 1 (Interview since")

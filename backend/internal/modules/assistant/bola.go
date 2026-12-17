@@ -1,8 +1,9 @@
 package assistant
 
 // Bola reads HyPlug (1.215.0): the chat's question with the recruiter's own
-// work beside it, in the caller's transaction. See bola_desk.go for what the
-// AI sees of it.
+// work beside it, in the caller's transaction, and what the agency did for
+// each client (1.216.0). See bola_desk.go and bola_clients.go for what the AI
+// sees of them.
 
 import (
 	"context"
@@ -56,6 +57,13 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
 			if Restarted(known, out.labels) { // the earlier answers' "Candidate 3" is someone else now
 				rows = nil
+			}
+			if s.deps.Clients != nil {
+				h, err := s.deps.Clients.Clients(ctx, tx, p, deref(q.Question))
+				if err != nil {
+					return chat{}, err
+				}
+				out.sections = append(out.sections, ClientSections(h, deref(q.Question), s.deps.Zone)...)
 			}
 		}
 		// The names of the chat's earlier candidates too, to take them out of what was typed.
