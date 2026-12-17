@@ -261,7 +261,8 @@ def test_bola_suggests_the_candidates_found_for_a_job_by_their_labels() -> None:
     assert out.answer == "Candidate 2 fits best: strong match."
     [(system, user)] = ai.calls
     assert "suggest the best few by their labels" in system
-    assert "a question about something else is answered as it is" in system, "not every 'suggest' asks for candidates"
+    # Not every "suggest" asks for candidates.
+    assert "a question about something else is answered as it is" in system
     assert "Possible candidates" in system
     assert "<<< Possible candidates from HyPlug's own database >>>" in user
 
