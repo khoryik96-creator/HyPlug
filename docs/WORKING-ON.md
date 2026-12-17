@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Bola: find candidates for a job (1.217.0)
+- Who: Claude (account A), main session
+- Branch: claude/bola-find-candidates
+- Touches: backend/internal/modules/assistant (a found-candidates section), matching (possible candidates in the caller's transaction), internal/app wiring; ai assistant_ask prompt; VERSION, docs
+- Started: 17 Dec 2026    Last update: 17 Dec 2026
+- State: in progress
+- Next: Bola answers "find candidates for <job>" from the job's possible candidates, as Candidate n
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
