@@ -6,7 +6,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
-import { ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings } from "../test-utils";
+import { failure, ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings } from "../test-utils";
 import { CandidateCall } from "./ReferenceCheck";
 import { ScreeningCall } from "./ScreeningCall";
 
@@ -45,6 +45,25 @@ describe("Save at the top of a call", () => {
     const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
     expect(notes, "one note").toHaveLength(1);
     expect((notes[0]?.[1] as { body: { body: string } } | undefined)?.body.body).toBe("Next steps: Call back on Monday");
+  });
+
+  it("brings a failed save's reason into view, as the top Save is far from the end of the form", async () => {
+    const candidate = testCandidate({ fullName: "Dana Lim" });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : candidate))) as never);
+    vi.spyOn(api, "POST").mockResolvedValue(failure("INTERNAL", "The note could not be saved."));
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = shown;
+    try {
+      renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={KEEPER} />);
+      fireEvent.change(await screen.findByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("The note could not be saved.");
+      await waitFor(() => { expect(shown).toHaveBeenCalled(); });
+      expect((shown.mock.contexts.at(-1) as Element).textContent, "scrolled to the reason").toContain("The note could not be saved.");
+      expect(window.location.hash, "stays on the call").toBe("");
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it("on a screening call sits beside its title, and pressed while recording lights End, then saves the call", async () => {

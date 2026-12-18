@@ -11,7 +11,7 @@ import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
-import { CallSaveTop } from "./CallSaveTop";
+import { CallSaveTop, useSaveErrorInView } from "./CallSaveTop";
 import { attendeesOf, callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
 import { useCallOutcome } from "./CallOutcome";
 import { ErrorMessage } from "./ErrorMessage";
@@ -107,6 +107,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       window.location.hash = `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}?tab=activity`;
     },
   });
+  const errorAt = useSaveErrorInView(save.error); // a failed save pressed at the top: its reason comes into view
   if (!permissions.includes("notes:create")) return <p className="muted">Your role may not write notes.</p>;
   const saveOff = save.isPending || ending || (busy === END_FIRST ? false : !body || busy !== null);
   const waitNote = ending ? endThen(canKeep) : busy !== END_FIRST && busy;
@@ -138,7 +139,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
         {ending ? <span className="muted small" role="status">{waitNote}</span>
           : waitNote && <span className="muted small">{waitNote}</span>}
       </div>
-      <ErrorMessage error={save.error} />
+      <div ref={errorAt} className="full"><ErrorMessage error={save.error} /></div>
     </form>
   );
 }
