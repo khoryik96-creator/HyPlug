@@ -19,6 +19,16 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.220.2
+
+- A CV's "Lives in" is now only the town, state and country where the candidate lives, never a sentence or a line of their work history (such as a bullet point about a launch). A wrong one read before stays until you edit it.
+- A name at the top of a CV is no longer read with the town written beside it ("Dana Lim Kuala Lumpur"), and "Lives in" no longer starts with the name. Names read wrongly before stay until you edit them.
+
+## 1.220.1
+
+- Imported CVs no longer put different people on one profile: details now come only from the CV, never from who sent it by email or WhatsApp (JobAdder sends every application from applications@jobadder.com, so later applicants were merged into the first).
+- A match by email or LinkedIn under a clearly different name now makes a new candidate. To split a merged profile, use Undo merge in its history (within 30 days), then remove the JobAdder address from its email.
+
 ## 1.220.0
 
 - Bola can now read a candidate for you: ask "is Dana Lim a fit for the DevOps Engineer job?", or "is this candidate any good?" with their page open, and it reads their profile, work history and CV (and the job you name) before answering.

@@ -17,7 +17,7 @@ from .job_groups import role_title
 from .layout import Line, heading_key
 from .linkedin_pdf import linkedin_marked
 from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE
-from .vocab import COMPANY_RE, INSTITUTION_RE, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
+from .vocab import COMPANY_RE, INSTITUTION_RE, PLACES, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
 
 # "Address:", "Home Address :", "Alamat Rumah:", "Address | : | ..." (a Word
 # table's row), "Address" and a tab; "Based in Penang" needs no colon.
@@ -145,7 +145,8 @@ def country_of(text: str) -> str | None:
 
 
 def grounded(value: str, quote: str) -> bool:
-    """Whether the server keeps a place read from a quote: each of its parts
+    """Whether the server keeps a place read from a quote (that it reads as
+    one, reads_as_place, aside): each of its parts
     is the quote's text, in order (a postcode, a unit or "Federal Territory
     of" left out between them), the last perhaps a country the quote leaves
     out but one of the other parts' states or towns belongs to."""
@@ -165,6 +166,64 @@ def grounded(value: str, quote: str) -> bool:
     return bool(parts)
 
 
+# Words a sentence has, in small letters as in a sentence. Two make a
+# sentence; one may be part of a place's name ("Sankt Johann in Tirol",
+# "Stow on the Wold"). "Trinidad and Tobago", "Isle of Man" and "off Jalan
+# Klang Lama" are places, so "and", "of" and "off" are not among them.
+_SENTENCE_WORDS = frozenset(
+    {
+        "the",
+        "to",
+        "in",
+        "for",
+        "with",
+        "from",
+        "by",
+        "was",
+        "were",
+        "are",
+        "been",
+        "has",
+        "have",
+        "had",
+        "our",
+        "my",
+        "their",
+        "his",
+        "her",
+        "we",
+        "which",
+        "who",
+        "that",
+        "this",
+        "into",
+        "than",
+        "also",
+        "while",
+    }
+)
+_LIST_MARK = re.compile(r"^[-*–—]\s")
+_PART_WORDS = 8  # "No 12 Jalan Contoh 50450 Kuala Lumpur" on one line is 7
+
+
+def reads_as_place(value: str) -> bool:
+    """Whether a value reads as where someone lives (a town, its state and
+    country, or an address), not a line of work history copied word for word
+    ("• Launched Northwind Pay in, the first corporate internet banking to
+    ..."): no bullet or list mark, not two words only a sentence has, no
+    part longer than an address's, and no longer than an address runs. The server
+    keeps the same rule (aPlace in backend/internal/modules/documents/place.go):
+    keep the two alike. Pure: unit tested."""
+    value = value.strip()
+    if not value or len(value) > _ABOUT or any(c in value for c in "@•▪●◦■►✓✔"):
+        return False
+    if _LIST_MARK.match(value) or any(len(part.split()) > _PART_WORDS for part in value.split(",")):
+        return False
+    # Words as written between spaces and commas: "Barrow-in-Furness" is one.
+    words = (w.strip("().;:!?") for w in re.split(r"[\s,]+", value))
+    return sum(w in _SENTENCE_WORDS for w in words) < 2
+
+
 def _short_place(address: str) -> str:
     """The town, its state and its country ("..., 47301 Petaling Jaya,
     Selangor Darul Ehsan": "Petaling Jaya, Selangor, Malaysia"; "Pune,
@@ -176,6 +235,8 @@ def _short_place(address: str) -> str:
     parts = _parts(address)
     if not parts:
         return address[:_ABOUT]
+    if not _known(parts[0]) and (town := _ends_in_town(parts[0])):
+        parts[0] = town  # the name beside it left out
     country = next((p for p in reversed(parts) if is_country(p)), None)
     # The town is the part after the postcode ("47300 Petaling Jaya"), else the first HyPlug
     # knows that is no country but Singapore ("Sydney NSW 2000, Australia": Sydney).
@@ -200,6 +261,21 @@ def _short_place(address: str) -> str:
         if grounded(value := ", ".join(whole), address):
             return _not_shouted(value)[:_ABOUT]
     return address[:_ABOUT]
+
+
+def _ends_in_town(part: str) -> str | None:
+    """The town a part ends with when the words before it are no place or
+    address but a name or title beside it ("DANA LIM Kuala Lumpur": a header
+    in two columns read as one line): "Kuala Lumpur". None for a place's own
+    words ("Bandar Baru Bangi", "Taman Tun Dr Ismail") or an address."""
+    words = part.split()
+    if re.search(r"\d", part) or _STREET_WORDS.search(part):
+        return None
+    for k in range(min(3, len(words) - 1), 0, -1):
+        town, before = " ".join(words[-k:]), words[:-k]
+        if is_town(town) and not any(is_town(w) or w.lower().strip(".,") in PLACES for w in before):
+            return town
+    return None
 
 
 _SHOUTED_WORD = re.compile(r"[A-Z][A-Z']*")
@@ -331,7 +407,8 @@ def location_choices(lines: list[Line]) -> list[Choice]:
     # address, even one HyPlug cannot place ("No 12, Jalan Contoh, Petaling Jaya").
     if titled and not any(_an_address(p.strip()) for x in lines[:12] for p in _CONTACTS_SPLIT.split(x.text)):
         out.extend(titled)
-    return ordered(out)
+    # Never one the server refuses (documents/place.go): it would keep the AI from reading the place.
+    return ordered([c for c in out if reads_as_place(c.value)])
 
 
 def _linkedin_city(lines: list[Line]) -> list[Choice]:

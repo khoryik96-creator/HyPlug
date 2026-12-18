@@ -64,9 +64,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, source string) 
 // recorded as failed (the import shows it), and makes no candidate.
 // linkedinURL ("" none) is the LinkedIn profile the file was saved from: the
 // candidate gets it, and when a candidate already has that profile the file
-// is a duplicate linked to them (1.150.0). sender: who sent it (a WhatsApp
-// chat, an email; 1.192.0), kept until it is read.
-func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, fileName, linkedinURL string, sender Sender, data []byte) (Item, error) {
+// is a duplicate linked to them (1.150.0). Who sent it is never asked: only
+// the CV says who they are (1.220.1).
+func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, fileName, linkedinURL string, data []byte) (Item, error) {
 	if linkedinURL != "" {
 		url, ok := ProfileURL(linkedinURL)
 		if !ok {
@@ -122,9 +122,6 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 				return err
 			}
 			params.DocumentID, params.CandidateID = &docID, &candidateID
-			// Who sent it, kept only for a file that is read (FinishItem forgets it): a
-			// file skipped or not a CV is never read, so it is not kept at all.
-			params.SenderName, params.SenderPhone, params.SenderEmail = orNil(sender.Name), orNil(sender.Phone), orNil(sender.Email)
 		}
 		row, err := q.InsertItem(ctx, params)
 		if err != nil {
@@ -210,8 +207,7 @@ func (s *Service) readDone(ctx context.Context, tx pgx.Tx, documentID string, pr
 	if profile != nil && item.CandidateID != nil {
 		// A problem here must not undo the CV's reading (this runs in its
 		// transaction): the file is then shown as one to fill in by hand.
-		sender := Sender{Name: deref(item.SenderName), Phone: deref(item.SenderPhone), Email: deref(item.SenderEmail)}
-		status, candidateID, err := s.fill(ctx, tx, *item.CandidateID, item.Merged, *profile, sender)
+		status, candidateID, err := s.fill(ctx, tx, *item.CandidateID, item.Merged, *profile)
 		if err != nil {
 			logx.From(ctx).Warn("an imported CV could not fill its candidate in", "item_id", item.ID, "error", err)
 			msg := "The details read from the file could not be saved: fill them in."
@@ -230,13 +226,13 @@ func (s *Service) readDone(ctx context.Context, tx pgx.Tx, documentID string, pr
 
 // fill fills the file's candidate in from the CV, or merges them into the
 // candidate already here (the one duplicate check), in a savepoint.
-func (s *Service) fill(ctx context.Context, tx pgx.Tx, candidateID string, merged bool, profile api.ParsedProfile, sender Sender) (status, finalID string, err error) {
+func (s *Service) fill(ctx context.Context, tx pgx.Tx, candidateID string, merged bool, profile api.ParsedProfile) (status, finalID string, err error) {
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return "", "", err
 	}
 	defer func() { _ = sp.Rollback(ctx) }()
-	finalID, joined, err := s.deps.Candidates.SettleCV(ctx, sp, candidateID, profile, sender)
+	finalID, joined, err := s.deps.Candidates.SettleCV(ctx, sp, candidateID, profile)
 	if err != nil {
 		return "", "", err
 	}

@@ -60,3 +60,41 @@ func TestALocationWithItsCountryAddedIsKept(t *testing.T) {
 	got = groundProfile(text, "", api.ParsedProfile{Location: nullable.NewNullableWithValue(elsewhere)})
 	assert.True(t, got.Location.IsNull()) // dropped: no place of Indonesia in the quote
 }
+
+// A line of work history copied word for word is no place where someone
+// lives, though each of its parts is text of its quote: it is dropped, and
+// a place or an address as CVs write them is kept.
+func TestALineOfWorkHistoryIsNoPlace(t *testing.T) {
+	bullet := "• Launched Northwind Pay in, the first corporate internet banking to use Malaysia's Digital ID"
+	for _, c := range []struct {
+		value string
+		ok    bool
+	}{
+		{bullet, false},
+		{"Launched Northwind Pay in, the first corporate internet banking to use Malaysia's Digital ID", false},
+		{"LAUNCHED NORTHWIND PAY IN, THE FIRST CORPORATE INTERNET BANKING TO USE MALAYSIA'S DIGITAL ID", false},
+		{"- Led a team of five in Kuala Lumpur", false},
+		{"Willing to relocate to Singapore", false},
+		{"dana.lim@example.com, Kuala Lumpur", false},
+		{"Bandar Baru Bangi, Selangor, Malaysia", true},
+		{"Taman Tun Dr Ismail, Kuala Lumpur", true},
+		{"Trinidad and Tobago", true},
+		{"Federal Territory of Labuan, Malaysia", true},
+		{"No. 8, Jalan Teluk Cempedak, 25050 Kuantan, Pahang", true},
+		{"No: 12 Jalan Contoh 50450 Kuala Lumpur", true},
+		{"Lot 5, Jalan 1/2, off Jalan Klang Lama, 58000 Kuala Lumpur", true},
+		{"KUALA LUMPUR, MALAYSIA", true},
+		// A small word in a place's own name: one is a name, two are a sentence.
+		{"Barrow-in-Furness, United Kingdom", true},
+		{"Stoke-by-Nayland", true},
+		{"Sankt Johann in Tirol, Austria", true},
+		{"Stow on the Wold", true},
+		{"Kuala Lumpur with my family", false},
+	} {
+		assert.Equal(t, c.ok, ValueFromQuote(FieldPlace, c.value, c.value), "%q", c.value)
+	}
+	text := "DANA LIM\n012-345 6702 | dana.lim@example.com\nEXPERIENCE\n" + bullet + " for its business clients.\n"
+	place := api.SourcedText{Value: bullet, Quote: bullet}
+	got := groundProfile(text, "", api.ParsedProfile{Location: nullable.NewNullableWithValue(place)})
+	assert.True(t, got.Location.IsNull()) // dropped: "Lives in" stays empty
+}

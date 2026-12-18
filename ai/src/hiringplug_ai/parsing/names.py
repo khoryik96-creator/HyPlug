@@ -297,11 +297,34 @@ def _caps_name(text: str) -> str | None:
     return m.group(1)[: spans[cut - 1].end()]
 
 
-def _shapes(text: str) -> list[str]:
+def _before_place(text: str, hints: _Hints) -> str | None:
+    """The name before a place written after it on its line, as a header in
+    two columns can be read ("DANA LIM Kuala Lumpur, Malaysia": "DANA LIM"):
+    a place not in the name's capitals, or one the email, LinkedIn link or
+    file name do not back while they back the name. None otherwise: a name
+    may end in a town's words ("Muhammad Shah Alam")."""
+    head, *tail = (p.strip() for p in text.split(","))
+    if tail and not all(_is_place(p) or is_town(p) for p in tail):
+        return None
+    words = head.split()
+    for k in range(min(3, len(words) - 2), 0, -1):
+        name, place = " ".join(words[:-k]), " ".join(words[-k:])
+        if not (is_place_name(place) or is_town(place)):
+            continue
+        shifted = name.isupper() and not any(w.isupper() for w in place.split())
+        backed = bool(hints) and _overlap(name, hints) > 0 and _overlap(place, hints) == 0
+        if shifted or backed:
+            return name
+    return None
+
+
+def _shapes(text: str, hints: _Hints) -> list[str]:
     text = _LABEL.sub("", text).strip()
     # Beside a column gap, only the first column: the name is never across it.
     text = _GAP.split(text)[0].strip()
-    out = [text, _CONTACT_SPLIT.split(text)[0]]
+    # A place after the name, the gap between them lost: the name alone first.
+    out = [cut] if (cut := _before_place(text, hints)) else []
+    out += [text, _CONTACT_SPLIT.split(text)[0]]
     if caps := _caps_name(text):
         out.append(caps)
     return [s.strip() for s in out if s.strip()]
@@ -348,7 +371,7 @@ def name_choices(
         if line.heading or is_bullet(line.text):
             continue
         split = _split_name(lines, pos, hints)
-        for shape, quote in enumerate(split + _shapes(line.text)):
+        for shape, quote in enumerate(split + _shapes(line.text, hints)):
             value = _value(quote)
             overlap = _overlap(value, hints) if hints else 0
             if not _plausible(value, overlap > 0):

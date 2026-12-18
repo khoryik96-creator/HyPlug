@@ -172,8 +172,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
     {notice && <p role="status">{notice}</p>}
     {draftReply.isPending && <p className="muted" role="status">Opening reply…</p>}
     {draftForward.isPending && <p className="muted" role="status">Opening forward…</p>}
-    {message.hasAttachments && <OutlookAttachments key={`files-${message.id}`} messageId={message.id} canImportCv={canImportCv} userId={userId}
-      sender={{ name: message.senderName, email: message.sender }} />}
+    {message.hasAttachments && <OutlookAttachments key={`files-${message.id}`} messageId={message.id} canImportCv={canImportCv} userId={userId} />}
     {body.isPending && <p className="muted">Opening message…</p>}
     {b?.html
       ? <OutlookMessageFrame key={`body-${message.id}`} html={b.html} blockedImages={b.blockedImages} title={`Message: ${message.subject || "(No subject)"}`}

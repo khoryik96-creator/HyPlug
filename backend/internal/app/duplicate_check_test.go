@@ -4,8 +4,8 @@ package app_test
 // they already are by the same rules. The same email (either of their two,
 // any case) or LinkedIn profile joins them; the same phone joins only when the
 // names agree, and otherwise a new candidate is made and the pair is put on
-// the list to review. A WhatsApp chat's number and an email sender's address
-// fill an empty phone or email when the sender's name agrees with the CV's.
+// the list to review. Who sent a file is never used (1.220.1): only the CV
+// says who someone is.
 
 import (
 	"bytes"
@@ -289,7 +289,10 @@ func TestTheSamePhoneWithAnotherNameMakesANewCandidateToReview(t *testing.T) {
 	assert.Equal(t, "Nurul", them.FirstName, "the candidate already here is unchanged")
 }
 
-func TestASendersNumberAndAddressFillWhatIsEmptyWhenTheNameAgrees(t *testing.T) {
+// Only the CV says who someone is (1.220.1): who sent the file, by email or
+// WhatsApp, is never used nor kept. A job board sends every application
+// from one address, and a recruiter forwards CVs to themselves.
+func TestWhoSentAFileNeverSaysWhoTheCandidateIs(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	ctx := context.Background()
@@ -302,69 +305,55 @@ func TestASendersNumberAndAddressFillWhatIsEmptyWhenTheNameAgrees(t *testing.T) 
 		a.request(http.MethodGet, "/v1/candidates/"+id, token, nil).JSON(&c)
 		return c
 	}
+	senderOf := func(itemID string) (name, phone, email *string) {
+		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT sender_name, sender_phone, sender_email FROM cv_import_item WHERE id = $1`, itemID).Scan(&name, &phone, &email))
+		return name, phone, email
+	}
 
-	t.Run("a WhatsApp chat's number fills a new candidate's empty phone", func(t *testing.T) {
+	t.Run("a WhatsApp chat named as the CV does not give its number", func(t *testing.T) {
 		text, profile := cvSaying("Siti Aminah binti Ahmad", "siti.aminah@example.com", "", "")
 		got := importRead(t, a, conn, token, "CV from Siti Aminah on WhatsApp.pdf", map[string]string{"senderName": "Siti Aminah", "senderPhone": "60127778888"}, text, profile)
 		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
-		assert.Equal(t, "+60127778888", get(got.CandidateId.MustGet()).Phone.MustGet())
-		var kept *string
-		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT sender_phone FROM cv_import_item WHERE id = $1`, got.Id).Scan(&kept))
-		assert.Nil(t, kept, "the chat's number is not kept once the file is read")
-	})
-
-	t.Run("and the empty phone of the candidate already here", func(t *testing.T) {
-		aina := a.createCandidate(token, map[string]any{"firstName": "Nur Aina", "lastName": "Zulkifli", "email": "aina@example.com"})
-		text, profile := cvSaying("Nur Aina Zulkifli", "aina@example.com", "", "")
-		got := importRead(t, a, conn, token, "Aina.pdf", map[string]string{"senderName": "Aina Zulkifli", "senderPhone": "+60 19-555 1234"}, text, profile)
-		assert.Equal(t, api.CvImportItemStatusAdded, got.Status)
-		assert.Equal(t, aina.Id, got.CandidateId.MustGet())
-		assert.Equal(t, "+60195551234", get(aina.Id).Phone.MustGet())
-		filled := auditChanges(t, aina.Id, "candidate.contact_filled")
-		require.Len(t, filled, 1)
-		assert.Equal(t, map[string]any{"filled": []any{"phone"}, "from": "sender"}, filled[0], "field names only")
-	})
-
-	t.Run("a number they have is never changed", func(t *testing.T) {
-		hafiz := a.createCandidate(token, map[string]any{"firstName": "Hafiz", "lastName": "Rahman", "email": "hafiz.r@example.com", "phone": "+60 11-1111 1111"})
-		text, profile := cvSaying("Hafiz Rahman", "hafiz.r@example.com", "", "")
-		got := importRead(t, a, conn, token, "Hafiz.pdf", map[string]string{"senderName": "Hafiz", "senderPhone": "+60 17-999 0000"}, text, profile)
-		assert.Equal(t, hafiz.Id, got.CandidateId.MustGet())
-		assert.Equal(t, "+601111111111", get(hafiz.Id).Phone.MustGet())
-	})
-
-	t.Run("a chat with another name is not theirs", func(t *testing.T) {
-		text, profile := cvSaying("Ahmad Faizal", "faizal@example.com", "", "")
-		got := importRead(t, a, conn, token, "Faizal.pdf", map[string]string{"senderName": "Mum", "senderPhone": "+60 17-111 2222"}, text, profile)
-		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
 		assert.True(t, get(got.CandidateId.MustGet()).Phone.IsNull(), "the chat's number is not put on them")
+		assert.Empty(t, auditChanges(t, got.CandidateId.MustGet(), "candidate.contact_filled"))
 	})
 
-	t.Run("who sent a file that is never read is not kept", func(t *testing.T) {
+	t.Run("nor joins the candidate with that number", func(t *testing.T) {
+		aina := a.createCandidate(token, map[string]any{"firstName": "Nur Aina", "lastName": "Zulkifli", "phone": "+60 19-555 1234"})
+		text, profile := cvSaying("Nur Aina Zulkifli", "", "", "")
+		got := importRead(t, a, conn, token, "Aina.pdf", map[string]string{"senderName": "Nur Aina Zulkifli", "senderPhone": "+60 19-555 1234"}, text, profile)
+		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
+		assert.NotEqual(t, aina.Id, got.CandidateId.MustGet())
+	})
+
+	t.Run("a CV forwarded to yourself is the CV's person", func(t *testing.T) {
+		text, profile := cvSaying("Dana Lim", "", "", "")
+		got := importRead(t, a, conn, token, "Dana Lim.pdf", map[string]string{"senderName": "Dana Lim", "senderPhone": "+60 17-111 2222"}, text, profile)
+		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
+		assert.True(t, get(got.CandidateId.MustGet()).Phone.IsNull())
+	})
+
+	t.Run("an email sender's address, even under the CV's name, is not theirs", func(t *testing.T) {
+		text, profile := cvSaying("Lim Wei Jie", "", "", "")
+		got := importRead(t, a, conn, token, "Lim Wei Jie.pdf", map[string]string{"senderName": "Wei Jie Lim", "senderEmail": "WeiJie.Lim@Example.com"}, text, profile)
+		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
+		email := get(got.CandidateId.MustGet()).Email
+		assert.True(t, !email.IsSpecified() || email.IsNull(), "the sender's address is not put on them")
+	})
+
+	t.Run("who sent a file is never kept", func(t *testing.T) {
 		sender := map[string]string{"senderName": "Farid Hassan", "senderPhone": "+60 12-888 9999", "senderEmail": "farid.sender@example.com"}
 		imp := a.linkedinImport(token)
 		notCV := a.addCV(token, imp, "Farid.zip", []byte("PK\x03\x04 not a CV"), sender)
 		require.Equal(t, api.CvImportItemStatusFailed, notCV.Status)
-		first := a.addCV(token, imp, "Farid Hassan.pdf", pdfWith("farid hassan sender"), sender)
-		again := a.addCV(token, imp, "Farid Hassan again.pdf", pdfWith("farid hassan sender"), sender)
-		require.Equal(t, api.CvImportItemStatusDuplicate, again.Status, "the same file again is skipped")
-		for _, id := range []string{notCV.Id, again.Id} {
-			var name, phone, email *string
-			require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT sender_name, sender_phone, sender_email FROM cv_import_item WHERE id = $1`, id).Scan(&name, &phone, &email))
-			assert.Nil(t, name, "a file never read keeps nobody's name")
+		reading := a.addCV(token, imp, "Farid Hassan.pdf", pdfWith("farid hassan sender"), sender)
+		require.Equal(t, api.CvImportItemStatusReading, reading.Status)
+		for _, id := range []string{notCV.Id, reading.Id} {
+			name, phone, email := senderOf(id)
+			assert.Nil(t, name, "nobody's name is kept")
 			assert.Nil(t, phone)
 			assert.Nil(t, email)
 		}
-		var kept *string
-		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT sender_phone FROM cv_import_item WHERE id = $1`, first.Id).Scan(&kept))
-		assert.NotNil(t, kept, "a file being read keeps it until it is read")
-	})
-
-	t.Run("an email sender's address fills an empty email", func(t *testing.T) {
-		text, profile := cvSaying("Lim Wei Jie", "", "", "")
-		got := importRead(t, a, conn, token, "Lim Wei Jie.pdf", map[string]string{"senderName": "Wei Jie Lim", "senderEmail": "WeiJie.Lim@Example.com"}, text, profile)
-		assert.Equal(t, api.CvImportItemStatusCreated, got.Status)
-		assert.Equal(t, "weijie.lim@example.com", string(get(got.CandidateId.MustGet()).Email.MustGet()))
 	})
 }
 
