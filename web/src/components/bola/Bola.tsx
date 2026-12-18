@@ -5,6 +5,8 @@ import type { Permission } from "../../api/client";
 import { BolaBall } from "./BolaBall";
 import { BolaChat, useBolaChat } from "./BolaChat";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
+import { sideOf } from "./bolaThrow";
+import { useBolaThrow } from "./useBolaThrow";
 import "./bolaLook.css";
 
 /**
@@ -12,8 +14,10 @@ import "./bolaLook.css";
  * search and Outlook; a double-click turns it into a chat docked at the bottom
  * left or bottom right (the side is switched in the chat and remembered), and
  * back. The chat folds down to a small bar at the bottom (1.214.0), as
- * LinkedIn's does, and opens up again from it. Only for those who may use the
- * AI assistant.
+ * LinkedIn's does, and opens up again from it. The ball can be dragged out
+ * of the bar and thrown (1.221.0): it rests where it lands, the chat docks on
+ * that side, and dropped on the top bar it goes home. Only for those who may
+ * use the AI assistant.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -22,12 +26,21 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const [side, setSide] = useState<BolaSide>(savedSide);
   const ball = useRef<HTMLButtonElement>(null);
   const chat = useBolaChat(allowed && open);
+  const { at, press, dragged } = useBolaThrow((p) => {
+    if (!p) return;
+    const s = sideOf(p, { w: window.innerWidth, h: window.innerHeight }); // the chat opens on the ball's side
+    setSide(s); saveSide(s);
+  });
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
   const close = () => { setOpen(false); setMin(false); requestAnimationFrame(() => { ball.current?.focus(); }); };
   return (
     <>
-      <BolaBall open={open} thinking={thinking} ballRef={ball} onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />
+      {((b) => (at ? createPortal(b, document.body) : b))( // thrown, it floats above the page (and the chat)
+        <BolaBall open={open} thinking={thinking} ballRef={ball} at={at} dragged={dragged}
+          onPress={(e) => { press(e, e.currentTarget); }}
+          onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
+      )}
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close} onSide={(s) => { setSide(s); saveSide(s); }} />,
         document.body,
