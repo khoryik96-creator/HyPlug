@@ -153,3 +153,41 @@
 .bola-ball.floating { position: fixed; z-index: 31; margin: 0; width: 24px; height: 24px; box-shadow: 0 0 14px rgba(139, 108, 255, 0.6), 0 4px 12px rgba(40, 10, 90, 0.35); }
 .bola-ball.floating:active { cursor: grabbing; transform: scale(1.15); }
 .bola-ball.floating[data-tip]::after { top: auto; bottom: calc(100% + 8px); }
+
+/* A record dropped on Bola (1.225.0). While one is dragged anywhere in HyPlug the ball grows (a transform,
+   so the top bar keeps its layout) and glows; above it, or above the open chat, an outline says "let go here". */
+.bola-ball.drop-ready, .bola-ball.drop-ready:hover {
+  transform: scale(1.6);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7), 0 0 18px rgba(139, 108, 255, 0.85);
+}
+.bola-ball.drop-over, .bola-ball.drop-over:hover {
+  transform: scale(1.8); outline: 2px solid #b89cff; outline-offset: 3px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 0 26px rgba(184, 156, 255, 0.95);
+}
+.bola-chat.drop-over {
+  outline: 3px solid #8b6cff; outline-offset: -3px;
+  box-shadow: 0 0 0 6px rgba(139, 108, 255, 0.25), 0 22px 60px rgba(40, 20, 90, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bola-ball.drop-ready, .bola-ball.drop-ready:hover, .bola-ball.drop-over, .bola-ball.drop-over:hover { transform: none; transition: none; }
+}
+/* The question's "Dropped: …" chip, kept in this browser (never sent). */
+.bola-chip {
+  display: block; width: fit-content; margin-bottom: 0.3rem; padding: 0.05rem 0.5rem; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 600; background: rgba(255, 255, 255, 0.22);
+}
+
+/* The grip beside a record's name: a small orb to drag onto Bola; the name stays selectable for copying. */
+.record-grip {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 22px; height: 22px; margin-inline: 0.3rem; border-radius: 50%; cursor: grab;
+  opacity: 0.55; transition: opacity 0.15s ease; user-select: none; -webkit-user-drag: element;
+}
+.record-grip:hover, .record-grip:focus-visible { opacity: 1; }
+.record-grip:active { cursor: grabbing; }
+.record-grip .bola-orb { width: 16px; height: 16px; box-shadow: 0 0 6px rgba(139, 108, 255, 0.45); pointer-events: none; }
+/* Beside each CV in the candidate's list of files: at the entry's top right. */
+.cv-library .cv-entry { position: relative; }
+.cv-library .cv-entry > .record-grip { position: absolute; top: 8px; right: 4px; z-index: 1; margin: 0; display: inline-flex; }
+.cv-library .cv-entry > .record-grip ~ button { padding-right: 30px; }
+.cv-library .record-grip span { margin-top: 0; }

@@ -14,6 +14,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { bySalary, guaranteeLabel } from "./termsTiers";
 import { useFieldSettings } from "./useFieldSettings";
 import { CountryTag } from "./CountryTag";
+import { RecordGrip } from "./bola/RecordGrip";
 import { keepSaved } from "../api/keepSaved";
 
 type Company = Schemas["Company"];
@@ -71,7 +72,7 @@ export function CompanyBanner({ company: c, canEdit, permissions }: { company: C
         <div className="banner-top">
           <div className="banner-who">
             <div className="row">
-              <h2 className="banner-name">{c.name} <CountryTag country={c.country} /></h2>
+              <h2 className="banner-name">{c.name}<RecordGrip record={{ kind: "company", id: c.id, label: c.name }} canAsk={permissions.includes("assistant:use")} /> <CountryTag country={c.country} /></h2>
               <span className="banner-status" style={{ color: color === "#6b7280" ? undefined : color }}>{fs.label("company_category", category)}</span>
             </div>
             <p className="banner-job">{[COMPANY_TYPE[c.type], c.industry].filter(Boolean).join(" · ")}</p>

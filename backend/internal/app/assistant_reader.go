@@ -3,7 +3,8 @@ package app
 // Bola reads a candidate (1.220.0): the candidates a chat question names by
 // label or whole name, and the one open on the recruiter's screen, as the
 // user may see them (candidates module), with their newest CV's text
-// (documents module, with documents:read) and the open job the question
+// (documents module, with documents:read; the CV dropped on Bola instead,
+// 1.225.0) and the open job the question
 // names (jobs module), in the caller's transaction.
 
 import (
@@ -16,6 +17,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 type assistantReader struct{ m *Modules }
@@ -52,7 +54,7 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		}
 		person := assistant.ReadPerson{Candidate: c}
 		if !r.NoCV {
-			if person.CVText, err = a.m.Documents.LatestCVText(ctx, tx, id); err != nil {
+			if person.CVText, err = a.cvText(ctx, tx, ask, id); err != nil {
 				return r, err
 			}
 		}
@@ -78,4 +80,22 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		r.Job = &j
 	}
 	return r, nil
+}
+
+// cvText is the candidate's CV text: the CV dropped on Bola (1.225.0) when
+// it is one of the candidate on screen's own CVs (not a formatted one),
+// else their newest. A dropped file of anyone else, or one the user may not
+// see, reads no CV text at all: never another candidate's file.
+func (a assistantReader) cvText(ctx context.Context, tx pgx.Tx, ask assistant.ReadAsk, candidateID string) (string, error) {
+	if ask.Document == "" || candidateID != ask.OnPage {
+		return a.m.Documents.LatestCVText(ctx, tx, candidateID)
+	}
+	owner, source, text, err := a.m.Documents.CVTextOf(ctx, tx, ask.Document)
+	if database.IsNoRows(err) {
+		return "", nil
+	}
+	if err != nil || owner != candidateID || source == "formatted" || source == "reference" {
+		return "", err
+	}
+	return text, nil
 }

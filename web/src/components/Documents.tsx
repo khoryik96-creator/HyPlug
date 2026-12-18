@@ -21,6 +21,7 @@ import { CvReplacement, replacementCount } from "./CvReplacement";
 import { FormatCv } from "./FormatCv";
 import { FormattedAlready } from "./FormattedAlready";
 import { isReferenceFile, withReferencesKey } from "./referenceFiles";
+import { CvGrip } from "./bola/RecordGrip";
 import { DetailsButton, isReading, pollEvery, ReadProgress } from "./ReadDetails";
 import { StudioProgress, useStudioRun } from "./StudioProgress";
 
@@ -102,13 +103,12 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
 
   // A Word file's PDF copy that failed (its file unreadable then, say): made again on request.
   const remakePdf = useMutation({
-    mutationFn: async (documentId: string) =>
-      unwrap(await api.POST("/v1/documents/{documentId}/pdf", { params: { path: { documentId } }, body: { again: true } })),
+    mutationFn: async (documentId: string) => unwrap(await api.POST("/v1/documents/{documentId}/pdf", { params: { path: { documentId } }, body: { again: true } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }),
   });
 
   const remove = useDeleteDocument(candidateId);
-  const [canDelete, canBin] = [permissions.includes("documents:delete"), permissions.includes("bin:manage")];
+  const [canDelete, canBin, canAsk] = [permissions.includes("documents:delete"), permissions.includes("bin:manage"), permissions.includes("assistant:use")];
   const bin = useBinDocument(candidateId);
 
   const [replacement, setReplacement] = useState<File | null>(null);
@@ -323,8 +323,8 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
         {/* Reviewing: the details beside the CV they came from, in place of the list of files. */}
         {reviewed ? <CvReview key={reviewed.id} documentId={reviewed.id} candidate={candidate} canMerge={permissions.includes("candidates:merge")} canFlag={canUpload} onDone={() => { setReviewing(null); }}
           onReread={canUpload ? () => { parse.mutate(reviewed.id); } : undefined} /> : <nav className="cv-library" aria-label="Candidate files">{groups.map(group => <div key={group.title}>
-          <h4>{group.title}</h4>{group.items.map(d => <button key={d.id} type="button" aria-pressed={selected.id === d.id}
-            onClick={() => { setPicked(d.id); }}><strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button>)}
+          <h4>{group.title}</h4>{group.items.map(d => <div key={d.id} className="cv-entry"><CvGrip doc={d} canAsk={canAsk} /><button type="button" aria-pressed={selected.id === d.id}
+            onClick={() => { setPicked(d.id); }}><strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button></div>)}
         </div>)}</nav>}
         <CandidateCv candidateId={candidateId} selectedId={selected.id} unified withReferences actions={actions(selected)} highlight={hashParam("hl")}
           toolbar={{ target: fileToolbar, details: <>

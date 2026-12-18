@@ -10,6 +10,7 @@ import { CONTACT_STATUS, keysOf } from "../labels";
 import { EditIcon } from "./ActionIcons";
 import { cardGradient } from "./companyCategory";
 import { CopyText } from "./CopyButton";
+import { RecordGrip } from "./bola/RecordGrip";
 import { ContactLinkedinSearchLink } from "./ContactLinkedinSearch";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
@@ -23,7 +24,10 @@ type Change = { role?: string | null; status?: Schemas["ContactStatus"] };
 
 /** canEdit: the role and status can be changed here (not while the contact's edit form is open: it would then save a stale version). */
 /** canEditList: may open Settings › Dropdowns & categories, where the roles are named. */
-export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canEditList = false }: { contact: Contact; canEdit: boolean; canEditRole?: boolean; canEditList?: boolean }) {
+/** canAsk: may use Bola (assistant:use): a grip beside the name drags the contact onto it (1.225.0). */
+export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canEditList = false, canAsk = false }: {
+  contact: Contact; canEdit: boolean; canEditRole?: boolean; canEditList?: boolean; canAsk?: boolean;
+}) {
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const save = useMutation({
@@ -48,7 +52,7 @@ export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canE
         <div className="banner-top">
           <div className="banner-who">
             <div className="row">
-              <h2 className="banner-name">{c.fullName}</h2>
+              <h2 className="banner-name">{c.fullName}<RecordGrip record={{ kind: "contact", id: c.id, label: c.fullName }} canAsk={canAsk} /></h2>
               {canEdit ? (
                 <select className="banner-status contact-status" aria-label="Still works there?" value={c.status} disabled={save.isPending}
                   onChange={(e) => { save.mutate({ status: e.target.value as Schemas["ContactStatus"] }); }}>

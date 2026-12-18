@@ -58,12 +58,17 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if err := s.readFor(ctx, tx, p, q, known, &desk, &out); err != nil {
 				return chat{}, err
 			}
+			if err := s.jobsFor(ctx, tx, p, q, &desk); err != nil {
+				return chat{}, err
+			}
 			if err := s.screenFor(ctx, tx, p, q, &desk); err != nil {
 				return chat{}, err
 			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
+			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
 			_, outright := AsksToFind(deref(q.Question))
-			if s.deps.Finder != nil && (!aboutThem(desk.Read, deref(q.Question)) || outright) {
+			about := aboutThem(desk.Read, deref(q.Question)) || AsksJobsFor(deref(q.Question))
+			if s.deps.Finder != nil && (!about || outright) {
 				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question), ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
@@ -171,7 +176,7 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	question := deref(q.Question)
 	ask := ReadAsk{Question: question, Names: NameRuns(question), Labelled: LabelledIn(question, known)}
 	if OnPageAsked(question) { // "how many jobs are open?" on their page is not about them
-		ask.OnPage = q.OnPage
+		ask.OnPage, ask.Document = q.OnPage, q.Document
 	}
 	r, err := s.deps.Reader.Read(ctx, tx, p, ask)
 	if err != nil || len(r.People) == 0 {
@@ -187,6 +192,21 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	for _, person := range r.People {
 		out.usedCV = out.usedCV || person.CVText != ""
 	}
+	return nil
+}
+
+// jobsFor reads the jobs to match the one candidate read against (1.225.0),
+// when the question asks which jobs suit them.
+func (s *Service) jobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, desk *Desk) error {
+	if s.deps.JobsFor == nil || desk.Read == nil || len(desk.Read.People) != 1 || !AsksJobsFor(deref(q.Question)) {
+		return nil
+	}
+	jf, err := s.deps.JobsFor.JobsFor(ctx, tx, p, desk.Read.People[0].Candidate.ID)
+	if err != nil {
+		return err
+	}
+	jf.CandidateID = desk.Read.People[0].Candidate.ID
+	desk.JobsFor = &jf
 	return nil
 }
 
