@@ -1,6 +1,6 @@
 package app_test
 
-// A shared sender never joins people (1.220.1). JobAdder sends every
+// An email's sender never joins people (1.220.1). JobAdder sends every
 // application as "<applicant's name> <applications@jobadder.com>": the name
 // agrees with each CV, but the address is JobAdder's. It must never become a
 // candidate's email, nor join the next applicant to the first; and an
