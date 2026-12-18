@@ -19,13 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Review details button no longer always lit (1.224.1)
+### Candidate banner: Last contact under the status (1.224.2)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/review-button
-- Touches: web/src/components/ReadDetails.tsx (the CV panel's Review details button)
+- Branch: claude/banner-contact
+- Touches: web/src/components/CandidateBanner.tsx, WhereNow.tsx, LastContact.tsx (new), pages/CandidateDetail.tsx
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
 - State: in progress
-- Next: screenshot, review, merge when green, then remove this entry
+- Next: review, PR, merge when green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
