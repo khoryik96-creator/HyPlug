@@ -122,3 +122,33 @@ def test_the_job_uses_the_ai_only_when_go_allows_it() -> None:
         assert "8,500" not in prompt, "salary never goes to the AI"
     assert result.profile is not None
     assert result.profile.industry is None, "Go owns employer-sector rules"
+
+
+BULLET = "• Launched Northwind Pay in, the first corporate internet banking to use Malaysia's Digital ID"
+
+
+def test_a_line_of_work_history_is_never_where_someone_lives() -> None:
+    cv = THIN_CV + "Experience\n" + BULLET + " for its business clients.\n"
+    profile = rules(cv)
+    assert profile.location is None
+    ai = FakeAI({"location": {"value": BULLET, "quote": BULLET}})
+    got = cv_ai.fill(profile, cv, ai)
+    assert got.profile.location is None
+    assert "never a sentence or a line of their work history" in ai.calls[0][0]
+    assert "adding none the CV does not" in ai.calls[0][0]  # the server keeps only what the CV says
+
+
+def test_a_home_town_the_ai_finds_is_kept() -> None:
+    cv = THIN_CV + "Home: Bandar Baru Bangi, Selangor\n"
+    profile = rules(cv).model_copy(update={"location": None})
+    ai = FakeAI(
+        {
+            "location": {
+                "value": "Bandar Baru Bangi, Selangor, Malaysia",
+                "quote": "Bandar Baru Bangi, Selangor",
+            }
+        }
+    )
+    got = cv_ai.fill(profile, cv, ai)
+    assert got.profile.location is not None
+    assert got.profile.location.value == "Bandar Baru Bangi, Selangor, Malaysia"
