@@ -89,6 +89,19 @@ func TestBolaReadsTheCandidateAskedAbout(t *testing.T) {
 	assert.NotContains(t, onPage.all, "The job asked about", "no job named")
 	noOneNamed(onPage)
 
+	// On her page, a question about something else reads nobody, and a search for others still searches.
+	other := ask(map[string]any{"question": "How many jobs are open?", "candidateId": bea.Id})
+	assert.NotContains(t, other.all, "Candidates the recruiter asks about", "a question not about her reads nobody")
+	search := ask(map[string]any{"question": "Who fits the DevOps Engineer job?", "candidateId": bea.Id})
+	assert.Contains(t, search.all, "Possible candidates from HyPlug's own database", "a search for others, asked on her page")
+	assert.NotContains(t, search.all, "bank reconciliations", "not about her")
+	pointed := ask(map[string]any{"question": "Is she a fit for the DevOps Engineer job?", "candidateId": bea.Id})
+	assert.Contains(t, pointed.all, "bank reconciliations", "she is the one on screen")
+	assert.NotContains(t, pointed.all, "Possible candidates from HyPlug's own database", "about her, no search")
+
+	surnameFirst := ask(map[string]any{"question": "Is Tan Cara a fit for the DevOps Engineer role?"})
+	assert.Contains(t, surnameFirst.all, "Kubernetes clusters on AWS", "her name said surname first")
+
 	byLabel := ask(map[string]any{"question": "And what are " + caraLabel + "'s gaps?"})
 	assert.Contains(t, byLabel.all, "Read for this question: "+caraLabel, "a label of the chat reads them again")
 	assert.Contains(t, byLabel.all, "Kubernetes clusters on AWS")
@@ -106,4 +119,12 @@ func TestBolaReadsTheCandidateAskedAbout(t *testing.T) {
 
 	res := a.ask(token, map[string]any{"subjectType": "candidate", "subjectId": cara.Id, "kind": "summary", "candidateId": cara.Id})
 	assert.Equal(t, http.StatusBadRequest, res.Status, "the open candidate goes with a chat only: %s", res.Body)
+
+	// Someone who sees only their own candidates reads nobody else's, by name or as the one "on screen".
+	owner := tenant.Users[api.RoleOwner].Token
+	mei := a.createCandidate(owner, map[string]any{"firstName": "Mei", "lastName": "Tan", "currentTitle": "Payroll Executive"})
+	a.setRole(owner, "recruiter", map[string]any{"version": 1, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	notTheirs := ask(map[string]any{"question": "Tell me about Mei Tan, is she good?", "candidateId": mei.Id})
+	assert.NotContains(t, notTheirs.all, "Payroll Executive", "another recruiter's candidate is not read")
+	assert.Contains(t, ask(map[string]any{"question": "Tell me about Cara Tan"}).all, "Site Reliability Engineer", "their own still are")
 }

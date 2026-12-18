@@ -1269,9 +1269,11 @@ chat folds down to its bar so the record shows.
 Bola **reads a candidate** (1.220.0): "is Dana Lim a fit for the DevOps
 Engineer job?", "what are Candidate 2's gaps?", or "is this candidate any
 good?" with their page (or their screening call) open. The candidates a
-question names by their whole name (typed in small letters too) or by the
-chat's label, and the one open on screen, are read as the recruiter may see
-them: profile, work history, education and the newest CV's text (only with
+question names by their whole name (typed in small letters, or surname
+first, too) or by the chat's label, and the one open on screen when the
+question is about them ("is she a fit?", "any gaps in the CV?"; not "how many
+jobs are open?", and "who fits the auditor job?" still searches), are read as
+the recruiter may see them: profile, work history, education and the newest CV's text (only with
 documents:read; otherwise profiles only, and Bola says so), at most three, each
 as "Candidate n", without names, contact details or any money amounts. The
 open job the question names comes with them, to weigh them against. An answer

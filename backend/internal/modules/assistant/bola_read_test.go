@@ -8,13 +8,37 @@ import (
 )
 
 func TestBolaLooksForWholeNamesInAQuestion(t *testing.T) {
-	runs := NameRuns("Is ho kheng-yee's CV good, or Siti Nur Aisyah binti Ahmad?")
-	assert.Contains(t, runs, "ho kheng-yee", "a name's own hyphen kept, its 's and commas left off")
+	runs := NameRuns("Is aina-yusof tan's CV good, or Siti Nur Aisyah binti Ahmad?")
+	assert.Contains(t, runs, "aina-yusof tan", "a name's own hyphen kept, its 's and commas left off")
 	assert.Contains(t, runs, "Siti Nur Aisyah binti Ahmad")
 	assert.NotContains(t, runs, "Is", "never a single word")
 	assert.Empty(t, NameRuns("Dana"), "one word names nobody for sure")
 	long := strings.Repeat("word ", 500)
-	assert.LessOrEqual(t, len(NameRuns(long)), nameWords*(nameRunMax-1), "a long question is looked at only so far")
+	assert.LessOrEqual(t, len(NameRuns(long)), 3*nameWords*(nameRunMax-1), "a long question is looked at only so far")
+}
+
+func TestBolaLooksForANameSaidSurnameFirst(t *testing.T) {
+	assert.Contains(t, NameRuns("Is Tan Mei Ling a fit?"), "Mei Ling Tan", "kept as Mei Ling / Tan, asked surname first")
+	assert.Contains(t, NameRuns("Is Mei Ling Tan a fit?"), "Tan Mei Ling", "kept as Tan / Mei Ling, asked surname last")
+}
+
+func TestBolaKnowsAQuestionAboutTheCandidateOnScreen(t *testing.T) {
+	for _, q := range []string{"Is she a fit for the DevOps role?", "What are this candidate's gaps?", "calon ini sesuai?", "Summarise the experience", "Any gaps in the CV?", "Tell me about the profile"} {
+		assert.True(t, OnPageAsked(q), q)
+	}
+	for _, q := range []string{"How many jobs are open?", "Who fits the Senior Auditor job?", "What should I do today?", "Which candidates have SAP experience?"} {
+		assert.False(t, OnPageAsked(q), q)
+	}
+	assert.True(t, AboutThisOne("is he any good?"))
+	assert.False(t, AboutThisOne("Who is the best candidate for the auditor job?"), "the best candidate is no one on screen")
+}
+
+func TestBolaSearchesUnlessTheQuestionIsAboutWhoItRead(t *testing.T) {
+	onPage := &Read{People: []ReadPerson{{Candidate: Candidate{ID: "cand_a"}}}, OnPage: "cand_a"}
+	assert.False(t, aboutThem(nil, "who fits the auditor job?"))
+	assert.False(t, aboutThem(onPage, "Is this a fit for the auditor job?"), "the one on screen, but not pointed at")
+	assert.True(t, aboutThem(onPage, "Is she a fit for the auditor job?"))
+	assert.True(t, aboutThem(&Read{People: onPage.People, Named: true}, "Is Dana Lim a fit for the auditor job?"))
 }
 
 func TestBolaKnowsTheLabelsAQuestionNames(t *testing.T) {

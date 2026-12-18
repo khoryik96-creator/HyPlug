@@ -58,6 +58,7 @@ func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		}
 		r.People = append(r.People, person)
 		r.Names[id] = c.Name
+		r.Named = r.Named || slices.Contains(ask.Labelled, id) || slices.Contains(named, id)
 		if id == ask.OnPage {
 			r.OnPage = id
 		}

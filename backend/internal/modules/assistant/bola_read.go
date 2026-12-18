@@ -32,6 +32,7 @@ type ReadAsk struct {
 type Read struct {
 	People []ReadPerson
 	OnPage string            // the candidate open on the recruiter's screen, when read
+	Named  bool              // someone was read as the question names them (by name or label)
 	Job    *Job              // the open job the question names (nil: none)
 	NoCV   bool              // the recruiter may not read CVs: profiles only
 	Names  map[string]string // candidate id → name: only to take the names out
@@ -70,8 +71,9 @@ func LabelledIn(question string, labels Labels) []string {
 }
 
 // NameRuns are the runs of two to six of the question's words that may be
-// someone's whole name, as written ("is ho kheng yee good?" holds "ho kheng
-// yee"); the database matches them ignoring case and accents.
+// someone's whole name, as written ("is mei ling tan good?" holds "mei ling
+// tan"), and each with its surname moved, as a name is often said surname
+// first ("tan mei ling"): the database matches them ignoring case and accents.
 func NameRuns(question string) []string {
 	var ws []string
 	for _, f := range strings.Fields(question) {
@@ -84,14 +86,42 @@ func NameRuns(question string) []string {
 	}
 	ws = ws[:min(len(ws), nameWords)]
 	var out []string
+	add := func(run []string) {
+		if s := strings.Join(run, " "); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
 	for n := 2; n <= nameRunMax; n++ {
 		for i := 0; i+n <= len(ws); i++ {
-			if run := strings.Join(ws[i:i+n], " "); !slices.Contains(out, run) {
-				out = append(out, run)
-			}
+			run := ws[i : i+n]
+			add(run)
+			add(slices.Concat(run[1:], run[:1]))     // "tan mei ling" as "mei ling tan"
+			add(slices.Concat(run[n-1:], run[:n-1])) // "mei ling tan" as "tan mei ling"
 		}
 	}
 	return out
+}
+
+// thisOne are words for the candidate open on the recruiter's screen ("is
+// she a fit?", "this candidate's gaps", "calon ini sesuai?").
+var thisOne = regexp.MustCompile(`(?i)\b(he|she|him|her|his|hers|dia|beliau|(this|that|the)\s+(candidate|person|profile|cv|resume|guy|lady|one)|calon\s+ini)\b`)
+
+// aboutAPerson are words that ask about one person ("summarise the
+// experience", "any gaps?"), and forOthers words that ask about others.
+var (
+	aboutAPerson = regexp.MustCompile(`(?i)\b(fit|fits|suitable|sesuai|strengths?|weakness(es)?|gaps?|experience|pengalaman|skills?|background|summar(y|ise|ize)|notice|cv|resume|profile|tell me about)\b`)
+	forOthers    = regexp.MustCompile(`(?i)\b(who|whom|which|anyone|anybody|siapa|candidates)\b`)
+)
+
+// AboutThisOne reports a question pointing at the candidate open on screen.
+func AboutThisOne(question string) bool { return thisOne.MatchString(question) }
+
+// OnPageAsked reports a question that may be about the candidate open on
+// screen, so they are read: one that points at them, or asks about a person
+// and not about others ("how many jobs are open?" and "who fits the
+// auditor job?" are not about them).
+func OnPageAsked(question string) bool {
+	return AboutThisOne(question) || aboutAPerson.MatchString(question) && !forOthers.MatchString(question)
 }
 
 // readIDs are the candidates read, for their labels.

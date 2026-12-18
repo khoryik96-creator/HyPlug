@@ -60,7 +60,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
 			_, outright := AsksToFind(deref(q.Question))
-			if s.deps.Finder != nil && (desk.Read == nil || outright) {
+			if s.deps.Finder != nil && (!aboutThem(desk.Read, deref(q.Question)) || outright) {
 				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question))
 				if err != nil {
 					return chat{}, err
@@ -166,7 +166,11 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 		return nil
 	}
 	question := deref(q.Question)
-	r, err := s.deps.Reader.Read(ctx, tx, p, ReadAsk{Question: question, Names: NameRuns(question), Labelled: LabelledIn(question, known), OnPage: q.OnPage})
+	ask := ReadAsk{Question: question, Names: NameRuns(question), Labelled: LabelledIn(question, known)}
+	if OnPageAsked(question) { // "how many jobs are open?" on their page is not about them
+		ask.OnPage = q.OnPage
+	}
+	r, err := s.deps.Reader.Read(ctx, tx, p, ask)
 	if err != nil || len(r.People) == 0 {
 		return err
 	}
@@ -181,4 +185,12 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 		out.usedCV = out.usedCV || person.CVText != ""
 	}
 	return nil
+}
+
+// aboutThem reports a question about the candidates read, not a search for
+// others: one naming them, or pointing at the one open on screen ("is she a
+// fit for the auditor job?"); "who fits the auditor job?" asked on someone's
+// page is a search.
+func aboutThem(r *Read, question string) bool {
+	return r != nil && (r.Named || r.OnPage != "" && AboutThisOne(question))
 }
