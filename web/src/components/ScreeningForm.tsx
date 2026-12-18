@@ -13,6 +13,7 @@ import { ChoiceButtons } from "./ChoiceButtons";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
+import { CallSaveTop, useSaveErrorInView } from "./CallSaveTop";
 import { useCallOutcome } from "./CallOutcome";
 import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
@@ -210,6 +211,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     setNotes((n) => extra.reduce((all, t) => addTo(all, t), n));
   };
 
+  const errorAt = useSaveErrorInView(save.error);
+  const saveOff = save.isPending || ending || (busy !== null && busy !== END_FIRST);
+  const waitNote = ending ? endThen(canKeep) : busy !== END_FIRST && busy;
   return (
     <form ref={form} className="panel form-grid" aria-label="Screening call" onSubmit={(e) => {
       e.preventDefault();
@@ -219,7 +223,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       save.mutate({ base, profile, availability: status, salary, notes: noteText || (outcome ? ended.label : ""), sensitive, salaryShown,
         transcript: call?.keep ? call.text : "", outcome, reminders: outcome ? ended.reminders : [] });
     }}>
-      <h3 className="full">Screening call</h3>
+      <CallSaveTop label="Save the call" disabled={saveOff}><h3>Screening call</h3></CallSaveTop>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
       {restored && !empty && <p className="full muted small" role="status">{RESTORED}</p>}
       {canNote && (
@@ -247,30 +251,32 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={setSalaryField} patch={(value) => { setSaved(null); setSalary((f) => ({ ...f, ...value })); }} errors={errors} />}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" disabled={save.isPending || ending || (busy !== null && busy !== END_FIRST)}>Save the call</button>
-        {ending ? <span className="muted small" role="status">{endThen(canKeep)}</span>
-          : busy && busy !== END_FIRST && <span className="muted small">{busy}</span>}
+        <button type="submit" disabled={saveOff}>Save the call</button>
+        {ending ? <span className="muted small" role="status">{waitNote}</span>
+          : waitNote && <span className="muted small">{waitNote}</span>}
         {saved && <span role="status" className="muted">{saved}</span>}
       </div>
-      <SaveError
-        error={save.error}
-        shown={["body", "notes", "nationality", "noticePeriod.value", "noticePeriod.unit", "workAuthorization.status", "workAuthorization.basis", "availability", ...Object.values(SALARY_PATHS)]}
-        reloadLabel="Reload their version (what you typed here is kept)"
-        onReload={() => {
-          // Someone saved first: start again from their version, keeping all that was typed here.
-          void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }).then(() => {
-            const fresh = queryClient.getQueryData<Candidate>(candidateKey(candidate.id));
-            if (fresh) {
-              const next = rebase(base, fresh, { profile, availability: status, salary });
-              setBase(next.base);
-              setProfile(next.profile);
-              setStatus(next.availability);
-              setSalary(next.salary);
-            }
-            save.reset();
-          });
-        }}
-      />
+      <div ref={errorAt} className="full">
+        <SaveError
+          error={save.error}
+          shown={["body", "notes", "nationality", "noticePeriod.value", "noticePeriod.unit", "workAuthorization.status", "workAuthorization.basis", "availability", ...Object.values(SALARY_PATHS)]}
+          reloadLabel="Reload their version (what you typed here is kept)"
+          onReload={() => {
+            // Someone saved first: start again from their version, keeping all that was typed here.
+            void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }).then(() => {
+              const fresh = queryClient.getQueryData<Candidate>(candidateKey(candidate.id));
+              if (fresh) {
+                const next = rebase(base, fresh, { profile, availability: status, salary });
+                setBase(next.base);
+                setProfile(next.profile);
+                setStatus(next.availability);
+                setSalary(next.salary);
+              }
+              save.reset();
+            });
+          }}
+        />
+      </div>
     </form>
   );
 }

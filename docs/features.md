@@ -1188,10 +1188,25 @@ when Bola says the AI is not set up). The **microphone** (for those who may
 dictate) records a question, HyPlug's Whisper writes it out and Bola asks it at
 once; said aloud, "find Dana Lim" is a /find. Only for those who may use the AI
 assistant. Next steps are in the Bola proposal (skills, voice, missions).
+The ball can be **thrown** (1.221.0): dragged out of the top bar (with the
+mouse or a finger) and let go, it flies on with the speed it was let go at,
+slows down, bounces off the window's edges and rests where it stops, above
+the page; let go while held still, it rests right there. Where it rests is
+kept in that browser (as a share of the window, so it stays in view when the
+window changes size) and the chat opens on its side of the screen, bottom left
+or bottom right. A drag never opens the chat; a double-click where it rests
+does, and while the chat is open the chat stands in for the ball (it is back
+where it rested when the chat closes or folds down). Dropped back on the top
+bar, or coming to rest over it, it goes home. With reduced motion set on the
+computer it does not fly: it rests where it is let go.
 The chat can be **minimised** (1.214.0): it folds into a small bar at the
 bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
 double-click on the ball; an answer that comes in meanwhile shows as "New
 answer" on the bar.
+Bola **answers as in a chat** (1.220.3): the answer first, in one to three
+sentences or up to five short points, about 100 words at most (the
+companion's side panel too); more only when asked ("in detail", "explain",
+"tell me more", a draft or a full list).
 Bola **reads HyPlug** (1.215.0), as a personal assistant would: a question in
 the chat (not one sent with a web page from the companion) also gets the
 person's Today list, their open jobs (the agency's when they own none) with how
@@ -3154,7 +3169,12 @@ list, as buttons, wrapping onto two rows; *Not known* clears it),
 top), **work authorization**, and **work status** (1.72.0: Unknown, Looking
 out, Passive, Not looking, Placed, as buttons in the card's colours; needs
 `candidates.status:update`, as on the card). The source is not asked on the
-call (Import and the profile set it). After
+call (Import and the profile set it). A **Save** at the top, beside the call's
+title (1.222.0), does just what *Save the call* at the end does (pressed while
+recording, it lights End first), so a call is saved right after the recording
+stops without scrolling down; every call and meeting written up in sections
+(an update call, a business development call, a client meeting, a reference
+check, an internal interview) has one at its top too. After
 a successful save, the candidate profile opens; failed saves keep the form and
 its entries open. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
