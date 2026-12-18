@@ -19,13 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Bola searches and opens records (1.219.0)
-- Who: Claude (account A), session "Bola"
-- Branch: claude/bola-open
-- Touches: assistant module (Bola chat), web Bola chat (web/src/components/bola*), search adapters in internal/app
-- Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: in progress
-- Next: build, test, review, merge
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
