@@ -3157,7 +3157,12 @@ list, as buttons, wrapping onto two rows; *Not known* clears it),
 top), **work authorization**, and **work status** (1.72.0: Unknown, Looking
 out, Passive, Not looking, Placed, as buttons in the card's colours; needs
 `candidates.status:update`, as on the card). The source is not asked on the
-call (Import and the profile set it). After
+call (Import and the profile set it). A **Save** at the top, beside the call's
+title (1.222.0), does just what *Save the call* at the end does (pressed while
+recording, it lights End first), so a call is saved right after the recording
+stops without scrolling down; every call and meeting written up in sections
+(an update call, a business development call, a client meeting, a reference
+check, an internal interview) has one at its top too. After
 a successful save, the candidate profile opens; failed saves keep the form and
 its entries open. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
