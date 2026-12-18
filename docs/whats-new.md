@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.224.2
+
+- On a candidate's page, "Last contact" now sits right under their status and its "since" date at the top, so you see where they stand and when they were last reached in one place.
+
 ## 1.224.1
 
 - On a candidate's CVs and documents, the Review details button (the clipboard with a tick) no longer looks switched on all the time. It now looks like the buttons beside it, lights up while the review is open, and turns green when new details have just been read.

@@ -162,6 +162,10 @@
 .now-when svg { width: 14px; height: 14px; }
 .now-more { font-size: 12px; padding: 0; color: #5b3fd0; font-weight: 600; }
 .now-contact { margin: 0; color: #4b5060; }
+.candidate-banner .banner-state { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.candidate-banner .banner-state:empty { display: none; }
+.candidate-banner .banner-state .row.tight:empty { display: none; }
+.candidate-banner .banner-state .now-contact { font-size: 12px; }
 @media (max-width: 760px) { .now-chip { border-radius: 10px; } }
 
 /* What a CV read since says against values a person set (1.183.0): "CV says X · you set Y".

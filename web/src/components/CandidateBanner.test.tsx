@@ -81,6 +81,22 @@ describe("candidate banner", () => {
     expect(sinceText(new Date(2026, 10, 7, 23, 0).toISOString(), new Date(2026, 10, 8, 9, 0))).toBe("since 7 Nov 2026 · 1 day");
   });
 
+  it("puts the last contact under the status and its since line", () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(testFieldSettings()));
+    const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    renderWithClient(
+      <CandidateBanner candidate={testCandidate({ availability: "not_looking", availabilitySince: since })} canEdit={false}
+        lastContact={<p className="now-contact">Last contact: call 2 days ago</p>} />,
+    );
+    const column = screen.getByText("Last contact: call 2 days ago").closest(".banner-state");
+    expect(column).toBeTruthy();
+    const lines = within(column as HTMLElement);
+    const sinceLine = lines.getByText(/^since /);
+    const contact = lines.getByText("Last contact: call 2 days ago");
+    // Under it: the since line comes first in the column.
+    expect(sinceLine.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows a dash, not \"NA\", where it does not know where they live", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(testFieldSettings()));
     renderWithClient(<CandidateBanner candidate={testCandidate({ residenceCountry: null, location: null })} canEdit={false} />);

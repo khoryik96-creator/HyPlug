@@ -17,7 +17,7 @@ import { useExchangeRates, wantsRates } from "./ringgit";
 
 const SHOWN_SKILLS = 6;
 
-export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit, onAdd, canEditSalary = false, onSalary, whereNow }: {
+export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit, onAdd, canEditSalary = false, onSalary, whereNow, lastContact }: {
   candidate: Candidate; canEdit: boolean;
   /** Their status may be changed here (candidates.status:update, Settings › Roles and access). */
   canEditStatus?: boolean;
@@ -27,8 +27,10 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
   canEditSalary?: boolean;
   /** Opens the salary form (the Salary tab): the salary is not in the profile's form. */
   onSalary?: () => void;
-  /** The line under their name: the jobs they are on now and the last contact (WhereNow). */
+  /** The line under their name: the jobs they are on now (WhereNow). */
   whereNow?: ReactNode;
+  /** The last contact with them, under their status and its "since" line (LastContact). */
+  lastContact?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const save = useCandidateUpdate(c);
@@ -51,12 +53,18 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
           <div className="banner-who">
             <div className="row">
               <h2 className="banner-name">{c.fullName}</h2>
-              {canEdit && canEditStatus ? <select className="banner-status" aria-label="Availability" value={c.availability ?? ""} disabled={save.isPending}
-                onChange={e => { save.mutate({ availability: (e.target.value || null) as Availability | null }); }}>
-                <option value="">Not set</option>
-                {(Object.keys(AVAILABILITY) as Availability[]).map(a => <option key={a} value={a}>{AVAILABILITY[a].label}</option>)}
-              </select> : status && <span className="banner-status">{status.label}</span>}
-              {status && sinceText(c.availabilitySince) && <span className="banner-since">{sinceText(c.availabilitySince)}</span>}
+              {/* The status and since when, then the last contact under them. */}
+              <div className="banner-state">
+                <div className="row tight">
+                  {canEdit && canEditStatus ? <select className="banner-status" aria-label="Availability" value={c.availability ?? ""} disabled={save.isPending}
+                    onChange={e => { save.mutate({ availability: (e.target.value || null) as Availability | null }); }}>
+                    <option value="">Not set</option>
+                    {(Object.keys(AVAILABILITY) as Availability[]).map(a => <option key={a} value={a}>{AVAILABILITY[a].label}</option>)}
+                  </select> : status && <span className="banner-status">{status.label}</span>}
+                  {status && sinceText(c.availabilitySince) && <span className="banner-since">{sinceText(c.availabilitySince)}</span>}
+                </div>
+                {lastContact}
+              </div>
             </div>
             {whereNow}
           </div>
