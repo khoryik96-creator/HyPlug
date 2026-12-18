@@ -127,7 +127,8 @@ func (q *Queries) ClearJobadderRecords(ctx context.Context) ([]ClearJobadderReco
 }
 
 const countJobadderHeld = `-- name: CountJobadderHeld :many
-SELECT entity, count(*)::int AS held FROM jobadder_record WHERE left_out = 'held' GROUP BY entity
+SELECT entity, count(*)::int AS held FROM jobadder_record
+WHERE left_out = 'held' OR (entity = 'contacts' AND left_out = 'triaged') GROUP BY entity
 `
 
 type CountJobadderHeldRow struct {
@@ -135,7 +136,8 @@ type CountJobadderHeldRow struct {
 	Held   int32
 }
 
-// How many records of each kind are held.
+// How many records of each kind are held. Contacts kept back by an
+// earlier triage count too: a release may take them.
 func (q *Queries) CountJobadderHeld(ctx context.Context) ([]CountJobadderHeldRow, error) {
 	rows, err := q.db.Query(ctx, countJobadderHeld)
 	if err != nil {
@@ -258,15 +260,16 @@ const jobadderHeldRecords = `-- name: JobadderHeldRecords :many
 SELECT r.id, r.jobadder_id, r.record, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
        p.fields AS pay_fields, p.original AS pay_original
 FROM jobadder_record r LEFT JOIN jobadder_record_pay p ON p.record_id = r.id
-WHERE r.entity = $1 AND r.left_out = 'held' AND r.id > $2::text
+WHERE r.entity = $1 AND (r.left_out = 'held' OR ($2::boolean AND r.left_out = 'triaged')) AND r.id > $3::text
 ORDER BY r.id
-LIMIT $3
+LIMIT $4
 `
 
 type JobadderHeldRecordsParams struct {
-	Entity   string
-	AfterID  string
-	RowLimit int32
+	Entity      string
+	WithTriaged bool
+	AfterID     string
+	RowLimit    int32
 }
 
 type JobadderHeldRecordsRow struct {
@@ -285,7 +288,12 @@ type JobadderHeldRecordsRow struct {
 // The next held records of a kind (after_id: the last of the batch before),
 // with the whole record as extracted when its pay was kept apart.
 func (q *Queries) JobadderHeldRecords(ctx context.Context, arg JobadderHeldRecordsParams) ([]JobadderHeldRecordsRow, error) {
-	rows, err := q.db.Query(ctx, jobadderHeldRecords, arg.Entity, arg.AfterID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, jobadderHeldRecords,
+		arg.Entity,
+		arg.WithTriaged,
+		arg.AfterID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

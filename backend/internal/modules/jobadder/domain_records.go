@@ -123,6 +123,7 @@ type Contact struct {
 	Title, Email, Phone, Mobile *string
 	Company                     Ref
 	CreatedAt                   *time.Time
+	UpdatedAt                   *time.Time // last changed in JobAdder (1.226.0: how recently they were active)
 }
 
 // ReadContact reads a contact record (JobAdder's ContactRepresentation).
@@ -130,7 +131,7 @@ func ReadContact(record []byte) Contact {
 	o := object(record)
 	c := Contact{FirstName: ptr(text(o, "firstName")), LastName: ptr(text(o, "lastName")), Title: firstText(o, "position", "title"),
 		Email: text(o, "email"), Phone: text(o, "phone"), Mobile: text(o, "mobile"), Company: refOf(o, "company", "companyId"),
-		CreatedAt: moment(o, "createdAt", "dateCreated")}
+		CreatedAt: moment(o, "createdAt", "dateCreated"), UpdatedAt: moment(o, "updatedAt", "dateUpdated", "lastUpdated")}
 	return c
 }
 

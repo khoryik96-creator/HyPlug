@@ -153,3 +153,10 @@ func (m *Module) Untouched(ctx context.Context, tx pgx.Tx, since time.Time) (int
 	n, err := store.New(tx).CountUntouchedContacts(ctx, since)
 	return int(n), err
 }
+
+// MailServer says whether a domain receives mail (MailServerFound, MailServerNone
+// or MailServerFailed), as the email check asks: for other modules checking
+// addresses that are not contacts yet (1.226.0: migrated JobAdder contacts).
+func (m *Module) MailServer(ctx context.Context, domain string) string {
+	return m.service.lookupMailServer(ctx, domain)
+}

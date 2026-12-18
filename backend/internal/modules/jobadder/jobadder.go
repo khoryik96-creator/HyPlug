@@ -213,6 +213,8 @@ type Deps struct {
 	Bin        Bin
 	Users      Users
 	Reader     CVReader
+	// Emails is the contacts module's email check (1.226.0: a migrated contact's health); nil: emails not checked.
+	Emails EmailChecks
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
 	MaxCVBytes int64
 	// Zone is the agency's time zone (HP_TIME_ZONE): the day and year a
@@ -240,6 +242,12 @@ func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, 
 // Release runs hp jobadder-release: what -archive-only held, made live.
 func (m *Module) Release(ctx context.Context, opts ReleaseOptions) (Released, error) {
 	return m.service.Release(ctx, opts)
+}
+
+// ScoreContacts runs hp jobadder-contacts (1.226.0): the archive's contacts
+// scored and put in buckets for a release with triage.
+func (m *Module) ScoreContacts(ctx context.Context, opts HealthOptions) (HealthReport, error) {
+	return m.service.ScoreContacts(ctx, opts)
 }
 
 // Clear runs hp jobadder-clear: the archive's records never brought into

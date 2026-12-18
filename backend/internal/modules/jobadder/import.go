@@ -77,6 +77,7 @@ type ImportCounts struct {
 		NoCompany                 int // their company not in HyPlug: kept in the archive only
 		InBin                     int // they or their company in HyPlug's Bin: kept in the archive only
 		Held                      int // held in the archive (-archive-only)
+		Triaged                   int // kept in the archive by triage (1.226.0): a bucket not released
 	}
 	Jobs struct {
 		Added, Updated, Unchanged int
@@ -165,6 +166,10 @@ type importer struct {
 	companyInBin map[string]bool
 	dry          pgx.Tx // a dry run's one transaction (rolled back at the end)
 	hold         bool   // the company's records are held in the archive (-archive-only)
+	// triage: the contacts' buckets a release makes live (1.226.0); nil: every contact.
+	// Contacts never scored are made live as before.
+	triage    map[string]bool
+	releasing bool // hp jobadder-release (a plain run keeps those left out by triage out)
 }
 
 // Import runs the importer.

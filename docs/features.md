@@ -576,6 +576,11 @@ joined and refused (and why). Whoever runs the server can import with
 `-archive-only` (companies, contacts, jobs, placements and invoices held in
 the archive until `hp jobadder-release`) and remove what never went live with
 `hp jobadder-clear` (`-dry-run` first, then `-yes`).
+Before the contacts go live, `hp jobadder-contacts` scores each one and sorts
+it into keep, check, moved or dead with its reasons (how recent, whether the
+email still receives mail, a personal email, a duplicate), and
+`hp jobadder-release -contacts keep,check` makes only those live; the others
+wait in the archive.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its

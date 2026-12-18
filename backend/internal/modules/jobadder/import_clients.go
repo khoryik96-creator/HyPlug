@@ -164,16 +164,28 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 	known := map[string]string{}
 	var added, matched []string
 	c := &im.counts.Contacts
+	buckets, err := im.contactBuckets(ctx, q, batch)
+	if err != nil {
+		return err
+	}
 	for _, r := range batch {
 		if r.unchanged() {
 			c.Unchanged++
 			continue
 		}
 		out := outcome{}
+		bucket, scored := "", false
+		if r.old != nil {
+			bucket, scored = buckets[r.old.ID]
+		}
 		switch {
 		case r.old != nil && r.old.TargetID != nil:
 			out.target, out.matchedBy = r.old.TargetID, ptr(r.old.MatchedBy)
 			c.Unchanged++
+		case im.triage != nil && scored && !im.triage[bucket], // a bucket this release leaves in the archive
+			im.triage == nil && !im.releasing && r.old != nil && r.old.LeftOut != nil && *r.old.LeftOut == Triaged: // only a release brings them in
+			out.leftOut = Triaged
+			c.Triaged++
 		case im.hold:
 			out.leftOut = Held
 			c.Held++
@@ -242,4 +254,24 @@ func (im *importer) contact(ctx context.Context, tx pgx.Tx, companyID string, ct
 func isGone(err error) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23503"
+}
+
+// contactBuckets are the health buckets of a batch's archive contacts (1.226.0), by record id;
+// none when no release with triage is running and none is left out by triage.
+func (im *importer) contactBuckets(ctx context.Context, q *store.Queries, batch []rec) (map[string]string, error) {
+	var ids []string
+	for _, r := range batch {
+		if r.old != nil && r.old.TargetID == nil {
+			ids = append(ids, r.old.ID)
+		}
+	}
+	out := map[string]string{}
+	if im.triage == nil || len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := q.JobadderContactBuckets(ctx, ids)
+	for _, row := range rows {
+		out[row.RecordID] = row.Bucket
+	}
+	return out, err
 }

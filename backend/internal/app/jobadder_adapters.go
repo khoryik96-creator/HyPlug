@@ -158,3 +158,14 @@ func (p placementArchive) People(ctx context.Context, tx pgx.Tx, ids []string) (
 	}
 	return out, err
 }
+
+// jobadderEmails: the contacts module's email check, for migrated contacts' health (1.226.0).
+type jobadderEmails struct{ contacts *contacts.Module }
+
+func (a jobadderEmails) MailServer(ctx context.Context, domain string) string {
+	return a.contacts.MailServer(ctx, domain)
+}
+
+func (jobadderEmails) CheckEmail(email, mailServer string) (string, []string) {
+	return contacts.CheckEmail(email, mailServer)
+}

@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.226.0
+
+- Before the JobAdder contacts go live, each one can be scored and sorted into keep, check, moved or dead, with the reasons (active lately, an email that no longer works, a personal email, nothing for years). Only the ones worth keeping need go live; the others wait in the archive.
+
 ## 1.224.3
 
 - Names are now always saved in normal capitals: "DANA LIM" is kept as "Dana Lim", whether typed, imported or read from a CV, for candidates and contacts. A/L, A/P, S/O and D/O stay as they are, and so do initials in a name otherwise in normal capitals ("CK Tan").

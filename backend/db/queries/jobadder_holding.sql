@@ -13,9 +13,11 @@ INSERT INTO jobadder_hold (tenant_id) VALUES (app_current_tenant()) ON CONFLICT 
 -- name: EndJobadderHold :exec
 DELETE FROM jobadder_hold;
 
--- How many records of each kind are held.
+-- How many records of each kind are held. Contacts kept back by an
+-- earlier triage count too: a release may take them.
 -- name: CountJobadderHeld :many
-SELECT entity, count(*)::int AS held FROM jobadder_record WHERE left_out = 'held' GROUP BY entity;
+SELECT entity, count(*)::int AS held FROM jobadder_record
+WHERE left_out = 'held' OR (entity = 'contacts' AND left_out = 'triaged') GROUP BY entity;
 
 -- The next held records of a kind (after_id: the last of the batch before),
 -- with the whole record as extracted when its pay was kept apart.
@@ -23,7 +25,7 @@ SELECT entity, count(*)::int AS held FROM jobadder_record WHERE left_out = 'held
 SELECT r.id, r.jobadder_id, r.record, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
        p.fields AS pay_fields, p.original AS pay_original
 FROM jobadder_record r LEFT JOIN jobadder_record_pay p ON p.record_id = r.id
-WHERE r.entity = @entity AND r.left_out = 'held' AND r.id > @after_id::text
+WHERE r.entity = @entity AND (r.left_out = 'held' OR (@with_triaged::boolean AND r.left_out = 'triaged')) AND r.id > @after_id::text
 ORDER BY r.id
 LIMIT @row_limit;
 

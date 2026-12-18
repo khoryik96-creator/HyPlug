@@ -1842,6 +1842,19 @@ type JobadderBringBatch struct {
 	FinishedAt *time.Time
 }
 
+type JobadderContactHealth struct {
+	RecordID    string
+	TenantID    string
+	Bucket      string
+	Score       int16
+	Reasons     []string
+	EmailStatus string
+	LastActive  *time.Time
+	Jobs        int32
+	Placements  int32
+	ScoredAt    time.Time
+}
+
 type JobadderCvFix struct {
 	TenantID      string
 	PersonID      string

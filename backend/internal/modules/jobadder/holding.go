@@ -27,6 +27,10 @@ import (
 // until hp jobadder-release.
 const Held = "held"
 
+// Triaged is why a contact is only in the archive: a release with triage
+// left its health bucket out (1.226.0), until a release that takes it.
+const Triaged = "triaged"
+
 // startHold starts the company's hold (-archive-only) and reads whether
 // its records are held, in the run's first transaction.
 func (im *importer) startHold(ctx context.Context, tx pgx.Tx) error {
@@ -52,6 +56,9 @@ type ReleaseOptions struct {
 	Tenant   string
 	DryRun   bool // count what would be made live, write nothing
 	Progress io.Writer
+	// Buckets are the contacts' health buckets made live (1.226.0: keep and check, say); nil:
+	// every contact, those left out by an earlier triage too. One never scored is made live.
+	Buckets []string
 }
 
 // Released is what a release did (or, dry, would do): what was held, and
@@ -68,7 +75,13 @@ func (s *Service) Release(ctx context.Context, opts ReleaseOptions) (Released, e
 		opts.Progress = io.Discard
 	}
 	im := &importer{s: s, opts: ImportOptions{Tenant: opts.Tenant, DryRun: opts.DryRun, Progress: opts.Progress},
-		who: authz.System(opts.Tenant), companyInBin: map[string]bool{}}
+		who: authz.System(opts.Tenant), companyInBin: map[string]bool{}, releasing: true}
+	if opts.Buckets != nil {
+		im.triage = map[string]bool{}
+		for _, b := range opts.Buckets {
+			im.triage[b] = true
+		}
+	}
 	if err := im.checkCompany(ctx); err != nil {
 		return Released{}, err
 	}
@@ -171,7 +184,9 @@ func (im *importer) eachHeld(ctx context.Context, entity string, write func(cont
 	for {
 		n := 0
 		err := im.write(ctx, func(tx pgx.Tx) error {
-			rows, err := store.New(tx).JobadderHeldRecords(ctx, store.JobadderHeldRecordsParams{Entity: entity, AfterID: after, RowLimit: batchSize})
+			// Contacts left out by an earlier triage come round again: this release may take their bucket.
+			rows, err := store.New(tx).JobadderHeldRecords(ctx, store.JobadderHeldRecordsParams{Entity: entity, AfterID: after, RowLimit: batchSize,
+				WithTriaged: entity == "contacts"})
 			if err != nil || len(rows) == 0 {
 				return err
 			}
