@@ -30,7 +30,7 @@ async function chatWith(enabled = true) {
   renderWithClient(<Bola permissions={ALLOWED} />);
   fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
   const chat = await screen.findByRole("dialog");
-  await within(chat).findByText(enabled ? "Ready · pass it to Bola" : /No AI yet/);
+  await within(chat).findByText(enabled ? "Ready · pass it to Bola" : /No AI · open/);
   return chat;
 }
 
@@ -56,6 +56,14 @@ describe("Bola opens records (1.219.0)", () => {
     expect(within(chat).getByText("· Candidate · Finance Manager")).toBeTruthy();
     expect(vi.mocked(owlFind).mock.calls[0]?.[1]).toBe("Dana Lim");
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("names the kind of record opened", async () => {
+    finds([{ label: "Companies", hits: [{ ...hit("Northwind Trading Sdn Bhd", "x"), url: `${window.location.origin}/#/companies/comp_1` }] }]);
+    const chat = await chatWith();
+    type(chat, "go to the Northwind company");
+    await within(chat).findByText("· Company");
+    expect(window.location.hash).toBe("#/companies/comp_1");
   });
 
   it("asks which one when several match, and opens nothing", async () => {

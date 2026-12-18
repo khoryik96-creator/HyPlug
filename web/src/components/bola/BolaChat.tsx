@@ -118,7 +118,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   };
   const other: BolaSide = side === "right" ? "left" : "right";
   const thinking = messages.some((m) => m.status === "queued");
-  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI yet · /find and open still work" : thinking ? "Thinking…" : "Ready · pass it to Bola";
+  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : thinking ? "Thinking…" : "Ready · pass it to Bola";
   const chevron = (d: string) => (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   );
@@ -190,9 +190,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   );
 }
 
+const KIND_NAME: Record<string, string> = { Candidates: "Candidate", "From JobAdder": "JobAdder", Jobs: "Job", Companies: "Company", Contacts: "Contact" };
+
 /** What "open …" did: the record opened, several to choose from, or nothing found. */
 function Opened({ f }: { f: Found }) {
-  const where = (h: OpenHit) => <><a href={h.url}>{h.name}</a><span className="muted"> · {h.label === "From JobAdder" ? "JobAdder" : h.label.replace(/s$/, "")}{h.detail && ` · ${h.detail}`}</span></>;
+  const where = (h: OpenHit) => <><a href={h.url}>{h.name}</a><span className="muted"> · {KIND_NAME[h.label] ?? h.label}{h.detail && ` · ${h.detail}`}</span></>;
   if (f.error) return <p className="warning">{f.error}</p>;
   if (f.went) return <p>Opened {where(f.went)}</p>;
   if (!f.choices?.length) return <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>;
