@@ -433,10 +433,9 @@ most likely his father). With another name a new
 candidate is made, and the two are put on a list of possible duplicates to
 review (`candidate_duplicate_review`, both candidates seen by the database
 only by those who may see them; listed on Possible duplicates, below). A CV
-from a WhatsApp chat or an Outlook email fills an empty phone or email from
-the chat's number or the sender's address, when the chat's or sender's name
-agrees with the CV's (never an address another candidate has; a number a
-candidate with another name has puts the two on the list to review). Each
+from a WhatsApp chat or an Outlook email is read from the CV alone, never
+from who sent it (1.220.1; from 1.192.0 the chat's number or the sender's
+address filled an empty phone or email). Each
 join, pair put
 for review and contact filled is in the candidate's activity and the audit
 log with ids only. Merging keeps the duplicate's other email and number as
@@ -1266,6 +1265,18 @@ passes the words to the AI as an ordinary question
 (or says so when no AI is set up); words that ask about many records ("open
 jobs at Northwind", "show me all open jobs") go to the AI too. On a phone the
 chat folds down to its bar so the record shows.
+Bola **reads a candidate** (1.220.0): "is Dana Lim a fit for the DevOps
+Engineer job?", "what are Candidate 2's gaps?", or "is this candidate any
+good?" with their page (or their screening call) open. The candidates a
+question names by their whole name (typed in small letters, or surname
+first, too) or by the chat's label, and the one open on screen when the
+question is about them ("is she a fit?", "any gaps in the CV?"; not "how many
+jobs are open?", and "who fits the auditor job?" still searches), are read as
+the recruiter may see them: profile, work history, education and the newest CV's text (only with
+documents:read; otherwise profiles only, and Bola says so), at most three, each
+as "Candidate n", without names, contact details or any money amounts. The
+open job the question names comes with them, to weigh them against. An answer
+that read a CV is kept for those who may read CVs.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
@@ -3869,10 +3880,12 @@ LinkedIn profile, or phone with a name that agrees belongs to a candidate
 already, the file is added to that candidate and the new one merged into
 them (their empty fields filled, nothing they have replaced); the same phone
 with another name makes a new candidate put on the list of possible
-duplicates (the one duplicate check, under Candidates). A CV imported from a
-WhatsApp chat or an Outlook email also sends who sent it, so the chat's
-number or the sender's address fills an empty phone or email when the names
-agree. On a candidate's page, when a CV's details (or an edit) give an
+duplicates (the one duplicate check, under Candidates). Only the CV says who
+someone is (1.220.1): a CV imported from a WhatsApp chat or an Outlook email
+never takes anything from who sent it (a job board sends every application
+from one address, "Dana Lim <applications@jobadder.com>", and a recruiter
+forwards CVs to themselves); and the same email or LinkedIn profile under a
+clearly different name makes a new candidate instead of merging two people. On a candidate's page, when a CV's details (or an edit) give an
 email another candidate has, the message names them and, for those who may
 merge, offers **Merge into** them: this candidate's CVs, jobs and notes move
 there, their empty fields are filled, this one is deleted and their page
@@ -4784,8 +4797,8 @@ others sync, so it never stops the Inbox; the mailbox warns only when nothing
 could sync, with Microsoft's reason (1.39.0). **Import CV** imports a CV attachment as a candidate
 in place (source Direct and CV parsing; the same file is not imported twice and
 a CV with a candidate's email, LinkedIn profile, or phone and name joins
-them, and the sender's address fills an empty email when the sender's name
-agrees with the CV's, 1.192.0): orange
+them, 1.192.0; only the CV says who they are, never the email's sender,
+1.220.1): orange
 while importing, a green outline and **Uploaded** when done (click it for the
 candidate), red and **Failed** with the reason and **Try again**. The message
 in the list gets the same outline; the green lasts five minutes after the CV is

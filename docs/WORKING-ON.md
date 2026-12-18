@@ -19,13 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Bola reads a candidate's profile and CV (1.220.0)
+### A CV's "Lives in" is a place (1.220.2), Bola's chat answers short (1.220.3)
 - Who: Claude (account A), session "Bola"
-- Branch: claude/bola-reads-candidate
-- Touches: assistant module (Bola chat sections), candidates module (look up by full name), assistant contract (the record open in HyPlug), web Bola chat
+- Branch: claude/cv-place-check (1.220.2), claude/bola-short (1.220.3)
+- Touches: documents module (place.go), the AI worker's CV reader (cv_ai.py, parsing/location.py), Bola's chat prompt (assistant_ask.py)
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: in progress
-- Next: build, test, review, merge
+- State: 1.220.1 merged (imports read from the CV alone); 1.220.2 reviewed, docs next
+- Next: merge 1.220.2 and 1.220.3; then faster voice to text, stronger possible candidates, drag and throw the Bola ball
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg

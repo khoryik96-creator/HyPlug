@@ -12,7 +12,6 @@ import { usePreviewBeside } from "./AttachmentPreview";
 import { localMail } from "./localMail";
 import { CreateJobButton, isJdFileName } from "./CreateJobButton";
 import { ImportCvButton } from "./ImportCvButton";
-import type { Sender } from "./outlookCvImports";
 
 type Attachment = Schemas["OutlookAttachment"];
 
@@ -38,10 +37,8 @@ function attachmentSize(bytes: number): string {
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
-export function OutlookAttachments({ messageId, canImportCv = false, userId, sender, remove, tools, quietWhenEmpty = false, views }: {
+export function OutlookAttachments({ messageId, canImportCv = false, userId, remove, tools, quietWhenEmpty = false, views }: {
   messageId: string;
-  /** Who sent the email: Import CV sends it along (1.192.0). */
-  sender?: Sender;
   /** A draft: no "No files attached." line (nor heading) when it has none. */
   quietWhenEmpty?: boolean;
   canImportCv?: boolean;
@@ -122,7 +119,7 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, sen
           {file.downloadable ? <>
             <IconButton label={`Download ${file.fileName}`} tip={download.isPending && download.variables.id === file.id ? "Downloading…" : "Download"}
               icon={<DownloadIcon />} disabled={download.isPending} onClick={() => { download.mutate(file); }} />
-            {canImportCv && userId && file.savable && isCvFileName(file.fileName) && <ImportCvButton userId={userId} messageId={messageId} file={file} sender={sender} />}
+            {canImportCv && userId && file.savable && isCvFileName(file.fileName) && <ImportCvButton userId={userId} messageId={messageId} file={file} />}
             {!remove && canCreateJob && isJdFileName(file.fileName) && <CreateJobButton messageId={messageId} file={file} />}
           </> : <small className="muted">Available in Outlook</small>}
           {remove && <IconButton label={`Remove ${file.fileName}`} tip="Remove attachment" icon={<TrashIcon />} danger

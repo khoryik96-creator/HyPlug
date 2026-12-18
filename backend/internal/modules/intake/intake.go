@@ -32,9 +32,8 @@ type Deps struct {
 		WithLinkedin(ctx context.Context, tx pgx.Tx, url string) (string, error)
 		// SettleCV fills a candidate in from a read CV, then runs the one
 		// duplicate check (1.192.0): finalID is who the file now belongs to,
-		// joined whether that is a candidate already here. sender's number
-		// and address are theirs when sender's name agrees with the CV's.
-		SettleCV(ctx context.Context, tx pgx.Tx, id string, cv api.ParsedProfile, sender Sender) (finalID string, joined bool, err error)
+		// joined whether that is a candidate already here; only the CV says who they are.
+		SettleCV(ctx context.Context, tx pgx.Tx, id string, cv api.ParsedProfile) (finalID string, joined bool, err error)
 		// Names are the candidates the user may see (others are left out).
 		Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 	}
@@ -52,10 +51,6 @@ type Deps struct {
 		HasOption(ctx context.Context, tx pgx.Tx, list, key string) (bool, error)
 	}
 }
-
-// Sender is who sent an imported file (1.192.0): a WhatsApp chat's name and
-// number, or an email sender's name and address; any part may be empty.
-type Sender struct{ Name, Phone, Email string }
 
 // Module is the intake module.
 type Module struct {

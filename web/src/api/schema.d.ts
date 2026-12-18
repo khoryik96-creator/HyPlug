@@ -4680,7 +4680,7 @@ export interface paths {
         put?: never;
         /**
          * Add one file (PDF, .docx or .doc) to an import
-         * @description A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate). senderName with senderPhone or senderEmail (a WhatsApp chat's name and number, an email's sender, 1.192.0): when that name agrees with the CV's, the number or address is the candidate's too - the duplicate check uses it, and it fills an empty phone or email (nothing they have is changed). It is kept only until the file is read.
+         * @description A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate). senderName, senderPhone and senderEmail (who sent the file, 1.192.0) are taken from an app not yet updated and ignored: only the CV says who the candidate is (1.220.1), never a WhatsApp chat or an email's sender (a job board sends every application from one address).
          */
         post: operations["addCvImportFile"];
         delete?: never;
@@ -8602,6 +8602,8 @@ export interface components {
             question?: string;
             /** @description Owl's Read page (chat only): what the page in front shows. */
             page?: components["schemas"]["AssistantPage"];
+            /** @description Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them. */
+            candidateId?: string;
         };
         /** @description The page the recruiter has in front, for Owl's Read page: its address, title and text (the text selected, or the page's main text). Emails, links, phone numbers, money amounts and the page's person (a LinkedIn profile's name) are taken out before the AI sees it. */
         AssistantPage: {
@@ -27180,11 +27182,11 @@ export interface operations {
                     file: string;
                     /** @description The LinkedIn profile the file was saved from (linkedin.com/in/…). */
                     linkedinUrl?: string;
-                    /** @description Who sent the file - a WhatsApp chat's name, an email sender's name. */
+                    /** @description Ignored (1.220.1). Who sent the file, from an app not yet updated. */
                     senderName?: string;
-                    /** @description The WhatsApp chat's number (any common format). */
+                    /** @description Ignored (1.220.1). */
                     senderPhone?: string;
-                    /** @description The email sender's address. */
+                    /** @description Ignored (1.220.1). */
                     senderEmail?: string;
                 };
             };

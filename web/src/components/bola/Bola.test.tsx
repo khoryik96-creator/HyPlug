@@ -116,6 +116,28 @@ describe("Bola", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it("tells Bola which candidate's page is open, so it can read them (1.220.0)", async () => {
+    serve([]);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer("a1", "Is this candidate a fit?", "queued")));
+    window.location.hash = "#/candidates/cand_7k2/screening";
+    try {
+      renderWithClient(<Bola permissions={ALLOWED} />);
+      fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+      const chat = await screen.findByRole("dialog");
+      await within(chat).findByText("Ready · pass it to Bola");
+      const box = within(chat).getByLabelText("Ask Bola");
+      fireEvent.change(box, { target: { value: "Is this candidate a fit?" } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+      expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: "Is this candidate a fit?", candidateId: "cand_7k2" });
+      window.location.hash = "#/candidates";
+      fireEvent.change(box, { target: { value: "And now?" } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+      expect(sentBody(post, 1), "no candidate open: none sent").not.toHaveProperty("candidateId");
+    } finally { window.location.hash = ""; }
+  });
+
   it("asks what was said into the mic, and a spoken find searches (1.213.0)", async () => {
     serve([]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer("a1", "Who interviews today?", "queued")));

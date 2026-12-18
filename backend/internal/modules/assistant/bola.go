@@ -55,14 +55,19 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if desk, err = s.deps.Desk.Desk(ctx, tx, p); err != nil {
 				return chat{}, err
 			}
-			if s.deps.Finder != nil {
+			if err := s.readFor(ctx, tx, p, q, known, &desk, &out); err != nil {
+				return chat{}, err
+			}
+			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
+			_, outright := AsksToFind(deref(q.Question))
+			if s.deps.Finder != nil && (!aboutThem(desk.Read, deref(q.Question)) || outright) {
 				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question))
 				if err != nil {
 					return chat{}, err
 				}
 				if found.Asked {
 					desk.Found = &found
-					out.usedCV = len(found.Candidates) > 0
+					out.usedCV = out.usedCV || len(found.Candidates) > 0
 					if desk.Names == nil {
 						desk.Names = map[string]string{}
 					}
@@ -152,4 +157,40 @@ func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 		}
 	}
 	return out
+}
+
+// readFor reads the candidates the question is about (1.220.0) onto the desk:
+// their names to take out of what was typed, and whether a CV reached the AI.
+func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, known Labels, desk *Desk, out *chat) error {
+	if s.deps.Reader == nil {
+		return nil
+	}
+	question := deref(q.Question)
+	ask := ReadAsk{Question: question, Names: NameRuns(question), Labelled: LabelledIn(question, known)}
+	if OnPageAsked(question) { // "how many jobs are open?" on their page is not about them
+		ask.OnPage = q.OnPage
+	}
+	r, err := s.deps.Reader.Read(ctx, tx, p, ask)
+	if err != nil || len(r.People) == 0 {
+		return err
+	}
+	desk.Read = &r
+	if desk.Names == nil {
+		desk.Names = map[string]string{}
+	}
+	for id, n := range r.Names {
+		desk.Names[id] = n
+	}
+	for _, person := range r.People {
+		out.usedCV = out.usedCV || person.CVText != ""
+	}
+	return nil
+}
+
+// aboutThem reports a question about the candidates read, not a search for
+// others: one naming them, or pointing at the one open on screen ("is she a
+// fit for the auditor job?"); "who fits the auditor job?" asked on someone's
+// page is a search.
+func aboutThem(r *Read, question string) bool {
+	return r != nil && (r.Named || r.OnPage != "" && AboutThisOne(question))
 }
