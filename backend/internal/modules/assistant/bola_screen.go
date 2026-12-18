@@ -69,6 +69,15 @@ func ScreenClient(s *OnScreen) string {
 	return s.CompanyID
 }
 
+// ScreenJobID is the job open on screen ("": none), the one "find
+// candidates for this job" means.
+func ScreenJobID(s *OnScreen) string {
+	if s == nil || s.NotRead || s.Type != ScreenJob || s.Job == nil {
+		return ""
+	}
+	return s.Job.ID
+}
+
 // screenSections is what the AI sees of the record open on screen (none: nothing open).
 func screenSections(s *OnScreen, labels Labels, text catchUpText, day func(time.Time) string) []Section {
 	if s == nil {

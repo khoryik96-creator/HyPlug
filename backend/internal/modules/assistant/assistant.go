@@ -94,7 +94,8 @@ type Deps struct {
 	// them (Found.Asked false: the question asks no such thing). Nil: Bola
 	// finds none.
 	Finder interface {
-		Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (Found, error)
+		// onScreen is the job open on the recruiter's screen ("": none), for "find candidates for this job" (1.224.0).
+		Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question, onScreen string) (Found, error)
 	}
 	// Zone is the company's time zone, for the days Catch me up gives
 	// (nil: UTC).

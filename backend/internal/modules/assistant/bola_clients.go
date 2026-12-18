@@ -247,7 +247,11 @@ func ClientSections(h ClientHistory, question, onScreen string, zone *time.Locat
 		if slices.ContainsFunc(h.Clients, func(c ClientRecord) bool { return c.ID == onScreen }) {
 			named = append([]string{onScreen}, named...)
 		} else {
-			out = append(out, Section{Title: "Jobs for the client open on screen", Text: "None among the jobs read: the agency has had no job from them yet."})
+			none := "None among the jobs read: the agency has had no job from them yet."
+			if h.More {
+				none = "None among the newest jobs read; older jobs were not read, so there may have been some before."
+			}
+			out = append(out, Section{Title: "Jobs for the client open on screen", Text: none})
 		}
 	}
 	for _, id := range named {

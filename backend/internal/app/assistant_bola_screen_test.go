@@ -75,6 +75,12 @@ func TestBolaSeesTheRecordOnScreen(t *testing.T) {
 	assert.Contains(t, onJob.all, "The job open on screen: Job\nTitle: Senior Auditor\nEmployer: Northwind Trading Sdn Bhd")
 	assert.Contains(t, onJob.all, "The job open on screen: Job description\nLead statutory audits.")
 
+	findHere := ask("Find me candidates for this job", map[string]any{"type": "job", "id": job.Id})
+	at := strings.Index(findHere.all, "Possible candidates from HyPlug's own database")
+	require.GreaterOrEqual(t, at, 0, "the open job's possible candidates are looked for: %s", findHere.all)
+	assert.Contains(t, findHere.all[at:], "For Senior Auditor", "\"this job\" is the one open")
+	assert.NotContains(t, findHere.all, "names none of the open jobs", "not asked which job")
+
 	onCompany := ask("How are we doing with them?", map[string]any{"type": "company", "id": client.Id})
 	assert.Contains(t, onCompany.all, "The recruiter has the client Northwind Trading Sdn Bhd open: \"this client\"")
 	assert.Contains(t, onCompany.all, "Industry: Wholesale trade\nWhat the client does: Distributes industrial parts across Malaysia.")

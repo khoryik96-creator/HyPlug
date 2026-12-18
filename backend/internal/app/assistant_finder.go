@@ -7,6 +7,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -20,7 +21,7 @@ const finderJobs = 300
 
 type assistantFinder struct{ m *Modules }
 
-func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (assistant.Found, error) {
+func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question, onScreen string) (assistant.Found, error) {
 	asks, outright := assistant.AsksToFind(question)
 	if !asks {
 		return assistant.Found{}, nil
@@ -34,7 +35,11 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	if err != nil {
 		return f, err
 	}
-	if f.JobID = assistant.JobAsked(question, refs); f.JobID == "" {
+	f.JobID = assistant.JobAsked(question, refs)
+	if f.JobID == "" && slices.ContainsFunc(refs, func(r assistant.OpenJobRef) bool { return r.ID == onScreen }) {
+		f.JobID = onScreen // "find candidates for this job" with the job open (1.224.0)
+	}
+	if f.JobID == "" {
 		f.Asked = outright // "is Candidate 2 a good fit?" names no job and asks no search
 		return f, nil
 	}

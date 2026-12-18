@@ -46,4 +46,7 @@ func TestBolaSaysWhatIsOpenOnScreenAndNoMore(t *testing.T) {
 	none := ClientSections(ClientHistory{Clients: []ClientRecord{{ID: "comp_2", Name: "Bluewater Logistics", Jobs: []ClientJob{{Title: "Driver", Status: "open", Opened: now}}}}}, "how are we doing?", "comp_1", time.UTC)
 	assert.Equal(t, "Jobs for the client open on screen", none[len(none)-1].Title)
 	assert.Contains(t, none[len(none)-1].Text, "no job from them yet")
+	older := ClientSections(ClientHistory{More: true, Clients: []ClientRecord{{ID: "comp_2", Name: "Bluewater Logistics", Jobs: []ClientJob{{Title: "Driver", Status: "open", Opened: now}}}}}, "how are we doing?", "comp_1", time.UTC)
+	assert.Equal(t, "None among the newest jobs read; older jobs were not read, so there may have been some before.", older[len(older)-1].Text,
+		"older jobs unread: never said to have had none")
 }
