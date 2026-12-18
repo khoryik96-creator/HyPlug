@@ -13,6 +13,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/classification"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/personname"
 )
 
 // Work authorization statuses and bases (mirroring the contract's enums).
@@ -163,8 +164,10 @@ func apply[T any](field *T, c Change[T]) {
 func NormalizeProfile(p Profile, phoneRegion string) (Profile, apperr.FieldErrors) {
 	var errs apperr.FieldErrors
 
-	p.FirstName = squeeze(p.FirstName)
-	p.LastName = squeeze(p.LastName)
+	// In normal capitals: "DANA LIM" is kept as "Dana Lim" (personname).
+	p.FirstName, p.LastName = squeeze(p.FirstName), squeeze(p.LastName)
+	whole := p.FirstName + " " + p.LastName
+	p.FirstName, p.LastName = personname.TidyIn(p.FirstName, whole), personname.TidyIn(p.LastName, whole)
 	if p.FirstName == "" {
 		errs.Add("firstName", "is required")
 	}
