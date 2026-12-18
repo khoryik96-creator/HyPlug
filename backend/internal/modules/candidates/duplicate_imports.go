@@ -59,7 +59,7 @@ func (m *Module) SettleCV(ctx context.Context, tx pgx.Tx, id string, cv FromCV, 
 	if err != nil {
 		return "", false, err
 	}
-	if match, err = m.service.unlessOtherName(ctx, tx, match, in); err != nil {
+	if match, err = m.service.unlessOtherName(ctx, tx, id, match, in); err != nil {
 		return "", false, err
 	}
 	finalID = id
@@ -120,9 +120,10 @@ func (s *Service) fillContact(ctx context.Context, tx pgx.Tx, id string, sender 
 // unlessOtherName keeps a match by email or LinkedIn profile only when the
 // candidate found has a name that agrees with the incoming one (1.220.1): one
 // clearly someone else's (both names known, and not the same person's) is not
-// merged into, as a wrong merge mixes two people's CVs and details. A match
-// by phone already needs the names to agree.
-func (s *Service) unlessOtherName(ctx context.Context, tx pgx.Tx, match Match, in Incoming) (Match, error) {
+// merged into, as a wrong merge mixes two people's CVs and details; their
+// phone is still checked then (a match by phone already needs the names to
+// agree).
+func (s *Service) unlessOtherName(ctx context.Context, tx pgx.Tx, self string, match Match, in Incoming) (Match, error) {
 	name := FullName(Profile{FirstName: in.FirstName, LastName: in.LastName})
 	if match.ID == "" || match.By == ByPhone || strings.TrimSpace(name) == "" {
 		return match, nil
@@ -138,5 +139,6 @@ func (s *Service) unlessOtherName(ctx context.Context, tx pgx.Tx, match Match, i
 	if theirs == "" || SameName(name, theirs) {
 		return match, nil
 	}
-	return Match{Review: match.Review}, nil // two people: not merged
+	// Two people: not merged. Someone here with their phone and a name that agrees still is them.
+	return s.match(ctx, tx, self, Incoming{FirstName: in.FirstName, LastName: in.LastName, Phones: in.Phones})
 }

@@ -63,6 +63,13 @@ func TestAJobBoardsAddressNeverJoinsItsApplicants(t *testing.T) {
 	assert.NotEqual(t, bea.Id, cara.CandidateId.MustGet())
 	assert.Equal(t, "Bea", get(bea.Id).FirstName)
 
+	// Someone else's address, but their own phone: they join the one with that phone.
+	aina := a.createCandidate(token, map[string]any{"firstName": "Aina", "lastName": "Yusof", "phone": "+60 12-345 6789"})
+	text, profile = cvSaying("Aina Yusof", "bea.lim@example.com", "012-345 6789", "")
+	byPhone := importRead(t, a, conn, token, "CVAinaYusof.pdf", nil, text, profile)
+	assert.Equal(t, api.CvImportItemStatusAdded, byPhone.Status, "%+v", byPhone)
+	assert.Equal(t, aina.Id, byPhone.CandidateId.MustGet())
+
 	// With a name that agrees, the same address still joins them.
 	text, profile = cvSaying("Bea Lim", "bea.lim@example.com", "", "")
 	again := importRead(t, a, conn, token, "CVBeaLim.pdf", nil, text, profile)
