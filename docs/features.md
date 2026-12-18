@@ -1301,7 +1301,8 @@ open (on its own page or one of its pages, such as a contact's call), the
 chat tells Bola which one, and HyPlug reads it as the recruiter may see it;
 nothing on the screen itself is sent. A job comes with its details and the
 candidates still in its running, each as "Candidate n" ("who is furthest
-along on this job?"); a company with its industry and what it does, and what
+along on this job?"), and "find candidates for this job" looks for that job
+among HyPlug's own candidates; a company with its industry and what it does, and what
 the agency did for it written out job by job, as when a question names the
 client ("how are we doing with this client?"); a contact with their job title
 and their company, read as a company is. Never salary or other money amounts,
