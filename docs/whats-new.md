@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.224.1
 
 - On a candidate's CVs and documents, the Review details button (the clipboard with a tick) no longer looks switched on all the time. It now looks like the buttons beside it, lights up while the review is open, and turns green when new details have just been read.
+- A formatted CV for someone whose name has "D/O", "A/L", "A/P" or "S/O" in it now keeps the whole name in its file name (written "D-O"). Before, the file kept only what came after the slash. Rename a CV formatted before this to give it the full name.
 
 ## 1.224.0
 

@@ -248,13 +248,18 @@ func Values(c Candidate, x Context) Data {
 // the real name in its blind file names too; here the reference stands in
 // for it, so a file sent to a client does not name the candidate.
 func FileName(c Candidate, agency string, blind bool) string {
-	name, suffix := strings.TrimSpace(c.FirstName+" "+c.LastName), ""
+	name, suffix := fileSafe(strings.TrimSpace(c.FirstName+" "+c.LastName)), ""
 	if blind {
 		name, suffix = "Candidate "+Reference(c.ID), " (Blinded)"
 	}
 	prefix := "CV"
-	if agency = strings.TrimSpace(agency); agency != "" {
+	if agency = fileSafe(strings.TrimSpace(agency)); agency != "" {
 		prefix = agency + " CV"
 	}
 	return prefix + " - " + name + suffix + ".docx"
 }
+
+// fileSafe keeps a name from reading as folders in a file name: a joiner
+// such as "D/O" or "A/L" (daughter of, son of) becomes "D-O". With the slash
+// the saved file kept only what followed it ("O Raman.docx").
+func fileSafe(s string) string { return strings.NewReplacer("/", "-", `\`, "-").Replace(s) }

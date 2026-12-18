@@ -162,6 +162,16 @@ func TestValues(t *testing.T) {
 	assert.Equal(t, "CV - Siti Aisyah.docx", FileName(siti, "", false), "CV Studio's way, without an agency name")
 }
 
+// The owner: a name with a joiner ("D/O", daughter of) gave a formatted CV
+// saved as only what followed the slash, the agency and first name lost.
+func TestFileNameKeepsANameWithAJoinerWhole(t *testing.T) {
+	farah := Candidate{FirstName: "Farah", LastName: "D/O Aziz"}
+	assert.Equal(t, "Contoh CV - Farah D-O Aziz.docx", FileName(farah, "Contoh", false))
+	assert.Equal(t, "North-West Talent CV - Farah A-L Aziz.docx",
+		FileName(Candidate{FirstName: "Farah", LastName: `A\L Aziz`}, "North/West Talent", false))
+	assert.NotContains(t, FileName(farah, "A/B", false), "/")
+}
+
 // A direction about the candidate's pay is refused; work that only sounds
 // like pay, and amounts of the work itself, are not.
 func TestSummaryDirectionRefusesPayButNotOrdinaryWork(t *testing.T) {
