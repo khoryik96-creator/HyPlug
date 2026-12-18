@@ -17,6 +17,7 @@ from ..contracts import (
 )
 from ..learned.model import Learned
 from ..parsing import parse_cv
+from ..parsing.names import tidy_case
 from ..providers import ProviderError
 from ..queue import FollowUp
 from . import cv_ai, cv_contacts, cv_history
@@ -89,6 +90,7 @@ def read(payload: CvToRead, deps: Deps, ref: dict[str, str]) -> Reading:
         # it broke, to be fixed (never the exception's message: it may quote the CV).
         log.warning("cv could not be parsed", exc_info=True, extra=ref)
         return Reading(None, f"The details could not be read from this CV ({where(exc)}).")
+    profile = in_normal_capitals(profile)
     # Counts only: CV contents (names, emails) never go in logs.
     log.info(
         "cv parsed",
@@ -103,6 +105,23 @@ def read(payload: CvToRead, deps: Deps, ref: dict[str, str]) -> Reading:
         },
     )
     return Reading(profile, None, tokens, ai, saved)
+
+
+def in_normal_capitals(profile: ParsedProfile) -> ParsedProfile:
+    """The profile with the name, and the AI's other reading of it, in normal
+    capitals (tidy_case, 1.224.3): the AI may answer "DANA LIM". The quote stays
+    as the CV wrote it (the name is found in the CV whatever its case)."""
+    two_ways = [t for t in profile.readTwoWays or [] if t.field.value == "fullName"]
+    names = [s for s in (profile.fullName, *(t.other for t in two_ways)) if s is not None]
+    if all(tidy_case(s.value) == s.value for s in names):
+        return profile
+    p = profile.model_copy(deep=True)
+    if p.fullName is not None:
+        p.fullName.value = tidy_case(p.fullName.value)
+    for t in p.readTwoWays or []:
+        if t.field.value == "fullName":
+            t.other.value = tidy_case(t.other.value)
+    return p
 
 
 def where(exc: BaseException) -> str:

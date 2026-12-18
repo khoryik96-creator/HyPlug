@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.224.3
+
+- Names are now always saved in normal capitals: a name written in capitals, such as "DANA LIM", is kept as "Dana Lim", whether it was typed, imported or read from a CV, for candidates and contacts. Names already saved in capitals have been changed too. A/L, A/P, S/O and D/O stay as they are.
+
 ## 1.224.1
 
 - On a candidate's CVs and documents, the Review details button (the clipboard with a tick) no longer looks switched on all the time. It now looks like the buttons beside it, lights up while the review is open, and turns green when new details have just been read.

@@ -9,6 +9,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/personname"
 )
 
 // Details are the editable fields of a contact.
@@ -109,8 +110,9 @@ func FullName(first, last string) string {
 // address) and checks what the contract's schemas cannot.
 func Normalize(d Details) (Details, apperr.FieldErrors) {
 	var errs apperr.FieldErrors
-	d.FirstName = squeeze(d.FirstName)
-	d.LastName = squeeze(d.LastName)
+	// In normal capitals: "DANA LIM" is kept as "Dana Lim" (personname).
+	d.FirstName = personname.Tidy(squeeze(d.FirstName))
+	d.LastName = personname.Tidy(squeeze(d.LastName))
 	if d.FirstName == "" {
 		errs.Add("firstName", "is required")
 	}

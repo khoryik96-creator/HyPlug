@@ -236,8 +236,8 @@ def test_a_name_beside_its_email_and_with_letters_after_it() -> None:
         ("Lim Mei Ling, ACCA, CPA\nlim.ml@example.com\n", "Lim Mei Ling"),
         (
             "Nurul Huda BINTI ISMAIL\nnurul@example.com\n",
-            "Nurul Huda BINTI ISMAIL",
-        ),  # capitals in a name stay
+            "Nurul Huda Binti Ismail",
+        ),  # a word in capitals in normal capitals, the rest as written (1.224.3)
     ):
         found = parse_cv(cv).fullName
         assert found is not None

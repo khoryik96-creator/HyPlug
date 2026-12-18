@@ -131,15 +131,49 @@ def _surname_first(text: str) -> str | None:
 
 def _value(text: str) -> str:
     """The name as the profile should show it: no honorifics, letters after
-    the name or nickname, ALL CAPS in Title Case; "Surname, Given" as "Given Surname"."""
+    the name or nickname, in normal capitals (tidy_case); "Surname, Given" as "Given Surname"."""
     text = _HONORIFIC.sub("", _ocr_fixed(text.strip()))
     text = _surname_first(text) or text
     text = _NICKNAME.sub("", _POST_NOMINALS.sub("", text))
     text = re.sub(r"\s+", " ", text).strip(" ,.")
     text = _TRAILING_LETTERS.sub("", text).strip(" ,.") or text
-    if text.isupper():
-        return " ".join(w if w in {"A/L", "A/P", "S/O", "D/O"} else w.capitalize() for w in text.split())
-    return text
+    return tidy_case(text)
+
+
+# Left in capitals though written all in capitals: the joiners and numerals.
+_KEPT_CAPS = {"A/L", "A/P", "S/O", "D/O", "II", "III", "IV"}
+
+
+def tidy_case(name: str) -> str:
+    """The name in normal capitals (1.224.3): a word written all in capitals
+    keeps a capital first letter only ("DANA LIM" is "Dana Lim"). Words with a
+    small letter are kept as typed (McDonald, binti), as are single letters,
+    A/L, A/P, S/O, D/O, II, III and IV. A capital follows a hyphen, a full stop,
+    or an apostrophe after a single first letter (Mary-Anne, J.R., O'Brien; not
+    Sha'ari). The same rule word for word as the API's (Go platform/personname)
+    and the database's app_name_case: keep them in step (test_name_case.py)."""
+    return "".join(_tidy_word(w) for w in re.split(r"(\s+)", name))
+
+
+def _cased(c: str) -> bool:
+    return c.lower() != c.upper()
+
+
+def _tidy_word(word: str) -> str:
+    if any(c.islower() for c in word) or word in _KEPT_CAPS or sum(map(_cased, word)) < 2:
+        return word
+    out, seen, prev = [], 0, ""
+    for c in word:
+        if not _cased(c):
+            out.append(c)
+        elif seen == 0 or prev in "-." or (prev in "'’" and seen == 1):
+            out.append(c.upper())
+            seen += 1
+        else:
+            out.append(c.lower())
+            seen += 1
+        prev = c
+    return "".join(out)
 
 
 # Joining words of a sentence, never a word of a name written in lowercase
