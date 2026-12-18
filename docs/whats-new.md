@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.221.0
+
+- Bola's ball can be thrown: drag it out of the top bar and let go, and it flies, bounces off the edges and rests where it stops; the chat then opens on that side. Double-click it where it rests to chat; drop it back on the top bar to put it home.
+
 ## 1.220.3
 
 - Bola's chat answers are short now, as in a chat: the answer first, in a few sentences or points, about 100 words at most. Ask "in detail", "explain" or "tell me more" when you want more.
