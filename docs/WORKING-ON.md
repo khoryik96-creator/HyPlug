@@ -19,13 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Bola: call Save at the top (1.222.0), reads aloud (1.223.0), sees the page (1.224.0)
-- Who: Claude (account A), session "Bola"
-- Branch: claude/call-save-top (1.222.0, PR #193), claude/bola-voice (1.223.0), claude/bola-screen (1.224.0)
-- Touches: web/src/components/bola/*, the call forms (ScreeningForm.tsx, CallNoteForm.tsx), the assistant's chat context for the open page (assistant module, app/assistant_*.go, contacts' brief)
-- Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: 1.223.0 merged (Bola reads its answers aloud); 1.224.0 (Bola sees the page you are on) waiting for its checks (PR #195)
-- Next: merge 1.224.0, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
