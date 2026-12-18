@@ -160,7 +160,7 @@ jobs:
       - name: Install OCR and document tools
         timeout-minutes: 15 # ~1 min from the caches; the fonts take ~5 more when their list changes
         uses: ./.github/actions/document-tools
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: uv sync --frozen
@@ -246,7 +246,7 @@ jobs:
       - name: Install OCR and document tools
         timeout-minutes: 15 # ~1 min from the caches; the fonts take ~5 more when their list changes
         uses: ./.github/actions/document-tools
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ai/.models
