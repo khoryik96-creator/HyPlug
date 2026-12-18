@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.224.1
+
+- On a candidate's CVs and documents, the Review details button (the clipboard with a tick) no longer looks switched on all the time. It now looks like the buttons beside it, lights up while the review is open, and turns green when new details have just been read.
+
 ## 1.224.0
 
 - Bola now knows which job, company or contact page you have open. Ask "who is furthest along on this job?", "find candidates for this job" or "how are we doing with this client?" without typing the name. It reads only what you may see, and never salary, contact details or names.

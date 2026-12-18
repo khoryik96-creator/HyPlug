@@ -79,8 +79,9 @@ export function DetailsButton({ doc, ready, reviewing, canReview, canRead, busy,
   if (isReading(doc)) return <ReadingButton doc={doc} again={canRead ? onRead : undefined} busy={busy} />;
   if (doc.parseStatus === "parsed" && canReview) {
     return (
+      // Plain like the buttons beside it; lit only while open, green when just read.
       <IconButton label={reviewing ? "Close review" : "Review details"} icon={<ReferenceIcon />}
-        className={ready ? "icon-done" : "icon-soft"} pressed={reviewing} onClick={onReview} />
+        className={ready ? "icon-done" : undefined} pressed={reviewing} onClick={onReview} />
     );
   }
   if (canRead && (doc.status === "extracted" || doc.status === "failed")) {

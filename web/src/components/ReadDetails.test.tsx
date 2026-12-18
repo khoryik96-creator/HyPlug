@@ -68,6 +68,16 @@ describe("reading a CV's details", () => {
     expect(screen.getByRole("button", { name: "Review details" })).toBeTruthy();
   });
 
+  // The owner: the Review details button always looked pressed (lit purple)
+  // beside its plain neighbours. It lights up only while the review is open.
+  it("shows Review details plain until the review is open", async () => {
+    serve(doc({ id: "doc_read", contentType: "text/plain", extractedText: "Read text" }));
+    renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
+    const button = await screen.findByRole("button", { name: "Review details" });
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(button.className).toBe("icon-action");
+  });
+
   // Review of 1.47.0: after 10 minutes a reading was taken for stopped even
   // while its job still waited (a long queue, held after a restore), and
   // reading again was offered: the server knows whether a job is left.
