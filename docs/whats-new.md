@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.225.0
+
+- Drag a candidate, CV, job, company or contact onto Bola's ball (or into the open chat) with the small orb beside its name. A candidate or CV is summarised and matched to your open jobs; a job finds candidates; a company or contact gets its own question.
+- On a computer only, not on a phone. Folder rows can be dropped too, one at a time. Bola reads only what you may see, and never salary, contact details or names.
+
 ## 1.224.3
 
 - Names are now always saved in normal capitals: "DANA LIM" is kept as "Dana Lim", whether typed, imported or read from a CV, for candidates and contacts. A/L, A/P, S/O and D/O stay as they are, and so do initials in a name otherwise in normal capitals ("CK Tan").
