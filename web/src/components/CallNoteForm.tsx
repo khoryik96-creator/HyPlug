@@ -11,6 +11,7 @@ import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
+import { CallSaveTop } from "./CallSaveTop";
 import { attendeesOf, callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
 import { useCallOutcome } from "./CallOutcome";
 import { ErrorMessage } from "./ErrorMessage";
@@ -107,12 +108,15 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
     },
   });
   if (!permissions.includes("notes:create")) return <p className="muted">Your role may not write notes.</p>;
+  const saveOff = save.isPending || ending || (busy === END_FIRST ? false : !body || busy !== null);
+  const waitNote = ending ? endThen(canKeep) : busy !== END_FIRST && busy;
   return (
     <form ref={form} className="panel form-grid" aria-label={label} onSubmit={(e) => {
       e.preventDefault();
       if (busy === END_FIRST) setEnding(true); // the call ends first, then saves
       else if (!busy && body) save.mutate();
     }}>
+      <CallSaveTop label={saveLabel} disabled={saveOff} />
       {restored && !empty && <p className="muted small full" role="status">{RESTORED}</p>}
       {joinable && <AttendeePicker subjectType={subjectType} subjectId={subjectId} value={attendees} onChange={setAttendees} sensitive={sensitive} />}
       {dictate && (
@@ -130,9 +134,9 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       )}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" disabled={save.isPending || ending || (busy === END_FIRST ? false : !body || busy !== null)}>{saveLabel}</button>
-        {ending ? <span className="muted small" role="status">{endThen(canKeep)}</span>
-          : busy && busy !== END_FIRST && <span className="muted small">{busy}</span>}
+        <button type="submit" disabled={saveOff}>{saveLabel}</button>
+        {ending ? <span className="muted small" role="status">{waitNote}</span>
+          : waitNote && <span className="muted small">{waitNote}</span>}
       </div>
       <ErrorMessage error={save.error} />
     </form>
