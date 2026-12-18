@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
+import { guardLeaving } from "../../leaveGuard";
 import { ok, renderWithClient, sentBody } from "../../test-utils";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { Bola } from "./Bola";
@@ -106,6 +107,31 @@ describe("Bola opens records (1.219.0)", () => {
     said = "Open Aina Yusof.";
     fireEvent.click(within(chat).getByRole("button", { name: "Speak your question to Bola" }));
     await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_9"); });
+  });
+
+  it("lists what 'show me' found when there is no AI to ask, and several of one exact name", async () => {
+    finds([{ label: "Jobs", hits: [hit("Senior Auditor", "job_1")] }]);
+    const chat = await chatWith(false);
+    type(chat, "show me Auditor");
+    await within(chat).findByText("Did you mean:");
+    expect(within(chat).getByRole("link", { name: "Senior Auditor" })).toBeTruthy();
+    expect(window.location.hash, "a soft ask lists, it does not open").toBe("");
+    finds([{ label: "Candidates", hits: [hit("Dana Lim", "cand_1"), hit("Dana Lim", "cand_2")] }]);
+    type(chat, "show me Dana Lim");
+    await within(chat).findByText("Which one?");
+  });
+
+  it("stays when the page must (a call being recorded), and says so", async () => {
+    const asked = vi.fn(() => false);
+    const done = guardLeaving(asked);
+    try {
+      finds([{ label: "Candidates", hits: [hit("Mei Tan", "cand_4")] }]);
+      const chat = await chatWith();
+      type(chat, "open Mei Tan");
+      await within(chat).findByText(/^Stayed on this page/);
+      expect(window.location.hash).toBe("");
+      expect(asked).toHaveBeenCalledTimes(1);
+    } finally { done(); }
   });
 
   it("folds down on a phone after opening, so the record shows", async () => {

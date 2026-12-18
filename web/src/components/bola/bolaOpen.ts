@@ -6,25 +6,34 @@
 import type { OwlFound } from "../owl/owlAsks";
 
 export type OpenKind = "Candidates" | "Jobs" | "Companies" | "Contacts";
-/** What to open: the words to search, of a kind when named; soft: "show me …", acted on only when one match is clear. */
-export type OpenAsk = { q: string; kind?: OpenKind; soft: boolean };
+/**
+ * What to open: the words to search, of a kind when named; named: the words with
+ * a kind word before them kept ("Contact Centre Manager" may be a job's whole
+ * title); soft: "show me …", acted on only when one match is clear.
+ */
+export type OpenAsk = { q: string; kind?: OpenKind; named?: string; soft: boolean };
 export type OpenHit = OwlFound["hits"][number] & { label: string };
 /** go: the one to open; choices: those to choose from (none: nothing found). */
 export type OpenPick = { go?: OpenHit; choices: OpenHit[] };
 
-const POLITE = /^(?:(?:hey|hi|ok|okay)\s+)?(?:bola[,:]?\s+)?(?:(?:please|pls|plz|tolong|can you|could you|would you|will you|kindly)[,]?\s+)*/i;
-const STRONG = /^(?:open(?:\s+up)?|go\s+to|goto|take\s+me\s+to|bring\s+up|pull\s+up|jump\s+to|navigate\s+to|buka|pergi\s+ke)\s+/i;
-const SOFT = /^(?:show\s+me|show|tunjuk(?:kan)?)\s+/i;
-const KINDS: [RegExp, OpenKind][] = [
-  [/\b(?:candidate|candidates|calon)\b/i, "Candidates"],
-  [/\b(?:job|jobs|role|vacancy|position|kerja|jawatan)\b/i, "Jobs"],
-  [/\b(?:company|companies|client|clients|syarikat|pelanggan)\b/i, "Companies"],
-  [/\b(?:contact|contacts|hiring manager)\b/i, "Contacts"],
+const POLITE = /^(?:(?:hey|hi|ok|okay|eh)[,!:]?\s+)?(?:bola[,:!]?\s+)?(?:(?:please|pls|plz|tolong|can you|could you|would you|will you|kindly)[,]?\s+)*/i;
+const STRONG = /^(?:open(?:\s+up)?|go\s+to|goto|take\s+me\s+to|bring\s+up|pull\s+up|jump\s+to|navigate\s+to|buka|pergi\s+ke)[,:]?\s+/i;
+const SOFT = /^(?:show\s+me|show|tunjuk(?:kan)?)[,:]?\s+/i;
+// A kind is named at the start or the end ("the Northwind company", "calon Mei Tan"), never inside a name ("Contact Centre Manager").
+const KINDS: [string, OpenKind][] = [
+  ["candidate|candidates|calon", "Candidates"],
+  ["job|jobs|role|vacancy|position|kerja|jawatan", "Jobs"],
+  ["company|companies|client|clients|syarikat|pelanggan", "Companies"],
+  ["contact|contacts|hiring manager", "Contacts"],
 ];
-const FILLER = /\b(?:the|a|an|my|our|record|records|profile|profiles|page|details|file|card|for me|please|pls|now)\b/gi;
+// Words around a name, taken off its ends only ("The Body Shop" and "Page Designer" keep theirs).
+const LEAD = /^(?:(?:the|a|an|my|our|this)\s+)+/i;
+const TRAIL = /(?:\s+(?:record|records|profile|profiles|page|details|file|card|cv|resume|for me|please|pls|now))+$/i;
 const MAX_WORDS = 8;
 // "open jobs at Northwind", "show me how many …": a question about records, not one record to open.
 const NOT_A_NAME = /^(?:at|for|from|in|of|with|by|on|how|what|who|which|where|when|why|all|every|any|open|latest|recent|these|those|me|us)\b/i;
+
+const trim = (t: string) => t.replace(/[,:;"“”]/g, " ").replace(/\s+/g, " ").trim().replace(LEAD, "").replace(TRAIL, "");
 
 /** The record asked to be opened, or null when the words do not ask to open one. */
 export function openAsk(text: string): OpenAsk | null {
@@ -32,17 +41,25 @@ export function openAsk(text: string): OpenAsk | null {
   const strong = STRONG.exec(rest);
   const soft = strong ? null : SOFT.exec(rest);
   if (!strong && !soft) return null;
-  rest = rest.slice((strong ?? soft)?.[0].length ?? 0);
+  rest = trim(rest.slice((strong ?? soft)?.[0].length ?? 0).replace(/['’]s\b/g, ""));
   let kind: OpenKind | undefined;
+  let named: string | undefined;
   for (const [words, k] of KINDS) {
-    if (words.test(rest)) { kind = k; rest = rest.replace(words, " "); break; }
+    if (new RegExp(`^(?:${words})$`, "i").test(rest)) return null; // "open jobs": a list, not a record
+    const edge = new RegExp(`^(?:${words})\\s+|\\s+(?:${words})$`, "i");
+    if (edge.test(rest)) {
+      if (new RegExp(`^(?:${words})\\s`, "i").test(rest)) named = rest;
+      kind = k; rest = trim(rest.replace(edge, "")); break;
+    }
   }
-  const q = rest.replace(/['’]s\b/g, "").replace(FILLER, " ").replace(/[,:;"“”]/g, " ").replace(/\s+/g, " ").trim();
+  const q = rest;
   if (!q || q.split(" ").length > MAX_WORDS || NOT_A_NAME.test(q)) return null;
-  return { q, ...(kind ? { kind } : {}), soft: !strong };
+  return { q, ...(kind ? { kind } : {}), ...(named ? { named } : {}), soft: !strong };
 }
 
-const same = (a: string, b: string) => a.toLowerCase().replace(/\s+/g, " ").trim() === b.toLowerCase().replace(/\s+/g, " ").trim();
+// Whole names alike in case and spaces, with or without a leading "the" ("open The Body Shop" asks for "Body Shop").
+const plain = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim().replace(/^the /, "");
+const same = (a: string, b: string) => plain(a) === plain(b);
 
 /**
  * Which record to open: the one found by its whole name (or the only one
@@ -51,14 +68,17 @@ const same = (a: string, b: string) => a.toLowerCase().replace(/\s+/g, " ").trim
  * A soft ask ("show me …") opens only a record found by its whole name.
  */
 export function pickOpen(groups: OwlFound[], ask: OpenAsk): OpenPick {
-  const wanted = groups.filter((g) => !ask.kind || g.label === ask.kind || (ask.kind === "Candidates" && g.label === "From JobAdder"));
+  const ofKind = groups.filter((g) => !ask.kind || g.label === ask.kind || (ask.kind === "Candidates" && g.label === "From JobAdder"));
+  const wanted = ofKind.length > 0 ? ofKind : groups; // none of that kind: the kind word was the name's own
   const all: OpenHit[] = wanted.flatMap((g) => g.hits.map((h) => ({ ...h, label: g.label })));
   const sure = all.filter((h) => !h.alike);
   const own = sure.filter((h) => h.label !== "From JobAdder");
   for (const pool of [own, sure]) {
-    const named = pool.filter((h) => same(h.name, ask.q));
-    if (named.length === 1) return { go: named[0], choices: [] };
-    if (named.length > 1) return { choices: named };
+    for (const name of ask.named ? [ask.named, ask.q] : [ask.q]) {
+      const named = pool.filter((h) => same(h.name, name));
+      if (named.length === 1) return { go: named[0], choices: [] };
+      if (named.length > 1) return { choices: named };
+    }
   }
   if (ask.soft) return { choices: [] };
   if (sure.length === 1) return { go: sure[0], choices: [] };

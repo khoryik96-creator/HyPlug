@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { guardLeaving, mayLeave, stayIfGuarded } from "./leaveGuard";
+import { goTo, guardLeaving, mayLeave, stayIfGuarded } from "./leaveGuard";
 
 afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
@@ -45,5 +45,20 @@ describe("leaving a page that asks to stay", () => {
     ask.mockClear();
     click(a);
     expect(ask).not.toHaveBeenCalled(); // no guard: links are not watched
+  });
+
+  it("goes from code (Bola's open) asking once, and not again when the address changes", () => {
+    window.location.hash = "#/calls";
+    const asked = vi.fn(() => false);
+    const unguard = guardLeaving(asked);
+    expect(goTo("#/candidates/cand_2")).toBe(false);
+    expect(window.location.hash).toBe("#/calls");
+    asked.mockReturnValue(true);
+    expect(goTo("#/candidates/cand_2")).toBe(true);
+    expect(window.location.hash).toBe("#/candidates/cand_2");
+    expect(stayIfGuarded({ oldURL: "http://localhost/#/calls", newURL: "http://localhost/#/candidates/cand_2" })).toBe(false);
+    expect(asked, "once for the refusal, once to go: the change of address does not ask again").toHaveBeenCalledTimes(2);
+    unguard();
+    window.location.hash = "";
   });
 });

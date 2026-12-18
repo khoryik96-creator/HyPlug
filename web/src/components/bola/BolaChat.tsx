@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useEffect, use
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey, assistantKey } from "../../api/keys";
+import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { AdText } from "../AdText";
 import { withNames } from "./bolaNames";
@@ -15,7 +16,7 @@ import type { BolaSide } from "./bolaSide";
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
-type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; choices?: OpenHit[] };
+type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[] };
 
 const chatKey = assistantAnswersKey("chat", "me");
 
@@ -66,14 +67,17 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     onSuccess: ({ said, o, result: got }) => {
       const result = got as { groups?: OwlFound[]; searched?: string[]; error?: string };
       const pick = pickOpen(result.groups ?? [], o);
-      const shown = pick.go ?? (o.soft ? undefined : pick.choices[0]);
-      if (!shown && enabled) { ask.mutate(said); return; }
+      // Without the AI nothing else can take the words, so "show me …" lists what it found (opening none).
+      if (!enabled && o.soft && !pick.go && pick.choices.length === 0) {
+        const loose = pickOpen(result.groups ?? [], { ...o, soft: false });
+        pick.choices = loose.go ? [loose.go] : loose.choices;
+      }
+      if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate(said); return; }
+      // Through the leave guard: a page that must stay (a call being recorded) asks once, and may keep it.
+      const went = pick.go && goTo(new URL(pick.go.url).hash);
       setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q: o.q, groups: [], searched: result.searched ?? [],
-        said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go } : { choices: pick.choices }) }]);
-      if (!pick.go) return;
-      const to = new URL(pick.go.url);
-      if (to.origin === window.location.origin) window.location.hash = to.hash; else window.location.assign(to.href);
-      if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
+        said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) }]);
+      if (went && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
     },
   });
   const messages = [...(chat.data ?? [])].reverse();
@@ -196,10 +200,10 @@ const KIND_NAME: Record<string, string> = { Candidates: "Candidate", "From JobAd
 function Opened({ f }: { f: Found }) {
   const where = (h: OpenHit) => <><a href={h.url}>{h.name}</a><span className="muted"> · {KIND_NAME[h.label] ?? h.label}{h.detail && ` · ${h.detail}`}</span></>;
   if (f.error) return <p className="warning">{f.error}</p>;
-  if (f.went) return <p>Opened {where(f.went)}</p>;
+  if (f.went) return f.stayed ? <p>Stayed on this page: {where(f.went)}</p> : <p>Opened {where(f.went)}</p>;
   if (!f.choices?.length) return <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>;
   return (
-    <div className="bola-found"><strong>{f.choices.some((h) => !h.alike) ? "Which one?" : `Nothing named “${f.q}”. Did you mean:`}</strong>
+    <div className="bola-found"><strong>{f.choices.every((h) => h.alike) ? `Nothing named “${f.q}”. Did you mean:` : f.choices.length === 1 ? "Did you mean:" : "Which one?"}</strong>
       <ul>{f.choices.map((h) => <li key={h.url}>{where(h)}</li>)}</ul>
     </div>
   );

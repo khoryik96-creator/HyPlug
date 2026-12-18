@@ -13,13 +13,28 @@ describe("openAsk", () => {
     expect(openAsk("go to Northwind Trading Sdn Bhd")).toEqual({ q: "Northwind Trading Sdn Bhd", soft: false });
     expect(openAsk("take me to Arif Rahman's profile")).toEqual({ q: "Arif Rahman", soft: false });
     expect(openAsk("buka the Senior Auditor job")).toEqual({ q: "Senior Auditor", kind: "Jobs", soft: false });
-    expect(openAsk("tolong buka calon Mei Tan")).toEqual({ q: "Mei Tan", kind: "Candidates", soft: false });
-    expect(openAsk("can you pull up contact Farah Aziz?")).toEqual({ q: "Farah Aziz", kind: "Contacts", soft: false });
+    expect(openAsk("tolong buka calon Mei Tan")).toEqual({ q: "Mei Tan", kind: "Candidates", named: "calon Mei Tan", soft: false });
+    expect(openAsk("can you pull up contact Farah Aziz?")).toEqual({ q: "Farah Aziz", kind: "Contacts", named: "contact Farah Aziz", soft: false });
     expect(openAsk("show me Dana")).toEqual({ q: "Dana", soft: true });
+    expect(openAsk("open Dana Lim's CV")).toEqual({ q: "Dana Lim", soft: false });
+  });
+
+  it("reads what Whisper writes, commas and all", () => {
+    expect(openAsk("Okay, open Dana Lim.")).toEqual({ q: "Dana Lim", soft: false });
+    expect(openAsk("Hey, Bola, open Northwind.")).toEqual({ q: "Northwind", soft: false });
+    expect(openAsk("Open, Dana Lim.")).toEqual({ q: "Dana Lim", soft: false });
+  });
+
+  it("keeps a kind word or a small word that is part of the name", () => {
+    expect(openAsk("open Contact Centre Manager")).toEqual({ q: "Centre Manager", kind: "Contacts", named: "Contact Centre Manager", soft: false });
+    expect(openAsk("open Client Services Director job")).toEqual({ q: "Client Services Director", kind: "Jobs", soft: false });
+    expect(openAsk("open the Page Designer job")).toEqual({ q: "Page Designer", kind: "Jobs", soft: false });
+    expect(openAsk("go to the Senior File Clerk role")).toEqual({ q: "Senior File Clerk", kind: "Jobs", soft: false });
+    expect(openAsk("open My Cafe Sdn Bhd")).toEqual({ q: "Cafe Sdn Bhd", soft: false });
   });
 
   it("leaves questions and lists to the AI", () => {
-    for (const words of ["Who is Dana?", "open jobs at Northwind", "show me all open jobs", "open", "open the job",
+    for (const words of ["Who is Dana?", "open jobs at Northwind", "open jobs", "show me the candidates for Finance Manager", "show me all open jobs", "open", "open the job",
       "show me how many jobs Northwind has", "what did Dana say on the call", "open the candidate with the most years in audit and tax and payroll"]) {
       expect(openAsk(words), words).toBeNull();
     }
@@ -36,6 +51,18 @@ describe("pickOpen", () => {
   it("opens the record named in full, HyPlug's own before JobAdder's", () => {
     expect(pickOpen(groups, { q: "dana  lim", soft: false }).go?.url).toBe("http://localhost/#/x/c1");
     expect(pickOpen([groups[1] as OwlFound], { q: "Dana Lim", soft: false }).go?.label).toBe("From JobAdder");
+  });
+
+  it("opens a record whose own name starts with a kind word", () => {
+    const ask = openAsk("open Contact Centre Manager");
+    if (!ask) throw new Error("not an open");
+    const found: OwlFound[] = [{ label: "Jobs", hits: [hit("Contact Centre Manager", "j1"), hit("Centre Manager", "j2")] }];
+    expect(pickOpen(found, ask).go?.url).toBe("http://localhost/#/x/j1");
+  });
+
+  it("takes a whole name with or without its leading The", () => {
+    const shops: OwlFound[] = [{ label: "Companies", hits: [hit("The Body Shop", "co1"), hit("Body Shop Supplies", "co2")] }];
+    expect(pickOpen(shops, { q: "Body Shop", soft: false }).go?.url).toBe("http://localhost/#/x/co1");
   });
 
   it("opens the only one found, and lists several to choose from", () => {
