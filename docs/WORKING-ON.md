@@ -19,6 +19,15 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Cleaning up migrated JobAdder contacts (health score, buckets, release with triage)
+- Who: Claude (account B), session "brave-thompson" (all its earlier work, to 1.182.1, is merged)
+- Branch: claude/contact-cleanup
+- Touches: jobadder module (archive contacts: score, buckets, report, release by bucket), its contract and queries,
+  one migration, the archive's web page (a Contacts view); reads contacts' email checks (contacts module, through internal/app)
+- Started: 18 Dec 2026    Last update: 18 Dec 2026
+- State: in progress
+- Next: health score and buckets for archived contacts, a dry-run report, release only Keep and Check; tests,
+  screenshot, review, merge when green, then remove this entry
 ### Drop a record on Bola (1.225.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-drop
@@ -26,17 +35,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
 - State: in progress
 - Next: build backend and web, tests, screenshot, review, PR, merge when green, then remove this entry
-### Post-migration fixes and the HyPlug rename (taken over)
-- Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
-- Branch: claude/brave-thompson-k08hlg
-- Touches: since 1.57: stage categories, targets, the performance report, Settings lists (renames reach candidates)
-- Started: 25 Nov 2026    Last update: 4 Dec 2026
-- State: merged since the last update: 1.120.1 (faster CI), 1.121.0 (bell for blind ads and published ads),
-  1.122.x (browser tab titles, typing during a recorded call, no stale record after saving), 1.123.x (one
-  search for everything, dashboard drag scrolls), 1.124.0 (CV names, numbers, nationality; "+" put in).
-  Ready to merge after checks: 1.125.0 (typing kept across pages and tabs; CV beside an update call),
-  1.126.x (Save while recording asks for End; a name on two lines), 1.127.0 (owners and admins delete
-  call notes; the dashboard and reports follow). Open: an end-to-end test (candidate-packages, salary notes
-  after a call) failed once in CI and is not reproduced locally.
-- Next: the LinkedIn companion's listed name (manifest "name") becomes "HyPlug LinkedIn Companion" once companions
-  run 1.7.0 (its updater takes either name from then on).
