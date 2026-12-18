@@ -1198,8 +1198,7 @@ or bottom right. A drag never opens the chat; a double-click where it rests
 does, and while the chat is open the chat stands in for the ball (it is back
 where it rested when the chat closes or folds down). Dropped back on the top
 bar, or coming to rest over it, it goes home. With reduced motion set on the
-computer it does not fly:
-it rests where it is let go.
+computer it does not fly: it rests where it is let go.
 The chat can be **minimised** (1.214.0): it folds into a small bar at the
 bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
 double-click on the ball; an answer that comes in meanwhile shows as "New
