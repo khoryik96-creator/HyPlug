@@ -19,13 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Bola: short answers (1.220.3), throw the ball (1.221.0), call Save at the top (1.222.0), reads aloud (1.223.0), sees the page (1.224.0)
+### Bola: call Save at the top (1.222.0), reads aloud (1.223.0), sees the page (1.224.0)
 - Who: Claude (account A), session "Bola"
-- Branch: claude/bola-short (1.220.3, PR #191), claude/bola-throw (1.221.0), claude/call-save-top (1.222.0); the rest not started
-- Touches: Bola's chat prompt (assistant_ask.py), web/src/components/bola/*, the call forms (ScreeningForm.tsx, CallNoteForm.tsx), then the assistant's chat context for the open page
+- Branch: claude/call-save-top (1.222.0, PR #193), claude/bola-voice (1.223.0), claude/bola-screen (1.224.0)
+- Touches: web/src/components/bola/*, the call forms (ScreeningForm.tsx, CallNoteForm.tsx), the assistant's chat context for the open page (assistant module, app/assistant_*.go, contacts' brief)
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: 1.220.2 merged (Lives in only a place; a name never takes the town beside it); 1.220.3 waiting for its checks; 1.221.0 built and checked in the app, docs next; 1.222.0 built with tests, screenshot and docs next
-- Next: merge 1.220.3, 1.221.0 and 1.222.0 in turn; then Bola reads answers aloud with an on/off switch (1.223.0) and Bola sees the page you are on (1.224.0)
+- State: 1.221.0 merged (throw the ball); 1.222.0 waiting for its checks (PR #193); 1.223.0 reviewed and its findings fixed, version next; 1.224.0 being built (contract and assistant side started)
+- Next: merge 1.222.0, then 1.223.0; finish 1.224.0 (the app's reader for the open job, company or contact, the web side, tests), review, merge
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
