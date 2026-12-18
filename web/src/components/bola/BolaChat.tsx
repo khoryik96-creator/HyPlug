@@ -14,6 +14,7 @@ import { BolaOrb } from "./BolaBall";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import type { BolaSide } from "./bolaSide";
+import { useBolaVoice } from "./bolaVoice";
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
@@ -49,6 +50,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const [found, setFound] = useState<Found[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  // 1.223.0: answers read aloud, as the recruiter reads them (with the names), when switched on.
+  const voice = useBolaVoice(chat.data, (id) => { const a = chat.data?.find((x) => x.id === id); return a ? withNames(a.answer ?? "", a.people) : ""; });
   const ask = useMutation({
     mutationFn: async (question: string) => {
       const candidateId = onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
@@ -113,6 +116,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     e?.preventDefault();
     const q = (said ?? text).trim();
     if (!q || busy) return; // Enter pressed again while it is still sending
+    voice.hush(); // a new question: the last answer stops being read
     // Spoken, "find Dana Lim." is a /find too (the full stop Whisper adds left off).
     const findMatch = (said ? /^\/?(?:slash\s+)?find\b[:,]?\s*(.*?)[.!?]*$/i : /^\/find\b\s*(.*)$/i).exec(q);
     const o = findMatch ? null : openAsk(q);
@@ -140,6 +144,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         <span className="bola-chat-title"><strong>Bola</strong>
           {mood && <span><i className={`bola-dot${unseen ? " new" : !enabled ? " off" : thinking ? " busy" : ""}`} aria-hidden="true" />{mood}</span>}
         </span>
+        {voice.shown && (
+          <button type="button" className="icon-action" aria-pressed={voice.on} aria-label="Read answers aloud"
+            data-tip={voice.on ? "Reading answers aloud (click to stop)" : "Read answers aloud"}
+            onClick={(e) => { e.stopPropagation(); voice.turn(!voice.on); }}>{speaker(voice.on)}</button>
+        )}
         {minimised
           ? <button ref={restore} type="button" className="icon-action" aria-label="Open the chat" data-tip="Open the chat" onClick={(e) => { e.stopPropagation(); onMinimise(false); }}>{chevron("m6 15 6-6 6 6")}</button>
           : <>
@@ -152,6 +161,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       </header>
       <div ref={body} className="bola-chat-body" aria-live="polite" hidden={minimised}>
         <ErrorMessage error={status.error ?? chat.error ?? ask.error} />
+        {voice.missing && <p className="bola-note" role="status">This computer has no voice of its own to read answers aloud with, so Bola stays silent. (An online voice would send candidates&apos; names away.)</p>}
         {status.data && !enabled && (
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
             {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
@@ -198,6 +208,16 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         <p className="bola-hint"><span><kbd>open</kbd> a name · <kbd>/find</kbd> an email or phone</span><span><kbd>Shift+Enter</kbd> new line</span></p>
       </form>
     </section>
+  );
+}
+
+/** A speaker, with sound waves when answers are read aloud, crossed out when not. */
+function speaker(on: boolean) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 5 6 9H3v6h3l5 4V5z" />
+      {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m22 9-6 6M16 9l6 6" />}
+    </svg>
   );
 }
 
