@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from "react";
+
+// Bola reads its answers out loud (1.223.0), when the recruiter turns it on in
+// the chat's header (remembered in this browser). Only the computer's own
+// voices are used (a voice the browser sends to an online service would take
+// candidates' names with it), so where the computer has none the switch says
+// so instead.
+
+const KEY = "hyplug.bola.voice";
+
+/** Whether reading aloud was turned on in this browser. */
+export function savedVoiceOn(): boolean {
+  try { return localStorage.getItem(KEY) === "on"; } catch { return false; }
+}
+
+export function saveVoiceOn(on: boolean) {
+  try { if (on) localStorage.setItem(KEY, "on"); else localStorage.removeItem(KEY); } catch { /* private window: not kept */ }
+}
+
+const synth = (): SpeechSynthesis | null =>
+  typeof window !== "undefined" && "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
+
+/** The computer's own English voice to read with (British or Malaysian first), or null when it has none. */
+export function pickVoice<V extends Pick<SpeechSynthesisVoice, "lang" | "localService" | "default">>(voices: readonly V[]): V | null {
+  const own = voices.filter((v) => v.localService);
+  const lang = (v: { lang: string }) => v.lang.toLowerCase().replace("_", "-");
+  for (const want of ["en-gb", "en-my", "en-sg", "en-au", "en-us"]) {
+    const v = own.find((x) => lang(x) === want);
+    if (v) return v;
+  }
+  return own.find((v) => lang(v).startsWith("en")) ?? own.find((v) => v.default) ?? own[0] ?? null;
+}
+
+/**
+ * An answer as it is read out: the marks that only matter on screen ("**",
+ * "#", "- " before a point, a link's address) are left out, and each point or
+ * line ends with a stop so the voice pauses there.
+ */
+export function spoken(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|#)[^)]*\)/g, "$1") // [Dana Lim](#/candidates/…): only its words
+    .split("\n")
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/^#+\s*/, "").replace(/[*_`]/g, "").trim())
+    .filter((l) => l !== "")
+    .map((l) => (/[.!?:;]$/.test(l) ? l : `${l}.`))
+    .join(" ");
+}
+
+/**
+ * Reading aloud for Bola's chat: `on` and `turn` for the switch, `can` whether
+ * this computer has its own voice, and `hush` to stop at once (a new question,
+ * the mic). An answer the chat waits for is read once it is done; answers
+ * already there when the chat opens are not.
+ */
+export function useBolaVoice(answers: readonly { id: string; status: string }[] | undefined, textOf: (id: string) => string) {
+  const [on, setOn] = useState(savedVoiceOn);
+  const [voices, setVoices] = useState(() => synth()?.getVoices() ?? []);
+  const waiting = useRef(new Set<string>()); // answers seen waiting for the AI, read when they are done
+  const text = useRef(textOf);
+  useEffect(() => { text.current = textOf; });
+  useEffect(() => { // voices load after the page in some browsers
+    const s = synth();
+    if (!s) return;
+    const load = () => { setVoices(s.getVoices()); };
+    s.addEventListener("voiceschanged", load);
+    return () => { s.removeEventListener("voiceschanged", load); };
+  }, []);
+  const voice = pickVoice(voices);
+  const hush = () => { synth()?.cancel(); };
+  useEffect(() => () => { synth()?.cancel(); }, []); // the chat closed: it stops
+  useEffect(() => {
+    for (const a of answers ?? []) {
+      if (a.status === "queued") { waiting.current.add(a.id); continue; }
+      if (!waiting.current.delete(a.id) || a.status !== "done" || !on || !voice) continue;
+      const s = synth();
+      const words = spoken(text.current(a.id));
+      if (!s || !words) continue;
+      const u = new SpeechSynthesisUtterance(words);
+      u.voice = voice;
+      u.lang = voice.lang;
+      s.cancel(); // the newest answer, not one behind another
+      s.speak(u);
+    }
+  }, [answers, on, voice]);
+  const turn = (next: boolean) => { setOn(next); saveVoiceOn(next); if (!next) hush(); };
+  return { on, turn, can: voice !== null, shown: synth() !== null, hush };
+}

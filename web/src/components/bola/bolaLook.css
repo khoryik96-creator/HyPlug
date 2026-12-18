@@ -69,6 +69,9 @@
 .bola-chat-head .icon-action { color: #fff; }
 .bola-chat-head .icon-action:hover { background: rgba(255, 255, 255, 0.14); }
 .bola-chat-head .icon-action[data-tip]::after { left: auto; right: 0; transform: none; }
+.bola-chat-head .icon-action[aria-pressed="true"] { background: rgba(255, 255, 255, 0.2); } /* 1.223.0: reading aloud */
+.bola-chat-head .icon-action:disabled { opacity: 0.5; }
+.bola-mic { display: contents; }
 .bola-chat-title { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
 .bola-chat-title strong { font-family: var(--display); font-size: 1.35rem; letter-spacing: 0.03em; }
 .bola-chat-title span { display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); }
