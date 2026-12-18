@@ -165,6 +165,33 @@ def grounded(value: str, quote: str) -> bool:
     return bool(parts)
 
 
+# Words a sentence has and a place does not, in small letters as in a
+# sentence ("Trinidad and Tobago", "Isle of Man" and "off Jalan Klang Lama"
+# are places, so "and", "of" and "off" are not among them).
+_SENTENCE_WORD = re.compile(
+    r"\b(?:the|to|in|for|with|from|by|was|were|are|been|has|have|had|our|my|"
+    r"their|his|her|we|which|who|that|this|into|than|also|while)\b"
+)
+_LIST_MARK = re.compile(r"^[-*–—]\s")
+_PART_WORDS = 8  # "No 12 Jalan Contoh 50450 Kuala Lumpur" on one line is 7
+
+
+def reads_as_place(value: str) -> bool:
+    """Whether a value reads as where someone lives (a town, its state and
+    country, or an address), not a line of work history copied word for word
+    ("• Launched Northwind Pay in, the first corporate internet banking to
+    ..."): no bullet or list mark, no word only a sentence has, no part
+    longer than an address's, and no longer than an address runs. The server
+    keeps the same rule (aPlace in backend/internal/modules/documents/place.go):
+    keep the two alike. Pure: unit tested."""
+    value = value.strip()
+    if not value or len(value) > _ABOUT or any(c in value for c in "@•▪●◦■►✓✔"):
+        return False
+    if _LIST_MARK.match(value) or _SENTENCE_WORD.search(value):
+        return False
+    return all(len(part.split()) <= _PART_WORDS for part in value.split(","))
+
+
 def _short_place(address: str) -> str:
     """The town, its state and its country ("..., 47301 Petaling Jaya,
     Selangor Darul Ehsan": "Petaling Jaya, Selangor, Malaysia"; "Pune,

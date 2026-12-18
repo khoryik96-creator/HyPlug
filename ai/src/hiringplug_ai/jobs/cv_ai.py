@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 
 from ..contracts import ParsedJob, ParsedProfile, SourcedText
+from ..parsing.location import reads_as_place
 from ..providers import Provider, ProviderError
 
 MAX_CV_CHARS = 12000
@@ -15,6 +16,9 @@ FULL_SYSTEM = """You read CVs for a recruitment agency in Malaysia. Return ONLY 
 For each field give {"value": ..., "quote": ...} where quote is copied exactly from the CV text,
 or null when the CV does not say. Never guess.
 Fields: fullName, email, phone, location, currentTitle, currentCompany.
+location is where the candidate lives: its value is the town, state and country ("Kajang, Selangor,
+Malaysia"), from their address or contact details; never a sentence or a line of their work history,
+and null when the CV gives no home town.
 email and phone are the candidate's own: never a referee's (under References or Referees, or
 next to a referee's name), and phone is never an identity card (IC, NRIC) or passport number.
 Extract title/company only when their association is explicit.
@@ -69,7 +73,10 @@ def fill(profile: ParsedProfile, text: str, ai: Provider) -> Filled:
     p = profile.model_copy(deep=True)
     for field in ("fullName", "email", "phone", "location"):
         if getattr(p, field) is None:
-            setattr(p, field, _sourced(data.get(field)))
+            found = _sourced(data.get(field))
+            if field == "location" and found and not reads_as_place(found.value):
+                found = None  # a line of work history ("• Launched ... in, the first ..."), not a home
+            setattr(p, field, found)
     # Keep explicitly associated employer evidence when the local extraction found no jobs.
     # Missing dates/current evidence remain unknown for the Go selector to review.
     title, company = _sourced(data.get("currentTitle")), _sourced(data.get("currentCompany"))

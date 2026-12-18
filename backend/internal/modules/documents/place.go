@@ -3,6 +3,7 @@ package documents
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // FieldPlace is where a candidate lives, read from an address: its town,
@@ -38,6 +39,9 @@ var placeCountries = []struct {
 // Kuala Lumpur, Malaysia" from "Cheras, Kuala Lumpur"). Nothing else may be
 // added: not another country, nor a country from a place of elsewhere.
 func placeFromQuote(value, quote string) bool {
+	if !aPlace(value) {
+		return false
+	}
 	parts := strings.Split(value, ",")
 	whole := squash(quote)
 	if last := squash(parts[len(parts)-1]); last != "" && !strings.Contains(whole, last) {
@@ -59,6 +63,41 @@ func placeFromQuote(value, quote string) bool {
 	}
 	return len(parts) > 0
 }
+
+// aPlace reports whether a value reads as where someone lives (a town, its
+// state and country, or an address), not a line of their work history
+// copied word for word ("• Launched Northwind Pay in, the first corporate
+// internet banking to use Malaysia's Digital ID"): no bullet or list mark,
+// no word only a sentence has, no part longer than an address's, and no
+// longer than an address runs. The CV reader keeps the same rule
+// (reads_as_place in ai/src/hiringplug_ai/parsing/location.py): keep the two alike.
+func aPlace(value string) bool {
+	value = strings.TrimSpace(value)
+	if value == "" || utf8.RuneCountInString(value) > placeAtMost || strings.ContainsAny(value, "@•▪●◦■►✓✔") ||
+		listMark.MatchString(value) || sentenceWord.MatchString(value) {
+		return false
+	}
+	for _, part := range strings.Split(value, ",") {
+		if len(strings.Fields(part)) > partWordsAtMost {
+			return false
+		}
+	}
+	return true
+}
+
+const (
+	placeAtMost     = 120 // an address runs at most this long (the CV reader's _ABOUT)
+	partWordsAtMost = 8   // "No 12 Jalan Contoh 50450 Kuala Lumpur" on one line is 7
+)
+
+var (
+	listMark = regexp.MustCompile(`^[-*–—]\s`)
+	// Words a sentence has and a place does not, written in small letters as
+	// in a sentence ("Trinidad and Tobago", "Isle of Man" and "off Jalan Klang
+	// Lama" are places, so "and", "of" and "off" are not among them).
+	sentenceWord = regexp.MustCompile(`\b(?:the|to|in|for|with|from|by|was|were|are|been|has|have|had|our|my|` +
+		`their|his|her|we|which|who|that|this|into|than|also|while)\b`)
+)
 
 // addedCountry reports whether country may be added to a place's own parts
 // (its town and state, as read): they name one of its states or towns, not
