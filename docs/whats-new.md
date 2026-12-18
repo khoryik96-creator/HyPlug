@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.222.0
+
+- Every call (screening, update, business development, client meeting, reference check, internal interview) now has a Save at the top beside its title, so you can save right after you stop the recording without scrolling down. If the save fails, the page scrolls to the reason.
+
 ## 1.221.0
 
 - Bola's ball can be thrown: drag it out of the top bar and let go, and it flies, bounces off the edges and rests where it stops; the chat then opens on that side. Double-click it where it rests to chat; drop it back on the top bar to put it home.
