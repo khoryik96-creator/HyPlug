@@ -66,6 +66,7 @@ def test_a_places_own_words_are_never_taken_for_a_name_beside_it(line: str) -> N
     text = f"DANA LIM\ndana.lim@example.com\n{line}\nSUMMARY\nAccountant with ten years in audit.\n"
     p = parse_cv(text)
     assert v(p.fullName) == "Dana Lim"
-    assert v(p.location) is not None
-    assert v(p.location).split(",")[0] in line, "the place as it starts, nothing left out"
+    place = v(p.location)
+    assert place is not None
+    assert place.split(",")[0] in line, "the place as it starts, nothing left out"
     assert_grounded(text, p)
