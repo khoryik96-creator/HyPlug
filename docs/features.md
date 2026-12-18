@@ -603,7 +603,9 @@ location, nationality, notice period, skills, work history and education.
 Every value carries the exact CV text it came from, and the server keeps only
 values whose quote is in the CV. Where they live is only ever a place: their town,
 state and country as the CV writes them, never a sentence or a line of their
-work history (1.220.2). A PDF CV whose work history is a table
+work history (1.220.2); a town written beside the name at the top (a header
+in two columns) is never read as part of the name, nor the name as part of
+where they live. A PDF CV whose work history is a table
 (Organization | Role | Location | Client | Industry | Duration, cells wrapped
 over several lines) is read row by row, so each job keeps its own title,
 employer and dates (1.38.0); a heading naming a field of work ("IT

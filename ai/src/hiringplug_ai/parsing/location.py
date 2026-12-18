@@ -17,7 +17,7 @@ from .job_groups import role_title
 from .layout import Line, heading_key
 from .linkedin_pdf import linkedin_marked
 from .residence import ABROAD, COUNTRY_RE, ELSEWHERE_RE
-from .vocab import COMPANY_RE, INSTITUTION_RE, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
+from .vocab import COMPANY_RE, INSTITUTION_RE, PLACES, SG_ESTATES, TABLE_HEADER_RE, WANTS, is_town
 
 # "Address:", "Home Address :", "Alamat Rumah:", "Address | : | ..." (a Word
 # table's row), "Address" and a tab; "Based in Penang" needs no colon.
@@ -235,6 +235,8 @@ def _short_place(address: str) -> str:
     parts = _parts(address)
     if not parts:
         return address[:_ABOUT]
+    if not _known(parts[0]) and (town := _ends_in_town(parts[0])):
+        parts[0] = town  # the name beside it left out
     country = next((p for p in reversed(parts) if is_country(p)), None)
     # The town is the part after the postcode ("47300 Petaling Jaya"), else the first HyPlug
     # knows that is no country but Singapore ("Sydney NSW 2000, Australia": Sydney).
@@ -259,6 +261,21 @@ def _short_place(address: str) -> str:
         if grounded(value := ", ".join(whole), address):
             return _not_shouted(value)[:_ABOUT]
     return address[:_ABOUT]
+
+
+def _ends_in_town(part: str) -> str | None:
+    """The town a part ends with when the words before it are no place or
+    address but a name or title beside it ("DANA LIM Kuala Lumpur": a header
+    in two columns read as one line): "Kuala Lumpur". None for a place's own
+    words ("Bandar Baru Bangi", "Taman Tun Dr Ismail") or an address."""
+    words = part.split()
+    if re.search(r"\d", part) or _STREET_WORDS.search(part):
+        return None
+    for k in range(min(3, len(words) - 1), 0, -1):
+        town, before = " ".join(words[-k:]), words[:-k]
+        if is_town(town) and not any(is_town(w) or w.lower().strip(".,") in PLACES for w in before):
+            return town
+    return None
 
 
 _SHOUTED_WORD = re.compile(r"[A-Z][A-Z']*")

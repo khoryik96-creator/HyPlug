@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.220.2
 
 - A CV's "Lives in" is now only the town, state and country where the candidate lives, never a sentence or a line of their work history (such as a bullet point about a launch). A wrong one read before stays until you edit it.
+- A name at the top of a CV is no longer read with the town written beside it ("Dana Lim Kuala Lumpur"), and "Lives in" no longer starts with the name. Names read wrongly before stay until you edit them.
 
 ## 1.220.1
 
