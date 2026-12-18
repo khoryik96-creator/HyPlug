@@ -76,6 +76,13 @@ type Deps struct {
 	Clients interface {
 		Clients(ctx context.Context, tx pgx.Tx, p authz.Principal, question string) (ClientHistory, error)
 	}
+	// Reader reads the candidates a chat question is about (1.220.0): those
+	// it names by label or whole name and the one open on the recruiter's
+	// screen (at most ReadPeople), as the user may see them, with the open
+	// job it names. Nil: Bola reads none.
+	Reader interface {
+		Read(ctx context.Context, tx pgx.Tx, p authz.Principal, ask ReadAsk) (Read, error)
+	}
 	// Finder finds candidates for the open job a question names (1.217.0):
 	// its possible candidates as its page shows them, as the user may see
 	// them (Found.Asked false: the question asks no such thing). Nil: Bola

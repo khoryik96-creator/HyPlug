@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.220.0
+
+- Bola can now read a candidate for you: ask "is Dana Lim a fit for the DevOps Engineer job?", or "is this candidate any good?" with their page open, and it reads their profile, work history and CV (and the job you name) before answering.
+- It reads only what you may see, with names, contact details and pay taken out, and up to three candidates a question. Earlier "Candidate 2" labels in the chat work too.
+
 ## 1.219.0
 
 - Bola can now open records for you: say or type "open Dana Lim", "go to Northwind" or "buka the Senior Auditor job" and it goes straight to that candidate, job, company or contact, or lists the ones that match and asks which one.

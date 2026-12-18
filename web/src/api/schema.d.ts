@@ -8602,6 +8602,8 @@ export interface components {
             question?: string;
             /** @description Owl's Read page (chat only): what the page in front shows. */
             page?: components["schemas"]["AssistantPage"];
+            /** @description Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them. */
+            candidateId?: string;
         };
         /** @description The page the recruiter has in front, for Owl's Read page: its address, title and text (the text selected, or the page's main text). Emails, links, phone numbers, money amounts and the page's person (a LinkedIn profile's name) are taken out before the AI sees it. */
         AssistantPage: {

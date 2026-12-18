@@ -55,6 +55,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if desk, err = s.deps.Desk.Desk(ctx, tx, p); err != nil {
 				return chat{}, err
 			}
+			if err := s.readFor(ctx, tx, p, q, known, &desk, &out); err != nil {
+				return chat{}, err
+			}
 			if s.deps.Finder != nil {
 				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question))
 				if err != nil {
@@ -62,7 +65,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 				if found.Asked {
 					desk.Found = &found
-					out.usedCV = len(found.Candidates) > 0
+					out.usedCV = out.usedCV || len(found.Candidates) > 0
 					if desk.Names == nil {
 						desk.Names = map[string]string{}
 					}
@@ -152,4 +155,28 @@ func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 		}
 	}
 	return out
+}
+
+// readFor reads the candidates the question is about (1.220.0) onto the desk:
+// their names to take out of what was typed, and whether a CV reached the AI.
+func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, known Labels, desk *Desk, out *chat) error {
+	if s.deps.Reader == nil {
+		return nil
+	}
+	question := deref(q.Question)
+	r, err := s.deps.Reader.Read(ctx, tx, p, ReadAsk{Question: question, Names: NameRuns(question), Labelled: LabelledIn(question, known), OnPage: q.OnPage})
+	if err != nil || len(r.People) == 0 {
+		return err
+	}
+	desk.Read = &r
+	if desk.Names == nil {
+		desk.Names = map[string]string{}
+	}
+	for id, n := range r.Names {
+		desk.Names[id] = n
+	}
+	for _, person := range r.People {
+		out.usedCV = out.usedCV || person.CVText != ""
+	}
+	return nil
 }
