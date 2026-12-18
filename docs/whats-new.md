@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.219.0
+
+- Bola can now open records for you: say or type "open Dana Lim", "go to Northwind" or "buka the Senior Auditor job" and it goes straight to that candidate, job, company or contact, or lists the ones that match and asks which one.
+- It searches HyPlug the way /find does, without the AI, so it works even with no AI set up. "Show me …" opens only a record with that exact name; anything else is asked as a question.
+
 ## 1.218.0
 
 - Bola now tells you when someone new could fit one of your open or on-hold jobs: every hour it checks each job's possible candidates, and a strong or good match it has not seen before shows on your Today list as "Possible match", named, with See them to open the job.

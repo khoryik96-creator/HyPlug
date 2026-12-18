@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useEffect, use
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey, assistantKey } from "../../api/keys";
+import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { AdText } from "../AdText";
 import { withNames } from "./bolaNames";
@@ -10,10 +11,12 @@ import { DictateButton } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
+import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import type { BolaSide } from "./bolaSide";
 
 type Answer = Schemas["AssistantAnswer"];
-type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string };
+/** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
+type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[] };
 
 const chatKey = assistantAnswersKey("chat", "me");
 
@@ -57,6 +60,26 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
     },
   });
+  // "open Dana Lim" (1.219.0): /find's search, then the one record opened or several to choose from.
+  // Nothing found (or "show me …" without a clear one) leaves the words to the AI as a question.
+  const open = useMutation({
+    mutationFn: async ({ said, o }: { said: string; o: OpenAsk }) => ({ said, o, result: await owlFind(client, o.q) }),
+    onSuccess: ({ said, o, result: got }) => {
+      const result = got as { groups?: OwlFound[]; searched?: string[]; error?: string };
+      const pick = pickOpen(result.groups ?? [], o);
+      // Without the AI nothing else can take the words, so "show me …" lists what it found (opening none).
+      if (!enabled && o.soft && !pick.go && pick.choices.length === 0) {
+        const loose = pickOpen(result.groups ?? [], { ...o, soft: false });
+        pick.choices = loose.go ? [loose.go] : loose.choices;
+      }
+      if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate(said); return; }
+      // Through the leave guard: a page that must stay (a call being recorded) asks once, and may keep it.
+      const went = pick.go && goTo(new URL(pick.go.url).hash);
+      setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q: o.q, groups: [], searched: result.searched ?? [],
+        said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) }]);
+      if (went && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
+    },
+  });
   const messages = [...(chat.data ?? [])].reverse();
   const count = messages.length + found.length;
   // Questions and finds in the order they were asked (a find is kept in this chat only).
@@ -77,8 +100,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const unseen = seen.unseen;
 
   const enabled = status.data?.enabled ?? false;
-  const busy = ask.isPending || find.isPending;
-  const isFind = /^\/find\b/i.test(text.trim());
+  const busy = ask.isPending || find.isPending || open.isPending;
+  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null;
   /** A question typed, or spoken (1.213.0: read into words by HyPlug's Whisper and asked at once). */
   const send = (e?: SyntheticEvent, said?: string) => {
     e?.preventDefault();
@@ -86,9 +109,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     if (!q || busy) return; // Enter pressed again while it is still sending
     // Spoken, "find Dana Lim." is a /find too (the full stop Whisper adds left off).
     const findMatch = (said ? /^\/?(?:slash\s+)?find\b[:,]?\s*(.*?)[.!?]*$/i : /^\/find\b\s*(.*)$/i).exec(q);
+    const o = findMatch ? null : openAsk(q);
     if (findMatch) {
       if (findMatch[1]?.trim()) find.mutate(findMatch[1].trim());
-    } else if (enabled) ask.mutate(q);
+    } else if (o) open.mutate({ said: q, o });
+    else if (enabled) ask.mutate(q);
     else { if (said) setText(q); return; }
     if (!said) setText("");
   };
@@ -97,7 +122,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   };
   const other: BolaSide = side === "right" ? "left" : "right";
   const thinking = messages.some((m) => m.status === "queued");
-  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI yet · /find still works" : thinking ? "Thinking…" : "Ready · pass it to Bola";
+  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : thinking ? "Thinking…" : "Ready · pass it to Bola";
   const chevron = (d: string) => (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   );
@@ -123,10 +148,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         <ErrorMessage error={status.error ?? chat.error ?? ask.error} />
         {status.data && !enabled && (
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
-            {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> still works.</p>
+            {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
         )}
         {count === 0 && enabled && (
-          <p className="bola-note">Ask me anything about your recruiting, or type <em>/find</em> and a name, email or phone to search HyPlug.
+          <p className="bola-note">Ask me anything about your recruiting, say <em>open</em> and a name to go to a candidate, job, company or contact,
+            or type <em>/find</em> and a name, email or phone to search HyPlug.
             This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
         )}
         {timeline.map(({ m, f }) => m ? (
@@ -140,9 +166,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           </div>
         ) : (
           <div key={f.id} className="bola-turn">
-            <p className="bola-msg you">/find {f.q}</p>
+            <p className="bola-msg you">{f.said ?? `/find ${f.q}`}</p>
             <BolaSays>
-              {f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
+              {f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
                 ? <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>
                 : f.groups.map((g) => (
                   <div key={g.label} className="bola-found"><strong>{g.label}</strong>
@@ -162,9 +188,24 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>
         </div>
-        <p className="bola-hint"><span><kbd>/find</kbd> a name, email or phone</span><span><kbd>Shift+Enter</kbd> new line</span></p>
+        <p className="bola-hint"><span><kbd>open</kbd> a name · <kbd>/find</kbd> an email or phone</span><span><kbd>Shift+Enter</kbd> new line</span></p>
       </form>
     </section>
+  );
+}
+
+const KIND_NAME: Record<string, string> = { Candidates: "Candidate", "From JobAdder": "JobAdder", Jobs: "Job", Companies: "Company", Contacts: "Contact" };
+
+/** What "open …" did: the record opened, several to choose from, or nothing found. */
+function Opened({ f }: { f: Found }) {
+  const where = (h: OpenHit) => <><a href={h.url}>{h.name}</a><span className="muted"> · {KIND_NAME[h.label] ?? h.label}{h.detail && ` · ${h.detail}`}</span></>;
+  if (f.error) return <p className="warning">{f.error}</p>;
+  if (f.went) return f.stayed ? <p>Stayed on this page: {where(f.went)}</p> : <p>Opened {where(f.went)}</p>;
+  if (!f.choices?.length) return <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>;
+  return (
+    <div className="bola-found"><strong>{f.choices.every((h) => h.alike) ? `Nothing named “${f.q}”. Did you mean:` : f.choices.length === 1 ? "Did you mean:" : "Which one?"}</strong>
+      <ul>{f.choices.map((h) => <li key={h.url}>{where(h)}</li>)}</ul>
+    </div>
   );
 }
 

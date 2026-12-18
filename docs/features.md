@@ -1251,6 +1251,21 @@ Acquisition Lead · Bluewater Logistics", the first three named, **See them**
 opens the job) for 7 days, leaving out anyone since put on the job, marked not
 for it or who withdrew consent; **Done** hides it until someone new is found.
 Bola reads the row like the rest of the Today list, each person as "Candidate n".
+Bola **opens records** (1.219.0): "open Dana Lim", "go to Northwind Trading",
+"take me to Arif Rahman's profile", "buka the Senior Auditor job" (typed or
+spoken) are read in the browser and searched as **/find** does, without the
+AI, in the kinds the person may read. The record found by its whole name, or
+the only one found, is opened (HyPlug's own before the JobAdder archive's;
+never a name only alike, which is offered as "Did you mean"); several are
+listed ("Which one?") with links. A kind named ("the Northwind company",
+"calon Mei Tan") keeps to it, unless nothing of that kind is found ("Contact
+Centre Manager" may be a job). "Show me …" opens only a record with exactly
+that name (with no AI set up it lists what it found). A page that must stay (a
+call being recorded) asks first, and Bola says when it stayed. Nothing found
+passes the words to the AI as an ordinary question
+(or says so when no AI is set up); words that ask about many records ("open
+jobs at Northwind", "show me all open jobs") go to the AI too. On a phone the
+chat folds down to its bar so the record shows.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

@@ -33,6 +33,15 @@ export function guardLeaving(ok: Guard): () => void {
   };
 }
 
+/** Goes to a page inside HyPlug from code (Bola's "open …"), asking the guards once; false: the page stays. */
+export function goTo(hash: string): boolean {
+  if (hash === window.location.hash) return true;
+  if (!mayLeave()) return false;
+  confirmed = hash;
+  window.location.hash = hash;
+  return true;
+}
+
 /** On a change of address inside HyPlug: true (and the old address put back) when the page must stay. */
 export function stayIfGuarded(e: Pick<HashChangeEvent, "oldURL" | "newURL">): boolean {
   const asked = confirmed;
