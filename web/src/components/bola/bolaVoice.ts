@@ -20,6 +20,13 @@ export function saveVoiceOn(on: boolean) {
 const synth = (): SpeechSynthesis | null =>
   typeof window !== "undefined" && "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
 
+// A recording running on the page (Bola's mic, a dictation, a call being
+// recorded) would take Bola's voice in with it, and on a call the other person
+// would hear it: Bola stays silent while one runs, and stops when one starts.
+const RECORDING = ".dictate-mic.on, .recording-bar";
+const STARTS_RECORDING = ".dictate-mic, .record-call-start, .record-call-device";
+const recording = () => document.querySelector(RECORDING) !== null;
+
 /** The computer's own English voice to read with (British or Malaysian first), or null when it has none. */
 export function pickVoice<V extends Pick<SpeechSynthesisVoice, "lang" | "localService" | "default">>(voices: readonly V[]): V | null {
   const own = voices.filter((v) => v.localService);
@@ -48,10 +55,11 @@ export function spoken(text: string): string {
 
 /**
  * Reading aloud for Bola's chat: `on` and `turn` for the switch, `missing`
- * when it was switched on where the computer has no voice of its own (it stays
- * off), `shown` whether the browser can speak, and `hush` to stop at once (a new question,
- * the mic). An answer the chat waits for is read once it is done; answers
- * already there when the chat opens are not.
+ * while it is switched on where the computer has no voice of its own (it reads
+ * once one comes), `shown` whether the browser can speak, and `hush` to stop
+ * at once (a new question). An answer the chat waits for is read once it is
+ * done, unless a recording is running; answers already there when the chat
+ * opens are not.
  */
 export function useBolaVoice(answers: readonly { id: string; status: string }[] | undefined, textOf: (id: string) => string) {
   const [on, setOn] = useState(savedVoiceOn);
@@ -70,23 +78,30 @@ export function useBolaVoice(answers: readonly { id: string; status: string }[] 
   const voice = pickVoice(voices);
   const hush = () => { synth()?.cancel(); };
   useEffect(() => () => { synth()?.cancel(); }, []); // the chat closed: it stops
+  useEffect(() => { // a recording starting anywhere (Bola's mic too, by mouse or keyboard): it stops
+    const starts = (e: Event) => { if (e.target instanceof Element && e.target.closest(STARTS_RECORDING)) synth()?.cancel(); };
+    document.addEventListener("click", starts, true);
+    return () => { document.removeEventListener("click", starts, true); };
+  }, []);
   useEffect(() => {
+    let newest: string | null = null; // answers come newest first: only the newest one done now is read
     for (const a of answers ?? []) {
       if (a.status === "queued") { waiting.current.add(a.id); continue; }
-      if (!waiting.current.delete(a.id) || a.status !== "done" || !on || !voice) continue;
-      const s = synth();
-      const words = spoken(text.current(a.id));
-      if (!s || !words) continue;
-      const u = new SpeechSynthesisUtterance(words);
-      u.voice = voice;
-      u.lang = voice.lang;
-      s.cancel(); // the newest answer, not one behind another
-      s.speak(u);
+      if (waiting.current.delete(a.id) && a.status === "done") newest ??= a.id;
     }
+    const s = synth();
+    if (!newest || !on || !voice || !s || recording()) return;
+    const words = spoken(text.current(newest));
+    if (!words) return;
+    const u = new SpeechSynthesisUtterance(words);
+    u.voice = voice;
+    u.lang = voice.lang;
+    s.cancel(); // the newest answer, not one behind another
+    s.speak(u);
   }, [answers, on, voice]);
   const turn = (next: boolean) => {
-    if (next && !voice) { setMissing(true); return; }
-    setMissing(false); setOn(next); saveVoiceOn(next); if (!next) hush();
+    // Pressed before the browser has its voices: it stays on, and reads once they come.
+    setMissing(next && !voice); setOn(next); saveVoiceOn(next); if (!next) hush();
   };
-  return { on: on && voice !== null, turn, missing, shown: synth() !== null, hush };
+  return { on: on && voice !== null, turn, missing: missing && voice === null, shown: synth() !== null, hush };
 }

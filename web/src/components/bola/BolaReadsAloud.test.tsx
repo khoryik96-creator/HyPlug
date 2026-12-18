@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { Bola } from "./Bola";
 
-vi.mock("../dictation/Dictate", () => ({ DictateButton: () => <button type="button" aria-label="Speak your question to Bola">mic</button> }));
+vi.mock("../dictation/Dictate", () => ({ DictateButton: () => <button type="button" className="dictate-mic" aria-label="Speak your question to Bola">mic</button> }));
 
 const ALLOWED: Permission[] = ["assistant:use", "dictations:create"];
 const at = "2026-12-18T03:30:00Z";
@@ -16,20 +16,23 @@ const answer = (id: string, status: "queued" | "done", text: string | null = nul
 let items: unknown[] = [];
 let said: string[] = [];
 let cancels = 0;
+let voiceList: { lang: string; localService: boolean }[] = [];
+let voicesChanged: (() => void) | null = null;
 
 /** The browser's speech, with the voices given (a computer's own, or only online ones). */
 function voices(list: { lang: string; localService: boolean }[]) {
+  voiceList = list;
   vi.stubGlobal("SpeechSynthesisUtterance", class { voice: unknown = null; lang = ""; constructor(public text: string) {} });
   vi.stubGlobal("speechSynthesis", {
-    getVoices: () => list.map((v) => ({ ...v, default: false, name: v.lang })),
+    getVoices: () => voiceList.map((v) => ({ ...v, default: false, name: v.lang })),
     speak: (u: { text: string }) => { said.push(u.text); },
     cancel: () => { cancels++; },
-    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addEventListener: (_: string, f: () => void) => { voicesChanged = f; }, removeEventListener: () => undefined,
   });
 }
 
 beforeEach(() => {
-  items = []; said = []; cancels = 0;
+  items = []; said = []; cancels = 0; voicesChanged = null;
   localStorage.removeItem("hyplug.bola.voice");
   voices([{ lang: "en-GB", localService: true }]);
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
@@ -76,7 +79,7 @@ describe("Bola reads its answers aloud", () => {
     fireEvent.keyDown(within(chat).getByLabelText("Ask Bola"), { key: "Enter" });
     expect(cancels, "a new question").toBeGreaterThan(before);
     const afterAsk = cancels;
-    fireEvent.pointerDown(within(chat).getByRole("button", { name: "Speak your question to Bola" }));
+    fireEvent.click(within(chat).getByRole("button", { name: "Speak your question to Bola" })); // by mouse or keyboard alike
     expect(cancels, "the mic").toBeGreaterThan(afterAsk);
     const afterMic = cancels;
     fireEvent.click(within(chat).getByRole("button", { name: "Read answers aloud" }));
@@ -97,5 +100,43 @@ describe("Bola reads its answers aloud", () => {
     items = [answer("asa_3", "done", "Not read.")];
     await within(chat).findByText("Not read.", undefined, { timeout: 4000 });
     expect(said).toEqual([]);
+  });
+
+  it("stays silent while a recording runs, as the microphone would take its voice in (a call: the other person would hear it)", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    items = [answer("asa_4", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    const bar = document.body.appendChild(Object.assign(document.createElement("div"), { className: "recording-bar" }));
+    try {
+      items = [answer("asa_4", "done", "Not read over the call.")];
+      await within(chat).findByText("Not read over the call.", undefined, { timeout: 4000 });
+      expect(said).toEqual([]);
+    } finally { bar.remove(); }
+  });
+
+  it("reads only the newest when two answers come in at once", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    items = [answer("asa_6", "queued"), answer("asa_5", "queued")];
+    const chat = await openChat();
+    await within(chat).findAllByRole("status");
+    items = [answer("asa_6", "done", "The newest answer."), answer("asa_5", "done", "An older answer.")];
+    await within(chat).findByText("The newest answer.", undefined, { timeout: 4000 });
+    expect(said).toEqual(["The newest answer."]);
+  });
+
+  it("pressed before the browser has its voices, it stays on and the note goes once they come", async () => {
+    voices([]);
+    items = [answer("asa_7", "queued")];
+    const chat = await openChat();
+    const sw = within(chat).getByRole("button", { name: "Read answers aloud" });
+    fireEvent.click(sw);
+    expect(within(chat).getByText(/has no voice of its own/)).toBeTruthy();
+    voiceList = [{ lang: "en-GB", localService: true }];
+    act(() => { voicesChanged?.(); });
+    expect(within(chat).queryByText(/has no voice of its own/), "the note goes").toBeNull();
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    items = [answer("asa_7", "done", "Read once the voices came.")];
+    await waitFor(() => { expect(said).toEqual(["Read once the voices came."]); }, { timeout: 4000 });
   });
 });

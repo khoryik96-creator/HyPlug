@@ -200,11 +200,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         <div className="bola-pill">
           <textarea ref={box} rows={1} maxLength={1000} aria-label="Ask Bola"
             value={text} onChange={(e) => { setText(e.target.value); }} onKeyDown={keys} />
-          {permissions.includes("dictations:create") && (
-            <span className="bola-mic" onPointerDownCapture={voice.hush}>{/* asking aloud: Bola stops reading */}
-              <DictateButton what="your question to Bola" onText={(said) => { send(undefined, said); }} />
-            </span>
-          )}
+          {permissions.includes("dictations:create") && <DictateButton what="your question to Bola" onText={(said) => { send(undefined, said); }} />}
           <button type="submit" className="bola-send" aria-label="Send" data-tip="Send" disabled={!text.trim() || busy || (!enabled && !isFind)}>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>

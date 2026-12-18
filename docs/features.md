@@ -1287,7 +1287,10 @@ that comes in while the chat is open, folded down too, is read out as soon as
 it is done, with the names as the recruiter sees them and without the marks
 that are only for the screen; answers already there are not. Switching it
 off, asking a new question or pressing the mic stops it at once, and so does
-closing the chat. Only the computer's own voices are used (British or
+closing the chat or starting to record a call; while anything is being
+recorded (a call, or words for the mic) Bola stays silent, so its voice never
+goes into a recording or down the line to the other person. Of two answers
+that come in together only the newest is read. Only the computer's own voices are used (British or
 Malaysian English first), never an online voice, which would send candidates'
 names away; where the computer has none, Bola says so and stays silent.
 
