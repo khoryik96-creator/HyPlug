@@ -58,7 +58,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if err := s.readFor(ctx, tx, p, q, known, &desk, &out); err != nil {
 				return chat{}, err
 			}
-			if s.deps.Finder != nil {
+			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
+			_, outright := AsksToFind(deref(q.Question))
+			if s.deps.Finder != nil && (desk.Read == nil || outright) {
 				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question))
 				if err != nil {
 					return chat{}, err

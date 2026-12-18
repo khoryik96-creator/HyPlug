@@ -78,6 +78,7 @@ func TestBolaReadsTheCandidateAskedAbout(t *testing.T) {
 	assert.Contains(t, byName.all, "The job asked about: Job description\nRun our AWS platform", "the job named, to weigh her against")
 	assert.Equal(t, "Is "+caraLabel+" a fit for the DevOps Engineer role?", byName.question)
 	assert.NotContains(t, byName.all, "SQL Accounting", "nobody else is read")
+	assert.NotContains(t, byName.all, "Possible candidates from HyPlug's own database", "a fit question about her is no search for others")
 	noOneNamed(byName)
 
 	onPage := ask(map[string]any{"question": "Is this candidate any good?", "candidateId": bea.Id})
