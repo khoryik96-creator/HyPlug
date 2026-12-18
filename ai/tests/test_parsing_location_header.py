@@ -5,8 +5,10 @@ number and address here is invented."""
 
 from __future__ import annotations
 
+import pytest
+
 from hiringplug_ai.parsing import parse_cv
-from hiringplug_ai.parsing.location import _not_shouted, grounded
+from hiringplug_ai.parsing.location import _not_shouted, grounded, reads_as_place
 
 from .test_parsing import assert_grounded, v
 
@@ -232,3 +234,52 @@ def test_capitals_read_word_by_word_keeping_two_letter_words() -> None:
     assert _not_shouted("WP KUALA LUMPUR, Malaysia") == "WP Kuala Lumpur, Malaysia"
     assert _not_shouted("KING'S LYNN, NSW") == "King's Lynn, NSW"
     assert _not_shouted("PETALING JAYA-SELANGOR") == "Petaling Jaya-Selangor"
+
+
+_BULLET = "• Launched Northwind Pay in, the first corporate internet banking to use Malaysia's Digital ID"
+
+
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [
+        (
+            "• Launched Northwind Pay in, the first corporate internet banking to use Malaysia's Digital ID",
+            False,
+        ),
+        (
+            "Launched Northwind Pay in, the first corporate internet banking to use Malaysia's Digital ID",
+            False,
+        ),
+        (
+            "LAUNCHED NORTHWIND PAY IN, THE FIRST CORPORATE INTERNET BANKING TO USE MALAYSIA'S DIGITAL ID",
+            False,
+        ),
+        ("- Led a team of five in Kuala Lumpur", False),
+        ("Willing to relocate to Singapore", False),
+        ("dana.lim@example.com, Kuala Lumpur", False),
+        ("Bandar Baru Bangi, Selangor, Malaysia", True),
+        ("Taman Tun Dr Ismail, Kuala Lumpur", True),
+        ("Trinidad and Tobago", True),
+        ("Federal Territory of Labuan, Malaysia", True),
+        ("No. 8, Jalan Teluk Cempedak, 25050 Kuantan, Pahang", True),
+        ("No: 12 Jalan Contoh 50450 Kuala Lumpur", True),
+        ("Lot 5, Jalan 1/2, off Jalan Klang Lama, 58000 Kuala Lumpur", True),
+        ("KUALA LUMPUR, MALAYSIA", True),
+        # A small word in a place's own name: one is a name, two are a sentence.
+        ("Barrow-in-Furness, United Kingdom", True),
+        ("Stoke-by-Nayland", True),
+        ("Sankt Johann in Tirol, Austria", True),
+        ("Stow on the Wold", True),
+        ("Kuala Lumpur with my family", False),
+    ],
+)
+def test_a_place_reads_as_one_and_a_line_of_work_history_does_not(value: str, ok: bool) -> None:
+    # The same cases as the server's TestALineOfWorkHistoryIsNoPlace: keep the two alike.
+    assert reads_as_place(value) is ok
+
+
+def test_a_place_in_a_sentence_is_not_offered_so_the_ai_may_read_it() -> None:
+    # The server refuses "Kuala Lumpur with my family, Malaysia"; offered, it
+    # would keep the AI from being asked for the place (cv_ai.fill).
+    p = parse_cv("DANA LIM\nLiving in Kuala Lumpur with my family\ndana@example.com\n" + JOB)
+    assert p.location is None
