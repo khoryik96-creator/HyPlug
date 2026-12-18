@@ -33,7 +33,7 @@ func (a assistantScreen) Screen(ctx context.Context, tx pgx.Tx, p authz.Principa
 		}
 		j, err := assistantJobs{a.m.Jobs}.ForAssistant(ctx, tx, p, s.ID)
 		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND {
-			return nil, nil
+			return nil, nil //nolint:nilnil // a job removed, or one the user may not see: nothing open
 		}
 		if err != nil {
 			return nil, err
@@ -72,7 +72,7 @@ func (a assistantScreen) Screen(ctx context.Context, tx pgx.Tx, p authz.Principa
 		}
 		c, ok := briefs[s.ID]
 		if !ok {
-			return nil, nil
+			return nil, nil //nolint:nilnil // a contact removed, or one the user may not see: nothing open
 		}
 		out.Title = c.Title // never their name or contact details
 		if !p.Can(api.PermissionCompaniesRead) {
@@ -86,14 +86,14 @@ func (a assistantScreen) Screen(ctx context.Context, tx pgx.Tx, p authz.Principa
 		}
 		return on, err
 	}
-	return nil, nil
+	return nil, nil //nolint:nilnil // a page Bola does not read
 }
 
 // company reads a company's name and what it does onto out (nil: none such).
 func (a assistantScreen) company(ctx context.Context, tx pgx.Tx, out *assistant.OnScreen, id string) (*assistant.OnScreen, error) {
 	c, err := a.m.Companies.ProfileOf(ctx, tx, id)
 	if database.IsNoRows(err) {
-		return nil, nil
+		return nil, nil //nolint:nilnil // a company removed, or one the user may not see
 	}
 	if err != nil {
 		return nil, err
