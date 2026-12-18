@@ -7,18 +7,18 @@ import { useState } from "react";
 
 import { api, type Candidate, type Permission, unwrap } from "../api/client";
 import { loadApplications } from "../api/applications";
-import { applicationInterviewsKey, candidateApplicationsKey, candidateEmailsKey, notesKey } from "../api/keys";
-import { timeAgo } from "../labels";
+import { applicationInterviewsKey, candidateApplicationsKey } from "../api/keys";
 import { CalendarIcon } from "./ActionIcons";
 import { daysInStage, timeInStage, waitTone, when } from "./ApplicationCard";
 import { useStageCategories } from "./stages/categories";
 import { stageLabel, useColumnsOfJobs } from "./stages/columns";
-import { justQueued, lastContact, liveApplications, nextInterview, SHOWN_JOBS } from "./whereNowRules";
+import { ContactLine, useLastContact } from "./LastContact";
+import { liveApplications, nextInterview, SHOWN_JOBS } from "./whereNowRules";
 
-const QUEUED_LOOK_AGAIN = 3000; // ms
-
-export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
+export function WhereNow({ candidate: c, permissions, onMore, now: given, withContact = true }: {
   candidate: Candidate; permissions: Permission[];
+  /** The last contact too; the candidate page shows it beside the status instead (LastContact). */
+  withContact?: boolean;
   /** "+N more": the Jobs tab, with every job. */
   onMore: () => void;
   /** The time to count days from (tests); else when the page opened. */
@@ -43,22 +43,8 @@ export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
       enabled: permissions.includes("interviews:read"),
     })),
   });
-  const notes = useQuery({
-    queryKey: notesKey("candidate", c.id),
-    queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType: "candidate", subjectId: c.id } } })),
-    enabled: permissions.includes("notes:read"),
-  });
-  // Only how each email got on (no subject or message, not counted as shown a salary): who it went to, when, by whom.
-  // One just written is on its way (sent in the background): looked at again until it is sent. Not for one
-  // queued for later (an interview reminder): that would ask every few seconds for days.
-  const emails = useQuery({
-    queryKey: [...candidateEmailsKey(c.id), "contact"],
-    queryFn: async () => unwrap(await api.GET("/v1/emails", { params: { query: { candidateId: c.id, statusOnly: true } } })).items,
-    enabled: permissions.includes("emails:read"),
-    refetchOnWindowFocus: false,
-    refetchInterval: (q) => (justQueued(q.state.data, Date.now()) ? QUEUED_LOOK_AGAIN : false),
-  });
-  const contact = lastContact(notes.data?.items, emails.data, [c.email, c.altEmail]);
+  const found = useLastContact(c, permissions);
+  const contact = withContact ? found : null;
   if (shown.length === 0 && !contact) return null;
 
   return (
@@ -83,7 +69,7 @@ export function WhereNow({ candidate: c, permissions, onMore, now: given }: {
           )}
         </ul>
       )}
-      {contact && <p className="now-contact">Last contact: {contact.kind} {timeAgo(contact.at, now)}{contact.by && `, by ${contact.by}`}</p>}
+      {contact && <ContactLine contact={contact} now={now} />}
     </div>
   );
 }

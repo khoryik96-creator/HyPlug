@@ -6,6 +6,7 @@ import { candidateKey, candidatesKey } from "../api/keys";
 import { Assistant } from "../components/Assistant";
 import { CandidateApplications } from "../components/CandidateApplications";
 import { CandidateBanner } from "../components/CandidateBanner";
+import { LastContact } from "../components/LastContact";
 import { WhereNow } from "../components/WhereNow";
 import { CandidateTabs, type CandidateTab, type CandidateSection } from "../components/CandidateTabs";
 import { useRememberedSection } from "../components/rememberedSection";
@@ -159,7 +160,8 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
         onAdd={() => { setEditing(true); setActive("details"); }}
         canEditSalary={permissions.includes("candidates.compensation:update")}
         onSalary={() => { setEditingSalary(true); setActive("salary"); }}
-        whereNow={<WhereNow candidate={c} permissions={permissions} onMore={() => {
+        lastContact={<LastContact candidate={c} permissions={permissions} />}
+        whereNow={<WhereNow candidate={c} permissions={permissions} withContact={false} onMore={() => {
           setActive("jobs"); // and there, on a phone too: the tabs are further down
           document.getElementById("candidate-tab-jobs")?.focus();
         }} />} />

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -79,6 +82,47 @@ describe("candidate banner", () => {
     expect(sinceText(null)).toBeNull();
     // Calendar days, as the date says: set late yesterday is "1 day", not "today".
     expect(sinceText(new Date(2026, 10, 7, 23, 0).toISOString(), new Date(2026, 10, 8, 9, 0))).toBe("since 7 Nov 2026 · 1 day");
+  });
+
+  it("puts the last contact under the status and its since line", () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(testFieldSettings()));
+    const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    renderWithClient(
+      <CandidateBanner candidate={testCandidate({ availability: "not_looking", availabilitySince: since })} canEdit={false}
+        lastContact={<p className="now-contact">Last contact: call 2 days ago</p>} />,
+    );
+    const column = screen.getByText("Last contact: call 2 days ago").closest(".banner-state");
+    expect(column).toBeTruthy();
+    const lines = within(column as HTMLElement);
+    const sinceLine = lines.getByText(/^since /);
+    const contact = lines.getByText("Last contact: call 2 days ago");
+    // Under it: the since line comes first in the column.
+    expect(sinceLine.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the status beside the name with a long last contact, and leaves no empty column", () => {
+    const style = document.createElement("style");
+    style.textContent = ["theme.css", "styles.css", "candidate-workspace.css"]
+      .map((f) => readFileSync(join(process.cwd(), "src", f), "utf8")).join("\n");
+    document.head.append(style);
+    try {
+      settings();
+      renderWithClient(<CandidateBanner candidate={testCandidate({ availability: "not_looking" })} canEdit={false}
+        lastContact={<p className="now-contact">Last contact: Internal interview from JobAdder 3 months ago, by Nurul Aisyah binti Abdullah</p>} />);
+      const column = document.querySelector<HTMLElement>(".banner-state");
+      if (!column) throw new Error("not rendered");
+      // It takes what is left beside the name, so the long line wraps in it instead of sizing it (and pushing it under the name).
+      expect(getComputedStyle(column).flexGrow).toBe("1");
+      expect(getComputedStyle(column).flexBasis, "not sized by its widest line").not.toBe("auto");
+      cleanup();
+      settings();
+      renderWithClient(<CandidateBanner candidate={testCandidate({ availability: null })} canEdit={false} />);
+      const empty = document.querySelector<HTMLElement>(".banner-state");
+      if (!empty) throw new Error("not rendered");
+      expect(getComputedStyle(empty).display, "no status, no contact: no empty column taking a line").toBe("none");
+    } finally {
+      style.remove();
+    }
   });
 
   it("shows a dash, not \"NA\", where it does not know where they live", () => {
