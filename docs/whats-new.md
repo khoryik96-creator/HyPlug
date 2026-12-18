@@ -23,6 +23,7 @@ number is not the top one here.
 
 - Importing CVs from emails no longer puts different people on one profile: JobAdder sends every application from applications@jobadder.com, and later applicants were merged into the first. Addresses like it now never count as anyone's email.
 - A match by email or LinkedIn under a clearly different name now makes a new candidate. To split a merged profile, use Undo merge in its history (within 30 days), then remove the JobAdder address from its email.
+
 ## 1.220.0
 
 - Bola can now read a candidate for you: ask "is Dana Lim a fit for the DevOps Engineer job?", or "is this candidate any good?" with their page open, and it reads their profile, work history and CV (and the job you name) before answering.
