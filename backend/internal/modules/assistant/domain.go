@@ -62,8 +62,15 @@ type Section struct{ Title, Text string }
 type Question struct {
 	SubjectType, SubjectID, Kind string
 	Question                     *string
-	Page                         *Page  // Owl's Read page (a chat only)
-	OnPage                       string // Bola (1.220.0): the candidate whose page is open in HyPlug (a chat only)
+	Page                         *Page   // Owl's Read page (a chat only)
+	OnPage                       string  // Bola (1.220.0): the candidate whose page is open in HyPlug (a chat only)
+	Screen                       *Screen // Bola (1.224.0): the job, company or contact whose page is open (a chat only)
+}
+
+// Screen is the job, company or contact whose page is open in HyPlug.
+type Screen struct {
+	Type string // job, company or contact
+	ID   string
 }
 
 // Limits on what is sent, in characters.

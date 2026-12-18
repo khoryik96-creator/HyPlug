@@ -200,7 +200,7 @@ func title(s string) string {
 
 // ClientSections is what the AI sees of the client history: the overview,
 // then each client the question names, job by job.
-func ClientSections(h ClientHistory, question string, zone *time.Location) []Section {
+func ClientSections(h ClientHistory, question, onScreen string, zone *time.Location) []Section {
 	if h.NotRead {
 		return []Section{{Title: ClientsTitle, Text: catchUpNotRead}}
 	}
@@ -242,7 +242,15 @@ func ClientSections(h ClientHistory, question string, zone *time.Location) []Sec
 	}
 	out := []Section{{Title: ClientsTitle, Text: strings.TrimSpace(b.String())}}
 
-	for _, id := range NamedClients(question, h.Clients) {
+	named := NamedClients(question, h.Clients)
+	if onScreen != "" && !slices.Contains(named, onScreen) { // the client open on screen (1.224.0), first
+		if slices.ContainsFunc(h.Clients, func(c ClientRecord) bool { return c.ID == onScreen }) {
+			named = append([]string{onScreen}, named...)
+		} else {
+			out = append(out, Section{Title: "Jobs for the client open on screen", Text: "None among the jobs read: the agency has had no job from them yet."})
+		}
+	}
+	for _, id := range named {
 		i := slices.IndexFunc(h.Clients, func(c ClientRecord) bool { return c.ID == id })
 		c := h.Clients[i]
 		t := totalsOf(c)

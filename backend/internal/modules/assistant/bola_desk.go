@@ -27,6 +27,7 @@ type Desk struct {
 	NotRead []string          // what they may not see ("the Today list"), so nothing is known of it
 	Found   *Found            // the candidates found for a job the question asks about (1.217.0); nil: none asked
 	Read    *Read             // the candidates the question is about, read in full (1.220.0); nil: none
+	Screen  *OnScreen         // the job, company or contact open on screen (1.224.0); nil: none
 }
 
 // ToDo is one row of the Today list.
@@ -145,6 +146,7 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 	}
 	shown = append(shown, foundIDs(d.Found)...)
 	shown = append(shown, readIDs(d.Read)...)
+	shown = append(shown, screenIDs(d.Screen)...)
 	labels := labelsFor(known, shown)
 	text := deskText(d, labels)
 	day := func(t time.Time) string { return t.In(zone).Format("Mon 2 Jan 2006") }
@@ -216,6 +218,7 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 		out = append(out, *f)
 	}
 	out = append(out, readSections(d.Read, labels)...)
+	out = append(out, screenSections(d.Screen, labels, text, day)...)
 	if len(clientOrder) > 0 {
 		b.Reset()
 		for _, c := range clientOrder {

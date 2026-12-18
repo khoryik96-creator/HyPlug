@@ -1285,6 +1285,18 @@ documents:read; otherwise profiles only, and Bola says so), at most three, each
 as "Candidate n", without names, contact details or any money amounts. The
 open job the question names comes with them, to weigh them against. An answer
 that read a CV is kept for those who may read CVs.
+Bola **sees the page you are on** (1.224.0): with a job, company or contact
+open (on its own page or one of its pages, such as a contact's call), the
+chat tells Bola which one, and HyPlug reads it as the recruiter may see it;
+nothing on the screen itself is sent. A job comes with its details and the
+candidates still in its running, each as "Candidate n" ("who is furthest
+along on this job?"); a company with its industry and what it does, and what
+the agency did for it written out job by job, as when a question names the
+client ("how are we doing with this client?"); a contact with their job title
+and their company, read as a company is. Never salary or other money amounts,
+contact details, candidates' names or the contact's name. A record the
+recruiter may not see is said to be unknown; on a list or the dashboard
+nothing more is read than before.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

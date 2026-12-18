@@ -51,8 +51,8 @@ func TestBolaKnowsWhichClientsAQuestionNames(t *testing.T) {
 }
 
 func TestBolaClientHistoryGivesFillRateAndStaysShort(t *testing.T) {
-	assert.Equal(t, []Section{{Title: ClientsTitle, Text: catchUpNotRead}}, ClientSections(ClientHistory{NotRead: true}, "", nil))
-	assert.Equal(t, "No jobs yet: nothing done for any client.", ClientSections(ClientHistory{}, "", nil)[0].Text)
+	assert.Equal(t, []Section{{Title: ClientsTitle, Text: catchUpNotRead}}, ClientSections(ClientHistory{NotRead: true}, "", "", nil))
+	assert.Equal(t, "No jobs yet: nothing done for any client.", ClientSections(ClientHistory{}, "", "", nil)[0].Text)
 
 	since := deskNow.AddDate(-1, 0, 0)
 	days := 21
@@ -61,7 +61,7 @@ func TestBolaClientHistoryGivesFillRateAndStaysShort(t *testing.T) {
 	nw.Jobs[0].Added, nw.Jobs[0].Submitted, nw.Jobs[0].Interviewed, nw.Jobs[0].Offered, nw.Jobs[0].Placed = 10, 4, 2, 1, 1
 	nw.Jobs[0].DaysToFill = &days
 	h := ClientHistory{Since: &since, More: true, Clients: []ClientRecord{clientWith("co_bw", "Bluewater Logistics", "open"), nw}}
-	out := ClientSections(h, "Northwind?", time.UTC)
+	out := ClientSections(h, "Northwind?", "", time.UTC)
 	assert.Len(t, out, 2)
 	text := deskWords(out)
 	assert.Contains(t, text, "Every job of any status since 17 Dec 2025 (older jobs were not read).")
@@ -74,12 +74,12 @@ func TestBolaClientHistoryGivesFillRateAndStaysShort(t *testing.T) {
 
 	assert.NotContains(t, text, "count only the candidates the recruiter may see", "all candidates seen: the agency's own figures")
 	h.Partial = true
-	text = deskWords(ClientSections(h, "Northwind?", time.UTC))
+	text = deskWords(ClientSections(h, "Northwind?", "", time.UTC))
 	assert.Contains(t, text, "Clients without a job are not listed. Candidates, placements and days to fill count only the candidates the recruiter may see")
 	assert.Contains(t, text, "offer to placed 100%).\nCandidates, placements and days to fill count only", "in the client's own section too")
 
 	h.NoFunnel = true
-	text = deskWords(ClientSections(h, "Northwind?", time.UTC))
+	text = deskWords(ClientSections(h, "Northwind?", "", time.UTC))
 	assert.NotContains(t, text, "added", "no candidate counts without the pipeline")
 	assert.NotContains(t, text, "placed;")
 
@@ -93,7 +93,7 @@ func TestBolaClientHistoryGivesFillRateAndStaysShort(t *testing.T) {
 		big.Jobs[i].Status = "filled"
 	}
 	lots = append(lots, big)
-	text = deskWords(ClientSections(ClientHistory{Clients: lots}, "Bluewater", time.UTC))
+	text = deskWords(ClientSections(ClientHistory{Clients: lots}, "Bluewater", "", time.UTC))
 	assert.Contains(t, text, "(and 6 more clients with fewer jobs, not listed)")
 	assert.Contains(t, text, "(and 3 older jobs, not listed)")
 	assert.NotContains(t, text, "Job 41:")
@@ -106,7 +106,7 @@ func TestBolaClientHistoryLeavesAmountsOutOfJobTitles(t *testing.T) {
 		{Title: "Sales Exec basic 4500 + comm", Status: "closed", Opened: deskNow},
 		{Title: "HR Manager (8500-9500), 5 years", Status: "closed", Opened: deskNow},
 	}}
-	text := deskWords(ClientSections(ClientHistory{Clients: []ClientRecord{c}}, "northwind", time.UTC))
+	text := deskWords(ClientSections(ClientHistory{Clients: []ClientRecord{c}}, "northwind", "", time.UTC))
 	for _, amount := range []string{"8,000", "8000", "4500", "8500", "9500"} {
 		assert.NotContains(t, text, amount)
 	}

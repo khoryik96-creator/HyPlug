@@ -58,6 +58,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if err := s.readFor(ctx, tx, p, q, known, &desk, &out); err != nil {
 				return chat{}, err
 			}
+			if err := s.screenFor(ctx, tx, p, q, &desk); err != nil {
+				return chat{}, err
+			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
 			_, outright := AsksToFind(deref(q.Question))
 			if s.deps.Finder != nil && (!aboutThem(desk.Read, deref(q.Question)) || outright) {
@@ -85,7 +88,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				if err != nil {
 					return chat{}, err
 				}
-				out.sections = append(out.sections, ClientSections(h, deref(q.Question), s.deps.Zone)...)
+				out.sections = append(out.sections, ClientSections(h, deref(q.Question), ScreenClient(desk.Screen), s.deps.Zone)...)
 			}
 		}
 		// The names of the chat's earlier candidates too, to take them out of what was typed.
@@ -183,6 +186,26 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	}
 	for _, person := range r.People {
 		out.usedCV = out.usedCV || person.CVText != ""
+	}
+	return nil
+}
+
+// screenFor reads the job, company or contact open on the recruiter's
+// screen (1.224.0) onto the desk, with its candidates' names to take out.
+func (s *Service) screenFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, desk *Desk) error {
+	if s.deps.Screen == nil || q.Screen == nil {
+		return nil
+	}
+	on, err := s.deps.Screen.Screen(ctx, tx, p, *q.Screen)
+	if err != nil || on == nil {
+		return err
+	}
+	desk.Screen = on
+	if desk.Names == nil {
+		desk.Names = map[string]string{}
+	}
+	for id, n := range on.Names {
+		desk.Names[id] = n
 	}
 	return nil
 }

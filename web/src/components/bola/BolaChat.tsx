@@ -12,6 +12,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
+import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import type { BolaSide } from "./bolaSide";
 
 type Answer = Schemas["AssistantAnswer"];
@@ -20,8 +21,6 @@ type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: 
 
 const chatKey = assistantAnswersKey("chat", "me");
 
-/** The candidate whose page (or a page of theirs, such as the screening call) is open, if any. */
-const onCandidatePage = () => /^#\/candidates\/(cand_[0-9a-z]+)(?:[/?]|$)/.exec(window.location.hash)?.[1];
 
 /** The chat's answers, oldest first, waiting ones asked again every 2 seconds. */
 export function useBolaChat(enabled: boolean) {
@@ -53,8 +52,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const ask = useMutation({
     mutationFn: async (question: string) => {
       const candidateId = onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
+      const onScreen = onScreenPage(); // 1.224.0: or the job, company or contact ("who is furthest along on this job?")
       return unwrap(await api.POST("/v1/assistant/answers", {
-        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...(candidateId ? { candidateId } : {}) },
+        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...(candidateId ? { candidateId } : {}), ...(onScreen ? { onScreen } : {}) },
       }));
     },
     onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },

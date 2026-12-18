@@ -83,6 +83,12 @@ type Deps struct {
 	Reader interface {
 		Read(ctx context.Context, tx pgx.Tx, p authz.Principal, ask ReadAsk) (Read, error)
 	}
+	// Screen reads the job, company or contact whose page is open (1.224.0),
+	// as the user may see it (nil: none to read, removed, or one they may
+	// not see). Nil: Bola reads none.
+	Screen interface {
+		Screen(ctx context.Context, tx pgx.Tx, p authz.Principal, s Screen) (*OnScreen, error)
+	}
 	// Finder finds candidates for the open job a question names (1.217.0):
 	// its possible candidates as its page shows them, as the user may see
 	// them (Found.Asked false: the question asks no such thing). Nil: Bola
