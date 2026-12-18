@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/call-save-top (1.222.0, PR #193), claude/bola-voice (1.223.0), claude/bola-screen (1.224.0)
 - Touches: web/src/components/bola/*, the call forms (ScreeningForm.tsx, CallNoteForm.tsx), the assistant's chat context for the open page (assistant module, app/assistant_*.go, contacts' brief)
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: 1.221.0 merged (throw the ball); 1.222.0 waiting for its checks (PR #193); 1.223.0 reviewed and its findings fixed, version next; 1.224.0 being built (contract and assistant side started)
-- Next: merge 1.222.0, then 1.223.0; finish 1.224.0 (the app's reader for the open job, company or contact, the web side, tests), review, merge
+- State: 1.222.0 merged (Save at the top of every call); 1.223.0 waiting for its checks (PR #194); 1.224.0 (Bola sees the page you are on) built, reviewed and its findings fixed on claude/bola-screen
+- Next: merge 1.223.0; then merge main into claude/bola-screen (docs/features.md conflicts), set VERSION 1.224.0, What's new and roadmap, full checks, PR, merge
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
