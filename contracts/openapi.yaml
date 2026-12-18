@@ -13469,6 +13469,13 @@ components:
           description: >
             Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them.
 
+        documentId:
+          type: string
+          maxLength: 40
+          pattern: '^doc_[0-9a-z]+$'
+          description: >
+            Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.
+
         onScreen:
           allOf: [{$ref: '#/components/schemas/AssistantOnScreen'}]
           description: >

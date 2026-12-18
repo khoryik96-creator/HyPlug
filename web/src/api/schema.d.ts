@@ -8604,6 +8604,8 @@ export interface components {
             page?: components["schemas"]["AssistantPage"];
             /** @description Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them. */
             candidateId?: string;
+            /** @description Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV. */
+            documentId?: string;
             /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
             onScreen?: components["schemas"]["AssistantOnScreen"];
         };
