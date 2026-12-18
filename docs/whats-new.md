@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.220.2
+
+- A CV's "Lives in" is now only the town, state and country where the candidate lives, never a sentence or a line of their work history (such as a bullet point about a launch). A wrong one read before stays until you edit it.
+
 ## 1.220.1
 
 - Imported CVs no longer put different people on one profile: details now come only from the CV, never from who sent it by email or WhatsApp (JobAdder sends every application from applications@jobadder.com, so later applicants were merged into the first).
