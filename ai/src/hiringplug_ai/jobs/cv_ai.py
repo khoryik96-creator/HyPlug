@@ -16,9 +16,9 @@ FULL_SYSTEM = """You read CVs for a recruitment agency in Malaysia. Return ONLY 
 For each field give {"value": ..., "quote": ...} where quote is copied exactly from the CV text,
 or null when the CV does not say. Never guess.
 Fields: fullName, email, phone, location, currentTitle, currentCompany.
-location is where the candidate lives: its value is the town, state and country ("Kajang, Selangor,
-Malaysia"), from their address or contact details; never a sentence or a line of their work history,
-and null when the CV gives no home town.
+location is where the candidate lives, from their address or contact details: its value is the
+town, state and country as the CV writes them ("Kajang, Selangor"), adding none the CV does not
+say; never a sentence or a line of their work history, and null when the CV gives no home town.
 email and phone are the candidate's own: never a referee's (under References or Referees, or
 next to a referee's name), and phone is never an identity card (IC, NRIC) or passport number.
 Extract title/company only when their association is explicit.

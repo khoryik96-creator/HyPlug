@@ -84,6 +84,12 @@ func TestALineOfWorkHistoryIsNoPlace(t *testing.T) {
 		{"No: 12 Jalan Contoh 50450 Kuala Lumpur", true},
 		{"Lot 5, Jalan 1/2, off Jalan Klang Lama, 58000 Kuala Lumpur", true},
 		{"KUALA LUMPUR, MALAYSIA", true},
+		// A small word in a place's own name: one is a name, two are a sentence.
+		{"Barrow-in-Furness, United Kingdom", true},
+		{"Stoke-by-Nayland", true},
+		{"Sankt Johann in Tirol, Austria", true},
+		{"Stow on the Wold", true},
+		{"Kuala Lumpur with my family", false},
 	} {
 		assert.Equal(t, c.ok, ValueFromQuote(FieldPlace, c.value, c.value), "%q", c.value)
 	}

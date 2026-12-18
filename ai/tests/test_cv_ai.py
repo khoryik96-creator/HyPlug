@@ -135,6 +135,7 @@ def test_a_line_of_work_history_is_never_where_someone_lives() -> None:
     got = cv_ai.fill(profile, cv, ai)
     assert got.profile.location is None
     assert "never a sentence or a line of their work history" in ai.calls[0][0]
+    assert "adding none the CV does not" in ai.calls[0][0]  # the server keeps only what the CV says
 
 
 def test_a_home_town_the_ai_finds_is_kept() -> None:

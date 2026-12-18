@@ -265,8 +265,21 @@ _BULLET = "• Launched Northwind Pay in, the first corporate internet banking t
         ("No: 12 Jalan Contoh 50450 Kuala Lumpur", True),
         ("Lot 5, Jalan 1/2, off Jalan Klang Lama, 58000 Kuala Lumpur", True),
         ("KUALA LUMPUR, MALAYSIA", True),
+        # A small word in a place's own name: one is a name, two are a sentence.
+        ("Barrow-in-Furness, United Kingdom", True),
+        ("Stoke-by-Nayland", True),
+        ("Sankt Johann in Tirol, Austria", True),
+        ("Stow on the Wold", True),
+        ("Kuala Lumpur with my family", False),
     ],
 )
 def test_a_place_reads_as_one_and_a_line_of_work_history_does_not(value: str, ok: bool) -> None:
     # The same cases as the server's TestALineOfWorkHistoryIsNoPlace: keep the two alike.
     assert reads_as_place(value) is ok
+
+
+def test_a_place_in_a_sentence_is_not_offered_so_the_ai_may_read_it() -> None:
+    # The server refuses "Kuala Lumpur with my family, Malaysia"; offered, it
+    # would keep the AI from being asked for the place (cv_ai.fill).
+    p = parse_cv("DANA LIM\nLiving in Kuala Lumpur with my family\ndana@example.com\n" + JOB)
+    assert p.location is None
