@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type Box, DRAG_FROM, type Sample, type Vec, atRest, clampTo, overTopBar, releaseVelocity, step } from "./bolaThrow";
+import { type Box, DRAG_FROM, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
 import { clearSpot, saveSpot, savedSpot } from "./bolaSide";
 
 const win = (): Box => ({ w: window.innerWidth, h: window.innerHeight });
 const barBottom = () => document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 56;
-const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const calm = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const JUST_DRAGGED_MS = 500; // a double-click this soon after a drag is part of the drag
 
 /**
@@ -72,7 +72,8 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
       dragging.current = false;
       dragEnd.current = u.timeStamp;
       const p = pos.current ?? clampTo({ x: r.left, y: r.top }, win());
-      fly(p, u.type === "pointercancel" || calm() ? { x: 0, y: 0 } : releaseVelocity(samples));
+      const letGo = { x: u.clientX, y: u.clientY, t: u.timeStamp };
+      fly(p, u.type === "pointercancel" || calm() ? { x: 0, y: 0 } : throwVelocity(samples, letGo));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", done);

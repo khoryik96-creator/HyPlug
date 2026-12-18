@@ -29,6 +29,12 @@ export function releaseVelocity(samples: Sample[]): Vec {
   return speed > MAX_SPEED ? { x: (v.x / speed) * MAX_SPEED, y: (v.y / speed) * MAX_SPEED } : v;
 }
 
+/** The speed a ball is let go at: the pointer's last moves up to the moment
+ * it is let go, so a ball held still, then let go, is not thrown. */
+export function throwVelocity(moves: Sample[], letGo: Sample): Vec {
+  return releaseVelocity([...moves, letGo]);
+}
+
 /** Where the ball may be: inside the window, off its very edge. */
 export function clampTo(p: Vec, box: Box): Vec {
   const maxX = Math.max(EDGE, box.w - BALL - EDGE), maxY = Math.max(EDGE, box.h - BALL - EDGE);

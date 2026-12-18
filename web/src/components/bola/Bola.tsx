@@ -16,7 +16,8 @@ import "./bolaLook.css";
  * back. The chat folds down to a small bar at the bottom (1.214.0), as
  * LinkedIn's does, and opens up again from it. The ball can be dragged out
  * of the bar and thrown (1.221.0): it rests where it lands, the chat docks on
- * that side, and dropped on the top bar it goes home. Only for those who may
+ * that side (standing in for the ball until it closes or folds down), and
+ * dropped on the top bar it goes home. Only for those who may
  * use the AI assistant.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
@@ -36,7 +37,8 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const close = () => { setOpen(false); setMin(false); requestAnimationFrame(() => { ball.current?.focus(); }); };
   return (
     <>
-      {((b) => (at ? createPortal(b, document.body) : b))( // thrown, it floats above the page (and the chat)
+      {/* thrown, it floats above the page; while the chat is open the chat stands in for it */}
+      {!(at && open && !min) && ((b) => (at ? createPortal(b, document.body) : b))(
         <BolaBall open={open} thinking={thinking} ballRef={ball} at={at} dragged={dragged}
           onPress={(e) => { press(e, e.currentTarget); }}
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
