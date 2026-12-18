@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.223.0
+
+- Bola can read its answers aloud: switch on the speaker in the chat's header (off at first, and remembered in that browser). It uses only your computer's own voice, stays silent while a call or the mic is recording, and stops when you ask again or press the mic.
+
 ## 1.222.0
 
 - Every call (screening, update, business development, client meeting, reference check, internal interview) now has a Save at the top beside its title, so you can save right after you stop the recording without scrolling down. If the save fails, the page scrolls to the reason.
