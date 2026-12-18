@@ -8604,6 +8604,13 @@ export interface components {
             page?: components["schemas"]["AssistantPage"];
             /** @description Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them. */
             candidateId?: string;
+            /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
+            onScreen?: components["schemas"]["AssistantOnScreen"];
+        };
+        AssistantOnScreen: {
+            /** @enum {string} */
+            type: "job" | "company" | "contact";
+            id: string;
         };
         /** @description The page the recruiter has in front, for Owl's Read page: its address, title and text (the text selected, or the page's main text). Emails, links, phone numbers, money amounts and the page's person (a LinkedIn profile's name) are taken out before the AI sees it. */
         AssistantPage: {

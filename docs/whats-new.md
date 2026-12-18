@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.224.0
+
+- Bola now knows which job, company or contact page you have open. Ask "who is furthest along on this job?", "find candidates for this job" or "how are we doing with this client?" without typing the name. It reads only what you may see, and never salary, contact details or names.
+
 ## 1.223.0
 
 - Bola can read its answers aloud: switch on the speaker in the chat's header (off at first, and remembered in that browser). It uses only your computer's own voice, stays silent while a call or the mic is recording, and stops when you ask again or press the mic.

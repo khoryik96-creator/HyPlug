@@ -864,6 +864,20 @@ class AssistantStatus(BaseModel):
     ]
 
 
+class Type(StrEnum):
+    job = "job"
+    company = "company"
+    contact = "contact"
+
+
+class AssistantOnScreen(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Type
+    id: Annotated[str, Field(max_length=40)]
+
+
 class AssistantPage(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -10375,7 +10389,7 @@ class SharedActivity(BaseModel):
     userIds: Annotated[list[UserId], Field(description="Everyone credited with it (two or more).")]
 
 
-class Type(StrEnum):
+class Type1(StrEnum):
     candidate = "candidate"
     contact = "contact"
     company = "company"
@@ -10383,7 +10397,7 @@ class Type(StrEnum):
 
 
 class ActivityRecord(BaseModel):
-    type: Type
+    type: Type1
     id: str
     name: str
     detail: Annotated[
@@ -11320,6 +11334,12 @@ class AssistantQuestion(BaseModel):
         Field(
             description='Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them.\n',
             max_length=40,
+        ),
+    ] = None
+    onScreen: Annotated[
+        AssistantOnScreen | None,
+        Field(
+            description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.\n'
         ),
     ] = None
 

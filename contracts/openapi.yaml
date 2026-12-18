@@ -13469,6 +13469,18 @@ components:
           description: >
             Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them.
 
+        onScreen:
+          allOf: [{$ref: '#/components/schemas/AssistantOnScreen'}]
+          description: >
+            Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.
+
+    AssistantOnScreen:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type: {type: string, enum: [job, company, contact]}
+        id: {type: string, maxLength: 40}
     AssistantPage:
       type: object
       additionalProperties: false

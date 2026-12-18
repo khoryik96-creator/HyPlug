@@ -115,13 +115,14 @@ func (q *Queries) CompanyContactsWithEmail(ctx context.Context, companyID string
 }
 
 const contactBriefs = `-- name: ContactBriefs :many
-SELECT id, first_name, last_name, company_id, email, phone, mobile FROM contact WHERE id = ANY($1::text[])
+SELECT id, first_name, last_name, title, company_id, email, phone, mobile FROM contact WHERE id = ANY($1::text[])
 `
 
 type ContactBriefsRow struct {
 	ID        string
 	FirstName string
 	LastName  string
+	Title     *string
 	CompanyID string
 	Email     *string
 	Phone     *string
@@ -141,6 +142,7 @@ func (q *Queries) ContactBriefs(ctx context.Context, ids []string) ([]ContactBri
 			&i.ID,
 			&i.FirstName,
 			&i.LastName,
+			&i.Title,
 			&i.CompanyID,
 			&i.Email,
 			&i.Phone,

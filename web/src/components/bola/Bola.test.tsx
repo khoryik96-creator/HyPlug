@@ -135,6 +135,12 @@ describe("Bola", () => {
       fireEvent.keyDown(box, { key: "Enter" });
       await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
       expect(sentBody(post, 1), "no candidate open: none sent").not.toHaveProperty("candidateId");
+      expect(sentBody(post, 1), "nor anything else").not.toHaveProperty("onScreen");
+      window.location.hash = "#/contacts/cont_4q/calls/bd"; // 1.224.0: a job, company or contact open
+      fireEvent.change(box, { target: { value: "What is this contact hiring for?" } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      await waitFor(() => { expect(post).toHaveBeenCalledTimes(3); });
+      expect(sentBody(post, 2)).toMatchObject({ question: "What is this contact hiring for?", onScreen: { type: "contact", id: "cont_4q" } });
     } finally { window.location.hash = ""; }
   });
 
