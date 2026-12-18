@@ -1192,6 +1192,10 @@ The chat can be **minimised** (1.214.0): it folds into a small bar at the
 bottom, as a LinkedIn chat does, and opens again with a click on the bar or a
 double-click on the ball; an answer that comes in meanwhile shows as "New
 answer" on the bar.
+Bola **answers as in a chat** (1.220.3): the answer first, in one to three
+sentences or up to five short points, about 100 words at most (the
+companion's side panel too); more only when asked ("in detail", "explain",
+"tell me more", a draft or a full list).
 Bola **reads HyPlug** (1.215.0), as a personal assistant would: a question in
 the chat (not one sent with a web page from the companion) also gets the
 person's Today list, their open jobs (the agency's when they own none) with how

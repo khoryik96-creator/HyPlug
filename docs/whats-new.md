@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.220.3
+
+- Bola's chat answers are short now, as in a chat: the answer first, in a few sentences or points, about 100 words at most. Ask "in detail", "explain" or "tell me more" when you want more.
+
 ## 1.220.2
 
 - A CV's "Lives in" is now only the town, state and country where the candidate lives, never a sentence or a line of their work history (such as a bullet point about a launch). A wrong one read before stays until you edit it.
