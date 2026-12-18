@@ -3872,7 +3872,12 @@ with another name makes a new candidate put on the list of possible
 duplicates (the one duplicate check, under Candidates). A CV imported from a
 WhatsApp chat or an Outlook email also sends who sent it, so the chat's
 number or the sender's address fills an empty phone or email when the names
-agree. On a candidate's page, when a CV's details (or an edit) give an
+agree. A shared address never counts (1.220.1): the one a job board or
+tracking system sends every application from ("Lutz Koller
+<applications@jobadder.com>": JobAdder's, JobStreet's, Indeed's...) or a
+team's or system's (applications@, careers@, no-reply@); and the same email or
+LinkedIn profile under a clearly different name makes a new candidate instead
+of merging two people. On a candidate's page, when a CV's details (or an edit) give an
 email another candidate has, the message names them and, for those who may
 merge, offers **Merge into** them: this candidate's CVs, jobs and notes move
 there, their empty fields are filled, this one is deleted and their page

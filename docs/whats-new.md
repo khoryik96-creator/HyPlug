@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.220.1
+
+- Importing CVs from emails no longer puts different people on one profile: JobAdder sends every application from applications@jobadder.com, and later applicants were merged into the first. Addresses like it now never count as anyone's email.
+- A match by email or LinkedIn under a clearly different name now makes a new candidate. To split a merged profile, use Undo merge in its history (within 30 days), then remove the JobAdder address from its email.
+
 ## 1.219.0
 
 - Bola can now open records for you: say or type "open Dana Lim", "go to Northwind" or "buka the Senior Auditor job" and it goes straight to that candidate, job, company or contact, or lists the ones that match and asks which one.
