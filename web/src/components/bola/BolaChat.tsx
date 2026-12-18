@@ -20,6 +20,9 @@ type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: 
 
 const chatKey = assistantAnswersKey("chat", "me");
 
+/** The candidate whose page (or a page of theirs, such as the screening call) is open, if any. */
+const onCandidatePage = () => /^#\/candidates\/(cand_[0-9a-z]+)(?:[/?]|$)/.exec(window.location.hash)?.[1];
+
 /** The chat's answers, oldest first, waiting ones asked again every 2 seconds. */
 export function useBolaChat(enabled: boolean) {
   return useQuery({
@@ -48,9 +51,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const box = useRef<HTMLTextAreaElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const ask = useMutation({
-    mutationFn: async (question: string) => unwrap(await api.POST("/v1/assistant/answers", {
-      body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000) },
-    })),
+    mutationFn: async (question: string) => {
+      const candidateId = onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
+      return unwrap(await api.POST("/v1/assistant/answers", {
+        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...(candidateId ? { candidateId } : {}) },
+      }));
+    },
     onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },
   });
   const find = useMutation({
@@ -151,7 +157,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
         )}
         {count === 0 && enabled && (
-          <p className="bola-note">Ask me anything about your recruiting, say <em>open</em> and a name to go to a candidate, job, company or contact,
+          <p className="bola-note">Ask me anything about your recruiting, or about a candidate by name (or the one you have open),
+            say <em>open</em> and a name to go to a candidate, job, company or contact,
             or type <em>/find</em> and a name, email or phone to search HyPlug.
             This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
         )}

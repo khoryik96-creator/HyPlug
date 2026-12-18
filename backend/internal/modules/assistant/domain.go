@@ -62,7 +62,8 @@ type Section struct{ Title, Text string }
 type Question struct {
 	SubjectType, SubjectID, Kind string
 	Question                     *string
-	Page                         *Page // Owl's Read page (a chat only)
+	Page                         *Page  // Owl's Read page (a chat only)
+	OnPage                       string // Bola (1.220.0): the candidate whose page is open in HyPlug (a chat only)
 }
 
 // Limits on what is sent, in characters.
@@ -118,8 +119,14 @@ func CleanQuestion(q *string, person redact.Identity) *string {
 // history, education and the CV's text (empty when none was read or the
 // user may not see documents), each without contact details or names.
 func CandidateSections(c Candidate, cvText string) []Section {
+	return candidateSectionsAs(c, cvText, "the candidate", maxCVText)
+}
+
+// candidateSectionsAs is CandidateSections with the candidate called name
+// ("Candidate 3" in Bola's chat) and the CV's text clipped to cvMax.
+func candidateSectionsAs(c Candidate, cvText, name string, cvMax int) []Section {
 	id := redact.IdentityOf(c.Name, c.Email, c.Phone).With(c.AltEmail, c.AltPhone)
-	clean := func(s string) string { return redact.WithoutSalary(redact.Scrub(s, id)) }
+	clean := func(s string) string { return redact.WithoutSalary(redact.ScrubWith(s, id, name)) }
 
 	var profile []string
 	line := func(label string, v *string) {
@@ -161,7 +168,7 @@ func CandidateSections(c Candidate, cvText string) []Section {
 		out = append(out, Section{Title: "Education", Text: strings.TrimSpace(clean(b.String()))})
 	}
 	if t := strings.TrimSpace(cvText); t != "" {
-		out = append(out, Section{Title: cvSectionTitle, Text: clip(clean(t), maxCVText)})
+		out = append(out, Section{Title: cvSectionTitle, Text: clip(clean(t), cvMax)})
 	}
 	return out
 }
