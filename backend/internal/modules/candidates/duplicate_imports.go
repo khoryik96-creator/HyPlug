@@ -30,7 +30,7 @@ type Sender struct{ Name, Phone, Email string }
 // and a clearly different name is two people too, not merged). The sender's number and address count as the candidate's only
 // when the sender's name agrees with the CV's: they are checked too, and fill
 // an empty phone or email (nothing is changed); a shared address never counts
-// (1.220.1: "Lutz Koller <applications@jobadder.com>" is JobAdder's, sent
+// (1.220.1: "Dana Lim <applications@jobadder.com>" is JobAdder's, sent
 // for every applicant). finalID is the candidate the file now belongs to.
 func (m *Module) SettleCV(ctx context.Context, tx pgx.Tx, id string, cv FromCV, sender Sender) (finalID string, joined bool, err error) {
 	if _, err := m.FillFromCV(ctx, tx, id, cv); err != nil {

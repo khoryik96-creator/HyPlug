@@ -1,7 +1,7 @@
 package mailcheck
 
 // Shared addresses (1.220.1): the ones job boards, applicant tracking systems
-// and teams send from on someone's behalf ("Lutz Koller
+// and teams send from on someone's behalf ("Dana Lim
 // <applications@jobadder.com>"). They are never one person's own, so an email
 // from one says nothing about who the person is.
 

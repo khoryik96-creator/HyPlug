@@ -3885,7 +3885,7 @@ duplicates (the one duplicate check, under Candidates). A CV imported from a
 WhatsApp chat or an Outlook email also sends who sent it, so the chat's
 number or the sender's address fills an empty phone or email when the names
 agree. A shared address never counts (1.220.1): the one a job board or
-tracking system sends every application from ("Lutz Koller
+tracking system sends every application from ("Dana Lim
 <applications@jobadder.com>": JobAdder's, JobStreet's, Indeed's...) or a
 team's or system's (applications@, careers@, no-reply@); and the same email or
 LinkedIn profile under a clearly different name makes a new candidate instead
