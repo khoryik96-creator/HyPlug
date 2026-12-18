@@ -118,6 +118,16 @@ func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[strin
 	return m.service.Briefs(ctx, tx, ids)
 }
 
+// IDsByNames returns candidates whose whole name is one of names (case,
+// accents and spaces aside), newest first, at most max, in the caller's
+// transaction (Bola reads a candidate a question names, 1.220.0).
+func (m *Module) IDsByNames(ctx context.Context, tx pgx.Tx, names []string, max int) ([]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	return store.New(tx).CandidateIDsByNames(ctx, store.CandidateIDsByNamesParams{Names: names, MaxRows: int32(max)}) //nolint:gosec // a small limit
+}
+
 // IDsByEmails resolves normalized addresses within the caller's scope.
 func (m *Module) IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
 	return store.New(tx).CandidateIDsByEmails(ctx, addresses)

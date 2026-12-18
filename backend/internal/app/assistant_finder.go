@@ -30,21 +30,9 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		f.NotRead = true
 		return f, nil
 	}
-	open, err := a.m.Jobs.Open(ctx, tx, finderJobs, nil)
+	refs, err := openJobRefs(ctx, tx, a.m)
 	if err != nil {
 		return f, err
-	}
-	companyIDs := make([]string, len(open))
-	for i, j := range open {
-		companyIDs[i] = j.CompanyID
-	}
-	companies, err := a.m.Companies.Names(ctx, tx, companyIDs)
-	if err != nil {
-		return f, err
-	}
-	refs := make([]assistant.OpenJobRef, len(open))
-	for i, j := range open {
-		refs[i] = assistant.OpenJobRef{ID: j.ID, Title: j.Title, Company: companies[j.CompanyID]}
 	}
 	if f.JobID = assistant.JobAsked(question, refs); f.JobID == "" {
 		f.Asked = outright // "is Candidate 2 a good fit?" names no job and asks no search
@@ -83,4 +71,26 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		f.Names[s.CandidateID] = s.Name
 	}
 	return f, nil
+}
+
+// openJobRefs are the open jobs a question may name (the newest finderJobs),
+// each with its client's name.
+func openJobRefs(ctx context.Context, tx pgx.Tx, m *Modules) ([]assistant.OpenJobRef, error) {
+	open, err := m.Jobs.Open(ctx, tx, finderJobs, nil)
+	if err != nil {
+		return nil, err
+	}
+	companyIDs := make([]string, len(open))
+	for i, j := range open {
+		companyIDs[i] = j.CompanyID
+	}
+	companies, err := m.Companies.Names(ctx, tx, companyIDs)
+	if err != nil {
+		return nil, err
+	}
+	refs := make([]assistant.OpenJobRef, len(open))
+	for i, j := range open {
+		refs[i] = assistant.OpenJobRef{ID: j.ID, Title: j.Title, Company: companies[j.CompanyID]}
+	}
+	return refs, nil
 }

@@ -40,6 +40,13 @@ SELECT id::text FROM app_candidate_with_email(@email::text, @self_id::text);
 -- name: LockCandidateEmail :exec
 SELECT pg_advisory_xact_lock(hashtextextended('candidate email ' || app_current_tenant() || ' ' || @email::text, 0));
 
+-- Candidates whose whole name is one of these, ignoring case, accents and
+-- spaces (Bola reads a candidate a question names, 1.220.0); newest first.
+-- name: CandidateIDsByNames :many
+SELECT id FROM candidate
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest(@names::text[]) AS n)
+ORDER BY created_at DESC, id LIMIT @max_rows;
+
 -- name: CandidateIDsByEmails :many
 SELECT id FROM candidate WHERE binned_at IS NULL AND (email = ANY(@addresses::text[]) OR alt_email = ANY(@addresses::text[]));
 

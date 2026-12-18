@@ -1,0 +1,81 @@
+package app
+
+// Bola reads a candidate (1.220.0): the candidates a chat question names by
+// label or whole name, and the one open on the recruiter's screen, as the
+// user may see them (candidates module), with their newest CV's text
+// (documents module, with documents:read) and the open job the question
+// names (jobs module), in the caller's transaction.
+
+import (
+	"context"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+)
+
+type assistantReader struct{ m *Modules }
+
+func (a assistantReader) Read(ctx context.Context, tx pgx.Tx, p authz.Principal, ask assistant.ReadAsk) (assistant.Read, error) {
+	var r assistant.Read
+	if !p.Can(api.PermissionCandidatesRead) {
+		return r, nil
+	}
+	named, err := a.m.Candidates.IDsByNames(ctx, tx, ask.Names, assistant.ReadPeople)
+	if err != nil {
+		return r, err
+	}
+	// Who is asked about by label first, then by name, then the one on screen.
+	var ids []string
+	for _, id := range slices.Concat(ask.Labelled, named, []string{ask.OnPage}) {
+		if id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	r.NoCV = !p.Can(api.PermissionDocumentsRead)
+	r.Names = map[string]string{}
+	people := assistantCandidates{a.m.Candidates}
+	for _, id := range ids {
+		if len(r.People) == assistant.ReadPeople {
+			break
+		}
+		c, err := people.ForAssistant(ctx, tx, p, id)
+		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND {
+			continue // removed, or one they may not see: as if never named
+		}
+		if err != nil {
+			return r, err
+		}
+		person := assistant.ReadPerson{Candidate: c}
+		if !r.NoCV {
+			if person.CVText, err = a.m.Documents.LatestCVText(ctx, tx, id); err != nil {
+				return r, err
+			}
+		}
+		r.People = append(r.People, person)
+		r.Names[id] = c.Name
+		r.Named = r.Named || slices.Contains(ask.Labelled, id) || slices.Contains(named, id)
+		if id == ask.OnPage {
+			r.OnPage = id
+		}
+	}
+	if len(r.People) == 0 || !p.Can(api.PermissionJobsRead) {
+		return r, nil
+	}
+	refs, err := openJobRefs(ctx, tx, a.m)
+	if err != nil {
+		return r, err
+	}
+	if id := assistant.JobAsked(ask.Question, refs); id != "" {
+		j, err := assistantJobs{a.m.Jobs}.ForAssistant(ctx, tx, p, id)
+		if err != nil {
+			return r, err
+		}
+		r.Job = &j
+	}
+	return r, nil
+}

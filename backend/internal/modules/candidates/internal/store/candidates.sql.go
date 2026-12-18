@@ -177,6 +177,39 @@ func (q *Queries) CandidateIDsByLinkedin(ctx context.Context, linkedinUrl string
 	return items, nil
 }
 
+const candidateIDsByNames = `-- name: CandidateIDsByNames :many
+SELECT id FROM candidate
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest($1::text[]) AS n)
+ORDER BY created_at DESC, id LIMIT $2
+`
+
+type CandidateIDsByNamesParams struct {
+	Names   []string
+	MaxRows int32
+}
+
+// Candidates whose whole name is one of these, ignoring case, accents and
+// spaces (Bola reads a candidate a question names, 1.220.0); newest first.
+func (q *Queries) CandidateIDsByNames(ctx context.Context, arg CandidateIDsByNamesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidateIDsByNames, arg.Names, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateLabel = `-- name: CandidateLabel :one
 SELECT btrim(first_name || ' ' || last_name)::text AS label FROM candidate WHERE id = $1
 `

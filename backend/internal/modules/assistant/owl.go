@@ -130,6 +130,9 @@ func checkChat(q Question, errs *apperr.FieldErrors) {
 	if q.SubjectType != SubjectChat && q.Page != nil {
 		errs.Add("page", "only for a chat (subjectType chat)")
 	}
+	if q.SubjectType != SubjectChat && q.OnPage != "" {
+		errs.Add("candidateId", "only for a chat (subjectType chat)")
+	}
 }
 
 func deref(s *string) string {

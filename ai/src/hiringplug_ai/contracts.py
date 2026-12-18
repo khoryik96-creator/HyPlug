@@ -11315,6 +11315,13 @@ class AssistantQuestion(BaseModel):
     page: Annotated[
         AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
     ] = None
+    candidateId: Annotated[
+        str | None,
+        Field(
+            description='Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them.\n',
+            max_length=40,
+        ),
+    ] = None
 
 
 class AssistantAnswer(BaseModel):
