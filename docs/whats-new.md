@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.224.3
+
+- Names are now always saved in normal capitals: "DANA LIM" is kept as "Dana Lim", whether typed, imported or read from a CV, for candidates and contacts. A/L, A/P, S/O and D/O stay as they are, and so do initials in a name otherwise in normal capitals ("CK Tan").
+- Names saved in capitals before have been changed the same way; each change is in the audit log.
+
 ## 1.224.2
 
 - On a candidate's page, "Last contact" now sits right under their status and its "since" date at the top, so you see where they stand and when they were last reached in one place.

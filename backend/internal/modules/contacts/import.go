@@ -18,6 +18,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/personname"
 )
 
 // ImportedContact is a contact as JobAdder wrote them, at a company here.
@@ -67,7 +68,9 @@ func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContac
 	case !database.IsNoRows(err):
 		return "", "", err
 	}
-	first, last := cutTo(in.FirstName, 100), cutTo(in.LastName, 100)
+	// In normal capitals before cutting (a change of case can change the length).
+	whole := in.FirstName + " " + in.LastName
+	first, last := cutTo(personname.TidyIn(in.FirstName, whole), 100), cutTo(personname.TidyIn(in.LastName, whole), 100)
 	if strings.TrimSpace(first) == "" {
 		first, last = last, ""
 	}
