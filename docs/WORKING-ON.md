@@ -26,13 +26,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
 - State: in progress
 - Next: build backend and web, tests, screenshot, review, PR, merge when green, then remove this entry
-### Names in normal capitals (1.224.3)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/name-case
-- Touches: candidates and contacts name tidying (domain.go), new platform/personname, migration 00318, the CV reader's names.py and parse_cv.py
-- Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: in progress
-- Next: review, PR, merge when green, then remove this entry
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
