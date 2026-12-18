@@ -144,33 +144,46 @@ def _value(text: str) -> str:
 _KEPT_CAPS = {"A/L", "A/P", "S/O", "D/O", "II", "III", "IV"}
 
 
-def tidy_case(name: str) -> str:
+def tidy_case(name: str, whole: str | None = None) -> str:
     """The name in normal capitals (1.224.3): a word written all in capitals
     keeps a capital first letter only ("DANA LIM" is "Dana Lim"). Words with a
     small letter are kept as typed (McDonald, binti), as are single letters,
     A/L, A/P, S/O, D/O, II, III and IV. A capital follows a hyphen, a full stop,
     or an apostrophe after a single first letter (Mary-Anne, J.R., O'Brien; not
-    Sha'ari). The same rule word for word as the API's (Go platform/personname)
-    and the database's app_name_case: keep them in step (test_name_case.py)."""
-    return "".join(_tidy_word(w) for w in re.split(r"(\s+)", name))
+    Sha'ari). In a name not written all in capitals (`whole`, the name itself
+    when not given), a word of two capitals was meant: "CK Tan", "Farah (HR)".
+    The same rule word for word as the API's (Go platform/personname) and the
+    database's app_name_case: keep them in step (test_name_case.py)."""
+    pairs = any(c.islower() for c in (name if whole is None else whole))
+    return "".join(_tidy_word(w, pairs) for w in re.split(r"(\s+)", name))
 
 
 def _cased(c: str) -> bool:
     return c.lower() != c.upper()
 
 
-def _tidy_word(word: str) -> str:
-    if any(c.islower() for c in word) or word in _KEPT_CAPS or sum(map(_cased, word)) < 2:
+def _one(c: str, cased: str) -> str:
+    """One letter for one, as Go's unicode.ToUpper/ToLower and the database's
+    upper/lower: Python's lower() makes "İ" two ("i" and a dot above), Go "i"."""
+    return cased if len(cased) == 1 else cased[0] if c == "İ" else c
+
+
+def _tidy_word(word: str, pairs: bool) -> str:
+    letters = sum(map(_cased, word))
+    if any(c.islower() for c in word) or word in _KEPT_CAPS or letters < 2 or (letters == 2 and pairs):
         return word
     out, seen, prev = [], 0, ""
-    for c in word:
+    for i, c in enumerate(word):
         if not _cased(c):
             out.append(c)
         elif seen == 0 or prev in "-." or (prev in "'’" and seen == 1):
-            out.append(c.upper())
+            out.append(_one(c, c.upper()))
+            seen += 1
+        elif c == "Σ" and (i + 1 == len(word) or not _cased(word[i + 1])):
+            out.append("ς")  # a Greek word ends in the final sigma ("Παπας", not "Παπασ")
             seen += 1
         else:
-            out.append(c.lower())
+            out.append(_one(c, c.lower()))
             seen += 1
         prev = c
     return "".join(out)

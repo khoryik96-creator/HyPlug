@@ -19,10 +19,14 @@ EXAMPLES = Path(__file__).parents[2] / "backend/internal/platform/personname/tes
 
 def test_the_shared_examples() -> None:
     examples = json.loads(EXAMPLES.read_text(encoding="utf-8"))
-    assert examples
-    for written, tidied in examples:
+    assert examples["names"]
+    assert examples["parts"]
+    for written, tidied in examples["names"]:
         assert tidy_case(written) == tidied, written
         assert tidy_case(tidied) == tidied, f"{tidied!r} is not settled"
+    for first, last, want_first, want_last in examples["parts"]:
+        whole = f"{first} {last}"
+        assert (tidy_case(first, whole), tidy_case(last, whole)) == (want_first, want_last), whole
 
 
 def test_the_rules_reading_is_in_normal_capitals() -> None:

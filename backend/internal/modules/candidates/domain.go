@@ -165,8 +165,9 @@ func NormalizeProfile(p Profile, phoneRegion string) (Profile, apperr.FieldError
 	var errs apperr.FieldErrors
 
 	// In normal capitals: "DANA LIM" is kept as "Dana Lim" (personname).
-	p.FirstName = personname.Tidy(squeeze(p.FirstName))
-	p.LastName = personname.Tidy(squeeze(p.LastName))
+	p.FirstName, p.LastName = squeeze(p.FirstName), squeeze(p.LastName)
+	whole := p.FirstName + " " + p.LastName
+	p.FirstName, p.LastName = personname.TidyIn(p.FirstName, whole), personname.TidyIn(p.LastName, whole)
 	if p.FirstName == "" {
 		errs.Add("firstName", "is required")
 	}

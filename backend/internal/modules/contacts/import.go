@@ -69,7 +69,8 @@ func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContac
 		return "", "", err
 	}
 	// In normal capitals before cutting (a change of case can change the length).
-	first, last := cutTo(personname.Tidy(in.FirstName), 100), cutTo(personname.Tidy(in.LastName), 100)
+	whole := in.FirstName + " " + in.LastName
+	first, last := cutTo(personname.TidyIn(in.FirstName, whole), 100), cutTo(personname.TidyIn(in.LastName, whole), 100)
 	if strings.TrimSpace(first) == "" {
 		first, last = last, ""
 	}

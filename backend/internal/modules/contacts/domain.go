@@ -111,8 +111,9 @@ func FullName(first, last string) string {
 func Normalize(d Details) (Details, apperr.FieldErrors) {
 	var errs apperr.FieldErrors
 	// In normal capitals: "DANA LIM" is kept as "Dana Lim" (personname).
-	d.FirstName = personname.Tidy(squeeze(d.FirstName))
-	d.LastName = personname.Tidy(squeeze(d.LastName))
+	d.FirstName, d.LastName = squeeze(d.FirstName), squeeze(d.LastName)
+	whole := d.FirstName + " " + d.LastName
+	d.FirstName, d.LastName = personname.TidyIn(d.FirstName, whole), personname.TidyIn(d.LastName, whole)
 	if d.FirstName == "" {
 		errs.Add("firstName", "is required")
 	}
