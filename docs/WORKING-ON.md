@@ -19,13 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### A CV's "Lives in" is a place (1.220.2), Bola's chat answers short (1.220.3)
+### Bola: short answers (1.220.3), throw the ball (1.221.0), call Save at the top (1.222.0), reads aloud (1.223.0), sees the page (1.224.0)
 - Who: Claude (account A), session "Bola"
-- Branch: claude/cv-place-check (1.220.2), claude/bola-short (1.220.3)
-- Touches: documents module (place.go), the AI worker's CV reader (cv_ai.py, parsing/location.py), Bola's chat prompt (assistant_ask.py)
+- Branch: claude/bola-short (1.220.3, PR #191), claude/bola-throw (1.221.0), claude/call-save-top (1.222.0); the rest not started
+- Touches: Bola's chat prompt (assistant_ask.py), web/src/components/bola/*, the call forms (ScreeningForm.tsx, CallNoteForm.tsx), then the assistant's chat context for the open page
 - Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: 1.220.1 merged (imports read from the CV alone); 1.220.2 reviewed, docs next
-- Next: merge 1.220.2 and 1.220.3; then faster voice to text, stronger possible candidates, drag and throw the Bola ball
+- State: 1.220.2 merged (Lives in only a place; a name never takes the town beside it); 1.220.3 waiting for its checks; 1.221.0 built and checked in the app, docs next; 1.222.0 built with tests, screenshot and docs next
+- Next: merge 1.220.3, 1.221.0 and 1.222.0 in turn; then Bola reads answers aloud with an on/off switch (1.223.0) and Bola sees the page you are on (1.224.0)
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
