@@ -19,15 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Cleaning up migrated JobAdder contacts (health score, buckets, release with triage)
-- Who: Claude (account B), session "brave-thompson" (all its earlier work, to 1.182.1, is merged)
-- Branch: claude/contact-cleanup
-- Touches: jobadder module (archive contacts: score, buckets, report, release by bucket), its contract and queries,
-  one migration, the archive's web page (a Contacts view); reads contacts' email checks (contacts module, through internal/app)
-- Started: 18 Dec 2026    Last update: 18 Dec 2026
-- State: in progress
-- Next: health score and buckets for archived contacts, a dry-run report, release only Keep and Check; tests,
-  screenshot, review, merge when green, then remove this entry
 ### Drop a record on Bola (1.225.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-drop
