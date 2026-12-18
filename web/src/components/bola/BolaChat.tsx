@@ -145,8 +145,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           {mood && <span><i className={`bola-dot${unseen ? " new" : !enabled ? " off" : thinking ? " busy" : ""}`} aria-hidden="true" />{mood}</span>}
         </span>
         {voice.shown && (
-          <button type="button" className="icon-action" aria-pressed={voice.on} aria-label="Read answers aloud" disabled={!voice.can && !voice.on}
-            data-tip={!voice.can ? "This computer has no voice to read aloud with" : voice.on ? "Reading answers aloud (click to stop)" : "Read answers aloud"}
+          <button type="button" className="icon-action" aria-pressed={voice.on} aria-label="Read answers aloud"
+            data-tip={voice.on ? "Reading answers aloud (click to stop)" : "Read answers aloud"}
             onClick={(e) => { e.stopPropagation(); voice.turn(!voice.on); }}>{speaker(voice.on)}</button>
         )}
         {minimised
@@ -161,6 +161,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       </header>
       <div ref={body} className="bola-chat-body" aria-live="polite" hidden={minimised}>
         <ErrorMessage error={status.error ?? chat.error ?? ask.error} />
+        {voice.missing && <p className="bola-note" role="status">This computer has no voice of its own to read answers aloud with, so Bola stays silent. (An online voice would send candidates&apos; names away.)</p>}
         {status.data && !enabled && (
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
             {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>

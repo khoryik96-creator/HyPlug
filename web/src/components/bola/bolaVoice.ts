@@ -47,13 +47,15 @@ export function spoken(text: string): string {
 }
 
 /**
- * Reading aloud for Bola's chat: `on` and `turn` for the switch, `can` whether
- * this computer has its own voice, and `hush` to stop at once (a new question,
+ * Reading aloud for Bola's chat: `on` and `turn` for the switch, `missing`
+ * when it was switched on where the computer has no voice of its own (it stays
+ * off), `shown` whether the browser can speak, and `hush` to stop at once (a new question,
  * the mic). An answer the chat waits for is read once it is done; answers
  * already there when the chat opens are not.
  */
 export function useBolaVoice(answers: readonly { id: string; status: string }[] | undefined, textOf: (id: string) => string) {
   const [on, setOn] = useState(savedVoiceOn);
+  const [missing, setMissing] = useState(false); // switched on where the computer has no voice of its own
   const [voices, setVoices] = useState(() => synth()?.getVoices() ?? []);
   const waiting = useRef(new Set<string>()); // answers seen waiting for the AI, read when they are done
   const text = useRef(textOf);
@@ -82,6 +84,9 @@ export function useBolaVoice(answers: readonly { id: string; status: string }[] 
       s.speak(u);
     }
   }, [answers, on, voice]);
-  const turn = (next: boolean) => { setOn(next); saveVoiceOn(next); if (!next) hush(); };
-  return { on, turn, can: voice !== null, shown: synth() !== null, hush };
+  const turn = (next: boolean) => {
+    if (next && !voice) { setMissing(true); return; }
+    setMissing(false); setOn(next); saveVoiceOn(next); if (!next) hush();
+  };
+  return { on: on && voice !== null, turn, missing, shown: synth() !== null, hush };
 }

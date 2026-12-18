@@ -84,11 +84,18 @@ describe("Bola reads its answers aloud", () => {
     expect(localStorage.getItem("hyplug.bola.voice")).toBeNull();
   });
 
-  it("says so, and cannot be switched on, where the computer has only online voices (names never leave it)", async () => {
+  it("stays off and says why where the computer has only online voices (names never leave it)", async () => {
     voices([{ lang: "en-US", localService: false }]);
+    localStorage.setItem("hyplug.bola.voice", "on"); // switched on on a computer that had a voice
+    items = [answer("asa_3", "queued")];
     const chat = await openChat();
-    const sw = within(chat).getByRole<HTMLButtonElement>("button", { name: "Read answers aloud" });
-    expect(sw.disabled).toBe(true);
-    expect(sw.dataset.tip).toBe("This computer has no voice to read aloud with");
+    const sw = within(chat).getByRole("button", { name: "Read answers aloud" });
+    expect(sw.getAttribute("aria-pressed"), "off here").toBe("false");
+    fireEvent.click(sw);
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    expect(within(chat).getByText(/has no voice of its own/)).toBeTruthy();
+    items = [answer("asa_3", "done", "Not read.")];
+    await within(chat).findByText("Not read.", undefined, { timeout: 4000 });
+    expect(said).toEqual([]);
   });
 });
