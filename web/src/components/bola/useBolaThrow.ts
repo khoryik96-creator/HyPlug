@@ -14,8 +14,8 @@ const JUST_DRAGGED_MS = 500; // a double-click this soon after a drag is part of
  * `press` starts on a pointerdown on the ball: past a few px it is a drag;
  * let go, it flies on, slows, bounces off the edges and rests there (kept in
  * this browser), or home again when it rests over the top bar. `dragged`
- * tells a double-click that was really a drag. A press on a flying ball
- * catches it.
+ * tells a double-click that was really a drag, and `moving` whether it is
+ * being dragged or is flying now. A press on a flying ball catches it.
  */
 export function useBolaThrow(onLand: (at: Vec | null) => void) {
   const [at, setAt] = useState<Vec | null>(() => { const s = savedSpot(); return s && clampTo(s, win()); });
@@ -25,9 +25,11 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
   const frame = useRef(0);
   const land = useRef(onLand);
   useEffect(() => { land.current = onLand; }, [onLand]);
+  const [moving, setMoving] = useState(false);
   const put = (p: Vec | null) => { pos.current = p; setAt(p); };
 
   const settle = useCallback((p: Vec) => {
+    setMoving(false);
     if (overTopBar(p, barBottom())) { put(null); clearSpot(); land.current(null); return; }
     saveSpot(p, win());
     land.current(p);
@@ -57,6 +59,7 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
     let samples: Sample[] = [];
     const move = (m: PointerEvent) => {
       if (!dragging.current && Math.hypot(m.clientX - start.x, m.clientY - start.y) < DRAG_FROM) return;
+      if (!dragging.current) setMoving(true);
       dragging.current = true;
       put(clampTo({ x: m.clientX - grab.x, y: m.clientY - grab.y }, win()));
       samples = [...samples.slice(-7), { x: m.clientX, y: m.clientY, t: m.timeStamp }];
@@ -88,5 +91,5 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
   }, []);
 
   const dragged = useCallback((now: number) => dragging.current || now - dragEnd.current < JUST_DRAGGED_MS, []);
-  return { at, press, dragged };
+  return { at, press, dragged, moving };
 }

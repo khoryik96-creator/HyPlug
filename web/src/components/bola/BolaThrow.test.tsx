@@ -65,6 +65,20 @@ describe("throwing Bola's ball", () => {
     await waitFor(() => { expect(document.activeElement, "focus goes back to the ball").toBe(back); });
   });
 
+  it("stays in sight while it is dragged with the chat open, and steps aside for the chat once it rests", async () => {
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    const home = screen.getByRole("button", { name: "Bola" });
+    fireEvent.doubleClick(home);
+    await screen.findByRole("dialog", { name: "Bola" });
+    fireEvent.pointerDown(home, { clientX: 300, clientY: 20, button: 0, pointerType: "mouse", timeStamp: 5000 });
+    fireEvent.pointerMove(window, { clientX: 320, clientY: 60, timeStamp: 5016 });
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 500, timeStamp: 5032 });
+    expect(screen.getByRole("button", { name: "Bola" }).className, "under the pointer while dragged").toContain("floating");
+    fireEvent.pointerUp(window, { clientX: 200, clientY: 500, timeStamp: 5048 });
+    expect(screen.queryByRole("button", { name: "Bola" }), "at rest, the open chat stands in for it").toBeNull();
+    expect(screen.getByRole("dialog", { name: "Bola" }).className, "the chat moved to its side").toContain("left");
+  });
+
   it("goes home when dropped on the top bar, and comes back where it rested after a reload", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     drag(screen.getByRole("button", { name: "Bola" }), 900, 400);
