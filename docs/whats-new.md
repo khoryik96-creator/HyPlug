@@ -21,9 +21,8 @@ number is not the top one here.
 
 ## 1.228.1
 
-- In an email, Ctrl+Z now undoes (and Ctrl+Y redoes) every change, a table or field put in and a column resized too. Putting the candidates' details in again adds a new table below the one already there instead of replacing it.
-- A table replied to or forwarded keeps its lines inside, as Outlook keeps them, so its columns are easy to see and to resize.
-- A formatted CV made with the salary can no longer be tagged as the candidate's own: it stays formatted, so only those who may see salaries open it. Undo also brings back what you wrote before choosing a template.
+- In an email, Ctrl+Z now undoes (and Ctrl+Y redoes) every change: typing, a table or field put in, a column resized, a template chosen. Putting the candidates' details in again adds a new table below the one already there.
+- A table replied to or forwarded keeps its lines inside, so its columns are easy to see and resize. A formatted CV made with the salary can no longer be tagged as the candidate's own.
 
 ## 1.228.0
 
