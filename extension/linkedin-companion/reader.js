@@ -133,11 +133,14 @@
             signature: rows.map(p => p.url).join('|')};
   }
   function disabled(el) { return el.disabled || el.getAttribute('aria-disabled') === 'true'; }
+  // LinkedIn keeps a page's unused arrow as "…-button-hidden" (Previous on page 1, Next on the last): never a next page (1.23.3).
+  const shownArrow = b => !/-hidden$/.test(b.getAttribute('data-testid') || '');
   function nextButton() {
     const modern=[...document.querySelectorAll(css('search.pageList'))].filter(visible);
     if(modern.length===1){
       const pages=[...modern[0].querySelectorAll('button[aria-current="true"]')].filter(visible);
-      const buttons=[...(modern[0].parentElement?.querySelectorAll('button') || [])].filter(b=>visible(b) && /^(next|next page|seterusnya)$/i.test(compact(b.getAttribute('aria-label') || b.innerText)));
+      const buttons=[...(modern[0].parentElement?.querySelectorAll('button') || [])].filter(b=>visible(b) && shownArrow(b) &&
+        /^(next|next page|seterusnya)$/i.test(compact(b.getAttribute('aria-label') || b.innerText)));
       if(pages.length===1 && buttons.length===1)return buttons[0];
     }
     const selector = css('search.next');
@@ -871,11 +874,36 @@
       return shown === want || starts(shown, want) || starts(want, shown) || (cut.length >= 4 && want.startsWith(cut));
     });
   }
+  // What the filter bar says (companion 1.23.3), for the message when the company is not chosen there: each part's own
+  // words other than the bar's names, chosen or not ("micron technology" drawn as an offered value is said too).
+  function hrBarWords(toolbar) {
+    const out = [];
+    for (const n of toolbar?.querySelectorAll('*') || []) {
+      if (out.length >= 8) break;
+      const own = [...n.childNodes].filter(c=>c.nodeType === 3).map(c=>c.nodeValue).join(' ');
+      const word = normalized(own.replace(/[\u25be\u25bc\u23f7]/gu, '')).slice(0,80);
+      if (word && !HR_FILTER_NAMES.test(word) && !out.includes(word) && visible(n)) out.push(word);
+    }
+    return out;
+  }
+  // The person a result card is about: the profile's link and the name. Before, the name was a link in the card's first
+  // line (or hr.cardName's); since December 2026 (companion 1.23.3) the whole card is the profile's link and the name a
+  // "link" span in its first line ("Ana Example • 2nd"): the name is that span, never the whole card's words.
+  function hrCardPerson(card, first) {
+    const around = first?.closest('a[href*="/in/"]');
+    const link = first?.querySelector('a[href*="/in/"]') || (around && card.contains(around) ? around : null) || one(card, 'hr.cardName');
+    if (!link) return {url:'', name:''};
+    if (!first || !link.contains(first)) return {url:profileURL(link.href), name:text(link)};
+    const span = [...first.querySelectorAll('[role="link"]')].find(visible);
+    return {url:profileURL(link.href), name:span ? text(span) : text(first).replace(/\s*•\s*(?:1st|2nd|3rd\+?)$/i, '')};
+  }
   function readHRSearch(company, country, keywords) {
     assertPage('standard','search');
     const toolbar = hrToolbar();
     const labels = hrChosen(toolbar);
-    if (!hrCompanyChosen(labels, company)) return {loading:true,wait_stage:'company_filter',shown:labels.slice(0,8).map(l=>l.slice(0,80))};
+    if (!hrCompanyChosen(labels, company)) {
+      return {loading:true,wait_stage:'company_filter',shown:[...new Set(labels)].slice(0,8).map(l=>l.slice(0,80)),bar:!!toolbar,said:hrBarWords(toolbar)};
+    }
     if (country && !labels.includes(normalized(country))) return {loading:true,wait_stage:'country_filter'};
     const primary = one(document, 'search.primary');
     const scope = primary || document.querySelector('main');
@@ -885,9 +913,9 @@
     const people = [], seen = new Set();
     for (const card of cards) {
       const paragraphs = [...card.querySelectorAll('p')].filter(visible);
-      const nameLink = paragraphs[0]?.querySelector('a[href*="/in/"]') || one(card, 'hr.cardName');
-      const url = profileURL(nameLink?.href);
-      const name = text(nameLink).slice(0,200);
+      const person = hrCardPerson(card, paragraphs[0]);
+      const url = person.url;
+      const name = person.name.slice(0,200);
       const title = text(paragraphs[1] || one(card, 'hr.cardTitle')).slice(0,500);
       const where = text(paragraphs[2] || one(card, 'hr.cardPlace')).slice(0,240);
       if (!url || !name || !title || seen.has(url)) continue;
@@ -909,7 +937,8 @@
       hrFilterLabel(n) === normalized(country));
   }
   function hrNextButton() {
-    return nextButton() || [...(document.querySelector('main')?.querySelectorAll('button') || [])].find(button=>visible(button) && /^(next|next page)$/i.test(button.getAttribute('aria-label') || text(button)) && button.parentElement?.querySelector(css('search.pageButton')));
+    return nextButton() || [...(document.querySelector('main')?.querySelectorAll('button') || [])].find(button=>visible(button) && shownArrow(button) &&
+      /^(next|next page)$/i.test(button.getAttribute('aria-label') || text(button)) && button.parentElement?.querySelector(css('search.pageButton')));
   }
   function prepareHRJoined(expectedURL) {
     assertPage('', 'employment');

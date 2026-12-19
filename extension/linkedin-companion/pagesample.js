@@ -3,11 +3,14 @@
  * early warning: what the page is made of, so a developer (or HyPlug's
  * suggested fix) can see what LinkedIn changed, with nothing personal in it.
  *
- * - The page's elements (its main part, else the body, and an open dialog or
- *   pop-up), up to 1500 of them and 80 KB, each as {tag, depth, attrs?, text?}.
+ * - The page's elements (its main part, else the body, an open dialog or
+ *   pop-up, and up to 3 places the read looked for outside them, such as Find
+ *   HR's filter bar), up to 1500 of them and 80 KB, each as {tag, depth,
+ *   attrs?, text?}.
  * - Attributes kept: role, aria-*, componentkey, data-test*, data-testid,
  *   data-view-name, data-live-test*, data-urn, id and for (dropped when they
- *   hold a long number), type, name, itemprop, tabindex, popover, download
+ *   hold a long number or a coded id, such as a member's "ACoAAB…"), type,
+ *   name, itemprop, tabindex, popover, download
  *   (that it is there), class (LinkedIn's class names, no long numbers). A
  *   link becomes the kind of page it goes to ("/in/*", "/company/<its page>",
  *   "/dms/*", "/search/results/people/"; any other site: "external"). Labels
@@ -26,7 +29,7 @@
  * - Put into the tab only when a read failed (worker.js), run in the tab.
  */
 (() => {
-  const MAX = {nodes: 1500, bytes: 80 * 1024, depth: 60, children: 25, text: 300, classes: 16, keys: 60, dialogs: 3};
+  const MAX = {nodes: 1500, bytes: 80 * 1024, depth: 60, children: 25, text: 300, classes: 16, keys: 60, dialogs: 3, places: 3};
   // LinkedIn's own words, kept in labels and text (lower case). Kept equal to the server's samplewords.json (a test).
   const WORDS = new Set([
     'a', 'about', 'actions', 'actively', 'activity', 'add', 'ago', 'all', 'an', 'and', 'applicants', 'applied', 'apply',
@@ -158,8 +161,15 @@
     return origin + kind;
   }
 
-  /** An id (or for): as it is, unless it is not a plain name or holds a long number (which could stand for someone). */
-  const scrubId = v => (typeof v === 'string' && /^[A-Za-z_-][A-Za-z0-9_:.-]{0,79}$/.test(v) && !/\d{4,}/.test(v) ? v : null);
+  // A coded id: a part mixing letters and digits, or a LinkedIn member's id ("ACoAAB…", which opens their profile).
+  const MEMBER = /ACoA[A-Za-z0-9_-]{4,}/g;
+  const coded = v => /ACoA[A-Za-z0-9_-]{4,}/.test(v) || (v.match(/[A-Za-z0-9]{6,}/g) || []).some(p => /\d/.test(p) && /[A-Za-z]/.test(p));
+
+  /**
+   * An id (or for): as it is, unless it is not a plain name, holds a long number or is coded (1.23.3: LinkedIn names a
+   * result "SearchResultsACoAAB…" after the member it shows), any of which could stand for someone.
+   */
+  const scrubId = v => (typeof v === 'string' && /^[A-Za-z_-][A-Za-z0-9_:.-]{0,79}$/.test(v) && !/\d{4,}/.test(v) && !coded(v) ? v : null);
 
   /**
    * A key-like value (componentkey, data-test*, data-urn...): long numbers become zeros of their length, a part mixing
@@ -168,7 +178,7 @@
   function scrubKey(v, asked) {
     const value = String(v ?? '');
     if (!value) return '';
-    const masked = value.replace(/\d{4,}/g, d => '0'.repeat(Math.min(d.length, 24)))
+    const masked = value.replace(MEMBER, '~').replace(/\d{4,}/g, d => '0'.repeat(Math.min(d.length, 24)))
       .replace(/[A-Za-z0-9]{6,}/g, part => (/\d/.test(part) && /[A-Za-z]/.test(part) ? '~' : part));
     return /^[A-Za-z0-9_:.,()~/-]{1,200}$/.test(masked) ? masked : scrubText(value, asked);
   }
@@ -240,15 +250,26 @@
         walk(child, depth + 1);
       }
     };
+    const looked = [...new Set((Array.isArray(keys) ? keys : []).filter(k => typeof k === 'string' && /^[a-z][A-Za-z0-9.]{0,63}$/.test(k)))].slice(0, MAX.keys);
     if (typeof document === 'object' && document) {
       const root = document.querySelector('main') || document.body;
-      walk(root, 0);
       // An open dialog or pop-up outside it (a filter's choices): what the read was looking at.
       const open = [...document.querySelectorAll('[role="dialog"], [popover], [aria-modal="true"]')]
         .filter(d => root && !root.contains(d) && !d.closest('[role="dialog"] [role="dialog"]')).slice(0, MAX.dialogs);
+      // A place the read looked for that is outside both (1.23.3: Find HR's filter bar is above LinkedIn's main part),
+      // first: it is small and the read stopped at it.
+      const outside = [];
+      for (const key of looked) {
+        let el = null;
+        try { el = globalThis.HyplugFind?.one?.(document, key) || null; } catch { el = null; }
+        if (outside.length >= MAX.places || !el || !root || el === document.body || el === document.documentElement) continue;
+        const apart = n => n !== el && !n.contains(el) && !el.contains(n);
+        if (apart(root) && open.every(apart) && outside.every(apart)) outside.push(el);
+      }
+      for (const el of outside) walk(el, 0);
+      walk(root, 0);
       for (const d of open) walk(d, 0);
     }
-    const looked = [...new Set((Array.isArray(keys) ? keys : []).filter(k => typeof k === 'string' && /^[a-z][A-Za-z0-9.]{0,63}$/.test(k)))].slice(0, MAX.keys);
     return {v: 1, nodes, keys: looked, cut};
   }
 

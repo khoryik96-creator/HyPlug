@@ -43,6 +43,8 @@ func TestASampleWithAnythingPersonalIsRefusedWithoutSayingWhat(t *testing.T) {
 		"a phone number":            func(n []SampleNode) { n[7].Text = "+60 12-345 6789" },
 		"a message":                 func(n []SampleNode) { n[7].Text = "Hi Priya, please send your CV" },
 		"a long number in an id":    func(n []SampleNode) { n[13].Attrs["for"] = "member-4012345678" },
+		"a member's id in an id":    func(n []SampleNode) { n[1].Attrs["id"] = "SearchResultsACoAAExampleId0Zz9Yy8Xx7Ww6Vv5Uu4T" },
+		"a coded id in an id":       func(n []SampleNode) { n[1].Attrs["id"] = "result-a1b2c3d4e5" },
 		"a coded id in a key":       func(n []SampleNode) { n[4].Attrs["componentkey"] = "entity-collection-item-ACoAABcd12" },
 		"a number in a key":         func(n []SampleNode) { n[3].Attrs["componentkey"] = "SearchResults_4012345678_list" },
 		"a name in an aria state":   func(n []SampleNode) { n[6].Attrs["aria-hidden"] = "Mei Tan" },
@@ -58,7 +60,7 @@ func TestASampleWithAnythingPersonalIsRefusedWithoutSayingWhat(t *testing.T) {
 		change(nodes)
 		err := CheckSample(nodes)
 		require.Error(t, err, name)
-		assert.NotRegexp(t, `Aisyah|陈|Priya|meitan|example|4012345678|ACoAAB|Siti|Mei`, err.Error(), "%s: the error never says what", name)
+		assert.NotRegexp(t, `Aisyah|陈|Priya|meitan|example|4012345678|ACoAA|a1b2c3|Siti|Mei`, err.Error(), "%s: the error never says what", name)
 	}
 	assert.Error(t, CheckSample(nil))
 	big := make([]SampleNode, maxSampleNodes+1)
@@ -111,4 +113,21 @@ func TestFixChangesKeepOnlyCheckedSelectorsForPlacesAskedAbout(t *testing.T) {
 	})
 	require.Len(t, got, 1)
 	assert.Equal(t, FixChange{Key: "hr.card", Before: []string{"li.old"}, After: []string{"div[role=listitem]", "li.old"}, FoundAfter: 10}, got[0])
+}
+
+func TestAnOlderCompanionsCodedIDsAreTakenOutAndTheRestOfItsSampleKept(t *testing.T) {
+	nodes := goodSample()
+	nodes[1].Attrs["id"] = "SearchResultsACoAAExampleId0Zz9Yy8Xx7Ww6Vv5Uu4T" // a member's, as 1.23.2 sent it
+	nodes[4].Attrs["aria-labelledby"] = "title-1 SearchResultsACoAAExampleId0Zz9Yy8Xx7Ww6Vv5Uu4T"
+	nodes[13].Attrs["for"] = "geo-a1b2c3d4e5"
+	require.Error(t, CheckSample(nodes))
+	DropCodedIDs(nodes)
+	require.NoError(t, CheckSample(nodes))
+	assert.NotContains(t, nodes[1].Attrs, "id")
+	assert.Equal(t, "title-1", nodes[4].Attrs["aria-labelledby"], "the plain id it pointed to stays")
+	assert.NotContains(t, nodes[13].Attrs, "for")
+	assert.Equal(t, "SearchResults_SearchResultsFilterBar", nodes[1].Attrs["componentkey"], "the rest as it was")
+	plain := goodSample()
+	DropCodedIDs(plain)
+	assert.Equal(t, goodSample(), plain, "a plain sample is left as it is")
 }

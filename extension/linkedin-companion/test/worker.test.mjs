@@ -215,6 +215,17 @@ test('Find HR says which company filter LinkedIn showed instead of the one asked
   assert.equal(reply.error, 'LinkedIn did not show the company filter as Ryt Bank (it showed "ytl digital bank"). Check the company\'s LinkedIn page.');
 });
 
+test('Find HR says what the filter bar showed not as chosen, or that it found no filter bar (companion 1.23.3)', async () => {
+  const ask = async page => (await browser({page, fast: true}).send({action: 'peoplePage', args: {operation_id: op, company_id: '123456',
+    company_name: 'Ryt Bank', geo_id: '106808692', country: 'Malaysia', query: '"HR"', keywords: 'HR', page: 1}})).error;
+  assert.equal(await ask(() => ({loading: true, wait_stage: 'company_filter', shown: ['malaysia'], said: ['malaysia', 'ryt bank'], bar: true})),
+    'LinkedIn did not show the company filter as Ryt Bank (it showed "ryt bank", not as a chosen filter). Check the company\'s LinkedIn page.');
+  assert.equal(await ask(() => ({loading: true, wait_stage: 'company_filter', shown: [], said: [], bar: false})),
+    'LinkedIn did not show the company filter as Ryt Bank (the companion could not find its filter bar). Check the company\'s LinkedIn page.');
+  assert.equal(await ask(() => ({loading: true, wait_stage: 'company_filter', shown: ['malaysia'], said: ['malaysia'], bar: true})),
+    'LinkedIn did not show the company filter as Ryt Bank. Check the company\'s LinkedIn page.');
+});
+
 test("reads a new contact's name and current roles from their profile", async () => {
   const opened = [];
   const b = browser({page: (tab, args) => {

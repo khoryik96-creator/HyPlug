@@ -324,7 +324,7 @@ async function peoplePage(op, args) {
   url.searchParams.set('origin', 'FACETED_SEARCH');
   if (args.page > 1) url.searchParams.set('page', String(args.page));
   let waiting = '';
-  let shown = [];
+  let shown = [], said = [], bar = true;
   let value;
   op.asked = {company: args.company_name, country: args.country || '', keywords: `${args.keywords}, ${args.query}`}; // kept as {{company}}... in a failed page's sample
   try {
@@ -333,14 +333,19 @@ async function peoplePage(op, args) {
         try { return globalThis.SourcerReader.readHRSearch(company, country, keywords); } catch { return {failed: true}; }
       }, [args.company_name, args.country || '', args.keywords], 'The LinkedIn results could not be read.');
       waiting = read?.wait_stage || '';
-      shown = Array.isArray(read?.shown) ? read.shown.filter(l => typeof l === 'string' && l).slice(0, 8) : [];
+      const words = list => (Array.isArray(list) ? list.filter(l => typeof l === 'string' && l).slice(0, 8) : []);
+      shown = words(read?.shown); said = words(read?.said); bar = read?.bar !== false;
       return read;
     });
   } catch (e) {
-    // What the filter bar showed instead (companion 1.23.2), so a company LinkedIn names otherwise can be seen.
-    const instead = shown.filter(l => !args.country || l !== args.country.toLocaleLowerCase()).map(l => `"${l.slice(0, 80)}"`).join(', ');
+    // What the filter bar showed instead (companion 1.23.2), so a company LinkedIn names otherwise can be seen; else what
+    // it showed not as chosen, or that there was no filter bar (1.23.3).
+    const quoted = list => list.filter(l => !args.country || l !== args.country.toLocaleLowerCase()).map(l => `"${l.slice(0, 80)}"`).join(', ');
+    const instead = quoted(shown), offered = quoted(said.filter(l => !shown.includes(l)));
     if (waiting === 'company_filter') {
-      throw safeError(`LinkedIn did not show the company filter as ${args.company_name}${instead ? ` (it showed ${instead})` : ''}. Check the company's LinkedIn page.`);
+      const what = instead ? ` (it showed ${instead})` : offered ? ` (it showed ${offered}, not as a chosen filter)`
+        : bar ? '' : ' (the companion could not find its filter bar)';
+      throw safeError(`LinkedIn did not show the company filter as ${args.company_name}${what}. Check the company's LinkedIn page.`);
     }
     if (waiting === 'country_filter') throw safeError(`LinkedIn did not show the location filter as ${args.country}.`);
     throw e;

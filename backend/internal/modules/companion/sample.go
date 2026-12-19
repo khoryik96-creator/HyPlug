@@ -36,6 +36,7 @@ func (s *Service) checkedSample(ctx context.Context, in *Sample) *Sample {
 	if in == nil {
 		return nil
 	}
+	DropCodedIDs(in.Nodes) // an older companion's (before 1.23.3): kept without them
 	if err := CheckSample(in.Nodes); err != nil {
 		logx.From(ctx).Warn("companion page sample refused", "read", in.Read, "why", err.Error())
 		return nil

@@ -83,6 +83,7 @@ var (
 	sampleSmall  = regexp.MustCompile(`^\d{1,2}$`)
 	longNumber   = regexp.MustCompile(`\d{4,}`)
 	codedPart    = regexp.MustCompile(`[A-Za-z0-9]{6,}`)
+	memberID     = regexp.MustCompile(`ACoA[A-Za-z0-9_-]{4,}`)
 	hasDigit     = regexp.MustCompile(`\d`)
 	hasLetter    = regexp.MustCompile(`[A-Za-z]`)
 	tabIndex     = regexp.MustCompile(`^-?\d{1,2}$`)
@@ -182,7 +183,51 @@ func sampleAttrOK(tag, name, value string) bool {
 	return false
 }
 
-func plainSampleID(v string) bool { return sampleID.MatchString(v) && !longNumber.MatchString(v) }
+// plainSampleID reports whether an id is a plain name: no long number and
+// nothing coded, such as the "SearchResultsACoAA…" LinkedIn names a result
+// after the member it shows (1.23.3), any of which could stand for someone.
+func plainSampleID(v string) bool {
+	return sampleID.MatchString(v) && !longNumber.MatchString(v) && !memberID.MatchString(v) && !hasCodedPart(v)
+}
+
+// hasCodedPart reports whether a value holds a part of 6 or more letters and
+// digits mixing both, as a coded id does.
+func hasCodedPart(v string) bool {
+	for _, part := range codedPart.FindAllString(v, -1) {
+		if hasDigit.MatchString(part) && hasLetter.MatchString(part) {
+			return true
+		}
+	}
+	return false
+}
+
+// DropCodedIDs takes out of a sample the ids that are not plain names (an id,
+// a for, and those an aria attribute points to), as pagesample.js leaves them
+// out since 1.23.3, so a sample from an older companion is kept without them.
+func DropCodedIDs(nodes []SampleNode) {
+	for i := range nodes {
+		for name, value := range nodes[i].Attrs {
+			switch {
+			case name == "id" || name == "for":
+				if !plainSampleID(value) {
+					delete(nodes[i].Attrs, name)
+				}
+			case sampleIDRefs[name]:
+				var kept []string
+				for _, id := range strings.Fields(value) {
+					if plainSampleID(id) {
+						kept = append(kept, id)
+					}
+				}
+				if len(kept) == 0 {
+					delete(nodes[i].Attrs, name)
+				} else {
+					nodes[i].Attrs[name] = strings.Join(kept, " ")
+				}
+			}
+		}
+	}
+}
 
 // maskedKey reports whether a key-like value is as pagesample.js masks it:
 // long numbers as zeros, no part mixing letters and digits.
@@ -195,12 +240,7 @@ func maskedKey(v string) bool {
 			return false
 		}
 	}
-	for _, part := range codedPart.FindAllString(v, -1) {
-		if hasDigit.MatchString(part) && hasLetter.MatchString(part) {
-			return false
-		}
-	}
-	return true
+	return !hasCodedPart(v)
 }
 
 // ScrubbedText reports whether a text holds only what a sample keeps:
