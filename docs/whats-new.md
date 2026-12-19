@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.229.2
+
+- Find HR reads LinkedIn's new search results again (it stopped with "LinkedIn did not finish loading"); update the companion to 1.23.3 (Settings › LinkedIn companion).
+- A suggested fix under LinkedIn changed a page is now offered only when it finds the right thing (a name, not the whole card around it). Dismiss the Find HR suggestion shown before this update.
+
 ## 1.229.1
 
 - Find HR no longer stops with "The LinkedIn tab was changed or closed" when LinkedIn adds options to a company page or moves it to the company's own name, and it accepts the company filter as LinkedIn writes it (Berhad, capitals, a longer name).

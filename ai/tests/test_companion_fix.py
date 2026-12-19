@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from hiringplug_ai.contracts import (
@@ -15,6 +16,7 @@ from hiringplug_ai.contracts import (
 )
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, companion_fix
+from hiringplug_ai.jobs import companion_fix_kinds as kinds
 from hiringplug_ai.providers import Completion, ProviderError
 
 FIX = "cfx_01jbz6w0m0k8q9x2r3s4t5v6w7"
@@ -172,3 +174,208 @@ def test_the_sample_rebuilt_as_a_page_keeps_its_nesting() -> None:
     assert len(soup.select("main > div[role=list] > div[role=listitem]")) == 10
     assert len(soup.select("div.b9rkva p.t1a2b")) == 10, "class names as classes"
     assert len(soup.select('[aria-label*="current companies" i]')) == 1
+
+
+# A suggestion is checked for the right kind of thing (1.229.2): on 19 December 2026 a suggestion for Find
+# HR's names found the link LinkedIn draws around each whole card, and was offered.
+LOCATIONS = Path(__file__).parents[2] / "backend/internal/modules/companion/pagelocations.json"
+
+
+def at(base: int, nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{**n, "depth": n["depth"] + base} for n in nodes]
+
+
+def modern_card(first: bool) -> list[dict[str, Any]]:
+    """A result as LinkedIn drew it on 19 December 2026: one link to the profile around the whole card."""
+    wrapper = {"componentkey": "SearchResults_FirstResult_people"} if first else {}
+    return [
+        node("div", 0, class_="fcukgc", **wrapper),
+        node("div", 1, role="listitem"),
+        node("div", 2, class_="fcuayq"),
+        node("a", 3, href="https://www.linkedin.com/in/*", componentkey="~-570b-41f9-bec9-~"),
+        node("div", 4),
+        node("div", 5),
+        node("div", 6, "Aa·3 A·1.", class_="fcuaz2"),
+        node("figure", 6, aria_hidden="true"),
+        node("img", 7, alt=""),
+        node("div", 6),
+        node("p", 7, componentkey="~-2f72-4f87-aa22-~"),
+        node("span", 8, "Aa·3 A·1.", role="link", tabindex="0"),
+        node("span", 8),
+        node("span", 9, "• 2nd"),
+        node("div", 7),
+        node("p", 8),
+        node("span", 9, "{{keywords}} | Hiring Aa·13 Aa·9 | {{keywords}} @ {{company}}"),
+        node("div", 7),
+        node("p", 8),
+        node("span", 9, "Aa·6, {{country}}"),
+        node("div", 6),
+        node("button", 7, aria_label="Invite Aa·3 A·1. to connect", type="button"),
+        node("span", 8, "Connect"),
+        node("div", 5),
+        node("ul", 6, role="presentation"),
+        node("li", 7),
+        node("figure", 8, aria_hidden="true"),
+        node("p", 6),
+        node("span", 7, "13 a·5 mutual connections", role="link", tabindex="0"),
+        node("hr", 2, role="presentation"),
+    ]
+
+
+MODERN = [
+    node("div", 0, componentkey="SearchResults_SearchResultsFilterBar"),
+    node("label", 1, "People", for_="f1"),
+    node("label", 1, "{{company}}", for_="f2"),
+    node("main", 0, id="workspace"),
+    node("section", 1, aria_label="Primary content"),
+    node("div", 2, role="list"),
+    *[x for n in range(10) for x in at(3, modern_card(n == 0))],
+]
+CARDS = [
+    {
+        "key": "hr.card",
+        "selectors": [
+            '[componentkey^="SearchResults_"] [role="listitem"]',
+            '[role="list"] > [role="listitem"]',
+        ],
+    },
+    {"key": "hr.cardNested", "selectors": ['[role="list"] > * > [role="listitem"]']},
+]
+NAME = {"key": "hr.cardName", "selectors": ['.entity-result__title-text a[href*="/in/"]']}
+
+
+def modern(*places: dict[str, Any]) -> Any:
+    return job(nodes=MODERN, places=[*CARDS, *places])
+
+
+def test_the_suggestion_of_19_december_the_link_around_each_whole_card_is_no_name() -> None:
+    got, ai = answered(
+        {
+            "hr.cardName": [
+                'div[role="list"] a[href*="/in/"]',
+                'a[href*="/in/"]',
+                '.entity-result__title-text a[href*="/in/"]',
+            ]
+        },
+        modern(NAME),
+    )
+    assert got.outcome == CompanionFixOutcome.no_safe_fix
+    assert got.proposals == []
+    _, user = ai.calls[0]
+    assert "hr.cardName (just the name, on one line: never the card or block around it)" in user, (
+        "the AI is told"
+    )
+
+
+def test_a_place_whose_selectors_find_only_something_else_is_gone_and_the_ai_asked() -> None:
+    applied = {"key": "hr.cardName", "selectors": ['a[href*="/in/"]']}  # that suggestion, had it been applied
+    got, ai = answered({}, modern(applied))
+    assert got.outcome == CompanionFixOutcome.no_safe_fix, "not 'nothing missing': it finds cards, not names"
+    assert len(ai.calls) == 1
+    assert "hr.cardName" in ai.calls[0][1]
+    assert "hr.cardNested" not in ai.calls[0][1].split("The page now:")[0], (
+        "the cards still are what they were"
+    )
+
+
+def test_a_name_of_its_own_in_each_card_and_the_cards_themselves_pass() -> None:
+    # The older test page: each card's name is a link holding only the name, the title a line beside it.
+    places = [
+        {"key": "hr.card", "selectors": ["li.reusable-search__result-container"]},
+        NAME,
+        {"key": "hr.cardTitle", "selectors": [".entity-result__primary-subtitle"]},
+    ]
+    got, _ = answered(
+        {
+            "hr.cardName": ['[role="listitem"] > a[href*="/in/"]'],
+            "hr.card": ['[componentkey^="SearchResults_card_"]'],
+            "hr.cardTitle": ['[role="listitem"] > p'],
+        },
+        job(places=places),
+    )
+    assert got.outcome == CompanionFixOutcome.proposed
+    assert {p.key: p.foundAfter for p in got.proposals} == {
+        "hr.card": 10,
+        "hr.cardName": 10,
+        "hr.cardTitle": 10,
+    }
+    assert got.proposals[0].key == "hr.card", "the cards first: the names are checked to be in them"
+
+
+def test_each_kind_refuses_something_else() -> None:
+    title = {"key": "hr.cardTitle", "selectors": [".entity-result__primary-subtitle"]}
+    for name, place, sels in [
+        ("a card that is the whole list", {"key": "hr.card", "selectors": ["li.x"]}, ['[role="list"]']),
+        (
+            "cards inside cards",
+            {"key": "hr.card", "selectors": ["li.x"]},
+            ['[role="listitem"], [role="listitem"] > a'],
+        ),
+        ("two lines in a card", title, ['[role="listitem"] p']),
+        ("a line outside the cards", title, ["main > div > p"]),
+        ("a region found ten times", {"key": "hr.toolbar", "selectors": [".gone"]}, ['[role="listitem"]']),
+        ("a list item around a button", {"key": "search.pageButton", "selectors": [".gone"]}, ["li"]),
+        ("a label for a box to type in", {"key": "hr.locationField", "selectors": [".gone"]}, ["label"]),
+        (
+            "a name that is no link to a profile",
+            {"key": "hr.cardName", "selectors": ['.x a[href*="/in/"]']},
+            ['[role="listitem"] p'],
+        ),
+    ]:
+        page = [
+            *job().model_dump()["nodes"],
+            node("div", 0),
+            node("ul", 1),
+            node("li", 2),
+            node("button", 3, "Next"),
+            node("label", 1, "Add a location"),
+        ]
+        page = [{k: v for k, v in n.items() if v is not None} for n in page]
+        got, _ = answered(
+            {place["key"]: sels},
+            job(nodes=page, places=[{"key": "hr.card", "selectors": ['[role="listitem"]']}, place]),
+        )
+        assert got.proposals == [], name
+        assert got.outcome == CompanionFixOutcome.no_safe_fix, name
+
+
+def test_a_control_and_a_field_of_their_kind_pass() -> None:
+    page = [
+        node("main", 0),
+        node("nav", 1),
+        node("button", 2, "2", aria_label="Page 2"),
+        node("input", 1, placeholder="Add a location"),
+    ]
+    got, _ = answered(
+        {
+            "search.pageButton": ['button[aria-label^="Page "]'],
+            "hr.locationField": ['input[placeholder="Add a location"]'],
+        },
+        job(
+            nodes=page,
+            places=[
+                {"key": "search.pageButton", "selectors": ["ul button.gone"]},
+                {"key": "hr.locationField", "selectors": ["input.gone"]},
+            ],
+        ),
+    )
+    assert sorted(p.key for p in got.proposals) == ["hr.locationField", "search.pageButton"]
+
+
+def test_every_page_location_has_a_kind_and_each_kind_is_explained() -> None:
+    table = json.loads(LOCATIONS.read_text(encoding="utf-8"))["find"]
+    assert sorted(table) == sorted(kinds.KINDS), "a new place needs its kind in companion_fix_kinds.KINDS"
+    for key in table:
+        assert kinds.kind_of(key) == "any" or kinds.says(key), key
+    for key, parents in kinds.PARENTS.items():
+        assert kinds.kind_of(key) in ("name", "line"), key
+        assert all(kinds.kind_of(p) == "card" for p in parents), key
+
+
+def test_a_link_to_a_profile_stays_one_whatever_else_changes() -> None:
+    assert kinds.link_of(['.entity-result__title-text a[href*="/in/"]']) == "/in/"
+    assert kinds.link_of(['a[href*="/in/"]', '[data-x] a[href^="/in/"]']) == "/in/"
+    assert kinds.link_of(["h1", '[data-x] a[href*="/in/"]']) == "", "not all of them: no rule"
+    assert kinds.link_of(['a[href*="messaging-attachment"]']) == "", "a link a sample does not keep"
+    assert kinds.link_of(["li.reusable-search__result-container"]) == "", "a tag changes freely (li to div)"
+    assert kinds.link_of(['[aria-label="a > b"] a[href*="/company/"], x a[href*="/company/"]']) == "/company/"
