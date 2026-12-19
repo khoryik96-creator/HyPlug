@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.227.0
+
+- Formatted CVs now have a plain light purple About Him / Her box: the picture behind the summary is gone, so the points read cleanly on screen and in print. CVs formatted before keep the picture until they are formatted again.
+
 ## 1.226.1
 
 - The contact clean-up is surer: contacts kept back and released later are put back on their jobs, a company website like "N/A" or a Facebook page no longer marks its staff as moved, and staff emailing from the country address of the company's website (maju.com.my for maju.com) count as current.
