@@ -9324,7 +9324,7 @@ export interface components {
         CandidateSource: string;
         SalaryAmount: {
             description?: string;
-            /** @description The description written one way (1.129.0): every amount with its currency, parts joined by +, "1 month bonus" as "1 month of performance bonus", per month after a monthly figure. Answers only; what was typed stays in description. */
+            /** @description The description written one way (1.129.0): every amount with its currency, parts joined by +, "1 month bonus" as "1 month of performance bonus" (any months of bonus not stated as 13th, fixed or contractual, 1.228.2: "3 months avg bonus" as "average 3 months of performance bonus"), per month after the last monthly amount, never after a bonus. Answers only; what was typed stays in description. */
             readonly breakdown?: string;
             amount: components["schemas"]["DecimalAmount"];
             currency: components["schemas"]["CurrencyCode"];

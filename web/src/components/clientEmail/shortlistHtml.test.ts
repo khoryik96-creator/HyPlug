@@ -55,6 +55,11 @@ describe("candidates in an email to the client", () => {
     expect(missingDetails([farid, nurul], withRemark)).toEqual(["Nurul Huda: Current salary, Expected salary, Location"]);
   });
 
+  it("call the current breakdown the Current/Last Drawn Salary Breakdown (1.228.2)", () => {
+    expect(DETAILS.find((d) => d.id === "currentBreakdown")?.label).toBe("Current/Last Drawn Salary Breakdown");
+    expect(DETAILS.find((d) => d.id === "currentBreakdown")?.token, "a template's field as before").toBe("[Current salary breakdown]");
+  });
+
   it("never let a name or value write HTML", () => {
     const html = blocksHtml([{ name: "<img src=x onerror=alert(1)>", values: { "[Notice period]": "<b>now</b>" } }], chosen);
     expect(html).not.toContain("<img");

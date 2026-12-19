@@ -26,5 +26,5 @@ func TestASalaryBreakdownIsWrittenOneWay(t *testing.T) {
 	got := a.candidateNow(token, c.Id).Compensation.MustGet().CurrentSalary.MustGet()
 	assert.Equal(t, typed, *got.Description, "as typed")
 	require.NotNil(t, got.Breakdown)
-	assert.Equal(t, "RM 9,000 + RM 400 fixed allowance + 1 month of performance bonus per month", *got.Breakdown)
+	assert.Equal(t, "RM 9,000 + RM 400 fixed allowance per month + 1 month of performance bonus", *got.Breakdown)
 }

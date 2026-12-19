@@ -21,7 +21,14 @@ var commaParts = regexp.MustCompile(`,\s+`)
 
 // monthsBonus: "1 month bonus", "2 months of bonus": months of pay as a bonus,
 // not guaranteed ones (those read as the 13th month), so a performance bonus.
-var monthsBonus = regexp.MustCompile(`(?i)^\s*(\d+(?:\.\d+)?)\s*(months?|mths?)\s+(?:of\s+)?(?:performance\s+)?bonus\s*$`)
+// However it is written (1.228.2): "3 months avg bonus", "average 3 months
+// bonus", "3 months variable bonus", "3 months performance", "up to 3 months
+// bonus", "3 months bonus (average)"; group 1 or 3 an average, 2 "up to".
+var monthsBonus = regexp.MustCompile(`(?i)^\s*(?:(avg\.?|average)(?:\s+of)?\s+|(up\s+to)\s+)?(\d+(?:\.\d+)?)\s*(?:months?|mths?)\s+(?:of\s+)?` +
+	`(?:(avg\.?|average)\s+)?(?:(?:performance|variable)\s+)?(?:bonus|performance)(?:\s*\(?\s*(?:on\s+)?(avg\.?|average)\s*\)?)?\s*$`)
+
+// bonusMonthsFirst: the same with the bonus first: "bonus 3 months", "performance bonus avg 3 months".
+var bonusMonthsFirst = regexp.MustCompile(`(?i)^\s*(?:(?:performance|variable)\s+)?bonus\s+(?:of\s+)?(?:(avg\.?|average)(?:\s+of)?\s+|(up\s+to)\s+)?(\d+(?:\.\d+)?)\s*(?:months?|mths?)(?:\s*\(?\s*(?:on\s+)?(avg\.?|average)\s*\)?)?\s*$`)
 
 // componentWord: a part that is a salary component even without a figure
 // ("performance bonus", "AWS"); included: one that is part of another, not added.
@@ -92,9 +99,29 @@ func breakdown(raw, currency, period string) string {
 		base = strings.ToLower(parts[0])
 	}
 	if period == "month" && displayedMoney.MatchString(result) && !annualRE.MatchString(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
-		result += " per month"
+		// After the last monthly amount, never after a bonus (1.228.2): "RM 37,500 per month
+		// + 2 months of performance bonus", not "... performance bonus per month".
+		at := monthlyAnchor(parts)
+		parts[at] += " per month"
+		result = strings.Join(parts, " + ")
 	}
 	return result
+}
+
+// monthlyAmount: a part written as an amount ("RM 400 fixed allowance").
+var monthlyAmount = regexp.MustCompile(`^(?:RM|[A-Z]{3}) [0-9]`)
+
+// monthlyAnchor is the part "per month" goes after: the last amount that is
+// not a bonus or other variable pay, else the base.
+func monthlyAnchor(parts []string) int {
+	at := 0
+	for i, p := range parts {
+		n := clean(p)
+		if monthlyAmount.MatchString(p) && !bonusRE.MatchString(n) && !variableRE.MatchString(n) {
+			at = i
+		}
+	}
+	return at
 }
 
 func separator(r rune) bool { return r == '+' || r == ';' || r == '\n' }
@@ -150,7 +177,7 @@ func withRemark(raw, currency, period string) (string, bool) {
 		return result, true
 	}
 	if saysPeriod(shown) || saysPeriod(clean(shown)) {
-		if strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+		if addsPerMonth(raw, currency, period) {
 			result += " per month"
 		}
 		return result, true
@@ -158,12 +185,19 @@ func withRemark(raw, currency, period string) (string, bool) {
 	if own, _ := ownWords(strings.TrimSpace(rest)); periodWord.MatchString(own) || len(later) > 0 && (periodWord.MatchString(strings.Join(later, " ")) || saysPeriod(strings.Join(later, " "))) {
 		// A period the calculator does not read ("RM96k a year, 5 years
 		// experience", "\nper annum"): "per month" only if it was there before.
-		if !strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+		if !addsPerMonth(raw, currency, period) {
 			return result, true
 		}
 	}
 	if len(later) > 0 {
-		return result + " per month", true
+		// After the last monthly amount below, never after a bonus (1.228.2).
+		for i := len(later) - 1; i >= 0; i-- {
+			if n := clean(later[i]); monthlyAmount.MatchString(later[i]) && !bonusRE.MatchString(n) && !variableRE.MatchString(n) {
+				later[i] += " per month"
+				return strings.Join(append([]string{shown}, later...), " + "), true
+			}
+		}
+		return result, true
 	}
 	after := strings.TrimSpace(rest)
 	if after != "" && !afterAmount.MatchString(after) || rangeWord.MatchString(after) || currencyWord.MatchString(after) {
@@ -172,6 +206,11 @@ func withRemark(raw, currency, period string) (string, bool) {
 	own, remark := ownWords(after)
 	first[0] = amount + beforeBracket(own, " per month") + remark
 	return strings.Join(first, " + "), true
+}
+
+// addsPerMonth: breakdown, reading the whole of raw, adds "per month" (wherever it puts it).
+func addsPerMonth(raw, currency, period string) bool {
+	return strings.Contains(breakdown(raw, currency, period), " per month")
 }
 
 // beforeBracket adds words after the base's own words, or before the first
@@ -337,14 +376,11 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 func displayComponent(raw, currency string, base bool) string {
 	text := CleanWording(raw)
 	normalized := clean(text)
-	// "1 month bonus": that many months of pay as a performance bonus (1.129.0).
-	if m := monthsBonus.FindStringSubmatch(text); m != nil && !base && !guaranteedRE.MatchString(normalized) {
-		if n, ok := decimal(m[1]); ok && n.Cmp(twelve) < 0 {
-			unit := "months"
-			if n.Cmp(big.NewRat(1, 1)) == 0 {
-				unit = "month"
-			}
-			return m[1] + " " + unit + " of performance bonus"
+	// "1 month bonus": that many months of pay as a performance bonus (1.129.0),
+	// "average 3 months of performance bonus" when an average (1.228.2).
+	if !base && !guaranteedRE.MatchString(normalized) {
+		if shown, ok := performanceBonus(text); ok {
+			return shown
 		}
 	}
 	if tenureRE.MatchString(normalized) {
@@ -435,4 +471,34 @@ func groupDisplayAmount(n *big.Rat) string {
 		whole += "." + fraction
 	}
 	return whole
+}
+
+// performanceBonus is a part written as months of bonus that is not fixed or
+// contractual, in one wording: "[average |up to ]N month(s) of performance
+// bonus" (1.228.2). Twelve months or more read as the 13th month elsewhere.
+func performanceBonus(text string) (string, bool) {
+	var average, upTo, count string
+	if m := monthsBonus.FindStringSubmatch(text); m != nil {
+		average, upTo, count = m[1]+m[4]+m[5], m[2], m[3]
+	} else if m := bonusMonthsFirst.FindStringSubmatch(text); m != nil {
+		average, upTo, count = m[1]+m[4], m[2], m[3]
+	} else {
+		return "", false
+	}
+	n, ok := decimal(count)
+	if !ok || n.Cmp(twelve) >= 0 {
+		return "", false
+	}
+	unit := "months"
+	if n.Cmp(big.NewRat(1, 1)) == 0 {
+		unit = "month"
+	}
+	prefix := ""
+	switch {
+	case upTo != "":
+		prefix = "up to "
+	case average != "":
+		prefix = "average "
+	}
+	return prefix + count + " " + unit + " of performance bonus", true
 }

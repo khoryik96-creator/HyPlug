@@ -15,7 +15,7 @@ export type Detail = { id: string; token: string; key: string; label: string; sa
 export const DETAILS: Detail[] = [
  {id:"currentTitle",token:"[Current title]",key:"candidate.currentTitle",label:"Current title"},
  {id:"industries",token:"[Industries]",key:"candidate.industries",label:"Industries"},
- {id:"currentBreakdown",token:"[Current salary breakdown]",key:"candidate.currentBreakdown",label:"Current breakdown",salary:true},
+ {id:"currentBreakdown",token:"[Current salary breakdown]",key:"candidate.currentBreakdown",label:"Current/Last Drawn Salary Breakdown",salary:true},
  {id:"expectedNotes",token:"[Expected salary notes]",key:"candidate.expectedNotes",label:"Expected salary notes",salary:true},
  {id:"salaryNotes",token:"[Salary notes]",key:"candidate.salaryNotes",label:"Salary notes",salary:true},
   { id: "currentSalary", token: "[Current salary]", key: "candidate.currentSalary", label: "Current salary", salary: true },

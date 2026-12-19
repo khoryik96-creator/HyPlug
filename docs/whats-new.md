@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.228.2
+
+- Salary breakdowns write a bonus in months the same way: "3 months avg bonus" or "3 months variable bonus" reads "average 3 months of performance bonus" or "3 months of performance bonus", unless it is a 13th month, fixed or contractual bonus; "per month" now follows the monthly pay, never a bonus.
+- In an email's candidate details, "Current breakdown" is now called "Current/Last Drawn Salary Breakdown".
+
 ## 1.228.1
 
 - In an email, Ctrl+Z now undoes (and Ctrl+Y redoes) every change: typing, a table or field put in, a column resized, a template chosen. Putting the candidates' details in again adds a new table below the one already there.
