@@ -50,6 +50,21 @@ func (s *Service) Tag(ctx context.Context, p authz.Principal, id string, source 
 		if !IsCV(row.Source) {
 			return notACV()
 		}
+		// One change to a candidate's CVs at a time: two made main at once is not a server error.
+		if err := q.LockCandidateCVs(ctx, row.CandidateID); err != nil {
+			return err
+		}
+		// A formatted CV made with the salary: only for those who may see salaries, and it stays
+		// formatted (as the candidate's own it would be opened by all and read by search and matching).
+		salary, err := s.salaryCV(ctx, tx, row)
+		if err != nil {
+			return err
+		}
+		if salary && source != nil && *source != "formatted" {
+			var errs apperr.FieldErrors
+			errs.Add("source", "a formatted CV made with the salary stays a formatted CV")
+			return errs.Err()
+		}
 		changes := map[string]any{"candidateId": row.CandidateID, "fileName": row.FileName}
 		if source != nil && *source != row.Source {
 			from := row.Source
@@ -63,7 +78,9 @@ func (s *Service) Tag(ctx context.Context, p authz.Principal, id string, source 
 				return err
 			}
 			if *main {
-				if row, err = q.SetMainDocument(ctx, id); err != nil {
+				if row, err = q.SetMainDocument(ctx, id); database.IsNoRows(err) {
+					return apperr.NotFound("document") // moved to the Bin meanwhile
+				} else if err != nil {
 					return err
 				}
 			} else if row, err = q.GetDocument(ctx, id); err != nil {
@@ -106,6 +123,9 @@ func (s *Service) retag(ctx context.Context, tx pgx.Tx, tenantID string, row sto
 		}
 	}
 	tagged, err := q.TagDocumentSource(ctx, store.TagDocumentSourceParams{ID: row.ID, Source: source})
+	if database.IsNoRows(err) {
+		return tagged, apperr.NotFound("document") // moved to the Bin meanwhile
+	}
 	if err != nil || wasFormatted == toFormatted {
 		return tagged, err
 	}

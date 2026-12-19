@@ -90,7 +90,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     box.current.innerHTML = html;
     showBanners(box.current, bannerUrls);
     reported.current = box.current.innerHTML;
-    history.reset();
+    history.replaced();
     // Only when the message is replaced (a template), not on every change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
@@ -129,10 +129,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const remember = () => { if (box.current) cursor.current = saveRange(box.current) ?? cursor.current; };
   const changed = (typing?: unknown) => {
     remember();
-    if (!box.current || box.current.innerHTML === reported.current) return;
-    reported.current = box.current.innerHTML;
-    onChange(reported.current);
-    history.record(typing === true); // a step Ctrl+Z goes back from
+    if (!box.current) return;
+    if (box.current.innerHTML !== reported.current) {
+      reported.current = box.current.innerHTML;
+      onChange(reported.current);
+    }
+    history.record(typing === true); // a step Ctrl+Z goes back from (reported early by an input event on the way, too)
   };
   const typed = () => {
     box.current?.querySelectorAll<HTMLElement>("[data-missing-detail]").forEach((node)=>{

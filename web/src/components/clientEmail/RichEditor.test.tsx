@@ -92,6 +92,27 @@ describe("the message box", () => {
     expect(box.innerHTML, "a change after undoing: nothing left to redo").toBe("<p>Hi Mei,</p>");
   });
 
+  it("undoes a toolbar command on its own, though the browser's input event came while it ran (1.228.1)", () => {
+    const props = { html: "<p>Hi Mei</p>", resetKey: 0, onChange: vi.fn(), fields, banners: [], bannerUrls: {} };
+    render(<RichEditor {...props} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    // As Chrome does: the command changes the message and fires input before it returns.
+    const exec = vi.fn(() => { box.innerHTML = "<p><b>Hi Mei</b></p>"; box.dispatchEvent(new Event("input", { bubbles: true })); return true; });
+    Object.defineProperty(document, "execCommand", { value: exec, configurable: true });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+      expect(exec).toHaveBeenCalled();
+      box.innerHTML = "<p><b>Hi Mei</b>, thanks</p>";
+      fireEvent.input(box);
+      fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+      expect(box.innerHTML, "the typing after it").toBe("<p><b>Hi Mei</b></p>");
+      fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+      expect(box.innerHTML, "then the bold, on its own").toBe("<p>Hi Mei</p>");
+    } finally {
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
   it("puts candidate details above a reply's quoted message, wrapped as Outlook writes it, before the cursor was in it", () => {
     const props = { html: "<p>Thanks Mei,</p><div><hr><p>From: Mei</p><p>Earlier message</p></div>", resetKey: 0, onChange: vi.fn(), fields, banners: [], bannerUrls: {} };
     const { rerender } = render(<RichEditor {...props} />);

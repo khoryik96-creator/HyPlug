@@ -52,12 +52,14 @@ export function useEditorHistory(box: RefObject<HTMLDivElement | null>, restored
     try { change(); } finally { held.current = false; }
     typedAt.current = 0;
   };
-  /** A new message (a template, a draft): its history starts here. */
+  /** A new message: its history starts here. */
   const reset = () => {
     steps.current = box.current ? [box.current.innerHTML] : [];
     at.current = steps.current.length - 1;
     typedAt.current = 0;
   };
+  /** The message replaced (a template, a draft saved): a step Ctrl+Z goes back from, the first time the history's start. */
+  const replaced = () => { if (steps.current.length === 0) reset(); else record(); };
   const go = (by: number) => {
     const el = box.current;
     const next = at.current + by;
@@ -73,5 +75,5 @@ export function useEditorHistory(box: RefObject<HTMLDivElement | null>, restored
     if (key === "z" && !e.shiftKey) { e.preventDefault(); go(-1); }
     else if (key === "y" || (key === "z" && e.shiftKey)) { e.preventDefault(); go(1); }
   };
-  return { record, amend, hold, reset, onKeyDown };
+  return { record, amend, hold, reset, replaced, onKeyDown };
 }

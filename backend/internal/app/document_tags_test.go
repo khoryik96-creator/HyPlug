@@ -144,3 +144,55 @@ func TestMergingKeepsOneMainCV(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	assert.Equal(t, "true|false", adminText(t, `SELECT (SELECT is_main::text FROM document WHERE id = $1) || '|' || (SELECT is_main::text FROM document WHERE id = $2)`, kept, moved))
 }
+
+// A formatted CV made with the salary stays formatted, and only those who may
+// see salaries tag it at all: as the candidate's own it would lose its
+// protection (opened by all, read by search and matching).
+func TestASalaryCVStaysFormatted(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	c := a.withSalary(recruiter, map[string]any{"firstName": "Siti", "lastName": "Aisyah", "email": "siti.tags@example.com"})
+	res := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/formatted-cvs", recruiter, map[string]any{"includeSalary": true})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var withPay api.FormattedCv
+	res.JSON(&withPay)
+
+	res = a.request(http.MethodPatch, "/v1/documents/"+withPay.DocumentId, recruiter, map[string]any{"source": "original"})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+	assert.Equal(t, "formatted", adminText(t, `SELECT source FROM document WHERE id = $1`, withPay.DocumentId))
+	assert.Equal(t, http.StatusOK, a.request(http.MethodPatch, "/v1/documents/"+withPay.DocumentId, recruiter, map[string]any{"main": true}).Status,
+		"one who may see salaries may make it the main CV")
+	res = a.request(http.MethodPatch, "/v1/documents/"+withPay.DocumentId, tenant.Users[api.RoleSourcer].Token, map[string]any{"main": false})
+	assert.Equal(t, http.StatusForbidden, res.Status, "a role that may not see salaries does not tag it: %s", res.Body)
+}
+
+// Several CVs made the main one at the same moment: one wins, none fails.
+func TestMainCVsTaggedAtOnce(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	c := a.createCandidate(token, map[string]any{"firstName": "Mei"})
+	var ids []string
+	for _, name := range []string{"Mei CV.docx", "Mei CV 2025.docx", "Mei LinkedIn.docx"} {
+		res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", name, docxSaying(t, name))
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var d api.Document
+		res.JSON(&d)
+		ids = append(ids, d.Id)
+	}
+	for round := 0; round < 5; round++ {
+		statuses := make(chan int, len(ids))
+		for _, id := range ids {
+			go func() {
+				statuses <- a.request(http.MethodPatch, "/v1/documents/"+id, token, map[string]any{"main": true}).Status
+			}()
+		}
+		for range ids {
+			assert.Equal(t, http.StatusOK, <-statuses)
+		}
+		assert.Equal(t, "1", adminText(t, `SELECT count(*)::text FROM document WHERE candidate_id = $1 AND is_main`, c.Id))
+	}
+}
