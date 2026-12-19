@@ -130,12 +130,6 @@ def elements(soup: BeautifulSoup, selectors: Sequence[str]) -> list[Tag] | None:
     return list(seen.values())
 
 
-def found(soup: BeautifulSoup, selectors: Sequence[str]) -> int | None:
-    """How many elements any of the selectors finds in the sample; None when one cannot be read."""
-    got = elements(soup, selectors)
-    return None if got is None else len(got)
-
-
 def too_many(count: int, nodes: int) -> bool:
     """A list finding most of the page finds nothing in particular."""
     return count > max(10, min(200, nodes // 3))
