@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.229.0
+
+- In the calendar, click the lower half of an hour to start an appointment at half past. A new appointment offers 15, 30, 45 or 60 minutes in one click, and the next one starts with the length you picked last.
+
 ## 1.228.2
 
 - Salary breakdowns write a bonus in months the same way: "3 months avg bonus" or "3 months variable bonus" reads "average 3 months of performance bonus" or "3 months of performance bonus", unless it is a 13th month, fixed or contractual bonus; "per month" now follows the monthly pay, never a bonus.

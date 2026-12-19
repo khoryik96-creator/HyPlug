@@ -7,6 +7,12 @@ work independently. **Day** and **Week** show hourly slots in your browser's
 time zone, with all-day events above them. Click an empty hour to start an
 appointment.
 
+**A new appointment at a click (1.229.0).** On Day and Week each hour is
+two buttons: its top half starts a new appointment on the hour, its bottom
+half at half past. The appointment form offers 15, 30, 45 and 60 minutes as
+one-click lengths beside its end time; the length last picked (there or in
+the end time) is kept in this browser and is the next new appointment's.
+
 **Moving a meeting (1.173.0).** On Day and Week, as in Outlook, drag a
 meeting to another time (or, on Week, another day), or drag its bottom edge
 to make it longer or shorter, in steps of 15 minutes; with the keyboard,
