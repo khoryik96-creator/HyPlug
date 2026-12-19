@@ -21,7 +21,8 @@ number is not the top one here.
 
 ## 1.229.1
 
-- Find HR no longer stops with "The LinkedIn tab was changed or closed" when LinkedIn adds options to a company page or moves it to the company's own name, and it accepts the company filter as LinkedIn writes it (Berhad, capitals, a longer name). Update the companion to 1.23.2 (Settings › LinkedIn companion).
+- Find HR no longer stops with "The LinkedIn tab was changed or closed" when LinkedIn adds options to a company page or moves it to the company's own name, and it accepts the company filter as LinkedIn writes it (Berhad, capitals, a longer name).
+- Update the companion to 1.23.2 (Settings › LinkedIn companion).
 
 ## 1.229.0
 
