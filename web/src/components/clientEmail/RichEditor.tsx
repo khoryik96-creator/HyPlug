@@ -145,7 +145,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const back = () => { if (box.current) restoreRange(box.current, cursor.current); };
   const run = (command: string, value?: string) => {
     back();
-    exec(command, value);
+    history.hold(() => { exec(command, value); });
     changed();
   };
   const insert = (fragment: string, spaced = false) => {
@@ -155,7 +155,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     if (below) below.insertAdjacentHTML("beforebegin", /^\s*<(?:p|div|ul|ol|table|h\d|blockquote)\b/i.test(fragment) ? fragment : `<p>${fragment}</p>`);
     else {
       back();
-      insertHtml(box.current, spaced ? spacedAt(box.current, fragment) : fragment);
+      const el = box.current;
+      history.hold(() => { insertHtml(el, spaced ? spacedAt(el, fragment) : fragment); });
     }
     showBanners(box.current, bannerUrls);
     changed();
@@ -241,7 +242,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           if (insertElsewhere?.(field, value || undefined)) return;
           if (!value) { insert(field.token); return; } // no value (or not asked for yet: filled when it comes); sending says so
           back();
-          insertValue(box.current, field.key, value);
+          const el = box.current;
+          history.hold(() => { insertValue(el, field.key, value); });
           changed();
         }}>
           <option value="">Insert field…</option>
@@ -280,8 +282,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           event.preventDefault();
           const pasted = event.clipboardData, kept = pastedHtml(pasted.getData("text/html"));
           if (readOnly || !box.current) return;
-          if (kept) pasteInto(box.current, kept);
-          else insertHtml(box.current, plainToHtml(pasted.getData("text/plain")));
+          const el = box.current;
+          history.hold(() => { if (kept) pasteInto(el, kept); else insertHtml(el, plainToHtml(pasted.getData("text/plain"))); });
           changed();
         } : undefined} />
       {corner && <span className="rich-corner">{corner}</span>}

@@ -23,11 +23,12 @@ export function useEditorHistory(box: RefObject<HTMLDivElement | null>, restored
   const steps = useRef<string[]>([]);
   const at = useRef(-1);
   const typedAt = useRef(0); // when the last step was typing, else 0
+  const held = useRef(false); // HyPlug changing the message: its step is recorded once it is done
 
   /** The message as it is now, a step after the one before (typing joins the step it is part of). */
   const record = (typing = false) => {
     const html = box.current?.innerHTML;
-    if (html === undefined || steps.current[at.current] === html) return;
+    if (held.current || html === undefined || steps.current[at.current] === html) return;
     const now = Date.now();
     steps.current = steps.current.slice(0, at.current + 1); // a change after undoing: the steps undone go
     if (typing && typedAt.current > 0 && now - typedAt.current < BURST && at.current > 0) steps.current[at.current] = html;
@@ -40,6 +41,16 @@ export function useEditorHistory(box: RefObject<HTMLDivElement | null>, restored
   const amend = () => {
     const html = box.current?.innerHTML;
     if (html !== undefined && at.current >= 0) steps.current[at.current] = html;
+  };
+  /**
+   * A change HyPlug makes (a paste, a field, a toolbar command): the input
+   * events the browser fires on the way are not steps of their own (nor
+   * typing), so the change is one step, recorded after it.
+   */
+  const hold = (change: () => void) => {
+    held.current = true;
+    try { change(); } finally { held.current = false; }
+    typedAt.current = 0;
   };
   /** A new message (a template, a draft): its history starts here. */
   const reset = () => {
@@ -62,5 +73,5 @@ export function useEditorHistory(box: RefObject<HTMLDivElement | null>, restored
     if (key === "z" && !e.shiftKey) { e.preventDefault(); go(-1); }
     else if (key === "y" || (key === "z" && e.shiftKey)) { e.preventDefault(); go(1); }
   };
-  return { record, amend, reset, onKeyDown };
+  return { record, amend, hold, reset, onKeyDown };
 }
