@@ -2510,7 +2510,13 @@ the ad you are viewing, and AI-suggested titles.
   never counted as not on record. A table's column is made wider or
   narrower by dragging its right edge, as in Outlook (1.141.0); letting go
   keeps every column at the width shown, and the email keeps the widths
-  (1.142.0). The CVs going with the email are listed under **Attachments** by
+  (1.142.0). A table's lines drawn one side at a time (as Outlook keeps a
+  sent table, in a reply or forward) are kept too (1.228.1). Inserting the
+  candidates again puts a new table (or blocks) below the last one, never
+  in its place; choosing fewer or reordering them changes every one
+  (1.228.1). **Ctrl+Z** (⌘Z) undoes every change to the message, and
+  **Ctrl+Y** or Ctrl+Shift+Z redoes it: typing (a burst of words a step),
+  a field, banner or table put in, a column resized, a paste (1.228.1). The CVs going with the email are listed under **Attachments** by
   name ("Siti Aisyah: Siti_CV.pdf", a Word profile going as PDF named as the
   PDF) and counted there; a click opens one to check before sending, or
   downloads it when it has no preview (1.142.0). Each candidate's own values go in, editable; what is not on

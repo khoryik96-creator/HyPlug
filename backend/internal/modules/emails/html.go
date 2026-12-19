@@ -58,6 +58,10 @@ func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	p.AllowStyles("width", "max-width", "height").OnElements("img")
 	// A table of candidates (the composer's): its lines and spacing.
 	p.AllowStyles("border", "border-collapse", "padding", "vertical-align").OnElements("table", "td", "th")
+	// Each side's line too (1.228.1): Outlook keeps a sent table's lines that way (a cell's
+	// top and left "none", its bottom and right drawn), so a reply or forward had none inside.
+	p.AllowStyles("border-top", "border-right", "border-bottom", "border-left", "border-color", "border-style", "border-width").
+		OnElements("table", "td", "th")
 	// A column's width, as resized in the message (1.141.0): a style, and Outlook's attribute.
 	p.AllowStyles("width").OnElements("td", "th")
 	p.AllowAttrs("width").Matching(regexp.MustCompile(`^[0-9]{1,4}$`)).OnElements("td", "th")

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.228.1
+
+- In an email, Ctrl+Z now undoes (and Ctrl+Y redoes) every change, a table or field put in and a column resized too. Putting the candidates' details in again adds a new table below the one already there instead of replacing it.
+- A table replied to or forwarded keeps its lines inside, as Outlook keeps them, so its columns are easy to see and to resize.
+
 ## 1.228.0
 
 - On a candidate's CV and files, the ⋯ menu of a CV now has "Make this the main CV": it is marked Main CV, listed first and opened by default. "Tag as a formatted CV" moves a formatted CV uploaded as their own to Formatted (and back).

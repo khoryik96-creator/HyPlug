@@ -57,6 +57,41 @@ describe("the message box", () => {
     expect([...box.children].map((c) => c.textContent)).toEqual(["Hi Mei, please see the candidates:", "1. Nurul Huda", "Regards, Aisyah"]);
   });
 
+  it("puts candidates in again as a new table below the one in the message, not in its place (1.228.1)", () => {
+    const props = { html: "<p>Hi Mei,</p>", resetKey: 0, onChange: vi.fn(), fields, banners: [], bannerUrls: {} };
+    const { rerender } = render(<RichEditor {...props} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    rerender(<RichEditor {...props} inserting={{ id: 1, managed: true, html: '<div data-candidate-summary="true"><table><tr><td>Nurul Huda</td></tr></table></div>' }} />);
+    rerender(<RichEditor {...props} inserting={{ id: 2, managed: true, html: '<div data-candidate-summary="true"><table><tr><td>Daniel Tan</td></tr></table></div>' }} />);
+    expect([...box.querySelectorAll("table")].map((t) => t.textContent)).toEqual(["Nurul Huda", "Daniel Tan"]);
+  });
+
+  it("undoes and redoes with Ctrl+Z and Ctrl+Y, a table put in too (1.228.1)", () => {
+    const onChange = vi.fn();
+    const props = { html: "<p>Hi Mei,</p>", resetKey: 0, onChange, fields, banners: [], bannerUrls: {} };
+    const { rerender } = render(<RichEditor {...props} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    box.innerHTML = "<p>Hi Mei, please see below.</p>";
+    fireEvent.input(box);
+    rerender(<RichEditor {...props} inserting={{ id: 1, managed: true, html: '<div data-candidate-summary="true"><table><tr><td>Nurul Huda</td></tr></table></div>' }} />);
+    expect(box.querySelector("table")).toBeTruthy();
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(box.querySelector("table"), "the table put in is undone").toBeNull();
+    expect(box.textContent).toBe("Hi Mei, please see below.");
+    expect(onChange).toHaveBeenLastCalledWith("<p>Hi Mei, please see below.</p>");
+    fireEvent.keyDown(box, { key: "z", metaKey: true });
+    expect(box.innerHTML, "then the words typed").toBe("<p>Hi Mei,</p>");
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(box.innerHTML, "nothing before the message as it came").toBe("<p>Hi Mei,</p>");
+    fireEvent.keyDown(box, { key: "y", ctrlKey: true });
+    fireEvent.keyDown(box, { key: "Z", ctrlKey: true, shiftKey: true });
+    expect(box.querySelector("table")?.textContent, "redone").toBe("Nurul Huda");
+    box.innerHTML = "<p>Hi Mei,</p>";
+    fireEvent.input(box);
+    fireEvent.keyDown(box, { key: "y", ctrlKey: true });
+    expect(box.innerHTML, "a change after undoing: nothing left to redo").toBe("<p>Hi Mei,</p>");
+  });
+
   it("puts candidate details above a reply's quoted message, wrapped as Outlook writes it, before the cursor was in it", () => {
     const props = { html: "<p>Thanks Mei,</p><div><hr><p>From: Mei</p><p>Earlier message</p></div>", resetKey: 0, onChange: vi.fn(), fields, banners: [], bannerUrls: {} };
     const { rerender } = render(<RichEditor {...props} />);
