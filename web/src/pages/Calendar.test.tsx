@@ -257,3 +257,27 @@ it("opens a small calendar from Today to go to any date, in the view chosen", as
   fireEvent.pointerDown(document.body);
   expect(screen.queryByRole("dialog", { name: "Go to a date" })).toBeNull();
 });
+
+it("opens an appointment at half past from the lower half of an hour (1.228.3)", async () => {
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], connection: disconnected }));
+  renderWithClient(<Calendar />);
+  fireEvent.click(screen.getByRole("button", { name: /^Day$/ }));
+  const day = within(await screen.findByRole("region", { name: "Day calendar" }));
+  const half = new Date(startDay(new Date()).getTime() + 13.5 * 3600000);
+  fireEvent.click(day.getByRole("button", { name: `New appointment at ${timeLabel(half.toISOString())}` }));
+  expect(screen.getByLabelText<HTMLInputElement>("Start time").value).toBe(localInput(half).slice(11, 16));
+});
+
+it("picks a length of 15, 30, 45 or 60 minutes, and a new appointment keeps the last one picked (1.228.3)", () => {
+  localStorage.removeItem("hiringplug.calendar.minutes");
+  renderWithClient(<EventForm date={new Date(2026, 10, 18, 9)} connection={connection} onClose={vi.fn()} onSaved={vi.fn()}/>);
+  const lengths = within(screen.getByRole("group", { name: "Length" }));
+  expect(lengths.getByRole("button", { name: "60m" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(lengths.getByRole("button", { name: "30m" }));
+  expect(screen.getByLabelText<HTMLSelectElement>("End time").value).toBe("30");
+  cleanup();
+  renderWithClient(<EventForm date={new Date(2026, 10, 19, 14)} connection={connection} onClose={vi.fn()} onSaved={vi.fn()}/>);
+  expect(screen.getByLabelText<HTMLSelectElement>("End time").value, "the length picked last time").toBe("30");
+  expect(within(screen.getByRole("group", { name: "Length" })).getByRole("button", { name: "30m" }).getAttribute("aria-pressed")).toBe("true");
+  localStorage.removeItem("hiringplug.calendar.minutes");
+});
