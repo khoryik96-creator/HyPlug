@@ -58,7 +58,7 @@ func TestJobAdderReleaseAndClearSayWhatTheyDid(t *testing.T) {
 	r.Holding, r.Companies, r.Jobs = true, 3, 4
 	r.Counts.Companies.Added, r.Counts.Companies.Matched, r.Counts.Invoices.Updated = 2, 1, 6
 	var out bytes.Buffer
-	printJobAdderReleased(&out, true, r)
+	printJobAdderReleased(&out, true, false, r)
 	s := out.String()
 	assert.Contains(t, s, "held              3 companies, 0 contacts, 4 jobs, 0 placements, 0 invoices on no job")
 	assert.Contains(t, s, "dry run: would release (nothing was written; still held)")

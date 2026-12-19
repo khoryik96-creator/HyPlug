@@ -85,6 +85,7 @@ type ImportCounts struct {
 		NoCompany                 int // kept in the archive only
 		InBin                     int // their company or contact in HyPlug's Bin: kept in the archive only (one made before: left as it is)
 		Held                      int // held in the archive (-archive-only); one live already: left as it is, its newer extraction for a run after the release
+		Relinked                  int // given their contact, kept back by triage before and made live by this release (1.226.1)
 	}
 	Placements struct {
 		Added, Updated, Unchanged int
@@ -170,6 +171,10 @@ type importer struct {
 	// Contacts never scored are made live as before.
 	triage    map[string]bool
 	releasing bool // hp jobadder-release (a plain run keeps those left out by triage out)
+	// untriaged are the JobAdder contacts left out by triage that this release made live:
+	// their jobs, live already without them, are given them (1.226.1).
+	untriaged    map[string]bool
+	releasedJobs map[string]bool // the JobAdder jobs this release wrote
 }
 
 // Import runs the importer.
@@ -342,9 +347,9 @@ func (im *importer) summary() map[string]any {
 		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged,
 			"inBin": c.Companies.InBin, "held": c.Companies.Held},
 		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,
-			"noCompany": c.Contacts.NoCompany, "inBin": c.Contacts.InBin, "held": c.Contacts.Held},
+			"noCompany": c.Contacts.NoCompany, "inBin": c.Contacts.InBin, "held": c.Contacts.Held, "triaged": c.Contacts.Triaged},
 		"jobs": map[string]int{"added": c.Jobs.Added, "updated": c.Jobs.Updated, "unchanged": c.Jobs.Unchanged, "kept": c.Jobs.Kept,
-			"noCompany": c.Jobs.NoCompany, "inBin": c.Jobs.InBin, "held": c.Jobs.Held},
+			"noCompany": c.Jobs.NoCompany, "inBin": c.Jobs.InBin, "held": c.Jobs.Held, "relinked": c.Jobs.Relinked},
 		"placements": map[string]int{"added": c.Placements.Added, "updated": c.Placements.Updated, "unchanged": c.Placements.Unchanged,
 			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "inBin": c.Placements.InBin, "feesUnread": c.Placements.FeesUnread,
 			"held": c.Placements.Held},

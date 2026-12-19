@@ -260,15 +260,17 @@ const jobadderHeldRecords = `-- name: JobadderHeldRecords :many
 SELECT r.id, r.jobadder_id, r.record, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
        p.fields AS pay_fields, p.original AS pay_original
 FROM jobadder_record r LEFT JOIN jobadder_record_pay p ON p.record_id = r.id
-WHERE r.entity = $1 AND (r.left_out = 'held' OR ($2::boolean AND r.left_out = 'triaged')) AND r.id > $3::text
+WHERE r.entity = $1 AND r.id > $2::text AND CASE WHEN $3::boolean THEN r.target_id IS NOT NULL AND r.left_out IS NULL
+  ELSE r.left_out = 'held' OR ($4::boolean AND r.left_out = 'triaged') END
 ORDER BY r.id
-LIMIT $4
+LIMIT $5
 `
 
 type JobadderHeldRecordsParams struct {
 	Entity      string
-	WithTriaged bool
 	AfterID     string
+	Live        bool
+	WithTriaged bool
 	RowLimit    int32
 }
 
@@ -286,12 +288,15 @@ type JobadderHeldRecordsRow struct {
 }
 
 // The next held records of a kind (after_id: the last of the batch before),
-// with the whole record as extracted when its pay was kept apart.
+// with the whole record as extracted when its pay was kept apart; with
+// live, the records of the kind made live instead (a release gives jobs
+// the contacts it made live).
 func (q *Queries) JobadderHeldRecords(ctx context.Context, arg JobadderHeldRecordsParams) ([]JobadderHeldRecordsRow, error) {
 	rows, err := q.db.Query(ctx, jobadderHeldRecords,
 		arg.Entity,
-		arg.WithTriaged,
 		arg.AfterID,
+		arg.Live,
+		arg.WithTriaged,
 		arg.RowLimit,
 	)
 	if err != nil {

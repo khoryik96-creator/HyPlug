@@ -20,12 +20,15 @@ SELECT entity, count(*)::int AS held FROM jobadder_record
 WHERE left_out = 'held' OR (entity = 'contacts' AND left_out = 'triaged') GROUP BY entity;
 
 -- The next held records of a kind (after_id: the last of the batch before),
--- with the whole record as extracted when its pay was kept apart.
+-- with the whole record as extracted when its pay was kept apart; with
+-- live, the records of the kind made live instead (a release gives jobs
+-- the contacts it made live).
 -- name: JobadderHeldRecords :many
 SELECT r.id, r.jobadder_id, r.record, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
        p.fields AS pay_fields, p.original AS pay_original
 FROM jobadder_record r LEFT JOIN jobadder_record_pay p ON p.record_id = r.id
-WHERE r.entity = @entity AND (r.left_out = 'held' OR (@with_triaged::boolean AND r.left_out = 'triaged')) AND r.id > @after_id::text
+WHERE r.entity = @entity AND r.id > @after_id::text AND CASE WHEN @live::boolean THEN r.target_id IS NOT NULL AND r.left_out IS NULL
+  ELSE r.left_out = 'held' OR (@with_triaged::boolean AND r.left_out = 'triaged') END
 ORDER BY r.id
 LIMIT @row_limit;
 

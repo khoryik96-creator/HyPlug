@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.226.1
+
+- The contact clean-up is surer: contacts kept back and released later are put back on their jobs, a company website like "N/A" or a Facebook page no longer marks its staff as moved, and staff emailing from the country address of the company's website (maju.com.my for maju.com) count as current.
+
 ## 1.226.0
 
 - Before the JobAdder contacts go live, each one can be scored and sorted into keep, check, moved or dead, with the reasons (active lately, an email that no longer works, a personal email, nothing for years). Only the ones worth keeping need go live; the others wait in the archive.

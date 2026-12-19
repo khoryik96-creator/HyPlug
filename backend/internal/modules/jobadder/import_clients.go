@@ -219,6 +219,12 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 				c.Matched++
 			}
 		}
+		if out.target != nil && im.releasing && r.old != nil && r.old.LeftOut != nil && *r.old.LeftOut == Triaged {
+			if im.untriaged == nil {
+				im.untriaged = map[string]bool{}
+			}
+			im.untriaged[r.jobadderID] = true
+		}
 		if _, err := im.keep(ctx, q, "contacts", r, out); err != nil {
 			return err
 		}

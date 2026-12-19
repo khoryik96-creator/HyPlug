@@ -26,11 +26,14 @@ func TestContactHealthBuckets(t *testing.T) {
 		"history, email now bounces": {func(f *ContactFacts) {
 			f.EmailStatus, f.EmailReasons = EmailInvalid, []string{"the domain x does not receive email"}
 		}, BucketMoved, "the domain x does not receive email"},
-		"history, email at another company": {func(f *ContactFacts) { f.Email = "daniel@sinarlogistik.com" }, BucketMoved, "the email is at sinarlogistik.com, not majufoods.com.my: moved, or tagged to the wrong company"},
-		"history, quiet for years":          {func(f *ContactFacts) { f.LastActive = at(2019) }, BucketMoved, "nothing since 2019"},
-		"no history, old":                   {func(f *ContactFacts) { f.Jobs, f.Placements, f.LastActive = 0, 0, at(2018) }, BucketDead, "nothing since 2018"},
-		"no history, no email, quiet":       {func(f *ContactFacts) { f.Jobs, f.Placements, f.LastActive, f.EmailStatus = 0, 0, at(2022), EmailNone }, BucketDead, "no email"},
-		"no history, no activity at all":    {func(f *ContactFacts) { f.Jobs, f.Placements, f.LastActive = 0, 0, nil }, BucketDead, "no activity on record"},
+		"history, email at another company":     {func(f *ContactFacts) { f.Email = "daniel@sinarlogistik.com" }, BucketMoved, "the email is at sinarlogistik.com, not majufoods.com.my: moved, or tagged to the wrong company"},
+		"history, quiet for years":              {func(f *ContactFacts) { f.LastActive = at(2019) }, BucketMoved, "nothing since 2019"},
+		"a website that is not one":             {func(f *ContactFacts) { f.CompanyWebsite = "N/A" }, BucketKeep, ""},
+		"a Facebook page for a website":         {func(f *ContactFacts) { f.CompanyWebsite = "https://facebook.com/majufoods" }, BucketKeep, ""},
+		"the global website, the country email": {func(f *ContactFacts) { f.CompanyWebsite = "majufoods.com" }, BucketKeep, ""},
+		"no history, old":                       {func(f *ContactFacts) { f.Jobs, f.Placements, f.LastActive = 0, 0, at(2018) }, BucketDead, "nothing since 2018"},
+		"no history, no email, quiet":           {func(f *ContactFacts) { f.Jobs, f.Placements, f.LastActive, f.EmailStatus = 0, 0, at(2022), EmailNone }, BucketDead, "no email"},
+		"no history, no activity at all":        {func(f *ContactFacts) { f.Jobs, f.Placements, f.LastActive = 0, 0, nil }, BucketDead, "no activity on record"},
 		"a shared mailbox": {func(f *ContactFacts) {
 			f.EmailStatus, f.EmailReasons = EmailRisky, []string{"a shared mailbox (hr@), not a person"}
 		}, BucketCheck, "a shared mailbox (hr@), not a person"},
@@ -75,4 +78,9 @@ func TestOrganisationDomains(t *testing.T) {
 	assert.Equal(t, "majufoods.com.my", hostOf("HTTPS://www.MajuFoods.com.my:443/careers?x=1"))
 	assert.True(t, sameOrg("hq.maju.com", "maju.com"))
 	assert.False(t, sameOrg("maju.com", "sinar.com"))
+	assert.True(t, sameOrg("maju.com.my", "maju.com"), "the country domain and the global one")
+	assert.True(t, sameOrg("maju.com", hostOf("-")), "no website: nothing to compare")
+	for _, notOne := range []string{"N/A", "-", "none", "facebook.com/maju", "https://www.linkedin.com/company/maju", "maju.wixsite.com/home", "gmail.com", "tel 03 555"} {
+		assert.Empty(t, hostOf(notOne), notOne)
+	}
 }

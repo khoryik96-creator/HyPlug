@@ -11,48 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countJobadderContactBuckets = `-- name: CountJobadderContactBuckets :many
-SELECT bucket, count(*)::integer AS contacts FROM jobadder_contact_health GROUP BY bucket ORDER BY bucket
+const countJobadderContactScores = `-- name: CountJobadderContactScores :one
+SELECT count(*) FILTER (WHERE h.record_sha256 = r.record_sha256)::int AS scored,
+       count(*) FILTER (WHERE h.record_sha256 IS DISTINCT FROM r.record_sha256)::int AS not_scored
+FROM jobadder_record r LEFT JOIN jobadder_contact_health h ON h.record_id = r.id
+WHERE r.entity = 'contacts' AND r.target_id IS NULL AND r.left_out IN ('held', 'triaged')
 `
 
-type CountJobadderContactBucketsRow struct {
-	Bucket   string
-	Contacts int32
+type CountJobadderContactScoresRow struct {
+	Scored    int32
+	NotScored int32
 }
 
-// How many in each bucket.
-func (q *Queries) CountJobadderContactBuckets(ctx context.Context) ([]CountJobadderContactBucketsRow, error) {
-	rows, err := q.db.Query(ctx, countJobadderContactBuckets)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CountJobadderContactBucketsRow
-	for rows.Next() {
-		var i CountJobadderContactBucketsRow
-		if err := rows.Scan(&i.Bucket, &i.Contacts); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// The contacts a release may make live (held, or left out by triage):
+// how many have a score of their record as it is now, and how many not
+// (never scored, or scored on an older extraction).
+func (q *Queries) CountJobadderContactScores(ctx context.Context) (CountJobadderContactScoresRow, error) {
+	row := q.db.QueryRow(ctx, countJobadderContactScores)
+	var i CountJobadderContactScoresRow
+	err := row.Scan(&i.Scored, &i.NotScored)
+	return i, err
 }
 
-const dropJobadderContactHealth = `-- name: DropJobadderContactHealth :exec
-DELETE FROM jobadder_contact_health WHERE record_id = ANY ($1::text[])
+const dropLiveJobadderContactHealth = `-- name: DropLiveJobadderContactHealth :exec
+DELETE FROM jobadder_contact_health h USING jobadder_record r WHERE r.id = h.record_id AND r.target_id IS NOT NULL
 `
 
-// A contact made live since: no longer scored.
-func (q *Queries) DropJobadderContactHealth(ctx context.Context, recordIds []string) error {
-	_, err := q.db.Exec(ctx, dropJobadderContactHealth, recordIds)
+// The scores of contacts made live since: they are HyPlug's now.
+func (q *Queries) DropLiveJobadderContactHealth(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, dropLiveJobadderContactHealth)
 	return err
 }
 
 const jobadderContactBuckets = `-- name: JobadderContactBuckets :many
-SELECT record_id, bucket FROM jobadder_contact_health WHERE record_id = ANY ($1::text[])
+SELECT h.record_id, h.bucket FROM jobadder_contact_health h JOIN jobadder_record r ON r.id = h.record_id
+WHERE h.record_id = ANY ($1::text[]) AND h.record_sha256 = r.record_sha256
 `
 
 type JobadderContactBucketsRow struct {
@@ -60,7 +53,8 @@ type JobadderContactBucketsRow struct {
 	Bucket   string
 }
 
-// The buckets of these archive contacts (none for one never scored).
+// The buckets of these archive contacts, scored on the record as it is now
+// (none for one never scored, or scored on an older extraction).
 func (q *Queries) JobadderContactBuckets(ctx context.Context, recordIds []string) ([]JobadderContactBucketsRow, error) {
 	rows, err := q.db.Query(ctx, jobadderContactBuckets, recordIds)
 	if err != nil {
@@ -83,7 +77,7 @@ func (q *Queries) JobadderContactBuckets(ctx context.Context, recordIds []string
 
 const jobadderRecordsOf = `-- name: JobadderRecordsOf :many
 
-SELECT id, jobadder_id, record, target_id, left_out FROM jobadder_record
+SELECT id, jobadder_id, record, record_sha256, target_id, left_out FROM jobadder_record
 WHERE entity = $1 AND id > $2::text
 ORDER BY id
 LIMIT $3
@@ -96,11 +90,12 @@ type JobadderRecordsOfParams struct {
 }
 
 type JobadderRecordsOfRow struct {
-	ID         string
-	JobadderID string
-	Record     string
-	TargetID   *string
-	LeftOut    *string
+	ID           string
+	JobadderID   string
+	Record       string
+	RecordSha256 string
+	TargetID     *string
+	LeftOut      *string
 }
 
 // Cleaning up migrated contacts (1.226.0): what the health rules read, and
@@ -119,6 +114,7 @@ func (q *Queries) JobadderRecordsOf(ctx context.Context, arg JobadderRecordsOfPa
 			&i.ID,
 			&i.JobadderID,
 			&i.Record,
+			&i.RecordSha256,
 			&i.TargetID,
 			&i.LeftOut,
 		); err != nil {
@@ -133,22 +129,23 @@ func (q *Queries) JobadderRecordsOf(ctx context.Context, arg JobadderRecordsOfPa
 }
 
 const putJobadderContactHealth = `-- name: PutJobadderContactHealth :exec
-INSERT INTO jobadder_contact_health (record_id, tenant_id, bucket, score, reasons, email_status, last_active, jobs, placements)
-VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO jobadder_contact_health (record_id, tenant_id, bucket, score, reasons, email_status, last_active, jobs, placements, record_sha256)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9::text)
 ON CONFLICT (record_id) DO UPDATE SET bucket = excluded.bucket, score = excluded.score, reasons = excluded.reasons,
   email_status = excluded.email_status, last_active = excluded.last_active, jobs = excluded.jobs,
-  placements = excluded.placements, scored_at = now()
+  placements = excluded.placements, record_sha256 = excluded.record_sha256, scored_at = now()
 `
 
 type PutJobadderContactHealthParams struct {
-	RecordID    string
-	Bucket      string
-	Score       int16
-	Reasons     []string
-	EmailStatus string
-	LastActive  pgtype.Date
-	Jobs        int32
-	Placements  int32
+	RecordID     string
+	Bucket       string
+	Score        int16
+	Reasons      []string
+	EmailStatus  string
+	LastActive   pgtype.Date
+	Jobs         int32
+	Placements   int32
+	RecordSha256 string
 }
 
 func (q *Queries) PutJobadderContactHealth(ctx context.Context, arg PutJobadderContactHealthParams) error {
@@ -161,6 +158,7 @@ func (q *Queries) PutJobadderContactHealth(ctx context.Context, arg PutJobadderC
 		arg.LastActive,
 		arg.Jobs,
 		arg.Placements,
+		arg.RecordSha256,
 	)
 	return err
 }

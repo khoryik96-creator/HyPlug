@@ -44,13 +44,13 @@ func runJobAdderRelease(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	printJobAdderReleased(os.Stdout, *dry, out)
+	printJobAdderReleased(os.Stdout, *dry, buckets != nil, out)
 	return nil
 }
 
 // printJobAdderReleased says what was held and what the release did (or,
 // dry, would do).
-func printJobAdderReleased(w io.Writer, dry bool, r jobadder.Released) {
+func printJobAdderReleased(w io.Writer, dry, triage bool, r jobadder.Released) {
 	if !r.Holding {
 		_, _ = fmt.Fprintf(w, "\nthis company's JobAdder records were not held (no -archive-only run since the last release)\n")
 	}
@@ -69,7 +69,13 @@ func printJobAdderReleased(w io.Writer, dry bool, r jobadder.Released) {
 	if ct.Triaged > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d kept in the archive by their health bucket (moved or dead: release them with -contacts)\n", ct.Triaged)
 	}
+	if triage && r.ContactsScored == 0 && r.Contacts > 0 {
+		_, _ = fmt.Fprintf(w, "                  no contact was scored (hp jobadder-contacts), so every one was taken\n")
+	}
 	_, _ = fmt.Fprintf(w, "jobs              %d added, %d with no company (archive only)\n", j.Added, j.NoCompany)
+	if j.Relinked > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d already in HyPlug given their contact, released now\n", j.Relinked)
+	}
 	_, _ = fmt.Fprintf(w, "placements        %d added, %d with no job, %d with no start date (archive only)\n", pl.Added, pl.NoJob, pl.NoStartDate)
 	_, _ = fmt.Fprintf(w, "invoices          %d put on their jobs\n", c.Invoices.Updated)
 	if n := co.InBin + ct.InBin + j.InBin + pl.InBin; n > 0 {

@@ -399,8 +399,25 @@ and audits the counts (`jobadder.contacts_scored`). A dry run keeps nothing.
 (`-contacts all` takes every one); the others stay in the archive, left out
 as `triaged`, and later imports keep them there, until a release that takes
 their bucket. A contact never scored goes live as before. Their jobs are
-made without a contact, as for any contact not live, and stay so when the
-contact is released later (link them on the job). Nothing is deleted:
+made without a contact, as for any contact not live; a later release that
+brings the contact in gives those jobs their contact (unless the job was
+changed in HyPlug since), counted as "given their contact".
+
+**Scores stay current** (1.226.1). Each score remembers the record it
+scored (its SHA-256, migration 00320). When some contacts are scored, a
+release with triage refuses to run while any contact it may make live is
+new or changed since (a later import brought a newer extraction): run
+`hp jobadder-contacts` again, or release with `-contacts all`. When none is
+scored, every contact goes live, and the release says so. The scores of
+contacts made live are dropped. The scores are read with candidate scope
+All only, as the archive (their reasons can quote a name). Contacts kept
+back are counted in the run's counts and audits ("triaged") and printed by
+later imports.
+
+**Websites.** A company's website that is not one (N/A, -, words) or is a
+page elsewhere (Facebook, LinkedIn, a free site builder) is not compared
+with the email; an email at the country domain of the website's name (or
+the other way round: maju.com.my and maju.com) is the company's own. Nothing is deleted:
 dead contacts stay in the archive.
 
 ## Remaining projection, import and reconciliation

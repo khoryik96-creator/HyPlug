@@ -180,14 +180,28 @@ func emailDomainOf(email string) string {
 	return strings.ToLower(strings.TrimSpace(email[at+1:]))
 }
 
-// hostOf is a website's host without www ("" when it has none).
+// hostOf is a website's host without www: "" when it has none, when it is
+// not one ("N/A", "-") or when it is a page on a site that is not the
+// company's own (a Facebook or LinkedIn page, a free site builder).
 func hostOf(website string) string {
 	s := strings.ToLower(strings.TrimSpace(website))
 	s = strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
 	if i := strings.IndexAny(s, "/?#:"); i >= 0 {
 		s = s[:i]
 	}
-	return strings.TrimPrefix(s, "www.")
+	s = strings.Trim(strings.TrimPrefix(s, "www."), ".")
+	if !strings.Contains(s, ".") || strings.ContainsAny(s, " ,;@") || notOwnSite[baseDomain(s)] || freeMail(s) {
+		return ""
+	}
+	return s
+}
+
+// notOwnSite are sites whose pages are given as a company's website but are not its own.
+var notOwnSite = map[string]bool{
+	"facebook.com": true, "fb.com": true, "linkedin.com": true, "instagram.com": true, "twitter.com": true, "x.com": true,
+	"youtube.com": true, "tiktok.com": true, "linktr.ee": true, "wix.com": true, "wixsite.com": true, "blogspot.com": true,
+	"wordpress.com": true, "google.com": true, "business.site": true, "jobstreet.com": true, "jobstreet.com.my": true,
+	"jobadder.com": true, "glassdoor.com": true, "indeed.com": true,
 }
 
 // baseDomain is a host's organisation part: maju.com.my for mail.maju.com.my, maju.com for hr.maju.com.
@@ -205,9 +219,20 @@ func baseDomain(host string) string {
 
 var secondLevel = map[string]bool{"com": true, "co": true, "net": true, "org": true, "gov": true, "edu": true, "ac": true, "biz": true}
 
-// sameOrg says whether an email's domain is the website's organisation's.
+// sameOrg says whether an email's domain is the website's organisation's,
+// the country's domain and the global one taken as the same (maju.com.my, maju.com).
 func sameOrg(emailDomain, websiteHost string) bool {
-	return websiteHost == "" || baseDomain(emailDomain) == baseDomain(websiteHost)
+	if websiteHost == "" {
+		return true
+	}
+	a, b := baseDomain(emailDomain), baseDomain(websiteHost)
+	return a == b || orgLabel(a) == orgLabel(b)
+}
+
+// orgLabel is an organisation domain's name without its ending: maju for maju.com.my.
+func orgLabel(base string) string {
+	name, _, _ := strings.Cut(base, ".")
+	return name
 }
 
 // freeMail: a personal mailbox service, not a company's.

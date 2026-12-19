@@ -1843,16 +1843,17 @@ type JobadderBringBatch struct {
 }
 
 type JobadderContactHealth struct {
-	RecordID    string
-	TenantID    string
-	Bucket      string
-	Score       int16
-	Reasons     []string
-	EmailStatus string
-	LastActive  pgtype.Date
-	Jobs        int32
-	Placements  int32
-	ScoredAt    time.Time
+	RecordID     string
+	TenantID     string
+	Bucket       string
+	Score        int16
+	Reasons      []string
+	EmailStatus  string
+	LastActive   pgtype.Date
+	Jobs         int32
+	Placements   int32
+	ScoredAt     time.Time
+	RecordSha256 *string
 }
 
 type JobadderCvFix struct {

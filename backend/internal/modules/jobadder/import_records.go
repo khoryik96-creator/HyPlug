@@ -45,6 +45,7 @@ type rec struct {
 	pay        []PayField
 	sha        string
 	old        *store.JobadderRecordsByJobadderIDsRow // as kept by an earlier run
+	again      bool                                   // written again though unchanged: a job given its contact made live since (1.226.1)
 }
 
 // outcome is the HyPlug record a JobAdder one is (or why it is not).
@@ -131,7 +132,7 @@ func (im *importer) keep(ctx context.Context, q *store.Queries, entity string, r
 // unchanged reports a record kept by an earlier run as it is now, whose
 // HyPlug record was made or found then.
 func (r rec) unchanged() bool {
-	return r.old != nil && r.old.RecordSha256 == r.sha && r.old.LeftOut == nil
+	return !r.again && r.old != nil && r.old.RecordSha256 == r.sha && r.old.LeftOut == nil
 }
 
 // targets are the HyPlug records of some JobAdder ids of an entity, and

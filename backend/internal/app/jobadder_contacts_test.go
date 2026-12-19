@@ -85,6 +85,9 @@ func TestJobAdderContactsScoredAndReleasedByBucket(t *testing.T) {
 	r, err := a.modules.Jobadder.Release(context.Background(), jobadder.ReleaseOptions{Tenant: tenant.ID, Buckets: []string{"keep", "check"}})
 	require.NoError(t, err)
 	assert.Equal(t, [2]int{2, 2}, [2]int{r.Counts.Contacts.Added, r.Counts.Contacts.Triaged})
+	assert.Equal(t, 4, r.ContactsScored)
+	assert.Equal(t, "2", adminText(t, `SELECT changes->'contacts'->>'triaged' FROM audit_log WHERE tenant_id = $1 AND action = 'jobadder.released'`, tenant.ID),
+		"the contacts kept back are in the release's audit")
 	live := func() string {
 		return adminText(t, `SELECT coalesce(string_agg(first_name, ',' ORDER BY first_name), '') FROM contact WHERE tenant_id = $1 AND imported_from IS NOT NULL`, tenant.ID)
 	}
@@ -110,6 +113,11 @@ func TestJobAdderContactsScoredAndReleasedByBucket(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, [2]int{2, 0}, [2]int{r.Counts.Contacts.Added, r.Counts.Contacts.Triaged})
 	assert.Equal(t, "Ahmad,Daniel,Nurul,Priya", live())
+	assert.Equal(t, 1, r.Counts.Jobs.Relinked)
+	assert.Equal(t, "Estate Manager|Priya", adminText(t, `SELECT j.title || '|' || c.first_name FROM job_order j JOIN contact c ON c.id = j.contact_id
+		WHERE j.tenant_id = $1 AND j.imported_from IS NOT NULL`, tenant.ID), "the job is given its contact, released now")
+	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM jobadder_contact_health WHERE tenant_id = $1`, tenant.ID),
+		"the scores of contacts made live are dropped")
 	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM jobadder_record WHERE tenant_id = $1 AND left_out = 'triaged'`, tenant.ID))
 	assert.Equal(t, 0, a.scoreJobAdderContacts(tenant.ID, true).Scored, "live contacts are never scored")
 }
@@ -123,4 +131,30 @@ func TestJobAdderReleaseWithoutScoresTakesEveryContact(t *testing.T) {
 	r, err := a.modules.Jobadder.Release(context.Background(), jobadder.ReleaseOptions{Tenant: tenant.ID, Buckets: []string{"keep"}})
 	require.NoError(t, err)
 	assert.Equal(t, [2]int{4, 0}, [2]int{r.Counts.Contacts.Added, r.Counts.Contacts.Triaged}, "contacts never scored go live as before")
+	assert.Zero(t, r.ContactsScored)
+}
+
+func TestJobAdderReleaseRefusesScoresOlderThanTheRecords(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	_, err := a.holdJobAdder(tenant.ID, contactsToTriage(), false)
+	require.NoError(t, err)
+	a.scoreJobAdderContacts(tenant.ID, false)
+	assert.Equal(t, "dead|valid", contactBucket(t, tenant.ID, "914"))
+
+	newer := contactsToTriage()
+	newer.Detail("contacts", "/contacts/{contactId}", "/contacts/914", "914",
+		`{"contactId":914,"firstName":"Ahmad","lastName":"Zaki","email":"ahmad@kebunhijau.example","company":{"companyId":901},"createdAt":"2015-03-01T00:00:00Z","updatedAt":"2023-12-01T00:00:00Z"}`)
+	_, err = a.holdJobAdder(tenant.ID, newer, false)
+	require.NoError(t, err)
+	_, err = a.modules.Jobadder.Release(context.Background(), jobadder.ReleaseOptions{Tenant: tenant.ID, Buckets: []string{"keep", "check"}})
+	require.ErrorContains(t, err, "1 contacts are new or changed since they were scored: run hp jobadder-contacts again first")
+	assert.Equal(t, "0", adminText(t, `SELECT count(*)::text FROM contact WHERE tenant_id = $1 AND imported_from IS NOT NULL`, tenant.ID), "nothing made live")
+
+	a.scoreJobAdderContacts(tenant.ID, false)
+	assert.Equal(t, "keep|valid", contactBucket(t, tenant.ID, "914"), "scored again on the newer record")
+	r, err := a.modules.Jobadder.Release(context.Background(), jobadder.ReleaseOptions{Tenant: tenant.ID, Buckets: []string{"keep", "check"}})
+	require.NoError(t, err)
+	assert.Equal(t, [2]int{3, 1}, [2]int{r.Counts.Contacts.Added, r.Counts.Contacts.Triaged})
 }
