@@ -186,15 +186,18 @@ func withRemark(raw, currency, period string) (string, bool) {
 				return strings.Join(append([]string{shown}, later...), " + "), true
 			}
 		}
-		return result, true
+		// Only bonuses below: "per month" with the base, as on a line alone.
 	}
 	after := strings.TrimSpace(rest)
 	if after != "" && !afterAmount.MatchString(after) || rangeWord.MatchString(after) || currencyWord.MatchString(after) {
+		if len(later) > 0 {
+			return result, true
+		}
 		return "", false
 	}
 	own, remark := ownWords(after)
 	first[0] = amount + beforeBracket(own, " per month") + remark
-	return strings.Join(first, " + "), true
+	return strings.Join(append([]string{strings.Join(first, " + ")}, later...), " + "), true
 }
 
 // addsPerMonth: breakdown, reading the whole of raw, adds "per month" (wherever it puts it).

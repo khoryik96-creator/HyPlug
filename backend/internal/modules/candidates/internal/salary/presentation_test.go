@@ -126,7 +126,7 @@ func TestPayBeforeARemarkIsKept(t *testing.T) {
 		"RM 8,000 + RM 400 allowance + AWS, 2 months notice":       "RM 8,000 per month + RM 400 fixed allowance + AWS, 2 months notice",
 		"RM 8,000 + RM 400 allowance, 2 months notice":             "RM 8,000 per month + RM 400 fixed allowance, 2 months notice",
 		"RM 8,000, RM 400 allowance, 1 month notice":               "RM 8,000 per month, RM 400 allowance, 1 month notice",
-		"RM 8,000, 14 months bonus, 2 months notice\nRM 400 bonus": "RM 8,000, 14 months bonus, 2 months notice + RM 400 bonus",
+		"RM 8,000, 14 months bonus, 2 months notice\nRM 400 bonus": "RM 8,000 per month, 14 months bonus, 2 months notice + RM 400 bonus",
 	} {
 		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
 	}
@@ -234,6 +234,7 @@ func TestABonusInMonthsIsAPerformanceBonus(t *testing.T) {
 		"RM 9,000 + 2 months contractual bonus":            "RM 9,000 per month + 2 months fixed/contractual bonus",
 		"RM 9,000 + 13th month bonus":                      "RM 9,000 per month + 13th month fixed/contractual bonus",
 		"RM 9,000 + RM 500 allowance + 3 months avg bonus": "RM 9,000 + RM 500 fixed allowance per month + average 3 months of performance bonus",
+		"RM 8,000, 2 months notice\n3 months bonus":        "RM 8,000 per month, 2 months notice + 3 months of performance bonus",
 	} {
 		got := FormatBreakdown(raw, "MYR", "month")
 		assert.Equal(t, want, got, raw)
