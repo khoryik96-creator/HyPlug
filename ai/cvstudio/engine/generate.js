@@ -657,7 +657,7 @@ function plainSummaryBackground(drawingXml) {
       const found = opening.match(new RegExp('\\s' + attr + '="[^"]*"'));
       return found ? found[0] : '';
     }).join('');
-    return `<v:rect${keep} fillcolor="#${SUMMARY_BOX_FILL}" stroked="f"/>`;
+    return `<v:rect${keep} fillcolor="#${SUMMARY_BOX_FILL}" stroked="f"></v:rect>`; // closed, as the other shapes: read by their tags
   });
   return xml;
 }

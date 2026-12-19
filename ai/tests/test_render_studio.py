@@ -170,7 +170,7 @@ def _shown(xml: str) -> str:
 def test_the_about_box_has_no_empty_text_box_for_a_click_to_land_in(points: int) -> None:
     """Two invisible, empty text boxes covered the About Him / Her box: a click
     beside the summary's words put the cursor in one of them (in the Word
-    editor), and what was typed went there, in the middle of the picture."""
+    editor), and what was typed went there, in the middle of the box."""
     bullets = [
         f"Point {n} about the candidate's cloud work, written out at some length." for n in range(points)
     ]
@@ -184,7 +184,8 @@ def test_the_about_box_has_no_empty_text_box_for_a_click_to_land_in(points: int)
     shown = [_shown(b) for b in boxes]
     assert any("ABOUT HIM / HER" in s for s in shown), "its title kept"
     assert not points or any("Point 1 about" in s for s in shown), "its summary kept"
-    assert "<pic:pic" in drawing, "its picture kept"
+    assert "<pic:pic" not in drawing, "a plain box: its picture is gone (1.227.0)"
+    assert '<a:srgbClr val="EAEAFE"/>' in drawing, "its light purple kept"
     old = re.findall(r"<v:(?:shape|rect)\s.*?</v:(?:shape|rect)>", vml, re.S)
     assert [o[:60] for o in old if "<v:textbox" in o and not _shown(o)] == [], (
         "nor in Word's older copy of it"
