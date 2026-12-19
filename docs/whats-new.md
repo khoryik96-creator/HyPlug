@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.228.0
+
+- On a candidate's CV and files, the ⋯ menu of a CV now has "Make this the main CV": it is marked Main CV, listed first and opened by default. "Tag as a formatted CV" moves a formatted CV uploaded as their own to Formatted (and back).
+
 ## 1.227.1
 
 - A formatted CV you upload as a Word file now gets its PDF copy too, so you can attach it to an email as a PDF. A candidate's own Word CV can be sent as a PDF as well; an older Word CV gets its PDF made when you open the email.

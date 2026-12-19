@@ -183,3 +183,5 @@
 @container (max-width: 640px) {
   .cv-says-row { grid-template-columns: minmax(0, 1fr); }
 }
+/* The candidate's main CV in the list of files (1.228.0). */
+.cv-library .cv-main-badge { display: inline-block; font-style: normal; font-size: 10px; font-weight: 600; color: #5b3fd1; background: #ece6fd; border-radius: 999px; padding: 1px 8px; margin-bottom: 4px; }

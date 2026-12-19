@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const doc = (over: Partial<Document>): Document => ({
-  id: "doc_1", candidateId: "cand_1", source: "original", fileName: "Siti CV.pdf", contentType: "application/pdf", sizeBytes: 1000,
+  id: "doc_1", candidateId: "cand_1", source: "original", uploadedAs: over.source ?? "original", main: false, fileName: "Siti CV.pdf", contentType: "application/pdf", sizeBytes: 1000,
   sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "pdf", errorMessage: null, extractionWarnings: [],
   parseStatus: "parsed", parseError: null, pdfStatus: null, createdAt: "2026-11-03T00:00:00Z", updatedAt: "2026-11-03T00:00:00Z", ...over,
 });
@@ -60,7 +60,9 @@ describe("CVs and documents", () => {
     fireEvent.click(showText);
     expect(await screen.findByText("PDF text")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
-    expect(screen.queryByLabelText("More for Siti CV.pdf")).toBeNull(); // an empty menu is not shown
+    fireEvent.click(screen.getByLabelText("More for Siti CV.pdf")); // only tagging it (1.228.0): nothing to download there
+    expect(screen.queryByRole("menuitem", { name: /Download/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Make this the main CV" })).toBeTruthy();
   });
 
   it("opens the review beside the CV, and reads it again from there, offering the new details", async () => {
@@ -311,9 +313,10 @@ describe("CVs and documents", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:delete"]} />);
     const library = await screen.findByRole("navigation", { name: "Candidate files" });
-    // Their own PDF: nothing to delete (and the viewer downloads it), so no menu at all.
+    // Their own PDF: nothing to delete (and the viewer downloads it); its menu only tags it (1.228.0).
     await screen.findByRole("button", { name: "Review details" });
-    expect(screen.queryByLabelText("More for Siti CV.pdf")).toBeNull();
+    fireEvent.click(screen.getByLabelText("More for Siti CV.pdf"));
+    expect(screen.queryByRole("menuitem", { name: /Delete/ })).toBeNull();
     fireEvent.click(within(library).getByRole("button", { name: /Contoh CV - Siti\.docx/ }));
     fireEvent.click(await screen.findByLabelText("More for Contoh CV - Siti.docx"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete this formatted CV" }));

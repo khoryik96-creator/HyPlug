@@ -4012,6 +4012,22 @@ class DocumentParseStatus(StrEnum):
     failed = "failed"
 
 
+class CvSource(StrEnum):
+    jobstreet = "jobstreet"
+    linkedin = "linkedin"
+    original = "original"
+    formatted = "formatted"
+    other = "other"
+
+
+class DocumentTag(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source: CvSource | None = None
+    main: Annotated[bool | None, Field(description="The candidate's main CV (true), or not (false).")] = None
+
+
 class ReadingJob(StrEnum):
     waiting = "waiting"
     running = "running"
@@ -15200,6 +15216,18 @@ class Document(BaseModel):
     id: DocumentId
     candidateId: CandidateId
     source: DocumentSource
+    uploadedAs: Annotated[
+        DocumentSource,
+        Field(
+            description="What it was when added (source, unless a recruiter tagged it otherwise since): a CV the candidate sent stays theirs to keep, even tagged formatted (1.228.0)."
+        ),
+    ]
+    main: Annotated[
+        bool,
+        Field(
+            description="The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0)."
+        ),
+    ]
     fileName: str
     contentType: str
     sizeBytes: int

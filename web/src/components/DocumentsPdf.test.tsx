@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const formatted = (id: string, fileName: string, pdfStatus: Document["pdfStatus"]): Document => ({
-  id, candidateId: "cand_1", source: "formatted", fileName, contentType: WORD, sizeBytes: 1000, sha256: "0".repeat(64),
+  id, candidateId: "cand_1", source: "formatted", uploadedAs: "formatted", main: false, fileName, contentType: WORD, sizeBytes: 1000, sha256: "0".repeat(64),
   status: "extracted", pageCount: 1, extractor: "docx", errorMessage: null, extractionWarnings: [], parseStatus: "parsed",
   parseError: null, pdfStatus, createdAt: "2026-11-03T00:00:00Z", updatedAt: "2026-11-03T00:00:00Z",
 });

@@ -373,6 +373,42 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+    patch:
+      operationId: tagDocument
+      tags: [documents]
+      summary: Tag a CV as the candidate's own or as formatted, or as their main CV
+      description: >
+        source moves a CV between the candidate's own (original, jobstreet,
+        linkedin, other) and formatted, within the CV limits (4 of their own,
+        3 formatted: a full one answers DOCUMENT_LIMIT; move one to the Bin
+        first). A CV the candidate sent stays theirs to keep: tagged formatted,
+        it still cannot be deleted (uploadedAs says what it was when added).
+        main true makes it the candidate's main CV, shown first and opened by
+        default (the one that was main no longer is); main false leaves them
+        with none (the newest CV they sent is shown). A reference file is not a
+        CV (DOCUMENT_NOT_A_CV); one in the Bin is not found. Recorded in the
+        audit log.
+      x-permission: documents:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocumentTag' }
+      responses:
+        '200':
+          description: Tagged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: That category of CVs is full (DOCUMENT_LIMIT), or a reference file (DOCUMENT_NOT_A_CV).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
     get:
       operationId: getDocument
       tags: [documents]
@@ -511,9 +547,21 @@ components:
         parser could not read it.
       enum: [queued, parsed, failed]
 
+    CvSource:
+      type: string
+      description: What a CV is tagged as (a DocumentSource other than reference).
+      enum: [jobstreet, linkedin, original, formatted, other]
+    DocumentTag:
+      type: object
+      additionalProperties: false
+      description: What to change; at least one of the two.
+      properties:
+        source: { $ref: '#/components/schemas/CvSource' }
+        main: { type: boolean, description: "The candidate's main CV (true), or not (false)." }
+
     Document:
       type: object
-      required: [id, candidateId, source, fileName, contentType, sizeBytes, sha256, status, pageCount, extractor, errorMessage, extractionWarnings, parseStatus, parseError, pdfStatus, createdAt, updatedAt]
+      required: [id, candidateId, source, uploadedAs, main, fileName, contentType, sizeBytes, sha256, status, pageCount, extractor, errorMessage, extractionWarnings, parseStatus, parseError, pdfStatus, createdAt, updatedAt]
       properties:
         pdfStatus:
           description: "Formatted CVs made by the app also come as a PDF: queued, ready (GET .../pdf) or failed; null for other documents."
@@ -522,6 +570,14 @@ components:
         id: { $ref: '#/components/schemas/DocumentId' }
         candidateId: { $ref: '#/components/schemas/CandidateId' }
         source: { $ref: '#/components/schemas/DocumentSource' }
+        uploadedAs:
+          allOf: [{ $ref: '#/components/schemas/DocumentSource' }]
+          description: >-
+            What it was when added (source, unless a recruiter tagged it otherwise since): a CV the
+            candidate sent stays theirs to keep, even tagged formatted (1.228.0).
+        main:
+          type: boolean
+          description: "The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0)."
         fileName: { type: string }
         contentType: { type: string }
         sizeBytes: { type: integer, format: int64 }

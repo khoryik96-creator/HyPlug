@@ -11,7 +11,7 @@ import (
 )
 
 const binDocument = `-- name: BinDocument :execrows
-UPDATE document SET binned_at = now(), updated_at = now() WHERE id = $1 AND binned_at IS NULL
+UPDATE document SET binned_at = now(), is_main = false, updated_at = now() WHERE id = $1 AND binned_at IS NULL
 `
 
 func (q *Queries) BinDocument(ctx context.Context, id string) (int64, error) {
@@ -193,6 +193,16 @@ func (q *Queries) CandidatesWithMatchingCV(ctx context.Context, arg CandidatesWi
 	return items, nil
 }
 
+const clearMainDocument = `-- name: ClearMainDocument :exec
+UPDATE document SET is_main = false, updated_at = now() WHERE candidate_id = $1 AND is_main
+`
+
+// A candidate's main CV: none, then this one (in that order: one at most).
+func (q *Queries) ClearMainDocument(ctx context.Context, candidateID string) error {
+	_, err := q.db.Exec(ctx, clearMainDocument, candidateID)
+	return err
+}
+
 const correctedCVs = `-- name: CorrectedCVs :many
 SELECT d.id, d.extracted_text::text AS extracted_text, d.file_name FROM document d
 WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.binned_at IS NULL
@@ -314,7 +324,7 @@ func (q *Queries) CountCorrections(ctx context.Context) (int32, error) {
 }
 
 const deleteFormattedDocument = `-- name: DeleteFormattedDocument :one
-DELETE FROM document WHERE id = $1 AND source = 'formatted'
+DELETE FROM document WHERE id = $1 AND source = 'formatted' AND coalesce(first_source, 'formatted') = 'formatted' -- one the candidate sent, tagged formatted, is kept
 RETURNING storage_key, pdf_key
 `
 
@@ -471,7 +481,7 @@ UPDATE document SET
   parse_error = CASE WHEN parsed_profile IS NULL THEN $1::text ELSE $2::text END,
   updated_at = now()
 WHERE id = $3 AND parse_status = 'queued'
-RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 type EndParseParams struct {
@@ -513,6 +523,8 @@ func (q *Queries) EndParse(ctx context.Context, arg EndParseParams) (Document, e
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -520,7 +532,7 @@ func (q *Queries) EndParse(ctx context.Context, arg EndParseParams) (Document, e
 const failExtraction = `-- name: FailExtraction :one
 UPDATE document SET status = 'failed', error_message = $1, updated_at = now()
 WHERE id = $2 AND status = 'queued'
-RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 type FailExtractionParams struct {
@@ -560,6 +572,8 @@ func (q *Queries) FailExtraction(ctx context.Context, arg FailExtractionParams) 
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -615,7 +629,7 @@ func (q *Queries) FormattedDocumentName(ctx context.Context, id string) (string,
 }
 
 const getDocument = `-- name: GetDocument :one
-SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at FROM document WHERE id = $1
+SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source FROM document WHERE id = $1
 `
 
 func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) {
@@ -648,6 +662,8 @@ func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) 
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -707,7 +723,7 @@ func (q *Queries) HighlightDocumentText(ctx context.Context, arg HighlightDocume
 const insertDocument = `-- name: InsertDocument :one
 INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 type InsertDocumentParams struct {
@@ -763,6 +779,8 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -888,7 +906,8 @@ func (q *Queries) ListDocumentTexts(ctx context.Context, candidateID string) ([]
 const listDocumentsForCandidate = `-- name: ListDocumentsForCandidate :many
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
-       parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+       parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at,
+       is_main, first_source
 FROM document WHERE candidate_id = $1 AND ($2::boolean OR source <> 'reference')
 ORDER BY id DESC
 `
@@ -925,6 +944,8 @@ type ListDocumentsForCandidateRow struct {
 	PdfError           *string
 	ParseError         *string
 	BinnedAt           *time.Time
+	IsMain             bool
+	FirstSource        *string
 }
 
 func (q *Queries) ListDocumentsForCandidate(ctx context.Context, arg ListDocumentsForCandidateParams) ([]ListDocumentsForCandidateRow, error) {
@@ -963,6 +984,8 @@ func (q *Queries) ListDocumentsForCandidate(ctx context.Context, arg ListDocumen
 			&i.PdfError,
 			&i.ParseError,
 			&i.BinnedAt,
+			&i.IsMain,
+			&i.FirstSource,
 		); err != nil {
 			return nil, err
 		}
@@ -1010,6 +1033,7 @@ func (q *Queries) MaySeeSalary(ctx context.Context) (bool, error) {
 }
 
 const moveDocumentsBack = `-- name: MoveDocumentsBack :many
+
 UPDATE document SET candidate_id = $1 WHERE candidate_id = $2 AND id = ANY($3::text[]) RETURNING id
 `
 
@@ -1019,6 +1043,7 @@ type MoveDocumentsBackParams struct {
 	Ids    []string
 }
 
+// the kept one's main CV stays theirs
 func (q *Queries) MoveDocumentsBack(ctx context.Context, arg MoveDocumentsBackParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, moveDocumentsBack, arg.ToID, arg.FromID, arg.Ids)
 	if err != nil {
@@ -1040,7 +1065,7 @@ func (q *Queries) MoveDocumentsBack(ctx context.Context, arg MoveDocumentsBackPa
 }
 
 const moveDocumentsToCandidateNoted = `-- name: MoveDocumentsToCandidateNoted :many
-UPDATE document SET candidate_id = $1 WHERE candidate_id = $2 RETURNING id
+UPDATE document SET candidate_id = $1, is_main = false WHERE candidate_id = $2 RETURNING id
 `
 
 type MoveDocumentsToCandidateNotedParams struct {
@@ -1341,7 +1366,7 @@ func (q *Queries) PurgeCandidateDocuments(ctx context.Context, candidateID strin
 }
 
 const queueParse = `-- name: QueueParse :one
-UPDATE document SET parse_status = 'queued', parse_error = NULL, updated_at = now() WHERE id = $1 RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+UPDATE document SET parse_status = 'queued', parse_error = NULL, updated_at = now() WHERE id = $1 RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 func (q *Queries) QueueParse(ctx context.Context, id string) (Document, error) {
@@ -1374,6 +1399,8 @@ func (q *Queries) QueueParse(ctx context.Context, id string) (Document, error) {
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -1622,7 +1649,7 @@ func (q *Queries) RenameFormattedDocument(ctx context.Context, arg RenameFormatt
 }
 
 const requeueExtraction = `-- name: RequeueExtraction :one
-UPDATE document SET status = 'queued', error_message = NULL, updated_at = now() WHERE id = $1 AND status = 'failed' RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+UPDATE document SET status = 'queued', error_message = NULL, updated_at = now() WHERE id = $1 AND status = 'failed' RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 // Reading a file's text again after it failed: shown as being read until
@@ -1657,6 +1684,8 @@ func (q *Queries) RequeueExtraction(ctx context.Context, id string) (Document, e
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -1683,7 +1712,7 @@ UPDATE document SET
   extraction_warnings = $6,
   updated_at = now()
 WHERE id = $7
-RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 type SaveExtractionParams struct {
@@ -1734,6 +1763,8 @@ func (q *Queries) SaveExtraction(ctx context.Context, arg SaveExtractionParams) 
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -1746,7 +1777,7 @@ UPDATE document SET
   parser = $4,
   updated_at = now()
 WHERE id = $5
-RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
 `
 
 type SaveParseParams struct {
@@ -1796,6 +1827,8 @@ func (q *Queries) SaveParse(ctx context.Context, arg SaveParseParams) (Document,
 		&i.PdfError,
 		&i.ParseError,
 		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
 	)
 	return i, err
 }
@@ -1959,6 +1992,97 @@ func (q *Queries) SearchCVs(ctx context.Context, arg SearchCVsParams) ([]SearchC
 		return nil, err
 	}
 	return items, nil
+}
+
+const setMainDocument = `-- name: SetMainDocument :one
+UPDATE document SET is_main = true, updated_at = now()
+WHERE id = $1 AND binned_at IS NULL AND source <> 'reference'
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
+`
+
+func (q *Queries) SetMainDocument(ctx context.Context, id string) (Document, error) {
+	row := q.db.QueryRow(ctx, setMainDocument, id)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.Source,
+		&i.FileName,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.StorageKey,
+		&i.Status,
+		&i.ExtractedText,
+		&i.PageCount,
+		&i.Extractor,
+		&i.ErrorMessage,
+		&i.ExtractionWarnings,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ParseStatus,
+		&i.ParsedProfile,
+		&i.Parser,
+		&i.PdfStatus,
+		&i.PdfKey,
+		&i.PdfError,
+		&i.ParseError,
+		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
+	)
+	return i, err
+}
+
+const tagDocumentSource = `-- name: TagDocumentSource :one
+UPDATE document SET first_source = coalesce(first_source, source), source = $1, updated_at = now()
+WHERE id = $2 AND binned_at IS NULL AND source <> 'reference'
+RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at, is_main, first_source
+`
+
+type TagDocumentSourceParams struct {
+	Source string
+	ID     string
+}
+
+// Tagging a CV (1.228.0): moved between the candidate's own and formatted,
+// keeping what it was when added the first time it is moved.
+func (q *Queries) TagDocumentSource(ctx context.Context, arg TagDocumentSourceParams) (Document, error) {
+	row := q.db.QueryRow(ctx, tagDocumentSource, arg.Source, arg.ID)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.Source,
+		&i.FileName,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.StorageKey,
+		&i.Status,
+		&i.ExtractedText,
+		&i.PageCount,
+		&i.Extractor,
+		&i.ErrorMessage,
+		&i.ExtractionWarnings,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ParseStatus,
+		&i.ParsedProfile,
+		&i.Parser,
+		&i.PdfStatus,
+		&i.PdfKey,
+		&i.PdfError,
+		&i.ParseError,
+		&i.BinnedAt,
+		&i.IsMain,
+		&i.FirstSource,
+	)
+	return i, err
 }
 
 const unflagReadWrong = `-- name: UnflagReadWrong :execrows

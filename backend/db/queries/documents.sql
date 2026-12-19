@@ -15,7 +15,8 @@ SELECT * FROM document WHERE id = @id;
 -- name: ListDocumentsForCandidate :many
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
-       parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
+       parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at,
+       is_main, first_source
 FROM document WHERE candidate_id = @candidate_id AND (@with_references::boolean OR source <> 'reference')
 ORDER BY id DESC;
 
@@ -197,7 +198,7 @@ RETURNING was.old_name;
 -- A formatted CV deleted (the service checks it is one); its files are
 -- removed after the transaction.
 -- name: DeleteFormattedDocument :one
-DELETE FROM document WHERE id = @id AND source = 'formatted'
+DELETE FROM document WHERE id = @id AND source = 'formatted' AND coalesce(first_source, 'formatted') = 'formatted' -- one the candidate sent, tagged formatted, is kept
 RETURNING storage_key, pdf_key;
 
 -- CVs with exactly this content (oldest first), of one candidate or any.
@@ -241,7 +242,7 @@ SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL
 SELECT app_candidate_file_count(@candidate_id::text)::integer AS files;
 
 -- name: BinDocument :execrows
-UPDATE document SET binned_at = now(), updated_at = now() WHERE id = @id AND binned_at IS NULL;
+UPDATE document SET binned_at = now(), is_main = false, updated_at = now() WHERE id = @id AND binned_at IS NULL;
 
 -- name: RestoreBinnedDocument :execrows
 UPDATE document SET binned_at = NULL, updated_at = now() WHERE id = @id AND binned_at IS NOT NULL;
@@ -438,7 +439,7 @@ SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = @batch_id A
 -- move through app_move_candidate_reference_files_noted (all of them when
 -- only_ids is NULL).
 -- name: MoveDocumentsToCandidateNoted :many
-UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id RETURNING id;
+UPDATE document SET candidate_id = @to_id, is_main = false WHERE candidate_id = @from_id RETURNING id; -- the kept one's main CV stays theirs
 
 -- name: MoveDocumentsBack :many
 UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
@@ -454,3 +455,19 @@ SELECT candidate_id, max(created_at)::timestamptz AS added_at
 FROM document
 WHERE candidate_id = ANY(@candidate_ids::text[]) AND binned_at IS NULL AND source IN ('original', 'linkedin', 'jobstreet')
 GROUP BY candidate_id;
+
+-- Tagging a CV (1.228.0): moved between the candidate's own and formatted,
+-- keeping what it was when added the first time it is moved.
+-- name: TagDocumentSource :one
+UPDATE document SET first_source = coalesce(first_source, source), source = @source, updated_at = now()
+WHERE id = @id AND binned_at IS NULL AND source <> 'reference'
+RETURNING *;
+
+-- A candidate's main CV: none, then this one (in that order: one at most).
+-- name: ClearMainDocument :exec
+UPDATE document SET is_main = false, updated_at = now() WHERE candidate_id = @candidate_id AND is_main;
+
+-- name: SetMainDocument :one
+UPDATE document SET is_main = true, updated_at = now()
+WHERE id = @id AND binned_at IS NULL AND source <> 'reference'
+RETURNING *;

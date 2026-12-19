@@ -1063,6 +1063,8 @@ type Document struct {
 	PdfError           *string
 	ParseError         *string
 	BinnedAt           *time.Time
+	IsMain             bool
+	FirstSource        *string
 }
 
 type DocumentAiUse struct {

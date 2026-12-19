@@ -358,8 +358,12 @@ func fromRow(r store.Document) Document {
 		ContentType: r.ContentType, SizeBytes: r.SizeBytes, SHA256: r.Sha256, Status: r.Status,
 		Extractor: r.Extractor, ErrorMessage: r.ErrorMessage, Warnings: r.ExtractionWarnings,
 		ParseStatus: r.ParseStatus, ParseError: r.ParseError, PdfStatus: r.PdfStatus, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Main: r.IsMain, UploadedAs: r.Source,
 		ReadOutdated: r.Source != "formatted" && r.ParseStatus != nil && *r.ParseStatus == string(api.DocumentParseStatusParsed) &&
 			ReadByOlderRules(r.Parser),
+	}
+	if r.FirstSource != nil {
+		d.UploadedAs = *r.FirstSource
 	}
 	if d.Warnings == nil {
 		d.Warnings = []string{}

@@ -2789,7 +2789,11 @@ export interface paths {
         delete: operations["deleteDocument"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Tag a CV as the candidate's own or as formatted, or as their main CV
+         * @description source moves a CV between the candidate's own (original, jobstreet, linkedin, other) and formatted, within the CV limits (4 of their own, 3 formatted: a full one answers DOCUMENT_LIMIT; move one to the Bin first). A CV the candidate sent stays theirs to keep: tagged formatted, it still cannot be deleted (uploadedAs says what it was when added). main true makes it the candidate's main CV, shown first and opened by default (the one that was main no longer is); main false leaves them with none (the newest CV they sent is shown). A reference file is not a CV (DOCUMENT_NOT_A_CV); one in the Bin is not found. Recorded in the audit log.
+         */
+        patch: operations["tagDocument"];
         trace?: never;
     };
     "/v1/documents/{documentId}/highlights": {
@@ -11634,12 +11638,27 @@ export interface components {
          * @enum {string}
          */
         DocumentParseStatus: "queued" | "parsed" | "failed";
+        /**
+         * @description What a CV is tagged as (a DocumentSource other than reference).
+         * @enum {string}
+         */
+        CvSource: "jobstreet" | "linkedin" | "original" | "formatted" | "other";
+        /** @description What to change; at least one of the two. */
+        DocumentTag: {
+            source?: components["schemas"]["CvSource"];
+            /** @description The candidate's main CV (true), or not (false). */
+            main?: boolean;
+        };
         Document: {
             /** @description Formatted CVs made by the app also come as a PDF: queued, ready (GET .../pdf) or failed; null for other documents. */
             pdfStatus: components["schemas"]["PdfStatus"] | null;
             id: components["schemas"]["DocumentId"];
             candidateId: components["schemas"]["CandidateId"];
             source: components["schemas"]["DocumentSource"];
+            /** @description What it was when added (source, unless a recruiter tagged it otherwise since): a CV the candidate sent stays theirs to keep, even tagged formatted (1.228.0). */
+            uploadedAs: components["schemas"]["DocumentSource"];
+            /** @description The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0). */
+            main: boolean;
             fileName: string;
             contentType: string;
             /** Format: int64 */
@@ -23281,6 +23300,45 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description Not a formatted CV or reference file (DOCUMENT_NOT_DELETABLE). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    tagDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTag"];
+            };
+        };
+        responses: {
+            /** @description Tagged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description That category of CVs is full (DOCUMENT_LIMIT), or a reference file (DOCUMENT_NOT_A_CV). */
             409: {
                 headers: {
                     [name: string]: unknown;

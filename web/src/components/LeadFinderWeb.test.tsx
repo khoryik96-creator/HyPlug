@@ -13,7 +13,7 @@ afterEach(() => {
 const FINDER = ["leads:read", "leads:manage", "candidates:read", "documents:read"] as Schemas["Permission"][];
 const aina = testCandidate({ id: "cand_aina", fullName: "Aina Rahman" });
 const cv: Schemas["Document"] = {
-  id: "doc_read", candidateId: aina.id, source: "original", fileName: "Aina_CV.pdf", contentType: "application/pdf", sizeBytes: 1000, sha256: "x",
+  id: "doc_read", candidateId: aina.id, source: "original", uploadedAs: "original", main: false, fileName: "Aina_CV.pdf", contentType: "application/pdf", sizeBytes: 1000, sha256: "x",
   status: "extracted", pageCount: 2, extractor: null, errorMessage: null, extractionWarnings: [], parseStatus: null, parseError: null, pdfStatus: null,
   createdAt: "2026-11-02T03:00:00Z", updatedAt: "2026-11-02T03:00:00Z",
 };

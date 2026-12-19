@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const doc = (over: Partial<Document>): Document => ({
-  id: "doc_1", candidateId: "cand_1", source: "original", fileName: "Siti CV.docx", sizeBytes: 1000,
+  id: "doc_1", candidateId: "cand_1", source: "original", uploadedAs: over.source ?? "original", main: false, fileName: "Siti CV.docx", sizeBytes: 1000,
   // A Word CV whose preview could not be made: the viewer shows its text (nothing to fetch in tests).
   contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "pdf", errorMessage: null, extractionWarnings: [],

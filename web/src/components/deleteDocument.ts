@@ -7,7 +7,8 @@ import { api, type Document, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
 import { isReferenceFile } from "./referenceFiles";
 
-export const mayDelete = (d: Document) => d.source === "formatted" || isReferenceFile(d);
+// A CV the candidate sent, tagged formatted since (1.228.0), is still theirs to keep.
+export const mayDelete = (d: Document) => (d.source === "formatted" && d.uploadedAs === "formatted") || isReferenceFile(d);
 
 export const deleteLabel = (d: Document) => (isReferenceFile(d) ? "Delete this reference file" : "Delete this formatted CV");
 

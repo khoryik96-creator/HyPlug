@@ -113,7 +113,7 @@ func (h *HTTP) ParseDocument(ctx context.Context, req api.ParseDocumentRequestOb
 
 func documentToAPI(d Document, withText bool) api.Document {
 	out := api.Document{
-		Id: d.ID, CandidateId: d.CandidateID, Source: api.DocumentSource(d.Source),
+		Id: d.ID, CandidateId: d.CandidateID, Source: api.DocumentSource(d.Source), UploadedAs: api.DocumentSource(d.UploadedAs), Main: d.Main,
 		FileName: d.FileName, ContentType: d.ContentType, SizeBytes: d.SizeBytes, Sha256: d.SHA256,
 		Status:             api.DocumentStatus(d.Status),
 		PageCount:          orNull(d.PageCount),

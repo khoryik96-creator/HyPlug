@@ -591,6 +591,16 @@ the differences read from them on top: fields that disagree, jobs whose title
 or dates changed (matched by employer), jobs and skills only one version has.
 That is the check before sending a formatted CV to a client.
 
+**Tagging CVs** ✅ (1.228.0). From a CV's ⋯ menu on CV and files, one CV is
+made the candidate's **main CV**: marked "Main CV", first in its list, and the
+one opened on their CV and files, beside calls and in the CV pane (with none,
+the newest CV they sent). A CV uploaded as the candidate's own that is really
+a formatted CV (or the other way round) is **tagged as a formatted CV** (or as
+the candidate's own), within the limits of 4 and 3; search by meaning and job
+matching follow, as when a CV goes to the Bin. A CV the candidate sent stays
+theirs to keep: tagged formatted, it still cannot be deleted. Every change is
+in the audit log.
+
 **CV files** ✅: CVs and job descriptions come in the files CV Studio takes:
 PDF, Word (.docx and .doc), text (.txt), RTF, OpenDocument text (.odt), and
 pictures of the CV (PNG, JPG, TIFF, BMP, WEBP, and HEIC: an iPhone photo sent as a file, as from WhatsApp, 1.118.0), told by their bytes, never
