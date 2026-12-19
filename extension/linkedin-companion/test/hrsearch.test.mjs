@@ -85,3 +85,21 @@ test('the label of a box nobody ticked is not a chosen value', () => {
   assert.equal(page([box('Malaysia', true)]).peopleCountrySelected('Malaysia'), true);
   assert.equal(page([label('Malaysia', 'c1')]).peopleCountrySelected('Malaysia'), true, 'a label pill (its control out of sight) still is');
 });
+
+test('the company as the filter pill writes it counts: capitals, Sdn Bhd or Berhad, a longer or cut-short name (companion 1.23.2)', () => {
+  for (const shown of ['RYT BANK', 'Ryt Bank Berhad', 'Ryt Bank Sdn. Bhd.', 'Ryt Bank Malaysia', 'Current company: Ryt Bank', 'Ryt Ba…']) {
+    const read = page([pill('People'), pill('Malaysia'), pill(shown)]).readHRSearch('Ryt Bank', 'Malaysia', 'talent acquisition');
+    assert.equal(read.wait_stage, undefined, shown);
+  }
+  assert.equal(page([pill('People'), pill('Malaysia'), pill('Contoh Verify')]).readHRSearch('Contoh Verify Technology Sdn Bhd', 'Malaysia', 'talent acquisition').people.length, 1,
+    "HyPlug's longer name for the company LinkedIn shows shorter");
+});
+
+test('another company, a name too short to tell, or none still stops the read, saying what was shown (companion 1.23.2)', () => {
+  for (const shown of ['Sampel Bank', 'Bank Rakyat', 'Ryt', 'Rytech Holdings']) {
+    const read = page([pill('People'), pill('Malaysia'), pill(shown)]).readHRSearch('Ryt Bank', 'Malaysia', 'talent acquisition');
+    assert.equal(read.wait_stage, 'company_filter', shown);
+  }
+  const read = page([pill('People'), pill('Malaysia'), pill('Sampel Bank')]).readHRSearch('Ryt Bank', 'Malaysia', 'talent acquisition');
+  assert.deepEqual([...read.shown], ['malaysia', 'sampel bank']);
+});

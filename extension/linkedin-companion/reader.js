@@ -851,11 +851,31 @@
     }).filter(label=>label && !HR_FILTER_NAMES.test(label));
     return [...ticked, ...pills];
   }
+  // A company's name as a filter pill may write it (companion 1.23.2): no capitals, punctuation, "Current company:",
+  // count or legal ending (Sdn Bhd, Berhad, Ltd...), so "RYT Bank Berhad" is "Ryt Bank".
+  function hrCompanyWords(value) {
+    return normalized(value).replace(/^current compan(?:y|ies)\s*:?\s*/, '').replace(/[(]?\d+[)]?$/, '')
+      .replace(/[^\p{L}\p{N}…]+/gu, ' ').replace(/\b(?:sdn|bhd|berhad|ltd|limited|inc|plc|pte|llc|corp|corporation|co)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  // The company asked for, chosen in the filter bar: its name, or (companion 1.23.2) as LinkedIn wrote it there,
+  // longer, shorter, or cut short with "…". Another company's name still stops the read.
+  function hrCompanyChosen(labels, company) {
+    const want = hrCompanyWords(company);
+    if (want.length < 2) return false;
+    const starts = (long, short) => short.length >= 4 && (long === short || long.startsWith(short + ' '));
+    return labels.some(label => {
+      if (label === normalized(company)) return true;
+      const shown = hrCompanyWords(label);
+      const cut = /…$/.test(shown) ? shown.replace(/\s*…$/, '') : '';
+      return shown === want || starts(shown, want) || starts(want, shown) || (cut.length >= 4 && want.startsWith(cut));
+    });
+  }
   function readHRSearch(company, country, keywords) {
     assertPage('standard','search');
     const toolbar = hrToolbar();
     const labels = hrChosen(toolbar);
-    if (!labels.includes(normalized(company))) return {loading:true,wait_stage:'company_filter'};
+    if (!hrCompanyChosen(labels, company)) return {loading:true,wait_stage:'company_filter',shown:labels.slice(0,8).map(l=>l.slice(0,80))};
     if (country && !labels.includes(normalized(country))) return {loading:true,wait_stage:'country_filter'};
     const primary = one(document, 'search.primary');
     const scope = primary || document.querySelector('main');

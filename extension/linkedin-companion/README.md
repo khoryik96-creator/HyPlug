@@ -119,6 +119,22 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.23.2: Find HR on pages LinkedIn re-addresses or names its own way.**
+A tab the companion opened stopped every read with "The LinkedIn tab was
+changed or closed" when LinkedIn added options to a company page's address
+as it loaded (`/people/?viewAsMember=true`, `#…`), or sent it on to the same
+page under the company's own name (a page saved as `/company/12345/` or under
+an old name). A company page now counts as the same whatever options or
+tracking its address gains (`companyKey`, `samePage`); one moved to another
+name before anyone looked at the tab is kept as the page it is now, and its
+reader checks that page (`movedCompany`, `companyOfTab`). Another of the
+company's pages, another company or a profile still stops the read. Find
+HR's company filter counts the company as the pill writes it: no capitals,
+punctuation, "Current company:" or legal ending (Sdn Bhd, Berhad, Ltd), a
+longer or shorter name, or one cut short with "…" (`hrCompanyChosen`);
+another company's name still stops it, and the message says what the filter
+bar showed instead (`test/worker.test.mjs`, `test/hrsearch.test.mjs`).
+
 **1.23.1: an offered filter is not a chosen one.** 1.22.1 took every
 `<label>` in Find HR's filter bar for a chosen value, so the label of a box
 LinkedIn offers but nobody ticked (a company suggested in the bar) counted as

@@ -123,6 +123,41 @@ test("finds LinkedIn's number for the company on its People page", async () => {
   assert.equal(url, company + 'people/');
 });
 
+test("Find HR reads a company's People page that LinkedIn gave options to as it loaded, then closes its tab (companion 1.23.2)", async () => {
+  let b, reads = 0;
+  b = browser({page: tab => {
+    if (reads++ === 0) { b.navigate(tab.id, company + 'people/?viewAsMember=true#top'); return {loading: true}; }
+    return {company_name: 'Maju', company_id: '123456'};
+  }});
+  const reply = await b.send({action: 'companyId', args: {operation_id: 'b'.repeat(32), company_url: company}});
+  assert.equal(reply.error, undefined, 'not "The LinkedIn tab was changed or closed"');
+  assert.equal(reply.result.company_id, '123456');
+  assert.equal(b.tabs.size, 1, 'its tab closed');
+});
+
+test("Find HR follows LinkedIn to a company's People page under the company's own name, and checks that page (companion 1.23.2)", async () => {
+  let b, reads = 0, checked = '';
+  b = browser({page: (tab, args) => {
+    if (reads++ === 0) { b.navigate(tab.id, 'https://www.linkedin.com/company/maju-logistik-sdn-bhd/people/'); return {loading: true}; }
+    checked = args?.[0] ?? '';
+    return {company_name: 'Maju', company_id: '123456'};
+  }});
+  const reply = await b.send({action: 'companyId', args: {operation_id: 'c'.repeat(32), company_url: company}});
+  assert.equal(reply.result.company_id, '123456');
+  assert.equal(checked, 'https://www.linkedin.com/company/maju-logistik-sdn-bhd/', 'the page as it is now');
+  assert.equal(b.tabs.size, 1, 'its tab closed');
+});
+
+test("another company's page, or a person's, in a tab we opened still stops the read (companion 1.23.2)", async () => {
+  let b, reads = 0;
+  b = browser({page: tab => {
+    if (reads++ === 0) { b.navigate(tab.id, 'https://www.linkedin.com/company/maju-logistik/jobs/'); return {loading: true}; }
+    return {company_name: 'Maju', company_id: '123456'};
+  }});
+  const reply = await b.send({action: 'companyId', args: {operation_id: 'd'.repeat(32), company_url: company}});
+  assert.match(reply.error ?? '', /changed or closed/, 'another of its pages is not the People page');
+});
+
 test("reads a company's About page for a new company, in a background tab it then closes", async () => {
   let opened = null;
   const about = {name: '  Maju Logistik Sdn Bhd ', industry: 'Truck Transportation', size: '51-200 employees', website: 'https://maju.example.my',
@@ -171,6 +206,13 @@ test('Find HR says when LinkedIn does not show the country asked for', async () 
   const reply = await b.send({action: 'peoplePage', args: {operation_id: op, company_id: '123456', company_name: 'Maju Bank', geo_id: '106808692', country: 'Malaysia',
     query: '"HR"', keywords: 'HR', page: 1}});
   assert.match(reply.error, /location filter as Malaysia/);
+});
+
+test('Find HR says which company filter LinkedIn showed instead of the one asked for (companion 1.23.2)', async () => {
+  const b = browser({page: () => ({loading: true, wait_stage: 'company_filter', shown: ['malaysia', 'ytl digital bank']}), fast: true});
+  const reply = await b.send({action: 'peoplePage', args: {operation_id: op, company_id: '123456', company_name: 'Ryt Bank', geo_id: '106808692', country: 'Malaysia',
+    query: '"HR"', keywords: 'HR', page: 1}});
+  assert.equal(reply.error, 'LinkedIn did not show the company filter as Ryt Bank (it showed "ytl digital bank"). Check the company\'s LinkedIn page.');
 });
 
 test("reads a new contact's name and current roles from their profile", async () => {

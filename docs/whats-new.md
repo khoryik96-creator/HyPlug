@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.229.1
+
+- Find HR no longer stops with "The LinkedIn tab was changed or closed" when LinkedIn adds options to a company page or moves it to the company's own name, and it accepts the company filter as LinkedIn writes it (Berhad, capitals, a longer name). Update the companion to 1.23.2 (Settings › LinkedIn companion).
+
 ## 1.229.0
 
 - In the calendar, click the lower half of an hour to start an appointment at half past. A new appointment offers 15, 30, 45 or 60 minutes in one click, and the next one starts with the length you picked last.
