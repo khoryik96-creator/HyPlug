@@ -50,6 +50,7 @@ def test_the_summary_box_is_plain_light_purple() -> None:
         assert "word/media/image1.png" not in names, "the picture's files are left out"
         assert "word/media/image2.png" not in names
         assert "word/media/image3.png" in names, "the footer's logo stays"
+        assert "o:gfxdata" not in body, "nor packed in Word's older copy, where the picture was kept again"
 
 
 def test_the_word_file_names_no_missing_picture() -> None:
@@ -59,3 +60,12 @@ def test_the_word_file_names_no_missing_picture() -> None:
             folder = rels.replace("_rels/", "").removesuffix(".rels").rsplit("/", 1)[0]
             for target in re.findall(r'Target="(media/[^"]+)"', z.read(rels).decode()):
                 assert f"{folder}/{target}" in names, f"{rels} names {target}, which is in the file"
+
+
+def test_every_picture_the_document_names_is_in_it() -> None:
+    with word_file(SHORT) as z:
+        body = z.read("word/document.xml").decode()
+        rels = z.read("word/_rels/document.xml.rels").decode()
+    ids = set(re.findall(r'\bId="([^"]+)"', rels))
+    named = set(re.findall(r'\br:(?:id|embed)="([^"]+)"', body))
+    assert named <= ids, f"named in the document but not in the file: {sorted(named - ids)}"

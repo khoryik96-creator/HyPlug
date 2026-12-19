@@ -659,7 +659,10 @@ function plainSummaryBackground(drawingXml) {
     }).join('');
     return `<v:rect${keep} fillcolor="#${SUMMARY_BOX_FILL}" stroked="f"></v:rect>`; // closed, as the other shapes: read by their tags
   });
-  return xml;
+  // Each VML shape carried its drawing again, packed in o:gfxdata, and the
+  // whole group's copy held the picture too (about 148 KB): left out, as
+  // Word rebuilds the drawing from the VML when it needs one.
+  return xml.replace(/\s+o:gfxdata="[^"]*"/g, '');
 }
 
 // The relationships and files of pictures the document no longer draws:

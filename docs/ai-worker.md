@@ -432,8 +432,9 @@ only code that touches it). In CV Studio's own order:
 **About Him / Her.** The box is plain light purple (1.227.0): the template
 drew it on a picture (a faded open mouth and hands), which generate.js now
 swaps for a filled rectangle of the same size and ground colour, in the
-drawing and in Word's older copy, and leaves the picture's files out of the
-Word file (about 280 KB smaller). A CV formatted before keeps its picture
+drawing and in Word's older copy, and leaves the picture out of the Word
+file, the copy packed in the older drawing's o:gfxdata too (a formatted CV is
+about 40 KB, not nearly 500 KB). A CV formatted before keeps its picture
 until it is formatted again. As CV Studio does while formatting (cv-format.js,
 `requestFormattingSummary`), the summary box is written by the AI from the
 CV unless the person turns it off (the CV's own summary is then kept):
