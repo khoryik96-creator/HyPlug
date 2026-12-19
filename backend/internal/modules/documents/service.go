@@ -203,8 +203,8 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 		return Document{}, key, err
 	}
 	// A Word, RTF or ODT CV also gets a PDF copy, so it can be previewed as it
-	// looks (formatted CVs queue theirs in AddFormatted).
-	if filekind.Office(contentType) && source != "formatted" {
+	// looks and sent as a PDF: a formatted CV too, made here or uploaded (1.227.1).
+	if filekind.Office(contentType) {
 		if err := s.queuePdf(ctx, tx, tenantID, Document{ID: id}, key); err != nil {
 			return Document{}, key, err
 		}

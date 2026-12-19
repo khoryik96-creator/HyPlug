@@ -2465,7 +2465,7 @@ the ad you are viewing, and AI-suggested titles.
   email that shows salary is hidden from roles that may not see salaries
   (the database enforces it), unless Settings → Salary in emails says
   everyone who may read emails sees it. **Attachments**: the candidate's CVs
-  from the ATS (a formatted CV as PDF once made) and files from your computer,
+  from the ATS (a Word CV, formatted or the candidate's own, uploaded or made here, as PDF too once its copy is made: 1.227.1) and files from your computer,
   up to 10 files and 20 MB in all (the files show as chips under the message;
   past either limit a red line says so and Send waits, 1.133.0). The form is
   compact, and Outlook's draft window is laid out the same: the template with

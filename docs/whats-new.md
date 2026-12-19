@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.227.1
+
+- A formatted CV you upload as a Word file now gets its PDF copy too, so you can attach it to an email as a PDF. A candidate's own Word CV can be sent as a PDF as well; an older Word CV gets its PDF made when you open the email.
+
 ## 1.227.0
 
 - Formatted CVs now have a plain light purple About Him / Her box: the picture behind the summary is gone, so the points read cleanly on screen and in print. CVs formatted before keep the picture until they are formatted again.

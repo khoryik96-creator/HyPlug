@@ -89,8 +89,12 @@ export function profilesOf(docs: Schemas["Document"][]): Profile[] {
     ...(d.pdfStatus === "ready" ? [{ choice: { documentId: d.id, asPdf: true }, label: `${d.fileName.replace(/\.docx$/i, "")} (PDF)${stamp(d)}` }] : []),
     { choice: { documentId: d.id, asPdf: false }, label: `${d.fileName} (Word)${stamp(d)}` },
   ]);
-  const others = newest.filter((d) => d.source !== "formatted")
-    .map((d) => ({ choice: { documentId: d.id, asPdf: false }, label: `${SOURCE[d.source] ?? d.source}: ${d.fileName}${stamp(d)}` }));
+  // The candidate's own CVs; a Word one as its PDF too, once made (1.227.1).
+  const others = newest.filter((d) => d.source !== "formatted").flatMap((d) => [
+    { choice: { documentId: d.id, asPdf: false }, label: `${SOURCE[d.source] ?? d.source}: ${d.fileName}${stamp(d)}` },
+    ...(d.contentType !== "application/pdf" && d.pdfStatus === "ready"
+      ? [{ choice: { documentId: d.id, asPdf: true }, label: `${SOURCE[d.source] ?? d.source}: ${d.fileName.replace(/\.(docx?|rtf|odt)$/i, "")} (PDF)${stamp(d)}` }] : []),
+  ]);
   return [...formatted, ...others];
 }
 
