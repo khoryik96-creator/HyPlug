@@ -11352,6 +11352,14 @@ class AssistantQuestion(BaseModel):
             max_length=40,
         ),
     ] = None
+    documentId: Annotated[
+        str | None,
+        Field(
+            description="Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.\n",
+            max_length=40,
+            pattern="^doc_[0-9a-z]+$",
+        ),
+    ] = None
     onScreen: Annotated[
         AssistantOnScreen | None,
         Field(

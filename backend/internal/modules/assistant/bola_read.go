@@ -26,6 +26,7 @@ type ReadAsk struct {
 	Names    []string // runs of its words that may be someone's whole name (NameRuns)
 	Labelled []string // the candidates it names by label ("Candidate 3"), in order
 	OnPage   string   // the candidate whose page is open in HyPlug ("": none)
+	Document string   // a CV of OnPage dropped on Bola (1.225.0), read instead of their newest ("": none)
 }
 
 // Read is what Bola read of the candidates a question is about.

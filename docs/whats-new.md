@@ -24,6 +24,11 @@ number is not the top one here.
 - Search by meaning and possible candidates use a stronger model, still on this server: it ranks the right people first more often across IT, finance, sales, marketing, operations and HR. After the update everyone is read again in the background; until then a search shows how many are read.
 - Someone whose best title is in another field is now at most a possible match. Suggested call outcomes pause until next week's learning; they come back by themselves.
 
+## 1.230.0
+
+- Drag a candidate, CV, job, company or contact onto Bola's ball (or into the open chat) with the small orb beside its name. A candidate or CV is summarised and matched to your open jobs; a job finds candidates; a company or contact gets its own question.
+- On a computer only, not on a phone. Folder rows can be dropped too, one at a time. Bola reads only what you may see, and never salary, contact details or names.
+
 ## 1.229.2
 
 - Find HR reads LinkedIn's new search results again (it stopped with "LinkedIn did not finish loading"); update the companion to 1.23.3 (Settings › LinkedIn companion).

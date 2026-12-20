@@ -124,7 +124,7 @@ describe("Bola", () => {
       renderWithClient(<Bola permissions={ALLOWED} />);
       fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
       const chat = await screen.findByRole("dialog");
-      await within(chat).findByText("Ready · pass it to Bola");
+      await within(chat).findByText("Ready · drop a record or ask");
       const box = within(chat).getByLabelText("Ask Bola");
       fireEvent.change(box, { target: { value: "Is this candidate a fit?" } });
       fireEvent.keyDown(box, { key: "Enter" });
@@ -151,7 +151,7 @@ describe("Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     const mic = await screen.findByRole("button", { name: "Speak your question to Bola" });
-    await screen.findByText("Ready · pass it to Bola"); // the AI is known to be on
+    await screen.findByText("Ready · drop a record or ask"); // the AI is known to be on
     said = "Who interviews today?";
     fireEvent.click(mic);
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
@@ -193,7 +193,7 @@ describe("Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
     const box = await screen.findByLabelText<HTMLTextAreaElement>("Ask Bola");
-    await screen.findByText("Ready · pass it to Bola"); // the AI is known to be on
+    await screen.findByText("Ready · drop a record or ask"); // the AI is known to be on
     fireEvent.change(box, { target: { value: "Who to call?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });

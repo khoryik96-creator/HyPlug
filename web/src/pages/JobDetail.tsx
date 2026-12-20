@@ -19,6 +19,7 @@ import { JobRetainer } from "../components/JobRetainer";
 import { JobStatusSelect } from "../components/JobStatusSelect";
 import { JobSalaryPanel } from "../components/JobSalaryPanel";
 import { Owner } from "../components/Owner";
+import { RecordGrip } from "../components/bola/RecordGrip";
 import { PipelineBoard } from "../components/PipelineBoard";
 import { PossibleCandidates } from "../components/possible/PossibleCandidates";
 import type { LinkCandidate } from "../components/shortlists/ClientLinkForm";
@@ -102,7 +103,7 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
       <div className="row spread job-head">
         <div className="job-head-text">
           <div className="row job-title">
-            <h2>{j.title}</h2>
+            <h2>{j.title}<RecordGrip record={{ kind: "job", id: j.id, label: j.title }} canAsk={permissions.includes("assistant:use")} /></h2>
             <JobStatusSelect job={j} canChange={permissions.includes("jobs:update") && !editing} />
           </div>
           <div className="job-meta">

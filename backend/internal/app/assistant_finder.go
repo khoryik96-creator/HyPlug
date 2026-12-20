@@ -13,6 +13,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
@@ -39,14 +40,19 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	if f.JobID == "" && slices.ContainsFunc(refs, func(r assistant.OpenJobRef) bool { return r.ID == onScreen }) {
 		f.JobID = onScreen // "find candidates for this job" with the job open (1.224.0)
 	}
-	if f.JobID == "" {
-		f.Asked = outright // "is Candidate 2 a good fit?" names no job and asks no search
-		return f, nil
-	}
 	for _, r := range refs {
 		if r.ID == f.JobID {
 			f.JobTitle, f.Company = r.Title, r.Company
 		}
+	}
+	if f.JobID == "" && onScreen != "" { // on hold, or older than the newest open ones (1.225.0: a job dropped on Bola)
+		if f.JobID, f.JobTitle, f.Company, err = a.onScreenJob(ctx, tx, p, onScreen); err != nil {
+			return f, err
+		}
+	}
+	if f.JobID == "" {
+		f.Asked = outright // "is Candidate 2 a good fit?" names no job and asks no search
+		return f, nil
 	}
 	possible, err := a.m.Matching.PossibleIn(ctx, tx, p, f.JobID)
 	if err != nil {
@@ -76,6 +82,19 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		f.Names[s.CandidateID] = s.Name
 	}
 	return f, nil
+}
+
+// onScreenJob is the job open on screen when the user may see it and it is
+// open or on hold ("": not one to find candidates for).
+func (a assistantFinder) onScreenJob(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (jobID, title, company string, err error) {
+	j, err := assistantJobs{a.m.Jobs}.ForAssistant(ctx, tx, p, id)
+	if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND {
+		return "", "", "", nil // removed, or one they may not see
+	}
+	if err != nil || (j.Status != "open" && j.Status != "on_hold") {
+		return "", "", "", err
+	}
+	return j.ID, j.Title, j.CompanyName, nil
 }
 
 // openJobRefs are the open jobs a question may name (the newest finderJobs),

@@ -208,6 +208,7 @@ func NewModules(d Deps) *Modules {
 		Finder:       assistantFinder{m},  // and finds candidates for a job (1.217.0)
 		Reader:       assistantReader{m},  // and reads a candidate asked about (1.220.0)
 		Screen:       assistantScreen{m},  // and the job, company or contact open on screen (1.224.0)
+		JobsFor:      assistantJobsFor{m}, // and matches a candidate to open jobs (1.225.0)
 		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
 		Agency:       m.Identity,

@@ -136,6 +136,12 @@ func checkChat(q Question, errs *apperr.FieldErrors) {
 	if q.SubjectType != SubjectChat && q.Screen != nil {
 		errs.Add("onScreen", "only for a chat (subjectType chat)")
 	}
+	switch {
+	case q.SubjectType != SubjectChat && q.Document != "":
+		errs.Add("documentId", "only for a chat (subjectType chat)")
+	case q.Document != "" && q.OnPage == "":
+		errs.Add("documentId", "only with candidateId: a CV of that candidate")
+	}
 }
 
 func deref(s *string) string {

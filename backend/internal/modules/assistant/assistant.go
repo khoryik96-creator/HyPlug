@@ -83,6 +83,13 @@ type Deps struct {
 	Reader interface {
 		Read(ctx context.Context, tx pgx.Tx, p authz.Principal, ask ReadAsk) (Read, error)
 	}
+	// JobsFor reads the jobs to match a candidate read against (1.225.0):
+	// the jobs they are on, and up to JobsToMatch open or on-hold jobs (the
+	// ones the hourly check noted them for, then the recruiter's own), as
+	// the user may see them, never their salary. Nil: Bola matches none.
+	JobsFor interface {
+		JobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (JobsFor, error)
+	}
 	// Screen reads the job, company or contact whose page is open (1.224.0),
 	// as the user may see it (nil: none to read, removed, or one they may
 	// not see). Nil: Bola reads none.

@@ -10,6 +10,7 @@ import {
 import { EditIcon } from "./ActionIcons";
 import { cardGradient } from "./companyCategory";
 import { CopyText } from "./CopyButton";
+import { RecordGrip } from "./bola/RecordGrip";
 import { WhatsAppButton } from "./WhatsApp";
 import { ErrorMessage } from "./ErrorMessage";
 import { InRinggit } from "./InRinggit";
@@ -17,7 +18,7 @@ import { useExchangeRates, wantsRates } from "./ringgit";
 
 const SHOWN_SKILLS = 6;
 
-export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit, onAdd, canEditSalary = false, onSalary, whereNow, lastContact }: {
+export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit, onAdd, canEditSalary = false, onSalary, whereNow, lastContact, canAsk = false }: {
   candidate: Candidate; canEdit: boolean;
   /** Their status may be changed here (candidates.status:update, Settings › Roles and access). */
   canEditStatus?: boolean;
@@ -31,6 +32,8 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
   whereNow?: ReactNode;
   /** The last contact with them, under their status and its "since" line (LastContact). */
   lastContact?: ReactNode;
+  /** May use Bola (assistant:use): a grip beside the name drags them onto it (1.225.0). */
+  canAsk?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const save = useCandidateUpdate(c);
@@ -52,7 +55,7 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
         <div className="banner-top">
           <div className="banner-who">
             <div className="row">
-              <h2 className="banner-name">{c.fullName}</h2>
+              <h2 className="banner-name">{c.fullName}<RecordGrip record={{ kind: "candidate", id: c.id, label: c.fullName }} canAsk={canAsk} /></h2>
               {/* The status and since when, then the last contact under them. */}
               <div className="banner-state">
                 <div className="row tight">

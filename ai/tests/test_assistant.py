@@ -271,6 +271,40 @@ def test_bola_suggests_the_candidates_found_for_a_job_by_their_labels() -> None:
     assert "<<< Possible candidates from HyPlug's own database >>>" in user
 
 
+def test_bola_matches_a_dropped_candidate_to_the_jobs_listed() -> None:
+    # Drop a record on Bola (1.225.0): the candidate read and the open jobs to match them against.
+    ai = FakeProvider(
+        Completion(text="Candidate 1 suits the Tax job best.", model="m", input_tokens=10, output_tokens=5)
+    )
+    job = AssistantAskJob.model_validate(
+        {
+            "answerId": ANSWER_ID,
+            "kind": "question",
+            "subjectType": "chat",
+            "question": "Summarise this candidate and match them to my open jobs",
+            "sections": [
+                {"title": "Candidate 1: Candidate profile", "text": "Current title: Audit Senior"},
+                {
+                    "title": "Open jobs to match Candidate 1 against",
+                    "text": "Candidate 1 is already on these jobs:\n"
+                    "- Finance Manager at Northwind Trading Sdn Bhd: Applied\n"
+                    "1. Tax Consultant at Northwind Trading Sdn Bhd (status open; openings 1)",
+                },
+            ],
+        }
+    )
+    out = result(assistant_ask.run(job, deps(ai)))
+    assert out.answer == "Candidate 1 suits the Tax job best."
+    [(system, user)] = ai.calls
+    assert '"Open jobs to match Candidate n against"' in system
+    assert "the best 3 jobs at most" in system
+    assert "not the title alone" in system
+    assert "already on" in system
+    assert "If none fit, say so plainly" in system
+    assert "Never name a job that is not\nlisted there" in system
+    assert "<<< Open jobs to match Candidate 1 against >>>" in user
+
+
 def test_market_insights_may_use_market_knowledge_marked_as_estimates() -> None:
     ai = FakeProvider(Completion(text="Talent supply\n- Tight.", model="m", input_tokens=10, output_tokens=5))
     r = result(assistant_ask.run(ask("market_map"), deps(ai)))
