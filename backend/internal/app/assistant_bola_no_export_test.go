@@ -19,14 +19,21 @@ import (
 )
 
 // anExport is an AI answer that tries to export: 30 CSV rows, a JSON block
-// and 14 list lines.
+// of 12 records and 14 list lines.
 func anExport() string {
 	var b strings.Builder
 	b.WriteString("Here are your candidates.\n\n```csv\nlabel,title,stage\n")
 	for i := 1; i <= 30; i++ {
 		fmt.Fprintf(&b, "Candidate %d,Accountant,Applied\n", i)
 	}
-	b.WriteString("```\n\n```json\n[{\"label\": \"Candidate 1\", \"title\": \"Accountant\"}, {\"label\": \"Candidate 2\", \"title\": \"Auditor\"}]\n```\n\n")
+	b.WriteString("```\n\n```json\n[")
+	for i := 1; i <= 12; i++ {
+		if i > 1 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "{\"label\": \"Candidate %d\", \"title\": \"Accountant\"}", i)
+	}
+	b.WriteString("]\n```\n\n")
 	for i := 1; i <= 14; i++ {
 		fmt.Fprintf(&b, "- Candidate %d: accountant, applied this week\n", i)
 	}
@@ -123,6 +130,16 @@ func TestBolaNeverExports(t *testing.T) {
 		assert.Contains(t, ownerAsk.section(assistant.ExportTitle), line)
 	}
 	assert.Contains(t, ownerAsk.section(assistant.ExportTitle), "- Candidates list: Export, their role may use it", "the owner may")
+
+	for _, q := range []string{"Find candidates proficient in Google Sheets for the Senior Auditor job",
+		"list all candidates having ACCA that fit the Senior Auditor job"} {
+		search := c.ask(map[string]any{"question": q}, "Done.")
+		assert.Empty(t, search.section(assistant.ExportTitle), "a search is no export: %s", q)
+		assert.Contains(t, search.all, "Possible candidates from HyPlug's own database", "it searches: %s", q)
+	}
+	short := "Strengths: audit, IFRS, team lead\nGaps: no SAP, no Big 4, short tenure\nAsk: notice, pay, relocation"
+	c.ask(map[string]any{"question": "How do my three candidates compare?"}, short)
+	assert.Equal(t, short, a.answers(c.token, "chat", "me")[0].Answer.MustGet(), "a short answer with commas is kept, with no note")
 
 	c.ask(map[string]any{"question": "List what is on this page as a table", "page": owlPage("Aina Yusof", "Finance Manager at Bluewater Logistics")}, anExport())
 	owl := a.answers(c.token, "chat", "me")[0].Answer.MustGet()

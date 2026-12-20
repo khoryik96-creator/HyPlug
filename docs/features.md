@@ -1447,15 +1447,21 @@ are asked in turn (a fourth says to wait), and the "Dropped:" chip comes back
 after a reload.
 
 Bola **never exports**: no CSV, spreadsheet, table, JSON, file or download
-link, and at most 10 records in one answer. Asked to export ("export my
-candidates to Excel", "list all my contacts"; "show me all candidates for the
-auditor job" is a search), it is told where
-each list's Export is and whether the recruiter's role may use it, and
-searches for nobody; an answer that exports anyway is cut before it is kept
-(rows, data blocks and file links out, the list stopped at 10) and ends with a
-note pointing to Export, in HyPlug and in Owl alike, so a later turn carries
-only the cut answer. Its offers have no export or file kind, and Bola's API
-serves JSON only. Answers outside the chat are not changed.
+link, and at most 10 records in one answer. Asked plainly to export
+("export my candidates to Excel", "download my jobs as Excel", "put all
+contacts in a spreadsheet"), it is told where each list's Export is and
+whether the recruiter's role may use it, and searches for nobody; a search
+("show me all candidates with SAP experience") or a skill ("proficient in
+Google Sheets") is no export. Whatever was asked, an answer is checked for
+bulk before it is kept: a run of more than 10 records in any form (CSV rows,
+a table, plain lines, bullets or numbers at any indent) keeps its first 10,
+a fenced block or JSON holding more than 10 goes, file links go, and the
+answer stops before an 11th candidate; then it ends with a note pointing to
+Export, in HyPlug and in Owl alike, so a later turn carries only the cut
+answer. A short comparison, a "Skills: SAP, Excel, IFRS" summary, an
+address, a fenced Boolean search or a draft message is kept as written, with
+no note. Its offers have no export or file kind, and Bola's API serves JSON
+only. Answers outside the chat are not changed.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
