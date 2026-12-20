@@ -3,7 +3,9 @@
 // site's own address. Closing it sends it back: the server saves it in this
 // one's place (a blind CV only when it does not show the candidate) and says
 // how it went; this shows that, and offers to open it again when it was not
-// saved (HyPlug keeps that edit, and it is what opens next).
+// saved (HyPlug keeps that edit, and it is what opens next). A formatted CV
+// the agency uploaded opens too (1.238.0): it stays as it was, and the edit
+// is saved beside it as a new formatted CV, as the editor says.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -71,6 +73,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
   const [problem, setProblem] = useState<unknown>(null);
   const [ready, setReady] = useState(false);
   const [blind, setBlind] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
   const [name, setName] = useState(doc.fileName); // renamed here: what it is saved and downloaded as
   const id = `office-${doc.id}`;
 
@@ -83,7 +86,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         if (!given) throw new Error("The editor was not given.");
         // This edit, from now: never how an earlier one went.
         queryClient.setQueryData(officeEditKey(doc.id), { ...opened, editor: null });
-        if (!life.gone) setBlind(opened.blind);
+        if (!life.gone) { setBlind(opened.blind); setUploaded(opened.uploaded); }
         const docs = await loadOffice(given.scriptUrl);
         if (life.gone || !frame.current) return;
         editor.current = new docs.DocEditor(id, {
@@ -122,6 +125,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         </header>
         <ErrorMessage error={problem} />
         {blind && <p className="muted small cv-editor-note">A blind CV: it is checked for the candidate's name, email and phone before it is saved.</p>}
+        {uploaded && <p className="muted small cv-editor-note">An uploaded CV: it stays as it was, and your changes are saved beside it as a new formatted CV, named as it is with “(edited)”.</p>}
         <div className="cv-editor-body">
           <div className="office-frame"><div id={id} ref={frame} /></div>
           {notesShown && <CallNotesAside candidateId={doc.candidateId} />}

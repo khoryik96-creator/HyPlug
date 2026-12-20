@@ -849,6 +849,20 @@ was left, to take it out and close it to save. A CV with the salary stays one,
 a blind CV stays blind. The editor has no plugins, so nothing in a CV goes to an
 outside service. Without the editor on the server, ✎ opens the page editor
 below. Server set-up: [deploy guide](playbooks/deploy-to-a-server.md#the-word-like-editor-for-formatted-cvs-optional).
+**A formatted CV the agency uploaded ✅ (1.238.0)**: one uploaded as a Word
+file (.docx, in the agency's own format) opens the same way, the file itself as
+it is (header, tables, lists and all). The upload stays as it was, never
+changed nor moved to the Bin: the editor says so, and the edit is saved beside
+it as a new formatted CV, named as the upload is with *(edited)*, which is then
+picked; its own later edits replace it, as any formatted CV's do. So it opens
+only while the candidate has room for one more formatted CV (and file); when
+not, it says so (move one to the Bin first), and an edit that finds no room
+when it is saved is kept, to open again and save. An upload named
+*(Blinded)* is checked as a blind CV. The edited one is still not taken for a
+CV HyPlug made: it does not go to clients on a shortlist link. A formatted CV
+that is not a .docx does not open, and says what it is and what to do: a PDF
+or an old Word .doc (save it as a .docx in Word and upload that), a text,
+RTF or OpenDocument file, or a picture.
 
 **Editing a formatted CV on its page ✅ (1.76.0)**: ✎ on a formatted or blind
 CV made CV Studio's way opens it as its page, the agency's layout (the header

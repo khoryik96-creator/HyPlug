@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.238.0
+
+- A formatted CV you uploaded as a Word file (.docx) now opens in the Word-like editor with ✎, as it is. Your upload stays as it was: your changes are saved beside it as a new formatted CV named "(edited)".
+- A formatted CV that cannot open there (a PDF or an old .doc) now says why and what to do instead: save it as a .docx and upload that.
+
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.

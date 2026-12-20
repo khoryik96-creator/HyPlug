@@ -1,7 +1,8 @@
 // The ✎ on a formatted CV, the editor it opens, and what it says when the CV
 // was formatted before HyPlug kept what it says (format it again to edit it).
 // With the Word-like editor on the server, ✎ opens the Word file in it, for
-// any formatted CV HyPlug made.
+// any formatted CV that is a .docx: one HyPlug made, or one uploaded (1.238.0;
+// one that is not says why).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -45,7 +46,7 @@ export function useEditCv({ candidateId, runs, canEdit, onSaved, onFormatAgain }
     {closed && <OfficeSaving key={closed.id} documentId={closed.id} candidateId={candidateId} onSaved={onSaved}
       onOpenAgain={() => { setInOffice(closed); setClosed(null); }} onDone={() => { setClosed(null); }} />}
     {hint !== null && hint === selectedId && <div className="edit-hint" role="status">
-      <span>This CV cannot be edited on its page (formatted before editing came in, made from a Word template, or edited as a Word file): format it again with CV Studio to edit it here.</span>
+      <span>This CV cannot be edited on its page (uploaded, formatted before editing came in, made from a Word template, or edited as a Word file): format it again with CV Studio to edit it here.</span>
       <button type="button" className="doc-btn" onClick={() => { setHint(null); onFormatAgain(); }}>Format again</button>
       <IconButton label="Close" icon={<CloseIcon />} onClick={() => { setHint(null); }} />
     </div>}
