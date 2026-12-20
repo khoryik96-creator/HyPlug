@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
@@ -53,12 +53,12 @@ function BolaAction({ a, answerId, index, people, permissions }: { a: Action; an
   // Remind me: a placeholder on the calendar too, unless unticked (for those who may use it).
   const mayCalendar = a.kind === "remind_me" && permissions.includes("calendars:use");
   const [onCalendar, setOnCalendar] = useState(true);
-  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000, enabled: mayCalendar });
   const go = useMutation({
     mutationFn: async (): Promise<string> => {
       if (a.kind === "move") return move(a);
       if (a.kind === "remind_me") {
-        const zone = me.data?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+        // "At 3pm" is on the recruiter's own clock: the zone the calendar shows and its New appointment uses.
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const did = await remindMe(a, mayCalendar && onCalendar ? { zone } : null);
         void client.invalidateQueries({ queryKey: ["tasks"] });
         void client.invalidateQueries({ queryKey: todayKey });

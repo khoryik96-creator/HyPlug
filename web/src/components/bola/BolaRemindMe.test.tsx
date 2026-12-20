@@ -22,7 +22,6 @@ beforeEach(() => {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/assistant") return Promise.resolve(ok({ enabled: true, usedPercent: 10 }));
     if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items: [...items] }));
-    if (path === "/v1/me") return Promise.resolve(ok({ timeZone: "Asia/Kuala_Lumpur" }));
     return Promise.reject(new Error(`unexpected GET ${path}`));
   }) as never);
 });
@@ -50,9 +49,8 @@ describe("Bola's Remind me (the owner: remind me on Thursday to talk about X)", 
     fireEvent.click(within(chat).getByRole("button", { name: "Set reminder" }));
     expect(await within(chat).findByText("✓ Reminder set · on your calendar")).toBeTruthy();
     expect(posted(post, "/v1/tasks")).toEqual([{ title: "Talk to the team about the Q1 plan", dueOn: "2026-12-24" }]);
-    expect(posted(post, "/v1/calendar/events")).toEqual([expect.objectContaining({
-      title: "Talk to the team about the Q1 plan", startsAt: "2026-12-24T07:00:00.000Z", endsAt: "2026-12-24T07:30:00.000Z",
-      timeZone: "Asia/Kuala_Lumpur", allDay: false, attendees: [], teams: false })]);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // the recruiter's own clock, as the calendar shows it
+    expect(posted(post, "/v1/calendar/events")).toEqual([placeholder({ text: "Talk to the team about the Q1 plan", due: "2026-12-24", at: "15:00" }, zone)]);
     await waitFor(() => { expect(post).toHaveBeenLastCalledWith("/v1/assistant/answers/{answerId}/actions/{index}/done",
       { params: { path: { answerId: "asa_1", index: 0 } }, body: { said: "Reminder set · on your calendar" } }); });
   });
@@ -84,6 +82,12 @@ describe("Bola's Remind me (the owner: remind me on Thursday to talk about X)", 
 });
 
 describe("placeholder", () => {
+  it("is 30 minutes at the time said, in the recruiter's zone", () => {
+    expect(placeholder({ text: "Talk to the team", due: "2026-12-24", at: "15:00" }, "Asia/Kuala_Lumpur")).toEqual({
+      title: "Talk to the team", startsAt: "2026-12-24T07:00:00.000Z", endsAt: "2026-12-24T07:30:00.000Z", timeZone: "Asia/Kuala_Lumpur",
+      allDay: false, teams: false, attendees: [], notes: "A reminder Bola set for you." });
+  });
+
   it("is the whole day in the recruiter's zone when no time was said", () => {
     expect(placeholder({ text: "Call the client", due: "2026-12-24" }, "Asia/Kuala_Lumpur")).toEqual(expect.objectContaining({
       allDay: true, startsAt: "2026-12-23T16:00:00.000Z", endsAt: "2026-12-24T16:00:00.000Z", timeZone: "Asia/Kuala_Lumpur" }));
