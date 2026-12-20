@@ -13,7 +13,7 @@ import { companionCan, companyPage, companySlug, type LinkedinAbout, sizeFromLin
 import { COMPANY_SIZE } from "../labels";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
 import { keepSaved } from "../api/keepSaved";
-import { placeFill, placeFrom } from "./companyPlace";
+import { placeFill, placeHeld } from "./companyPlace";
 
 type Lead = Schemas["JobLead"];
 /** Which button a link came from, so its error shows beside it: a match's, the LinkedIn page's owner, or the company with the name. */
@@ -56,6 +56,8 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
       // A field is filled when empty, or replaced when an earlier page's read filled it (review of 1.170.1: a page
       // typed in reads partway first): what the person typed themselves stays.
       const before = filledFromPage.current;
+      // What this read fills; its place once worked out below (placeHeld), as the next read must replace it.
+      filledFromPage.current = { ...read, city: before.city ?? "", country: before.country ?? "" };
       setExtras((x) => {
         const text = { ...x.text };
         for (const [f, v] of Object.entries(read)) {
@@ -64,12 +66,16 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
         }
         // Its city and country as one place (1.236.0): the country guessed from the job's location goes with it, so a
         // company in "Tampa, Florida" is never based in "Tampa, Malaysia" because its ad was found in Malaysia.
-        const place = placeFill({ city: text.city ?? "", country: text.country ?? "" }, before, about.headquarters);
-        if (place) Object.assign(text, place);
+        const now = { city: text.city ?? "", country: text.country ?? "" };
+        const place = placeFill(now, before, about.headquarters);
+        if (place) {
+          Object.assign(text, place);
+          const held: Record<string, string> = { ...filledFromPage.current };
+          delete held.city; delete held.country;
+          filledFromPage.current = { ...held, ...placeHeld(now, before, place) };
+        }
         return { ...x, text };
       });
-      const hq = placeFrom(about.headquarters);
-      filledFromPage.current = { ...read, ...(hq.city || hq.country ? hq : { city: before.city ?? "", country: before.country ?? "" }) };
       if (about.name && (name === lead.companyName || name === before.name)) setName(about.name.slice(0, 200));
       filledFromPage.current.name = about.name.slice(0, 200);
     },

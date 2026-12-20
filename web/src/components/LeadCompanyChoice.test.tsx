@@ -238,6 +238,26 @@ describe("a lead's company, step 1", () => {
     expect(within(form).getByLabelText<HTMLInputElement>("City").value, "what the person typed stays").toBe("Klang");
   });
 
+  it("lets a corrected page's read replace the place a first page filled, a guess kept with it included (1.236.0)", async () => {
+    serve({ mandatory: ["city", "country"] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    vi.spyOn(companion, "companionCall").mockImplementation(((action: string, args: { company_url: string }) => Promise.resolve(action === "companySearch"
+      ? { companies: [] }
+      : { company_url: args.company_url, name: "Bluewater Logistics", industry: "", size: "", website: "", about: "",
+        headquarters: args.company_url.includes("bluewater-ca") ? "Toronto, Ontario" : "Austin, TX" })) as never);
+    const inUS = { ...lead, companyName: "Bluewater Logistics", location: "Austin, Texas, United States" }; // guessed US
+    renderWithClient(<LeadCompanyChoice lead={inUS} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    const city = () => within(form).getByLabelText<HTMLInputElement>("City").value;
+    const country = () => within(form).getByLabelText<HTMLInputElement>("Country (2-letter code)").value;
+    fireEvent.change(within(form).getByLabelText("LinkedIn page"), { target: { value: "linkedin.com/company/bluewater" } }); // the wrong page
+    await waitFor(() => { expect(city()).toBe("Austin"); });
+    expect(country(), "the guess kept beside Austin, TX").toBe("US");
+    fireEvent.change(within(form).getByLabelText("LinkedIn page"), { target: { value: "linkedin.com/company/bluewater-ca" } }); // corrected
+    await waitFor(() => { expect(city(), "the first page's city replaced").toBe("Toronto"); });
+    expect(country(), "and its country: not kept as if typed").toBe("");
+  });
+
   it("asks for nothing more when the agency made no company field mandatory", async () => {
     serve();
     show();
