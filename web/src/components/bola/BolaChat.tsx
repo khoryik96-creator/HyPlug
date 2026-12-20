@@ -13,7 +13,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
 import type { About, DropAsk } from "./bolaDrop";
-import type { Nudges } from "./bolaNudges";
+import type { Nudges } from "./nudgeRows";
 import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";

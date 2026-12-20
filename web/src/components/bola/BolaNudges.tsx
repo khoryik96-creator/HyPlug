@@ -7,7 +7,7 @@ import type { TodayItem } from "../today/todayModel";
 import { plainTitle } from "../today/TodayRow";
 import { useTodayChoices } from "../today/useToday";
 import { BolaOrb } from "./BolaBall";
-import { type BubbleAt, bubbleAt, type Nudges, nudgeLine } from "./bolaNudges";
+import { type BubbleAt, bubbleAt, type Nudges, nudgeLine } from "./nudgeRows";
 
 const SHOWN = 5;
 const BUBBLE_MS = 15_000;

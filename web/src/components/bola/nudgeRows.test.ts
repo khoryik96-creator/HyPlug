@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ROWS } from "../today/todayFixtures";
 import type { TodayItem } from "../today/todayModel";
-import { bubbleAt, nudgeKeys, nudgeLine, nudgesOf, unseenCount, unseenIds } from "./bolaNudges";
+import { bubbleAt, nudgeKeys, nudgeLine, nudgesOf, unseenCount, unseenIds } from "./nudgeRows";
 
 const row = (over: Partial<TodayItem>): TodayItem => ({ ...ROWS[6], ...over } as TodayItem);
 const match = row({ key: "possible_match:job_1", kind: "possible_match", category: "candidates", label: "Possible match", due: undefined, choices: ["later"] });

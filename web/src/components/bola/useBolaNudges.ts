@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, type Permission, unwrap } from "../../api/client";
 import { localDay } from "../noteDates";
 import { useTodayKinds } from "../today/useToday";
-import { NUDGE_KINDS, nudgeKeys, nudgesOf, type Nudges, unseenIds } from "./bolaNudges";
+import { NUDGE_KINDS, nudgeKeys, nudgesOf, type Nudges, unseenIds } from "./nudgeRows";
 
 const SEEN = "hyplug.bola.nudges.seen";
 const MAX_SEEN = 200; // the latest keys only: older rows have long left the list
