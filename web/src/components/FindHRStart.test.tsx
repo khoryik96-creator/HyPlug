@@ -1,11 +1,15 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
+import { api, type Company } from "../api/client";
 import * as companion from "../companion";
 import { ok, renderWithClient } from "../test-utils";
 import { FindHR } from "./FindHR";
-import { company, scan, withDialogs } from "./findHRFixtures";
+import { company as shared, scan as sharedScan, withDialogs } from "./findHRFixtures";
+
+// Made-up names only.
+const company = { ...shared, name: "Northwind Trading Sdn Bhd", linkedinUrl: "https://www.linkedin.com/company/northwind-trading/" } as Company;
+const scan = { ...sharedScan, linkedinCompanyName: "Northwind Trading", linkedinCompanyUrl: "https://www.linkedin.com/company/northwind-trading/" };
 
 withDialogs();
 
@@ -32,17 +36,17 @@ describe("starting Find HR (1.236.0)", () => {
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
     const status = await screen.findByRole("status");
-    expect(status.textContent).toContain("Opening Maju Bank Berhad's LinkedIn page to search by it…");
+    expect(status.textContent).toContain("Opening Northwind Trading Sdn Bhd's LinkedIn page to search by it…");
     expect(status.textContent).toContain("0s");
     expect(screen.getByRole("button", { name: "Starting…" })).toHaveProperty("disabled", true);
     expect(call.mock.calls[0]?.[0]).toBe("companyId");
-    expect(call.mock.calls[0]?.[1]).toMatchObject({ company_url: "https://www.linkedin.com/company/maju-bank/" });
+    expect(call.mock.calls[0]?.[1]).toMatchObject({ company_url: "https://www.linkedin.com/company/northwind-trading/" });
     expect(call.mock.calls[0]?.[2], "it waits 90 seconds at most, never on").toBe(90_000);
-    answer({ company_id: "123", company_name: "Maju Bank" });
+    answer({ company_id: "123", company_name: "Northwind Trading" });
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect((put.mock.calls[0]?.[1] as unknown as { body: { linkedinCompanyId: string } }).body.linkedinCompanyId, "the number read from its LinkedIn page").toBe("123");
     await screen.findByText(/Done · 3 pages read/);
-    expect(screen.queryByText(/Opening Maju Bank Berhad/)).toBeNull();
+    expect(screen.queryByText(/Opening Northwind Trading Sdn Bhd/)).toBeNull();
   });
 
   it("ends with a message when the companion does not answer, and can start again", async () => {
@@ -53,7 +57,7 @@ describe("starting Find HR (1.236.0)", () => {
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
     expect(await screen.findByText(/The LinkedIn companion did not answer/)).toBeTruthy();
-    expect(screen.queryByText(/Opening Maju Bank Berhad/), "no longer opening").toBeNull();
+    expect(screen.queryByText(/Opening Northwind Trading Sdn Bhd/), "no longer opening").toBeNull();
     expect(screen.getByRole("button", { name: "Find HR people" })).toHaveProperty("disabled", false);
     expect(put).not.toHaveBeenCalled();
     expect(call.mock.calls.map((c) => c[0]), "an older companion still reading is stopped, so it is not left busy").toEqual(["companyId", "cancel"]);
@@ -61,7 +65,7 @@ describe("starting Find HR (1.236.0)", () => {
 
   it("shows the search saved when Stop comes after the companion answered: paused there, to resume", async () => {
     fresh();
-    vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId" ? { company_id: "123", company_name: "Maju Bank" } : true)));
+    vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId" ? { company_id: "123", company_name: "Northwind Trading" } : true)));
     let saved: (v: unknown) => void = () => undefined;
     vi.spyOn(api, "PUT").mockImplementation((() => new Promise((r) => { saved = r; })) as never);
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
@@ -83,8 +87,8 @@ describe("starting Find HR (1.236.0)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
     expect(call.mock.calls.map((c) => c[0])).toEqual(["companyId", "cancel"]);
     expect((call.mock.calls[1]?.[1] as { operation_id: string }).operation_id).toBe((call.mock.calls[0]?.[1] as { operation_id: string }).operation_id);
-    expect(screen.queryByText(/Opening Maju Bank Berhad/)).toBeNull();
-    answer({ company_id: "123", company_name: "Maju Bank" });
+    expect(screen.queryByText(/Opening Northwind Trading Sdn Bhd/)).toBeNull();
+    answer({ company_id: "123", company_name: "Northwind Trading" });
     await new Promise((r) => { setTimeout(r, 20); });
     expect(put).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Find HR people" })).toHaveProperty("disabled", false);
@@ -93,7 +97,7 @@ describe("starting Find HR (1.236.0)", () => {
   it("without a saved LinkedIn page says Find HR searches by it, and saves it right there", () => {
     fresh();
     renderWithClient(<FindHR company={{ ...company, linkedinUrl: null }} canCreate canUseApollo={false} canSavePage />);
-    expect(screen.getByText(/searches LinkedIn by the company's own LinkedIn page, so it finds Maju Bank Berhad's people and no one else's/)).toBeTruthy();
+    expect(screen.getByText(/searches LinkedIn by the company's own LinkedIn page, so it finds Northwind Trading Sdn Bhd's people and no one else's/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save page" })).toBeTruthy();
     cleanup();
     renderWithClient(<FindHR company={{ ...company, linkedinUrl: null }} canCreate canUseApollo={false} />);
