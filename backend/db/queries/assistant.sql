@@ -24,7 +24,7 @@ LIMIT 20;
 -- name: SaveAnswer :one
 UPDATE assistant_answer
 SET status = @status, answer = sqlc.narg(answer), error = sqlc.narg(error), model = sqlc.narg(model),
-    input_tokens = @input_tokens, output_tokens = @output_tokens, answered_at = now()
+    input_tokens = @input_tokens, output_tokens = @output_tokens, actions = @actions, answered_at = now()
 WHERE id = @id AND status = 'queued'
 RETURNING user_id;
 
@@ -52,3 +52,19 @@ DELETE FROM assistant_answer WHERE id = @id AND subject_type = 'chat';
 -- What the AI said about records deleted for good (the Bin): it describes them.
 -- name: ForgetAnswers :exec
 DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id = ANY (@ids::text[]);
+
+-- Who "Candidate n" is in an answer still being read (Bola's proposals name
+-- labels: only those of its people are kept, 1.232.0).
+-- name: AnswerPeople :one
+SELECT people FROM assistant_answer WHERE id = @id AND status = 'queued';
+
+-- One of Bola's offers on your own chat answer, marked done once (1.232.0).
+-- name: MarkActionDone :one
+UPDATE assistant_answer
+SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text], (actions -> @idx::int) || jsonb_build_object('done', @said::text))
+WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat'
+  AND @idx::int < jsonb_array_length(actions) AND (actions -> @idx::int) -> 'done' IS NULL
+RETURNING *;
+
+-- name: OwnChatAnswer :one
+SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat';

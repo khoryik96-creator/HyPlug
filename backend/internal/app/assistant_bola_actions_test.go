@@ -1,0 +1,104 @@
+package app_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/oapi-codegen/nullable"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
+)
+
+// Bola offers to do things for candidates in its answer (1.232.0): only
+// offers for a candidate of that answer are kept, with the candidate's id,
+// and nothing is done until the recruiter confirms one in the app.
+func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, assistantOn)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = aiConn.Close(ctx) }()
+
+	company := a.createCompany(token, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	job := a.createJob(token, map[string]any{"companyId": company.Id, "title": "Finance Manager"})
+	dana := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	arif := a.createCandidate(token, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
+	a.addToJob(token, job.Id, dana.Id)
+	a.addToJob(token, job.Id, arif.Id)
+
+	res := a.ask(token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Dana Lim passed the first interview, note it and move her on"})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var asked api.AssistantAnswer
+	res.JSON(&asked)
+	require.GreaterOrEqual(t, len(asked.People), 2)
+	danaLabel, arifLabel := "", ""
+	for _, p := range asked.People {
+		switch p.CandidateId {
+		case dana.Id:
+			danaLabel = p.Label
+		case arif.Id:
+			arifLabel = p.Label
+		}
+	}
+	require.NotEmpty(t, danaLabel)
+	require.NotEmpty(t, arifLabel)
+
+	due := openapi_types.Date{Time: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)}
+	offer, title := "Offer", "Finance Manager"
+	aiAnswers(t, a, aiConn, asked.Id, api.AssistantAnsweredJob{
+		Answer: nullable.NewNullableWithValue("Noted: " + danaLabel + " can go to Offer."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5,
+		Actions: &[]api.AssistantProposal{
+			{Kind: api.AssistantActionKindNote, Label: danaLabel, Text: "  Passed the first interview.  "},
+			{Kind: api.AssistantActionKindMove, Label: danaLabel, Text: "", Stage: &offer, Job: &title},
+			{Kind: api.AssistantActionKindRemind, Label: arifLabel, Text: "Chase for documents.", Due: &due},
+			{Kind: api.AssistantActionKindNote, Label: "Candidate 99", Text: "Not one of this answer's candidates."},
+			{Kind: api.AssistantActionKindNote, Label: danaLabel, Text: "   "},
+			{Kind: api.AssistantActionKindRemind, Label: arifLabel, Text: "No day given."},
+		},
+	})
+
+	mine := a.answers(token, "chat", "me")
+	require.Len(t, mine, 1)
+	got := mine[0].Actions
+	require.Len(t, got, 3, "only offers for this answer's candidates, each saying what to do")
+	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindNote, Label: danaLabel, CandidateId: dana.Id, Text: "Passed the first interview."}, got[0])
+	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindMove, Label: danaLabel, CandidateId: dana.Id, Text: "", Stage: &offer, Job: &title}, got[1])
+	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemind, Label: arifLabel, CandidateId: arif.Id, Text: "Chase for documents.", Due: &due}, got[2])
+
+	// Offered, not done: no note was added.
+	var notes api.NoteList
+	res = a.request(http.MethodGet, "/v1/notes?subjectType=candidate&subjectId="+dana.Id, token, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&notes)
+	assert.Empty(t, notes.Items)
+
+	// Pressed and done in the app: marked on the answer, once, so it shows
+	// done on every device and cannot be pressed twice.
+	done := "/v1/assistant/answers/" + asked.Id + "/actions/0/done"
+	res = a.request(http.MethodPost, done, token, map[string]any{"said": "Note added"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var marked api.AssistantAnswer
+	res.JSON(&marked)
+	require.NotNil(t, marked.Actions[0].Done)
+	assert.Equal(t, "Note added", *marked.Actions[0].Done)
+	assert.Nil(t, marked.Actions[1].Done, "only the offer pressed")
+	assert.Equal(t, "Note added", *a.answers(token, "chat", "me")[0].Actions[0].Done)
+
+	res = a.request(http.MethodPost, done, token, map[string]any{"said": "Note added"})
+	assert.Equal(t, http.StatusConflict, res.Status, "done already: %s", res.Body)
+	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/3/done", token, map[string]any{"said": "Moved"})
+	assert.Equal(t, http.StatusNotFound, res.Status, "no such offer: %s", res.Body)
+	admin := tenant.Users[api.RoleAdmin].Token
+	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/1/done", admin, map[string]any{"said": "Moved"})
+	assert.Equal(t, http.StatusNotFound, res.Status, "someone else's answer: %s", res.Body)
+}

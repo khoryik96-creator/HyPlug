@@ -1339,6 +1339,25 @@ contact details, candidates' names or the contact's name. A record the
 recruiter may not see is said to be unknown; on a list or the dashboard
 nothing more is read than before.
 
+Bola **offers, you confirm** (1.232.0): where it helps, an answer in HyPlug's
+Bola chat ends with up to three things Bola can do for a candidate it spoke
+of, each a card with one button: **Add note** (the note as it would read in
+their record), **Set reminder** (a note reminding you on the day Bola named,
+which becomes a task) or **Move** (to a stage, on the job Bola named or the
+only open one they are on: the job's own stage of that name, else the first of
+that kind). Nothing happens until the recruiter presses it, and then it goes
+through the notes and the pipeline as them, so their role decides (a role that
+may not add notes, be given tasks or move candidates sees no button) and the
+record's Activity and the audit show it as theirs. A move that cannot tell
+which job, or a stage name the job does not know, says so and moves nothing;
+so does a move to Offer or Placed, which ask for the offer's terms or the
+placement report on the candidate's page first. A card pressed says what was
+done, and that is kept on the answer: it shows done on every device and
+cannot be pressed twice. The LinkedIn companion lists the offers
+after the answer, to press in HyPlug; beside a page it reads (no desk, so no
+date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
+anything.
+
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
 A fit score for a candidate on a job, with its reasons, so a recruiter can see

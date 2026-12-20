@@ -134,6 +134,7 @@ def test_no_answer_a_recruiter_reads_names_the_ai_behind_it() -> None:
         assistant_ask.SYSTEM_JOB,
         assistant_ask.SYSTEM_MARKET,
         assistant_ask.SYSTEM_CHAT,
+        assistant_ask.SYSTEM_PAGE_CHAT,
         assistant_email.SYSTEM,
         interview_prep.SYSTEM,
     ]
@@ -163,7 +164,7 @@ def test_owl_chats_about_the_page_in_front_and_follows_the_conversation() -> Non
     out = result(assistant_ask.run(job, deps(ai)))
     assert out.answer == "They lead finance."
     [(system, user)] = ai.calls
-    assert system == assistant_ask.SYSTEM_CHAT
+    assert system == assistant_ask.SYSTEM_PAGE_CHAT
     assert "beside the web page they" in system
     assert "follow the conversation" in system
     assert "answer from what you know" in system, "anything else a recruiter asks, too"

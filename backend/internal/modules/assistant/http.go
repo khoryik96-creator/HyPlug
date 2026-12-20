@@ -97,7 +97,7 @@ func answerToAPI(r store.AssistantAnswer, names map[string]string) api.Assistant
 	return api.AssistantAnswer{
 		Id: r.ID, SubjectType: api.AssistantSubjectType(r.SubjectType), SubjectId: r.SubjectID, Kind: api.AssistantKind(r.Kind),
 		Question: apiconv.OrNull(r.Question), Status: api.AssistantAnswerStatus(r.Status), Answer: apiconv.OrNull(r.Answer),
-		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), People: peopleToAPI(r.People, names), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
+		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), People: peopleToAPI(r.People, names), Actions: actionsToAPI(r.Actions), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
 	}
 }
 

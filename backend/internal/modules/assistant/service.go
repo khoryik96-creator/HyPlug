@@ -214,7 +214,8 @@ func (s *Service) sections(ctx context.Context, tx pgx.Tx, p authz.Principal, q 
 // is none, and the tokens it took.
 func (s *Service) answered(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
 	var r api.AssistantAnsweredJob
-	if err := job.Decode(&r); err != nil {
+	err := job.Decode(&r)
+	if err != nil {
 		return err
 	}
 	params := store.SaveAnswerParams{
@@ -230,6 +231,9 @@ func (s *Service) answered(ctx context.Context, tx pgx.Tx, job jobqueue.Job) err
 		params.Status, params.Error = "failed", clipPtr(v, 1000)
 	} else if params.Answer == nil {
 		params.Status, params.Error = "failed", clipPtr("The AI gave no answer.", 1000)
+	}
+	if params.Actions, err = s.proposed(ctx, tx, r); err != nil {
+		return err
 	}
 	asker, err := store.New(tx).SaveAnswer(ctx, params)
 	if database.IsNoRows(err) {

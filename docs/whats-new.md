@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.232.0
+
+- Bola can offer to do things for a candidate it talks about: add a note, set a reminder for a day, or move them to a stage on a job. Each comes as a card with one button, and nothing happens until you press it. Try "what should I do next with Dana?".
+
 ## 1.231.1
 
 - Voice-to-text is faster: on this server the speech model reads each piece about a third sooner, and words show within half a second of being read (it was up to a second). Just as accurate.

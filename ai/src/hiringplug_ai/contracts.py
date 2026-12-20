@@ -894,6 +894,69 @@ class AssistantPage(BaseModel):
     ] = None
 
 
+class AssistantActionKind(StrEnum):
+    note = "note"
+    remind = "remind"
+    move = "move"
+
+
+class AssistantAction(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: AssistantActionKind
+    label: Annotated[
+        str, Field(description='"Candidate 2": who it is for, as in the answer\'s people.', max_length=20)
+    ]
+    candidateId: Annotated[str, Field(max_length=40)]
+    text: Annotated[
+        str, Field(description="The note (note, remind); for move, why (may be empty).", max_length=2000)
+    ]
+    due: Annotated[date_aliased | None, Field(description="remind: the day of the reminder.")] = None
+    stage: Annotated[
+        str | None,
+        Field(
+            description="move: the stage's name, as Bola wrote it (matched to the job's stages).",
+            max_length=80,
+        ),
+    ] = None
+    job: Annotated[
+        str | None,
+        Field(
+            description="move: the job's title, as Bola wrote it; left out when they are on one open job.",
+            max_length=200,
+        ),
+    ] = None
+    done: Annotated[
+        str | None,
+        Field(
+            description='Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager").',
+            max_length=120,
+        ),
+    ] = None
+
+
+class AssistantActionDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    said: Annotated[
+        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
+    ]
+
+
+class AssistantProposal(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: AssistantActionKind
+    label: Annotated[str, Field(max_length=20)]
+    text: Annotated[str, Field(max_length=2000)]
+    due: date_aliased | None = None
+    stage: Annotated[str | None, Field(max_length=80)] = None
+    job: Annotated[str | None, Field(max_length=200)] = None
+
+
 class AssistantPerson(BaseModel):
     label: Annotated[str, Field(description='"Candidate 2"', max_length=20)]
     candidateId: str
@@ -1122,6 +1185,13 @@ class AssistantAnsweredJob(BaseModel):
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+    actions: Annotated[
+        list[AssistantProposal] | None,
+        Field(
+            description="What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people.",
+            max_length=5,
+        ),
+    ] = None
 
 
 class AuditActionFilter(RootModel[str]):
@@ -11389,6 +11459,13 @@ class AssistantAnswer(BaseModel):
         Field(
             description='Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers.',
             max_length=400,
+        ),
+    ]
+    actions: Annotated[
+        list[AssistantAction],
+        Field(
+            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.\n",
+            max_length=5,
         ),
     ]
     createdAt: AwareDatetime

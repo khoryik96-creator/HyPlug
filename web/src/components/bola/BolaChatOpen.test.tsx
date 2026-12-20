@@ -86,7 +86,7 @@ describe("Bola opens records (1.219.0)", () => {
   });
 
   it("passes the words to the AI when nothing is found, or when 'show me' finds no clear one", async () => {
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "a1", subjectType: "chat", subjectId: "me", kind: "question", question: "x", status: "queued", answer: null, error: null, people: [], createdAt: "2026-12-17T03:30:00Z" }));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "a1", subjectType: "chat", subjectId: "me", kind: "question", question: "x", status: "queued", answer: null, error: null, people: [], actions: [], createdAt: "2026-12-17T03:30:00Z" }));
     finds([]);
     const chat = await chatWith();
     type(chat, "open the Bluewater pipeline report");

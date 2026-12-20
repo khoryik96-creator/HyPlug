@@ -9,6 +9,19 @@ import (
 	"context"
 )
 
+const answerPeople = `-- name: AnswerPeople :one
+SELECT people FROM assistant_answer WHERE id = $1 AND status = 'queued'
+`
+
+// Who "Candidate n" is in an answer still being read (Bola's proposals name
+// labels: only those of its people are kept, 1.232.0).
+func (q *Queries) AnswerPeople(ctx context.Context, id string) ([]string, error) {
+	row := q.db.QueryRow(ctx, answerPeople, id)
+	var people []string
+	err := row.Scan(&people)
+	return people, err
+}
+
 const deleteChatAnswer = `-- name: DeleteChatAnswer :execrows
 DELETE FROM assistant_answer WHERE id = $1 AND subject_type = 'chat'
 `
@@ -68,7 +81,7 @@ const insertAnswer = `-- name: InsertAnswer :one
 INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7::text[],
         CASE WHEN $3 = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END)
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions
 `
 
 type InsertAnswerParams struct {
@@ -113,6 +126,7 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		&i.MarketScope,
 		&i.Read,
 		&i.People,
+		&i.Actions,
 	)
 	return i, err
 }
@@ -145,7 +159,7 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 }
 
 const listAnswers = `-- name: ListAnswers :many
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people FROM assistant_answer
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (NOT used_cv OR app_has_permission('documents:read'))
   AND (subject_type NOT IN ('candidate','application') OR app_has_permission('candidates:read'))
@@ -193,6 +207,7 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 			&i.MarketScope,
 			&i.Read,
 			&i.People,
+			&i.Actions,
 		); err != nil {
 			return nil, err
 		}
@@ -204,11 +219,86 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 	return items, nil
 }
 
+const markActionDone = `-- name: MarkActionDone :one
+UPDATE assistant_answer
+SET actions = jsonb_set(actions, ARRAY[($1::int)::text], (actions -> $1::int) || jsonb_build_object('done', $2::text))
+WHERE id = $3 AND user_id = app_current_user() AND subject_type = 'chat'
+  AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions
+`
+
+type MarkActionDoneParams struct {
+	Idx  int32
+	Said string
+	ID   string
+}
+
+// One of Bola's offers on your own chat answer, marked done once (1.232.0).
+func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, markActionDone, arg.Idx, arg.Said, arg.ID)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+	)
+	return i, err
+}
+
+const ownChatAnswer = `-- name: OwnChatAnswer :one
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
+`
+
+func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, ownChatAnswer, id)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+	)
+	return i, err
+}
+
 const saveAnswer = `-- name: SaveAnswer :one
 UPDATE assistant_answer
 SET status = $1, answer = $2, error = $3, model = $4,
-    input_tokens = $5, output_tokens = $6, answered_at = now()
-WHERE id = $7 AND status = 'queued'
+    input_tokens = $5, output_tokens = $6, actions = $7, answered_at = now()
+WHERE id = $8 AND status = 'queued'
 RETURNING user_id
 `
 
@@ -219,6 +309,7 @@ type SaveAnswerParams struct {
 	Model        *string
 	InputTokens  int32
 	OutputTokens int32
+	Actions      []byte
 	ID           string
 }
 
@@ -231,6 +322,7 @@ func (q *Queries) SaveAnswer(ctx context.Context, arg SaveAnswerParams) (string,
 		arg.Model,
 		arg.InputTokens,
 		arg.OutputTokens,
+		arg.Actions,
 		arg.ID,
 	)
 	var user_id string

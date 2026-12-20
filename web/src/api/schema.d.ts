@@ -228,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/answers/{answerId}/actions/{index}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of Bola's offers on your answer as done (1.232.0)
+         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+         */
+        post: operations["markAssistantActionDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit-log": {
         parameters: {
             query?: never;
@@ -8641,10 +8661,49 @@ export interface components {
             read: string | null;
             /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
             people: components["schemas"]["AssistantPerson"][];
+            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
+            actions: components["schemas"]["AssistantAction"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             answeredAt: string | null;
+        };
+        /**
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on.
+         * @enum {string}
+         */
+        AssistantActionKind: "note" | "remind" | "move";
+        AssistantAction: {
+            kind: components["schemas"]["AssistantActionKind"];
+            /** @description "Candidate 2": who it is for, as in the answer's people. */
+            label: string;
+            candidateId: string;
+            /** @description The note (note, remind); for move, why (may be empty). */
+            text: string;
+            /**
+             * Format: date
+             * @description remind: the day of the reminder.
+             */
+            due?: string;
+            /** @description move: the stage's name, as Bola wrote it (matched to the job's stages). */
+            stage?: string;
+            /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. */
+            job?: string;
+            /** @description Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager"). */
+            done?: string;
+        };
+        AssistantActionDone: {
+            /** @description What was done, as the card says it. */
+            said: string;
+        };
+        AssistantProposal: {
+            kind: components["schemas"]["AssistantActionKind"];
+            label: string;
+            text: string;
+            /** Format: date */
+            due?: string;
+            stage?: string;
+            job?: string;
         };
         AssistantPerson: {
             /** @description "Candidate 2" */
@@ -8837,6 +8896,8 @@ export interface components {
             model: string | null;
             inputTokens: number;
             outputTokens: number;
+            /** @description What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people. */
+            actions?: components["schemas"]["AssistantProposal"][];
         };
         /** @description One action or kind of action, or several separated by commas (at most 20). */
         AuditActionFilter: string;
@@ -18752,6 +18813,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["AssistantOff"];
             429: components["responses"]["AssistantLimitReached"];
+        };
+    };
+    markAssistantActionDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answerId: components["schemas"]["AssistantAnswerId"];
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantActionDone"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listAuditLog: {

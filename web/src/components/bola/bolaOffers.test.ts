@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import type { Application, Schemas } from "../../api/client";
+import { pickApplication, pickStage, withForm } from "./bolaOffers";
+
+const app = (id: string, jobTitle: string, more: Partial<Application> = {}) =>
+  ({ id, jobTitle, jobId: `job_${id}`, version: 1, stage: "screening", jobStatus: "open", ...more }) as Application;
+type Step = Schemas["StageStep"];
+const step = (key: string, label: string, stage: Step["stage"]): Step => ({ key, label, stage, category: stage });
+
+describe("which application Bola's move is for", () => {
+  it("is the job Bola named, by its title or words in it", () => {
+    const apps = [app("a1", "Finance Manager"), app("a2", "Senior Accountant")];
+    expect(pickApplication(apps, "finance manager")).toBe(apps[0]);
+    expect(pickApplication(apps, "Accountant")).toBe(apps[1]);
+  });
+
+  it("is the only job they are on now when Bola named none, and never a closed one", () => {
+    const apps = [app("a1", "Finance Manager"), app("a2", "Analyst", { stage: "rejected" }), app("a3", "Buyer", { jobStatus: "filled" })];
+    expect(pickApplication(apps)).toBe(apps[0]);
+    expect(pickApplication(apps, "Analyst")).toBe("none");
+    expect(pickApplication([app("a1", "Finance Manager"), app("a2", "Buyer")])).toBe("several");
+    expect(pickApplication([])).toBe("none");
+  });
+});
+
+describe("where Bola's move lands", () => {
+  const own = [step("s1", "Phone screen", "screening"), step("s2", "1st interview", "interview"), step("s3", "Final interview", "interview")];
+
+  it("is the job's own stage of that name, sent with its key", () => {
+    expect(pickStage(own, "custom", "final interview")).toEqual({ stage: "interview", step: "s3", label: "Final interview" });
+  });
+
+  it("is the first stage of a standard kind of that name", () => {
+    expect(pickStage(own, "custom", "Interview")).toEqual({ stage: "interview", step: "s2", label: "1st interview" });
+    expect(pickStage(own, "custom", "offer")).toEqual({ stage: "offer", label: "Offer" });
+  });
+
+  it("names only the stage on a job with the standard stages", () => {
+    const standard = [step("interview", "Interview", "interview")];
+    expect(pickStage(standard, "standard", "Interview")).toEqual({ stage: "interview", label: "Interview" });
+  });
+
+  it("is nowhere for an unknown or closed stage: Bola never rejects anyone", () => {
+    expect(pickStage(own, "custom", "Rejected")).toBeUndefined();
+    expect(pickStage(own, "custom", "Lunch")).toBeUndefined();
+  });
+});
+
+describe("what a move asks for first", () => {
+  it("is the offer's terms or the placement report, as on the candidate's page: Bola never goes there", () => {
+    expect(withForm({ stage: "interview" }, "offer")).toBe("the offered salary and terms");
+    expect(withForm({ stage: "offer" }, "placed")).toBe("the placement report");
+  });
+
+  it("is nothing for another stage, or within the stage they are at", () => {
+    expect(withForm({ stage: "screening" }, "interview")).toBeUndefined();
+    expect(withForm({ stage: "offer" }, "offer")).toBeUndefined();
+    expect(withForm({ stage: "placed" }, "offer")).toBeUndefined();
+  });
+});

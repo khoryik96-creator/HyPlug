@@ -1,0 +1,84 @@
+package assistant
+
+// A Bola offer pressed and done (1.232.0): marked on the answer, so the card
+// shows it done on every device and cannot be pressed twice.
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+)
+
+const maxDoneSaid = 120
+
+// MarkDone marks offer index of one's own chat answer done, with what was
+// done as the card says it. Not one's own answer, or no such offer: not
+// found; done already: a stale-version conflict.
+func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, said string) (out store.AssistantAnswer, names map[string]string, err error) {
+	said = clipRunes(strings.TrimSpace(said), maxDoneSaid)
+	if said == "" {
+		return out, nil, apperr.Validation(apperr.FieldErrors{{Field: "said", Message: "Say what was done."}})
+	}
+	if index < 0 || index >= maxActions {
+		return out, nil, apperr.NotFound("offer")
+	}
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, ID: id}) //nolint:gosec // 0..4, checked above
+		if database.IsNoRows(err) {
+			return whyNotDone(ctx, q, id, index)
+		}
+		if err != nil {
+			return err
+		}
+		kind := ""
+		if acts := actionsToAPI(out.Actions); index < len(acts) {
+			kind = string(acts[index].Kind)
+		}
+		if p.Can(api.PermissionCandidatesRead) {
+			if names, err = s.chatNames(ctx, tx, []store.AssistantAnswer{out}); err != nil {
+				return err
+			}
+		}
+		// Which offer and its kind only: never the note's words.
+		return audit.Record(ctx, tx, audit.Entry{
+			Action: "assistant.offer_done", EntityType: "assistant_answer", EntityID: out.ID,
+			Changes: map[string]any{"offer": index, "kind": kind},
+		})
+	})
+	return out, names, err
+}
+
+// whyNotDone tells an offer done already from an answer or offer that is not there.
+func whyNotDone(ctx context.Context, q *store.Queries, id string, index int) error {
+	own, err := q.OwnChatAnswer(ctx, id)
+	if database.IsNoRows(err) {
+		return apperr.NotFound("answer")
+	}
+	if err != nil {
+		return err
+	}
+	var acts []json.RawMessage
+	if json.Unmarshal(own.Actions, &acts) != nil || index >= len(acts) {
+		return apperr.NotFound("offer")
+	}
+	return apperr.New(api.ErrorCodeCONFLICTSTALEVERSION, "This was done already.")
+}
+
+// MarkAssistantActionDone handles POST /v1/assistant/answers/{answerId}/actions/{index}/done.
+func (h *HTTP) MarkAssistantActionDone(ctx context.Context, req api.MarkAssistantActionDoneRequestObject) (api.MarkAssistantActionDoneResponseObject, error) {
+	a, names, err := h.svc.MarkDone(ctx, authz.MustFromContext(ctx), req.AnswerId, req.Index, req.Body.Said)
+	if err != nil {
+		return nil, err
+	}
+	return api.MarkAssistantActionDone200JSONResponse(answerToAPI(a, names)), nil
+}

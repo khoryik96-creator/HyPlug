@@ -17,7 +17,7 @@ vi.mock("../owl/owlAsks", () => ({ owlFind: vi.fn() }));
 const ALLOWED: Permission[] = ["assistant:use", "dictations:create"];
 const at = "2026-12-17T03:30:00Z";
 const answer = (id: string, question: string, status: "queued" | "done" | "failed", text: string | null = null) =>
-  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question, status, answer: text, error: status === "failed" ? "The AI is busy." : null, people: [] as { label: string; candidateId: string; name: string | null }[], createdAt: at });
+  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question, status, answer: text, error: status === "failed" ? "The AI is busy." : null, people: [] as { label: string; candidateId: string; name: string | null }[], actions: [], createdAt: at });
 
 function serve(items: unknown[], enabled = true) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => {

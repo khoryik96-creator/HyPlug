@@ -6,6 +6,7 @@ import { assistantAnswersKey, assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { AdText } from "../AdText";
+import { BolaActions } from "./BolaActions";
 import { withNames } from "./bolaNames";
 import { DictateButton } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
@@ -187,7 +188,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <BolaSays>
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">Thinking…</span><i /><i /><i /></p>}
               {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}
-              {m.status === "done" && <AdText text={withNames(m.answer ?? "", m.people)} />}
+              {m.status === "done" && <><AdText text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} /></>}
             </BolaSays>
           </div>
         ) : (

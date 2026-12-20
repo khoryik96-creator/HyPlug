@@ -60,6 +60,8 @@ const (
 )
 
 // DeskTitle is the first of Bola's sections (the AI is told what they are).
+// The AI worker looks for it by name (bola_actions.DESK_TITLE): Bola offers
+// actions only beside it, where today's date is given (1.232.0).
 const DeskTitle = "The recruiter's HyPlug: their Today list"
 
 // Labels is who "Candidate n" is in a chat: the n-th candidate id. Kept with

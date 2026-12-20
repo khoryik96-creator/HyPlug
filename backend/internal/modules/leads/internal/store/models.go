@@ -185,6 +185,7 @@ type AssistantAnswer struct {
 	MarketScope  *string
 	Read         *string
 	People       []string
+	Actions      []byte
 }
 
 type AssistantEmail struct {
