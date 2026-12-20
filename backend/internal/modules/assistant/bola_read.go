@@ -42,10 +42,14 @@ type Read struct {
 	NoCV   bool              // the recruiter may not read CVs: profiles only
 	Names  map[string]string // candidate id → name: only to take the names out
 	// Who the question means (1.241.0), of those read: "her" (Meant, and Also
-	// when it may mean another one read) and "them" (Plural); each Why is
-	// whyScreen, whyChat or whyDropped.
+	// when it may mean another one read), "them" (Plural) and "the one I
+	// dropped" (Dropped, when not Meant); each Why is whyScreen, whyChat or
+	// whyDropped. MeantWeak: Meant only as the question asks about someone
+	// ("notice period?"), with no word pointing at them.
 	Meant, MeantWhy, Also, AlsoWhy string
 	Plural                         []string
+	Dropped                        string
+	MeantWeak                      bool
 }
 
 // ReadPerson is one candidate read.
@@ -162,6 +166,9 @@ func meantText(r *Read, labels Labels) string {
 	onPageOnly := r.Meant == r.OnPage && r.Also == "" && r.MeantWhy == whyScreen
 	if r.Meant != "" && !onPageOnly {
 		fmt.Fprintf(&b, "\n%s is who \"this candidate\", \"him\" or \"her\" means (%s).", labels.of(r.Meant), whyWords[r.MeantWhy])
+	}
+	if r.Dropped != "" && r.Dropped != r.Meant {
+		fmt.Fprintf(&b, "\n%s is who \"the one I dropped\" means (%s).", labels.of(r.Dropped), whyWords[whyDropped])
 	}
 	if r.Also != "" {
 		fmt.Fprintf(&b, "\n%s is also read (%s): if the question plainly follows on from them, answer about them, and say which candidate you mean.", labels.of(r.Also), whyWords[r.AlsoWhy])

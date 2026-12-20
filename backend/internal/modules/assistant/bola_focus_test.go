@@ -145,3 +145,20 @@ func TestLastFocusForgetsADropThirtyDaysAfterItWasDropped(t *testing.T) {
 	assert.Nil(t, got.Dropped, "forgotten 30 days after the drop")
 	assert.Equal(t, Focus{}, got)
 }
+
+func TestNextFocusMarksAContactDroppedForHer(t *testing.T) {
+	contact := &Screen{Type: ScreenContact, ID: "cont_1"}
+	on := &OnScreen{Type: ScreenContact}
+	f := NextFocus(Focus{Candidates: []string{dana}}, true, Question{Screen: contact, Dropped: true}, readOf(), contact, on, Refer{}, false)
+	assert.Equal(t, focusRecord, f.By, "a contact dropped: the next \"her\" is that contact")
+	assert.Equal(t, []string{dana}, f.Candidates, "the chat's candidate is still remembered")
+	ref := Resolve("when did we last call her?", f, true, Question{}, false)
+	kept := NextFocus(f, true, Question{}, readOf(), ref.Screen, on, ref, false)
+	assert.Equal(t, focusRecord, kept.By, "\"her\" meant the contact: so may the next one")
+	asked := NextFocus(kept, true, Question{}, readOf(dana), nil, nil, Refer{Primary: dana}, false)
+	assert.Empty(t, asked.By, "a candidate asked about again: \"her\" is the candidate")
+	assert.Empty(t, Focus{Candidates: []string{dana}, By: focusRecord}.valid().By, "no contact dropped: no mark")
+	job := &Screen{Type: ScreenJob, ID: "jo_1"}
+	assert.Empty(t, NextFocus(Focus{Candidates: []string{dana}}, true, Question{Screen: job, Dropped: true}, readOf(), job, &OnScreen{Type: ScreenJob}, Refer{}, false).By,
+		"a job dropped: \"is she a fit for it?\" is still the chat's candidate")
+}

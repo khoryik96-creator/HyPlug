@@ -93,6 +93,10 @@ func meantLine(label, why string) string {
 	return label + ` is who "this candidate", "him" or "her" means (` + why + `).`
 }
 
+func droppedLine(label string) string {
+	return label + ` is who "the one I dropped" means (` + whyDropped + `).`
+}
+
 func alsoLine(label, why string) string {
 	return label + " is also read (" + why + "): if the question plainly follows on from them, answer about them, and say which candidate you mean."
 }

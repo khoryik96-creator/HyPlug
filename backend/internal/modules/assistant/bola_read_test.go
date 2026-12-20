@@ -41,6 +41,29 @@ func TestBolaSearchesUnlessTheQuestionIsAboutWhoItRead(t *testing.T) {
 	assert.True(t, aboutThem(&Read{People: onPage.People, Named: true}, "Is Dana Lim a fit for the auditor job?"))
 }
 
+// readFlow is aboutThem as chatSections reaches it: Resolve, the candidates
+// it reads, and who withRefs says is meant.
+func readFlow(question string, prev Focus, q Question) bool {
+	ref := Resolve(question, prev, true, q, false)
+	r := readOf(ref.IDs...)
+	if ref.OnPage {
+		r.People = append(r.People, ReadPerson{Candidate: Candidate{ID: q.OnPage}})
+		r.OnPage = q.OnPage
+	}
+	withRefs(r, ref)
+	return aboutThem(r, question)
+}
+
+func TestBolaSearchesWhenOnlyTheTopicPointsAtSomeone(t *testing.T) {
+	q := "is there a good fit for the Northwind Senior Auditor job?"
+	assert.False(t, readFlow(q, Focus{}, Question{OnPage: dana}), "on Dana's page: still a search")
+	assert.False(t, readFlow(q, Focus{Candidates: []string{dana}}, Question{}), "with a fresh focus on Dana: still a search")
+	assert.False(t, readFlow("Is this a fit for the auditor job?", Focus{}, Question{OnPage: dana}), "the one on screen, but not pointed at")
+	assert.True(t, readFlow("Is she a fit for the auditor job?", Focus{}, Question{OnPage: dana}))
+	assert.True(t, readFlow("is she a fit for the auditor job?", Focus{Candidates: []string{dana}}, Question{}))
+	assert.True(t, readFlow("is the one I dropped a fit for the auditor job?", Focus{Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, Question{}))
+}
+
 func TestBolaKnowsTheLabelsAQuestionNames(t *testing.T) {
 	labels := Labels{"cand_a", "cand_b", "cand_c"}
 	assert.Equal(t, []string{"cand_c", "cand_a"}, LabelledIn("Compare candidate 3 with Candidate 1, and Candidate 3 again", labels))

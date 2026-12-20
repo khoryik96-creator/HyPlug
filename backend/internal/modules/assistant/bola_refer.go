@@ -11,8 +11,12 @@ import (
 )
 
 var (
-	droppedRef       = regexp.MustCompile(`(?i)\bthe (one|candidate|person|cv|resume|job|role|company|client|contact)s? (i|we) (just )?dropped\b|\bthe dropped (one|candidate|cv|job)\b|\bwhat i (just )?dropped\b`)
-	pluralRef        = regexp.MustCompile(`(?i)\b(them|both|the (two|three)|each of them|which one|which of (them|the two|the three)|either( of them)?|compare|these (two|three|candidates)|those (two|three|candidates)|mereka|kedua-dua|yang mana)\b`)
+	droppedRef = regexp.MustCompile(`(?i)\bthe (one|candidate|person|cv|resume|job|role|company|client|contact)s? (i|we) (just )?dropped\b|\bthe dropped (one|candidate|cv|job)\b|\bwhat i (just )?dropped\b`)
+	pluralRef  = regexp.MustCompile(`(?i)\b(them|both|the (two|three)|each of them|which one|which of (them|the two|the three)|either( of them)?|compare|these (two|three|candidates)|those (two|three|candidates)|mereka|kedua-dua|yang mana)\b`)
+	// plainPlural is pluralRef without "compare" and a lone "either", which
+	// a singular "her" can go with ("compare her with Arif", "can she start
+	// either Monday or Tuesday?").
+	plainPlural      = regexp.MustCompile(`(?i)\b(them|both|the (two|three)|each of them|which one|which of (them|the two|the three)|either of them|these (two|three|candidates)|those (two|three|candidates)|mereka|kedua-dua|yang mana)\b`)
 	bothRef          = regexp.MustCompile(`(?i)\b(both|the two|either)\b`)
 	pronounRef       = regexp.MustCompile(`(?i)\b(he|she|him|her|his|hers|dia|beliau)\b`)
 	thisCandidateRef = regexp.MustCompile(`(?i)\b(this|that) (candidate|person|profile|cv|resume|guy|lady)\b|\bthe one (open )?on my screen\b|\bcalon ini\b`)
@@ -44,7 +48,19 @@ type Refer struct {
 	Document      string   // a CV to read for DocumentOf in place of their newest
 	DocumentOf    string
 	Screen        *Screen // the job, company or contact to read when none is open
+	Dropped       string  // who "the one I dropped" means, read
 	droppedRecord bool
+	record        bool // "her" means the contact (or company) just dropped
+}
+
+// dropped reads the candidate "the one I dropped" means (rule 2).
+func (r *Refer) dropped(id string, onPage bool) {
+	r.Dropped = id
+	if onPage {
+		r.OnPage = true
+	} else if !slices.Contains(r.IDs, id) {
+		r.IDs = append(r.IDs, id)
+	}
 }
 
 // mean adds a candidate the question means: the first is the one meant, the
@@ -86,9 +102,9 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 		x := prev.Dropped
 		switch x.Kind {
 		case "candidate":
-			r.mean(x.ID, whyDropped, x.ID == q.OnPage && !page)
+			r.dropped(x.ID, x.ID == q.OnPage && !page)
 		case "document":
-			r.mean(x.Of, whyDropped, x.Of == q.OnPage && !page)
+			r.dropped(x.Of, x.Of == q.OnPage && !page)
 			r.Document, r.DocumentOf = x.ID, x.Of
 		default:
 			if !page && q.Screen == nil {
@@ -97,7 +113,7 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 		}
 		r.droppedRecord = true
 	}
-	if page { // rule 7: "her" with a page is the page's person
+	if page { // rule 7: "her" with a page is the page's person, never the one dropped
 		return r
 	}
 	rest := droppedRef.ReplaceAllString(question, " ")
@@ -112,33 +128,57 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 	if plural && thisCandidateRef.MatchString(rest) { // "this candidate … match them": a singular "them"
 		plural = pluralRef.MatchString(themRef.ReplaceAllString(rest, " "))
 	}
+	if plural && pronounRef.MatchString(rest) && !plainPlural.MatchString(rest) { // "compare her with Arif": singular
+		plural = false
+	}
+	other := q.OnPage != "" && q.OnPage != r.Dropped // a candidate open who is not the one dropped
 	switch {
 	case plural && fresh && len(prev.Candidates) > 0: // rule 3
 		n := focusPeople
 		if bothRef.MatchString(rest) {
 			n = 2
 		}
-		for _, id := range prev.Candidates[:min(len(prev.Candidates), n)] {
+		add := func(id string) {
+			if id == "" || len(r.Plural) >= n || slices.Contains(r.Plural, id) {
+				return
+			}
 			r.Plural = append(r.Plural, id)
-			if !slices.Contains(r.IDs, id) && id != q.OnPage {
+			if id == q.OnPage {
+				r.OnPage = true
+			} else if !slices.Contains(r.IDs, id) {
 				r.IDs = append(r.IDs, id)
 			}
 		}
-		if q.OnPage != "" && (slices.Contains(r.Plural, q.OnPage) || len(r.Plural) < focusPeople) {
-			r.OnPage = true
-			if !slices.Contains(r.Plural, q.OnPage) {
-				r.Plural = append(r.Plural, q.OnPage)
-			}
+		if q.OnPage != "" && pronounRef.MatchString(rest) { // "compare her with them": "her" is the one open
+			r.mean(q.OnPage, whyScreen, true)
+			add(q.OnPage)
 		}
+		for _, id := range prev.Candidates {
+			add(id)
+		}
+		add(q.OnPage)
 	case thisCandidateRef.MatchString(rest): // rule 4
 		if q.OnPage != "" {
 			r.mean(q.OnPage, whyScreen, true)
-		} else {
+		} else if top != r.Dropped {
 			r.mean(top, by, false)
+		}
+	case r.Dropped != "" && pronounRef.MatchString(rest): // "is the one I dropped better than her?": her is the one open
+		if other {
+			r.mean(q.OnPage, whyScreen, true)
+		}
+	case fresh && prev.By == focusRecord && q.OnPage == "" && prev.Dropped != nil && pronounRef.MatchString(rest):
+		// "her" right after dropping a contact (or a company), no candidate open: that record, not the chat's candidate
+		r.record = true
+		if q.Screen == nil {
+			r.Screen = &Screen{Type: prev.Dropped.Kind, ID: prev.Dropped.ID}
 		}
 	case pronounRef.MatchString(rest), !r.droppedRecord && OnPageAsked(rest): // rule 5
 		r.Weak = !pronounRef.MatchString(rest)
 		r.singular(top, by, prev, q)
+	}
+	if r.Primary == "" && r.Dropped != "" { // only the one dropped: who the question is about
+		r.mean(r.Dropped, whyDropped, r.Dropped == q.OnPage)
 	}
 	if fresh && r.Document == "" && prev.Document != "" && (slices.Contains(r.IDs, prev.DocumentOf) || r.OnPage && q.OnPage == prev.DocumentOf) {
 		r.Document, r.DocumentOf = prev.Document, prev.DocumentOf // her CV: the one dropped
@@ -180,7 +220,10 @@ func withRefs(r *Read, ref Refer) {
 	}
 	read := func(id string) bool { return id != "" && slices.Contains(readIDs(r), id) }
 	if read(ref.Primary) {
-		r.Meant, r.MeantWhy = ref.Primary, ref.PrimaryWhy
+		r.Meant, r.MeantWhy, r.MeantWeak = ref.Primary, ref.PrimaryWhy, ref.Weak
+	}
+	if read(ref.Dropped) {
+		r.Dropped = ref.Dropped
 	}
 	if read(ref.Secondary) && r.Meant != "" {
 		r.Also, r.AlsoWhy = ref.Secondary, ref.SecondaryWhy

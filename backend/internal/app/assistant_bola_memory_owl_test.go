@@ -36,11 +36,16 @@ func TestOwlRemembersTheCandidateDroppedInHyPlug(t *testing.T) {
 	danaLabel := fit.label(dana.Id)
 	require.NotEmpty(t, danaLabel)
 	assert.Contains(t, fit.all, danaLabel+": Candidate profile\nCurrent title: Senior Accountant")
-	assert.Contains(t, fit.all, meantLine(danaLabel, whyDropped))
+	assert.Contains(t, fit.all, droppedLine(danaLabel))
+	assert.NotContains(t, fit.all, meantLine(danaLabel, whyDropped), "with a page, \"her\" is the page's person, never the one dropped")
 	assert.Contains(t, fit.all, "Finance Manager at Bluewater Logistics", "the page is still read")
 	assert.Empty(t, fit.section(assistant.DeskTitle), "no desk with a page, so no offers")
 	assert.NotContains(t, fit.all, "Aina")
 	assert.NotContains(t, fit.all, "Dana")
+
+	better := c.ask(map[string]any{"question": "Is the one I dropped a better fit than her?", "page": page}, "Yes.")
+	assert.Contains(t, better.all, droppedLine(danaLabel), "the one dropped is named as that")
+	assert.NotContains(t, better.all, `is who "this candidate", "him" or "her" means`, "and \"her\" is left to the page's person")
 
 	she := c.ask(map[string]any{"question": "Is she senior enough?", "page": page}, "Yes.")
 	assert.NotContains(t, she.all, readHeading, "with a page, \"she\" is the page's person")

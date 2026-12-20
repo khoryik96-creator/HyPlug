@@ -17,7 +17,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
-var asksContact = regexp.MustCompile(`(?i)\b(call(ed|s)?|rang|phoned?|spoke|talked|contact(ed)?|reach(ed)?|email(ed)?|whatsapp(ed)?|messaged|last heard|followed? up|hubungi|telefon)\b`)
+var asksContact = regexp.MustCompile(`(?i)\b(call(ed|s)?|rang|phoned?|spoke|spoken|speak|talked|contact(ed)?|reach(ed)?|email(ed)?|whatsapp(ed)?|messaged|last heard|followed? up|hubungi|telefon)\b`)
 
 // AsksContact reports a question about calls or contact with someone.
 func AsksContact(question string) bool { return asksContact.MatchString(question) }

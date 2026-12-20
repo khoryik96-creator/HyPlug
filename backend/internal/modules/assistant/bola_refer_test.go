@@ -26,6 +26,7 @@ func TestResolvePrecedence(t *testing.T) {
 		plural          []string
 		document, docOf string
 		screen          *Screen
+		dropped         string
 	}
 	dropped := Focus{Candidates: []string{dana}, By: focusDrop}
 	chatOn := func(page string) Focus { return Focus{Candidates: []string{dana, arif, cara}, Page: page} }
@@ -65,19 +66,41 @@ func TestResolvePrecedence(t *testing.T) {
 		{"both takes two", "are both available next month?", chatOn(""), true, Question{},
 			false, want{ids: []string{dana, arif}, plural: []string{dana, arif}}},
 		{"the one I dropped: the drop", "is the one I dropped a fit for the Senior Auditor job?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
-			false, want{ids: []string{dana}, primary: dana, why: whyDropped}},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped, dropped: dana}},
 		{"the CV I dropped: its candidate and the CV", "does the CV I dropped mention SAP?", Focus{Dropped: &FocusRecord{Kind: "document", ID: "doc_1", Of: dana}}, true, Question{},
-			false, want{ids: []string{dana}, primary: dana, why: whyDropped, document: "doc_1", docOf: dana}},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped, document: "doc_1", docOf: dana, dropped: dana}},
 		{"the job I dropped: the screen record", "find more candidates for the job I dropped", Focus{Dropped: &FocusRecord{Kind: "job", ID: "jo_1"}}, true, Question{},
 			false, want{screen: &Screen{Type: "job", ID: "jo_1"}}},
 		{"a page binds no pronoun", "is she senior enough?", chatOn(""), true, Question{},
 			true, want{}},
 		{"a page still finds the one I dropped", "is the one I dropped a fit for this role?", Focus{Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
-			true, want{ids: []string{dana}, primary: dana, why: whyDropped}},
+			true, want{ids: []string{dana}, dropped: dana}},
+		{"a page's her is not the one I dropped", "is the one I dropped a better fit than her?", Focus{Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
+			true, want{ids: []string{dana}, dropped: dana}},
+		{"the one I dropped against this candidate: each named", "is the one I dropped better than this candidate?", Focus{Candidates: []string{dana}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{OnPage: arif},
+			false, want{ids: []string{dana}, onPage: true, primary: arif, why: whyScreen, dropped: dana}},
+		{"the one I dropped against her: her is the one open", "is the one I dropped a better fit than her?", Focus{Candidates: []string{dana}, By: focusDrop, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{OnPage: arif},
+			false, want{ids: []string{dana}, onPage: true, primary: arif, why: whyScreen, dropped: dana}},
+		{"the one I dropped, then she, no page: the drop", "is the one I dropped free? when can she start?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped, dropped: dana}},
+		{"the one I dropped against this candidate, no page: the chat's", "is the one I dropped better than this candidate?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
+			false, want{ids: []string{dana, arif}, primary: arif, why: whyChat, dropped: dana}},
+		{"compare her with someone named: her is the one open", "compare her with Arif Rahman", Focus{Candidates: []string{arif, dana, cara}}, true, Question{OnPage: mei},
+			false, want{ids: []string{arif}, onPage: true, primary: mei, why: whyScreen, secondary: arif, why2: whyChat}},
+		{"she … either Monday or Tuesday is one", "can she start either Monday or Tuesday?", Focus{Candidates: []string{arif, dana}}, true, Question{OnPage: mei},
+			false, want{ids: []string{arif}, onPage: true, primary: mei, why: whyScreen, secondary: arif, why2: whyChat}},
+		{"her with both of them: her meant, two in all", "compare her with both of them", Focus{Candidates: []string{arif, dana, cara}}, true, Question{OnPage: mei},
+			false, want{ids: []string{arif}, onPage: true, primary: mei, why: whyScreen, plural: []string{mei, arif}}},
+		{"either of them is two, P left out", "can either of them start on Monday?", Focus{Candidates: []string{dana, arif}}, true, Question{OnPage: mei},
+			false, want{ids: []string{dana, arif}, plural: []string{dana, arif}}},
+		{"her after a contact drop: the contact", "when did we last speak to her?", Focus{Candidates: []string{dana}, By: focusRecord, Dropped: &FocusRecord{Kind: ScreenContact, ID: "cont_1"}, Screen: &FocusRecord{Kind: ScreenContact, ID: "cont_1"}}, true, Question{},
+			false, want{screen: &Screen{Type: ScreenContact, ID: "cont_1"}}},
+		{"her after a contact drop and a candidate since: the candidate", "when did we last speak to her?", Focus{Candidates: []string{dana}, Dropped: &FocusRecord{Kind: ScreenContact, ID: "cont_1"}, Screen: &FocusRecord{Kind: ScreenContact, ID: "cont_1"}}, true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyChat}},
 		{"a stale focus binds no pronoun", "what's her notice period?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, false, Question{},
 			false, want{}},
 		{"a stale focus still has its drop", "is the one I dropped available?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, false, Question{},
-			false, want{ids: []string{dana}, primary: dana, why: whyDropped}},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped, dropped: dana}},
 		{"about nobody", "how many jobs are open?", chatOn(""), true, Question{},
 			false, want{}},
 		{"this candidate with P: P only", "is this candidate a fit?", chatOn(""), true, Question{OnPage: arif},
@@ -108,6 +131,7 @@ func TestResolvePrecedence(t *testing.T) {
 			assert.Equal(t, c.want.document, got.Document, "document")
 			assert.Equal(t, c.want.docOf, got.DocumentOf)
 			assert.Equal(t, c.want.screen, got.Screen, "screen")
+			assert.Equal(t, c.want.dropped, got.Dropped, "dropped")
 		})
 	}
 }

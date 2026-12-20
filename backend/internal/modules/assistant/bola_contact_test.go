@@ -43,5 +43,6 @@ func TestContactSectionGivesDatesKindsAndOutcomesOnly(t *testing.T) {
 func TestAsksContact(t *testing.T) {
 	assert.True(t, AsksContact("when did we last call him?"))
 	assert.True(t, AsksContact("have we contacted her?"))
+	assert.True(t, AsksContact("when did we last speak to her?"))
 	assert.False(t, AsksContact("is she a fit?"))
 }

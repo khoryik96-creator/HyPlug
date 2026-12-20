@@ -27,7 +27,7 @@ type FocusRecord struct {
 // Focus is what a chat is about after one of its questions.
 type Focus struct {
 	Candidates []string     `json:"c,omitempty"`  // the last ones read, newest first (at most focusPeople)
-	By         string       `json:"by,omitempty"` // "drop": Candidates[0] was dropped, and nothing asked since
+	By         string       `json:"by,omitempty"` // "drop": Candidates[0] was dropped, and nothing asked since; "rec": Dropped (a contact or company) was, or "her" since meant it
 	Page       string       `json:"p,omitempty"`  // the candidate page open when Candidates[0] was set
 	Document   string       `json:"d,omitempty"`  // a CV dropped, read for DocumentOf in place of their newest
 	DocumentOf string       `json:"do,omitempty"` // whose CV Document is (kept only while they are in Candidates)
@@ -44,6 +44,7 @@ const (
 	focusFresh  = 24 * time.Hour // a bare "her" means the chat's candidate only this long after
 	focusPeople = 3              // candidates remembered
 	focusDrop   = "drop"
+	focusRecord = "rec"
 )
 
 var idRe = regexp.MustCompile(`^(cand|doc|jo|comp|cont)_[0-9a-z]{1,36}$`)
@@ -69,7 +70,7 @@ func (f Focus) empty() bool {
 func (f Focus) valid() Focus {
 	f.Candidates = slices.DeleteFunc(slices.Clone(f.Candidates), func(id string) bool { return !isKind(id, "candidate") })
 	f.Candidates = f.Candidates[:min(len(f.Candidates), focusPeople)]
-	if f.By != focusDrop {
+	if f.By != focusDrop && f.By != focusRecord {
 		f.By = ""
 	}
 	if !isKind(f.Page, "candidate") {
@@ -96,6 +97,9 @@ func (f Focus) valid() Focus {
 	}
 	if f.Dropped == nil || f.DroppedAt < 0 {
 		f.DroppedAt = 0
+	}
+	if f.By == focusRecord && (f.Dropped == nil || f.Dropped.Kind != ScreenContact && f.Dropped.Kind != ScreenCompany) {
+		f.By = ""
 	}
 	return f
 }
@@ -151,6 +155,10 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 		return f.Candidates[0]
 	}
 	switch {
+	case q.Dropped && q.OnPage == "" && q.Screen != nil && q.Screen.Type != ScreenJob: // a contact or company dropped: "her" next is that record
+		next.By = focusRecord
+	case ref.record: // "her" meant the record dropped: so may the next "her"
+		next.By = focusRecord
 	case q.Dropped && top(next) == q.OnPage: // dropped again while already the chat's: still a drop
 		next.By, next.Page = focusDrop, ""
 	case top(next) != top(prev):
@@ -160,6 +168,8 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 		}
 	case prev.By == focusDrop && !page: // the first follow-up after a drop learns the page open
 		next.By, next.Page = "", q.OnPage
+	case prev.By == focusRecord:
+		next.By = ""
 	}
 	switch doc, of := usedDocument(q, ref); {
 	case doc != "" && slices.Contains(ids, of):

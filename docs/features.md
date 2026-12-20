@@ -1435,8 +1435,14 @@ dropped" is the last drop (30 days); "them", "both" and "which one" the chat's
 candidates (under a day old); "this candidate" the one on screen; "her" the
 chat's candidate or the one on screen, both read when they differ, the one
 meant being whoever came last, and Bola is told which (with a contact open and
-no candidate, the contact); "this job" with none
-open is the job the chat read last, said to be not open. With a LinkedIn page
+no candidate, or just after a contact is dropped, the contact); in "is the one
+I dropped better than this candidate?" (or "than her?") each is named as what
+the question calls them; "compare her with Arif" or "can she start either
+day?" is about one; "this job" with none
+open is the job the chat read last, said to be not open. A question only its
+topic ties to someone ("is there a good fit for the auditor job?") still
+searches, and "which of my jobs suit him?" matches the one meant even with a
+remembered candidate read beside them. With a LinkedIn page
 open, "she" is the page's person and only "the one I dropped" or a label typed
 reads a HyPlug candidate. The chat keeps its last eight turns (the older four
 shortened), asks the one still being answered as such, carries the question

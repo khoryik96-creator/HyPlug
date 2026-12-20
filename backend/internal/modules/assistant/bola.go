@@ -234,20 +234,36 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	return ref, nil
 }
 
-// jobsFor reads the jobs to match the one candidate read against (1.225.0),
-// when the question asks which jobs suit them.
+// jobsFor reads the jobs to match a candidate against (1.225.0), when the
+// question asks which jobs suit them: the one it means, else the only one
+// read.
 func (s *Service) jobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, desk *Desk) error {
-	if s.deps.JobsFor == nil || desk.Read == nil || len(desk.Read.People) != 1 || !AsksJobsFor(deref(q.Question)) {
+	id := jobsCandidate(desk.Read)
+	if s.deps.JobsFor == nil || id == "" || !AsksJobsFor(deref(q.Question)) {
 		return nil
 	}
-	jf, err := s.deps.JobsFor.JobsFor(ctx, tx, p, desk.Read.People[0].Candidate.ID)
+	jf, err := s.deps.JobsFor.JobsFor(ctx, tx, p, id)
 	if err != nil {
 		return err
 	}
-	jf.CandidateID = desk.Read.People[0].Candidate.ID
+	jf.CandidateID = id
 	jf = jf.withNamed(desk.Read.Job) // "match her to the Senior Auditor job": that one is weighed too
 	desk.JobsFor = &jf
 	return nil
+}
+
+// jobsCandidate is who "which of my jobs suit him?" is about: the one meant
+// ("him", with a remembered one read too), else the only one read.
+func jobsCandidate(r *Read) string {
+	switch {
+	case r == nil:
+		return ""
+	case r.Meant != "":
+		return r.Meant
+	case len(r.People) == 1:
+		return r.People[0].Candidate.ID
+	}
+	return ""
 }
 
 // screenFor reads the job, company or contact open on the recruiter's
@@ -275,7 +291,13 @@ func (s *Service) screenFor(ctx context.Context, tx pgx.Tx, p authz.Principal, a
 // others: one naming them, or pointing at the one open on screen ("is she a
 // fit for the auditor job?"), or at the ones the chat is about ("which one
 // fits the auditor job?"); "who fits the auditor job?" asked on someone's
-// page is a search.
+// page is a search, and so is one only its topic ties to someone ("is there a
+// good fit for the auditor job?" on Dana's page, or just after asking about
+// her).
 func aboutThem(r *Read, question string) bool {
-	return r != nil && (r.Named || r.OnPage != "" && AboutThisOne(question) || r.Meant != "" || len(r.Plural) > 0)
+	if r == nil {
+		return false
+	}
+	pointed := AboutThisOne(question)
+	return r.Named || r.OnPage != "" && pointed || r.Meant != "" && (!r.MeantWeak || pointed) || r.Dropped != "" || len(r.Plural) > 0
 }
