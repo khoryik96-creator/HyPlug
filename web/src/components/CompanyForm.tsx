@@ -90,9 +90,10 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       const filled: string[] = [];
       const next = { ...form };
       for (const k of keysOf(read).filter((f) => place || (f !== "city" && f !== "country"))) {
-        // Update from LinkedIn (a company in HyPlug): what LinkedIn says replaces what differs, the name staying.
+        // Update from LinkedIn (a company in HyPlug): what LinkedIn says replaces what differs, the name staying. A country
+        // an earlier read put there goes when this page's city is elsewhere (placeFill gives it empty): never "Lyon, Malaysia".
         const free = isNew ? !form[k].trim() || form[k] === before[k] || (k === "name" && nameGuessed)
-          : k !== "name" && !!read[k] && read[k] !== form[k];
+          : k !== "name" && (!!read[k] || k === "country") && read[k] !== form[k];
         if (!free || (k === "name" && !read.name)) continue;
         Object.assign(next, { [k]: read[k] });
         if (read[k]) filled.push(k);
