@@ -44,18 +44,10 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: search by the saved LinkedIn company page instead of the name filter; never stuck after "Find HR people"; the ball off the "Owner:" label; "Based in" place shown right.
 
-### Revenue forecast per recruiter, candidate by candidate (1.239.0, after the Word CV update)
+### Revenue forecast per recruiter, candidate by candidate (1.239.0, PR #207)
 - Who: Claude (account A), a helper of session "relaxed-hopper"
 - Branch: claude/forecast-by-candidate
 - Touches: revenue forecast (placements/reports), its page in web/src
 - Started: 20 Dec 2026    Last update: 20 Dec 2026
 - State: in progress
 - Next: per recruiter and month, each candidate (job title, stage final/offer/placed, value) behind forecast and pipeline; forecast worked out from pipeline value, can be typed over; fees and salaries behind their permissions.
-
-### Uploaded Word CVs open in the Word-like editor (1.238.0)
-- Who: Claude (account A), a helper of session "relaxed-hopper"
-- Branch: claude/word-cv-editor
-- Touches: CV Studio's Word-like editor (documents/cvstudio, ai/cvstudio), its web screen
-- Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: in progress
-- Next: an uploaded .docx formatted CV opens in the Word-like editor, or the message says plainly why it cannot.

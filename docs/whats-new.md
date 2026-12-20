@@ -24,6 +24,11 @@ number is not the top one here.
 - Reports shows each recruiter's candidates behind the forecast, month by month: the job and client, the stage (Final Interview, Offer, Placed), the fee it would bring and the forecast. Recruiters see their own.
 - The forecast is worked out from the fee at the stage's weight; press Change to type your own, marked typed and kept until the candidate moves, and Reset to go back. Values stay hidden from roles that may not see fees.
 
+## 1.238.0
+
+- A formatted CV you uploaded as a Word file (.docx) now opens in the Word-like editor with ✎, as it is. Your upload stays as it was: your changes are saved beside it as a new formatted CV named "(edited)".
+- A formatted CV that cannot open there (a PDF or an old .doc) now says why and what to do instead: save it as a .docx and upload that.
+
 ## 1.235.0
 
 - Ask Bola "what's new on Bola?" or "what's new in HyPlug?": it answers from HyPlug's own What's new list, newest first, with each change's version.
