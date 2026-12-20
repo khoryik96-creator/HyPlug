@@ -30,9 +30,10 @@ const noActivity: Schemas["ActivityReport"] = { period: "week", from: "2026-11-1
 const empty: Schemas["PerformanceRow"] = { from: "2026-01-01", to: "2026-11-03", calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, categories: {}, placements: 0, fees: [] };
 const noPerformance: Schemas["Performance"] = { grain: "month", from: "2026-01-01", to: "2026-11-03", users: [], team: false, feesHidden: false,
   rows: [], total: empty, conversions: [], daysToFirstCv: { average: null, jobs: 0 }, daysToFill: { average: null, jobs: 0 } };
+const noBoard: Schemas["ForecastBoard"] = { month: "2026-11", months: ["2026-11"], moneyShown: true, mayType: true, recruiters: [] };
 const reads = (summary: unknown) => vi.spyOn(api, "GET").mockImplementation(((path: string) =>
   Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : path === "/v1/reports/activity" ? ok(noActivity)
-    : path === "/v1/reports/performance" ? ok(noPerformance) : ok(summary))) as never);
+    : path === "/v1/reports/performance" ? ok(noPerformance) : path === "/v1/reports/forecast/candidates" ? ok(noBoard) : ok(summary))) as never);
 
 describe("reports", () => {
   it("shows conversion, sources, recruiters' fees and time to fill", async () => {
@@ -71,7 +72,7 @@ describe("reports", () => {
     settings.lists[0]?.options.push({ key: "job_fair", label: "Job fair", hint: null, color: null, hidden: false, builtIn: false });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(settings)
       : path === "/v1/reports/activity" ? ok(noActivity) : path === "/v1/reports/performance" ? ok(noPerformance)
-      : ok(report({ sources: [{ source: "job_fair", applications: 2, interviewed: 1, placed: 0 }] })))) as never);
+      : path === "/v1/reports/forecast/candidates" ? ok(noBoard) : ok(report({ sources: [{ source: "job_fair", applications: 2, interviewed: 1, placed: 0 }] })))) as never);
     renderWithClient(<Reports />);
     expect(await screen.findByRole("cell", { name: "Job fair" })).toBeTruthy();
   });
@@ -80,13 +81,16 @@ describe("reports", () => {
     const forecast: Schemas["Forecast"] = { months: [], recruiters: [], lines: [], gaps: [], stageWeights: [] };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())
       : path === "/v1/reports/activity" ? ok(noActivity) : path === "/v1/reports/forecast" ? ok(forecast)
-        : path === "/v1/reports/performance" ? ok(noPerformance) : ok(report()))) as never);
+        : path === "/v1/reports/performance" ? ok(noPerformance) : path === "/v1/reports/forecast/candidates" ? ok(noBoard)
+          : ok(report()))) as never);
     renderWithClient(<Reports permissions={["reports:read", "placements.fees:read"]} />);
     expect(await screen.findByRole("region", { name: "Activity against targets" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Revenue forecast" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Your candidates in the forecast" }), "a recruiter's own candidates").toBeTruthy();
     cleanup();
     renderWithClient(<Reports permissions={["reports:read", "reports.forecast:read", "placements.fees:read"]} />);
     expect(await screen.findByText(/Nothing expected yet/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Each recruiter's candidates" })).toBeTruthy();
   });
 
   it("names sources from either list", () => {

@@ -120,6 +120,7 @@ class Permission(StrEnum):
     privacy_record = "privacy:record"
     problems_read = "problems:read"
     reports_forecast_read = "reports.forecast:read"
+    reports_forecast_update = "reports.forecast:update"
     reports_settings_manage = "reports.settings:manage"
     reports_team_read = "reports.team:read"
     reports_read = "reports:read"
@@ -184,6 +185,7 @@ class ErrorCode(StrEnum):
     FILE_LIMIT = "FILE_LIMIT"
     FOLDER_OWNER_ONLY = "FOLDER_OWNER_ONLY"
     FORBIDDEN = "FORBIDDEN"
+    FORECAST_STALE = "FORECAST_STALE"
     INTERNAL = "INTERNAL"
     INTERVIEW_CLASH = "INTERVIEW_CLASH"
     INTERVIEW_NOT_ALLOWED = "INTERVIEW_NOT_ALLOWED"
@@ -10626,47 +10628,147 @@ class ForecastLine(BaseModel):
     recruiterName: Annotated[str | None, Field(...)]
     month: Annotated[str, Field(pattern="^[0-9]{4}-[0-9]{2}$")]
     currency: CurrencyCode
-    fee: DecimalAmount
+    fee: Annotated[
+        DecimalAmount | None,
+        Field(description="null when none could be worked out and a forecast was typed."),
+    ]
     percent: int
-    expected: DecimalAmount
+    worked: Annotated[
+        DecimalAmount | None, Field(description="The fee at the stage's weight; null with no fee.")
+    ]
+    expected: Annotated[
+        DecimalAmount, Field(description="What counts: the forecast typed over it, else worked.")
+    ]
+    typed: Annotated[bool, Field(description="The forecast was typed over the worked-out one.")]
     feeFrom: Annotated[
-        FeeFrom,
+        FeeFrom | None,
         Field(
-            description="placement: the fee recorded on the placement; terms: the client's rate applied to the job's salary budget."
+            description="placement: the fee recorded on the placement; terms: the client's rate applied to the job's salary budget; null with no fee."
         ),
     ]
 
 
-class Reason3(StrEnum):
+class ForecastGapReason(StrEnum):
     no_salary_budget = "no_salary_budget"
     no_terms = "no_terms"
     no_rate = "no_rate"
 
 
-class ForecastGap(BaseModel):
+class ValueFrom(StrEnum):
+    placement = "placement"
+    terms = "terms"
+
+
+class ForecastBoardRow(BaseModel):
     applicationId: ApplicationId
-    candidateName: str
-    jobTitle: str
-    stage: ForecastStage
-    reason: Annotated[
-        Reason3,
+    version: Annotated[
+        int,
         Field(
-            description="no_salary_budget: the job has none (or one per hour or day); no_terms: the client has no terms of business; no_rate: none of the client's rates fits the salary."
+            description="The application's version (every move raises it): send it back when typing a forecast."
+        ),
+    ]
+    candidateId: CandidateId
+    candidateName: str
+    jobId: JobOrderId
+    jobTitle: str
+    companyName: str
+    stage: ForecastStage
+    stageLabel: Annotated[
+        str,
+        Field(
+            description="The category the candidate's stage falls under, as Settings names it (e.g. Final Interview)."
+        ),
+    ]
+    percent: Annotated[int, Field(description="The stage's weight.")]
+    currency: Annotated[
+        CurrencyCode | None,
+        Field(description="null without placements.fees:read, or with no value and no typed forecast."),
+    ]
+    value: Annotated[
+        DecimalAmount | None,
+        Field(
+            description="The fee a placement would bring; null without placements.fees:read or when none could be worked out (gap says why)."
+        ),
+    ]
+    valueFrom: Annotated[
+        ValueFrom | None,
+        Field(
+            description="placement: the fee recorded on the placement; terms: the client's rate on the job's salary budget."
+        ),
+    ]
+    worked: Annotated[
+        DecimalAmount | None, Field(description="The value at the stage's weight (the worked-out forecast).")
+    ]
+    forecast: Annotated[
+        DecimalAmount | None,
+        Field(description="What counts: the forecast typed over it, else worked; null when neither."),
+    ]
+    typed: Annotated[
+        bool,
+        Field(
+            description="The forecast was typed over the worked-out one (false without placements.fees:read)."
+        ),
+    ]
+    gap: Annotated[
+        ForecastGapReason | None,
+        Field(description="Why no value could be worked out (null without placements.fees:read)."),
+    ]
+
+
+class ForecastBoardRecruiter(BaseModel):
+    recruiterId: Annotated[UserId | None, Field(...)]
+    recruiterName: Annotated[
+        str | None, Field(description="null when no recruiter is credited and the job has no owner.")
+    ]
+    totals: Annotated[
+        list[ForecastTotal],
+        Field(
+            description="Per currency: expected is the forecast, full the pipeline value (the fees before weighting). Empty without placements.fees:read."
+        ),
+    ]
+    rows: Annotated[
+        list[ForecastBoardRow],
+        Field(description="Placed first, then offer, interview and submitted; the most forecast first."),
+    ]
+
+
+class Month(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[0-9]{4}-[0-9]{2}$")]
+
+
+class ForecastBoard(BaseModel):
+    month: Annotated[str, Field(pattern="^[0-9]{4}-[0-9]{2}$")]
+    months: Annotated[
+        list[Month],
+        Field(
+            description="This month and every later one with a candidate in it (for you to choose from), in order."
+        ),
+    ]
+    moneyShown: Annotated[
+        bool, Field(description="Values, forecasts and totals are shown (placements.fees:read).")
+    ]
+    mayType: Annotated[bool, Field(description="You may type over these candidates' forecasts.")]
+    recruiters: Annotated[
+        list[ForecastBoardRecruiter],
+        Field(
+            description="Each recruiter with a candidate in the month (only you, unless you may see the revenue forecast), the most forecast first."
         ),
     ]
 
 
-class Forecast(BaseModel):
-    months: Annotated[list[ForecastMonth], Field(description="From this month on, in order.")]
-    recruiters: Annotated[list[ForecastRecruiter], Field(description="Most expected first.")]
-    lines: Annotated[
-        list[ForecastLine], Field(description="Each application counted, most expected first (at most 2000).")
+class ForecastTypedInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    amount: DecimalAmount
+    currency: CurrencyCode
+    version: Annotated[
+        int,
+        Field(
+            description="The row's version from the board: a candidate moved since is refused (FORECAST_STALE).",
+            ge=1,
+        ),
     ]
-    gaps: Annotated[
-        list[ForecastGap],
-        Field(description="Applications whose fee could not be worked out, so not counted (at most 500)."),
-    ]
-    stageWeights: list[StageWeight]
 
 
 class BookingLinkId(RootModel[str]):
@@ -14417,6 +14519,27 @@ class ActivityItems(BaseModel):
         list[ActivityItem],
         Field(description="Newest first; the newest 200 when there are more.", max_length=200),
     ]
+
+
+class ForecastGap(BaseModel):
+    applicationId: ApplicationId
+    candidateName: str
+    jobTitle: str
+    stage: ForecastStage
+    reason: ForecastGapReason
+
+
+class Forecast(BaseModel):
+    months: Annotated[list[ForecastMonth], Field(description="From this month on, in order.")]
+    recruiters: Annotated[list[ForecastRecruiter], Field(description="Most expected first.")]
+    lines: Annotated[
+        list[ForecastLine], Field(description="Each application counted, most expected first (at most 2000).")
+    ]
+    gaps: Annotated[
+        list[ForecastGap],
+        Field(description="Applications whose fee could not be worked out, so not counted (at most 500)."),
+    ]
+    stageWeights: list[StageWeight]
 
 
 class Schedule(BaseModel):
