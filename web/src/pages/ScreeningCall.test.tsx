@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const doc = (id: string, source: Document["source"], createdAt: string): Document => ({
-  id, candidateId: "cand_1", source, fileName: `${id}.docx`, contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  id, candidateId: "cand_1", source, uploadedAs: source, main: false, fileName: `${id}.docx`, contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   sizeBytes: 10, sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "x", errorMessage: null, extractionWarnings: [],
   parseStatus: null, parseError: null, extractedText: `text of ${id}`, parsedProfile: null, pdfStatus: null, createdAt, updatedAt: createdAt,
 });

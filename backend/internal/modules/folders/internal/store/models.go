@@ -1063,6 +1063,8 @@ type Document struct {
 	PdfError           *string
 	ParseError         *string
 	BinnedAt           *time.Time
+	IsMain             bool
+	FirstSource        *string
 }
 
 type DocumentAiUse struct {
@@ -1840,6 +1842,20 @@ type JobadderBringBatch struct {
 	Error      *string
 	CreatedAt  time.Time
 	FinishedAt *time.Time
+}
+
+type JobadderContactHealth struct {
+	RecordID     string
+	TenantID     string
+	Bucket       string
+	Score        int16
+	Reasons      []string
+	EmailStatus  string
+	LastActive   pgtype.Date
+	Jobs         int32
+	Placements   int32
+	ScoredAt     time.Time
+	RecordSha256 *string
 }
 
 type JobadderCvFix struct {

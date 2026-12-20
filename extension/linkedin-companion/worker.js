@@ -103,16 +103,50 @@ function searchKey(value) {
   } catch { return ''; }
 }
 
+// A company's page (/company/<name>/people/, …): its name and which of its pages, whatever options or tracking
+// LinkedIn adds to the address as it loads (?viewAsMember=true, #…) (companion 1.23.2).
+function companyKey(value) {
+  try {
+    const url = new URL(value);
+    const m = /^\/company\/([^/]+)(\/.*)?$/.exec(url.pathname);
+    if (url.origin !== 'https://www.linkedin.com' || !m) return null;
+    const page = (m[2] || '/').replace(/\/?$/, '/');
+    return {name: decodeURIComponent(m[1]).toLowerCase(), page: page.toLowerCase(), as: m[1], asPage: page}; // as: written as LinkedIn has it
+  } catch { return null; }
+}
+
 function samePage(value, expected) {
   if (typeof value !== 'string') return false;
   if (searchKey(expected)) return searchKey(value) === searchKey(expected);
+  const company = companyKey(expected);
+  if (company) {
+    const now = companyKey(value);
+    return !!now && now.name === company.name && now.page === company.page;
+  }
   return !/[?#]/.test(value) && value.replace(/\/$/, '') === expected.replace(/\/$/, '');
+}
+
+// LinkedIn sending a company's page we opened, before anyone looked at it, to the same page under the company's
+// own name (a page saved as /company/12345/, or under an old name): kept as the page it is now (companion 1.23.2).
+function movedCompany(id, tab) {
+  const asked = companyKey(owned.get(id) || '');
+  const now = companyKey(tab?.pendingUrl || tab?.url || '');
+  if (!owned.has(id) || !asked || !now || now.page !== asked.page || now.name === asked.name) return false;
+  owned.set(id, `https://www.linkedin.com/company/${now.as}${now.asPage}`);
+  return true;
+}
+
+// The company a tab we opened shows now (as LinkedIn names it), for a reader to check the page against.
+function companyOfTab(id, fallback) {
+  const now = companyKey(owned.get(id) || viewed.get(id) || '');
+  return now ? `https://www.linkedin.com/company/${now.as}/` : fallback;
 }
 
 // The tab, if it is still on the page it was opened at; looking at it makes it the recruiter's.
 async function ownedTab(id) {
-  const expected = owned.get(id) || viewed.get(id);
   const tab = await chrome.tabs.get(id).catch(() => null);
+  if (movedCompany(id, tab)) await persist();
+  const expected = owned.get(id) || viewed.get(id);
   const loading = tab?.status === 'loading' && samePage(tab.pendingUrl, expected);
   if (!expected || !tab || (!samePage(tab.url, expected) && !loading) || (tab.pendingUrl && !samePage(tab.pendingUrl, expected))) {
     owned.delete(id); viewed.delete(id); await persist();
@@ -221,7 +255,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
     if (failed && !op.cancelled) await pages.note(kind, false, await pages.sampleOf(tab.id, op.asked)).catch(() => undefined);
     throw e;
   } finally {
-    await closeOwned(tab.id, url); await persist();
+    await closeOwned(tab.id, owned.get(tab.id) || viewed.get(tab.id) || url); await persist();
   }
 }
 
@@ -244,7 +278,7 @@ async function companyId(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Add the company's LinkedIn page in HyPlug first.");
   const value = await withTab(op, args.company_url + 'people/', tabId => inject(tabId, expected => {
     try { return globalThis.SourcerReader.readHRCompany(expected, '', true); } catch { return {failed: true}; }
-  }, [args.company_url], 'The LinkedIn company page could not be read.'));
+  }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'));
   if (!/^[0-9]{1,24}$/.test(value.company_id || '')) throw safeError('LinkedIn showed no single number for this company.');
   const name = typeof value.company_name === 'string' ? value.company_name.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   return {company_url: args.company_url, company_id: value.company_id, company_name: name};
@@ -290,6 +324,7 @@ async function peoplePage(op, args) {
   url.searchParams.set('origin', 'FACETED_SEARCH');
   if (args.page > 1) url.searchParams.set('page', String(args.page));
   let waiting = '';
+  let shown = [], said = [], bar = true;
   let value;
   op.asked = {company: args.company_name, country: args.country || '', keywords: `${args.keywords}, ${args.query}`}; // kept as {{company}}... in a failed page's sample
   try {
@@ -298,10 +333,20 @@ async function peoplePage(op, args) {
         try { return globalThis.SourcerReader.readHRSearch(company, country, keywords); } catch { return {failed: true}; }
       }, [args.company_name, args.country || '', args.keywords], 'The LinkedIn results could not be read.');
       waiting = read?.wait_stage || '';
+      const words = list => (Array.isArray(list) ? list.filter(l => typeof l === 'string' && l).slice(0, 8) : []);
+      shown = words(read?.shown); said = words(read?.said); bar = read?.bar !== false;
       return read;
     });
   } catch (e) {
-    if (waiting === 'company_filter') throw safeError(`LinkedIn did not show the company filter as ${args.company_name}. Check the company's LinkedIn page.`);
+    // What the filter bar showed instead (companion 1.23.2), so a company LinkedIn names otherwise can be seen; else what
+    // it showed not as chosen, or that there was no filter bar (1.23.3).
+    const quoted = list => list.filter(l => !args.country || l !== args.country.toLocaleLowerCase()).map(l => `"${l.slice(0, 80)}"`).join(', ');
+    const instead = quoted(shown), offered = quoted(said.filter(l => !shown.includes(l)));
+    if (waiting === 'company_filter') {
+      const what = instead ? ` (it showed ${instead})` : offered ? ` (it showed ${offered}, not as a chosen filter)`
+        : bar ? '' : ' (the companion could not find its filter bar)';
+      throw safeError(`LinkedIn did not show the company filter as ${args.company_name}${what}. Check the company's LinkedIn page.`);
+    }
     if (waiting === 'country_filter') throw safeError(`LinkedIn did not show the location filter as ${args.country}.`);
     throw e;
   }
@@ -399,7 +444,7 @@ async function companyAbout(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Enter the company's LinkedIn page (linkedin.com/company/…) first.");
   const value = await withTab(op, args.company_url + 'about/', tabId => injectCompany(tabId, u => {
     try { return globalThis.HiringplugCompany.readAbout(u); } catch { return {failed: true}; }
-  }, [args.company_url], 'The LinkedIn company page could not be read.'));
+  }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'));
   const text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const name = text(value.name, 200);
   if (!name) throw safeError('LinkedIn showed no name for this company.');

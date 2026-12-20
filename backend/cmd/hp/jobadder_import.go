@@ -99,6 +99,9 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched, left as they are), %d unchanged\n", co.Added, co.Matched, co.Unchanged)
 	_, _ = fmt.Fprintf(w, "contacts          %d added, %d already in HyPlug (matched, left as they are), %d unchanged, %d with no company (archive only)\n",
 		ct.Added, ct.Matched, ct.Unchanged, ct.NoCompany)
+	if ct.Triaged > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d kept in the archive by their health bucket (a release with -contacts brings them in)\n", ct.Triaged)
+	}
 	_, _ = fmt.Fprintf(w, "jobs              %d added, %d updated, %d unchanged, %d changed in HyPlug since (left as they are), %d with no company (archive only)\n",
 		j.Added, j.Updated, j.Unchanged, j.Kept, j.NoCompany)
 	_, _ = fmt.Fprintf(w, "placements        %d added, %d updated, %d unchanged, %d with no job, %d with no start date (archive only)\n",

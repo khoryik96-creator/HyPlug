@@ -19,10 +19,6 @@ var totalMonths = regexp.MustCompile(`(?i)^\s*(1[3-6](?:\.5)?)\s*months?\s+total
 // not a thousands comma); used only when every part has a figure.
 var commaParts = regexp.MustCompile(`,\s+`)
 
-// monthsBonus: "1 month bonus", "2 months of bonus": months of pay as a bonus,
-// not guaranteed ones (those read as the 13th month), so a performance bonus.
-var monthsBonus = regexp.MustCompile(`(?i)^\s*(\d+(?:\.\d+)?)\s*(months?|mths?)\s+(?:of\s+)?(?:performance\s+)?bonus\s*$`)
-
 // componentWord: a part that is a salary component even without a figure
 // ("performance bonus", "AWS"); included: one that is part of another, not added.
 var (
@@ -92,9 +88,29 @@ func breakdown(raw, currency, period string) string {
 		base = strings.ToLower(parts[0])
 	}
 	if period == "month" && displayedMoney.MatchString(result) && !annualRE.MatchString(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
-		result += " per month"
+		// After the last monthly amount, never after a bonus (1.228.2): "RM 37,500 per month
+		// + 2 months of performance bonus", not "... performance bonus per month".
+		at := monthlyAnchor(parts)
+		parts[at] += " per month"
+		result = strings.Join(parts, " + ")
 	}
 	return result
+}
+
+// monthlyAmount: a part written as an amount ("RM 400 fixed allowance").
+var monthlyAmount = regexp.MustCompile(`^(?:RM|[A-Z]{3}) [0-9]`)
+
+// monthlyAnchor is the part "per month" goes after: the last amount that is
+// not a bonus or other variable pay, else the base.
+func monthlyAnchor(parts []string) int {
+	at := 0
+	for i, p := range parts {
+		n := clean(p)
+		if monthlyAmount.MatchString(p) && !bonusRE.MatchString(n) && !variableRE.MatchString(n) {
+			at = i
+		}
+	}
+	return at
 }
 
 func separator(r rune) bool { return r == '+' || r == ';' || r == '\n' }
@@ -150,7 +166,7 @@ func withRemark(raw, currency, period string) (string, bool) {
 		return result, true
 	}
 	if saysPeriod(shown) || saysPeriod(clean(shown)) {
-		if strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+		if addsPerMonth(raw, currency, period) {
 			result += " per month"
 		}
 		return result, true
@@ -158,20 +174,35 @@ func withRemark(raw, currency, period string) (string, bool) {
 	if own, _ := ownWords(strings.TrimSpace(rest)); periodWord.MatchString(own) || len(later) > 0 && (periodWord.MatchString(strings.Join(later, " ")) || saysPeriod(strings.Join(later, " "))) {
 		// A period the calculator does not read ("RM96k a year, 5 years
 		// experience", "\nper annum"): "per month" only if it was there before.
-		if !strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+		if !addsPerMonth(raw, currency, period) {
 			return result, true
 		}
 	}
 	if len(later) > 0 {
-		return result + " per month", true
+		// After the last monthly amount below, never after a bonus (1.228.2).
+		for i := len(later) - 1; i >= 0; i-- {
+			if n := clean(later[i]); monthlyAmount.MatchString(later[i]) && !bonusRE.MatchString(n) && !variableRE.MatchString(n) {
+				later[i] += " per month"
+				return strings.Join(append([]string{shown}, later...), " + "), true
+			}
+		}
+		// Only bonuses below: "per month" with the base, as on a line alone.
 	}
 	after := strings.TrimSpace(rest)
 	if after != "" && !afterAmount.MatchString(after) || rangeWord.MatchString(after) || currencyWord.MatchString(after) {
+		if len(later) > 0 {
+			return result, true
+		}
 		return "", false
 	}
 	own, remark := ownWords(after)
 	first[0] = amount + beforeBracket(own, " per month") + remark
-	return strings.Join(first, " + "), true
+	return strings.Join(append([]string{strings.Join(first, " + ")}, later...), " + "), true
+}
+
+// addsPerMonth: breakdown, reading the whole of raw, adds "per month" (wherever it puts it).
+func addsPerMonth(raw, currency, period string) bool {
+	return strings.Contains(breakdown(raw, currency, period), " per month")
 }
 
 // beforeBracket adds words after the base's own words, or before the first
@@ -337,14 +368,11 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 func displayComponent(raw, currency string, base bool) string {
 	text := CleanWording(raw)
 	normalized := clean(text)
-	// "1 month bonus": that many months of pay as a performance bonus (1.129.0).
-	if m := monthsBonus.FindStringSubmatch(text); m != nil && !base && !guaranteedRE.MatchString(normalized) {
-		if n, ok := decimal(m[1]); ok && n.Cmp(twelve) < 0 {
-			unit := "months"
-			if n.Cmp(big.NewRat(1, 1)) == 0 {
-				unit = "month"
-			}
-			return m[1] + " " + unit + " of performance bonus"
+	// "1 month bonus": that many months of pay as a performance bonus (1.129.0),
+	// "average 3 months of performance bonus" when an average (1.228.2).
+	if !base && !guaranteedRE.MatchString(normalized) {
+		if shown, ok := performanceBonus(text); ok {
+			return shown
 		}
 	}
 	if tenureRE.MatchString(normalized) {

@@ -1735,7 +1735,7 @@ class SalaryAmount(BaseModel):
     breakdown: Annotated[
         str | None,
         Field(
-            description='The description written one way (1.129.0): every amount with its currency, parts joined by +, "1 month bonus" as "1 month of performance bonus", per month after a monthly figure. Answers only; what was typed stays in description.'
+            description='The description written one way (1.129.0): every amount with its currency, parts joined by +, "1 month bonus" as "1 month of performance bonus" (any months of bonus not stated as 13th, fixed or contractual, 1.228.2: "3 months avg bonus" as "average 3 months of performance bonus"), per month after the last monthly amount, never after a bonus. Answers only; what was typed stays in description.'
         ),
     ] = None
     amount: DecimalAmount
@@ -4010,6 +4010,22 @@ class DocumentParseStatus(StrEnum):
     queued = "queued"
     parsed = "parsed"
     failed = "failed"
+
+
+class CvSource(StrEnum):
+    jobstreet = "jobstreet"
+    linkedin = "linkedin"
+    original = "original"
+    formatted = "formatted"
+    other = "other"
+
+
+class DocumentTag(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source: CvSource | None = None
+    main: Annotated[bool | None, Field(description="The candidate's main CV (true), or not (false).")] = None
 
 
 class ReadingJob(StrEnum):
@@ -15208,6 +15224,18 @@ class Document(BaseModel):
     id: DocumentId
     candidateId: CandidateId
     source: DocumentSource
+    uploadedAs: Annotated[
+        DocumentSource,
+        Field(
+            description="What it was when added (source, unless a recruiter tagged it otherwise since): a CV the candidate sent stays theirs to keep, even tagged formatted (1.228.0)."
+        ),
+    ]
+    main: Annotated[
+        bool,
+        Field(
+            description="The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0)."
+        ),
+    ]
     fileName: str
     contentType: str
     sizeBytes: int

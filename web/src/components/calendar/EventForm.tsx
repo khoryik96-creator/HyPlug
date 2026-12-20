@@ -22,12 +22,22 @@ const DAY = 24 * 60;
 const SHOWN = ["title", "attendees", "startsAt", "endsAt", "location", "notes", "notesHtml"];
 /** Ends Outlook offers: 15, 30 and 45 minutes, then every half hour to a day. */
 const ENDS = [15, 30, 45, ...Array.from({ length: 47 }, (_, i) => 60 + i * 30)];
+/** The lengths a click picks (1.228.3); the last one chosen is a new appointment's length. */
+const LENGTHS = [15, 30, 45, 60];
+const LENGTH_KEY = "hiringplug.calendar.minutes";
+function lastLength(): number {
+  try {
+    const m = Number(localStorage.getItem(LENGTH_KEY));
+    return ENDS.includes(m) ? m : 60;
+  } catch { return 60; }
+}
+function keepLength(m: number) { try { localStorage.setItem(LENGTH_KEY, String(m)); } catch { /* not kept: 60 next time */ } }
 
 export function EventForm({ event, date, startAtSlot = false, connection, onClose, onSaved }: { event?: Event; date: Date; startAtSlot?: boolean; connection: Schemas["OutlookConnection"]; onClose: () => void; onSaved: () => void }) {
   const zone = event?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const start = new Date(event?.startsAt ?? date);
   if (!event && !startAtSlot) start.setHours(Math.max(9, start.getHours()), 0, 0, 0);
-  const end = new Date(event?.endsAt ?? start.getTime() + 3600000);
+  const end = new Date(event?.endsAt ?? start.getTime() + lastLength() * 60000);
   const startText = zonedInput(start, zone);
   const minutes = Math.round((end.getTime() - start.getTime()) / 60000);
   const where = splitLocation(event?.location);
@@ -123,7 +133,11 @@ export function EventForm({ event, date, startAtSlot = false, connection, onClos
               <span className="muted">to</span>
               {form.longEnd !== null
                 ? <input type="datetime-local" aria-label="End" required value={form.longEnd} onChange={(e) => { set({ longEnd: e.target.value }); }} />
-                : <EndTime start={form.time} minutes={form.minutes} choices={ENDS} onChange={(m) => { set({ minutes: m }); }} />}
+                : <EndTime start={form.time} minutes={form.minutes} choices={ENDS} onChange={(m) => { set({ minutes: m }); keepLength(m); }} />}
+              {form.longEnd === null && <span className="segmented composer-lengths" role="group" aria-label="Length">
+                {LENGTHS.map((m) => <button key={m} type="button" aria-pressed={form.minutes === m} className={form.minutes === m ? "on" : undefined}
+                  onClick={() => { set({ minutes: m }); keepLength(m); }}>{m}m</button>)}
+              </span>}
             </>}
             <label className="composer-toggle"><input type="checkbox" checked={form.allDay} onChange={(e) => { allDay(e.target.checked); }} /> All day</label>
           </div>

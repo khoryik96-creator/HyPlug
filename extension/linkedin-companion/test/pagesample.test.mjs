@@ -189,3 +189,34 @@ test('a frame with no address keeps no src: the server takes only the kind of pa
   assert.equal(frames[0].attrs?.src, undefined, 'no address: no src');
   assert.equal(frames[1].attrs.src, 'https://www.linkedin.com/*#captcha');
 });
+
+// LinkedIn's people search since December 2026 (companion 1.23.3): the filter bar above <main>, each result named
+// after the member it shows ("SearchResultsACoAA…", an id that opens their profile). Made-up ids.
+const MODERN = `<body><header id="global-nav"><a href="/feed/">Home</a></header>
+<div componentkey="SearchResults_SearchResultsFilterBar"><label for="f1">People</label><label for="f2">Malaysia</label>
+  <label for="f3">Acme Sdn Bhd</label><button type="button">All filters</button></div>
+<main id="workspace"><section aria-label="Primary content"><div role="list">
+  <div role="listitem"><a href="/in/aina-contoh/"><p><span role="link" tabindex="0">Aina Contoh</span></p></a>
+    <div id="SearchResultsACoAAExampleId0Zz9Yy8Xx7Ww6Vv5Uu4T" componentkey="SearchResultsACoAAExample_Zz9Yy8Xx7_Ww6Vv5Uu4T">
+      <button aria-label="Invite Aina Contoh to connect" type="button">Connect</button></div></div>
+</div></section></main></body>`;
+
+test("a place the read looked for outside LinkedIn's main part is in the sample, first: Find HR's filter bar (1.23.3)", () => {
+  const got = plain(load(MODERN).HyplugSample.sample(asked, ['hr.toolbar', 'search.primary', 'hr.card']));
+  const roots = got.nodes.filter(n => n.depth === 0);
+  assert.deepEqual(roots.map(n => n.tag), ['div', 'main'], 'the filter bar, then the main part');
+  assert.deepEqual(roots[0].attrs, {componentkey: 'SearchResults_SearchResultsFilterBar'});
+  assert.deepEqual(got.nodes.filter(n => n.tag === 'label').map(n => n.text), ['People', '{{country}}', '{{company}}']);
+  assert.ok(!JSON.stringify(got).includes('global-nav'), 'a part no read looked for is not');
+  assert.equal(plain(load(MODERN).HyplugSample.sample(asked, ['hr.card'])).nodes.filter(n => n.depth === 0).length, 1, 'nor the bar when not looked for');
+});
+
+test("a LinkedIn member's id is never in a sample: an id holding one is left out, a key's is ~ (1.23.3)", () => {
+  const got = plain(load(MODERN).HyplugSample.sample(asked, ['hr.toolbar']));
+  const text = JSON.stringify(got);
+  assert.doesNotMatch(text, /ACoA|Zz9Yy8Xx7|Ww6Vv5Uu4T|Aina|Contoh/);
+  const holder = got.nodes.find(n => n.tag === 'div' && n.attrs?.componentkey?.startsWith('SearchResults~'));
+  assert.deepEqual(holder.attrs, {componentkey: 'SearchResults~'}, 'no id, and the key masked');
+  const S = load('<main></main>').HyplugSample;
+  assert.equal(S.scrubKey('ConnectButtonstate:invitation:urn:li:member:123456789_connect'), 'ConnectButtonstate:invitation:urn:li:member:000000000_connect');
+});

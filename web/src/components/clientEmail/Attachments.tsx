@@ -1,9 +1,9 @@
-// What goes with the email: the candidate's CVs from the ATS (a formatted CV
-// as PDF too, once made), a job's original JD (an ad goes as its careers-page link in the message), and files from the
+// What goes with the email: the candidate's CVs from the ATS (a Word CV, a
+// formatted one uploaded or made here too, as PDF as well, once made: 1.227.1), a job's original JD (an ad goes as its careers-page link in the message), and files from the
 // computer. Attach files and Attach JD sit in the message's toolbar, left of
 // Insert field (1.111.1); the list of what is attached stays under it.
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, throwFor, unwrap } from "../../api/client";
 import { getToken } from "../../auth";
@@ -16,6 +16,7 @@ export type CvChoice = Schemas["EmailCvAttachment"];
 type Upload = Schemas["EmailAttachment"];
 
 const SOURCE: Record<string, string> = { original: "Original", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted", other: "Other" };
+const WORD = new Set(["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"]);
 const mb = (bytes: number) => bytes < 1048576 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 /** Attach files and Attach JD (in the message's toolbar, left of Insert field), and what they open: the JD
@@ -87,11 +88,24 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
   uploads: Upload[];
   onUploads: (v: Upload[]) => void;
 }) {
+  const queryClient = useQueryClient();
   const docs = useQuery({
     queryKey: ["documents", candidateId],
     enabled: canSeeCvs,
     queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId } } })).items,
+    // Follow a PDF copy being made, to offer it once made.
+    refetchInterval: (q) => (q.state.data?.some((d) => d.pdfStatus === "queued") ? 3000 : false),
   });
+  // A Word CV with no PDF copy yet (one uploaded before copies were made of every Word CV) gets one made, once.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    const missing = (docs.data ?? []).filter((d) => d.pdfStatus === null && WORD.has(d.contentType) && !asked.current.has(d.id));
+    for (const d of missing) {
+      asked.current.add(d.id);
+      void api.POST("/v1/documents/{documentId}/pdf", { params: { path: { documentId: d.id } } })
+        .then(() => queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }));
+    }
+  }, [docs.data, candidateId, queryClient]);
   const has = (id: string, asPdf: boolean) => cvs.some((c) => c.documentId === id && Boolean(c.asPdf) === asPdf);
   const toggle = (id: string, asPdf: boolean) => {
     onCvs(has(id, asPdf) ? cvs.filter((c) => !(c.documentId === id && Boolean(c.asPdf) === asPdf)) : [...cvs, { documentId: id, asPdf }]);
@@ -115,11 +129,12 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
                 <input type="checkbox" checked={has(d.id, false)} onChange={() => { toggle(d.id, false); }} />
                 {SOURCE[d.source] ?? d.source}: {d.fileName} <span className="muted">({mb(d.sizeBytes)})</span>
               </label>
-              {d.source === "formatted" && d.pdfStatus === "ready" && (
+              {d.contentType !== "application/pdf" && d.pdfStatus === "ready" && (
                 <label className={`file-chip choice${has(d.id, true) ? " on" : ""}`}>
                   <input type="checkbox" checked={has(d.id, true)} onChange={() => { toggle(d.id, true); }} /> as PDF
                 </label>
               )}
+              {d.pdfStatus === "queued" && <span className="file-chip muted">PDF being made…</span>}
             </span>
           ))}
         </div>

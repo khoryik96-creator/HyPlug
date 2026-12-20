@@ -37,11 +37,17 @@ var minimalPDF = []byte("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer 
 
 func minimalDOCX(t *testing.T) []byte {
 	t.Helper()
+	return docxSaying(t, "CV")
+}
+
+// docxSaying is a Word file holding only text.
+func docxSaying(t *testing.T, text string) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
 	f, err := z.Create("word/document.xml")
 	require.NoError(t, err)
-	_, err = f.Write([]byte(`<w:document><w:body><w:p><w:r><w:t>CV</w:t></w:r></w:p></w:body></w:document>`))
+	_, err = f.Write([]byte(`<w:document><w:body><w:p><w:r><w:t>` + text + `</w:t></w:r></w:p></w:body></w:document>`))
 	require.NoError(t, err)
 	require.NoError(t, z.Close())
 	return buf.Bytes()
@@ -287,7 +293,7 @@ func TestDownloadingADocumentFile(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, a.request(http.MethodGet, "/v1/documents/"+doc.Id+"/file", "", nil).Status)
 }
 
-// A CV sent as Word is previewed as it looks: it gets a PDF copy, made by the
+// A CV sent as Word (a formatted one uploaded too) is previewed as it looks: it gets a PDF copy, made by the
 // AI worker. One uploaded before that began gets it on request, once.
 func TestAWordCVGetsAPDFCopyToPreview(t *testing.T) {
 	t.Parallel()
@@ -310,6 +316,15 @@ func TestAWordCVGetsAPDFCopyToPreview(t *testing.T) {
 	res.JSON(&word)
 	assert.Equal(t, 1, pdfJobs(word.Id), "a Word CV gets its PDF copy")
 	status, _ := word.PdfStatus.Get()
+	assert.Equal(t, api.PdfStatusQueued, status)
+
+	// A formatted CV uploaded as Word too, so it can be sent as a PDF (1.227.1).
+	res = a.upload(path, token, "formatted", "formatted cv.docx", docxSaying(t, "Formatted CV"))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var formatted api.Document
+	res.JSON(&formatted)
+	assert.Equal(t, 1, pdfJobs(formatted.Id), "an uploaded formatted Word CV gets its PDF copy")
+	status, _ = formatted.PdfStatus.Get()
 	assert.Equal(t, api.PdfStatusQueued, status)
 
 	res = a.upload(path, token, "original", "cv.pdf", minimalPDF)

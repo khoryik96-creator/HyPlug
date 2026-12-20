@@ -11,6 +11,7 @@ import {
 } from "../ActionIcons";
 import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
+import { useEditorHistory } from "./editorHistory";
 import { useTableResize } from "./tableResize";
 
 const NONE: Record<string, string> = {};
@@ -77,12 +78,19 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const reported = useRef("");
   const cursor = useRef<Range | null>(null); // where it was before a toolbar dropdown took the focus
   const resizing = useTableResize(box, () => { changed(); }, readOnly);
+  const history = useEditorHistory(box, () => { // a step undone or redone
+    if (!box.current) return;
+    showBanners(box.current, bannerUrls);
+    reported.current = box.current.innerHTML;
+    onChange(reported.current);
+  });
 
   useEffect(() => {
     if (!box.current) return;
     box.current.innerHTML = html;
     showBanners(box.current, bannerUrls);
     reported.current = box.current.innerHTML;
+    history.replaced();
     // Only when the message is replaced (a template), not on every change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
@@ -98,6 +106,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     if (!box.current) return;
     showBanners(box.current, bannerUrls);
     reported.current = box.current.innerHTML;
+    history.amend();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bannerUrls]);
   // Wherever the cursor goes in the message (a click, the keyboard, a field
   // just put in), it is remembered, so the next field goes exactly there.
@@ -110,17 +120,21 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   useEffect(() => {
     if (box.current && fillTypedFields(box.current, fields, vals)) {
       reported.current = box.current.innerHTML;
+      history.amend();
       onChange(reported.current, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey, vals, fields]);
 
   const remember = () => { if (box.current) cursor.current = saveRange(box.current) ?? cursor.current; };
-  const changed = () => {
+  const changed = (typing?: unknown) => {
     remember();
-    if (!box.current || box.current.innerHTML === reported.current) return;
-    reported.current = box.current.innerHTML;
-    onChange(reported.current);
+    if (!box.current) return;
+    if (box.current.innerHTML !== reported.current) {
+      reported.current = box.current.innerHTML;
+      onChange(reported.current);
+    }
+    history.record(typing === true); // a step Ctrl+Z goes back from (reported early by an input event on the way, too)
   };
   const typed = () => {
     box.current?.querySelectorAll<HTMLElement>("[data-missing-detail]").forEach((node)=>{
@@ -128,12 +142,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       if(text && text!=="—" && !/\((?:unit not specified|component needs review|amount needs review)\)/.test(text)){delete node.dataset.missingDetail;node.removeAttribute("title");}
     });
     if (box.current) fillTypedFields(box.current, fields, vals); // "[Expected salary]" typed in full becomes its value
-    changed();
+    changed(true);
   };
   const back = () => { if (box.current) restoreRange(box.current, cursor.current); };
   const run = (command: string, value?: string) => {
     back();
-    exec(command, value);
+    history.hold(() => { exec(command, value); });
     changed();
   };
   const insert = (fragment: string, spaced = false) => {
@@ -143,7 +157,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     if (below) below.insertAdjacentHTML("beforebegin", /^\s*<(?:p|div|ul|ol|table|h\d|blockquote)\b/i.test(fragment) ? fragment : `<p>${fragment}</p>`);
     else {
       back();
-      insertHtml(box.current, spaced ? spacedAt(box.current, fragment) : fragment);
+      const el = box.current;
+      history.hold(() => { insertHtml(el, spaced ? spacedAt(el, fragment) : fragment); });
     }
     showBanners(box.current, bannerUrls);
     changed();
@@ -162,12 +177,10 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       cursor.current=null;changed();return;
     }
     if (inserting.managed) {
-      const nodes=[...box.current.querySelectorAll('[data-candidate-summary="true"]')];
-      if (nodes.length>0) {
-        const first=nodes.shift();if(first) first.outerHTML=inserting.html;
-        nodes.forEach((n)=>{n.remove();});cursor.current=null;changed();return;
-      }
       if (!inserting.html) return;
+      // Candidates put in again: a new table below the last one (1.228.1), never in its place.
+      const last=[...box.current.querySelectorAll('[data-candidate-summary="true"]')].at(-1);
+      if (last) { last.insertAdjacentHTML("afterend",inserting.html);cursor.current=null;changed();return; }
       // A standalone block below the paragraph the cursor is in (else at the
       // end). Browser insertHTML can merge its first row into the
       // introduction, which would delete that writing with the candidate.
@@ -231,7 +244,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           if (insertElsewhere?.(field, value || undefined)) return;
           if (!value) { insert(field.token); return; } // no value (or not asked for yet: filled when it comes); sending says so
           back();
-          insertValue(box.current, field.key, value);
+          const el = box.current;
+          history.hold(() => { insertValue(el, field.key, value); });
           changed();
         }}>
           <option value="">Insert field…</option>
@@ -264,14 +278,14 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
-        onInput={typed} onBlur={changed} onKeyUp={remember} onMouseUp={remember} onFocus={onFocus} {...resizing}
+        onInput={typed} onBlur={changed} onKeyUp={remember} onKeyDown={readOnly ? undefined : history.onKeyDown} onMouseUp={remember} onFocus={onFocus} {...resizing}
         onDrop={cleanPaste ? (event) => { event.preventDefault(); } : undefined}
         onPaste={cleanPaste ? (event) => {
           event.preventDefault();
           const pasted = event.clipboardData, kept = pastedHtml(pasted.getData("text/html"));
           if (readOnly || !box.current) return;
-          if (kept) pasteInto(box.current, kept);
-          else insertHtml(box.current, plainToHtml(pasted.getData("text/plain")));
+          const el = box.current;
+          history.hold(() => { if (kept) pasteInto(el, kept); else insertHtml(el, plainToHtml(pasted.getData("text/plain"))); });
           changed();
         } : undefined} />
       {corner && <span className="rich-corner">{corner}</span>}

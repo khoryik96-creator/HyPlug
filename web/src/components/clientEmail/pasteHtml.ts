@@ -24,8 +24,10 @@ const DROP = new Set([
   "INPUT", "TEXTAREA", "SELECT", "OPTION", "BUTTON", "HR", "COLGROUP", "COL", "XML", "DIALOG",
 ]);
 
-const TABLE_STYLES = ["border", "border-collapse", "background-color"];
-const CELL_STYLES = ["border", "padding", "width", "text-align", "vertical-align", "background-color", "font-weight", "font-style", "text-decoration"];
+// Each side's line as well as the shorthand (1.228.1): Outlook keeps a table's lines that way.
+const SIDES = ["border-top", "border-right", "border-bottom", "border-left", "border-color", "border-style", "border-width"];
+const TABLE_STYLES = ["border", ...SIDES, "border-collapse", "background-color"];
+const CELL_STYLES = ["border", ...SIDES, "padding", "width", "text-align", "vertical-align", "background-color", "font-weight", "font-style", "text-decoration"];
 const TEXT_STYLES = ["text-align", "font-weight", "font-style", "text-decoration"];
 const STYLES: Record<string, string[]> = { TABLE: TABLE_STYLES, TD: CELL_STYLES, TH: CELL_STYLES };
 

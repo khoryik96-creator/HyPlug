@@ -633,6 +633,64 @@ function dropEmptySummaryTextBoxes(drawingXml) {
   return xml;
 }
 
+// The About Him / Her box was drawn on a picture (a faded open mouth and
+// hands on a light purple ground) under the summary's points. It is now a
+// plain box of the same light purple (HyPlug 1.227.0): the picture becomes a
+// filled rectangle of its size, in the drawing and in Word's older (VML)
+// copy, so the box keeps its place, its size and its white panel.
+const SUMMARY_BOX_FILL = 'EAEAFE'; // the picture's ground: A5A5FA at 20% on white
+
+function plainSummaryBackground(drawingXml) {
+  let xml = String(drawingXml || '').replace(/<pic:pic\b[\s\S]*?<\/pic:pic>/g, function(picture) {
+    if (!/<a:blip\b/.test(picture)) return picture;
+    const name = (picture.match(/<pic:cNvPr\b[^>]*\bid="(\d+)"[^>]*\bname="([^"]*)"/) || []);
+    const xfrm = (picture.match(/<a:xfrm\b[\s\S]*?<\/a:xfrm>/) || [''])[0];
+    return '<wps:wsp>' +
+      `<wps:cNvPr id="${name[1] || '6'}" name="${name[2] || 'Summary background'}"/><wps:cNvSpPr/>` +
+      `<wps:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>` +
+      `<a:solidFill><a:srgbClr val="${SUMMARY_BOX_FILL}"/></a:solidFill><a:ln><a:noFill/></a:ln></wps:spPr>` +
+      '<wps:bodyPr/></wps:wsp>';
+  });
+  xml = xml.replace(/<v:shape\s[^>]*>\s*<v:imagedata\b[^>]*\/>\s*<\/v:shape>/g, function(shape) {
+    const opening = shape.slice(0, shape.indexOf('>'));
+    const keep = ['id', 'o:spid', 'style'].map(function(attr) {
+      const found = opening.match(new RegExp('\\s' + attr + '="[^"]*"'));
+      return found ? found[0] : '';
+    }).join('');
+    return `<v:rect${keep} fillcolor="#${SUMMARY_BOX_FILL}" stroked="f"></v:rect>`; // closed, as the other shapes: read by their tags
+  });
+  // Each VML shape carried its drawing again, packed in o:gfxdata, and the
+  // whole group's copy held the picture too (about 148 KB): left out, as
+  // Word rebuilds the drawing from the VML when it needs one.
+  return xml.replace(/\s+o:gfxdata="[^"]*"/g, '');
+}
+
+// The relationships and files of pictures the document no longer draws:
+// left out of the Word file (the summary box's picture weighed 280 KB).
+function dropUnusedPictures(outZip, documentXml) {
+  const relsEntry = outZip.getEntry('word/_rels/document.xml.rels');
+  if (!relsEntry) return;
+  let relsXml = relsEntry.getData().toString('utf8');
+  const dropped = [];
+  relsXml = relsXml.replace(/<Relationship\b[^>]*\/>/g, function(rel) {
+    const id = (rel.match(/\bId="([^"]+)"/) || [])[1];
+    const target = (rel.match(/\bTarget="([^"]+)"/) || [])[1];
+    if (!id || !target || !/\/image"/.test(rel) || documentXml.includes(`"${id}"`)) return rel;
+    dropped.push('word/' + target.replace(/^\.\//, ''));
+    return '';
+  });
+  if (!dropped.length) return;
+  outZip.updateFile('word/_rels/document.xml.rels', Buffer.from(relsXml, 'utf8'));
+  const stillUsed = outZip.getEntries()
+    .filter(entry => /_rels\/.*\.rels$/.test(entry.entryName))
+    .map(entry => entry.getData().toString('utf8'))
+    .join('\n');
+  dropped.forEach(function(path) {
+    const file = path.split('/').pop();
+    if (!stillUsed.includes('media/' + file)) outZip.deleteFile(path);
+  });
+}
+
 function summaryBoxAutoFitMode(summaryBullets, enabled) {
   if (!enabled) return 'fixed';
   let visibleBullets = 0;
@@ -926,6 +984,7 @@ const drawingPara = bodyContent.slice(0, outerParaEnd);
 const summaryBox = fillSummaryBox(drawingPara, cv.summary_bullets || [], docXml);
 // With or without a summary: a click in the box never lands in an unseen one.
 summaryBox.xml = dropEmptySummaryTextBoxes(summaryBox.xml);
+summaryBox.xml = plainSummaryBackground(summaryBox.xml);
 let summaryBoxMode = 'fixed';
 if (summaryBox.filled) {
   summaryBoxMode = summaryBoxAutoFitMode(
@@ -1023,5 +1082,6 @@ if (ctEntry) {
     outZip.updateFile('[Content_Types].xml', Buffer.from(ctXml, 'utf8'));
   }
 }
+dropUnusedPictures(outZip, newDocXml);
 outZip.writeZip(outPath);
 console.log('OK: ' + outPath);

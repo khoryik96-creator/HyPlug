@@ -119,6 +119,38 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.23.3: Find HR reads LinkedIn's new results.** Since 19 December 2026
+LinkedIn draws each people search result as one link to the profile around
+the whole card, the name a "link" span in its first line ("Ana Example •
+2nd"): `readHRSearch` found no link in that line and read nobody ("LinkedIn
+did not finish loading"). It now takes the link around the line and the name
+from the span, never the card's words (`hrCardPerson`), even with a fix
+applied that points `hr.cardName` at the card-wide link. The last page's
+hidden Next arrow (`…-next-button-hidden`) is no next page. When the company
+filter is not chosen, the message says what the bar showed not as chosen, or
+that no filter bar was found (`hrBarWords`). A page sample also holds the
+places the read looked for outside `<main>` (Find HR's filter bar is above
+it now), first, and never an id holding a LinkedIn member's id
+("SearchResultsACoAA…", which opens their profile): it is left out, and a
+key's is `~` (`test/hrsearch.test.mjs`, `test/pagesample.test.mjs`,
+`test/worker.test.mjs`).
+
+**1.23.2: Find HR on pages LinkedIn re-addresses or names its own way.**
+A tab the companion opened stopped every read with "The LinkedIn tab was
+changed or closed" when LinkedIn added options to a company page's address
+as it loaded (`/people/?viewAsMember=true`, `#…`), or sent it on to the same
+page under the company's own name (a page saved as `/company/12345/` or under
+an old name). A company page now counts as the same whatever options or
+tracking its address gains (`companyKey`, `samePage`); one moved to another
+name before anyone looked at the tab is kept as the page it is now, and its
+reader checks that page (`movedCompany`, `companyOfTab`). Another of the
+company's pages, another company or a profile still stops the read. Find
+HR's company filter counts the company as the pill writes it: no capitals,
+punctuation, "Current company:" or legal ending (Sdn Bhd, Berhad, Ltd), a
+longer or shorter name, or one cut short with "…" (`hrCompanyChosen`);
+another company's name still stops it, and the message says what the filter
+bar showed instead (`test/worker.test.mjs`, `test/hrsearch.test.mjs`).
+
 **1.23.1: an offered filter is not a chosen one.** 1.22.1 took every
 `<label>` in Find HR's filter bar for a chosen value, so the label of a box
 LinkedIn offers but nobody ticked (a company suggested in the bar) counted as

@@ -100,7 +100,7 @@ func (m *Module) AddFileAs(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 
 // AddFormatted stores a formatted CV made by the app (a .docx) for a
 // candidate, in the caller's transaction; it is read and parsed like any CV,
-// so it can be compared with the original, and turned into a PDF. undo removes the stored file;
+// so it can be compared with the original, and turned into a PDF (as every Word CV is). undo removes the stored file;
 // call it if the transaction rolls back.
 func (m *Module) AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte, replace []string) (documentID string, undo func(), err error) {
 	doc, key, err := m.service.add(ctx, tx, tenantID, actorID, candidateID, "formatted", fileName,
@@ -110,10 +110,7 @@ func (m *Module) AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID,
 			_ = m.service.files.Delete(key)
 		}
 	}
-	if err == nil {
-		err = m.service.queuePdf(ctx, tx, tenantID, doc, key) // and as a PDF
-	}
-	return doc.ID, undo, err
+	return doc.ID, undo, err // its PDF copy is queued by add, as every Word CV's
 }
 
 // ReplaceFormatted saves a formatted CV made again from one the app made (an

@@ -35,9 +35,9 @@ func (s *Service) DeleteFormatted(ctx context.Context, p authz.Principal, id str
 			keys, err = s.deleteReference(ctx, tx, id)
 			return err
 		}
-		if row.Source != "formatted" {
+		if row.Source != "formatted" || (row.FirstSource != nil && *row.FirstSource != "formatted") {
 			return apperr.New(api.ErrorCodeDOCUMENTNOTDELETABLE,
-				"Only formatted CVs and reference files can be deleted; the candidate's own CVs are kept.")
+				"Only formatted CVs and reference files can be deleted; the candidate's own CVs are kept (one tagged formatted too).")
 		}
 		gone, err := q.DeleteFormattedDocument(ctx, id)
 		if err != nil {

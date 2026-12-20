@@ -64,7 +64,9 @@ type Document struct {
 	ReadOutdated  bool     // a candidate's CV read by older CV-reading rules than CVReader
 	ParsedProfile []byte   // JSON (api.ParsedProfile); only loaded for single-document reads
 	ReadWrong     *bool    // flagged "This was read wrong"; only loaded for single-document reads
-	PdfStatus     *string  // formatted CVs made by the app: queued, ready, failed
+	PdfStatus     *string  // a Word CV's PDF copy: queued, ready, failed
+	Main          bool     // the candidate's main CV (1.228.0)
+	UploadedAs    string   // what it was when added: source, unless tagged otherwise since
 	Salary        bool     // a formatted CV made with the salary (CVFile only)
 	// ReadingJob is how far the job reading it is ("waiting", "running",
 	// "held"), nil when none is left; worked out (ReadingKnown) only where

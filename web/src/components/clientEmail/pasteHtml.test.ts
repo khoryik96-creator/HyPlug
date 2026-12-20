@@ -34,6 +34,14 @@ describe("pasting into a message", () => {
     expect(box.querySelector("td")?.getAttribute("style")).toBe("border: 1px solid #c8c8d0; padding: 6px 8px; text-align: left; vertical-align: top");
   });
 
+  it("keeps a table's lines drawn one side at a time, as Outlook keeps them (1.228.1)", () => {
+    const box = parse(pastedHtml(`<table style="border-collapse:collapse;border:none"><tr><td style="border:solid #C8C8D0 1.0pt;border-left:none;padding:4.5pt">A</td>` +
+      `<td style="border-top:none;border-left:none;border-bottom:solid #C8C8D0 1.0pt;border-right:solid #C8C8D0 1.0pt">B</td></tr></table>`));
+    const [a, b] = [...box.querySelectorAll("td")];
+    expect(a?.getAttribute("style")).toBe("border: solid #C8C8D0 1.0pt; border-left: none; padding: 4.5pt");
+    expect(b?.getAttribute("style")).toBe("border-top: none; border-right: solid #C8C8D0 1.0pt; border-bottom: solid #C8C8D0 1.0pt; border-left: none");
+  });
+
   it("keeps none of HyPlug's marks: a pasted salary is words, not a field put in", () => {
     const html = pastedHtml(copied);
     expect(html).not.toMatch(/data-|title=|<span/);

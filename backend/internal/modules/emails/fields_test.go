@@ -81,6 +81,23 @@ func TestATableOfCandidatesKeepsItsLines(t *testing.T) {
 	assert.Equal(t, "Candidate  RM 9,000", TextFromHTML(out))
 }
 
+// A table as Outlook gives a sent message back (1.228.1): each cell's lines one side at a time
+// (top and left "none", bottom and right drawn), in a reply, a forward and a message saved.
+func TestATablesLinesKeptOneSideAtATime(t *testing.T) {
+	in := `<table border=1 cellspacing=0 cellpadding=0 style="border-collapse:collapse;border:none"><tr>` +
+		`<td width=120 style="width:90.0pt;border:solid #C8C8D0 1.0pt;padding:4.5pt 6.0pt">A</td>` +
+		`<td style="border:solid #C8C8D0 1.0pt;border-left:none;padding:4.5pt 6.0pt">B</td></tr><tr>` +
+		`<td style="border-top:none;border-left:none;border-bottom:solid #C8C8D0 1.0pt;border-right:solid #C8C8D0 1.0pt;padding:4.5pt 6.0pt">D</td>` +
+		`<td style="border-color:#C8C8D0;border-style:solid;border-width:0 1px 1px 0;border-right:url(x)">E</td></tr></table>`
+	for _, out := range []string{SanitizeHTML(in), sanitizeOutlookHTML(in)} {
+		assert.Contains(t, out, `<td style="border: solid #C8C8D0 1.0pt; border-left: none; padding: 4.5pt 6.0pt">B</td>`)
+		assert.Contains(t, out, `<td style="border-top: none; border-left: none; border-bottom: solid #C8C8D0 1.0pt; border-right: solid #C8C8D0 1.0pt; padding: 4.5pt 6.0pt">D</td>`,
+			"a cell inside keeps its lines")
+		assert.Contains(t, out, `border-color: #C8C8D0; border-style: solid; border-width: 0 1px 1px 0">E</td>`)
+		assert.NotContains(t, out, "url(", "a line draws, never loads")
+	}
+}
+
 // A column resized in the message keeps its width in the email sent (1.141.0).
 func TestATablesResizedColumnKeepsItsWidth(t *testing.T) {
 	in := `<table style="border-collapse:collapse"><tr><th style="border:1px solid #c8c8d0;width:180px" width="180">Notice period</th>` +

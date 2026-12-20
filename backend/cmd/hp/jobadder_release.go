@@ -23,27 +23,34 @@ import (
 )
 
 func runJobAdderRelease(ctx context.Context, args []string) error {
-	c := command{name: "jobadder-release", synopsis: "-company tnt_... [-dry-run]", min: 0, max: 0}
+	c := command{name: "jobadder-release", synopsis: "-company tnt_... [-dry-run] [-contacts keep,check|all]", min: 0, max: 0}
 	fs := c.flags()
 	company := fs.String("company", "", "the company whose archive holds the records (its tnt_ id)")
 	dry := fs.Bool("dry-run", false, "print what is held and what the release would make live; write nothing")
+	which := fs.String("contacts", "keep,check", "the contacts' health buckets made live (keep, check, moved, dead; all: every contact); "+
+		"contacts never scored (hp jobadder-contacts) are made live as before")
 	if _, err := c.parse(fs, args); err != nil {
 		return err
 	}
 	if !strings.HasPrefix(*company, "tnt_") {
 		return fmt.Errorf("-company is required: the company's tnt_ id; usage: hp %s %s", c.name, c.synopsis)
 	}
-	out, err := app.ReleaseJobAdder(ctx, os.Getenv, os.Stderr, jobadder.ReleaseOptions{Tenant: *company, DryRun: *dry, Progress: os.Stdout})
+	buckets, err := releaseBuckets(*which)
 	if err != nil {
 		return err
 	}
-	printJobAdderReleased(os.Stdout, *dry, out)
+	out, err := app.ReleaseJobAdder(ctx, os.Getenv, os.Stderr, jobadder.ReleaseOptions{Tenant: *company, DryRun: *dry, Progress: os.Stdout,
+		Buckets: buckets})
+	if err != nil {
+		return err
+	}
+	printJobAdderReleased(os.Stdout, *dry, buckets != nil, out)
 	return nil
 }
 
 // printJobAdderReleased says what was held and what the release did (or,
 // dry, would do).
-func printJobAdderReleased(w io.Writer, dry bool, r jobadder.Released) {
+func printJobAdderReleased(w io.Writer, dry, triage bool, r jobadder.Released) {
 	if !r.Holding {
 		_, _ = fmt.Fprintf(w, "\nthis company's JobAdder records were not held (no -archive-only run since the last release)\n")
 	}
@@ -59,7 +66,16 @@ func printJobAdderReleased(w io.Writer, dry bool, r jobadder.Released) {
 	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched, left as they are)\n", co.Added, co.Matched)
 	_, _ = fmt.Fprintf(w, "contacts          %d added, %d already in HyPlug (matched, left as they are), %d with no company (archive only)\n",
 		ct.Added, ct.Matched, ct.NoCompany)
+	if ct.Triaged > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d kept in the archive by their health bucket (moved or dead: release them with -contacts)\n", ct.Triaged)
+	}
+	if triage && r.ContactsScored == 0 && r.Contacts > 0 {
+		_, _ = fmt.Fprintf(w, "                  no contact was scored (hp jobadder-contacts), so every one was taken\n")
+	}
 	_, _ = fmt.Fprintf(w, "jobs              %d added, %d with no company (archive only)\n", j.Added, j.NoCompany)
+	if j.Relinked > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d already in HyPlug given their contact, released now\n", j.Relinked)
+	}
 	_, _ = fmt.Fprintf(w, "placements        %d added, %d with no job, %d with no start date (archive only)\n", pl.Added, pl.NoJob, pl.NoStartDate)
 	_, _ = fmt.Fprintf(w, "invoices          %d put on their jobs\n", c.Invoices.Updated)
 	if n := co.InBin + ct.InBin + j.InBin + pl.InBin; n > 0 {
@@ -70,4 +86,26 @@ func printJobAdderReleased(w io.Writer, dry bool, r jobadder.Released) {
 	if pl.FeesUnread > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d with a salary or fee HyPlug cannot hold as written (kept in the archive, not counted)\n", pl.FeesUnread)
 	}
+}
+
+// releaseBuckets reads -contacts: a list of buckets, or all (nil: every contact).
+func releaseBuckets(value string) ([]string, error) {
+	if strings.TrimSpace(value) == "all" {
+		return nil, nil
+	}
+	out := []string{}
+	for _, b := range strings.Split(value, ",") {
+		b = strings.TrimSpace(strings.TrimSuffix(b, "?"))
+		switch b {
+		case jobadder.BucketKeep, jobadder.BucketCheck, jobadder.BucketMoved, jobadder.BucketDead:
+			out = append(out, b)
+		case "":
+		default:
+			return nil, fmt.Errorf("-contacts: %q is no bucket (keep, check, moved, dead, or all)", b)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("-contacts: name a bucket (keep, check, moved, dead) or all")
+	}
+	return out, nil
 }

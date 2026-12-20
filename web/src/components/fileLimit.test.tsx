@@ -8,7 +8,7 @@ import { Documents } from "./Documents";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const doc = (i: number, source: Document["source"] = "original"): Document => ({
-  id: `doc_${String(i)}`, candidateId: "cand_1", source, fileName: `File ${String(i)}.pdf`, sizeBytes: 1000, contentType: "application/pdf",
+  id: `doc_${String(i)}`, candidateId: "cand_1", source, uploadedAs: source, main: false, fileName: `File ${String(i)}.pdf`, sizeBytes: 1000, contentType: "application/pdf",
   sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "pdf", errorMessage: null, extractionWarnings: [],
   parseStatus: "parsed", parseError: null, pdfStatus: null, createdAt: "2026-11-03T00:00:00Z", updatedAt: "2026-11-03T00:00:00Z",
 });

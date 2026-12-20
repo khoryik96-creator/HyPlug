@@ -55,6 +55,11 @@ describe("candidates in an email to the client", () => {
     expect(missingDetails([farid, nurul], withRemark)).toEqual(["Nurul Huda: Current salary, Expected salary, Location"]);
   });
 
+  it("call the current breakdown the Current/Last Drawn Salary Breakdown (1.228.2)", () => {
+    expect(DETAILS.find((d) => d.id === "currentBreakdown")?.label).toBe("Current/Last Drawn Salary Breakdown");
+    expect(DETAILS.find((d) => d.id === "currentBreakdown")?.token, "a template's field as before").toBe("[Current salary breakdown]");
+  });
+
   it("never let a name or value write HTML", () => {
     const html = blocksHtml([{ name: "<img src=x onerror=alert(1)>", values: { "[Notice period]": "<b>now</b>" } }], chosen);
     expect(html).not.toContain("<img");
@@ -74,5 +79,15 @@ describe("candidates in an email to the client", () => {
     ]);
     expect(profiles[0]?.choice).toEqual({ documentId: "d2", asPdf: true });
     expect(profiles.every((p) => p.label.includes("2026"))).toBe(true);
+  });
+
+  it("offer a Word CV of the candidate's own as its PDF too, once made, and never a PDF's PDF", () => {
+    const word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const profiles = profilesOf([
+      { id: "d1", source: "original", fileName: "Nurul Huda CV.docx", contentType: word, createdAt: "2026-11-01T00:00:00Z", pdfStatus: "ready" },
+      { id: "d2", source: "linkedin", fileName: "Profile.pdf", contentType: "application/pdf", createdAt: "2026-11-02T00:00:00Z", pdfStatus: null },
+    ] as Schemas["Document"][]);
+    expect(profiles.map((p) => p.label.split(" · ")[0])).toEqual(["LinkedIn: Profile.pdf", "Original: Nurul Huda CV.docx", "Original: Nurul Huda CV (PDF)"]);
+    expect(profiles[2]?.choice).toEqual({ documentId: "d1", asPdf: true });
   });
 });

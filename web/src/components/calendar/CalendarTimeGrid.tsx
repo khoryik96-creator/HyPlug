@@ -91,7 +91,7 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove, canMo
   // Week columns share a wall-clock axis. Use a fixed UTC reference for its
   // labels so a lost or repeated DST hour cannot shift the other days' rows.
   const weekHour = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
-  const labelFor = (index: number) => week ? weekHour.format(index * hour) : timeLabel(atHour(from, index, false).toISOString());
+  const labelFor = (index: number, half = false) => week ? weekHour.format(index * hour + (half ? hour / 2 : 0)) : timeLabel(new Date(atHour(from, index, false).getTime() + (half ? hour / 2 : 0)).toISOString());
   // What the hour rows show: "9 AM", as Outlook writes them (labelFor names the slot buttons).
   const weekHourShort = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", hour: "numeric" });
   const shownHour = (index: number) => week ? weekHourShort.format(index * hour) : atHour(from, index, false).toLocaleTimeString(undefined, { hour: "numeric" });
@@ -153,8 +153,11 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove, canMo
               const slot = atHour(column.from, index, week);
               const available = !week || slot.getHours() === index;
               return <div key={index} className="calendar-hour" style={{ height: height(index) }}>
+                {/* The hour's top half starts at :00, its bottom half at :30 (1.228.3). */}
                 {onCreate && available && <button type="button" aria-label={`New appointment ${week ? dateLabel(column.day) + " " : ""}at ${labelFor(index)}`}
                   onClick={() => { onCreate(slot); }}/>}
+                {onCreate && available && <button type="button" aria-label={`New appointment ${week ? dateLabel(column.day) + " " : ""}at ${labelFor(index, true)}`}
+                  onClick={() => { onCreate(new Date(slot.getTime() + hour / 2)); }}/>}
               </div>;
             })}
             <div className="calendar-day-timed">

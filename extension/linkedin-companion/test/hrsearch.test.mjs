@@ -85,3 +85,98 @@ test('the label of a box nobody ticked is not a chosen value', () => {
   assert.equal(page([box('Malaysia', true)]).peopleCountrySelected('Malaysia'), true);
   assert.equal(page([label('Malaysia', 'c1')]).peopleCountrySelected('Malaysia'), true, 'a label pill (its control out of sight) still is');
 });
+
+test('the company as the filter pill writes it counts: capitals, Sdn Bhd or Berhad, a longer or cut-short name (companion 1.23.2)', () => {
+  for (const shown of ['RYT BANK', 'Ryt Bank Berhad', 'Ryt Bank Sdn. Bhd.', 'Ryt Bank Malaysia', 'Current company: Ryt Bank', 'Ryt Ba…']) {
+    const read = page([pill('People'), pill('Malaysia'), pill(shown)]).readHRSearch('Ryt Bank', 'Malaysia', 'talent acquisition');
+    assert.equal(read.wait_stage, undefined, shown);
+  }
+  assert.equal(page([pill('People'), pill('Malaysia'), pill('Contoh Verify')]).readHRSearch('Contoh Verify Technology Sdn Bhd', 'Malaysia', 'talent acquisition').people.length, 1,
+    "HyPlug's longer name for the company LinkedIn shows shorter");
+});
+
+test('another company, a name too short to tell, or none still stops the read, saying what was shown (companion 1.23.2)', () => {
+  for (const shown of ['Sampel Bank', 'Bank Rakyat', 'Ryt', 'Rytech Holdings']) {
+    const read = page([pill('People'), pill('Malaysia'), pill(shown)]).readHRSearch('Ryt Bank', 'Malaysia', 'talent acquisition');
+    assert.equal(read.wait_stage, 'company_filter', shown);
+  }
+  const read = page([pill('People'), pill('Malaysia'), pill('Sampel Bank')]).readHRSearch('Ryt Bank', 'Malaysia', 'talent acquisition');
+  assert.deepEqual([...read.shown], ['malaysia', 'sampel bank']);
+});
+
+// As LinkedIn drew a people search on 19 December 2026 (from a page sample: no names; these people are made up): the
+// filter bar above <main>, and each result one link to the profile around the whole card. The name is a "link" span in
+// the card's first line ("Ana Example • 2nd"), then the title and the place, then mutual connections and a Connect or
+// Follow button, all inside that link.
+const modernCard = (slug, name, title, place, first = false) => `<div${first ? ' componentkey="SearchResults_FirstResult_people"' : ''}>
+  <div role="listitem"><div><a href="https://www.linkedin.com/in/${slug}?miniProfileUrn=urn" componentkey="card-${slug}"><div>
+    <div><div>${name}<svg aria-label="Premium" role="img"></svg></div>
+      <figure aria-hidden="true"><img alt=""></figure>
+      <div><p><span role="link" tabindex="0">${name}<span></span><span aria-label="Premium" role="img"><svg aria-hidden="true"></svg></span></span>
+          <span><span>• 2nd</span></span></p>
+        <div><p><span>${title}</span></p></div>
+        <div><p><span>${place}</span></p></div></div>
+      <div><div><button aria-label="Invite ${name} to connect" type="button"><span><svg></svg><span>Connect</span></span></button></div></div></div>
+    <div><ul role="presentation"><li><figure aria-hidden="true"><img alt=""></figure></li></ul>
+      <div><p><span>, &amp; <span role="link" tabindex="0">Siti Contoh</span> <span role="link" tabindex="0">12 other mutual connections</span></span></p></div></div>
+  </div></a></div><hr role="presentation"></div></div>`;
+const modernCards = [
+  modernCard('ana-example', 'Ana Example', 'Recruiter | Hiring Engineers | Talent Acquisition @ Contoh Verify', 'Penang, Malaysia', true),
+  modernCard('ben-example', 'Ben Example', 'Client Services Manager at Contoh Verify', 'Kuala Lumpur, Malaysia'),
+  modernCard('chandra-example', 'Chandra Example', 'Senior Manager, Talent Acquisition at Contoh Verify', 'Bayan Lepas, Penang, Malaysia'),
+];
+
+function modernPage(filters, {next = 'visible', bar = true, find} = {}) {
+  const dom = new JSDOM(`<header>${bar ? `<div componentkey="SearchResults_SearchResultsFilterBar">${filters.join('')}</div>` : ''}</header>
+  <main id="workspace"><section aria-label="Primary content"><div data-testid="lazy-column">
+    <a href="https://www.linkedin.com/talent/upsell"><p>Search with Recruiter</p></a>
+    <div role="list">${modernCards.join('')}</div>
+    <div><button data-testid="pagination-controls-prev-button-hidden" type="button"><span>Previous</span></button>
+      <ul data-testid="pagination-controls-list"><li><button aria-current="true" aria-label="Page 1" type="button"><span>1</span></button></li>
+        <li><button aria-current="false" aria-label="Page 2" type="button"><span>2</span></button></li></ul>
+      <button data-testid="pagination-controls-next-button-${next}" type="button"><span>Next</span></button></div>
+  </div></section></main>`,
+  {url: 'https://www.linkedin.com/search/results/people/?currentCompany=%5B%22123%22%5D&geoUrn=%5B%22106808692%22%5D', runScripts: 'outside-only'});
+  const {window} = dom;
+  window.Element.prototype.getClientRects = function () { return [{}]; };
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', {get() { return this.textContent; }});
+  window.eval(source);
+  if (find) window.HyplugFind.use(find); // page locations HyPlug serves (an applied fix)
+  return window.SourcerReader;
+}
+
+test("LinkedIn's cards that are one link to the profile: each person's link and name, never the card's words (companion 1.23.3)", () => {
+  const read = modernPage(asShown).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition,recruiter');
+  assert.equal(read.loading, undefined, JSON.stringify(read));
+  assert.deepEqual(JSON.parse(JSON.stringify(read.people)), [
+    {url: 'https://www.linkedin.com/in/ana-example', name: 'Ana Example', title: 'Recruiter | Hiring Engineers | Talent Acquisition @ Contoh Verify',
+      location: 'Penang, Malaysia', matched: 'talent acquisition, recruiter'},
+    {url: 'https://www.linkedin.com/in/chandra-example', name: 'Chandra Example', title: 'Senior Manager, Talent Acquisition at Contoh Verify',
+      location: 'Bayan Lepas, Penang, Malaysia', matched: 'talent acquisition'},
+  ]);
+  assert.equal(read.signature.split('|').length, 3, 'every card read, the one whose title matches no keyword too');
+  assert.equal(read.hasNext, true);
+});
+
+test('a fix taking the card-wide link for the name still reads only the name (the suggestion of 19 December 2026)', () => {
+  const find = {'hr.cardName': ['div[role="list"] a[href*="/in/"]', 'a[href*="/in/"]', '.entity-result__title-text a[href*="/in/"]']};
+  const read = modernPage(asShown, {find}).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition');
+  assert.deepEqual(Array.from(read.people, p => p.name), ['Ana Example', 'Chandra Example']);
+});
+
+test("the last page's hidden Next arrow is no next page (companion 1.23.3)", () => {
+  assert.equal(modernPage(asShown, {next: 'hidden'}).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition').hasNext, false);
+});
+
+test('a company filter not chosen says what the bar showed, or that there was no bar (companion 1.23.3)', () => {
+  const box = (value, ticked) => `<label><input type="checkbox"${ticked ? ' checked' : ''} aria-label="Filter by ${value}">${value}</label>`;
+  const offered = modernPage([pill('People'), box('Malaysia', true), box('Contoh Verify', false)]).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition');
+  assert.equal(offered.wait_stage, 'company_filter');
+  assert.deepEqual([...offered.shown], ['malaysia']);
+  assert.deepEqual([...offered.said], ['malaysia', 'contoh verify'], 'the company LinkedIn showed, not as chosen');
+  assert.equal(offered.bar, true);
+  const none = modernPage(asShown, {bar: false}).readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition');
+  assert.equal(none.wait_stage, 'company_filter');
+  assert.equal(none.bar, false);
+  assert.deepEqual([...none.said], []);
+});

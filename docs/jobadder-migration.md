@@ -357,6 +357,69 @@ the CV reader learns from, 1.194.0).
 Audited with ids, counts and field names only (`jobadder.cvs_queued`,
 `jobadder.cv_read`, `jobadder.cv_fixes_decided`): no names, values or salary.
 
+## Implemented: cleaning up the contacts before they go live (1.226.0)
+
+Of the ~30,000 contacts JobAdder kept, many have left their company, moved
+on, or were never real (a role or a company typed as a name, a personal
+email). Before they are made live they are scored and sorted (the proposal:
+docs/contact-cleanup-proposal.md on its branch).
+
+**Scoring.** `hp jobadder-contacts -company tnt_... [-recent 3] [-dead 5]
+[-no-dns] [-dry-run]` reads every archive contact not yet live with what
+says how current they are: the jobs that name them as the contact and the
+placements on those jobs (how many, and the newest job or start date), their
+own created and updated dates, their company's website, and every other
+contact (the same email, or the same name at the same company). Each email
+domain is asked once whether it receives mail, by the contacts module's own
+email check (passed in from `internal/app`; eight at a time); no email is
+sent, nothing is paid for and no AI runs. `-no-dns` asks nothing (an address
+well written is "not checked").
+
+The rules (`ContactHealth`, `domain_health.go`, unit tested) give a score of
+0 to 100 and one bucket, each with its reasons in plain words:
+
+- **keep**: active in the last `-recent` years (3), a working email at their
+  company's domain, a real name, and no duplicate;
+- **check**: anything that is neither clear nor gone (a personal email, an
+  email not checked, quiet for a while, one name, a duplicate);
+- **moved**: gave jobs or placements, but their email no longer works, is at
+  another company's domain, or they are not recent: the company is worth a
+  call, the person likely is not;
+- **dead**: nothing ever with them, and nothing for `-dead` years (5), or an
+  email gone and nothing recent.
+
+The score, bucket, reasons, email status, last active date and history are
+kept per contact (`jobadder_contact_health`, migration 00319, row-level
+security), replaced at every run; the command prints the counts per bucket,
+the reasons given most and the companies with most contacts moved or dead,
+and audits the counts (`jobadder.contacts_scored`). A dry run keeps nothing.
+
+**Releasing with triage.** `hp jobadder-release -company tnt_...
+[-contacts keep,check]` makes only the contacts of those buckets live
+(`-contacts all` takes every one); the others stay in the archive, left out
+as `triaged`, and later imports keep them there, until a release that takes
+their bucket. A contact never scored goes live as before. Their jobs are
+made without a contact, as for any contact not live; a later release that
+brings the contact in gives those jobs their contact (unless the job was
+changed in HyPlug since), counted as "given their contact".
+
+**Scores stay current** (1.226.1). Each score remembers the record it
+scored (its SHA-256, migration 00320). When some contacts are scored, a
+release with triage refuses to run while any contact it may make live is
+new or changed since (a later import brought a newer extraction): run
+`hp jobadder-contacts` again, or release with `-contacts all`. When none is
+scored, every contact goes live, and the release says so. The scores of
+contacts made live are dropped. The scores are read with candidate scope
+All only, as the archive (their reasons can quote a name). Contacts kept
+back are counted in the run's counts and audits ("triaged") and printed by
+later imports.
+
+**Websites.** A company's website that is not one (N/A, -, words) or is a
+page elsewhere (Facebook, LinkedIn, a free site builder) is not compared
+with the email; an email at the country domain of the website's name (or
+the other way round: maju.com.my and maju.com) is the company's own. Nothing is deleted:
+dead contacts stay in the archive.
+
 ## Remaining projection, import and reconciliation
 
 ```mermaid

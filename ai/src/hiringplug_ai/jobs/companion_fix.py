@@ -13,6 +13,11 @@ refuse or the browser could not read, or a list finding nothing or most of
 the page, is dropped. Kept ones go first, the old ones after them (another
 layout may still use them). Go (companion.fix_suggested) keeps them for an
 owner or admin to apply. The log says how many, never the sample.
+
+Since 1.229.2 a place is checked for its kind of thing (companion_fix_kinds):
+a selector finding something else (the card around a name, the list around
+the cards) is dropped, a place whose selectors find only something else
+counts as gone, and the AI is told what kind of thing each place finds.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ from ..contracts import (
 )
 from ..providers import ProviderError
 from ..queue import FollowUp
+from . import companion_fix_kinds as kinds
 
 if TYPE_CHECKING:
     from . import Deps
@@ -62,6 +68,8 @@ SYSTEM = (
     "finding the same kind of thing the old ones did. Prefer stable attributes (role, aria-label, "
     "componentkey, data-testid, data-view-name, data-test-*) and the page's structure over class names "
     'that look generated (such as "b9rkva"). Never use a shape ("Aa·5") or a {{...}} value in a selector. '
+    "Each place says what kind of thing it finds: a selector finding something else (the card around a name, "
+    "the list around the cards, the block around a button) is refused. "
     f"At most {NEW_PER_PLACE} selectors a place, each under {MAX_SELECTOR} characters, plain CSS only. "
     "Leave out a place you cannot find on the page.\n"
     'Answer with JSON only: {"fixes": {"<place>": ["selector", ...]}}.'
@@ -110,16 +118,16 @@ def readable(selector: str) -> str:
     return ID_IN_VALUE.sub(by_ends, selector).replace("{id}", "0")
 
 
-def found(soup: BeautifulSoup, selectors: Sequence[str]) -> int | None:
-    """How many elements any of the selectors finds in the sample; None when one cannot be read."""
-    seen: set[int] = set()
+def elements(soup: BeautifulSoup, selectors: Sequence[str]) -> list[Tag] | None:
+    """The elements any of the selectors finds in the sample, in page order; None when one cannot be read."""
+    seen: dict[int, Tag] = {}
     for s in selectors:
         try:
             for el in soup.select(readable(s)):
-                seen.add(id(el))
+                seen.setdefault(id(el), el)
         except (soupsieve.SelectorSyntaxError, ValueError, NotImplementedError):
             return None
-    return len(seen)
+    return list(seen.values())
 
 
 def too_many(count: int, nodes: int) -> bool:
@@ -143,7 +151,11 @@ def outline(nodes: Sequence[CompanionSampleNode]) -> str:
 
 
 def prompt(read: str, missing: dict[str, list[str]], nodes: Sequence[CompanionSampleNode]) -> str:
-    places = "\n".join(f"- {key}: {json.dumps(sels)}" for key, sels in missing.items())
+    def place(key: str, sels: list[str]) -> str:
+        what = kinds.says(key)
+        return f"- {key}{f' ({what})' if what else ''}: {json.dumps(sels)}"
+
+    places = "\n".join(place(key, sels) for key, sels in missing.items())
     return (
         f"The read: {read}\n\nPlaces that now find nothing, with their old selectors:\n{places}\n\n"
         f"The page now:\n{outline(nodes)}"
@@ -162,8 +174,10 @@ def answer_of(text: str) -> dict[str, Any]:
     return fixes
 
 
-def checked(soup: BeautifulSoup, nodes: int, old: list[str], suggested: Any) -> tuple[list[str], int] | None:
-    """A place's new selectors (the suggested ones that find something, then the old) and how many they
+def checked(
+    soup: BeautifulSoup, nodes: int, key: str, old: list[str], suggested: Any, *, cards: Sequence[Tag] = ()
+) -> tuple[list[str], list[Tag]] | None:
+    """A place's new selectors (the suggested ones finding its kind of thing, then the old) and what they
     find, or None when the suggestion fails the check."""
     if not isinstance(suggested, list):
         return None
@@ -172,25 +186,28 @@ def checked(soup: BeautifulSoup, nodes: int, old: list[str], suggested: Any) -> 
         if not isinstance(raw, str) or not allowed(raw.strip()):
             return None
         s = raw.strip()
-        count = found(soup, [s])
-        if count is None:
+        got = elements(soup, [s])
+        if got is None:
             return None  # one the browser could not read: none of them
-        if count and s not in new and s not in old:
+        if got and s not in new and s not in old and kinds.fits(key, got, old, cards):
             new.append(s)
     if not new:
         return None
-    count = found(soup, new) or 0
-    if count == 0 or too_many(count, nodes):
+    got = elements(soup, new) or []
+    if not got or too_many(len(got), nodes) or not kinds.fits(key, got, old, cards):
         return None
-    return (new + [s for s in old if s not in new])[:MAX_LIST], count
+    return (new + [s for s in old if s not in new])[:MAX_LIST], got
 
 
 def run(payload: CompanionSuggestFixJob, deps: Deps) -> list[FollowUp]:
     soup = soup_of(payload.nodes)
     nodes = len(payload.nodes)
     old = {p.key: [s.root for s in p.selectors] for p in payload.places}
-    # A place finding nothing in the sample is gone (one the browser cannot read counts as gone too).
-    missing = {key: sels for key, sels in old.items() if not found(soup, sels)}
+    now = {key: elements(soup, sels) for key, sels in old.items()}
+    # A place finding nothing of its kind in the sample is gone (one the browser cannot read counts as gone
+    # too); result cards are fixed first, so a name is checked to be in one.
+    missing = {key: sels for key, sels in old.items() if not kinds.some_fit(key, now[key])}
+    missing = dict(sorted(missing.items(), key=lambda kv: kinds.kind_of(kv[0]) != "card"))
     proposals: list[dict[str, Any]] = []
     error = model = None
     input_tokens = output_tokens = 0
@@ -207,11 +224,12 @@ def run(payload: CompanionSuggestFixJob, deps: Deps) -> list[FollowUp]:
                 )
                 model, input_tokens, output_tokens = done.model, done.input_tokens, done.output_tokens
                 fixes = answer_of(done.text)
-                for key, sels in missing.items():
-                    got = checked(soup, nodes, sels, fixes.get(key))
+                for key, sels in missing.items():  # none of its kind found before
+                    got = checked(soup, nodes, key, sels, fixes.get(key), cards=kinds.cards_for(key, now))
                     if got:
+                        now[key] = got[1]  # a fixed card place: its names are checked to be in its cards
                         proposals.append(
-                            {"key": key, "selectors": got[0], "foundBefore": 0, "foundAfter": got[1]}
+                            {"key": key, "selectors": got[0], "foundBefore": 0, "foundAfter": len(got[1])}
                         )
         except ProviderError as exc:
             error = str(exc)

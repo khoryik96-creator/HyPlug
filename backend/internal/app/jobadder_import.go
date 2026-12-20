@@ -37,6 +37,18 @@ func ReleaseJobAdder(ctx context.Context, getenv func(string) string, log io.Wri
 	return out, err
 }
 
+// ScoreJobAdderContacts runs hp jobadder-contacts (1.226.0) with the server's
+// settings: its database, and the network to ask email domains about mail.
+func ScoreJobAdderContacts(ctx context.Context, getenv func(string) string, log io.Writer, opts jobadder.HealthOptions) (jobadder.HealthReport, error) {
+	var out jobadder.HealthReport
+	err := withJobAdder(ctx, getenv, log, func(m *jobadder.Module) error {
+		var err error
+		out, err = m.ScoreContacts(ctx, opts)
+		return err
+	})
+	return out, err
+}
+
 // ClearJobAdder runs hp jobadder-clear (1.205.0) with the server's
 // settings: its database and its file store (the files removed there too).
 func ClearJobAdder(ctx context.Context, getenv func(string) string, log io.Writer, opts jobadder.ClearOptions) (jobadder.Cleared, error) {

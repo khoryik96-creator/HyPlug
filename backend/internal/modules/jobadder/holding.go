@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,13 @@ import (
 // Held is why a record is only in the archive: -archive-only held it,
 // until hp jobadder-release.
 const Held = "held"
+
+// errScoresOld: a release with triage would sort contacts by scores older than their records.
+var errScoresOld = errors.New("contacts not scored on their newest record")
+
+// Triaged is why a contact is only in the archive: a release with triage
+// left its health bucket out (1.226.0), until a release that takes it.
+const Triaged = "triaged"
 
 // startHold starts the company's hold (-archive-only) and reads whether
 // its records are held, in the run's first transaction.
@@ -52,6 +60,10 @@ type ReleaseOptions struct {
 	Tenant   string
 	DryRun   bool // count what would be made live, write nothing
 	Progress io.Writer
+	// Buckets are the contacts' health buckets made live (1.226.0: keep and check, say); nil:
+	// every contact, those left out by an earlier triage too. When no contact is scored, every
+	// one is made live; when some are, every one must be (hp jobadder-contacts again).
+	Buckets []string
 }
 
 // Released is what a release did (or, dry, would do): what was held, and
@@ -60,6 +72,7 @@ type Released struct {
 	Holding                                             bool
 	Companies, Contacts, Jobs, Placements, InvoicesHeld int // held before the release (invoices: on no job yet)
 	Counts                                              ImportCounts
+	ContactsScored                                      int // of those a release with triage may make live, the contacts with a score
 }
 
 // Release makes live what the company's archive holds, and ends its hold.
@@ -68,7 +81,13 @@ func (s *Service) Release(ctx context.Context, opts ReleaseOptions) (Released, e
 		opts.Progress = io.Discard
 	}
 	im := &importer{s: s, opts: ImportOptions{Tenant: opts.Tenant, DryRun: opts.DryRun, Progress: opts.Progress},
-		who: authz.System(opts.Tenant), companyInBin: map[string]bool{}}
+		who: authz.System(opts.Tenant), companyInBin: map[string]bool{}, releasing: true}
+	if opts.Buckets != nil {
+		im.triage = map[string]bool{}
+		for _, b := range opts.Buckets {
+			im.triage[b] = true
+		}
+	}
 	if err := im.checkCompany(ctx); err != nil {
 		return Released{}, err
 	}
@@ -121,6 +140,17 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 				out.Placements = int(c.Held)
 			}
 		}
+		if im.triage != nil {
+			sc, err := q.CountJobadderContactScores(ctx)
+			if err != nil {
+				return err
+			}
+			out.ContactsScored = int(sc.Scored)
+			if sc.Scored > 0 && sc.NotScored > 0 {
+				return fmt.Errorf("%w: %d contacts are new or changed since they were scored: run hp jobadder-contacts again first, "+
+					"or release with -contacts all", errScoresOld, sc.NotScored)
+			}
+		}
 		n, err := q.CountJobadderInvoicesOnNoJob(ctx)
 		out.InvoicesHeld = int(n)
 		if err != nil {
@@ -138,7 +168,13 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 		write  func(context.Context, pgx.Tx, []rec) error
 	}{{"companies", im.writeCompanies}, {"contacts", im.writeContacts}, {"jobs", im.writeJobs}, {"placements", im.writePlacements}} {
 		im.say("Releasing %s…", step.entity)
-		if err := im.eachHeld(ctx, step.entity, step.write); err != nil {
+		if err := im.eachHeld(ctx, step.entity, false, step.write); err != nil {
+			return err
+		}
+	}
+	if len(im.untriaged) > 0 {
+		im.say("Giving jobs their contacts released now…")
+		if err := im.eachHeld(ctx, "jobs", true, im.relinkJobs); err != nil {
 			return err
 		}
 	}
@@ -156,6 +192,9 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 		if err := q.EndJobadderHold(ctx); err != nil {
 			return err
 		}
+		if err := q.DropLiveJobadderContactHealth(ctx); err != nil { // made live: HyPlug's now
+			return err
+		}
 		if err := q.FinishJobadderImport(ctx, store.FinishJobadderImportParams{ID: im.run, Counts: raw}); err != nil {
 			return err
 		}
@@ -166,12 +205,15 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 // eachHeld hands an entity's held records to write, a batch at a time,
 // each batch in one write transaction, as an import reads them from the
 // export (the record as extracted, its pay apart, and what was kept of it).
-func (im *importer) eachHeld(ctx context.Context, entity string, write func(context.Context, pgx.Tx, []rec) error) error {
+// With live, the records of the entity made live instead.
+func (im *importer) eachHeld(ctx context.Context, entity string, live bool, write func(context.Context, pgx.Tx, []rec) error) error {
 	after := ""
 	for {
 		n := 0
 		err := im.write(ctx, func(tx pgx.Tx) error {
-			rows, err := store.New(tx).JobadderHeldRecords(ctx, store.JobadderHeldRecordsParams{Entity: entity, AfterID: after, RowLimit: batchSize})
+			// Contacts left out by an earlier triage come round again: this release may take their bucket.
+			rows, err := store.New(tx).JobadderHeldRecords(ctx, store.JobadderHeldRecordsParams{Entity: entity, AfterID: after, RowLimit: batchSize,
+				WithTriaged: entity == "contacts", Live: live})
 			if err != nil || len(rows) == 0 {
 				return err
 			}
@@ -218,4 +260,25 @@ func (im *importer) linkInvoices(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+// relinkJobs gives the live jobs of a batch the contacts this release made
+// live after an earlier triage kept them back (their jobs went live without
+// them). A job released in this run has them already; one changed in HyPlug
+// since is left as it is, as by any run.
+func (im *importer) relinkJobs(ctx context.Context, tx pgx.Tx, batch []rec) error {
+	var again []rec
+	for _, r := range batch {
+		if im.releasedJobs[r.jobadderID] {
+			continue
+		}
+		if j := ReadJob(r.raw); j.Contact.ID != "" && im.untriaged[j.Contact.ID] {
+			r.again = true
+			again = append(again, r)
+		}
+	}
+	if len(again) == 0 {
+		return nil
+	}
+	return im.writeJobs(ctx, tx, again)
 }

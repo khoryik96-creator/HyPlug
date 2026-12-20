@@ -67,13 +67,13 @@ describe("SalaryPanel", () => {
           compensation: {
             version: 1, updatedAt: "2026-11-01T00:00:00Z",
             currentSalary: { amount: "9400.00", currency: "MYR", period: "month", description: "9000, 400 allowance, 1 month bonus",
-              breakdown: "RM 9,000 + RM 400 fixed allowance + 1 month of performance bonus per month" },
+              breakdown: "RM 9,000 + RM 400 fixed allowance per month + 1 month of performance bonus" },
             expectedSalary: null,
           },
         }}
       />,
     );
-    const shown = screen.getByText("RM 9,000 + RM 400 fixed allowance + 1 month of performance bonus per month");
+    const shown = screen.getByText("RM 9,000 + RM 400 fixed allowance per month + 1 month of performance bonus");
     expect(shown.getAttribute("title")).toBe("As typed: 9000, 400 allowance, 1 month bonus");
   });
 });

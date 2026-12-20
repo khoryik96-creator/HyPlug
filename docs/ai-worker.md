@@ -429,7 +429,13 @@ only code that touches it). In CV Studio's own order:
    there; the reference stands in for it so a file sent to a client does not
    name the candidate).
 
-**About Him / Her.** As CV Studio does while formatting (cv-format.js,
+**About Him / Her.** The box is plain light purple (1.227.0): the template
+drew it on a picture (a faded open mouth and hands), which generate.js now
+swaps for a filled rectangle of the same size and ground colour, in the
+drawing and in Word's older copy, and leaves the picture out of the Word
+file, the copy packed in the older drawing's o:gfxdata too (a formatted CV is
+about 40 KB, not nearly 500 KB). A CV formatted before keeps its picture
+until it is formatted again. As CV Studio does while formatting (cv-format.js,
 `requestFormattingSummary`), the summary box is written by the AI from the
 CV unless the person turns it off (the CV's own summary is then kept):
 short (4-5 points), normal (6-7) or detailed (8-10), bringing out CV
@@ -743,8 +749,21 @@ asks the agency's provider for at most 4 new selectors for each place that
 found nothing, and keeps a suggestion only when every selector is safe
 (the companion's own check: no markup, at most 300 characters) and readable,
 and together they find something but not an absurd number (more than a third
-of the sample, at least 10, at most 200). It sends back `proposed` (with the
-counts before and after), `no_safe_fix` or `failed`; Go
+of the sample, at least 10, at most 200). Since 1.229.2 each place also has a
+kind (`jobs/companion_fix_kinds.py`: a name, a line of text, a result card, a
+region, a control, a field, or any), and a selector is kept only when what it
+finds is that kind of thing: a name or a line is one short line with no
+button, picture or list inside (never the card around it), a card holds no
+other result and none is inside another, a region is found a few times at
+most, a control is pressable and holds no other, a field is a box to type
+in; a name or line of a result (hr.cardName...) is inside one, one per card;
+a link to a profile stays one. A place whose selectors find only something
+else counts as gone too, and the AI is told each place's kind. (On 19
+December 2026 a suggestion for Find HR's names found the link LinkedIn draws
+around each whole card, and was offered: it is refused now.) A new page
+location needs its kind (a test compares the list with
+`pagelocations.json`). It sends back `proposed` (with the counts before and
+after), `no_safe_fix` or `failed`; Go
 (`companion.fix_suggested`) checks them again, records the tokens and keeps
 the fix for the owner to apply or dismiss. Logs and the audit log hold keys
 and counts, never the sample's words.

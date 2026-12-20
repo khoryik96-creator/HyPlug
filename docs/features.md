@@ -576,6 +576,11 @@ joined and refused (and why). Whoever runs the server can import with
 `-archive-only` (companies, contacts, jobs, placements and invoices held in
 the archive until `hp jobadder-release`) and remove what never went live with
 `hp jobadder-clear` (`-dry-run` first, then `-yes`).
+Before the contacts go live, `hp jobadder-contacts` scores each one and sorts
+it into keep, check, moved or dead with its reasons (how recent, whether the
+email still receives mail, a personal email, a duplicate), and
+`hp jobadder-release -contacts keep,check` makes only those live; the others
+wait in the archive.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
@@ -585,6 +590,16 @@ two versions next to each other, PDFs as they look and Word files as text, with
 the differences read from them on top: fields that disagree, jobs whose title
 or dates changed (matched by employer), jobs and skills only one version has.
 That is the check before sending a formatted CV to a client.
+
+**Tagging CVs** ✅ (1.228.0). From a CV's ⋯ menu on CV and files, one CV is
+made the candidate's **main CV**: marked "Main CV", first in its list, and the
+one opened on their CV and files, beside calls and in the CV pane (with none,
+the newest CV they sent). A CV uploaded as the candidate's own that is really
+a formatted CV (or the other way round) is **tagged as a formatted CV** (or as
+the candidate's own), within the limits of 4 and 3; search by meaning and job
+matching follow, as when a CV goes to the Bin. A CV the candidate sent stays
+theirs to keep: tagged formatted, it still cannot be deleted. Every change is
+in the audit log.
 
 **CV files** ✅: CVs and job descriptions come in the files CV Studio takes:
 PDF, Word (.docx and .doc), text (.txt), RTF, OpenDocument text (.odt), and
@@ -2460,7 +2475,7 @@ the ad you are viewing, and AI-suggested titles.
   email that shows salary is hidden from roles that may not see salaries
   (the database enforces it), unless Settings → Salary in emails says
   everyone who may read emails sees it. **Attachments**: the candidate's CVs
-  from the ATS (a formatted CV as PDF once made) and files from your computer,
+  from the ATS (a Word CV, formatted or the candidate's own, uploaded or made here, as PDF too once its copy is made: 1.227.1) and files from your computer,
   up to 10 files and 20 MB in all (the files show as chips under the message;
   past either limit a red line says so and Send waits, 1.133.0). The form is
   compact, and Outlook's draft window is laid out the same: the template with
@@ -2495,7 +2510,13 @@ the ad you are viewing, and AI-suggested titles.
   never counted as not on record. A table's column is made wider or
   narrower by dragging its right edge, as in Outlook (1.141.0); letting go
   keeps every column at the width shown, and the email keeps the widths
-  (1.142.0). The CVs going with the email are listed under **Attachments** by
+  (1.142.0). A table's lines drawn one side at a time (as Outlook keeps a
+  sent table, in a reply or forward) are kept too (1.228.1). Inserting the
+  candidates again puts a new table (or blocks) below the last one, never
+  in its place; choosing fewer or reordering them changes every one
+  (1.228.1). **Ctrl+Z** (⌘Z) undoes every change to the message, and
+  **Ctrl+Y** or Ctrl+Shift+Z redoes it: typing (a burst of words a step),
+  a field, banner or table put in, a column resized, a paste (1.228.1). The CVs going with the email are listed under **Attachments** by
   name ("Siti Aisyah: Siti_CV.pdf", a Word profile going as PDF named as the
   PDF) and counted there; a click opens one to check before sending, or
   downloads it when it has no preview (1.142.0). Each candidate's own values go in, editable; what is not on

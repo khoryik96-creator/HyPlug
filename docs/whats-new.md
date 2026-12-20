@@ -19,10 +19,54 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.225.0
+## 1.230.0
 
 - Drag a candidate, CV, job, company or contact onto Bola's ball (or into the open chat) with the small orb beside its name. A candidate or CV is summarised and matched to your open jobs; a job finds candidates; a company or contact gets its own question.
 - On a computer only, not on a phone. Folder rows can be dropped too, one at a time. Bola reads only what you may see, and never salary, contact details or names.
+
+## 1.229.2
+
+- Find HR reads LinkedIn's new search results again (it stopped with "LinkedIn did not finish loading"); update the companion to 1.23.3 (Settings › LinkedIn companion).
+- A suggested fix under LinkedIn changed a page is now offered only when it finds the right thing (a name, not the whole card around it). Dismiss the Find HR suggestion shown before this update.
+
+## 1.229.1
+
+- Find HR no longer stops with "The LinkedIn tab was changed or closed" when LinkedIn adds options to a company page or moves it to the company's own name, and it accepts the company filter as LinkedIn writes it (Berhad, capitals, a longer name).
+- Update the companion to 1.23.2 (Settings › LinkedIn companion).
+
+## 1.229.0
+
+- In the calendar, click the lower half of an hour to start an appointment at half past. A new appointment offers 15, 30, 45 or 60 minutes in one click, and the next one starts with the length you picked last.
+
+## 1.228.2
+
+- Salary breakdowns write a bonus in months the same way: "3 months avg bonus" or "3 months variable bonus" reads "average 3 months of performance bonus" or "3 months of performance bonus", unless it is a 13th month, fixed or contractual bonus; "per month" now follows the monthly pay, never a bonus.
+- In an email's candidate details, "Current breakdown" is now called "Current/Last Drawn Salary Breakdown".
+
+## 1.228.1
+
+- In an email, Ctrl+Z now undoes (and Ctrl+Y redoes) every change: typing, a table or field put in, a column resized, a template chosen. Putting the candidates' details in again adds a new table below the one already there.
+- A table replied to or forwarded keeps its lines inside, so its columns are easy to see and resize. A formatted CV made with the salary can no longer be tagged as the candidate's own.
+
+## 1.228.0
+
+- On a candidate's CV and files, the ⋯ menu of a CV now has "Make this the main CV": it is marked Main CV, listed first and opened by default. "Tag as a formatted CV" moves a formatted CV uploaded as their own to Formatted (and back).
+
+## 1.227.1
+
+- A formatted CV you upload as a Word file now gets its PDF copy too, so you can attach it to an email as a PDF. A candidate's own Word CV can be sent as a PDF as well; an older Word CV gets its PDF made when you open the email.
+
+## 1.227.0
+
+- Formatted CVs now have a plain light purple About Him / Her box: the picture behind the summary is gone, so the points read cleanly on screen and in print. CVs formatted before keep the picture until they are formatted again.
+
+## 1.226.1
+
+- The contact clean-up is surer: contacts kept back and released later are put back on their jobs, a company website like "N/A" or a Facebook page no longer marks its staff as moved, and staff emailing from the country address of the company's website (maju.com.my for maju.com) count as current.
+
+## 1.226.0
+
+- Before the JobAdder contacts go live, each one can be scored and sorted into keep, check, moved or dead, with the reasons (active lately, an email that no longer works, a personal email, nothing for years). Only the ones worth keeping need go live; the others wait in the archive.
 
 ## 1.224.3
 

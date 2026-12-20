@@ -45,6 +45,25 @@ func reportSample(t *testing.T, a *testApp, token, version string, nodes []map[s
 	require.Equal(t, http.StatusNoContent, res.Status, "%s", res.Body)
 }
 
+// A sample from a companion before 1.23.3, holding the member ids LinkedIn
+// names its results after: kept, without them.
+func TestAnOlderCompanionsSampleIsKeptWithoutTheMemberIDsItHeld(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	nodes := sampleNodes()
+	nodes[4]["attrs"] = map[string]string{"role": "listitem", "id": "SearchResultsACoAAExampleId0Zz9Yy8Xx7Ww6Vv5Uu4T"}
+	reportSample(t, a, recruiter, "1.23.2", nodes)
+	res := a.request(http.MethodGet, "/v1/companion/samples/people_search?companionVersion=1.23.2", owner, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var got api.CompanionPageSample
+	res.JSON(&got)
+	require.Len(t, got.Nodes, 24, "the sample is kept")
+	assert.NotContains(t, string(res.Body), "ACoAA", "never the member's id")
+	assert.Equal(t, "listitem", (*got.Nodes[4].Attrs)["role"], "the rest of the element as it was")
+}
+
 func companionOverview(t *testing.T, a *testApp, token string) api.CompanionActions {
 	t.Helper()
 	res := a.request(http.MethodGet, "/v1/companion/actions", token, nil)

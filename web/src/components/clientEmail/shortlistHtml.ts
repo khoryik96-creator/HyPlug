@@ -15,7 +15,7 @@ export type Detail = { id: string; token: string; key: string; label: string; sa
 export const DETAILS: Detail[] = [
  {id:"currentTitle",token:"[Current title]",key:"candidate.currentTitle",label:"Current title"},
  {id:"industries",token:"[Industries]",key:"candidate.industries",label:"Industries"},
- {id:"currentBreakdown",token:"[Current salary breakdown]",key:"candidate.currentBreakdown",label:"Current breakdown",salary:true},
+ {id:"currentBreakdown",token:"[Current salary breakdown]",key:"candidate.currentBreakdown",label:"Current/Last Drawn Salary Breakdown",salary:true},
  {id:"expectedNotes",token:"[Expected salary notes]",key:"candidate.expectedNotes",label:"Expected salary notes",salary:true},
  {id:"salaryNotes",token:"[Salary notes]",key:"candidate.salaryNotes",label:"Salary notes",salary:true},
   { id: "currentSalary", token: "[Current salary]", key: "candidate.currentSalary", label: "Current salary", salary: true },
@@ -89,8 +89,12 @@ export function profilesOf(docs: Schemas["Document"][]): Profile[] {
     ...(d.pdfStatus === "ready" ? [{ choice: { documentId: d.id, asPdf: true }, label: `${d.fileName.replace(/\.docx$/i, "")} (PDF)${stamp(d)}` }] : []),
     { choice: { documentId: d.id, asPdf: false }, label: `${d.fileName} (Word)${stamp(d)}` },
   ]);
-  const others = newest.filter((d) => d.source !== "formatted")
-    .map((d) => ({ choice: { documentId: d.id, asPdf: false }, label: `${SOURCE[d.source] ?? d.source}: ${d.fileName}${stamp(d)}` }));
+  // The candidate's own CVs; a Word one as its PDF too, once made (1.227.1).
+  const others = newest.filter((d) => d.source !== "formatted").flatMap((d) => [
+    { choice: { documentId: d.id, asPdf: false }, label: `${SOURCE[d.source] ?? d.source}: ${d.fileName}${stamp(d)}` },
+    ...(d.contentType !== "application/pdf" && d.pdfStatus === "ready"
+      ? [{ choice: { documentId: d.id, asPdf: true }, label: `${SOURCE[d.source] ?? d.source}: ${d.fileName.replace(/\.(docx?|rtf|odt)$/i, "")} (PDF)${stamp(d)}` }] : []),
+  ]);
   return [...formatted, ...others];
 }
 

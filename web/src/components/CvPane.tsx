@@ -25,11 +25,14 @@ export function useDocument(id: string | undefined) {
 }
 
 /**
- * The CV a recruiter most likely wants: the newest one the candidate sent (not one the app formatted, nor a
- * referee's file: only when there is nothing else, on CV and files).
+ * The CV a recruiter most likely wants: the one tagged the main CV (1.228.0), else the newest one the
+ * candidate sent (not one the app formatted, nor a referee's file: only when there is nothing else, on CV
+ * and files).
  */
 export function latestCv(docs: Document[]): Document | undefined {
   const cvs = docs.filter((d) => !isReferenceFile(d));
+  const main = cvs.find((d) => d.main);
+  if (main) return main;
   const theirs = cvs.filter((d) => d.source !== "formatted");
   return [...(theirs.length > 0 ? theirs : cvs.length > 0 ? cvs : docs)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }

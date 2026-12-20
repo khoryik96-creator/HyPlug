@@ -38,10 +38,10 @@ it("puts multiple candidates with their own salary versions and chosen CVs into 
  await waitFor(()=>{expect(post.mock.calls.some((c)=>(c as unknown[])[0]==="/v1/emails")).toBe(true);});const index=post.mock.calls.findIndex((c)=>(c as unknown[])[0]==="/v1/emails");
  expect(sentBody(post,index)).toMatchObject({contactId:"contact_client",candidates:[{candidateId:"cand_one",candidateVersion:3,compensationVersion:4},{candidateId:"cand_two",candidateVersion:3,compensationVersion:5}],cvs:[{documentId:"doc_cand_one",asPdf:true},{documentId:"doc_cand_two",asPdf:false}]});
 });
-it("updates one managed section and removes deselected candidate details without deleting the introduction",async()=>{
+it("puts candidates in again below, and removes deselected candidate details from each without deleting the introduction",async()=>{
  setup("candidate");await add();const editor=screen.getByRole("textbox",{name:"Message"});editor.innerHTML="<p>Keep my introduction.</p>";fireEvent.input(editor);
  fireEvent.click(screen.getByRole("button",{name:"Insert candidates into the message"}));await waitFor(()=>{expect(editor.textContent).toContain("Second Person");});
- fireEvent.click(screen.getByRole("button",{name:"Insert candidates into the message"}));await waitFor(()=>{expect(editor.querySelectorAll('[data-candidate-summary="true"]').length).toBe(1);});
+ fireEvent.click(screen.getByRole("button",{name:"Insert candidates into the message"}));await waitFor(()=>{expect(editor.querySelectorAll('[data-candidate-summary="true"]').length).toBe(2);}); // a new one below (1.228.1)
  const first=editor.querySelector('[data-candidate-id="cand_one"]');if(first)first.insertAdjacentHTML("beforeend","<br>Keep this personal comment.");fireEvent.input(editor);
  const row=screen.getByText("Second Person",{selector:"strong"}).closest("li");if(!row)throw new Error("missing candidate row");fireEvent.click(within(row).getByRole("button",{name:"Remove Second Person"}));
  await waitFor(()=>{expect(editor.textContent).not.toContain("Second Person");});expect(editor.textContent).toContain("Keep my introduction.");expect(editor.textContent).toContain("Keep this personal comment.");

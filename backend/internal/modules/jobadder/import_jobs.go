@@ -36,7 +36,9 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 	for i, r := range batch {
 		read[i] = ReadJob(r.raw)
 		read[i].CreatedAt = im.local(read[i].CreatedAt) // its intake day and year are the agency's
-		im.counts.year(read[i].CreatedAt).Jobs++
+		if !r.again {
+			im.counts.year(read[i].CreatedAt).Jobs++
+		}
 		if read[i].Contact.ID != "" {
 			contactIDs = append(contactIDs, read[i].Contact.ID)
 		}
@@ -60,6 +62,12 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 			if r.old.TargetVersion != nil {
 				version = int(*r.old.TargetVersion)
 			}
+		}
+		if im.releasing && !r.again {
+			if im.releasedJobs == nil {
+				im.releasedJobs = map[string]bool{}
+			}
+			im.releasedJobs[r.jobadderID] = true
 		}
 		if im.hold { // nothing live made or changed: one live already keeps its archive row too, for a run after the release
 			c.Held++
@@ -102,6 +110,9 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 		case id == "":
 			added = append(added, newID)
 			c.Added++
+		case changed && r.again:
+			updated = append(updated, newID)
+			c.Relinked++
 		case changed:
 			updated = append(updated, newID)
 			c.Updated++
