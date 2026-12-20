@@ -6,6 +6,7 @@ import { ActivityProgress } from "../components/ActivityProgress";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { downloadExport } from "../api/files";
 import { ExportButton } from "../components/ExportButton";
+import { ForecastBoard } from "../components/ForecastBoard";
 import { PerformanceReport } from "../components/PerformanceReport";
 import { RevenueForecast } from "../components/RevenueForecast";
 import { useFieldSettings } from "../components/useFieldSettings";
@@ -27,8 +28,8 @@ const pct = (part: number, whole: number) => (whole > 0 ? `${String(Math.round((
 
 /**
  * How the business is doing over a period (the last 90 days unless chosen),
- * activity against targets, and (for those who may see fees) the revenue
- * forecast.
+ * activity against targets, (for those who may see fees) the revenue
+ * forecast, and the candidates behind it (each recruiter's, or your own).
  */
 export function Reports({ permissions = [], meId }: { permissions?: Permission[]; meId?: string }) {
   const forecast = permissions.includes("reports.forecast:read") && permissions.includes("placements.fees:read");
@@ -57,6 +58,7 @@ export function Reports({ permissions = [], meId }: { permissions?: Permission[]
       <ActivityProgress />
       <PerformanceReport canChoose={permissions.includes("reports.team:read")} meId={meId} />
       {forecast && <RevenueForecast />}
+      <ForecastBoard team={permissions.includes("reports.forecast:read")} />
       <div className="row spread report-period">
         <h3>Pipeline and placements</h3>
         <div className="row" role="group" aria-label="Period">

@@ -1,10 +1,11 @@
 package reports
 
 // The revenue forecast: fees expected from the open pipeline and from
-// placements not yet invoiced, weighted by stage. Fees are read as the user,
-// so the database leaves out what they may not see; the forecast is refused
-// without placements.fees:read. Not audited and never logged: it is a
-// calculation over records, and its amounts are fees.
+// placements not yet invoiced, weighted by stage, or the forecast typed over
+// a candidate's. Fees are read as the user, so the database leaves out what
+// they may not see; the forecast is refused without placements.fees:read.
+// Not audited and never logged: it is a calculation over records, and its
+// amounts are fees.
 
 import (
 	"context"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
@@ -28,8 +30,8 @@ const (
 type Forecast struct {
 	Months, Recruiters []Group
 	RecruiterNames     map[string]string
-	Lines              []Line
-	Gaps               []Gap
+	Lines              []Line // counted
+	Gaps               []Line // no fee could be worked out and none was typed
 	Weights            []StageWeight
 }
 
@@ -45,31 +47,73 @@ func (s *Service) Forecast(ctx context.Context, p authz.Principal) (Forecast, er
 	}
 	var out Forecast
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		var err error
-		out, err = s.forecastIn(ctx, tx, s.today())
+		all, weights, err := s.forecastLines(ctx, tx, s.today())
+		if err != nil {
+			return err
+		}
+		out, err = s.summarize(ctx, tx, all, weights)
 		return err
 	})
 	return out, err
 }
 
 func (s *Service) forecastIn(ctx context.Context, tx pgx.Tx, today time.Time) (Forecast, error) {
-	src := s.deps.Forecast
-	var out Forecast
+	all, weights, err := s.forecastLines(ctx, tx, today)
+	if err != nil {
+		return Forecast{}, err
+	}
+	return s.summarize(ctx, tx, all, weights)
+}
+
+// summarize adds the lines up per month and per recruiter, and lists those
+// not counted apart.
+func (s *Service) summarize(ctx context.Context, tx pgx.Tx, all []Line, weights []StageWeight) (Forecast, error) {
+	out := Forecast{Weights: weights}
+	var ids []string
+	for _, l := range all {
+		if l.Expected == nil {
+			if len(out.Gaps) < maxGaps {
+				out.Gaps = append(out.Gaps, l)
+			}
+			continue
+		}
+		out.Lines = append(out.Lines, l)
+		if l.RecruiterID != nil {
+			ids = append(ids, *l.RecruiterID)
+		}
+	}
+	out.Months, out.Recruiters = ByMonth(out.Lines), ByRecruiter(out.Lines)
+	SortLines(out.Lines)
+	if len(out.Lines) > maxLines {
+		out.Lines = out.Lines[:maxLines]
+	}
 	var err error
-	if out.Weights, err = listWeights(ctx, tx); err != nil {
-		return out, err
+	out.RecruiterNames, err = s.deps.Users.UserNames(ctx, tx, ids)
+	return out, err
+}
+
+// forecastLines are the applications in the forecast as of today, each with
+// its fee (the placement's, else the client's terms on the job's budget) and
+// its forecast (the one typed over it, else the fee at the stage's weight).
+// Read as the user: fees, budgets and typed forecasts they may not see are
+// left out by the database, so theirs have no fee.
+func (s *Service) forecastLines(ctx context.Context, tx pgx.Tx, today time.Time) ([]Line, []StageWeight, error) {
+	src := s.deps.Forecast
+	weights, err := listWeights(ctx, tx)
+	if err != nil {
+		return nil, nil, err
 	}
 	weight := map[string]StageWeight{}
-	for _, w := range out.Weights {
+	for _, w := range weights {
 		weight[w.Stage] = w
 	}
 	apps, err := src.AtStages(ctx, tx, ForecastStages)
 	if err != nil {
-		return out, err
+		return nil, nil, err
 	}
 	uninvoiced, err := src.ToInvoice(ctx, tx)
 	if err != nil {
-		return out, err
+		return nil, nil, err
 	}
 	placement := map[string]Uninvoiced{}
 	for _, u := range uninvoiced {
@@ -87,14 +131,18 @@ func (s *Service) forecastIn(ctx context.Context, tx pgx.Tx, today time.Time) (F
 	}
 	withPlacement, err := src.WithPlacement(ctx, tx, placedIDs)
 	if err != nil {
-		return out, err
+		return nil, nil, err
 	}
 	jobs, err := src.Jobs(ctx, tx, jobIDs)
 	if err != nil {
-		return out, err
+		return nil, nil, err
+	}
+	typed, err := listTyped(ctx, tx)
+	if err != nil {
+		return nil, nil, err
 	}
 	terms := map[string]Terms{}
-	var ids []string
+	var out []Line
 	for _, a := range apps {
 		u, placed := placement[a.ID]
 		if a.Stage == "placed" && !placed && withPlacement[a.ID] {
@@ -102,8 +150,8 @@ func (s *Service) forecastIn(ctx context.Context, tx pgx.Tx, today time.Time) (F
 		}
 		job := jobs[a.JobID]
 		w := weight[a.Stage]
-		line := Line{ApplicationID: a.ID, CandidateName: a.CandidateName, JobTitle: a.JobTitle, CompanyName: a.CompanyName,
-			Stage: a.Stage, RecruiterID: job.OwnerID, Percent: w.Percent}
+		line := Line{ApplicationID: a.ID, CandidateID: a.CandidateID, JobID: a.JobID, CandidateName: a.CandidateName, JobTitle: a.JobTitle,
+			CompanyName: a.CompanyName, Stage: a.Stage, Category: a.Category, Version: a.Version, RecruiterID: job.OwnerID, Percent: w.Percent}
 		var start *time.Time
 		if placed {
 			start = &u.StartDate
@@ -119,30 +167,35 @@ func (s *Service) forecastIn(ctx context.Context, tx pgx.Tx, today time.Time) (F
 			t, ok := terms[job.CompanyID]
 			if !ok && job.CompanyID != "" {
 				if t, err = src.Terms(ctx, tx, job.CompanyID); err != nil {
-					return out, err
+					return nil, nil, err
 				}
 				terms[job.CompanyID] = t
 			}
-			fee, currency, gap := ExpectedFee(job.Budget, t)
-			if gap != "" {
-				if len(out.Gaps) < maxGaps {
-					out.Gaps = append(out.Gaps, Gap{ApplicationID: a.ID, CandidateName: a.CandidateName, JobTitle: a.JobTitle, Stage: a.Stage, Reason: gap})
-				}
-				continue
-			}
-			line.Fee, line.Currency = fee, currency
+			line.Fee, line.Currency, line.Gap = ExpectedFee(job.Budget, t)
 		}
-		line.Expected = Weighted(line.Fee, line.Percent)
-		out.Lines = append(out.Lines, line)
-		if line.RecruiterID != nil {
-			ids = append(ids, *line.RecruiterID)
+		if line.Fee != nil {
+			line.Worked = Weighted(line.Fee, line.Percent)
+			line.Expected = line.Worked
 		}
+		if t, ok := typed[a.ID]; ok {
+			ApplyTyped(&line, t)
+		}
+		out = append(out, line)
 	}
-	out.Months, out.Recruiters = ByMonth(out.Lines), ByRecruiter(out.Lines)
-	SortLines(out.Lines)
-	if len(out.Lines) > maxLines {
-		out.Lines = out.Lines[:maxLines]
+	return out, weights, nil
+}
+
+// listTyped are the forecasts typed over the worked-out ones, by application
+// (none for someone who may not see fees: the database leaves them out).
+func listTyped(ctx context.Context, tx pgx.Tx) (map[string]Typed, error) {
+	rows, err := store.New(tx).ListTypedForecasts(ctx)
+	if err != nil {
+		return nil, err
 	}
-	out.RecruiterNames, err = s.deps.Users.UserNames(ctx, tx, ids)
-	return out, err
+	out := make(map[string]Typed, len(rows))
+	for _, r := range rows {
+		amount := r.Amount
+		out[r.ApplicationID] = Typed{ApplicationID: r.ApplicationID, Stage: r.Stage, Version: int(r.Version), Currency: r.Currency, Amount: rat(&amount)}
+	}
+	return out, nil
 }

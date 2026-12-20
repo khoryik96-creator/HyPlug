@@ -24,6 +24,11 @@ number is not the top one here.
 - Bola remembers who you are talking about: after a drop or a question about someone, "her", "them", "which one" and "the one I dropped" follow on, also after a reload, on another page or in Owl. Try: drop a candidate, open another candidate, ask "her notice period?".
 - Bola never exports: no CSV, spreadsheet, table or file, and at most 10 records in an answer; for more it points to Export on the list, if your role may. It also keeps more of the chat, asks two quick drops in turn and can say when you last called a candidate.
 
+## 1.239.0
+
+- Reports shows each recruiter's candidates behind the forecast, month by month: the job and client, the stage (Final Interview, Offer, Placed), the fee it would bring and the forecast. Recruiters see their own.
+- The forecast is worked out from the fee at the stage's weight; press Change to type your own, marked typed and kept until the candidate moves, and Reset to go back. Values stay hidden from roles that may not see fees.
+
 ## 1.238.0
 
 - A formatted CV you uploaded as a Word file (.docx) now opens in the Word-like editor with ✎, as it is. Your upload stays as it was: your changes are saved beside it as a new formatted CV named "(edited)".

@@ -91,7 +91,8 @@ const forecast: Schemas["Forecast"] = {
   recruiters: [{ recruiterId: "usr_a", recruiterName: "Aina", totals: [{ currency: "MYR", expected: "10080.00", full: "14400.00" }] }],
   lines: [{
     applicationId: "appl_1", candidateName: "Siti", jobTitle: "Finance Manager", companyName: "Maju Bhd", stage: "offer", recruiterId: "usr_a",
-    recruiterName: "Aina", month: "2026-11", currency: "MYR", fee: "14400.00", percent: 70, expected: "10080.00", feeFrom: "terms",
+    recruiterName: "Aina", month: "2026-11", currency: "MYR", fee: "14400.00", percent: 70, worked: "10080.00", expected: "10080.00", typed: false,
+    feeFrom: "terms",
   }],
   gaps: [{ applicationId: "appl_2", candidateName: "Kumar", jobTitle: "Clerk", stage: "submitted", reason: "no_salary_budget" }],
   stageWeights: [{ stage: "submitted", percent: 10, monthsAhead: 2 }, { stage: "offer", percent: 70, monthsAhead: 0 }],

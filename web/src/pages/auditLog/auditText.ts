@@ -65,6 +65,9 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "note.summary_asked": return "Asked the AI to summarise a full call";
     case "note.summarized": return changes.ok === true ? "The AI summarised a full call" : "The AI could not summarise a full call";
     case "application.created": return "Added to a job";
+    // The revenue forecast (1.239.0): never the amount.
+    case "application.forecast_typed": return "Typed over a candidate's forecast";
+    case "application.forecast_reset": return "Set a candidate's forecast back to the worked-out one";
     case "application.moved": {
       const stage = (changes.stage as { to?: unknown } | undefined)?.to;
       const label = typeof stage === "string" ? (STAGE as Record<string, string>)[stage] ?? words(stage) : null;
@@ -139,7 +142,7 @@ export type ChangeLine =
   | { field: string; kind: "detail"; value: string };
 
 /** Hidden fields that are money (the others, like an email's subject, are hidden because they may show it). */
-const AMOUNT = /salary|compensation|money|fee|pay/i;
+const AMOUNT = /salary|compensation|money|fee|pay|forecast/i;
 
 function value(v: unknown): string {
   if (typeof v === "boolean") return v ? "yes" : "no";

@@ -12,6 +12,8 @@ describe("audit log sentences", () => {
     expect(said("user.sign_in_failed")).toBe("Someone failed to sign in: wrong password");
     expect(said("user.two_step_failed")).toBe("Someone failed to sign in: wrong two-step code");
     expect(said("application.moved", { stage: { from: "applied", to: "interview" } })).toBe("Moved to Interview");
+    expect(said("application.forecast_typed", { forecast: { changed: true, redacted: true }, stage: "offer" })).toBe("Typed over a candidate's forecast");
+    expect(said("application.forecast_reset")).toBe("Set a candidate's forecast back to the worked-out one");
     expect(said("candidate.exported", { count: 212, salaries: true })).toBe("Exported candidates (212)");
     expect(said("company.exported", { count: 3 })).toBe("Exported companies (3)");
     expect(said("candidate.compensation_updated", { compensation: { changed: true, redacted: true } })).toBe("Changed the salary details");
@@ -88,6 +90,7 @@ describe("audit log sentences", () => {
       { field: "Salaries", kind: "detail", value: "yes" },
       { field: "Count", kind: "detail", value: "89" },
     ]);
+    expect(changeLines({ forecast: { changed: true, redacted: true } })).toEqual([{ field: "Forecast", kind: "hidden", amount: true }]);
   });
 
   it("links candidates, jobs, companies and contacts to their pages", () => {

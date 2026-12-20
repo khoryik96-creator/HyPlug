@@ -22,3 +22,17 @@ INSERT INTO forecast_stage_weight (tenant_id, stage, percent, months_ahead, upda
 VALUES (app_current_tenant(), @stage, @percent, @months_ahead, app_current_user())
 ON CONFLICT (tenant_id, stage) DO UPDATE SET
   percent = EXCLUDED.percent, months_ahead = EXCLUDED.months_ahead, updated_by = EXCLUDED.updated_by, updated_at = now();
+
+-- Forecasts typed over the worked-out ones (none without placements.fees:read).
+-- name: ListTypedForecasts :many
+SELECT application_id, stage, version, amount::text AS amount, currency FROM forecast_typed;
+
+-- name: PutTypedForecast :exec
+INSERT INTO forecast_typed (tenant_id, application_id, stage, version, amount, currency, typed_by)
+VALUES (app_current_tenant(), @application_id, @stage, (@version::bigint)::integer, (@amount::text)::numeric, @currency, app_current_user())
+ON CONFLICT (tenant_id, application_id) DO UPDATE SET
+  stage = EXCLUDED.stage, version = EXCLUDED.version, amount = EXCLUDED.amount, currency = EXCLUDED.currency,
+  typed_by = EXCLUDED.typed_by, typed_at = now();
+
+-- name: DeleteTypedForecast :execrows
+DELETE FROM forecast_typed WHERE application_id = @application_id;
