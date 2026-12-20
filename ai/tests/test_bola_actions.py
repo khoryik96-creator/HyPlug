@@ -160,3 +160,38 @@ def test_bola_is_told_how_to_offer_a_reminder_of_their_own_and_work_out_its_day(
     assert "DO remind me | 2026-12-24 | 15:00 |" in assistant_ask.SYSTEM_CHAT
     assert '"on Thursday" the coming Thursday' in assistant_ask.SYSTEM_CHAT
     assert "DO remind me" not in assistant_ask.SYSTEM_PAGE_CHAT, "never beside a page: no date there"
+
+
+def test_a_reminder_said_on_a_twelve_hour_clock_keeps_its_time_and_never_its_words() -> None:
+    # A smaller model may write "3pm" for the time: the time is kept, never folded into the words.
+    _, offers = bola_actions.split(
+        "DO remind me | 2026-12-24 | 3pm | Talk to the team\n"
+        "DO remind me | 2026-12-24 | 12:30 a.m. | Send the shortlist\n"
+        "DO remind me | 2026-12-24 | 9.15 PM | Call the client\n"
+    )
+    assert [(o.at, o.text) for o in offers] == [
+        ("15:00", "Talk to the team"),
+        ("00:30", "Send the shortlist"),
+        ("21:15", "Call the client"),
+    ]
+    _, more = bola_actions.split("DO remind me | 2026-12-24 | 25:00 | Review the job ad")
+    # A time it cannot read: the whole day.
+    assert [(o.at, o.text) for o in more] == [(None, "Review the job ad")]
+
+
+def test_a_reminder_of_their_own_without_its_me_is_still_offered() -> None:
+    _, offers = bola_actions.split(
+        "DO remind | 2026-12-24 | 15:00 | Call the bank\n"
+        "DO remind | Candidate 2 | 2026-12-24 | Chase the referee"
+    )
+    assert [(o.kind, o.label, o.at, o.text) for o in offers] == [
+        (AssistantActionKind.remind_me, "", "15:00", "Call the bank"),
+        (AssistantActionKind.remind, "Candidate 2", None, "Chase the referee"),
+    ]
+
+
+def test_bola_is_never_told_to_offer_for_candidates_alone() -> None:
+    # The rule about labels is for candidates' offers: a remind me line names no one.
+    words = " ".join(bola_actions.OFFERS.split())
+    assert "Offer only for candidates" not in words
+    assert "a remind me line names no one" in words

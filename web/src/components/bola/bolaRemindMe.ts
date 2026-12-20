@@ -20,12 +20,18 @@ export function placeholder(a: Pick<Action, "text" | "due" | "at">, zone: string
   };
 }
 
+/** The task's title: the time said first ("15:00 Call the client"), so Today shows it with or without the calendar. */
+export function taskTitle(a: Pick<Action, "text" | "at">): string {
+  return `${a.at ? `${a.at} ` : ""}${a.text}`.slice(0, 200);
+}
+
 /**
- * Sets the reminder: the task, then the placeholder when asked for. What the card then says:
- * the task is the reminder, so a placeholder that could not be made does not undo it.
+ * Sets the reminder (its words with the people's names, as the card shows them): the task, then the
+ * placeholder when asked for. What the card then says: the task is the reminder, so a placeholder
+ * that could not be made does not undo it.
  */
 export async function remindMe(a: Action, calendar: { zone: string } | null): Promise<string> {
-  unwrap(await api.POST("/v1/tasks", { body: { title: a.text.slice(0, 200), dueOn: a.due ?? "" } }));
+  unwrap(await api.POST("/v1/tasks", { body: { title: taskTitle(a), dueOn: a.due ?? "" } }));
   if (!calendar) return "Reminder set";
   try {
     unwrap(await api.POST("/v1/calendar/events", { body: placeholder(a, calendar.zone) }));

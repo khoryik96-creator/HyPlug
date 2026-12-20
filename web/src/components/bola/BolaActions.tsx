@@ -59,7 +59,7 @@ function BolaAction({ a, answerId, index, people, permissions }: { a: Action; an
       if (a.kind === "remind_me") {
         // "At 3pm" is on the recruiter's own clock: the zone the calendar shows and its New appointment uses.
         const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const did = await remindMe(a, mayCalendar && onCalendar ? { zone } : null);
+        const did = await remindMe({ ...a, text }, mayCalendar && onCalendar ? { zone } : null);
         void client.invalidateQueries({ queryKey: ["tasks"] });
         void client.invalidateQueries({ queryKey: todayKey });
         void client.invalidateQueries({ queryKey: ["calendar"] });

@@ -65,7 +65,7 @@ export function withForm(app: Pick<Application, "stage">, to: OpenStage): string
  * shows the chat as text): "Add a note to Dana Lim: Keen on hybrid work."
  */
 export function offerWords(a: Schemas["AssistantAction"], people: Schemas["AssistantPerson"][]): string {
-  if (a.kind === "remind_me") return `Remind you on ${a.due ?? ""}${a.at ? ` at ${a.at}` : ""}: ${a.text}`;
+  if (a.kind === "remind_me") return `Remind you on ${a.due ?? ""}${a.at ? ` at ${a.at}` : ""}: ${withNames(a.text, people)}`;
   const name = people.find((p) => p.candidateId === a.candidateId)?.name ?? "a candidate";
   if (a.kind === "move") return `Move ${name} to ${a.stage ?? ""}${a.job ? ` on ${a.job}` : ""}`;
   const text = withNames(a.text, people);

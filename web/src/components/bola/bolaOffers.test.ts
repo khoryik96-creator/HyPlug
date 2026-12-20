@@ -66,4 +66,9 @@ describe("offerWords for the recruiter's own reminder (1.234.0)", () => {
     expect(offerWords({ ...a, at: "15:00" }, [])).toBe("Remind you on 2026-12-24 at 15:00: Talk to the team");
     expect(offerWords(a, [])).toBe("Remind you on 2026-12-24: Talk to the team");
   });
+
+  it("names the people it mentions, as the card does", () => {
+    const a = { kind: "remind_me" as const, label: "", candidateId: "", text: "Call Candidate 1 about the offer", due: "2026-12-24" };
+    expect(offerWords(a, [{ label: "Candidate 1", candidateId: "can_dana", name: "Dana Lim" }])).toBe("Remind you on 2026-12-24: Call Dana Lim about the offer");
+  });
 });

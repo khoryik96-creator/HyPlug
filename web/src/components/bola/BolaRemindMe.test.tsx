@@ -11,8 +11,9 @@ vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));
 const at = "2026-12-20T03:30:00Z";
 type Act = { kind: "remind_me"; label: string; candidateId: string; text: string; due: string; at?: string; done?: string };
 const remind = (extra: Partial<Act> = {}): Act => ({ kind: "remind_me", label: "", candidateId: "", text: "Talk to the team about the Q1 plan", due: "2026-12-24", ...extra });
-const answer = (actions: Act[]) => ({ id: "asa_1", subjectType: "chat", subjectId: "me", kind: "question", question: "Remind me on Thursday at 3pm to talk to the team about the Q1 plan",
-  status: "done", answer: "I can set that up for you.", error: null, people: [], actions, createdAt: at });
+type Who = { label: string; candidateId: string; name: string };
+const answer = (actions: Act[], people: Who[] = []) => ({ id: "asa_1", subjectType: "chat", subjectId: "me", kind: "question", question: "Remind me on Thursday at 3pm to talk to the team about the Q1 plan",
+  status: "done", answer: "I can set that up for you.", error: null, people, actions, createdAt: at });
 
 let items: unknown[] = [];
 const MAY: Permission[] = ["assistant:use", "automations.tasks:update", "calendars:use"];
@@ -48,7 +49,8 @@ describe("Bola's Remind me (the owner: remind me on Thursday to talk about X)", 
     expect(post).not.toHaveBeenCalled();
     fireEvent.click(within(chat).getByRole("button", { name: "Set reminder" }));
     expect(await within(chat).findByText("✓ Reminder set · on your calendar")).toBeTruthy();
-    expect(posted(post, "/v1/tasks")).toEqual([{ title: "Talk to the team about the Q1 plan", dueOn: "2026-12-24" }]);
+    // The time said goes in the task too, so Today shows it with or without the calendar.
+    expect(posted(post, "/v1/tasks")).toEqual([{ title: "15:00 Talk to the team about the Q1 plan", dueOn: "2026-12-24" }]);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // the recruiter's own clock, as the calendar shows it
     expect(posted(post, "/v1/calendar/events")).toEqual([placeholder({ text: "Talk to the team about the Q1 plan", due: "2026-12-24", at: "15:00" }, zone)]);
     await waitFor(() => { expect(post).toHaveBeenLastCalledWith("/v1/assistant/answers/{answerId}/actions/{index}/done",
@@ -67,6 +69,17 @@ describe("Bola's Remind me (the owner: remind me on Thursday to talk about X)", 
     chat = await openChat(["assistant:use", "automations.tasks:update"]);
     await within(chat).findByRole("button", { name: "Set reminder" });
     expect(within(chat).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("saves the names the card shows, never a candidate's label", async () => {
+    items = [answer([remind({ text: "Call Candidate 1 about the offer" })], [{ label: "Candidate 1", candidateId: "can_dana", name: "Dana Lim" }])];
+    const post = vi.spyOn(api, "POST").mockImplementation((() => Promise.resolve(ok({ id: "x" }))) as never);
+    const chat = await openChat(MAY);
+    expect(await within(chat).findByText("Call Dana Lim about the offer")).toBeTruthy();
+    fireEvent.click(within(chat).getByRole("button", { name: "Set reminder" }));
+    expect(await within(chat).findByText("✓ Reminder set · on your calendar")).toBeTruthy();
+    expect(posted(post, "/v1/tasks")).toEqual([{ title: "Call Dana Lim about the offer", dueOn: "2026-12-24" }]);
+    expect(posted(post, "/v1/calendar/events")).toEqual([expect.objectContaining({ title: "Call Dana Lim about the offer", allDay: true })]);
   });
 
   it("keeps the reminder when the calendar refuses it, and says so; a role without tasks cannot set one", async () => {
