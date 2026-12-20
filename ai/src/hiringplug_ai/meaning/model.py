@@ -1,10 +1,13 @@
 """The meaning model: MongoDB's mdbr-leaf-ir (Apache 2.0), as ONNX, on the CPU.
 
 It turns a text into 384 numbers; texts that mean the same thing get close
-numbers, whatever their words. It is trained for search: a search (or a job,
-which is a search for people) is read with a short instruction in front, and
-a CV as it is. On a recruiter bench written after the rules were tuned (IT,
-finance, sales, marketing, operations and HR CVs against jobs) it ranked the
+numbers, whatever their words. The model's own reading (its tokens' mean,
+then its trained last layer, 768 numbers) is cut to its first 384, which it
+was trained to keep its meaning in: the size the database keeps. It is
+trained for search: a search (or a job, which is a search for people) is
+read with a short instruction in front, and a CV as it is. On a recruiter
+bench written after the rules were tuned (IT, finance, sales, marketing,
+operations and HR CVs against jobs) it ranked the
 right people first more often than all-MiniLM-L6-v2, which it replaced
 (0.877 against 0.835), at the same speed and size, so a first read-through
 of every CV still fits an ordinary computer.
@@ -34,6 +37,7 @@ WEIGHTS = "mdbr-leaf-ir@4262131b"
 # never compared; a new name makes the app read everyone again.
 NAME = f"{WEIGHTS}/r{READING}"
 DIMENSIONS = 384
+OUTPUT = "sentence_embedding"  # the model's finished reading (768 numbers, unit length)
 MAX_TOKENS = 512  # the model's own limit; longer texts are cut
 BATCH = 32
 # Put in front of what is searched for (a search, a job), never of what is
@@ -66,7 +70,7 @@ class MeaningModel:
         self._lock = threading.Lock()  # the tokenizer's padding settings are shared state
 
     def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
-        """One unit-length row of 384 numbers per text (mean of the tokens).
+        """One unit-length row of 384 numbers per text (the model's reading, cut).
         query: the texts are what is searched for (a search or a job)."""
         if not texts:
             return np.zeros((0, DIMENSIONS), dtype=np.float32)
@@ -85,11 +89,12 @@ class MeaningModel:
             feed = {"input_ids": ids, "attention_mask": mask}
             if "token_type_ids" in self._inputs:
                 feed["token_type_ids"] = np.zeros_like(ids)
-            hidden = self._session.run(None, feed)[0]
-            weights = mask[..., None].astype(np.float32)
-            mean = (hidden * weights).sum(axis=1) / np.maximum(weights.sum(axis=1), 1e-9)
-            norms = np.linalg.norm(mean, axis=1, keepdims=True)
-            out.append(mean / np.maximum(norms, 1e-9))
+            # The finished reading, not the tokens' mean before the model's
+            # last (trained) layer: cut to DIMENSIONS, then unit length again.
+            [finished] = self._session.run([OUTPUT], feed)
+            kept = finished[:, :DIMENSIONS]
+            norms = np.linalg.norm(kept, axis=1, keepdims=True)
+            out.append(kept / np.maximum(norms, 1e-9))
         rows = np.vstack(out).astype(np.float32)
         result = np.empty_like(rows)
         result[order] = rows

@@ -74,3 +74,33 @@ def test_what_is_searched_for_is_read_with_the_models_instruction(model: meaning
     assert np.allclose(asked[1], model.embed([meaning_model.QUERY + "Accountant"])[0], atol=1e-4)
     assert not np.allclose(asked[1], model.embed(["Accountant"])[0], atol=1e-2), "a CV is read as it is"
     assert asked.shape == (2, meaning_model.DIMENSIONS)
+
+
+def test_a_text_is_read_by_the_whole_model_not_its_tokens_before_the_last_layer(
+    model: meaning_model.MeaningModel,
+) -> None:
+    """The model's reading is its finished one (the tokens' mean through its
+    trained last layer), cut to DIMENSIONS and made unit length again; the
+    tokens' mean alone is not what the model learnt to compare."""
+    import onnxruntime as ort  # type: ignore[import-untyped]  # noqa: PLC0415
+    from tokenizers import Tokenizer  # noqa: PLC0415
+
+    from hiringplug_ai.meaning.folder import default_folder  # noqa: PLC0415
+
+    texts = [meaning_model.QUERY + "software engineer", "Backend developer writing Go services"]
+    folder = default_folder()
+    tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+    tokenizer.enable_padding()
+    session = ort.InferenceSession(str(folder / "model.onnx"), providers=["CPUExecutionProvider"])
+    encoded = tokenizer.encode_batch(texts)
+    ids = np.array([e.ids for e in encoded], dtype=np.int64)
+    feed = {"input_ids": ids, "attention_mask": np.array([e.attention_mask for e in encoded], dtype=np.int64)}
+    if "token_type_ids" in {i.name for i in session.get_inputs()}:
+        feed["token_type_ids"] = np.zeros_like(ids)
+    [finished] = session.run(["sentence_embedding"], feed)
+    cut = finished[:, : meaning_model.DIMENSIONS]
+    want = cut / np.linalg.norm(cut, axis=1, keepdims=True)
+    got = np.vstack([model.embed(["software engineer"], query=True), model.embed([texts[1]])])
+    assert np.allclose(got, want, atol=1e-4)
+    assert np.allclose(np.linalg.norm(got, axis=1), 1, atol=1e-5)
+    assert float(got[0] @ got[1]) > 0.3, "a backend developer is a software engineer"

@@ -39,27 +39,33 @@ func TestTheWeightsAreTheOnesTheBenchMeasured(t *testing.T) {
 }
 
 // A model's scores are put on the scale Strong, Good and Shown were set on
-// (all-MiniLM-L6-v2's): mdbr-leaf-ir's right answers score lower, so they
-// are stretched; the order stays the same.
+// (all-MiniLM-L6-v2's): mdbr-leaf-ir's scores sit higher and closer
+// together, so they are stretched; the order stays the same.
 func TestAModelsScoresArePutOnTheScaleTheRulesWereSetOn(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, meaning.Scale{Times: 1}, meaning.ScaleOf("all-MiniLM-L6-v2@1110a243/r6"))
 	assert.Equal(t, meaning.Scale{Times: 1}, meaning.ScaleOf(""), "a model not measured: as it is")
 	leaf := meaning.ScaleOf("mdbr-leaf-ir@4262131b/r6")
-	assert.Equal(t, meaning.Scale{Times: 1.25, Plus: 0.12}, leaf)
+	assert.Equal(t, meaning.Scale{Times: 1.5, Plus: -0.19}, leaf)
 	assert.Equal(t, leaf, meaning.ScaleOf("mdbr-leaf-ir@4262131b/r7"), "whatever its reading rules")
-	e := meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Recruiter", Now: true, Field: 0.4, Work: 0.3}}, Profile: 0.3}
+	e := meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Recruiter", Now: true, Field: 0.65, Work: 0.3}}, Profile: 0.6, Read: true}
 	q := meaning.Query{HasRole: true}
 	raw := meaning.Score(q, e, 2026)
 	q.Scale = leaf
 	got := meaning.Score(q, e, 2026)
-	assert.InDelta(t, 0.7*0.4+0.3*0.3, raw.Score, 1e-9)
-	assert.InDelta(t, 1.25*raw.Score+0.12, got.Score, 1e-9)
-	assert.Equal(t, "possible", raw.Strength())
-	assert.Equal(t, "good", got.Strength(), "a right answer of mdbr-leaf-ir's says what all-MiniLM-L6-v2's did")
+	assert.InDelta(t, 0.7*0.65+0.3*0.6, raw.Score, 1e-9)
+	assert.InDelta(t, 1.5*raw.Score-0.19, got.Score, 1e-9)
+	assert.Equal(t, "good", raw.Strength())
+	assert.Equal(t, "strong", got.Strength(), "a right answer of mdbr-leaf-ir's says what all-MiniLM-L6-v2's did")
 	weaker := e
-	weaker.Roles = []meaning.RoleSim{{Title: "Recruiter", Now: true, Field: 0.35, Work: 0.3}}
+	weaker.Roles = []meaning.RoleSim{{Title: "Recruiter", Now: true, Field: 0.6, Work: 0.3}}
 	assert.Less(t, meaning.Score(q, weaker, 2026).Score, got.Score, "the order stays the same")
+	// Someone the model has not read (a new model reading everyone again) has
+	// no score of its to put on its scale: their CV naming the search's code
+	// alone is not shown as a match by meaning.
+	unread := meaning.Score(meaning.Query{HasRole: true, Exact: true, Scale: leaf}, meaning.Evidence{Words: 1}, 2026)
+	assert.InDelta(t, 0.25, unread.Score, 1e-9)
+	assert.Less(t, unread.Score, meaning.Shown)
 }
 
 func TestATitleCountsOnlyAsFarAsTheCVsWorkBacksItUp(t *testing.T) {
@@ -139,10 +145,15 @@ func TestABestTitleInAnotherFieldCountsForLess(t *testing.T) {
 	assert.True(t, other.AnotherField)
 	assert.Equal(t, "possible", meaning.Strength(other.Score), "a good match by its words, possible in another field")
 	assert.Equal(t, "good", same.Strength())
-	close := meaning.Score(q, meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Account Executive", Family: ptr("sales"), Now: true, Field: 0.95}},
-		Profile: 0.9, SameRules: true}, 2026)
-	assert.GreaterOrEqual(t, close.Score, meaning.Good)
+	near := meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Account Executive", Family: ptr("sales"), Now: true, Field: 0.95}},
+		Profile: 0.9, SameRules: true, Read: true}
+	close := meaning.Score(q, near, 2026)
 	assert.Equal(t, "possible", close.Strength(), "however close the words, at most a possible match in another field")
+	assert.Less(t, close.Score, meaning.Good, "so never ranked above a good match in the field asked for")
+	assert.Less(t, close.Score, same.Score)
+	scaled := q
+	scaled.Scale = meaning.ScaleOf("mdbr-leaf-ir@4262131b/r6")
+	assert.Less(t, meaning.Score(scaled, near, 2026).Score, meaning.Good, "on any model's scale")
 	for _, kept := range []*string{ptr("finance management"), ptr(""), nil} {
 		assert.InDelta(t, same.Score, meaning.Score(q, in(kept), 2026).Score, 1e-9, "a neighbour, or a field not known")
 	}
@@ -153,12 +164,19 @@ func TestABestTitleInAnotherFieldCountsForLess(t *testing.T) {
 	assert.InDelta(t, same.Score, meaning.Score(q, olderRules, 2026).Score, 1e-9,
 		"read by older rules (being read again): their family may be named otherwise")
 
-	// Their CV naming a tool asked for still counts in full.
+	// Their CV naming a tool asked for still counts, up to a possible match.
 	exact := q
 	exact.Exact = true
 	withWords := in(ptr("sales"))
 	withWords.Words = 1
-	assert.InDelta(t, other.Score+0.25, meaning.Score(exact, withWords, 2026).Score, 1e-9)
+	named := meaning.Score(exact, withWords, 2026)
+	assert.Greater(t, named.Score, other.Score)
+	assert.Equal(t, "possible", meaning.Strength(named.Score))
+	weak := in(ptr("sales"))
+	weak.Roles[0].Field, weak.Profile = 0.4, 0.3
+	weakOther := meaning.Score(meaning.Query{HasRole: true, Family: "accounting"}, weak, 2026)
+	weak.Words = 1
+	assert.InDelta(t, weakOther.Score+0.06, meaning.Score(meaning.Query{HasRole: true, Family: "accounting"}, weak, 2026).Score, 1e-9, "in full below that")
 
 	// Their own title in the field asked for wins over a newer one outside it.
 	moved := meaning.Evidence{Roles: []meaning.RoleSim{

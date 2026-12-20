@@ -602,8 +602,9 @@ part of a key) are replaced by fixed messages. See
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 
-A small sentence model (MongoDB's mdbr-leaf-ir, Apache 2.0, ONNX, 384
-numbers per text, about 90 MB, pinned by revision and checked by SHA-256;
+A small sentence model (MongoDB's mdbr-leaf-ir, Apache 2.0, ONNX; its
+finished reading, 768 numbers, cut to the first 384, which it was trained to
+keep its meaning in; about 90 MB, pinned by revision and checked by SHA-256;
 `python -m hiringplug_ai.meaning.fetch` downloads it, `task setup` and the AI
 image do so) runs in the worker: no AI provider, nothing sent away. It is
 trained for search: what is searched for (a search, a job, a role read as its
@@ -656,17 +657,22 @@ words only, and the search shows how many are read.
 Each model compares texts on a scale of its own, while what a score says
 (strong 0.65, good 0.5, shown from 0.38) was set on all-MiniLM-L6-v2's. Go
 puts a model's scores on that scale (`meaning.ScaleOf`: mdbr-leaf-ir's times
-1.25 plus 0.12, fitted on the benches so right and wrong answers spread as
-they did; `SCALE` in the bench, change both together): the order is the
-same, only what a score says moves. Someone whose best title is in another
-field is at most a possible match, however close the words.
+1.5 minus 0.19, fitted on the benches so right and wrong answers score as
+they did, 0.79 and 0.18 on average; `SCALE` in the bench, change both
+together): the order is the same, only what a score says moves. Only what
+the model compared is put on its scale: someone it has not read yet is
+scored by their words alone. A call section's nudge for a field it names
+(0.05) settles a near tie; small talk with that word in it ("Did you notice
+the weather?") stays below the rough sort's 0.46. Someone whose best title is in another field is at most a possible
+match, however close the words: their score stays just below good, so they
+are never listed above a good match.
 
 The agency's verticals (software, data, DevOps, cyber security, sales,
 marketing, finance, operations, compliance) have their typical titles, tools
 and qualifications checked in `tests/test_meaning_verticals.py`.
 
 Measured by three recruiter benches (`tests/meaning_bench_*.py`, made up):
-NDCG@10 0.97 / 0.93 / 0.95 against 0.62 / 0.66 / 0.61 for keywords; bench C
+NDCG@10 0.97 / 0.96 / 0.98 against 0.62 / 0.66 / 0.61 for keywords; bench C
 was written after the rules were tuned and measured once (all-MiniLM-L6-v2
 scored 0.97 / 0.95 / 0.96 on the benches its rules were tuned on). Set
 `HP_SKIP_MEANING_TESTS=1` to skip the bench on a machine without the model.
@@ -717,8 +723,8 @@ near 300 characters) and each goes, word for word, to the section whose
 anchors are nearest in meaning: its label and description, and for the
 built-in items a few things people say to them (`meaning/call_sections.py`).
 A section's anchors are read as what is searched for (the model's
-instruction in front), the sentences as said. Below a likeness of 0.12 (small
-talk is near 0, an answer 0.2 or more) a sentence goes to Other notes, unless it follows a
+instruction in front), the sentences as said. Below a likeness of 0.46 (small
+talk is about 0.4, an answer 0.48 or more) a sentence goes to Other notes, unless it follows a
 question, when it goes with that question's section (as does any answer of
 three words or fewer). Hidden numbers are read as "a number" and put back by
 Go as usual. The result says `rough`; Go records no AI use for it and the box

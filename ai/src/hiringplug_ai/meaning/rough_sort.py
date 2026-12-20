@@ -21,15 +21,16 @@ from .call_sections import CUES, SAID, WITH_A_NUMBER
 
 # A sentence is put in a section only when it is at least this near in
 # meaning (a cosine between what the section looks for and the sentence);
-# below, it goes to "other" (small talk is near 0, an answer 0.2 or more).
-NEAR_ENOUGH = 0.12
+# below, it goes to "other" (small talk is about 0.4, an answer 0.48 or more).
+NEAR_ENOUGH = 0.46
 # A sentence this short ("Yes.", "One month.") is an answer: it goes where
 # the question before it went.
 ANSWER_WORDS = 3
 # How much nearer a sentence is to a screening call field it names in words
 # (call_sections.CUES): enough to settle a near tie between salary and notice,
-# not to pull a sentence from a section it is clearly about.
-CUE = 0.15
+# not to pull a sentence from a section it is clearly about, nor to lift
+# small talk that names it to NEAR_ENOUGH ("Did you notice the weather?").
+CUE = 0.05
 # Longer stretches (a speech model that wrote no full stops) are read in
 # pieces of about this many characters, cut between words.
 LONGEST = 300
