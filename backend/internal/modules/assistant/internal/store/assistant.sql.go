@@ -219,6 +219,81 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 	return items, nil
 }
 
+const markActionDone = `-- name: MarkActionDone :one
+UPDATE assistant_answer
+SET actions = jsonb_set(actions, ARRAY[($1::int)::text], (actions -> $1::int) || jsonb_build_object('done', $2::text))
+WHERE id = $3 AND user_id = app_current_user() AND subject_type = 'chat'
+  AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions
+`
+
+type MarkActionDoneParams struct {
+	Idx  int32
+	Said string
+	ID   string
+}
+
+// One of Bola's offers on your own chat answer, marked done once (1.232.0).
+func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, markActionDone, arg.Idx, arg.Said, arg.ID)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+	)
+	return i, err
+}
+
+const ownChatAnswer = `-- name: OwnChatAnswer :one
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
+`
+
+func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, ownChatAnswer, id)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+	)
+	return i, err
+}
+
 const saveAnswer = `-- name: SaveAnswer :one
 UPDATE assistant_answer
 SET status = $1, answer = $2, error = $3, model = $4,

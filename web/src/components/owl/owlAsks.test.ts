@@ -9,7 +9,7 @@ import { owlAsk, owlChat, owlFind, owlListen } from "./owlAsks";
 afterEach(() => { vi.restoreAllMocks(); });
 
 const answer = (over = {}) => ({ id: "ask_1", subjectType: "chat", subjectId: "usr_1", kind: "question", question: "What does he do?",
-  status: "queued", answer: null, error: null, model: null, people: [], createdAt: "2026-12-10T08:00:00Z", answeredAt: null, ...over });
+  status: "queued", answer: null, error: null, model: null, people: [], actions: [], createdAt: "2026-12-10T08:00:00Z", answeredAt: null, ...over });
 
 describe("Owl, answered for the companion's side panel (1.162.0)", () => {
   it("asks the AI as a chat question, with the page when Read page sent one", async () => {
@@ -38,6 +38,17 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
       : { items: [answer({ status: "done", answer: "Candidate 1 is at Interview; Candidate 2 withdrew.",
           people: [{ label: "Candidate 1", candidateId: "can_1", name: "Dana Lim" }, { label: "Candidate 2", candidateId: "can_2", name: null }] })] }))) as never);
     expect(await owlChat()).toMatchObject({ messages: [{ answer: "Dana Lim is at Interview; a candidate withdrew." }] });
+  });
+
+  it("lists Bola's offers after the answer, to press in HyPlug's Bola chat: the companion shows no cards (1.232.0)", async () => {
+    const people = [{ label: "Candidate 1", candidateId: "can_1", name: "Dana Lim" }];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/assistant"
+      ? { enabled: true, usedTokens: 1, monthlyTokens: 10, usedPercent: 10 }
+      : { items: [answer({ status: "done", answer: "I can note that for Candidate 1.", people, actions: [
+          { kind: "note", label: "Candidate 1", candidateId: "can_1", text: "Candidate 1 prefers calls after 6pm." },
+          { kind: "move", label: "Candidate 1", candidateId: "can_1", text: "", stage: "Interview", job: "Finance Manager" }] })] }))) as never);
+    expect(await owlChat()).toMatchObject({ messages: [{ answer: "I can note that for Dana Lim.\n\nPress in HyPlug's Bola chat to:\n"
+      + "- Add a note to Dana Lim: Dana Lim prefers calls after 6pm.\n- Move Dana Lim to Interview on Finance Manager" }] });
   });
 
   it("/find searches only what the person may read, with links into this HyPlug", async () => {

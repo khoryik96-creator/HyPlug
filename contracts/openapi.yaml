@@ -859,6 +859,34 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/AssistantOff'}
         '429': {$ref: '#/components/responses/AssistantLimitReached'}
+  /v1/assistant/answers/{answerId}/actions/{index}/done:
+    post:
+      operationId: markAssistantActionDone
+      tags: [assistant]
+      summary: Mark one of Bola's offers on your answer as done (1.232.0)
+      description: >
+        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+
+      x-permission: assistant:use
+      parameters:
+        - {name: answerId, in: path, required: true, schema: {$ref: '#/components/schemas/AssistantAnswerId'}}
+        - {name: index, in: path, required: true, schema: {type: integer, minimum: 0, maximum: 4}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantActionDone'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantAnswer'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/audit-log:
     get:
       operationId: listAuditLog
@@ -13574,6 +13602,13 @@ components:
         due: {type: string, format: date, description: "remind: the day of the reminder."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
+        done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
+    AssistantActionDone:
+      type: object
+      additionalProperties: false
+      required: [said]
+      properties:
+        said: {type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it."}
     AssistantProposal:
       type: object
       additionalProperties: false

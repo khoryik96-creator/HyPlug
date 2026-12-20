@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Application, Schemas } from "../../api/client";
-import { pickApplication, pickStage } from "./bolaActions";
+import { pickApplication, pickStage, withForm } from "./bolaOffers";
 
 const app = (id: string, jobTitle: string, more: Partial<Application> = {}) =>
   ({ id, jobTitle, jobId: `job_${id}`, version: 1, stage: "screening", jobStatus: "open", ...more }) as Application;
@@ -44,5 +44,18 @@ describe("where Bola's move lands", () => {
   it("is nowhere for an unknown or closed stage: Bola never rejects anyone", () => {
     expect(pickStage(own, "custom", "Rejected")).toBeUndefined();
     expect(pickStage(own, "custom", "Lunch")).toBeUndefined();
+  });
+});
+
+describe("what a move asks for first", () => {
+  it("is the offer's terms or the placement report, as on the candidate's page: Bola never goes there", () => {
+    expect(withForm({ stage: "interview" }, "offer")).toBe("the offered salary and terms");
+    expect(withForm({ stage: "offer" }, "placed")).toBe("the placement report");
+  });
+
+  it("is nothing for another stage, or within the stage they are at", () => {
+    expect(withForm({ stage: "screening" }, "interview")).toBeUndefined();
+    expect(withForm({ stage: "offer" }, "offer")).toBeUndefined();
+    expect(withForm({ stage: "placed" }, "offer")).toBeUndefined();
   });
 });

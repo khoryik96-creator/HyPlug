@@ -57,3 +57,14 @@ DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id =
 -- labels: only those of its people are kept, 1.232.0).
 -- name: AnswerPeople :one
 SELECT people FROM assistant_answer WHERE id = @id AND status = 'queued';
+
+-- One of Bola's offers on your own chat answer, marked done once (1.232.0).
+-- name: MarkActionDone :one
+UPDATE assistant_answer
+SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text], (actions -> @idx::int) || jsonb_build_object('done', @said::text))
+WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat'
+  AND @idx::int < jsonb_array_length(actions) AND (actions -> @idx::int) -> 'done' IS NULL
+RETURNING *;
+
+-- name: OwnChatAnswer :one
+SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat';

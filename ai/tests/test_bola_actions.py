@@ -8,15 +8,18 @@ from hiringplug_ai.providers import Completion
 
 from .test_assistant import ANSWER_ID, FakeProvider, deps, result
 
+DESK = {"title": "The recruiter's HyPlug: their Today list", "text": "Today is Mon 21 Dec 2026."}
+PAGE = {"title": "The page the recruiter has open", "text": "Address: www.linkedin.com/in/…"}
 
-def chat(question: str) -> AssistantAskJob:
+
+def chat(question: str, sections: list[dict[str, str]] | None = None) -> AssistantAskJob:
     return AssistantAskJob.model_validate(
         {
             "answerId": ANSWER_ID,
             "kind": "question",
             "subjectType": "chat",
             "question": question,
-            "sections": [],
+            "sections": [DESK] if sections is None else sections,
         }
     )
 
@@ -100,3 +103,27 @@ def test_other_answers_offer_nothing() -> None:
     out = result(assistant_ask.run(job, deps(ai)))
     assert out.actions is None
     assert out.answer == "A strong fit.\nDO note | Candidate 1 | x", "only Bola's chat makes offers"
+
+
+def test_beside_a_page_bola_offers_nothing_it_has_no_date_for_a_reminder_and_no_cards() -> None:
+    # The companion's Read page sends the page without HyPlug's desk, so no "Today is": a reminder's
+    # day could not be worked out, and the companion shows the chat as text.
+    ai = FakeProvider(
+        Completion(
+            text="They lead finance.\nDO remind | Candidate 1 | 2024-12-24 | Call",
+            model="m",
+            input_tokens=1,
+            output_tokens=1,
+        )
+    )
+    out = result(assistant_ask.run(chat("Remind me to call Candidate 1 on Friday", [PAGE]), deps(ai)))
+    assert out.actions is None
+    assert out.answer == "They lead finance.\nDO remind | Candidate 1 | 2024-12-24 | Call"
+    [(system, _user)] = ai.calls
+    assert system == assistant_ask.SYSTEM_PAGE_CHAT
+    assert "DO note |" not in system
+    assert DESK["title"] == bola_actions.DESK_TITLE, "Go's assistant.DeskTitle"
+
+
+def test_bola_never_offers_a_move_to_offer_or_placed() -> None:
+    assert "never a move to Offer or Placed" in " ".join(bola_actions.OFFERS.split())

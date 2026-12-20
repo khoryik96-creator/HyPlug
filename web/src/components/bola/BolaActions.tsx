@@ -2,39 +2,48 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
-import { applicationsKey, notesKey, placementsKey } from "../../api/keys";
+import { applicationsKey, assistantAnswersKey, notesKey, placementsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
-import { pickApplication, pickStage } from "./bolaActions";
+import { pickApplication, pickStage, withForm } from "./bolaOffers";
 import { withNames } from "./bolaNames";
 
 type Answer = Schemas["AssistantAnswer"];
 type Action = Schemas["AssistantAction"];
 
-const doneKey = (answerId: string, i: number) => `hyplug.bola.done.${answerId}.${String(i)}`;
-const wasDone = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
-const remember = (key: string, said: string) => { try { localStorage.setItem(key, said); } catch { /* the card still says it, until the page reloads */ } };
+const chatKey = assistantAnswersKey("chat", "me");
 
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+/** Each card's one button, by what it does (an action's label is who it is for: "Candidate 2"). */
+const BUTTON: Record<Action["kind"], string> = { note: "Add note", remind: "Set reminder", move: "Move" };
+
+/** Whether the role may do it: a reminder is a task too, which a role without tasks cannot be given. */
+const mayDo = (kind: Action["kind"], permissions: Permission[]) =>
+  kind === "move" ? permissions.includes("pipeline:update") && permissions.includes("pipeline:read")
+    : permissions.includes("notes:create") && (kind !== "remind" || permissions.includes("automations.tasks:read"));
+const CANNOT: Record<Action["kind"], string> = { note: "add notes", remind: "set reminders", move: "move candidates" };
 
 /**
  * What Bola offers to do (1.232.0): a note, a reminder or a stage move for a
  * candidate it spoke of, each with one button. Nothing happens until the
  * recruiter presses it, and then it goes through HyPlug's own notes and
  * pipeline as them, so their permissions and the audit apply as if they had
- * done it on the candidate's page.
+ * done it on the candidate's page. Once done it is marked on the answer, so
+ * the card shows it done on every device and cannot be pressed twice.
  */
 export function BolaActions({ answer, permissions }: { answer: Answer; permissions: Permission[] }) {
   if (answer.actions.length === 0) return null;
   return (
     <ul className="bola-actions" aria-label="Bola can do">
-      {answer.actions.map((a, i) => <BolaAction key={doneKey(answer.id, i)} a={a} id={doneKey(answer.id, i)} people={answer.people} permissions={permissions} />)}
+      {answer.actions.map((a, i) => <BolaAction key={`${answer.id}-${String(i)}`} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />)}
     </ul>
   );
 }
 
-function BolaAction({ a, id, people, permissions }: { a: Action; id: string; people: Answer["people"]; permissions: Permission[] }) {
+function BolaAction({ a, answerId, index, people, permissions }: { a: Action; answerId: string; index: number; people: Answer["people"]; permissions: Permission[] }) {
   const client = useQueryClient();
-  const [done, setDone] = useState(() => wasDone(id));
+  const [said, setSaid] = useState<string | null>(null);
+  const done = a.done ?? said;
   const person = people.find((p) => p.candidateId === a.candidateId);
   const name = person?.name ?? "this candidate";
   const text = withNames(a.text, people);
@@ -47,9 +56,19 @@ function BolaAction({ a, id, people, permissions }: { a: Action; id: string; peo
       void client.invalidateQueries({ queryKey: notesKey("candidate", a.candidateId) });
       return a.kind === "remind" ? "Reminder set" : "Note added";
     },
-    onSuccess: (said) => { remember(id, said); setDone(said); },
+    onSuccess: async (did) => {
+      setSaid(did);
+      // Marked on the answer for every device; if that fails, this card still says it was done.
+      const marked = await api.POST("/v1/assistant/answers/{answerId}/actions/{index}/done", {
+        params: { path: { answerId, index } }, body: { said: did },
+      }).catch(() => null);
+      if (marked?.data) {
+        const saved = marked.data;
+        client.setQueryData<Answer[]>(chatKey, (old) => old?.map((x) => (x.id === saved.id ? saved : x)));
+      }
+    },
   });
-  const allowed = a.kind === "move" ? permissions.includes("pipeline:update") && permissions.includes("pipeline:read") : permissions.includes("notes:create");
+  const allowed = mayDo(a.kind, permissions);
   const who = <a href={`#/candidates/${a.candidateId}`}>{name}</a>;
   const what = a.kind === "note" ? <>Add a note to {who}</>
     : a.kind === "remind" ? <>Remind you on {a.due ? day(a.due) : "the day"} about {who}</>
@@ -61,10 +80,10 @@ function BolaAction({ a, id, people, permissions }: { a: Action; id: string; peo
       {done ? <p className="bola-action-done" role="status">✓ {done}</p>
         : allowed ? (
           <button type="button" className="secondary small" disabled={go.isPending} onClick={() => { go.mutate(); }}>
-            {go.isPending ? "Working…" : a.label}
+            {go.isPending ? "Working…" : BUTTON[a.kind]}
           </button>
-        ) : <p className="muted small">Your role cannot {a.kind === "move" ? "move candidates" : "add notes"}.</p>}
-      <ErrorMessage error={go.error} />
+        ) : <p className="muted small">Your role cannot {CANNOT[a.kind]}.</p>}
+      <ErrorMessage error={go.error} fields />
     </li>
   );
 
@@ -77,6 +96,8 @@ function BolaAction({ a, id, people, permissions }: { a: Action; id: string; peo
     const stages = unwrap(await api.GET("/v1/jobs/{jobId}/stages", { params: { path: { jobId: app.jobId } } }));
     const to = pickStage(stages.steps, stages.source, m.stage ?? "");
     if (!to) throw new Error(`${app.jobTitle} has no stage called “${m.stage ?? ""}”. Move them from their page.`);
+    const form = withForm(app, to.stage);
+    if (form) throw new Error(`Moving to ${to.label} asks for ${form} first. Move ${name} from their page.`);
     unwrap(await api.POST("/v1/applications/{applicationId}/move", {
       params: { path: { applicationId: app.id } }, body: { version: app.version, stage: to.stage, ...(to.step ? { step: to.step } : {}) },
     }));

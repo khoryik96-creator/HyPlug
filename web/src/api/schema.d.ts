@@ -228,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/answers/{answerId}/actions/{index}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of Bola's offers on your answer as done (1.232.0)
+         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+         */
+        post: operations["markAssistantActionDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit-log": {
         parameters: {
             query?: never;
@@ -8669,6 +8689,12 @@ export interface components {
             stage?: string;
             /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. */
             job?: string;
+            /** @description Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager"). */
+            done?: string;
+        };
+        AssistantActionDone: {
+            /** @description What was done, as the card says it. */
+            said: string;
         };
         AssistantProposal: {
             kind: components["schemas"]["AssistantActionKind"];
@@ -18787,6 +18813,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["AssistantOff"];
             429: components["responses"]["AssistantLimitReached"];
+        };
+    };
+    markAssistantActionDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answerId: components["schemas"]["AssistantAnswerId"];
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantActionDone"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listAuditLog: {

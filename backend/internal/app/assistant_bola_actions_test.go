@@ -23,7 +23,7 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	t.Parallel()
 	a := newTestApp(t, assistantOn)
 	ctx := context.Background()
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
 	token := tenant.Users[api.RoleRecruiter].Token
 	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
 	require.NoError(t, err)
@@ -81,4 +81,24 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	res.JSON(&notes)
 	assert.Empty(t, notes.Items)
+
+	// Pressed and done in the app: marked on the answer, once, so it shows
+	// done on every device and cannot be pressed twice.
+	done := "/v1/assistant/answers/" + asked.Id + "/actions/0/done"
+	res = a.request(http.MethodPost, done, token, map[string]any{"said": "Note added"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var marked api.AssistantAnswer
+	res.JSON(&marked)
+	require.NotNil(t, marked.Actions[0].Done)
+	assert.Equal(t, "Note added", *marked.Actions[0].Done)
+	assert.Nil(t, marked.Actions[1].Done, "only the offer pressed")
+	assert.Equal(t, "Note added", *a.answers(token, "chat", "me")[0].Actions[0].Done)
+
+	res = a.request(http.MethodPost, done, token, map[string]any{"said": "Note added"})
+	assert.Equal(t, http.StatusConflict, res.Status, "done already: %s", res.Body)
+	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/3/done", token, map[string]any{"said": "Moved"})
+	assert.Equal(t, http.StatusNotFound, res.Status, "no such offer: %s", res.Body)
+	admin := tenant.Users[api.RoleAdmin].Token
+	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/1/done", admin, map[string]any{"said": "Moved"})
+	assert.Equal(t, http.StatusNotFound, res.Status, "someone else's answer: %s", res.Body)
 }

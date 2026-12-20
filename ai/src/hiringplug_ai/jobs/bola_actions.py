@@ -10,9 +10,13 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from ..contracts import AssistantActionKind, AssistantProposal
+from ..contracts import AssistantActionKind, AssistantProposal, AssistantSection
 
 MAX_OFFERS = 3
+# The first section of HyPlug's own chat (Go's assistant.DeskTitle): it gives
+# today's date, which a reminder's day is worked out from. A question beside a
+# page in the companion comes without it, so Bola offers nothing there.
+DESK_TITLE = "The recruiter's HyPlug: their Today list"
 LABEL = re.compile(r"^Candidate \d{1,3}$")
 LINE = re.compile(r"^\s*[-*]?\s*DO\s+(note|remind|move)\s*\|(.*)$", re.IGNORECASE)
 
@@ -23,10 +27,17 @@ DO note | Candidate 2 | the note, as it would read in their record
 DO remind | Candidate 2 | 2026-12-24 | what to do that day
 DO move | Candidate 2 | Interview | Finance Manager
 For a reminder give the day as year-month-day, worked out from today's date. For a move give the stage
-as their job names it, then the job's title (leave it empty when they are on one job only). HyPlug
+as their job names it, then the job's title (leave it empty when they are on one job only); never a
+move to Offer or Placed, which take the offer's terms or the placement report on their page. HyPlug
 shows each offer as a button and does nothing until the recruiter presses it: so never say it is
 done, say you can do it. Offer only for candidates you call by their label, and only what the
 recruiter asked for."""
+
+
+def offered(sections: list[AssistantSection]) -> bool:
+    """Whether Bola may offer actions: in HyPlug's own chat, its desk (with
+    today's date) beside the question."""
+    return any(s.title == DESK_TITLE for s in sections)
 
 
 def split(answer: str) -> tuple[str, list[AssistantProposal]]:

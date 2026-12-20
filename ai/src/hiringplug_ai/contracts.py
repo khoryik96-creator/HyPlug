@@ -927,6 +927,22 @@ class AssistantAction(BaseModel):
             max_length=200,
         ),
     ] = None
+    done: Annotated[
+        str | None,
+        Field(
+            description='Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager").',
+            max_length=120,
+        ),
+    ] = None
+
+
+class AssistantActionDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    said: Annotated[
+        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
+    ]
 
 
 class AssistantProposal(BaseModel):

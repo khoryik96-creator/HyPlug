@@ -4,6 +4,7 @@
 import type { Application, Schemas } from "../../api/client";
 import { OPEN_STAGES, STAGE } from "../../labels";
 import { type OpenStage, ownStages } from "../stages/columns";
+import { withNames } from "./bolaNames";
 
 type Step = Schemas["StageStep"];
 
@@ -44,4 +45,28 @@ export function pickStage(steps: Step[], source: Schemas["JobStages"]["source"] 
   if (!kind) return undefined;
   const first = steps.find((s) => s.stage === kind);
   return first ? at(first) : { stage: kind, label: STAGE[kind] };
+}
+
+/**
+ * What a move to Offer or Placed asks for first on the candidate's page (the
+ * offered salary and terms, or the placement report: StagePrompt), which a
+ * card cannot give, so Bola's move does not go there; undefined when the move
+ * needs nothing more (already at that kind of stage, or any other stage).
+ */
+export function withForm(app: Pick<Application, "stage">, to: OpenStage): string | undefined {
+  if (app.stage === to || app.stage === "placed") return undefined;
+  if (to === "offer") return "the offered salary and terms";
+  if (to === "placed") return "the placement report";
+  return undefined;
+}
+
+/**
+ * An offer in words, for where it cannot be a card (the LinkedIn companion
+ * shows the chat as text): "Add a note to Dana Lim: Keen on hybrid work."
+ */
+export function offerWords(a: Schemas["AssistantAction"], people: Schemas["AssistantPerson"][]): string {
+  const name = people.find((p) => p.candidateId === a.candidateId)?.name ?? "a candidate";
+  if (a.kind === "move") return `Move ${name} to ${a.stage ?? ""}${a.job ? ` on ${a.job}` : ""}`;
+  const text = withNames(a.text, people);
+  return a.kind === "remind" ? `Remind you on ${a.due ?? ""} about ${name}: ${text}` : `Add a note to ${name}: ${text}`;
 }
