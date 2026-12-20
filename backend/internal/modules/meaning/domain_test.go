@@ -33,9 +33,33 @@ func TestTheWeightsAreTheOnesTheBenchMeasured(t *testing.T) {
 	}
 	job := meaning.Evidence{Roles: role, Profile: 0.3, Needs: []float64{0.9, 0.6}}
 	got := meaning.Score(meaning.Query{HasRole: true, Needs: 3}, job, 2026)
-	assert.InDelta(t, 0.55*0.8+0.25*(0.9+0.6)/3+0.2*0.3, got.Score, 1e-9, "a need their CV says nothing about counts as unmet")
+	assert.InDelta(t, 0.45*0.8+0.35*(0.9+0.6)/3+0.2*0.3, got.Score, 1e-9, "a need their CV says nothing about counts as unmet")
 	got = meaning.Score(meaning.Query{HasRole: true, Needs: 3, BestMet: 0.5}, job, 2026)
-	assert.InDelta(t, 0.55*0.8+0.25*(0.9+0.6)/3+0.2*0.3, got.Score, 1e-9, "their CV meets the needs as well as the best: the title counts in full")
+	assert.InDelta(t, 0.45*0.8+0.35*(0.9+0.6)/3+0.2*0.3, got.Score, 1e-9, "their CV meets the needs as well as the best: the title counts in full")
+}
+
+// A model's scores are put on the scale Strong, Good and Shown were set on
+// (all-MiniLM-L6-v2's): mdbr-leaf-ir's right answers score lower, so they
+// are stretched; the order stays the same.
+func TestAModelsScoresArePutOnTheScaleTheRulesWereSetOn(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, meaning.Scale{Times: 1}, meaning.ScaleOf("all-MiniLM-L6-v2@1110a243/r6"))
+	assert.Equal(t, meaning.Scale{Times: 1}, meaning.ScaleOf(""), "a model not measured: as it is")
+	leaf := meaning.ScaleOf("mdbr-leaf-ir@4262131b/r6")
+	assert.Equal(t, meaning.Scale{Times: 1.25, Plus: 0.12}, leaf)
+	assert.Equal(t, leaf, meaning.ScaleOf("mdbr-leaf-ir@4262131b/r7"), "whatever its reading rules")
+	e := meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Recruiter", Now: true, Field: 0.4, Work: 0.3}}, Profile: 0.3}
+	q := meaning.Query{HasRole: true}
+	raw := meaning.Score(q, e, 2026)
+	q.Scale = leaf
+	got := meaning.Score(q, e, 2026)
+	assert.InDelta(t, 0.7*0.4+0.3*0.3, raw.Score, 1e-9)
+	assert.InDelta(t, 1.25*raw.Score+0.12, got.Score, 1e-9)
+	assert.Equal(t, "possible", raw.Strength())
+	assert.Equal(t, "good", got.Strength(), "a right answer of mdbr-leaf-ir's says what all-MiniLM-L6-v2's did")
+	weaker := e
+	weaker.Roles = []meaning.RoleSim{{Title: "Recruiter", Now: true, Field: 0.35, Work: 0.3}}
+	assert.Less(t, meaning.Score(q, weaker, 2026).Score, got.Score, "the order stays the same")
 }
 
 func TestATitleCountsOnlyAsFarAsTheCVsWorkBacksItUp(t *testing.T) {
@@ -114,6 +138,11 @@ func TestABestTitleInAnotherFieldCountsForLess(t *testing.T) {
 	assert.InDelta(t, 0.75*same.Score, other.Score, 1e-9)
 	assert.True(t, other.AnotherField)
 	assert.Equal(t, "possible", meaning.Strength(other.Score), "a good match by its words, possible in another field")
+	assert.Equal(t, "good", same.Strength())
+	close := meaning.Score(q, meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Account Executive", Family: ptr("sales"), Now: true, Field: 0.95}},
+		Profile: 0.9, SameRules: true}, 2026)
+	assert.GreaterOrEqual(t, close.Score, meaning.Good)
+	assert.Equal(t, "possible", close.Strength(), "however close the words, at most a possible match in another field")
 	for _, kept := range []*string{ptr("finance management"), ptr(""), nil} {
 		assert.InDelta(t, same.Score, meaning.Score(q, in(kept), 2026).Score, 1e-9, "a neighbour, or a field not known")
 	}

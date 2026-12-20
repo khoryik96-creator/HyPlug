@@ -53,7 +53,24 @@ def test_reading_the_settings_or_fetching_the_model_never_loads_the_onnx_runtime
 def test_without_the_onnx_runtime_search_by_meaning_is_off_not_the_worker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "model.onnx").write_bytes(b"x")
-    (tmp_path / "tokenizer.json").write_text("{}")
+    for name in meaning_model.FILES:
+        (tmp_path / name).write_bytes(b"x")
+    assert meaning_model.installed(tmp_path)
     monkeypatch.setitem(sys.modules, "onnxruntime", None)  # importing it raises ImportError
     assert meaning_model.load(tmp_path) is None
+
+
+def test_a_model_without_its_weights_beside_it_is_not_installed(tmp_path: Path) -> None:
+    """model.onnx reads its weights from model.onnx_data beside it: without
+    them (an older model's folder, a download cut short) it is not there."""
+    (tmp_path / "model.onnx").write_bytes(b"x")
+    (tmp_path / "tokenizer.json").write_text("{}")
+    assert not meaning_model.installed(tmp_path)
+    assert meaning_model.load(tmp_path) is None
+
+
+def test_what_is_searched_for_is_read_with_the_models_instruction(model: meaning_model.MeaningModel) -> None:
+    asked = model.embed(["headhunter for finance roles", "Accountant"], query=True)
+    assert np.allclose(asked[1], model.embed([meaning_model.QUERY + "Accountant"])[0], atol=1e-4)
+    assert not np.allclose(asked[1], model.embed(["Accountant"])[0], atol=1e-2), "a CV is read as it is"
+    assert asked.shape == (2, meaning_model.DIMENSIONS)

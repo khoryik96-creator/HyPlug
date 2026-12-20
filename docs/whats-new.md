@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.231.0
+
+- Search by meaning and possible candidates use a stronger model, still on this server: it ranks the right people first more often across IT, finance, sales, marketing, operations and HR. After the update everyone is read again in the background; until then a search shows how many are read.
+- Someone whose best title is in another field is now at most a possible match. Suggested call outcomes pause until next week's learning; they come back by themselves.
+
 ## 1.229.2
 
 - Find HR reads LinkedIn's new search results again (it stopped with "LinkedIn did not finish loading"); update the companion to 1.23.3 (Settings › LinkedIn companion).

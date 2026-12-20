@@ -139,9 +139,12 @@ class Stand:
 
     def __init__(self) -> None:
         self.read: list[str] = []
+        self.asked: list[str] = []
 
-    def embed(self, texts: Sequence[str]) -> np.ndarray:
+    def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
         self.read.extend(texts)
+        if query:
+            self.asked.extend(texts)
         out = np.zeros((len(texts), DIMENSIONS), dtype=np.float32)
         for i, text in enumerate(texts):
             hits = [k for k, w in enumerate(self.WORDS) if w in text.lower()]
@@ -236,6 +239,16 @@ def test_without_the_meaning_model_the_notes_stay_as_spoken_with_why() -> None:
     assert got.rough is None
     assert got.sections == []
     assert got.error == dictation_sort.AI_OFF
+
+
+def test_a_section_is_read_as_what_is_looked_for_and_what_was_said_as_it_is() -> None:
+    """The meaning model reads a search with an instruction in front: a
+    section looks for what was said about it, so it is the search."""
+    stand = Stand()
+    rough_sort("So why are you thinking of leaving?", SCREENING, stand.embed)
+    assert stand.asked == [a for s in SCREENING for a in anchors(s)]
+    assert "So why are you thinking of leaving?" in stand.read
+    assert "So why are you thinking of leaving?" not in stand.asked
 
 
 def test_a_note_said_aloud_is_never_sorted_roughly() -> None:
