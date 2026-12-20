@@ -19,3 +19,11 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+
+### Bola proposes, you confirm (1.232.0)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-actions
+- Touches: assistant module (contract: AssistantAction on answers and assistant.answered; answer storage; new migration), ai/src/hiringplug_ai/jobs/assistant_ask.py (Bola's prompt and reading its proposals), web/src/components/bola/ (action cards under an answer)
+- Started: 20 Dec 2026    Last update: 20 Dec 2026
+- State: in progress
+- Next: Bola proposes adding a note, a reminder or a stage move for a candidate in its answer; shown as a card, done only when the recruiter clicks, through the existing notes and pipeline endpoints. Then tests, review, PR, merge when green, remove this entry. Next after: Bola nudges, remembers dropped records, faster voice replies.
