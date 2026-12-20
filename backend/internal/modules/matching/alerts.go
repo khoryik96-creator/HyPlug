@@ -97,3 +97,33 @@ func (s *Service) leftOut(ctx context.Context, tx pgx.Tx, jobID string) (map[str
 	}
 	return skip, nil
 }
+
+// JobsNoting returns the jobs the hourly check noted a candidate for
+// (1.225.0: Bola matches a candidate to open jobs), the newest first, in the
+// caller's transaction, leaving out jobs they are now on or were marked not
+// for. The jobs' status and who may see them are the caller's to check.
+func (m *Module) JobsNoting(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	rows, err := store.New(tx).MatchAlertJobsOf(ctx, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rows {
+		left, err := m.LeftOutOf(ctx, tx, r.JobID, candidateID)
+		if err != nil {
+			return nil, err
+		}
+		if !left {
+			out = append(out, r.JobID)
+		}
+	}
+	return out, nil
+}
+
+// LeftOutOf reports whether a candidate is on a job (at any stage, rejected
+// or withdrawn too) or was marked not for it, in the caller's transaction:
+// a job not to suggest for them (1.225.0: Bola matches a candidate to jobs).
+func (m *Module) LeftOutOf(ctx context.Context, tx pgx.Tx, jobID, candidateID string) (bool, error) {
+	skip, err := m.service.leftOut(ctx, tx, jobID)
+	return skip[candidateID], err
+}

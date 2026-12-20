@@ -736,6 +736,39 @@ func (q *Queries) MarkWatched(ctx context.Context, arg MarkWatchedParams) error 
 	return err
 }
 
+const matchAlertJobsOf = `-- name: MatchAlertJobsOf :many
+SELECT job_id, found_at FROM match_alert
+WHERE candidate_id = $1
+ORDER BY found_at DESC, job_id
+LIMIT 50
+`
+
+type MatchAlertJobsOfRow struct {
+	JobID   string
+	FoundAt time.Time
+}
+
+// The jobs the hourly check noted a candidate for (1.225.0), newest first.
+func (q *Queries) MatchAlertJobsOf(ctx context.Context, candidateID string) ([]MatchAlertJobsOfRow, error) {
+	rows, err := q.db.Query(ctx, matchAlertJobsOf, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MatchAlertJobsOfRow
+	for rows.Next() {
+		var i MatchAlertJobsOfRow
+		if err := rows.Scan(&i.JobID, &i.FoundAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const newMatchAlerts = `-- name: NewMatchAlerts :many
 SELECT job_id, candidate_id, found_at FROM match_alert
 WHERE job_id = ANY($1::text[]) AND NOT baseline AND found_at >= $2

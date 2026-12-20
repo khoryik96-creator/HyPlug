@@ -158,7 +158,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
       {mayUpdate && filling.locked && <AiFillingNote doing="The AI is reading the CV and filling in this profile." onEditAnyway={filling.editAnyway} />}
       <CandidateBanner candidate={c} canEdit={canUpdate} canEditStatus={permissions.includes("candidates.status:update")}
         onAdd={() => { setEditing(true); setActive("details"); }}
-        canEditSalary={permissions.includes("candidates.compensation:update")}
+        canEditSalary={permissions.includes("candidates.compensation:update")} canAsk={permissions.includes("assistant:use")}
         onSalary={() => { setEditingSalary(true); setActive("salary"); }}
         lastContact={<LastContact candidate={c} permissions={permissions} />}
         whereNow={<WhereNow candidate={c} permissions={permissions} withContact={false} onMore={() => {

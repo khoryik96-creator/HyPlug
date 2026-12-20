@@ -11,10 +11,12 @@ import { DictateButton } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
+import type { About, DropAsk } from "./bolaDrop";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import type { BolaSide } from "./bolaSide";
 import { useBolaVoice } from "./bolaVoice";
+import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
@@ -37,11 +39,12 @@ export function useBolaChat(enabled: boolean) {
  * (the LinkedIn companion's), so the same conversation shows in both: a
  * question goes to the agency's AI as Owl's do, and /find searches HyPlug's
  * own records without the AI. The mic asks aloud: HyPlug's Whisper writes the
- * words out and Bola asks them (or runs a spoken /find).
+ * words out and Bola asks them (or runs a spoken /find). A record dropped on
+ * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, take }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
-  onSide: (side: BolaSide) => void; onClose: () => void;
+  onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake;
 }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: assistantKey, queryFn: async () => unwrap(await api.GET("/v1/assistant")) });
@@ -53,11 +56,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   // 1.223.0: answers read aloud, as the recruiter reads them (with the names), when switched on.
   const voice = useBolaVoice(chat.data, (id) => { const a = chat.data?.find((x) => x.id === id); return a ? withNames(a.answer ?? "", a.people) : ""; });
   const ask = useMutation({
-    mutationFn: async (question: string) => {
-      const candidateId = onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
-      const onScreen = onScreenPage(); // 1.224.0: or the job, company or contact ("who is furthest along on this job?")
+    mutationFn: async ({ question, about }: { question: string; about?: About }) => {
+      // A dropped record (1.225.0) is the only context; else the page open, read from the address.
+      const candidateId = about ? undefined : onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
+      const onScreen = about ? undefined : onScreenPage(); // 1.224.0: or the job, company or contact ("who is furthest along on this job?")
       return unwrap(await api.POST("/v1/assistant/answers", {
-        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...(candidateId ? { candidateId } : {}), ...(onScreen ? { onScreen } : {}) },
+        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...about, ...(candidateId ? { candidateId } : {}), ...(onScreen ? { onScreen } : {}) },
       }));
     },
     onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },
@@ -81,7 +85,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         const loose = pickOpen(result.groups ?? [], { ...o, soft: false });
         pick.choices = loose.go ? [loose.go] : loose.choices;
       }
-      if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate(said); return; }
+      if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate({ question: said }); return; }
       // Through the leave guard: a page that must stay (a call being recorded) asks once, and may keep it.
       const went = pick.go && goTo(new URL(pick.go.url).hash);
       setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q: o.q, groups: [], searched: result.searched ?? [],
@@ -111,6 +115,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const enabled = status.data?.enabled ?? false;
   const busy = ask.isPending || find.isPending || open.isPending;
   const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null;
+  const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
+  const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy,
+    ask: (q, asked) => { voice.hush(); ask.mutate(q, { onSuccess: (a) => { asked(a.id); } }); } });
   /** A question typed, or spoken (1.213.0: read into words by HyPlug's Whisper and asked at once). */
   const send = (e?: SyntheticEvent, said?: string) => {
     e?.preventDefault();
@@ -123,7 +130,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     if (findMatch) {
       if (findMatch[1]?.trim()) find.mutate(findMatch[1].trim());
     } else if (o) open.mutate({ said: q, o });
-    else if (enabled) ask.mutate(q);
+    else if (enabled) ask.mutate({ question: q });
     else { if (said) setText(q); return; }
     if (!said) setText("");
   };
@@ -132,12 +139,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   };
   const other: BolaSide = side === "right" ? "left" : "right";
   const thinking = messages.some((m) => m.status === "queued");
-  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : thinking ? "Thinking…" : "Ready · pass it to Bola";
+  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : thinking ? "Thinking…" : "Ready · drop a record or ask";
   const chevron = (d: string) => (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   );
   return (
-    <section id="bola-chat" className={`bola-chat ${side}${minimised ? " min" : ""}`} role="dialog" aria-label="Bola"
+    <section id="bola-chat" className={`bola-chat ${side}${minimised ? " min" : ""}${drop.over ? " drop-over" : ""}`} role="dialog" aria-label="Bola" {...drop.props}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       <header className="bola-chat-head bola-aurora" onClick={minimised ? () => { onMinimise(false); } : undefined}>
         <BolaOrb size="m" thinking={thinking} />
@@ -166,15 +173,17 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
             {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
         )}
+        {fromDrop.note && <p className="bola-note" role="status">{fromDrop.note}</p>}
         {count === 0 && enabled && (
           <p className="bola-note">Ask me anything about your recruiting, or about a candidate by name (or the one you have open),
+            drop a candidate, a CV, a job, a company or a contact on me to ask about it,
             say <em>open</em> and a name to go to a candidate, job, company or contact,
             or type <em>/find</em> and a name, email or phone to search HyPlug.
             This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
         )}
         {timeline.map(({ m, f }) => m ? (
           <div key={m.id} className="bola-turn">
-            {m.question && <p className="bola-msg you">{m.question}</p>}
+            {m.question && <p className="bola-msg you">{fromDrop.chip(m.id) && <span className="bola-chip">Dropped: {fromDrop.chip(m.id)}</span>}{m.question}</p>}
             <BolaSays>
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">Thinking…</span><i /><i /><i /></p>}
               {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}
@@ -205,7 +214,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>
         </div>
-        <p className="bola-hint"><span><kbd>open</kbd> a name · <kbd>/find</kbd> an email or phone</span><span><kbd>Shift+Enter</kbd> new line</span></p>
+        <p className="bola-hint"><span><kbd>open</kbd> a name · <kbd>/find</kbd> an email or phone · drop a record</span><span><kbd>Shift+Enter</kbd> new line</span></p>
       </form>
     </section>
   );

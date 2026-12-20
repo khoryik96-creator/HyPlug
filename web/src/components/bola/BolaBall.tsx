@@ -1,26 +1,31 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useRef } from "react";
 
 import type { Vec } from "./bolaThrow";
+import type { DropProps } from "./useBolaDrop";
 
 /**
  * Bola's ball (1.213.0): it sits in the top bar between the search and Outlook.
  * A double-click (a double tap on a phone, Enter or Space from the keyboard)
  * turns it into the chat and back. It glows while Bola is thinking. It can be
  * dragged out and thrown (1.221.0): `at` is where it floats then (null: home
- * in the top bar), and a drag is never a double-click.
+ * in the top bar), and a drag is never a double-click. A record can be dropped
+ * on it (1.225.0): it grows while one is dragged (dropReady) and lights up
+ * while one is above it (dropOver).
  */
-export function BolaBall({ open, thinking, onToggle, ballRef, at = null, onPress, dragged = () => false }: {
+export function BolaBall({ open, thinking, onToggle, ballRef, at = null, onPress, dragged = () => false, drop, dropOver = false, dropReady = false }: {
   open: boolean; thinking: boolean; onToggle: () => void; ballRef: RefObject<HTMLButtonElement | null>;
   at?: Vec | null; onPress?: (e: ReactPointerEvent<HTMLButtonElement>) => void; dragged?: (now: number) => boolean;
+  drop?: DropProps; dropOver?: boolean; dropReady?: boolean;
 }) {
   const lastTap = useRef(0);
   const tapToggled = useRef(-1e9); // when a double tap last toggled it
-  const cls = ["bola-ball", open ? "open" : "", thinking ? "thinking" : "", at ? "floating" : ""].filter(Boolean).join(" ");
-  const tip = open ? "Bola: double-click to make it a ball again" : "Bola: double-click to chat, or drag to throw";
+  const cls = ["bola-ball", open ? "open" : "", thinking ? "thinking" : "", at ? "floating" : "",
+    dropReady ? "drop-ready" : "", dropOver ? "drop-over" : ""].filter(Boolean).join(" ");
+  const tip = open ? "Bola: double-click to make it a ball again" : "Bola: double-click to chat, drag to throw, or drop a candidate, CV or job on it";
   return (
     <button ref={ballRef} type="button" className={cls} aria-label="Bola" aria-expanded={open} aria-controls="bola-chat"
       data-tip={at ? `${tip}${open ? "" : " (drop it on the top bar to put it back)"}` : tip}
-      style={at ? { left: at.x, top: at.y } : undefined}
+      style={at ? { left: at.x, top: at.y } : undefined} {...drop}
       onPointerDown={onPress}
       onDoubleClick={(e) => {
         // A phone browser may follow the double tap with its own dblclick: that one is already done.

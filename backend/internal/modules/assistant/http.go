@@ -49,7 +49,7 @@ func (h *HTTP) GetCatchUp(ctx context.Context, req api.GetCatchUpRequestObject) 
 // AskAssistant handles POST /v1/assistant/answers.
 func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObject) (api.AskAssistantResponseObject, error) {
 	b := req.Body
-	q := Question{SubjectType: string(b.SubjectType), SubjectID: b.SubjectId, Kind: string(b.Kind), Question: b.Question, OnPage: deref(b.CandidateId)}
+	q := Question{SubjectType: string(b.SubjectType), SubjectID: b.SubjectId, Kind: string(b.Kind), Question: b.Question, OnPage: deref(b.CandidateId), Document: deref(b.DocumentId)}
 	if b.OnScreen != nil {
 		q.Screen = &Screen{Type: string(b.OnScreen.Type), ID: b.OnScreen.Id}
 	}

@@ -148,3 +148,10 @@ ON CONFLICT (tenant_id, job_id, candidate_id) DO NOTHING;
 SELECT job_id, candidate_id, found_at FROM match_alert
 WHERE job_id = ANY(@job_ids::text[]) AND NOT baseline AND found_at >= @since
 ORDER BY found_at DESC, candidate_id;
+
+-- The jobs the hourly check noted a candidate for (1.225.0), newest first.
+-- name: MatchAlertJobsOf :many
+SELECT job_id, found_at FROM match_alert
+WHERE candidate_id = @candidate_id
+ORDER BY found_at DESC, job_id
+LIMIT 50;

@@ -104,3 +104,21 @@ describe("a job's Client links tab", () => {
     expect(screen.getByRole("region", { name: "New client link" })).toBeTruthy();
   });
 });
+
+describe("a job's grip for Bola (1.225.0)", () => {
+  it("sits beside the title, carrying the job to drag onto Bola, only for those who may use it", async () => {
+    mockApi();
+    renderWithClient(<JobDetail id={JOB} permissions={BASE} />);
+    const title = await screen.findByRole("heading", { name: "Finance Manager" });
+    const set = new Map<string, string>();
+    fireEvent.dragStart(within(title).getByTitle("Drag onto Bola to ask about this job"),
+      { dataTransfer: { setData: (t: string, v: string) => { set.set(t, v); }, effectAllowed: "all" } });
+    expect(JSON.parse(set.get("application/x-hyplug-record") ?? "")).toEqual({ kind: "job", id: JOB, label: "Finance Manager" });
+    expect(set.get("text/uri-list")).toMatch(new RegExp(`#/jobs/${JOB}$`));
+    cleanup();
+    mockApi();
+    renderWithClient(<JobDetail id={JOB} permissions={["jobs:read", "pipeline:read"]} />);
+    await screen.findByRole("heading", { name: "Finance Manager" });
+    expect(screen.queryByTitle(/Drag onto Bola/)).toBeNull();
+  });
+});

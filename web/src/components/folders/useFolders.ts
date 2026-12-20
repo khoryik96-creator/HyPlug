@@ -117,25 +117,25 @@ export function useMemberships(kind: FolderKind, ids: string[], enabled = true) 
   });
 }
 
-// Dragging rows onto a folder carries their ids.
-const DRAG_TYPE = "application/x-hiringplug-records";
+// Dragging rows onto a folder carries their ids (Bola, 1.225.0, reads one row too).
+export const ROWS_TYPE = "application/x-hiringplug-records";
 
 /** Lets a row (or the chosen rows, when it is one of them) be dragged onto a folder. */
 export function dragRows(ids: () => string[]): Pick<React.HTMLAttributes<HTMLElement>, "draggable" | "onDragStart"> {
   return {
     draggable: true,
     onDragStart: (e) => {
-      e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids()));
+      e.dataTransfer.setData(ROWS_TYPE, JSON.stringify(ids()));
       e.dataTransfer.effectAllowed = "copy";
     },
   };
 }
 
-export const carriesRows = (e: React.DragEvent) => e.dataTransfer.types.includes(DRAG_TYPE);
+export const carriesRows = (e: React.DragEvent) => e.dataTransfer.types.includes(ROWS_TYPE);
 
 export function droppedRows(e: React.DragEvent): string[] {
   try {
-    const ids: unknown = JSON.parse(e.dataTransfer.getData(DRAG_TYPE));
+    const ids: unknown = JSON.parse(e.dataTransfer.getData(ROWS_TYPE));
     return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];

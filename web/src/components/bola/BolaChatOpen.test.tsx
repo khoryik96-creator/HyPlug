@@ -31,7 +31,7 @@ async function chatWith(enabled = true) {
   renderWithClient(<Bola permissions={ALLOWED} />);
   fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
   const chat = await screen.findByRole("dialog");
-  await within(chat).findByText(enabled ? "Ready · pass it to Bola" : /No AI · open/);
+  await within(chat).findByText(enabled ? "Ready · drop a record or ask" : /No AI · open/);
   return chat;
 }
 

@@ -145,7 +145,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
       </div>
       <ErrorMessage error={verify.error} />
       <ContactBanner contact={c} canEdit={canEdit && !editing} canEditRole={permissions.includes("contacts.role:update")}
-        canEditList={permissions.includes("settings:manage")} />
+        canEditList={permissions.includes("settings:manage")} canAsk={permissions.includes("assistant:use")} />
       <SimilarContacts contact={c} canMerge={permissions.includes("contacts:merge")} />
       {c.status === "left" && <JobsNeedingContact contactId={c.id} />}
       {c.status === "active" && <EmailSuggestion contact={c} canEdit={canEdit && !editing} />}
