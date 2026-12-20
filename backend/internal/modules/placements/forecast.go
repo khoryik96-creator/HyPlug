@@ -40,6 +40,7 @@ type Uninvoiced struct {
 	RecruiterID            *string
 	StartDate              time.Time
 	FeeAmount, FeeCurrency *string
+	RecordedAt             time.Time // when the placement was recorded
 }
 
 // ToInvoice returns the placements that stand and are not yet invoiced, by
@@ -55,7 +56,7 @@ func (m *Module) ToInvoice(ctx context.Context, tx pgx.Tx) ([]Uninvoiced, error)
 		if err != nil {
 			return nil, err
 		}
-		out[i] = Uninvoiced{ApplicationID: r.ApplicationID, RecruiterID: r.RecruiterID, StartDate: r.StartDate, FeeAmount: fee, FeeCurrency: r.FeeCurrency}
+		out[i] = Uninvoiced{ApplicationID: r.ApplicationID, RecruiterID: r.RecruiterID, StartDate: r.StartDate, FeeAmount: fee, FeeCurrency: r.FeeCurrency, RecordedAt: r.CreatedAt}
 	}
 	return out, nil
 }

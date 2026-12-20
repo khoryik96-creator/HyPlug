@@ -100,3 +100,61 @@ func TestATypedForecastIsForTheStageTheBoardShowed(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+row.ApplicationId, recruiter.Token, nil).Status)
 	})
 }
+
+// A forecast typed over a placed candidate before their placement was
+// recorded stops counting once it is: the fee agreed on the placement counts
+// (recording it does not move the candidate, so their version stays).
+func TestAForecastTypedBeforeThePlacementGivesWayToItsRecordedFee(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner]
+	month := func(ahead int) string {
+		now := time.Now().In(a.deps.Config.TimeZone)
+		return time.Date(now.Year(), now.Month()+time.Month(ahead), 1, 0, 0, 0, 0, time.UTC).Format("2006-01")
+	}
+	// 20% of RM 5,000 to 7,000 a month: a fee of 14,400 from the client's terms.
+	company := a.createCompany(owner.Token, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/companies/"+company.Id+"/terms", owner.Token, map[string]any{
+		"version": 0, "tiers": []any{rate(nil, nil, "20", 30, 90, nil)}, "salaryCurrency": "MYR", "signedOn": nil, "notes": nil,
+	}).Status)
+	job := a.createJob(owner.Token, map[string]any{"companyId": company.Id, "title": "Finance Manager"})
+	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/jobs/"+job.Id+"/salary", owner.Token, map[string]any{
+		"expectedVersion": 0, "range": map[string]any{"min": "5000", "max": "7000", "currency": "MYR", "period": "month"},
+	}).Status)
+	app := a.addToJob(owner.Token, job.Id, a.createCandidate(owner.Token, map[string]any{"firstName": "Arif", "lastName": "Rahman"}).Id)
+	res := a.move(owner.Token, app, map[string]any{"stage": "placed"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&app)
+
+	// Placed with no placement: 18,000 typed over the 14,400 worked out.
+	row := boardRow(t, a.forecastBoard(owner.Token, month(0)), "Arif Rahman")
+	require.Equal(t, "14400.00", row.Value.MustGet())
+	require.Equal(t, http.StatusNoContent, typeForecastAt(a, owner.Token, row.ApplicationId, row.Version, "18000", "MYR").Status)
+	require.True(t, boardRow(t, a.forecastBoard(owner.Token, month(0)), "Arif Rahman").Typed)
+
+	// The placement is recorded with the fee agreed, 12,000, starting next month.
+	start := time.Now().In(a.deps.Config.TimeZone).AddDate(0, 1, 0)
+	a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", owner.Token, map[string]any{
+		"startDate": start.Format(time.DateOnly), "money": map[string]any{"feeAmount": "12000", "feeCurrency": "MYR"},
+	}, http.StatusCreated)
+	b := a.forecastBoard(owner.Token, month(1))
+	row = boardRow(t, b, "Arif Rahman")
+	assert.Equal(t, api.ForecastBoardRowValueFromPlacement, row.ValueFrom.MustGet())
+	assert.Equal(t, "12000.00", row.Value.MustGet())
+	assert.False(t, row.Typed, "typed before the placement: the recorded fee counts")
+	assert.Equal(t, "12000.00", row.Forecast.MustGet())
+	assert.Equal(t, []api.ForecastTotal{{Currency: "MYR", Expected: "12000.00", Full: "12000.00"}}, b.Recruiters[0].Totals)
+	for _, l := range a.forecast(owner.Token).Lines {
+		if l.CandidateName == "Arif Rahman" {
+			assert.Equal(t, "12000.00", l.Expected, "the forecast's totals too")
+			assert.False(t, l.Typed)
+		}
+	}
+
+	// Typed again now, over the placement's fee: it counts.
+	require.Equal(t, http.StatusNoContent, typeForecastAt(a, owner.Token, row.ApplicationId, row.Version, "11000", "MYR").Status)
+	row = boardRow(t, a.forecastBoard(owner.Token, month(1)), "Arif Rahman")
+	assert.True(t, row.Typed)
+	assert.Equal(t, "11000.00", row.Forecast.MustGet())
+}

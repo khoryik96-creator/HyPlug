@@ -1167,7 +1167,7 @@ func (q *Queries) PlacementOfApplication(ctx context.Context, applicationID stri
 }
 
 const placementsToInvoice = `-- name: PlacementsToInvoice :many
-SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
+SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency, p.created_at
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL
 ORDER BY p.start_date, p.id
@@ -1181,6 +1181,7 @@ type PlacementsToInvoiceRow struct {
 	StartDate     time.Time
 	FeeAmount     pgtype.Numeric
 	FeeCurrency   *string
+	CreatedAt     time.Time
 }
 
 // Placements that stand and are not yet invoiced, with their fee (none
@@ -1202,6 +1203,7 @@ func (q *Queries) PlacementsToInvoice(ctx context.Context) ([]PlacementsToInvoic
 			&i.StartDate,
 			&i.FeeAmount,
 			&i.FeeCurrency,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

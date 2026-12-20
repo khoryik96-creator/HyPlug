@@ -275,7 +275,7 @@ LIMIT 50000;
 -- without placements.fees:read): the revenue forecast. Not those imported
 -- from JobAdder: their invoicing stayed there.
 -- name: PlacementsToInvoice :many
-SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
+SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency, p.created_at
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL
 ORDER BY p.start_date, p.id
