@@ -239,9 +239,10 @@ func Backing(met, best float64) float64 {
 }
 
 // Strength says the score in words: their best title in another field is at
-// most a possible match, however close the words; the order still follows
-// the score (capping it below Good ranked worse on a bench held out) (an Account Executive who
-// sells, for an Accounts Executive; a palm oil mill's engineer, for oil and gas).
+// most a possible match, however close the words (an Account Executive who
+// sells, for an Accounts Executive; a palm oil mill's engineer, for oil and
+// gas). The order still follows the score: holding it below Good ranked
+// worse on a bench held out from tuning.
 func (s Scored) Strength() string {
 	if s.AnotherField {
 		return "possible"
