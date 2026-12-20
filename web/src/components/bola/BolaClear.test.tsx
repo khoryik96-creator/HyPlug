@@ -66,4 +66,23 @@ describe("Bola's ball on a page (1.236.0)", () => {
     view.rerender(<Page owner />);
     await waitFor(() => { expect(onOwner(ballAt())).toBe(false); });
   });
+
+  it("looks at the page again when the page changes, not when only Bola's own ball changes", async () => {
+    renderWithClient(<Page owner={false} />);
+    const ball = screen.getByRole("button", { name: "Bola" });
+    fireEvent.pointerDown(ball, { clientX: 0, clientY: 0, button: 0, pointerType: "mouse", timeStamp: 1000 });
+    fireEvent.pointerMove(window, { clientX: 40, clientY: 300, timeStamp: 1016 });
+    fireEvent.pointerUp(window, { clientX: 40, clientY: 300, timeStamp: 1032 });
+    const looks = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    const settle = () => new Promise((r) => setTimeout(r, 300));
+    const say = (text: string) => { const p = document.createElement("p"); p.textContent = text; document.querySelector("main")?.append(p); };
+    say("Bluewater Logistics");
+    await settle();
+    looks.mockClear();
+    screen.getByRole("button", { name: "Bola" }).append(document.createElement("i"));
+    await settle();
+    expect(looks, "Bola's own change").not.toHaveBeenCalled();
+    say("Owner: Mei Tan");
+    await waitFor(() => { expect(looks).toHaveBeenCalled(); });
+  });
 });

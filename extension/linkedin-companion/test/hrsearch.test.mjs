@@ -214,3 +214,11 @@ test('an address with another company, more than one, or none is no evidence: th
   }
   assert.equal(page(bar).readHRSearch('Northwind Trading', 'Malaysia', 'talent acquisition', {company_id: '12x'}).wait_stage, 'company_filter', 'not a number');
 });
+
+test('the company shown in the bar as a value offered, not chosen, still stops the read: LinkedIn did not apply it (companion 1.24.0)', () => {
+  const box = (value, ticked) => `<label><input type="checkbox"${ticked ? ' checked' : ''} aria-label="Filter by ${value}">${value}</label>`;
+  const read = page([box('Malaysia', true), box('Northwind Trading', false)]).readHRSearch('Northwind Trading Sdn Bhd', 'Malaysia', 'talent acquisition', pinned);
+  assert.equal(read.wait_stage, 'company_filter');
+  assert.deepEqual([...read.said], ['malaysia', 'northwind trading'], 'the message can say what it showed');
+  assert.equal(page([box('Malaysia', true), box('Northwind Trading', true)]).readHRSearch('Northwind Trading Sdn Bhd', 'Malaysia', 'talent acquisition', pinned).people.length, 1);
+});

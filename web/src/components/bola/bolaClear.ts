@@ -9,7 +9,7 @@ export type Rect = { left: number; top: number; right: number; bottom: number };
 
 const GAP = 6; // px kept clear around the ball
 const STEP = 8; // px between the spots tried
-const FARTHEST = 640; // px: no free spot nearer, and it stays where it was let go
+const FARTHEST = 400; // px: no free spot nearer, and it stays where it was let go
 
 const covers = (p: Vec, r: Rect) => p.x - GAP < r.right && p.x + BALL + GAP > r.left && p.y - GAP < r.bottom && p.y + BALL + GAP > r.top;
 
@@ -19,7 +19,10 @@ const covers = (p: Vec, r: Rect) => p.x - GAP < r.right && p.x + BALL + GAP > r.
  */
 export function clearOf(p: Vec, rects: Rect[], box: Box, top = 0): Vec {
   const start = clampTo(p, box);
-  const free = (q: Vec) => q.y >= top && !rects.some((r) => covers(q, r));
+  // Only what is near enough to matter: the square every spot tried lies in.
+  const reach = FARTHEST + BALL + GAP;
+  const near = rects.filter((r) => r.right > start.x - reach && r.left < start.x + reach && r.bottom > start.y - reach && r.top < start.y + reach);
+  const free = (q: Vec) => q.y >= top && !near.some((r) => covers(q, r));
   if (free(start)) return start;
   const best: { at: Vec | null; d: number } = { at: null, d: Infinity };
   const tryAt = (dx: number, dy: number) => {
@@ -37,8 +40,10 @@ export function clearOf(p: Vec, rects: Rect[], box: Box, top = 0): Vec {
 }
 
 const CONTROLS = "a[href], button, input, select, textarea, label, summary, [role='button'], [role='tab'], [role='link'], [role='checkbox'], [contenteditable='true']";
-// Bola itself (its ball, chat and bubble) and the top bar it goes home to are not the page's.
-const NOT_PAGE = ".bola-ball, .bola-chat, .bola-bubble, .topbar";
+/** Bola's own ball, chat and bubble. */
+export const BOLA_OWN = ".bola-ball, .bola-chat, .bola-bubble";
+// Bola itself and the top bar it goes home to are not the page's.
+const NOT_PAGE = `${BOLA_OWN}, .topbar`;
 
 const shown = (r: DOMRect | Rect, box: Box) => r.right > r.left && r.bottom > r.top && r.bottom > 0 && r.top < box.h && r.right > 0 && r.left < box.w;
 

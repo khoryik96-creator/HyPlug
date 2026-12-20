@@ -47,7 +47,8 @@ describe("starting Find HR (1.236.0)", () => {
 
   it("ends with a message when the companion does not answer, and can start again", async () => {
     fresh();
-    vi.spyOn(companion, "companionCall").mockRejectedValue(new Error("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again."));
+    const call = vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => (action === "cancel" ? Promise.resolve(true)
+      : Promise.reject(new Error("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.")))));
     const put = vi.spyOn(api, "PUT");
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
@@ -55,6 +56,20 @@ describe("starting Find HR (1.236.0)", () => {
     expect(screen.queryByText(/Opening Maju Bank Berhad/), "no longer opening").toBeNull();
     expect(screen.getByRole("button", { name: "Find HR people" })).toHaveProperty("disabled", false);
     expect(put).not.toHaveBeenCalled();
+    expect(call.mock.calls.map((c) => c[0]), "an older companion still reading is stopped, so it is not left busy").toEqual(["companyId", "cancel"]);
+  });
+
+  it("shows the search saved when Stop comes after the companion answered: paused there, to resume", async () => {
+    fresh();
+    vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId" ? { company_id: "123", company_name: "Maju Bank" } : true)));
+    let saved: (v: unknown) => void = () => undefined;
+    vi.spyOn(api, "PUT").mockImplementation((() => new Promise((r) => { saved = r; })) as never);
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    saved(ok({ ...scan, status: "running", next: { query: 0, page: 1 }, pagesRead: 0, people: [] }));
+    expect((await screen.findByRole("status")).textContent).toContain("Paused at search 1, page 1");
+    expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
   });
 
   it("stops at Stop: the companion is told, and its late answer starts nothing", async () => {

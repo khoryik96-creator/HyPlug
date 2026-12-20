@@ -102,8 +102,9 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false, canS
         keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
         ...(form.country ? { country: form.country as Schemas["HrCountry"] } : {}),
       } }));
+      show(fresh); setEditing(false); setPicked([]); // saved even if stopped meanwhile: shown as it is, to resume
       if (st.stopped) return;
-      show(fresh); setEditing(false); setPicked([]); setStarting(null);
+      setStarting(null);
       await go(fresh);
     } catch (e) { if (!st.stopped) setError(e); } finally { setStarting((x) => (x === st ? null : x)); }
   };

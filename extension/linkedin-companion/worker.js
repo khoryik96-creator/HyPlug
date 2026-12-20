@@ -84,6 +84,8 @@ function withDeadline(op, ms, work) {
     const check = () => {
       if (Date.now() - start < ms) { timer = setTimeout(check, Math.min(ms, 1000)); return; }
       op.cancelled = true;
+      // Its tab is closed now (unless the recruiter looked at it), not when a step Chrome never finishes returns.
+      for (const id of op.tabs || []) if (owned.has(id)) void closeOwned(id, owned.get(id)).then(persist, () => undefined);
       reject(safeError(`LinkedIn did not answer within ${String(Math.round(ms / 1000))} seconds. Check the LinkedIn tab (are you signed in, did the page load?), then try again.`));
     };
     timer = setTimeout(check, Math.min(ms, 1000));
@@ -241,7 +243,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
   await ready;
   const source = op.source;
   const tab = await chrome.tabs.create({url, active: false, ...(source ? {windowId: source.windowId, openerTabId: source.id} : {})});
-  owned.set(tab.id, url); await persist();
+  owned.set(tab.id, url); (op.tabs ||= new Set()).add(tab.id); await persist();
   if (source) await group(tab.id, source.id);
   const pages = globalThis.hyplugPageLocations, kind = op.read || pages.readOf(url);
   let scrolls = 0, reads = 0, redraws = 0, last, failed = false;
@@ -275,6 +277,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
     if (failed && !op.cancelled) await pages.note(kind, false, await pages.sampleOf(tab.id, op.asked)).catch(() => undefined);
     throw e;
   } finally {
+    op.tabs.delete(tab.id);
     await closeOwned(tab.id, owned.get(tab.id) || viewed.get(tab.id) || url); await persist();
   }
 }

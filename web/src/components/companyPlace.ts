@@ -21,15 +21,17 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
  * The city and country a form gets from LinkedIn's headquarters, or null when it names no place (both left as they
  * are). Each may be replaced when empty, or when `before` holds it: what an earlier read, or a guess (the country of a
  * lead's job location), put there; with `update` (Update from LinkedIn, a company in HyPlug) whenever LinkedIn names
- * it. The city goes in only beside its own country (or none): a country typed in, or kept, that is elsewhere keeps
- * the city out. A guessed country goes when LinkedIn's city comes in, even for no country it can name.
+ * it. A guessed country goes when LinkedIn's city comes in, even for a country LinkedIn's words do not name; LinkedIn's
+ * city never goes in beside a kept country that is elsewhere, and a city typed in keeps its guessed country.
  */
 export function placeFill(now: Place, before: Partial<Place>, headquarters: string | null | undefined, update = false): Place | null {
   const place = placeFrom(headquarters);
   if (!place.city && !place.country) return null;
   const cityFree = (update && !!place.city) || !now.city.trim() || now.city === before.city;
-  const countryFree = (update && !!place.country) || !now.country.trim() || now.country === before.country;
+  const cityTyped = !cityFree && !same(now.city, place.city); // a city of their own: its country stays with it
+  const countryFree = (update && !!place.country) || !now.country.trim() || (!cityTyped && now.country === before.country);
   const country = countryFree && (place.country || cityFree) ? place.country : now.country;
-  const city = cityFree && (!country.trim() || same(country, place.country)) ? place.city : now.city;
+  // A country kept that LinkedIn's words name no other for (Tokyo, Tokyo; JP) takes the city; one elsewhere does not.
+  const city = cityFree && (!place.country || !country.trim() || same(country, place.country)) ? place.city : now.city;
   return { city, country };
 }

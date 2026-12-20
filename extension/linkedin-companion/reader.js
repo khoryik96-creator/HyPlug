@@ -914,7 +914,9 @@
     assertPage('standard','search');
     const toolbar = hrToolbar();
     const labels = hrChosen(toolbar);
-    if (!hrAddressHas('currentCompany', pinned?.company_id) && !hrCompanyChosen(labels, company)) {
+    const byAddress = hrAddressHas('currentCompany', pinned?.company_id), chosen = hrCompanyChosen(labels, company);
+    // The company in the bar as a value offered, not chosen, says LinkedIn did not apply it: no address makes up for that.
+    if (chosen ? false : !byAddress || hrCompanyChosen(hrBarWords(toolbar), company)) {
       return {loading:true,wait_stage:'company_filter',shown:[...new Set(labels)].slice(0,8).map(l=>l.slice(0,80)),bar:!!toolbar,said:hrBarWords(toolbar)};
     }
     if (country && !labels.includes(normalized(country)) && !hrAddressHas('geoUrn', pinned?.geo_id)) return {loading:true,wait_stage:'country_filter'};

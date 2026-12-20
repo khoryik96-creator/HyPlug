@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type Box, DRAG_FROM, EDGE, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
-import { clearOf, pageRects } from "./bolaClear";
+import { BOLA_OWN, clearOf, pageRects } from "./bolaClear";
 import { clearSpot, saveSpot, savedSpot } from "./bolaSide";
 
 const win = (): Box => ({ w: window.innerWidth, h: window.innerHeight });
@@ -104,8 +104,11 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
     };
     let soon = 0;
     const later = () => { if (chosen.current) { clearTimeout(soon); soon = window.setTimeout(fit, LOOK_AGAIN_MS); } };
-    const changes = typeof MutationObserver === "undefined" ? null : new MutationObserver(later);
-    changes?.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // Parts of the page added or taken away (not a ticking timer's words), outside Bola's own ball, chat and bubble.
+    const changes = typeof MutationObserver === "undefined" ? null : new MutationObserver((records) => {
+      if (records.some((r) => !(r.target instanceof Element && r.target.closest(BOLA_OWN)))) later();
+    });
+    changes?.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", fit);
     window.addEventListener("hashchange", later);
     window.addEventListener("scroll", later, { capture: true, passive: true });

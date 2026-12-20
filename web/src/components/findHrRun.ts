@@ -62,6 +62,7 @@ export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): 
         break;
       } catch (e) {
         failure = e instanceof Error ? e.message : String(e);
+        if (gaveUp(e)) cancelRead(run.operation); // the companion may still be reading it: stopped before it is asked again
         const waitMs = RETRY_WAITS[attempt];
         if (isStopped(run) || NEEDS_YOU.test(failure) || waitMs === undefined) break;
         run.onRetry(`Page ${String(page)} did not load (${failure}). Trying again in ${String(waitMs / 1000)}s…`);
@@ -89,14 +90,23 @@ export const newStarting = (): Starting => ({ operation: operationId(), started:
 
 /** LinkedIn's number and name for the company, from its LinkedIn page; null once Stop was pressed. */
 export async function readCompanyNumber(page: string, starting: Starting): Promise<{ company_id: string; company_name: string } | null> {
-  const id = await companionCall<{ company_id: string; company_name: string }>("companyId", { operation_id: starting.operation, company_url: page }, START_WAIT_MS);
-  return starting.stopped ? null : id;
+  try {
+    const id = await companionCall<{ company_id: string; company_name: string }>("companyId", { operation_id: starting.operation, company_url: page }, START_WAIT_MS);
+    return starting.stopped ? null : id;
+  } catch (e) {
+    if (gaveUp(e)) cancelRead(starting.operation); // an older companion reads on: stopped, so it is not left busy
+    throw e;
+  }
 }
+
+/** This page stopped waiting for the companion (companionCall's own message). */
+const gaveUp = (e: unknown) => e instanceof Error && /^The LinkedIn companion did not answer/.test(e.message);
+const cancelRead = (operation: string) => { void companionCall("cancel", { operation_id: operation }, 5_000).catch(() => undefined); };
 
 /** Stops a search being started: the companion closes the company's page, and its late answer is not used. */
 export function stopStarting(starting: Starting) {
   starting.stopped = true;
-  void companionCall("cancel", { operation_id: starting.operation }, 5_000).catch(() => undefined);
+  cancelRead(starting.operation);
 }
 
 /** Stops the read in progress (the companion closes its tab). */

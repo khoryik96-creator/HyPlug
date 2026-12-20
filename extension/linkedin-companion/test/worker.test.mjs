@@ -235,6 +235,8 @@ test('Find HR always answers: a read that never finishes stops at its time, says
     query: '"HR"', keywords: 'HR', page: 1}};
   assert.match((await b.send(ask)).error, /^LinkedIn did not answer within \d+ seconds\. Check the LinkedIn tab/);
   assert.equal((await b.send({action: 'status'})).result.busy, false, 'the companion is free for the next read');
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(b.tabs.size, 1, "the stuck read's tab is closed, not left open beside the next one");
   hang = false;
   assert.deepEqual(plain((await b.send(ask)).result), {people: [], has_next: false});
   b.context.hiringplugCompanion.DEADLINES.companyId = 40;
