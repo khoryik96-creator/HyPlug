@@ -25,6 +25,11 @@ func TestNextFocusRollsTheCandidatesNewestFirst(t *testing.T) {
 	assert.Equal(t, []string{mei, cara, arif}, f.Candidates, "newest first, no duplicates, at most 3")
 	f = NextFocus(Focus{Candidates: []string{arif, cara}}, true, Question{}, readOf(mei, dana), nil, nil, Refer{Primary: dana}, false)
 	assert.Equal(t, []string{dana, mei, arif}, f.Candidates, "the one meant first")
+	named := readOf(mei, dana)
+	named.Named = true
+	f = NextFocus(Focus{Candidates: []string{arif}}, true, Question{OnPage: dana}, named, nil, nil, Refer{Primary: dana, Weak: true}, false)
+	assert.Equal(t, []string{mei, dana, arif}, f.Candidates, "a question naming Mei, asked on Dana's page, is about Mei")
+	assert.Equal(t, dana, f.Page)
 }
 
 func TestNextFocusSetsThePageOnlyWhenItsCandidateChanges(t *testing.T) {

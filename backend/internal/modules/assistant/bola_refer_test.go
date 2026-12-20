@@ -124,6 +124,18 @@ func TestScreenAskedIsNarrow(t *testing.T) {
 	}
 }
 
+func TestWithRefsLeavesANamedQuestionToTheNamed(t *testing.T) {
+	r := readOf(mei, dana)
+	r.Named, r.OnPage = true, dana
+	withRefs(r, Refer{Primary: dana, PrimaryWhy: whyScreen, Secondary: arif, SecondaryWhy: whyChat, Weak: true})
+	assert.Empty(t, r.Meant, "\"tell me about Mei Tan\" on Dana's page means Mei, who is named")
+	assert.Empty(t, r.Also)
+	r = readOf(mei, dana)
+	r.Named = true
+	withRefs(r, Refer{Primary: dana, PrimaryWhy: whyChat})
+	assert.Equal(t, dana, r.Meant, "\"is Mei Tan better than her?\": her is still meant")
+}
+
 func TestWithRefsNamesOnlyWhoWasRead(t *testing.T) {
 	r := &Read{People: []ReadPerson{{Candidate: Candidate{ID: arif}}}, OnPage: arif}
 	withRefs(r, Refer{Primary: dana, PrimaryWhy: whyChat, Secondary: arif, SecondaryWhy: whyScreen, Plural: []string{dana, arif}})

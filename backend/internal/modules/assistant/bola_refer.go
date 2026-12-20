@@ -172,6 +172,9 @@ func (r *Refer) singular(top, by string, prev Focus, q Question) {
 // actually read: a remembered candidate removed, hidden or no longer
 // readable is never mentioned.
 func withRefs(r *Read, ref Refer) {
+	if ref.Weak && r.Named { // "tell me about Arif Rahman" on Dana's page: about Arif, who is named
+		return
+	}
 	read := func(id string) bool { return id != "" && slices.Contains(readIDs(r), id) }
 	if read(ref.Primary) {
 		r.Meant, r.MeantWhy = ref.Primary, ref.PrimaryWhy

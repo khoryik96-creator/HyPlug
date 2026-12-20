@@ -192,3 +192,26 @@ func TestAssistantQuestionRules(t *testing.T) {
 	res = a.ask(token, map[string]any{"subjectType": "job", "subjectId": "job_01jbz6w0m0k8q9x2r3s4t5v6w7", "kind": "summary"})
 	assert.Equal(t, http.StatusNotFound, res.Status)
 }
+
+// A drop (1.240.0) is a chat question about one record in HyPlug: never
+// without the record, with a companion page, or outside a chat.
+func TestAssistantChecksADrop(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, assistantOn)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	c := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	page := map[string]any{"url": "https://www.linkedin.com/in/someone-123/", "title": "Aina Yusof | LinkedIn", "person": "Aina Yusof", "text": "Aina Yusof\nFinance Manager"}
+	for name, body := range map[string]map[string]any{
+		"no record":    {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "dropped": true},
+		"with a page":  {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "candidateId": c.Id, "page": page, "dropped": true},
+		"not a chat":   {"subjectType": "candidate", "subjectId": c.Id, "kind": "summary", "dropped": true},
+		"chat, false?": {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "dropped": "yes"},
+	} {
+		res := a.ask(token, body)
+		require.Equal(t, http.StatusBadRequest, res.Status, "%s: %s", name, res.Body)
+		assert.Contains(t, fieldNames(t, res.Error()), "dropped", name)
+	}
+	res := a.ask(token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "candidateId": c.Id, "dropped": false})
+	assert.Equal(t, http.StatusAccepted, res.Status, "dropped false is a typed question: %s", res.Body)
+}

@@ -120,7 +120,7 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 	}
 	next := prev
 	ids := readIDs(read)
-	if slices.Contains(ids, ref.Primary) {
+	if slices.Contains(ids, ref.Primary) && (!ref.Weak || read == nil || !read.Named) { // someone named stays first
 		ids = append([]string{ref.Primary}, slices.DeleteFunc(ids, func(id string) bool { return id == ref.Primary })...)
 	}
 	next.Candidates = nil
