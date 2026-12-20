@@ -40,7 +40,7 @@ describe("Find HR's run", () => {
     expect((post.mock.calls[0]?.[1] as unknown as { body: unknown }).body).toMatchObject({ query: 0, page: 2, error: expect.stringContaining("sign in") as unknown });
   });
 
-  it("stops the companion's read this page gave up waiting for before asking for the page again (1.236.0)", async () => {
+  it("stops the companion's read this page gave up waiting for before asking for the page again (1.240.0)", async () => {
     const call = vi.spyOn(companion, "companionCall")
       .mockRejectedValueOnce(new Error("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again."))
       .mockResolvedValue({ people: [], has_next: false });

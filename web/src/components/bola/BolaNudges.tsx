@@ -75,7 +75,7 @@ export function BolaNudgeBubble({ nudges, ballRef, ballAt = null, onShow, onDism
     place();
     window.addEventListener("resize", place);
     return () => { window.removeEventListener("resize", place); };
-  }, [ballRef, ballAt?.x, ballAt?.y]); // placed again where the ball is shown now: it steps aside from the page (1.236.0)
+  }, [ballRef, ballAt?.x, ballAt?.y]); // placed again where the ball is shown now: it steps aside from the page (1.240.0)
   useEffect(() => {
     const t = setTimeout(() => { gone.current(); }, BUBBLE_MS);
     return () => { clearTimeout(t); };

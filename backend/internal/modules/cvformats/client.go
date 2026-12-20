@@ -50,6 +50,9 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 	if err != nil {
 		return ClientCV{}, "", err
 	}
+	if made.FromUpload { // an uploaded CV, edited in HyPlug: HyPlug did not make it
+		return ClientCV{}, notMade, nil
+	}
 	if made.IncludeSalary {
 		return ClientCV{}, "includes the salary: make one without it", nil
 	}

@@ -1,7 +1,7 @@
 package reports
 
-// HTTP handlers for activity against targets, the targets and weights, and
-// the revenue forecast: contract types <-> service calls.
+// HTTP handlers for activity against targets, and the targets and weights:
+// contract types <-> service calls.
 
 import (
 	"context"
@@ -117,56 +117,4 @@ func (h *HTTP) PutReportSettings(ctx context.Context, req api.PutReportSettingsR
 		return nil, err
 	}
 	return api.PutReportSettings200JSONResponse(settingsToAPI(s)), nil
-}
-
-func totalsToAPI(ts []Total) []api.ForecastTotal {
-	out := make([]api.ForecastTotal, len(ts))
-	for i, t := range ts {
-		out[i] = api.ForecastTotal{Currency: t.Currency, Expected: Money(t.Expected), Full: Money(t.Full)}
-	}
-	return out
-}
-
-func (f Forecast) name(id *string) *string {
-	if id == nil {
-		return nil
-	}
-	if n, ok := f.RecruiterNames[*id]; ok {
-		return &n
-	}
-	return nil
-}
-
-// GetForecast handles GET /v1/reports/forecast.
-func (h *HTTP) GetForecast(ctx context.Context, _ api.GetForecastRequestObject) (api.GetForecastResponseObject, error) {
-	f, err := h.svc.Forecast(ctx, authz.MustFromContext(ctx))
-	if err != nil {
-		return nil, err
-	}
-	out := api.Forecast{Months: make([]api.ForecastMonth, len(f.Months)), Recruiters: make([]api.ForecastRecruiter, len(f.Recruiters)),
-		Lines: make([]api.ForecastLine, len(f.Lines)), Gaps: make([]api.ForecastGap, len(f.Gaps)), StageWeights: settingsToAPI(Settings{Weights: f.Weights}).StageWeights}
-	for i, m := range f.Months {
-		out.Months[i] = api.ForecastMonth{Month: m.Key, Totals: totalsToAPI(m.Totals)}
-	}
-	for i, r := range f.Recruiters {
-		var id *string
-		if r.Key != "" {
-			id = &r.Key
-		}
-		out.Recruiters[i] = api.ForecastRecruiter{RecruiterId: c.OrNull(id), RecruiterName: c.OrNull(f.name(id)), Totals: totalsToAPI(r.Totals)}
-	}
-	for i, l := range f.Lines {
-		from := api.ForecastLineFeeFromTerms
-		if l.FromPlacement {
-			from = api.ForecastLineFeeFromPlacement
-		}
-		out.Lines[i] = api.ForecastLine{ApplicationId: l.ApplicationID, CandidateName: l.CandidateName, JobTitle: l.JobTitle, CompanyName: l.CompanyName,
-			Stage: api.ForecastStage(l.Stage), RecruiterId: c.OrNull(l.RecruiterID), RecruiterName: c.OrNull(f.name(l.RecruiterID)), Month: l.Month,
-			Currency: l.Currency, Fee: Money(l.Fee), Percent: l.Percent, Expected: Money(l.Expected), FeeFrom: from}
-	}
-	for i, g := range f.Gaps {
-		out.Gaps[i] = api.ForecastGap{ApplicationId: g.ApplicationID, CandidateName: g.CandidateName, JobTitle: g.JobTitle,
-			Stage: api.ForecastStage(g.Stage), Reason: api.ForecastGapReason(g.Reason)}
-	}
-	return api.GetForecast200JSONResponse(out), nil
 }

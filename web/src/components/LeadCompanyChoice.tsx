@@ -64,7 +64,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           const was = (text[f] ?? "").trim();
           if (!was || was === before[f]) text[f] = v;
         }
-        // Its city and country as one place (1.236.0): the country guessed from the job's location goes with it, so a
+        // Its city and country as one place (1.240.0): the country guessed from the job's location goes with it, so a
         // company in "Tampa, Florida" is never based in "Tampa, Malaysia" because its ad was found in Malaysia.
         const now = { city: text.city ?? "", country: text.country ?? "" };
         const place = placeFill(now, before, about.headquarters);

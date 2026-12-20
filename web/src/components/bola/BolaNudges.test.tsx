@@ -39,7 +39,7 @@ describe("Bola nudges about what needs you", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("keeps the bubble beside the ball when the ball steps aside from the page (1.236.0)", async () => {
+  it("keeps the bubble beside the ball when the ball steps aside from the page (1.240.0)", async () => {
     localStorage.setItem("hyplug.bola.spot", JSON.stringify({ fx: 400 / window.innerWidth, fy: 300 / window.innerHeight }));
     const LABEL = { left: 300, top: 280, right: 560, bottom: 340 }; // a label that comes in under the resting ball
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {

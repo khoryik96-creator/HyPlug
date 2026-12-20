@@ -38,7 +38,7 @@ const ballAt = () => {
 };
 const onOwner = (p: { x: number; y: number }) => p.x < OWNER.right && p.x + BALL > OWNER.left && p.y < OWNER.bottom && p.y + BALL > OWNER.top;
 
-describe("Bola's ball on a page (1.236.0)", () => {
+describe("Bola's ball on a page (1.240.0)", () => {
   it("never rests on the page's Owner: label, and goes back to where it was let go once that is clear", async () => {
     const view = renderWithClient(<Page owner />);
     const ball = screen.getByRole("button", { name: "Bola" });

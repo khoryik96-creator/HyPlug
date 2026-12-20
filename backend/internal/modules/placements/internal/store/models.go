@@ -1386,6 +1386,17 @@ type ForecastStageWeight struct {
 	UpdatedAt   time.Time
 }
 
+type ForecastTyped struct {
+	TenantID      string
+	ApplicationID string
+	Stage         string
+	Version       int32
+	Amount        pgtype.Numeric
+	Currency      string
+	TypedBy       string
+	TypedAt       time.Time
+}
+
 type FormattedCv struct {
 	TenantID      string
 	DocumentID    string
@@ -1393,6 +1404,7 @@ type FormattedCv struct {
 	Blind         bool
 	IncludeSalary bool
 	CreatedAt     time.Time
+	FromUpload    bool
 }
 
 type HrApolloConnection struct {
@@ -2387,19 +2399,23 @@ type OfferSalary struct {
 }
 
 type OfficeEdit struct {
-	TenantID        string
-	DocumentID      string
-	CandidateID     string
-	OpenedBy        string
-	OpenedAt        time.Time
-	DocKey          string
-	State           string
-	SavedDocumentID *string
-	Message         *string
-	KeptDocx        []byte
-	UpdatedAt       time.Time
-	SavedKey        *string
-	IncludeSalary   bool
+	TenantID            string
+	DocumentID          string
+	CandidateID         string
+	OpenedBy            string
+	OpenedAt            time.Time
+	DocKey              string
+	State               string
+	SavedDocumentID     *string
+	Message             *string
+	KeptDocx            []byte
+	UpdatedAt           time.Time
+	SavedKey            *string
+	IncludeSalary       bool
+	LastKey             *string
+	LastState           *string
+	LastSavedDocumentID *string
+	LastMessage         *string
 }
 
 type OutlookAvailability struct {

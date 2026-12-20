@@ -9,7 +9,7 @@ describe("company extras", () => {
     expect(countryIn("Remote, SG")).toBe("SG");
     expect(countryIn("Kuala Lumpur, KL"), "a place's own name wins over a code that is no country's").toBe("MY");
     expect(countryIn("Austin, TX"), "a state is no country").toBe("");
-    expect(countryIn("Indiana"), "a US state by name is the United States, not India (1.236.0)").toBe("US");
+    expect(countryIn("Indiana"), "a US state by name is the United States, not India (1.240.0)").toBe("US");
     expect(countryIn("Tampa, Florida"), "as LinkedIn writes a US company's headquarters").toBe("US");
     expect(countryIn("Tbilisi, Georgia"), "Georgia is a country too").toBe("");
     expect(countryIn("Ipoh, Perak"), "every Malaysian state names Malaysia").toBe("MY");
@@ -23,7 +23,7 @@ describe("company extras", () => {
     expect(countryIn("Shah Alam")).toBe("MY");
   });
 
-  it("names another country, or a US state, before a Malaysian city's name found elsewhere too (1.236.0)", () => {
+  it("names another country, or a US state, before a Malaysian city's name found elsewhere too (1.240.0)", () => {
     expect(countryIn("Georgetown, Texas")).toBe("US");
     expect(countryIn("Georgetown, Kentucky, United States")).toBe("US");
     expect(countryIn("George Town, Tasmania, Australia")).toBe("AU");

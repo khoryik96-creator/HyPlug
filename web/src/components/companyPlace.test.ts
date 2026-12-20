@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { placeFill, placeFrom } from "./companyPlace";
 
-describe("a company's place from LinkedIn (1.236.0)", () => {
+describe("a company's place from LinkedIn (1.240.0)", () => {
   it("is the headquarters' city and the country it names, a US state being the United States", () => {
     expect(placeFrom("Tampa, Florida")).toEqual({ city: "Tampa", country: "US" });
     expect(placeFrom("Shah Alam, Selangor")).toEqual({ city: "Shah Alam", country: "MY" });

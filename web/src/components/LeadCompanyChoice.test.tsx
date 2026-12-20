@@ -168,7 +168,7 @@ describe("a lead's company, step 1", () => {
     });
   });
 
-  it("takes the city and country from the company's LinkedIn page as one place, never with the job ad's country (1.236.0)", async () => {
+  it("takes the city and country from the company's LinkedIn page as one place, never with the job ad's country (1.240.0)", async () => {
     serve({ mandatory: ["country"] });
     vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
     let headquarters = "Tampa, Florida";
@@ -238,7 +238,7 @@ describe("a lead's company, step 1", () => {
     expect(within(form).getByLabelText<HTMLInputElement>("City").value, "what the person typed stays").toBe("Klang");
   });
 
-  it("lets a corrected page's read replace the place a first page filled, a guess kept with it included (1.236.0)", async () => {
+  it("lets a corrected page's read replace the place a first page filled, a guess kept with it included (1.240.0)", async () => {
     serve({ mandatory: ["city", "country"] });
     vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
     vi.spyOn(companion, "companionCall").mockImplementation(((action: string, args: { company_url: string }) => Promise.resolve(action === "companySearch"

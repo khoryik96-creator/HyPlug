@@ -32,7 +32,7 @@ export function companyExtrasFilled(values: CompanyExtraValues, needed: string[]
   return needed.every((f) => (f === "industry" ? (values.industry?.ids.length ?? 0) > 0 : (values.text[f] ?? "").trim() !== ""));
 }
 
-// The US states by name, as LinkedIn writes a US company's headquarters ("Tampa, Florida"; 1.236.0). Georgia is
+// The US states by name, as LinkedIn writes a US company's headquarters ("Tampa, Florida"; 1.240.0). Georgia is
 // left out: it is a country too.
 const US_STATES = new RegExp(`\\b(?:${["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida",
   "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota",
@@ -40,7 +40,7 @@ const US_STATES = new RegExp(`\\b(?:${["alabama", "alaska", "arizona", "arkansas
   "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah",
   "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming", "district of columbia"].join("|")})$`, "i");
 
-// Malaysia by name, by every state and federal territory as each is spelt, and by the places only it has (1.236.0).
+// Malaysia by name, by every state and federal territory as each is spelt, and by the places only it has (1.240.0).
 const MY_NAMED = new RegExp(`\\b(?:${["malaysia", "kuala lumpur", "selangor", "penang", "pinang", "pulau pinang", "johor", "perak", "sabah",
   "sarawak", "kedah", "kelantan", "terengganu", "pahang", "negeri sembilan", "negri sembilan", "melaka", "malacca", "perlis", "labuan",
   "putrajaya", "wilayah persekutuan", "petaling jaya", "shah alam", "cyberjaya"].join("|")})\\b`, "i");
@@ -51,7 +51,7 @@ const MY_CITY_ALONE = new RegExp(`^(?:${["subang jaya", "klang", "port klang", "
   "ipoh", "taiping", "johor bahru", "iskandar puteri", "batu pahat", "muar", "kulai", "alor setar", "sungai petani", "kulim", "kota bharu",
   "kuala terengganu", "kuantan", "kota kinabalu", "sandakan", "tawau", "kuching", "miri", "sibu", "bintulu"].join("|")})$`, "i");
 
-/** The countries whose every place countryIn names (by its states, 1.236.0): a place it does not name is elsewhere. */
+/** The countries whose every place countryIn names (by its states, 1.240.0): a place it does not name is elsewhere. */
 export const NAMED_BY_EVERY_PLACE = ["MY", "SG", "US"];
 /** The countries countryIn names by some of their places: a guess of one of them goes with a place it does not name. */
 export const NAMED_BY_PLACES = ["MY", "SG", "ID", "PH", "TH", "VN", "HK", "IN", "AU", "GB", "US", "AE"];

@@ -1,4 +1,4 @@
-// A company's place from its LinkedIn page (1.236.0). "Based in" on a company's
+// A company's place from its LinkedIn page (1.240.0). "Based in" on a company's
 // page is its city and its country, so the two must come from one place.
 // LinkedIn writes a company's headquarters as "Tampa, Florida" or "Shah Alam,
 // Selangor": the city is the first part, the country the one the place names

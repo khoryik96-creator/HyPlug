@@ -84,7 +84,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       if (current.current !== op) return; // stopped: a late answer is ignored
       // Each is filled when empty, or replaced when an earlier page filled it (another company picked): what was typed stays.
       const before = fromPage.current;
-      // "Shah Alam, Selangor": its city and its country, as one place (companyPlace.ts, 1.236.0).
+      // "Shah Alam, Selangor": its city and its country, as one place (companyPlace.ts, 1.240.0).
       const place = placeFill({ city: form.city, country: form.country }, before, a.headquarters, !isNew);
       const read = { name: a.name.slice(0, 200), size: sizeFromLinkedin(a.size) ?? "", website: a.website, about: a.about, city: place?.city ?? "", country: place?.country ?? "" };
       const filled: string[] = [];

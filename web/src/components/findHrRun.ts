@@ -80,7 +80,7 @@ export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): 
 }
 
 /**
- * Starting a search (1.236.0): the companion opens the company's saved LinkedIn page and reads LinkedIn's number for
+ * Starting a search (1.240.0): the companion opens the company's saved LinkedIn page and reads LinkedIn's number for
  * the company, which every search then uses. It answers within 80 seconds (companion 1.24.0); this waits 90 at most
  * for an older one, so the page always ends with the search or a message, never waiting on.
  */

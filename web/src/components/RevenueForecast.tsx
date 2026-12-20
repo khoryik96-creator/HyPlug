@@ -1,6 +1,7 @@
 // The revenue forecast: fees expected from the open pipeline and from
-// placements not yet invoiced, each weighted by its stage, per month and per
-// recruiter. Owners and admins only (it shows fees).
+// placements not yet invoiced, each weighted by its stage (or typed over),
+// per month and per recruiter. Owners and admins only (it shows fees). Each
+// candidate is on the forecast board (ForecastBoard), month by month.
 import { useQuery } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -36,8 +37,9 @@ export function RevenueForecast() {
       {f && (
         <>
           <p className="muted small">
-            Fees expected from today's pipeline, each weighted by how far the candidate has got ({weights}). A placement counts its recorded fee until
-            it is invoiced; others count the client's rate on the job's salary budget. Weights are set in Settings, Targets &amp; forecast.
+            Fees expected from today's pipeline, each weighted by how far the candidate has got ({weights}), or the forecast typed over a
+            candidate's. A placement counts its recorded fee until it is invoiced; others count the client's rate on the job's salary budget.
+            Weights are set in Settings, Targets &amp; forecast; each candidate is listed under Each recruiter's candidates.
           </p>
           {f.lines.length === 0 ? <p className="muted">Nothing expected yet: no candidate is submitted, interviewing, offered or placed without an invoice.</p> : (
             <div className="forecast-grid">
@@ -60,26 +62,6 @@ export function RevenueForecast() {
                 </tbody>
               </table></div>
             </div>
-          )}
-          {f.lines.length > 0 && (
-            <details>
-              <summary>Each candidate counted ({f.lines.length})</summary>
-              <div className="table-scroll"><table>
-                <thead><tr><th>Candidate</th><th>Job</th><th>Stage</th><th>Recruiter</th><th>Month</th><th>Fee</th><th>Weight</th><th>Expected</th></tr></thead>
-                <tbody>
-                  {f.lines.map((l) => (
-                    <tr key={l.applicationId}>
-                      <td>{l.candidateName}</td><td>{l.jobTitle}<br /><span className="muted small">{l.companyName}</span></td><td>{STAGE[l.stage]}</td>
-                      <td>{l.recruiterName ?? "–"}</td><td className="nowrap">{monthName(l.month)}</td>
-                      <td className="nowrap" title={l.feeFrom === "placement" ? "The fee recorded on the placement" : "The client's rate on the job's salary budget"}>
-                        {formatMoney(l.fee, l.currency)}{l.feeFrom === "placement" && <><br /><span className="muted small">recorded on the placement</span></>}
-                      </td>
-                      <td>{l.percent}%</td><td className="nowrap"><strong>{formatMoney(l.expected, l.currency)}</strong></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></div>
-            </details>
           )}
           {f.gaps.length > 0 && (
             <details>

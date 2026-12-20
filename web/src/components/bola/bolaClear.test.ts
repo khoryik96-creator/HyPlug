@@ -6,7 +6,7 @@ import { clearOf, type Rect } from "./bolaClear";
 const box = { w: 1440, h: 900 };
 const overlaps = (p: { x: number; y: number }, r: Rect) => p.x < r.right && p.x + BALL > r.left && p.y < r.bottom && p.y + BALL > r.top;
 
-describe("Bola's ball steps aside (1.236.0)", () => {
+describe("Bola's ball steps aside (1.240.0)", () => {
   it("stays where it was let go when it covers nothing", () => {
     expect(clearOf({ x: 600, y: 400 }, [{ left: 100, top: 100, right: 200, bottom: 120 }], box, 64)).toEqual({ x: 600, y: 400 });
   });

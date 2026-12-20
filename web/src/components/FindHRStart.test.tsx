@@ -24,7 +24,7 @@ function fresh(version = "1.24.0") {
   vi.spyOn(api, "GET").mockResolvedValue(ok({ scan: null }));
 }
 
-describe("starting Find HR (1.236.0)", () => {
+describe("starting Find HR (1.240.0)", () => {
   it("says from the click that it is opening the company's LinkedIn page, with the seconds and a Stop, then searches", async () => {
     fresh();
     let answer: (v: unknown) => void = () => undefined;

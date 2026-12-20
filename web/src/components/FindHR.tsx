@@ -9,7 +9,7 @@
 // its tab orange until the search ends (1.204.0); closing that tab stops it.
 // It searches by the company's saved LinkedIn page (LinkedIn's number for the
 // company), and from the click on Find HR people it always ends with the
-// search or a message (1.236.0, FindHRStart).
+// search or a message (1.240.0, FindHRStart).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 

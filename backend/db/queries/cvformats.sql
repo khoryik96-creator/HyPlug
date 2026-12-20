@@ -81,9 +81,10 @@ INSERT INTO studio_cv_ai_use (tenant_id, studio_cv_id, tokens) VALUES (app_curre
 
 
 -- How a formatted CV was made (blind, with salary): only those without salary go to clients.
+-- from_upload: an edit of a formatted CV the agency uploaded, not one HyPlug made.
 -- name: RecordFormattedCv :exec
-INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary)
-VALUES (app_current_tenant(), @document_id, @candidate_id, @blind, @include_salary)
+INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary, from_upload)
+VALUES (app_current_tenant(), @document_id, @candidate_id, @blind, @include_salary, @from_upload)
 ON CONFLICT (tenant_id, document_id) DO NOTHING;
 
 -- name: GetFormattedCv :one
@@ -100,20 +101,28 @@ ORDER BY finished_at DESC LIMIT 50;
 -- name: OpenOfficeEdit :one
 -- Opened again while it is being edited (by someone else): the same doc_key,
 -- so they edit it together; else a new one (the editor takes an edit's key
--- once).
+-- once), and how the edit before it ended is kept as the last one (last_*):
+-- one being saved for too long (stale, as the caller decided) as failed, with
+-- @stale_message.
 INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key, include_salary)
 VALUES (app_current_tenant(), @document_id, @candidate_id, app_current_user(), @doc_key, @include_salary)
 ON CONFLICT (tenant_id, document_id) DO UPDATE
   SET opened_by = EXCLUDED.opened_by, opened_at = now(), candidate_id = EXCLUDED.candidate_id,
       include_salary = EXCLUDED.include_salary,
       doc_key = CASE WHEN office_edit.state = 'open' THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
+      last_key = CASE WHEN office_edit.state = 'open' THEN office_edit.last_key ELSE office_edit.doc_key END,
+      last_state = CASE WHEN office_edit.state = 'open' THEN office_edit.last_state
+                        WHEN office_edit.state = 'saving' THEN 'failed' ELSE office_edit.state END,
+      last_saved_document_id = CASE WHEN office_edit.state = 'open' THEN office_edit.last_saved_document_id ELSE office_edit.saved_document_id END,
+      last_message = CASE WHEN office_edit.state = 'open' THEN office_edit.last_message
+                          WHEN office_edit.state = 'saving' THEN @stale_message::text ELSE office_edit.message END,
       state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
 RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key;
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message;
 
 -- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message
 FROM office_edit WHERE document_id = @document_id;
 
 -- name: LockOfficeEdit :one
@@ -125,7 +134,8 @@ FROM office_edit WHERE document_id = @document_id FOR UPDATE;
 UPDATE office_edit SET state = @state, saved_document_id = sqlc.narg(saved_document_id), message = sqlc.narg(message), updated_at = now()
 WHERE document_id = @document_id;
 
--- The edit doc_key saved in place of the document (the same answer again is saved once).
+-- The edit doc_key saved in place of the document (the same answer again is
+-- saved once); NULL: a kept edit saved, which no answer of the editor's is.
 -- name: OfficeEditSaved :exec
 UPDATE office_edit SET state = 'saved', saved_document_id = @saved_document_id, saved_key = @doc_key, message = NULL,
   kept_docx = NULL, updated_at = now()

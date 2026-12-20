@@ -18,7 +18,7 @@ const clearSpotFor = (p: Vec) => clearOf(p, pageRects(win()), win(), barBottom()
  * `press` starts on a pointerdown on the ball: past a few px it is a drag;
  * let go, it flies on, slows, bounces off the edges and rests there (kept in
  * this browser), or home again when it rests over the top bar. Resting, it
- * steps aside from the page's controls and words (1.236.0, bolaClear.ts),
+ * steps aside from the page's controls and words (1.240.0, bolaClear.ts),
  * and back when the page changes and its spot is clear again. `dragged`
  * tells a double-click that was really a drag, and `moving` whether it is
  * being dragged or is flying now. A press on a flying ball catches it.

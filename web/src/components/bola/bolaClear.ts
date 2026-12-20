@@ -1,4 +1,4 @@
-// Bola's ball steps aside (1.236.0). Thrown, it rests where it was let go, but
+// Bola's ball steps aside (1.240.0). Thrown, it rests where it was let go, but
 // it never sits on the page's own controls or words: on a company's page it
 // covered the "Owner:" label. It is shown at the nearest spot that covers
 // none of them (the spot it was let go at is kept, and it goes back there once

@@ -56,7 +56,7 @@ describe("company pages", () => {
     expect(selected(), "another company: its own").toBe("Details");
   });
 
-  it("offers to save the LinkedIn page from Find HR only while the company is not being edited (1.236.0)", async () => {
+  it("offers to save the LinkedIn page from Find HR only while the company is not being edited (1.240.0)", async () => {
     const noPage: Record<string, unknown> = { ...answers, "/v1/companies/{companyId}": { ...company, linkedinUrl: null } };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(noPage[path] ?? { items: [], nextCursor: null, scan: null }))) as never);
     renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("companies:update")} />);

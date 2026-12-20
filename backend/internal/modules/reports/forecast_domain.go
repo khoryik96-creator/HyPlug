@@ -6,6 +6,7 @@ package reports
 
 import (
 	"math/big"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -94,20 +95,46 @@ func ExpectedFee(b *Budget, t Terms) (fee *big.Rat, currency, gap string) {
 	return fee.Quo(fee, big.NewRat(100, 1)), strings.ToUpper(b.Currency), ""
 }
 
-// Line is an application counted in the forecast.
+// Line is an application in the forecast. It is counted when Expected is
+// set: the forecast typed over it, else its fee at the stage's weight. One
+// whose fee could not be worked out (Gap says why) is counted only when a
+// forecast was typed over it.
 type Line struct {
-	ApplicationID, CandidateName, JobTitle, CompanyName, Stage string
-	RecruiterID                                                *string
-	Month                                                      string // 2026-11
-	Currency                                                   string
-	Fee, Expected                                              *big.Rat
-	Percent                                                    int
-	FromPlacement                                              bool // else from the client's terms
+	ApplicationID, CandidateID, JobID           string
+	CandidateName, JobTitle, CompanyName, Stage string
+	Category                                    string // the category its stage falls under ("" when none)
+	Version                                     int    // the application's: every move raises it
+	RecruiterID                                 *string
+	Month                                       string   // 2026-11
+	Currency                                    string   // "" with no fee and nothing typed
+	Fee                                         *big.Rat // nil when none could be worked out
+	Worked                                      *big.Rat // Fee at the stage's weight; nil with no fee
+	Expected                                    *big.Rat // what counts: Typed's amount, else Worked
+	Percent                                     int
+	FromPlacement                               bool // else from the client's terms
+	Typed                                       bool
+	Gap                                         string // why no fee could be worked out ("" when one was)
 }
 
-// Gap is an application whose fee could not be worked out.
-type Gap struct {
-	ApplicationID, CandidateName, JobTitle, Stage, Reason string
+// Typed is a forecast typed over a candidate's worked-out one, kept with the
+// stage it was typed at and the application's version then.
+type Typed struct {
+	ApplicationID, Stage, Currency string
+	Version                        int
+	Amount                         *big.Rat
+}
+
+// ApplyTyped counts t instead of l's worked-out forecast, until the
+// candidate is moved (moved away and back, or a client's answer taken back,
+// it is worked out again: every move raises the version) and
+// while, when a fee was worked out, it is in the fee's currency. It reports
+// whether it applied.
+func ApplyTyped(l *Line, t Typed) bool {
+	if t.Amount == nil || t.Stage != l.Stage || t.Version != l.Version || (l.Fee != nil && t.Currency != l.Currency) {
+		return false
+	}
+	l.Expected, l.Currency, l.Typed = new(big.Rat).Set(t.Amount), t.Currency, true
+	return true
 }
 
 // ForecastMonth is the month a fee is expected in: a placement's start date
@@ -144,15 +171,18 @@ type Group struct {
 	Totals []Total
 }
 
+// add counts a line (one with Expected) in totals; a typed one with no fee
+// adds nothing to the full fees.
 func add(totals []Total, l Line) []Total {
-	for i := range totals {
-		if totals[i].Currency == l.Currency {
-			totals[i].Expected.Add(totals[i].Expected, l.Expected)
-			totals[i].Full.Add(totals[i].Full, l.Fee)
-			return totals
-		}
+	i := slices.IndexFunc(totals, func(t Total) bool { return t.Currency == l.Currency })
+	if i < 0 {
+		totals, i = append(totals, Total{Currency: l.Currency, Expected: new(big.Rat), Full: new(big.Rat)}), len(totals)
 	}
-	return append(totals, Total{Currency: l.Currency, Expected: new(big.Rat).Set(l.Expected), Full: new(big.Rat).Set(l.Fee)})
+	totals[i].Expected.Add(totals[i].Expected, l.Expected)
+	if l.Fee != nil {
+		totals[i].Full.Add(totals[i].Full, l.Fee)
+	}
+	return totals
 }
 
 // ByMonth adds the lines up per month, in order, each month's currencies
@@ -226,14 +256,19 @@ func groupBy(lines []Line, key func(Line) string) []Group {
 		out[i].Totals = add(out[i].Totals, l)
 	}
 	for _, g := range out {
-		sort.SliceStable(g.Totals, func(i, j int) bool {
-			if c := g.Totals[i].Expected.Cmp(g.Totals[j].Expected); c != 0 {
-				return c > 0
-			}
-			return g.Totals[i].Currency < g.Totals[j].Currency
-		})
+		sortTotals(g.Totals)
 	}
 	return out
+}
+
+// sortTotals puts the currency most expected first.
+func sortTotals(totals []Total) {
+	sort.SliceStable(totals, func(i, j int) bool {
+		if c := totals[i].Expected.Cmp(totals[j].Expected); c != 0 {
+			return c > 0
+		}
+		return totals[i].Currency < totals[j].Currency
+	})
 }
 
 // SortLines puts the most expected first (then by candidate).
