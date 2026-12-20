@@ -119,6 +119,25 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.24.0: Find HR searches by the company's LinkedIn page, and always
+answers.** Find HR already searched by the company's number, read from the
+LinkedIn page saved in HyPlug (`currentCompany=["…"]`), and the country's
+(`geoUrn=["…"]`), but it also wanted LinkedIn's filter bar to name the
+company: a run stopped with "LinkedIn did not show the company filter as …"
+whenever the bar wrote the company another way or did not draw it. The reader
+is now given those numbers (`readHRSearch(company, country, keywords,
+{company_id, geo_id})`) and takes the search's own address holding exactly
+each one as the filter (`hrAddressHas`); the bar's names are needed only by
+an older HyPlug that sends no numbers. An address with another number, more
+than one, or none is no evidence, and the company in the bar as a value
+offered but not chosen still stops the run: LinkedIn did not apply it,
+whatever the address says. A company whose People page links only to
+the people of several pages together now says so, not "did not finish
+loading". `companyId` and `peoplePage` answer within 80 seconds (`DEADLINES`,
+measured on the clock), under HyPlug's own 90: a tab or a step in Chrome that
+never finishes stops the read with a message, closes the tab the read opened
+and frees the companion (`test/hrsearch.test.mjs`, `test/worker.test.mjs`).
+
 **1.23.3: Find HR reads LinkedIn's new results.** Since 19 December 2026
 LinkedIn draws each people search result as one link to the profile around
 the whole card, the name a "link" span in its first line ("Ana Example •

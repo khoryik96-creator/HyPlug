@@ -168,6 +168,39 @@ describe("a lead's company, step 1", () => {
     });
   });
 
+  it("takes the city and country from the company's LinkedIn page as one place, never with the job ad's country (1.240.0)", async () => {
+    serve({ mandatory: ["country"] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    let headquarters = "Tampa, Florida";
+    vi.spyOn(companion, "companionCall").mockImplementation((() => Promise.resolve({
+      company_url: page, name: "Bluewater Logistics", industry: "", size: "", website: "", headquarters, about: "",
+    })));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "comp_new", name: "Bluewater Logistics", version: 1, linkedinUrl: page }));
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...lead, version: 5, companyId: "comp_new" }));
+    const onLinked = vi.fn();
+    const found = { ...lead, companyName: "Bluewater Logistics", companyLinkedinUrl: page, location: "Malaysia" }; // found by a search in Malaysia
+    renderWithClient(<LeadCompanyChoice lead={found} permissions={[...ALL]} onLinked={onLinked} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    const country = within(form).getByLabelText<HTMLInputElement>("Country (2-letter code)");
+    await waitFor(() => { expect(country.value, "not Tampa, Malaysia").toBe("US"); });
+    fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
+    await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
+    expect(sentBody(post)).toMatchObject({ country: "US", city: "Tampa" });
+    cleanup();
+    headquarters = "Lyon, Auvergne-Rhône-Alpes"; // a country it cannot name: the guess goes, to be chosen
+    renderWithClient(<LeadCompanyChoice lead={found} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const again = await screen.findByRole("form", { name: "New company" });
+    await within(again).findByText(/From LinkedIn:/);
+    expect(within(again).getByLabelText<HTMLInputElement>("Country (2-letter code)").value).toBe("");
+    cleanup();
+    headquarters = "Austin, TX"; // the US way, no country named: a right guess from the job's location stays
+    const inUS = { ...found, location: "Austin, Texas, United States" };
+    renderWithClient(<LeadCompanyChoice lead={inUS} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const us = await screen.findByRole("form", { name: "New company" });
+    await within(us).findByText(/From LinkedIn:/);
+    expect(within(us).getByLabelText<HTMLInputElement>("Country (2-letter code)").value, "the Country asked for is not emptied").toBe("US");
+  });
+
   it("reads no LinkedIn page while the company is one in HyPlug, only once adding a new one (review of 1.170.1)", async () => {
     serve({ named: () => [{ id: "comp_maju", name: "Maju Foods Berhad", sameName: true, city: null } as Schemas["CompanyNamedLike"]] });
     vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
@@ -203,6 +236,26 @@ describe("a lead's company, step 1", () => {
     await waitFor(() => { expect(reads()).toHaveLength(3); });
     await new Promise((r) => { setTimeout(r, 50); });
     expect(within(form).getByLabelText<HTMLInputElement>("City").value, "what the person typed stays").toBe("Klang");
+  });
+
+  it("lets a corrected page's read replace the place a first page filled, a guess kept with it included (1.240.0)", async () => {
+    serve({ mandatory: ["city", "country"] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    vi.spyOn(companion, "companionCall").mockImplementation(((action: string, args: { company_url: string }) => Promise.resolve(action === "companySearch"
+      ? { companies: [] }
+      : { company_url: args.company_url, name: "Bluewater Logistics", industry: "", size: "", website: "", about: "",
+        headquarters: args.company_url.includes("bluewater-ca") ? "Toronto, Ontario" : "Austin, TX" })) as never);
+    const inUS = { ...lead, companyName: "Bluewater Logistics", location: "Austin, Texas, United States" }; // guessed US
+    renderWithClient(<LeadCompanyChoice lead={inUS} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    const city = () => within(form).getByLabelText<HTMLInputElement>("City").value;
+    const country = () => within(form).getByLabelText<HTMLInputElement>("Country (2-letter code)").value;
+    fireEvent.change(within(form).getByLabelText("LinkedIn page"), { target: { value: "linkedin.com/company/bluewater" } }); // the wrong page
+    await waitFor(() => { expect(city()).toBe("Austin"); });
+    expect(country(), "the guess kept beside Austin, TX").toBe("US");
+    fireEvent.change(within(form).getByLabelText("LinkedIn page"), { target: { value: "linkedin.com/company/bluewater-ca" } }); // corrected
+    await waitFor(() => { expect(city(), "the first page's city replaced").toBe("Toronto"); });
+    expect(country(), "and its country: not kept as if typed").toBe("");
   });
 
   it("asks for nothing more when the agency made no company field mandatory", async () => {

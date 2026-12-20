@@ -7,6 +7,7 @@ import type { TodayItem } from "../today/todayModel";
 import { plainTitle } from "../today/TodayRow";
 import { useTodayChoices } from "../today/useToday";
 import { BolaOrb } from "./BolaBall";
+import type { Vec } from "./bolaThrow";
 import { type BubbleAt, bubbleAt, type Nudges, nudgeLine } from "./nudgeRows";
 
 const SHOWN = 5;
@@ -59,8 +60,8 @@ export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) 
  * 15 seconds (onGone; the ball keeps its dot until the chat is opened) or
  * with ✕, which counts them as seen. Above the ball when it was thrown low.
  */
-export function BolaNudgeBubble({ nudges, ballRef, onShow, onDismiss, onGone }: {
-  nudges: Nudges; ballRef: RefObject<HTMLButtonElement | null>; onShow: () => void; onDismiss: () => void; onGone: () => void;
+export function BolaNudgeBubble({ nudges, ballRef, ballAt = null, onShow, onDismiss, onGone }: {
+  nudges: Nudges; ballRef: RefObject<HTMLButtonElement | null>; ballAt?: Vec | null; onShow: () => void; onDismiss: () => void; onGone: () => void;
 }) {
   const [at, setAt] = useState<BubbleAt | null>(null);
   const gone = useRef(onGone);
@@ -74,7 +75,7 @@ export function BolaNudgeBubble({ nudges, ballRef, onShow, onDismiss, onGone }: 
     place();
     window.addEventListener("resize", place);
     return () => { window.removeEventListener("resize", place); };
-  }, [ballRef]);
+  }, [ballRef, ballAt?.x, ballAt?.y]); // placed again where the ball is shown now: it steps aside from the page (1.240.0)
   useEffect(() => {
     const t = setTimeout(() => { gone.current(); }, BUBBLE_MS);
     return () => { clearTimeout(t); };

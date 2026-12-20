@@ -39,6 +39,32 @@ describe("Bola nudges about what needs you", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("keeps the bubble beside the ball when the ball steps aside from the page (1.240.0)", async () => {
+    localStorage.setItem("hyplug.bola.spot", JSON.stringify({ fx: 400 / window.innerWidth, fy: 300 / window.innerHeight }));
+    const LABEL = { left: 300, top: 280, right: 560, bottom: 340 }; // a label that comes in under the resting ball
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const style = (this as HTMLElement).style;
+      const r = this.classList.contains("bola-ball") ? { left: parseFloat(style.left), top: parseFloat(style.top), right: parseFloat(style.left) + 24, bottom: parseFloat(style.top) + 24 }
+        : this.classList.contains("label-x") ? LABEL : { left: 0, top: 0, right: 0, bottom: 0 };
+      return { ...r, x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top, toJSON: () => r };
+    });
+    serveToday(MAY, rows);
+    renderWithClient(<Bola permissions={MAY} />);
+    const bubble = await screen.findByRole("status");
+    const ball = screen.getByRole("button", { name: "Bola" });
+    expect(ball.style.top).toBe("300px");
+    const before = { top: bubble.style.top, left: bubble.style.left };
+    const label = document.createElement("label");
+    label.className = "label-x";
+    label.textContent = "Owner:";
+    document.body.append(label);
+    await waitFor(() => { expect(ball.style.top).not.toBe("300px"); }); // stepped aside
+    const r = ball.getBoundingClientRect();
+    await waitFor(() => { expect(screen.getByRole("status").style.top).toBe(`${String(r.bottom + 10)}px`); });
+    expect(screen.getByRole("status").style.top).not.toBe(before.top);
+    label.remove();
+  });
+
   it("marks a follow-up done from the chat as Today does, and it leaves", async () => {
     const { post } = serveToday(MAY, rows);
     renderWithClient(<Bola permissions={MAY} />);
