@@ -166,23 +166,30 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 		res := typeForecast(a, recruiter.Token, bea.Id, "8000", "SGD")
 		assert.Equal(t, http.StatusBadRequest, res.Status, "the fee's currency only")
 		assert.Equal(t, []string{"currency"}, fieldNames(t, res.Error()))
-		assert.Equal(t, http.StatusForbidden, typeForecast(a, recruiter.Token, arif.Id, "1", "MYR").Status, "another recruiter's candidate")
+		assert.Equal(t, http.StatusNotFound, typeForecast(a, recruiter.Token, arif.Id, "1", "MYR").Status, "another recruiter's candidate: not in theirs")
 		assert.Equal(t, http.StatusNotFound, typeForecast(a, recruiter.Token, ali.Id, "1", "MYR").Status, "not in the forecast")
 		assert.Equal(t, http.StatusBadRequest, typeForecast(a, recruiter.Token, bea.Id, "-5", "MYR").Status)
 
 		require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+bea.Id, recruiter.Token, nil).Status)
-		row = boardRow(t, (a.forecastBoard(recruiter.Token, "")), "Bea")
+		row = boardRow(t, a.forecastBoard(recruiter.Token, ""), "Bea")
 		assert.False(t, row.Typed)
 		assert.Equal(t, "6720.00", row.Forecast.MustGet(), "back to the worked-out one")
 
-		// Kept while the candidate stays at their stage: a move works it out again.
+		// Kept until the candidate is moved: a move works it out again, and
+		// moving back does not bring the old one back.
 		require.Equal(t, http.StatusNoContent, typeForecast(a, owner.Token, dana.Id, "9000", "MYR").Status, "the owner types anyone's")
-		assert.Equal(t, "9000.00", boardRow(t, (a.forecastBoard(owner.Token, month(1))), "Dana").Forecast.MustGet())
+		assert.Equal(t, "9000.00", boardRow(t, a.forecastBoard(owner.Token, month(1)), "Dana").Forecast.MustGet())
 		res = a.move(owner.Token, dana, offer())
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-		row = boardRow(t, (a.forecastBoard(owner.Token, "")), "Dana")
+		res.JSON(&dana)
+		row = boardRow(t, a.forecastBoard(owner.Token, ""), "Dana")
 		assert.False(t, row.Typed)
 		assert.Equal(t, "10080.00", row.Forecast.MustGet())
+		res = a.move(owner.Token, dana, final)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		row = boardRow(t, a.forecastBoard(owner.Token, month(1)), "Dana")
+		assert.False(t, row.Typed, "back at the stage it was typed at: still worked out")
+		assert.Equal(t, "4320.00", row.Forecast.MustGet())
 
 		var typed, reset, money int
 		require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `SELECT
@@ -220,7 +227,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 		}
 		assert.Equal(t, http.StatusForbidden, typeForecast(a, recruiter.Token, bea.Id, "1", "MYR").Status)
 		assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+bea.Id, recruiter.Token, nil).Status)
-		assert.Equal(t, "8000.00", boardRow(t, (a.forecastBoard(owner.Token, "")), "Bea").Forecast.MustGet(), "kept for those who see fees")
+		assert.Equal(t, "8000.00", boardRow(t, a.forecastBoard(owner.Token, ""), "Bea").Forecast.MustGet(), "kept for those who see fees")
 	})
 
 	t.Run("another company sees nothing of this one", func(t *testing.T) {

@@ -209,9 +209,10 @@ type Done struct {
 type Member struct{ ID, Name string }
 
 // OpenApplication is an application at a forecast stage, with the category
-// its stage falls under ("" when none).
+// its stage falls under ("" when none) and when it was last moved.
 type OpenApplication struct {
 	ID, Stage, Category, JobID, JobTitle, CompanyName, CandidateID, CandidateName string
+	StageChangedAt                                                                time.Time
 }
 
 // Uninvoiced is a placement that stands and is not yet invoiced.

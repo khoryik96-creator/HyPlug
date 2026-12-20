@@ -151,7 +151,7 @@ func (s *Service) forecastLines(ctx context.Context, tx pgx.Tx, today time.Time)
 		job := jobs[a.JobID]
 		w := weight[a.Stage]
 		line := Line{ApplicationID: a.ID, CandidateID: a.CandidateID, JobID: a.JobID, CandidateName: a.CandidateName, JobTitle: a.JobTitle,
-			CompanyName: a.CompanyName, Stage: a.Stage, Category: a.Category, RecruiterID: job.OwnerID, Percent: w.Percent}
+			CompanyName: a.CompanyName, Stage: a.Stage, Category: a.Category, StageChangedAt: a.StageChangedAt, RecruiterID: job.OwnerID, Percent: w.Percent}
 		var start *time.Time
 		if placed {
 			start = &u.StartDate
@@ -195,7 +195,7 @@ func listTyped(ctx context.Context, tx pgx.Tx) (map[string]Typed, error) {
 	out := make(map[string]Typed, len(rows))
 	for _, r := range rows {
 		amount := r.Amount
-		out[r.ApplicationID] = Typed{ApplicationID: r.ApplicationID, Stage: r.Stage, Currency: r.Currency, Amount: rat(&amount)}
+		out[r.ApplicationID] = Typed{ApplicationID: r.ApplicationID, Stage: r.Stage, StageChangedAt: r.StageChangedAt, Currency: r.Currency, Amount: rat(&amount)}
 	}
 	return out, nil
 }

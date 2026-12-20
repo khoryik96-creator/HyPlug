@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.237.0
 
 - Reports shows each recruiter's candidates behind the forecast, month by month: the job and client, the stage (Final Interview, Offer, Placed), the fee it would bring and the forecast. Recruiters see their own.
-- The forecast is worked out from the fee at the stage's weight; press Change to type your own, marked typed, and Reset to go back. Values stay hidden from roles that may not see fees.
+- The forecast is worked out from the fee at the stage's weight; press Change to type your own, marked typed and kept until the candidate moves, and Reset to go back. Values stay hidden from roles that may not see fees.
 
 ## 1.233.0
 

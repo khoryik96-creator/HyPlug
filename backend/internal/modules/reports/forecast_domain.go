@@ -102,7 +102,8 @@ func ExpectedFee(b *Budget, t Terms) (fee *big.Rat, currency, gap string) {
 type Line struct {
 	ApplicationID, CandidateID, JobID           string
 	CandidateName, JobTitle, CompanyName, Stage string
-	Category                                    string // the category its stage falls under ("" when none)
+	Category                                    string    // the category its stage falls under ("" when none)
+	StageChangedAt                              time.Time // when the candidate was last moved
 	RecruiterID                                 *string
 	Month                                       string   // 2026-11
 	Currency                                    string   // "" with no fee and nothing typed
@@ -116,17 +117,19 @@ type Line struct {
 }
 
 // Typed is a forecast typed over a candidate's worked-out one, kept with the
-// stage it was typed at.
+// stage it was typed at and when the candidate had last been moved.
 type Typed struct {
 	ApplicationID, Stage, Currency string
+	StageChangedAt                 time.Time
 	Amount                         *big.Rat
 }
 
-// ApplyTyped counts t instead of l's worked-out forecast, while the
-// candidate is still at the stage it was typed at and, when a fee was worked
-// out, it is in the fee's currency. It reports whether it applied.
+// ApplyTyped counts t instead of l's worked-out forecast, until the
+// candidate is moved (moved away and back, it is worked out again) and
+// while, when a fee was worked out, it is in the fee's currency. It reports
+// whether it applied.
 func ApplyTyped(l *Line, t Typed) bool {
-	if t.Amount == nil || t.Stage != l.Stage || (l.Fee != nil && t.Currency != l.Currency) {
+	if t.Amount == nil || t.Stage != l.Stage || !t.StageChangedAt.Equal(l.StageChangedAt) || (l.Fee != nil && t.Currency != l.Currency) {
 		return false
 	}
 	l.Expected, l.Currency, l.Typed = new(big.Rat).Set(t.Amount), t.Currency, true

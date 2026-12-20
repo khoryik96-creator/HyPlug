@@ -11640,9 +11640,9 @@ paths:
     put:
       operationId: putForecastTyped
       tags: [reports]
-      summary: Type over a candidate's worked-out forecast (kept while they stay at their stage)
+      summary: Type over a candidate's worked-out forecast (kept until the candidate is moved)
       description: >
-        For a candidate credited to you (anyone's with reports.forecast:read) who is in the forecast; needs placements.fees:read. The amount is in the currency of the candidate's fee (any when none could be worked out). It counts instead of the worked-out forecast until the candidate moves to another stage or it is set back. Audited without the amount.
+        For a candidate credited to you (anyone's with reports.forecast:read) who is in the forecast (else NOT_FOUND); needs placements.fees:read. The amount is in the currency of the candidate's fee (any when none could be worked out). It counts instead of the worked-out forecast until the candidate is moved on the pipeline (moved away and back, it is worked out again) or it is set back. Audited without the amount.
 
       x-permission: reports.forecast:update
       requestBody:

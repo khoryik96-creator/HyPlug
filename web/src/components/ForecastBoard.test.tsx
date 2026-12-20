@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
-import { ForecastBoard, stageCounts, typedAmount } from "./ForecastBoard";
+import { boardCurrencies, ForecastBoard, stageCounts, typedAmount } from "./ForecastBoard";
 
 afterEach(() => {
   cleanup();
@@ -72,13 +72,16 @@ describe("forecast board", () => {
         { params: { path: { applicationId: "appl_2" } }, body: { amount: "11500", currency: "MYR" } });
     });
 
-    // No value: typed in the board's currency.
+    // No value: typed in the board's currency unless another is chosen.
     fireEvent.click(screen.getByRole("button", { name: "Type over Farah Aziz's forecast" }));
+    const currency = screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency of Farah Aziz's forecast" });
+    expect(currency.value).toBe("MYR");
+    fireEvent.change(currency, { target: { value: "SGD" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Farah Aziz's forecast" }), { target: { value: "5000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(put).toHaveBeenLastCalledWith("/v1/reports/forecast/candidates/{applicationId}",
-        { params: { path: { applicationId: "appl_3" } }, body: { amount: "5000", currency: "MYR" } });
+        { params: { path: { applicationId: "appl_3" } }, body: { amount: "5000", currency: "SGD" } });
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Set Dana Lim's forecast back to the worked-out one" }));
@@ -108,5 +111,6 @@ describe("forecast board", () => {
     expect(typedAmount("-5")).toBeNull();
     expect(typedAmount("1.234")).toBeNull();
     expect(typedAmount("")).toBeNull();
+    expect(boardCurrencies(board)).toEqual(["MYR", "SGD", "USD"]);
   });
 });

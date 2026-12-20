@@ -10,6 +10,7 @@ package reports
 import (
 	"context"
 	"math/big"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -85,8 +86,8 @@ func (s *Service) Board(ctx context.Context, p authz.Principal, month *string) (
 }
 
 // TypeForecast types a forecast over a candidate's worked-out one: amount
-// in currency (the fee's, when one was worked out). It counts while the
-// candidate stays at their stage.
+// in currency (the fee's, when one was worked out). It counts until the
+// candidate is moved.
 func (s *Service) TypeForecast(ctx context.Context, p authz.Principal, applicationID, amount, currency string) error {
 	value, ok := new(big.Rat).SetString(amount)
 	if !ok || value.Sign() < 0 {
@@ -101,7 +102,7 @@ func (s *Service) TypeForecast(ctx context.Context, p authz.Principal, applicati
 			return apperr.Validation(apperr.FieldErrors{{Field: "currency", Message: "must be the currency of the candidate's fee, " + l.Currency}})
 		}
 		if err := store.New(tx).PutTypedForecast(ctx, store.PutTypedForecastParams{
-			ApplicationID: applicationID, Stage: l.Stage, Amount: value.FloatString(2), Currency: currency,
+			ApplicationID: applicationID, Stage: l.Stage, StageChangedAt: l.StageChangedAt, Amount: value.FloatString(2), Currency: currency,
 		}); err != nil {
 			return err
 		}
@@ -128,7 +129,8 @@ func (s *Service) ResetForecast(ctx context.Context, p authz.Principal, applicat
 }
 
 // typeable is the candidate's line in the forecast, when p may type over
-// it: one credited to them, or anyone's with reports.forecast:read.
+// it: one credited to them, or anyone's with reports.forecast:read (else
+// NOT_FOUND, as for one not in the forecast).
 func (s *Service) typeable(ctx context.Context, tx pgx.Tx, p authz.Principal, applicationID string) (Line, error) {
 	if !MayTypeForecast(p) {
 		return Line{}, apperr.New(api.ErrorCodeFORBIDDEN, "Typing a forecast needs permission to see fees.")
@@ -137,14 +139,11 @@ func (s *Service) typeable(ctx context.Context, tx pgx.Tx, p authz.Principal, ap
 	if err != nil {
 		return Line{}, err
 	}
-	for _, l := range lines {
-		if l.ApplicationID != applicationID {
-			continue
-		}
-		if !p.Can(api.PermissionReportsForecastRead) && (l.RecruiterID == nil || *l.RecruiterID != p.UserID) {
-			return Line{}, apperr.New(api.ErrorCodeFORBIDDEN, "You can type over the forecast of your own candidates only.")
-		}
-		return l, nil
+	// Someone else's candidate is not in their forecast: the same answer, so
+	// it does not tell whose candidates are where.
+	i := slices.IndexFunc(lines, func(l Line) bool { return l.ApplicationID == applicationID })
+	if i >= 0 && (p.Can(api.PermissionReportsForecastRead) || lines[i].RecruiterID != nil && *lines[i].RecruiterID == p.UserID) {
+		return lines[i], nil
 	}
-	return Line{}, apperr.New(api.ErrorCodeNOTFOUND, "This candidate is not in the forecast.")
+	return Line{}, apperr.New(api.ErrorCodeNOTFOUND, "This candidate is not in your forecast.")
 }

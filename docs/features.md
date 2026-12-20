@@ -4249,8 +4249,9 @@ history before this was rebuilt from the audit log.
   unless someone typed over it (`reports.forecast:update`, with
   `placements.fees:read`: a recruiter their own candidates, owners and
   admins anyone's): a typed forecast is marked, counts in every total of the
-  forecast (and its export), holds while the candidate stays at the stage it
-  was typed at, and can be set back. A candidate with no value can be given a
+  forecast (and its export), holds until the candidate is moved on the
+  pipeline (moved away and back, the forecast is worked out again), and can
+  be set back. A candidate with no value can be given a
   typed forecast too. Typed forecasts are kept in their own table, which the
   database shows only to roles that see fees; a role without
   `placements.fees:read` sees the candidates and stages, no money. Typing and

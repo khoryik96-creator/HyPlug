@@ -1,6 +1,8 @@
 -- reports module: a forecast typed over a candidate's worked-out one (the
 -- fee at their stage's weight). One per application, kept with the stage it
--- was typed at: it counts while the candidate stays at that stage. It holds
+-- was typed at and when the candidate last moved (stage_changed_at): it
+-- counts until the candidate is moved again, so one moved away and back
+-- does not bring an old typed forecast back. It holds
 -- money, so the database shows and changes it only for roles that see fees
 -- (placements.fees:read); changing it also needs reports.forecast:update.
 -- Which candidates someone may type over (their own, or anyone's with
@@ -12,6 +14,7 @@ CREATE TABLE forecast_typed (
   tenant_id      text NOT NULL REFERENCES tenant (id),
   application_id text NOT NULL,
   stage          text NOT NULL CHECK (stage IN ('submitted', 'interview', 'offer', 'placed')),
+  stage_changed_at timestamptz NOT NULL, -- the application's, when it was typed
   amount         numeric(14, 2) NOT NULL CHECK (amount >= 0),
   currency       text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   typed_by       text NOT NULL,

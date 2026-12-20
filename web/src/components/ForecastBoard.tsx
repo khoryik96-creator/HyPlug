@@ -37,18 +37,20 @@ export function typedAmount(text: string): string | null {
   return /^(0|[1-9]\d{0,11})(\.\d{1,2})?$/.test(plain) ? plain : null;
 }
 
-/** The currency to type a forecast in: the row's, else the one most used on the board. */
-function currencyFor(row: Row, board: Board): string {
-  if (row.currency) return row.currency;
+/** The currencies on the board, the most used first, then the common ones. */
+export function boardCurrencies(board: Board): string[] {
   const count = new Map<string, number>();
   for (const r of board.recruiters) for (const x of r.rows) if (x.currency) count.set(x.currency, (count.get(x.currency) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "MYR";
+  const used = [...count].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  return [...new Set([...used, "MYR", "SGD", "USD"])];
 }
 
 function Forecast({ row, board }: { row: Row; board: Board }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
-  const currency = currencyFor(row, board);
+  // A fee's own currency; with no value, the one chosen (the board's most used unless changed).
+  const [chosen, setChosen] = useState<string | null>(null);
+  const currency = (row.value === null ? chosen ?? row.currency : row.currency) ?? boardCurrencies(board)[0] ?? "MYR";
   const done = async () => { setDraft(null); await queryClient.invalidateQueries({ queryKey: ["reports", "forecast"] }); };
   const save = useMutation({
     mutationFn: async (amount: string) => {
@@ -66,7 +68,13 @@ function Forecast({ row, board }: { row: Row; board: Board }) {
     const amount = typedAmount(draft);
     return (
       <form className="forecast-edit" onSubmit={(e) => { e.preventDefault(); if (amount !== null) save.mutate(amount); }}>
-        <span className="muted small">{currency}</span>
+        {row.value === null
+          ? (
+            <select aria-label={`Currency of ${row.candidateName}'s forecast`} value={currency} onChange={(e) => { setChosen(e.target.value); }}>
+              {boardCurrencies(board).map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )
+          : <span className="muted small">{currency}</span>}
         <input autoFocus inputMode="decimal" aria-label={`${row.candidateName}'s forecast`} value={draft}
           onChange={(e) => { setDraft(e.target.value); }} onKeyDown={(e) => { if (e.key === "Escape") setDraft(null); }} />
         <button type="submit" disabled={amount === null || save.isPending}>Save</button>
@@ -79,7 +87,7 @@ function Forecast({ row, board }: { row: Row; board: Board }) {
     <div className="forecast-cell">
       <span className="forecast-amount">
         <strong>{row.forecast !== null && row.currency ? formatMoney(row.forecast, row.currency) : "–"}</strong>
-        {row.typed && <span className="badge typed" title="Typed over the worked-out forecast; it holds while the candidate stays at this stage">typed</span>}
+        {row.typed && <span className="badge typed" title="Typed over the worked-out forecast; it holds until the candidate is moved">typed</span>}
       </span>
       {row.typed && row.worked !== null && row.currency && <span className="muted small">worked out {formatMoney(row.worked, row.currency)}</span>}
       {board.mayType && (
@@ -177,7 +185,7 @@ export function ForecastBoard({ team }: { team: boolean }) {
           <p className="muted small">
             Candidates whose fee is expected in {monthName(b.month)}, nearest a fee first.{" "}
             {b.moneyShown
-              ? "The forecast is the value at the stage's weight unless typed over; a typed forecast holds while the candidate stays at that stage."
+              ? "The forecast is the value at the stage's weight unless typed over; a typed forecast holds until the candidate is moved on the pipeline."
               : "Values and forecasts are hidden: they need permission to see fees."}
           </p>
           {b.recruiters.length === 0
