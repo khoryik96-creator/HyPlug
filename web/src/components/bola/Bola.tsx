@@ -67,7 +67,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
       {news.length > 0 && !open && !moving && (
-        <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball}
+        <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball} ballAt={at}
           onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen}
           onGone={() => { setQuiet((q) => [...q, ...news]); }} />
       )}
