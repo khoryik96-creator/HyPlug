@@ -56,6 +56,11 @@ func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObje
 	if b.Page != nil {
 		q.Page = &Page{URL: b.Page.Url, Text: b.Page.Text, Title: deref(b.Page.Title), Person: deref(b.Page.Person)}
 	}
+	if b.WhatsNew != nil {
+		for _, e := range *b.WhatsNew {
+			q.WhatsNew = append(q.WhatsNew, WhatsNewEntry{Version: e.Version, Lines: e.Lines})
+		}
+	}
 	a, names, err := h.svc.Ask(ctx, authz.MustFromContext(ctx), q)
 	if err != nil {
 		return nil, err

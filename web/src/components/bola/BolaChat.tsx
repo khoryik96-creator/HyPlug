@@ -17,6 +17,7 @@ import type { Nudges } from "./nudgeRows";
 import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
+import { whatsNewFor } from "./bolaWhatsNew";
 import type { BolaSide } from "./bolaSide";
 import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
@@ -63,8 +64,10 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       // A dropped record (1.225.0) is the only context; else the page open, read from the address.
       const candidateId = about ? undefined : onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
       const onScreen = about ? undefined : onScreenPage(); // 1.224.0: or the job, company or contact ("who is furthest along on this job?")
+      const whatsNew = whatsNewFor(question); // 1.235.0: "what's new on Bola?" takes HyPlug's What's new along
       return unwrap(await api.POST("/v1/assistant/answers", {
-        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...about, ...(candidateId ? { candidateId } : {}), ...(onScreen ? { onScreen } : {}) },
+        body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...about, ...(candidateId ? { candidateId } : {}),
+          ...(onScreen ? { onScreen } : {}), ...(whatsNew ? { whatsNew } : {}) },
       }));
     },
     onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },

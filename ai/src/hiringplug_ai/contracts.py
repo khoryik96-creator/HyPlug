@@ -864,6 +864,18 @@ class AssistantStatus(BaseModel):
     ]
 
 
+class Line(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+class AssistantWhatsNew(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[str, Field(pattern="^\\d+\\.\\d+\\.\\d+$")]
+    lines: Annotated[list[Line], Field(max_length=2, min_length=1)]
+
+
 class Type(StrEnum):
     job = "job"
     company = "company"
@@ -898,6 +910,7 @@ class AssistantActionKind(StrEnum):
     note = "note"
     remind = "remind"
     move = "move"
+    remind_me = "remind_me"
 
 
 class AssistantAction(BaseModel):
@@ -906,13 +919,30 @@ class AssistantAction(BaseModel):
     )
     kind: AssistantActionKind
     label: Annotated[
-        str, Field(description='"Candidate 2": who it is for, as in the answer\'s people.', max_length=20)
+        str,
+        Field(
+            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me).',
+            max_length=20,
+        ),
     ]
-    candidateId: Annotated[str, Field(max_length=40)]
+    candidateId: Annotated[str, Field(description="Empty for remind_me.", max_length=40)]
     text: Annotated[
-        str, Field(description="The note (note, remind); for move, why (may be empty).", max_length=2000)
+        str,
+        Field(
+            description="The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty).",
+            max_length=2000,
+        ),
     ]
-    due: Annotated[date_aliased | None, Field(description="remind: the day of the reminder.")] = None
+    due: Annotated[date_aliased | None, Field(description="remind, remind_me: the day of the reminder.")] = (
+        None
+    )
+    at: Annotated[
+        str | None,
+        Field(
+            description="remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
+            pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$",
+        ),
+    ] = None
     stage: Annotated[
         str | None,
         Field(
@@ -953,6 +983,7 @@ class AssistantProposal(BaseModel):
     label: Annotated[str, Field(max_length=20)]
     text: Annotated[str, Field(max_length=2000)]
     due: date_aliased | None = None
+    at: Annotated[str | None, Field(pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")] = None
     stage: Annotated[str | None, Field(max_length=80)] = None
     job: Annotated[str | None, Field(max_length=200)] = None
 
@@ -1393,6 +1424,16 @@ class Task(BaseModel):
         str | None, Field(description="The record's name (null when you may no longer see it).")
     ]
     createdAt: AwareDatetime
+
+
+class TaskCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    title: Annotated[str, Field(max_length=200, min_length=1)]
+    dueOn: Annotated[
+        date_aliased, Field(description="The day it is due: from a year ago to five years ahead.")
+    ]
 
 
 class TaskUpdate(BaseModel):
@@ -11434,6 +11475,13 @@ class AssistantQuestion(BaseModel):
         AssistantOnScreen | None,
         Field(
             description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.\n'
+        ),
+    ] = None
+    whatsNew: Annotated[
+        list[AssistantWhatsNew] | None,
+        Field(
+            description="Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers \"what's new on Bola?\" from them.\n",
+            max_length=12,
         ),
     ] = None
 

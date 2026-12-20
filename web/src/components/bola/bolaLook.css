@@ -102,6 +102,8 @@
 .bola-action-what { font-size: 0.86rem; }
 .bola-action-text { font-size: 0.86rem; color: var(--muted); white-space: pre-wrap; }
 .bola-msg.bola .bola-action-done { margin: 0; font-size: 0.86rem; color: var(--success, #1f7a4d); font-weight: 600; }
+.bola-action-also { display: flex; align-items: center; gap: 0.35rem; font-size: 0.84rem; color: var(--muted); cursor: pointer; }
+.bola-action-also input { margin: 0; }
 .bola-action .error { margin-top: 0.35rem; }
 .bola-typing { display: inline-flex; gap: 4px; padding: 0.3rem 0.1rem; }
 .bola-typing i { width: 7px; height: 7px; border-radius: 50%; background: #a896e6; animation: bola-hop 1.2s infinite ease-in-out; }
