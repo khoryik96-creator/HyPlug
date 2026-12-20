@@ -12,6 +12,9 @@ describe("company extras", () => {
     expect(countryIn("Indiana"), "a US state by name is the United States, not India (1.236.0)").toBe("US");
     expect(countryIn("Tampa, Florida"), "as LinkedIn writes a US company's headquarters").toBe("US");
     expect(countryIn("Tbilisi, Georgia"), "Georgia is a country too").toBe("");
+    expect(countryIn("Ipoh, Perak"), "every Malaysian state names Malaysia").toBe("MY");
+    expect(countryIn("Kuching, Sarawak")).toBe("MY");
+    expect(countryIn("Seremban, Negeri Sembilan")).toBe("MY");
     expect(countryIn(null)).toBe("");
   });
 

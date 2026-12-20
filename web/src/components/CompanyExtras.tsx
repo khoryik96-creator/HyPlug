@@ -40,11 +40,15 @@ const US_STATES = new RegExp(`\\b(?:${["alabama", "alaska", "arizona", "arkansas
   "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah",
   "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming", "district of columbia"].join("|")})$`, "i");
 
+/** The countries whose every place countryIn names (by its states, 1.236.0): a place it does not name is elsewhere. */
+export const NAMED_BY_EVERY_PLACE = ["MY", "SG", "US"];
+
 /** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY", "Tampa, Florida"), else "". A
  *  place's own name counts first; a closing code only when it is a country's ("Austin, TX" is not). */
 export function countryIn(place: string | null | undefined): string {
   const p = (place ?? "").trim();
-  const known: [RegExp, string][] = [[/\bmalaysia\b|kuala lumpur|selangor|penang|johor|petaling jaya|shah alam|cyberjaya|putrajaya/i, "MY"],
+  // Every Malaysian state too (1.236.0): LinkedIn writes "Ipoh, Perak", and a guessed country goes when its city comes in.
+  const known: [RegExp, string][] = [[/\bmalaysia\b|kuala lumpur|selangor|penang|johor|petaling jaya|shah alam|cyberjaya|putrajaya|\b(?:perak|sabah|sarawak|kedah|kelantan|terengganu|pahang|negeri sembilan|melaka|malacca|perlis|labuan|pulau pinang)\b/i, "MY"],
     [/\bsingapore\b/i, "SG"], [/\bindonesia\b|jakarta/i, "ID"], [/\bphilippines\b|manila/i, "PH"], [/\bthailand\b|bangkok/i, "TH"],
     [/\bvietnam\b|ho chi minh|hanoi/i, "VN"], [/\bhong kong\b/i, "HK"], [/\bindia\b/i, "IN"], [/\baustralia\b/i, "AU"],
     [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"], [US_STATES, "US"]];
