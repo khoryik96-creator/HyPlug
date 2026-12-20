@@ -20,7 +20,7 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola remembers the conversation and dropped records (next free version at merge)
+### Bola remembers the conversation and dropped records (1.241.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-remembers
 - Touches: assistant module (Bola chat sections), ai/ assistant_ask, web/src/components/bola (BolaChat, the dropped-record context)
@@ -35,11 +35,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 20 Dec 2026    Last update: 20 Dec 2026
 - State: queued
 - Next: measure where a spoken question's time goes, then cut it. Tests, review, PR, merge when green.
-
-### Find HR by the company's saved LinkedIn page (1.240.0)
-- Who: Claude (account A), a helper of session "relaxed-hopper"
-- Branch: claude/find-hr-company-page
-- Touches: Find HR people on a company's page (companion and companies module, the Find HR tab), Bola's ball position on the company page
-- Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: in progress
-- Next: search by the saved LinkedIn company page instead of the name filter; never stuck after "Find HR people"; the ball off the "Owner:" label; "Based in" place shown right.
