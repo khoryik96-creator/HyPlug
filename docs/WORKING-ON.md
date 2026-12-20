@@ -20,13 +20,21 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola answers "what's new" (1.235.0)
+### Bola remembers the conversation and dropped records (1.239.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-whats-new
-- Touches: assistant module (a What's new section for chat questions), ai/ assistant_ask, web/src/components/bola/BolaChat and bolaWhatsNew
+- Branch: claude/bola-remembers
+- Touches: assistant module (Bola chat sections), ai/ assistant_ask, web/src/components/bola (BolaChat, the dropped-record context)
 - Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: in progress
-- Next: the web sends HyPlug's What's new with a question that asks what is new; Bola answers from it. Tests, review, PR, merge when green.
+- State: starting
+- Next: Bola keeps earlier turns and the records dropped on it within a conversation. Tests, review, PR, merge when green.
+
+### Bola replies faster by voice (1.240.0)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-voice-faster (starts after 1.239.0)
+- Touches: web/src/components/bola/bolaVoice.ts and the speech path; Bola's answer timing
+- Started: 20 Dec 2026    Last update: 20 Dec 2026
+- State: queued
+- Next: measure where a spoken question's time goes, then cut it. Tests, review, PR, merge when green.
 
 ### Find HR by the company's saved LinkedIn page (1.236.0)
 - Who: Claude (account A), a helper of session "relaxed-hopper"
