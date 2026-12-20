@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.236.0
+
+- Find HR people searches LinkedIn by the company's saved LinkedIn page, so a company LinkedIn names differently no longer stops it. After you press Find HR people the page always ends with results or a clear message. Update the LinkedIn companion to 1.24.0.
+- Bola's ball steps aside from page labels and buttons, such as "Owner:". A company's city and country from LinkedIn now come together: no more "Based in Tampa, Malaysia".
+
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.
