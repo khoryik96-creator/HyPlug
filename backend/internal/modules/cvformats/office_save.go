@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -55,7 +56,9 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, cb officeC
 	data, err := s.fetchOfficeFile(ctx, cb.URL)
 	if err != nil {
 		logx.From(ctx).Warn("office file not fetched", "document_id", c.Document, "error", err)
-		if err := s.endOfficeEdit(ctx, c, string(api.OfficeEditStateFailed), officeNoFile); err != nil {
+		octx, done := outcomeCtx(ctx)
+		defer done()
+		if err := s.endOfficeEdit(octx, c, string(api.OfficeEditStateFailed), officeNoFile); err != nil {
 			return err
 		}
 		return errOfficeKeep // the editor keeps it: nothing here to keep
@@ -84,7 +87,20 @@ func (s *Service) saveOfficeData(ctx context.Context, c officeClaims, cb officeC
 		return err
 	}
 	logx.From(ctx).Error("office edit not saved", "document_id", c.Document, "error", err)
-	return s.keepOfficeFile(ctx, c, data, string(api.OfficeEditStateFailed), officeServerErr, "error")
+	octx, done := outcomeCtx(ctx)
+	defer done()
+	return s.keepOfficeFile(octx, c, data, string(api.OfficeEditStateFailed), officeServerErr, "error")
+}
+
+// officeOutcomeTimeout is the time given to record how a save ended (kept,
+// or failed), apart from the save's own limit: a save that ran out of time
+// is still recorded, so its edit is kept and the CV is not left "saving".
+const officeOutcomeTimeout = 30 * time.Second
+
+// outcomeCtx is a context for recording a save's outcome: it keeps ctx's
+// values (the log fields) but not its deadline or cancellation.
+func outcomeCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), officeOutcomeTimeout)
 }
 
 // startSaving marks the current edit as being saved (a new edit waits for
