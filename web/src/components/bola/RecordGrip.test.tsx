@@ -67,7 +67,7 @@ describe("grips on record pages", () => {
 
   it("sits beside each CV in the candidate's files, never a referee's file or a formatted CV", async () => {
     const doc = (over: Partial<Document>): Document => ({
-      id: "doc_cv", candidateId: "cand_1", source: "original", fileName: "Arif Rahman CV.txt", contentType: "text/plain", sizeBytes: 1000,
+      id: "doc_cv", candidateId: "cand_1", source: "original", uploadedAs: "original", main: false, fileName: "Arif Rahman CV.txt", contentType: "text/plain", sizeBytes: 1000,
       sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "pdf", errorMessage: null, extractionWarnings: [], extractedText: "CV text",
       parseStatus: "parsed", parseError: null, pdfStatus: null, createdAt: "2026-11-03T00:00:00Z", updatedAt: "2026-11-03T00:00:00Z", ...over,
     });

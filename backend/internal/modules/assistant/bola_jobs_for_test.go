@@ -37,6 +37,30 @@ func TestBolaReadsTheDroppedCandidateForTheCannedQuestions(t *testing.T) {
 	assert.True(t, asks && outright, "a dropped job finds its candidates")
 }
 
+func TestBolaWeighsTheJobTheQuestionNamesFirst(t *testing.T) {
+	auditor := Job{ID: "jo_a", Title: "Senior Auditor", Status: "open"}
+	listed := func(jf JobsFor) []string {
+		var ids []string
+		for _, m := range jf.Jobs {
+			ids = append(ids, m.Job.ID)
+		}
+		return ids
+	}
+	var full []JobToMatch
+	for _, id := range []string{"jo_1", "jo_2", "jo_3", "jo_4", "jo_5", "jo_6", "jo_7", "jo_8"} {
+		full = append(full, JobToMatch{Job: Job{ID: id}})
+	}
+	got := JobsFor{Jobs: full}.withNamed(&auditor)
+	assert.Equal(t, []string{"jo_a", "jo_1", "jo_2", "jo_3", "jo_4", "jo_5", "jo_6", "jo_7"}, listed(got), "first, and still at most JobsToMatch")
+	got = JobsFor{Jobs: []JobToMatch{{Job: Job{ID: "jo_1"}}, {Job: auditor, Noted: true}}}.withNamed(&auditor)
+	assert.Equal(t, []string{"jo_a", "jo_1"}, listed(got), "listed once")
+	assert.True(t, got.Jobs[0].Noted, "keeping the hourly check's note")
+	on := JobsFor{On: []JobOn{{ID: "jo_a", Title: "Senior Auditor", Stage: "interview"}}, Jobs: []JobToMatch{{Job: Job{ID: "jo_1"}}}}
+	assert.Equal(t, []string{"jo_1"}, listed(on.withNamed(&auditor)), "not when they are on it already")
+	assert.Empty(t, JobsFor{NotRead: true}.withNamed(&auditor).Jobs, "nor when no jobs were read")
+	assert.Equal(t, []string{"jo_1"}, listed(JobsFor{Jobs: full[:1]}.withNamed(nil)), "none named: as read")
+}
+
 func TestBolaWritesTheJobsToMatchACandidateAgainst(t *testing.T) {
 	loc, desc := "Kuala Lumpur", strings.Repeat("Audit planning and IFRS reporting. ", 80)+"Salary RM 9,000 - RM 12,000 a month. Email hr@northwind.example or call +60 12-345 6789."
 	pay := "Pay: RM 8,500 per month, bonus MYR 20k.\nLead the audit team, bonus up to RM 3,000."

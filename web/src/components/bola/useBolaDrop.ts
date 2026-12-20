@@ -12,8 +12,9 @@ export type DropProps = {
 /**
  * Makes an element a drop target for records (1.225.0): the ball, or the open
  * chat. `over` is true while a drag that may be a record is above it (steady
- * across its child elements). A drop is always taken, so a link dropped on the
- * chat's box is never typed in as an address.
+ * across its child elements). A drop that may be a record is always taken, so
+ * a link dropped on the chat's box is never typed in as an address; plain
+ * text (or a file) is left alone, so text dragged into the box still lands there.
  */
 export function useBolaDrop({ onRecord, onRefused }: DropTake): { over: boolean; props: DropProps } {
   const [over, setOver] = useState(false);
@@ -43,6 +44,7 @@ export function useBolaDrop({ onRecord, onRefused }: DropTake): { over: boolean;
       if (depth.current === 0) setOver(false);
     },
     onDrop: (e) => {
+      if (!mayDrop(e.dataTransfer.types)) return; // text dragged into the box: typed in as usual
       e.preventDefault();
       depth.current = 0;
       setOver(false);

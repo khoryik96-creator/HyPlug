@@ -155,6 +155,20 @@ describe("dropping a record on Bola", () => {
     expect(within(chat).queryByText("Bola takes HyPlug records only."), "the note goes with the next drop").toBeNull();
   });
 
+  it("leaves plain text dragged into the chat's box to land there, refusing nothing", async () => {
+    serve();
+    const post = answering();
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    fireEvent.doubleClick(ballOf());
+    const chat = await screen.findByRole("dialog", { name: "Bola" });
+    await within(chat).findByText("Ready · drop a record or ask");
+    const box = within(chat).getByLabelText("Ask Bola");
+    expect(fireEvent.drop(box, { dataTransfer: carrying({ "text/plain": "Senior Auditor, Big Four" }) }), "the box takes the text as usual").toBe(true);
+    await new Promise((r) => { setTimeout(r, 30); });
+    expect(within(chat).queryByText("Bola takes HyPlug records only.")).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("grows the ball while a record is dragged anywhere, and shows the name dropped beside the question, never sending it", async () => {
     serve();
     const post = answering();

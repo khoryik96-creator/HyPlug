@@ -106,6 +106,12 @@ func TestBolaMatchesADroppedCandidateToOpenJobs(t *testing.T) {
 	require.NoError(t, err)
 	res := a.request(http.MethodPut, "/v1/matches/dismissals", token, map[string]any{"jobId": associate.Id, "candidateId": dana.Id})
 	require.Less(t, res.Status, 300, "%s", res.Body)
+	// Two of the recruiter's own open jobs, never noted by the hourly check: one she was marked not for, one she was rejected from.
+	internal := a.createJob(token, map[string]any{"companyId": client.Id, "title": "Internal Auditor", "description": "Review internal controls."})
+	res = a.request(http.MethodPut, "/v1/matches/dismissals", token, map[string]any{"jobId": internal.Id, "candidateId": dana.Id})
+	require.Less(t, res.Status, 300, "%s", res.Body)
+	accountant := a.createJob(token, map[string]any{"companyId": client.Id, "title": "Group Accountant", "description": "Consolidation."})
+	require.Equal(t, http.StatusOK, a.move(token, a.addToJob(token, accountant.Id, dana.Id), map[string]any{"stage": "rejected", "reason": "client_rejected"}).Status)
 
 	noOneNamed := func(s bolaSeen) {
 		t.Helper()
@@ -132,11 +138,16 @@ func TestBolaMatchesADroppedCandidateToOpenJobs(t *testing.T) {
 	assert.NotContains(t, section, ". Finance Manager", "a job she is on is not one to match")
 	assert.NotContains(t, section, "Payroll Lead", "a closed job is left out")
 	assert.NotContains(t, section, "Audit Associate", "a job she was marked not for is left out")
+	assert.NotContains(t, section, ". Internal Auditor at", "one of the recruiter's own she was marked not for is left out too")
+	assert.NotContains(t, section, "Group Accountant at", "and one she was rejected from")
 	assert.NotContains(t, got.all, "Possible candidates from HyPlug's own database", "matching her to jobs is no search for others, even with a job open")
 	noOneNamed(got)
 
 	typed := bolaAsk(t, a, aiConn, token, map[string]any{"question": "Which of my jobs suit her?", "candidateId": dana.Id})
 	assert.Contains(t, typed.all, jobsToMatchTitle+danaLabel+" against", "typed with her page open: the same")
+	named := bolaAsk(t, a, aiConn, token, map[string]any{"question": "Match her to the Audit Associate job", "candidateId": dana.Id})
+	assert.Contains(t, named.all, jobsToMatchTitle+danaLabel+" against\n", "%s", named.all)
+	assert.Contains(t, named.all, "1. Audit Associate at Northwind Trading Sdn Bhd", "the job the question names is weighed, first, though never noted or hers")
 	plain := bolaAsk(t, a, aiConn, token, map[string]any{"question": "Is this candidate any good?", "candidateId": dana.Id})
 	assert.NotContains(t, plain.all, jobsToMatchTitle, "only when asked which jobs suit her")
 }

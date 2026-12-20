@@ -109,13 +109,21 @@ func (m *Module) JobsNoting(ctx context.Context, tx pgx.Tx, candidateID string) 
 	}
 	var out []string
 	for _, r := range rows {
-		skip, err := m.service.leftOut(ctx, tx, r.JobID)
+		left, err := m.LeftOutOf(ctx, tx, r.JobID, candidateID)
 		if err != nil {
 			return nil, err
 		}
-		if !skip[candidateID] {
+		if !left {
 			out = append(out, r.JobID)
 		}
 	}
 	return out, nil
+}
+
+// LeftOutOf reports whether a candidate is on a job (at any stage, rejected
+// or withdrawn too) or was marked not for it, in the caller's transaction:
+// a job not to suggest for them (1.225.0: Bola matches a candidate to jobs).
+func (m *Module) LeftOutOf(ctx context.Context, tx pgx.Tx, jobID, candidateID string) (bool, error) {
+	skip, err := m.service.leftOut(ctx, tx, jobID)
+	return skip[candidateID], err
 }

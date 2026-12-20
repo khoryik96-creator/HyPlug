@@ -11,6 +11,7 @@ package assistant
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
@@ -24,8 +25,9 @@ type JobsFor struct {
 	Jobs        []JobToMatch // the open jobs to match them against, the noted ones first
 }
 
-// JobOn is a job the candidate is on, and their stage on it.
-type JobOn struct{ Title, Company, Stage string }
+// JobOn is a job the candidate is on, and their stage on it (the id is
+// never shown to the AI).
+type JobOn struct{ ID, Title, Company, Stage string }
 
 // JobToMatch is an open job to weigh the candidate against.
 type JobToMatch struct {
@@ -43,6 +45,26 @@ const (
 var jobsForRe = regexp.MustCompile(`(?i)\bmatch(es|ing)?\s+(this\s+(candidate|person|profile|cv|resume)|them|him|her)\s+(to|with|against)\b.*\b(jobs?|roles?|vacanc(y|ies)|openings?)\b` +
 	`|\bwhich\s+(of\s+my\s+)?(open\s+)?(jobs?|roles?)\s+(would\s+|could\s+|might\s+)?(suits?|fits?)\b` +
 	`|\b(jobs?|roles?)\s+(for|that\s+suits?|that\s+fits?)\s+(this\s+(candidate|person|profile|cv|resume)|them|him|her)\b`)
+
+// withNamed puts the open job the question names ("match her to the Senior
+// Auditor job") first among the jobs to match, as the AI may name only the
+// jobs listed: kept at JobsToMatch, and left out when they are on it already
+// (it is listed among those) or none were read (nil: none named).
+func (jf JobsFor) withNamed(named *Job) JobsFor {
+	if named == nil || jf.NotRead || slices.ContainsFunc(jf.On, func(o JobOn) bool { return o.ID == named.ID }) {
+		return jf
+	}
+	jobs := []JobToMatch{{Job: *named}}
+	for _, m := range jf.Jobs {
+		if m.Job.ID == named.ID {
+			jobs[0].Noted = m.Noted
+		} else if len(jobs) < JobsToMatch {
+			jobs = append(jobs, m)
+		}
+	}
+	jf.Jobs = jobs
+	return jf
+}
 
 // AsksJobsFor reports a question asking which open jobs suit the candidate
 // read ("match them to my open jobs", "which of my jobs suit her?"); "find

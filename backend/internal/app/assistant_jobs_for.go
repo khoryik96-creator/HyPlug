@@ -47,7 +47,7 @@ func (a assistantJobsFor) JobsFor(ctx context.Context, tx pgx.Tx, p authz.Princi
 				return jf, err
 			}
 			if ok {
-				jf.On = append(jf.On, assistant.JobOn{Title: j.Title, Company: j.CompanyName, Stage: onJob.Stage})
+				jf.On = append(jf.On, assistant.JobOn{ID: j.ID, Title: j.Title, Company: j.CompanyName, Stage: onJob.Stage})
 			}
 		}
 	}
@@ -75,6 +75,16 @@ func (a assistantJobsFor) JobsFor(ctx context.Context, tx pgx.Tx, p authz.Princi
 			continue
 		}
 		seen[id] = true
+		if !slices.Contains(noted, id) { // the noted ones are checked already
+			// one of theirs they are on (rejected or withdrawn too), or were marked not for: never suggested
+			left, err := a.m.Matching.LeftOutOf(ctx, tx, id, candidateID)
+			if err != nil {
+				return jf, err
+			}
+			if left {
+				continue
+			}
+		}
 		j, ok, err := read(id)
 		if err != nil {
 			return jf, err

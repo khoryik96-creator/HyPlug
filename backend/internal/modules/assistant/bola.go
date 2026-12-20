@@ -206,6 +206,7 @@ func (s *Service) jobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 		return err
 	}
 	jf.CandidateID = desk.Read.People[0].Candidate.ID
+	jf = jf.withNamed(desk.Read.Job) // "match her to the Senior Auditor job": that one is weighed too
 	desk.JobsFor = &jf
 	return nil
 }
