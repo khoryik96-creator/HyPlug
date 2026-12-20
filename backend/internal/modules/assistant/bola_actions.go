@@ -1,7 +1,9 @@
 package assistant
 
 // What Bola offers to do for a candidate in a chat answer (1.232.0): add a
-// note, a reminder (a note with a date: a task that day) or a move to a stage.
+// note, a reminder (a note with a date: a task that day) or a move to a stage;
+// and for the recruiter alone, a reminder about anything (remind_me, 1.234.0:
+// a task of their own, and a placeholder on their calendar).
 // The AI names candidates by their labels; only proposals for a candidate in
 // the answer's people are kept, each with that candidate's id. Nothing is
 // done here: the recruiter confirms each one in the app, which calls the
@@ -11,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,6 +27,7 @@ const (
 	maxActionText = 2000
 	maxStage      = 80
 	maxJob        = 200
+	maxTaskTitle  = 200 // a remind_me becomes a task, whose title is at most this
 )
 
 // ActionsFor keeps the proposals that name a candidate of people ("Candidate
@@ -34,6 +38,12 @@ func ActionsFor(proposals []api.AssistantProposal, people []string) []api.Assist
 	for _, p := range proposals {
 		if len(out) == maxActions {
 			break
+		}
+		if p.Kind == api.AssistantActionKindRemindMe {
+			if a, ok := remindMe(p); ok {
+				out = append(out, a)
+			}
+			continue
 		}
 		i := labelIndex(p.Label)
 		if i < 0 || i >= len(people) || people[i] == "" {
@@ -65,6 +75,26 @@ func ActionsFor(proposals []api.AssistantProposal, people []string) []api.Assist
 		out = append(out, a)
 	}
 	return out
+}
+
+// remindMe is the recruiter's own reminder (1.234.0): about no candidate,
+// with a day, words a task can take as its title, and a time when one was said.
+func remindMe(p api.AssistantProposal) (api.AssistantAction, bool) {
+	text := clipRunes(strings.TrimSpace(p.Text), maxTaskTitle)
+	if text == "" || p.Due == nil {
+		return api.AssistantAction{}, false
+	}
+	a := api.AssistantAction{Kind: p.Kind, Text: text, Due: p.Due}
+	if at := deref(p.At); clock(at) {
+		a.At = &at
+	}
+	return a, true
+}
+
+// clock reports whether s is a time of day as "15:04".
+func clock(s string) bool {
+	_, err := time.Parse("15:04", s)
+	return err == nil && len(s) == 5
 }
 
 // proposed is the answer's actions as saved (JSON): Bola's proposals for

@@ -127,3 +127,36 @@ def test_beside_a_page_bola_offers_nothing_it_has_no_date_for_a_reminder_and_no_
 
 def test_bola_never_offers_a_move_to_offer_or_placed() -> None:
     assert "never a move to Offer or Placed" in " ".join(bola_actions.OFFERS.split())
+
+
+def test_bola_offers_the_recruiter_a_reminder_of_their_own_with_or_without_a_time() -> None:
+    # The owner: "remind me in 3 days / on Thursday / next week to talk about X" (1.234.0).
+    text, offers = bola_actions.split(
+        "I can set that up for you.\n"
+        "DO remind me | 2026-12-24 | 15:00 | Talk to the team about the Q1 plan\n"
+        "DO remind_me | 2026-12-28 | | Call Northwind Trading Sdn Bhd about the renewal\n"
+        "DO remind me | 2026-12-29 | 9.30 | Review the shortlist\n"
+        "DO remind me | Thursday | | No day it can read\n"
+    )
+    assert text == "I can set that up for you."
+    assert {o.kind for o in offers} == {AssistantActionKind.remind_me}
+    assert {o.label for o in offers} == {""}
+    assert [(o.due, o.at, o.text) for o in offers] == [
+        (dt.date(2026, 12, 24), "15:00", "Talk to the team about the Q1 plan"),
+        (dt.date(2026, 12, 28), None, "Call Northwind Trading Sdn Bhd about the renewal"),
+        (dt.date(2026, 12, 29), "09:30", "Review the shortlist"),
+    ]
+
+
+def test_a_reminder_of_their_own_needs_words_and_its_title_is_kept_short() -> None:
+    long = "DO remind me | 2026-12-24 | " + "x" * 300
+    _, offers = bola_actions.split("DO remind me | 2026-12-24 | 15:00 |\n" + long)
+    assert len(offers) == 1
+    assert offers[0].at is None
+    assert len(offers[0].text) == 200
+
+
+def test_bola_is_told_how_to_offer_a_reminder_of_their_own_and_work_out_its_day() -> None:
+    assert "DO remind me | 2026-12-24 | 15:00 |" in assistant_ask.SYSTEM_CHAT
+    assert '"on Thursday" the coming Thursday' in assistant_ask.SYSTEM_CHAT
+    assert "DO remind me" not in assistant_ask.SYSTEM_PAGE_CHAT, "never beside a page: no date there"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Application, Schemas } from "../../api/client";
-import { pickApplication, pickStage, withForm } from "./bolaOffers";
+import { offerWords, pickApplication, pickStage, withForm } from "./bolaOffers";
 
 const app = (id: string, jobTitle: string, more: Partial<Application> = {}) =>
   ({ id, jobTitle, jobId: `job_${id}`, version: 1, stage: "screening", jobStatus: "open", ...more }) as Application;
@@ -57,5 +57,13 @@ describe("what a move asks for first", () => {
     expect(withForm({ stage: "screening" }, "interview")).toBeUndefined();
     expect(withForm({ stage: "offer" }, "offer")).toBeUndefined();
     expect(withForm({ stage: "placed" }, "offer")).toBeUndefined();
+  });
+});
+
+describe("offerWords for the recruiter's own reminder (1.234.0)", () => {
+  it("says the day, the time when said, and what about", () => {
+    const a = { kind: "remind_me" as const, label: "", candidateId: "", text: "Talk to the team", due: "2026-12-24" };
+    expect(offerWords({ ...a, at: "15:00" }, [])).toBe("Remind you on 2026-12-24 at 15:00: Talk to the team");
+    expect(offerWords(a, [])).toBe("Remind you on 2026-12-24: Talk to the team");
   });
 });

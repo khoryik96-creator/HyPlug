@@ -28,7 +28,7 @@ x-module:
       description: See your tasks.
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
     automations.tasks:update:
-      description: Mark your tasks done.
+      description: Mark your tasks done, and add tasks of your own.
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
   errorCodes:
     AUTOMATION_NOT_ALLOWED:
@@ -207,6 +207,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TaskList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createTask
+      tags: ["automations"]
+      summary: Add a task of your own for a day, on no record ("talk to the team about the Q1 plan"); Bola's Remind me (1.234.0)
+      x-permission: automations.tasks:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskCreate' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -401,6 +420,13 @@ components:
         subjectId: { type: string, nullable: true }
         subjectName: { type: string, nullable: true, description: "The record's name (null when you may no longer see it)." }
         createdAt: { type: string, format: date-time }
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [title, dueOn]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        dueOn: { type: string, format: date, description: "The day it is due: from a year ago to five years ahead." }
     TaskUpdate:
       type: object
       additionalProperties: false

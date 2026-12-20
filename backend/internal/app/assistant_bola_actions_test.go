@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,7 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 
 	due := openapi_types.Date{Time: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)}
 	offer, title := "Offer", "Finance Manager"
+	at := "15:00"
 	aiAnswers(t, a, aiConn, asked.Id, api.AssistantAnsweredJob{
 		Answer: nullable.NewNullableWithValue("Noted: " + danaLabel + " can go to Offer."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5,
 		Actions: &[]api.AssistantProposal{
@@ -64,16 +66,21 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 			{Kind: api.AssistantActionKindNote, Label: "Candidate 99", Text: "Not one of this answer's candidates."},
 			{Kind: api.AssistantActionKindNote, Label: danaLabel, Text: "   "},
 			{Kind: api.AssistantActionKindRemind, Label: arifLabel, Text: "No day given."},
+			// The recruiter's own reminders (1.234.0): about no candidate, with a time or for the whole day.
+			{Kind: api.AssistantActionKindRemindMe, Label: "Candidate 99", Text: " Talk to the team about the Q1 plan ", Due: &due, At: &at},
+			{Kind: api.AssistantActionKindRemindMe, Text: "  ", Due: &due},
 		},
 	})
 
 	mine := a.answers(token, "chat", "me")
 	require.Len(t, mine, 1)
 	got := mine[0].Actions
-	require.Len(t, got, 3, "only offers for this answer's candidates, each saying what to do")
+	require.Len(t, got, 4, "only offers for this answer's candidates (or the recruiter's own reminders), each saying what to do")
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindNote, Label: danaLabel, CandidateId: dana.Id, Text: "Passed the first interview."}, got[0])
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindMove, Label: danaLabel, CandidateId: dana.Id, Text: "", Stage: &offer, Job: &title}, got[1])
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemind, Label: arifLabel, CandidateId: arif.Id, Text: "Chase for documents.", Due: &due}, got[2])
+	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemindMe, Text: "Talk to the team about the Q1 plan", Due: &due, At: &at}, got[3],
+		"on no candidate, whatever label")
 
 	// Offered, not done: no note was added.
 	var notes api.NoteList
@@ -96,9 +103,45 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 
 	res = a.request(http.MethodPost, done, token, map[string]any{"said": "Note added"})
 	assert.Equal(t, http.StatusConflict, res.Status, "done already: %s", res.Body)
-	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/3/done", token, map[string]any{"said": "Moved"})
+	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/4/done", token, map[string]any{"said": "Moved"})
 	assert.Equal(t, http.StatusNotFound, res.Status, "no such offer: %s", res.Body)
 	admin := tenant.Users[api.RoleAdmin].Token
 	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/1/done", admin, map[string]any{"said": "Moved"})
 	assert.Equal(t, http.StatusNotFound, res.Status, "someone else's answer: %s", res.Body)
+}
+
+// Bola's Remind me (1.234.0) adds a task of the recruiter's own, on no
+// record: Today lists it on its day; the audit has the day, not the words.
+func TestATaskOfYourOwnForADay(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
+	token := tenant.Users[api.RoleRecruiter].Token
+	day := time.Now().In(kualaLumpur(t)).Format(time.DateOnly)
+
+	res := a.request(http.MethodPost, "/v1/tasks", token, map[string]any{"title": "  Talk to the team about the Q1 plan ", "dueOn": day})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var task api.Task
+	res.JSON(&task)
+	assert.Equal(t, "Talk to the team about the Q1 plan", task.Title)
+	assert.Equal(t, day, task.DueOn.Format(time.DateOnly))
+	assert.True(t, task.SubjectId.IsNull(), "on no record")
+	assert.True(t, task.CandidateId.IsNull())
+
+	assert.Contains(t, todayTitles(a.today(token, ""))[api.TodayKindTask], "Talk to the team about the Q1 plan", "on Today, on its day")
+	assert.Empty(t, a.today(tenant.Users[api.RoleAdmin].Token, "").Items, "only the recruiter's own")
+
+	var entries string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT coalesce(string_agg(changes::text, ' '), '') FROM audit_log WHERE tenant_id = $1 AND action = 'task.created'`, tenant.ID).Scan(&entries))
+	assert.Contains(t, entries, day)
+	assert.NotContains(t, entries, "Q1 plan", "never the words")
+
+	for _, bad := range []map[string]any{
+		{"title": "   ", "dueOn": day},
+		{"title": "Too far", "dueOn": time.Now().AddDate(6, 0, 0).Format(time.DateOnly)},
+		{"title": strings.Repeat("x", 201), "dueOn": day},
+	} {
+		assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPost, "/v1/tasks", token, bad).Status, "%v", bad)
+	}
 }

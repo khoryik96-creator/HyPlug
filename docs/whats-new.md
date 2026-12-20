@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.234.0
+
+- Ask Bola, typed or by voice, "remind me on Thursday at 3pm to talk about the Q1 plan" (or "in 3 days", "next week"): press Set reminder and it goes on your Today list for that day, with a placeholder on your calendar too.
+
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.

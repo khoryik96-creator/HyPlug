@@ -110,6 +110,15 @@ func (h *HTTP) ListTasks(ctx context.Context, _ api.ListTasksRequestObject) (api
 	return api.ListTasks200JSONResponse{Items: items}, nil
 }
 
+// CreateTask handles POST /v1/tasks.
+func (h *HTTP) CreateTask(ctx context.Context, req api.CreateTaskRequestObject) (api.CreateTaskResponseObject, error) {
+	t, err := h.svc.CreateTask(ctx, authz.MustFromContext(ctx), req.Body.Title, req.Body.DueOn.Time)
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateTask201JSONResponse(taskToAPI(t)), nil
+}
+
 // UpdateTask handles PATCH /v1/tasks/{taskId}.
 func (h *HTTP) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObject) (api.UpdateTaskResponseObject, error) {
 	t, err := h.svc.SetTaskDone(ctx, authz.MustFromContext(ctx), req.TaskId, req.Body.Done)
