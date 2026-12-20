@@ -571,6 +571,15 @@ provider; the answer, the model and the tokens go back as
 `assistant.answered`. A provider failure becomes a readable error on the
 answer ("the AI provider did not answer in time"), not a retry loop.
 
+A chat answer may offer actions (1.232.0): the prompt (`jobs/bola_actions.py`)
+lets the model end with lines such as `DO note | Candidate 2 | …`, `DO remind
+| Candidate 2 | 2026-12-24 | …` or `DO move | Candidate 2 | Interview | Finance
+Manager`; they are taken out of the text and sent as `actions` on
+`assistant.answered`. Go (`assistant/bola_actions.go`) keeps only those whose
+label is one of the answer's own candidates and that are complete, and stores
+them on the answer. The web shows each as a card; pressing it calls the notes
+or pipeline endpoints as the recruiter. Nothing is done by the worker or Go.
+
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
 the record is and its last 90 days that are not sensitive, dated and already
 without candidates' names, contact details, salary or any number

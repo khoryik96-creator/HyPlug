@@ -95,6 +95,14 @@
 .bola-msg.bola ul, .bola-msg.bola ol { margin: 0.3rem 0; padding-left: 1.15rem; }
 .bola-msg.bola li + li { margin-top: 0.2rem; }
 .bola-found ul { margin: 0.2rem 0 0.4rem; padding-left: 1.1rem; }
+/* 1.232.0: what Bola offers to do, each with one button (nothing happens until pressed). */
+.bola-msg.bola ul.bola-actions { list-style: none; margin: 0.55rem 0 0.1rem; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.bola-action { background: var(--surface, #fff); border: 1px solid var(--line, rgba(122, 88, 224, 0.18)); border-left: 3px solid #9b7cf0; border-radius: 12px; padding: 0.5rem 0.65rem; }
+.bola-msg.bola .bola-action p { margin: 0 0 0.3rem; }
+.bola-action-what { font-size: 0.86rem; }
+.bola-action-text { font-size: 0.86rem; color: var(--muted); white-space: pre-wrap; }
+.bola-msg.bola .bola-action-done { margin: 0; font-size: 0.86rem; color: var(--success, #1f7a4d); font-weight: 600; }
+.bola-action .error { margin-top: 0.35rem; }
 .bola-typing { display: inline-flex; gap: 4px; padding: 0.3rem 0.1rem; }
 .bola-typing i { width: 7px; height: 7px; border-radius: 50%; background: #a896e6; animation: bola-hop 1.2s infinite ease-in-out; }
 .bola-typing i:nth-of-type(2) { animation-delay: 0.15s; }

@@ -23,7 +23,7 @@ function serve(enabled = true) {
   }) as never);
 }
 const answer = (id: string, question: string) =>
-  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question, status: "queued", answer: null, error: null, people: [], createdAt: new Date().toISOString() });
+  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question, status: "queued", answer: null, error: null, people: [], actions: [], createdAt: new Date().toISOString() });
 /** POST /v1/assistant/answers answers each question asked, queued. */
 const answering = () => vi.spyOn(api, "POST").mockImplementation(((_: string, init: { body: { question: string } }) =>
   Promise.resolve(ok(answer(`a${String(Math.random()).slice(2, 8)}`, init.body.question)))) as never);

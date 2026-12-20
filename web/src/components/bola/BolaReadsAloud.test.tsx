@@ -11,7 +11,7 @@ const ALLOWED: Permission[] = ["assistant:use", "dictations:create"];
 const at = "2026-12-18T03:30:00Z";
 type Person = { label: string; candidateId: string; name: string | null };
 const answer = (id: string, status: "queued" | "done", text: string | null = null, people: Person[] = []) =>
-  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question: "Who first?", status, answer: text, error: null, people, createdAt: at });
+  ({ id, subjectType: "chat", subjectId: "me", kind: "question", question: "Who first?", status, answer: text, error: null, people, actions: [], createdAt: at });
 
 let items: unknown[] = [];
 let said: string[] = [];

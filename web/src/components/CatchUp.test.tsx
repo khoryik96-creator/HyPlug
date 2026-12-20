@@ -16,7 +16,7 @@ const NOW = Date.parse("2026-12-13T02:00:00Z");
 const ALL = { notes: true, pipeline: true };
 const on: Schemas["AssistantStatus"] = { enabled: true, usedTokens: 1, monthlyTokens: 2, usedPercent: 50 };
 const answer = (over: Partial<Schemas["AssistantAnswer"]>): Schemas["AssistantAnswer"] => ({
-  id: "ask_1", people: [], subjectType: "candidate", subjectId: "cand_1", kind: "catch_up", question: null, status: "done", answer: null,
+  id: "ask_1", people: [], actions: [], subjectType: "candidate", subjectId: "cand_1", kind: "catch_up", question: null, status: "done", answer: null,
   error: null, model: "m", read: null, createdAt: "2026-12-13T02:00:00Z", answeredAt: null, ...over,
 });
 const job = { candidateName: "Farid Hassan", jobTitle: "Finance Manager", companyName: "Maju Foods Bhd" };
