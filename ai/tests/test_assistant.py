@@ -403,3 +403,13 @@ def test_provider_settings() -> None:
     assert "HP_AI_MODEL" in str(err.value)
     with pytest.raises(ConfigError, match="HP_AI_PROVIDER must be"):
         load_config(base | {"HP_AI_PROVIDER": "gpt"})
+
+
+def test_bola_answers_whats_new_from_hyplugs_own_notes_in_its_chat_only() -> None:
+    # The owner: "when i ask bola whats new on bola or whats new on ats, it cant answer me" (1.235.0).
+    # Go names the section with these exact words (assistant.WhatsNewTitle).
+    assert assistant_ask.WHATS_NEW_TITLE == "HyPlug's What's new (its update notes, newest first)"
+    chat = " ".join(assistant_ask.SYSTEM_CHAT.split())
+    assert f'answer from "{assistant_ask.WHATS_NEW_TITLE}"' in chat
+    assert "Never make up a change that is not there" in chat
+    assert assistant_ask.WHATS_NEW_TITLE not in assistant_ask.SYSTEM_PAGE_CHAT, "beside a page: never sent"

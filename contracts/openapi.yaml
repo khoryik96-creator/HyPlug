@@ -1167,6 +1167,25 @@ paths:
               schema: {$ref: '#/components/schemas/TaskList'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: createTask
+      tags: ["automations"]
+      summary: Add a task of your own for a day, on no record ("talk to the team about the Q1 plan"); Bola's Remind me (1.234.0)
+      x-permission: automations.tasks:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskCreate'}
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/tasks/{taskId}:
     parameters:
       - name: taskId
@@ -13549,6 +13568,24 @@ components:
           description: >
             Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.
 
+        whatsNew:
+          type: array
+          maxItems: 12
+          items: {$ref: '#/components/schemas/AssistantWhatsNew'}
+          description: >
+            Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them.
+
+    AssistantWhatsNew:
+      type: object
+      additionalProperties: false
+      required: [version, lines]
+      properties:
+        version: {type: string, pattern: '^\d+\.\d+\.\d+$'}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: {type: string, maxLength: 300}
     AssistantOnScreen:
       type: object
       additionalProperties: false
@@ -13599,19 +13636,20 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it.
 
-      enum: [note, remind, move]
+      enum: [note, remind, move, remind_me]
     AssistantAction:
       type: object
       additionalProperties: false
       required: [kind, label, candidateId, text]
       properties:
         kind: {$ref: '#/components/schemas/AssistantActionKind'}
-        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people."}
-        candidateId: {type: string, maxLength: 40}
-        text: {type: string, maxLength: 2000, description: "The note (note, remind); for move, why (may be empty)."}
-        due: {type: string, format: date, description: "remind: the day of the reminder."}
+        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me)."}
+        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me."}
+        text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty)."}
+        due: {type: string, format: date, description: "remind, remind_me: the day of the reminder."}
+        at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
         done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
@@ -13630,6 +13668,7 @@ components:
         label: {type: string, maxLength: 20}
         text: {type: string, maxLength: 2000}
         due: {type: string, format: date}
+        at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         stage: {type: string, maxLength: 80}
         job: {type: string, maxLength: 200}
     AssistantPerson:
@@ -14122,6 +14161,13 @@ components:
         subjectId: {type: string, nullable: true}
         subjectName: {type: string, nullable: true, description: "The record's name (null when you may no longer see it)."}
         createdAt: {type: string, format: date-time}
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [title, dueOn]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+        dueOn: {type: string, format: date, description: "The day it is due: from a year ago to five years ahead."}
     TaskUpdate:
       type: object
       additionalProperties: false
@@ -26310,7 +26356,7 @@ x-permissions:
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
   automations.tasks:update:
     module: automations
-    description: Mark your tasks done.
+    description: Mark your tasks done, and add tasks of your own.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
   automations:approve:

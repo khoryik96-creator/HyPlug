@@ -1362,6 +1362,28 @@ after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
 
+Bola **knows what's new** (1.235.0): a chat question that asks what is new
+("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
+What's new list along (the one the app is built with, newest first, at most
+12 versions), and Bola answers from it: the newest changes first, each with
+its version, only Bola's when asked about Bola, never a change that is not
+there. Other questions send nothing extra; beside a page in the companion it
+is never sent.
+
+Bola **reminds you** (1.234.0): typed or said through the chat's microphone,
+"remind me in 3 days to call the client", "remind me on Thursday at 3pm to
+talk to the team about the Q1 plan" or "next week, remind me to review the
+shortlist" gets a **Remind me** card: the day Bola worked out (from today's
+date and weekday: "on Thursday" is the coming one, "next week" its Monday
+unless a day is named), the time when one was said, and what about. It is
+about no candidate. **Set reminder** adds a task of the recruiter's own on that
+day (POST /v1/tasks: on Today and in Your tasks, and Bola nudges about it on
+the day) and, ticked by default for those who may use the calendar, **Also on
+my calendar**: a placeholder there with the same words, for 30 minutes at the
+time said, else all day (and on Outlook when it is connected). A placeholder
+the calendar refuses leaves the task set and the card says so. The audit has
+the task's day, never its words.
+
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or
 a job with possible candidates nobody has looked at, the ball gets a red dot

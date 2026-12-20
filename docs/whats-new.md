@@ -24,6 +24,14 @@ number is not the top one here.
 - Find HR people searches LinkedIn by the company's saved LinkedIn page, so a company LinkedIn names differently no longer stops it. After you press Find HR people the page always ends with results or a clear message. Update the LinkedIn companion to 1.24.0.
 - Bola's ball steps aside from page labels and buttons, such as "Owner:". A company's city and country from LinkedIn now come together: no more "Based in Tampa, Malaysia".
 
+## 1.235.0
+
+- Ask Bola "what's new on Bola?" or "what's new in HyPlug?": it answers from HyPlug's own What's new list, newest first, with each change's version.
+
+## 1.234.0
+
+- Ask Bola, typed or by voice, "remind me on Thursday at 3pm to talk about the Q1 plan" (or "in 3 days", "next week"): press Set reminder and it goes on your Today list for that day, with a placeholder on your calendar too.
+
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.

@@ -44,7 +44,9 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
   const canAddCompany = useCan("companies:create");
   const [addingCompany, setAddingCompany] = useState<string | null>(null); // the name typed in the company box
   const save = useMutation({
-    mutationFn: async () => {
+    // The form is passed in, never read from this render: the mutation's options
+    // update after a render, so a click right after a change would save the old form.
+    mutationFn: async (form: ContactFormState) => {
       const typed = await phonesRead(form, opened.form, ["phone", "mobile"]); // a number typed without its "+": saved with it
       const problems = contactProblems(typed);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
@@ -91,7 +93,7 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
       aria-label={opened.id ? "Edit contact" : "Add contact"}
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        save.mutate(form);
       }}
     >
       {(!opened.id || !opened.form.linkedinUrl) && (
