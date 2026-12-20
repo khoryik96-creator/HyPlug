@@ -1,5 +1,5 @@
 // Each candidate behind a month's forecast and pipeline, per recruiter
-// (1.237.0): the job, the stage (Final Interview, Offer, Placed...), the fee
+// (1.239.0): the job, the stage (Final Interview, Offer, Placed...), the fee
 // a placement would bring and the forecast, worked out from it at the stage's
 // weight unless typed over. Owners and admins see every recruiter; a
 // recruiter sees their own. Values only for those who may see fees.

@@ -19,10 +19,18 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.237.0
+## 1.239.0
 
 - Reports shows each recruiter's candidates behind the forecast, month by month: the job and client, the stage (Final Interview, Offer, Placed), the fee it would bring and the forecast. Recruiters see their own.
 - The forecast is worked out from the fee at the stage's weight; press Change to type your own, marked typed and kept until the candidate moves, and Reset to go back. Values stay hidden from roles that may not see fees.
+
+## 1.235.0
+
+- Ask Bola "what's new on Bola?" or "what's new in HyPlug?": it answers from HyPlug's own What's new list, newest first, with each change's version.
+
+## 1.234.0
+
+- Ask Bola, typed or by voice, "remind me on Thursday at 3pm to talk about the Q1 plan" (or "in 3 days", "next week"): press Set reminder and it goes on your Today list for that day, with a placeholder on your calendar too.
 
 ## 1.233.0
 

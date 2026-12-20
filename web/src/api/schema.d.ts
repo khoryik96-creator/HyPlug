@@ -448,7 +448,8 @@ export interface paths {
         /** Your tasks (open ones, and those done in the last 7 days) */
         get: operations["listTasks"];
         put?: never;
-        post?: never;
+        /** Add a task of your own for a day, on no record ("talk to the team about the Q1 plan"); Bola's Remind me (1.234.0) */
+        post: operations["createTask"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8675,6 +8676,12 @@ export interface components {
             documentId?: string;
             /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
             onScreen?: components["schemas"]["AssistantOnScreen"];
+            /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
+            whatsNew?: components["schemas"]["AssistantWhatsNew"][];
+        };
+        AssistantWhatsNew: {
+            version: string;
+            lines: string[];
         };
         AssistantOnScreen: {
             /** @enum {string} */
@@ -8712,22 +8719,25 @@ export interface components {
             answeredAt: string | null;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it.
          * @enum {string}
          */
-        AssistantActionKind: "note" | "remind" | "move";
+        AssistantActionKind: "note" | "remind" | "move" | "remind_me";
         AssistantAction: {
             kind: components["schemas"]["AssistantActionKind"];
-            /** @description "Candidate 2": who it is for, as in the answer's people. */
+            /** @description "Candidate 2": who it is for, as in the answer's people (empty for remind_me). */
             label: string;
+            /** @description Empty for remind_me. */
             candidateId: string;
-            /** @description The note (note, remind); for move, why (may be empty). */
+            /** @description The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty). */
             text: string;
             /**
              * Format: date
-             * @description remind: the day of the reminder.
+             * @description remind, remind_me: the day of the reminder.
              */
             due?: string;
+            /** @description remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day. */
+            at?: string;
             /** @description move: the stage's name, as Bola wrote it (matched to the job's stages). */
             stage?: string;
             /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. */
@@ -8745,6 +8755,7 @@ export interface components {
             text: string;
             /** Format: date */
             due?: string;
+            at?: string;
             stage?: string;
             job?: string;
         };
@@ -9152,6 +9163,14 @@ export interface components {
             subjectName: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        TaskCreate: {
+            title: string;
+            /**
+             * Format: date
+             * @description The day it is due: from a year ago to five years ahead.
+             */
+            dueOn: string;
         };
         TaskUpdate: {
             done: boolean;
@@ -19326,6 +19345,33 @@ export interface operations {
                     "application/json": components["schemas"]["TaskList"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };

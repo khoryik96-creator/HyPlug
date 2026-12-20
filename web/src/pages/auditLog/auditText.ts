@@ -65,7 +65,7 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "note.summary_asked": return "Asked the AI to summarise a full call";
     case "note.summarized": return changes.ok === true ? "The AI summarised a full call" : "The AI could not summarise a full call";
     case "application.created": return "Added to a job";
-    // The revenue forecast (1.237.0): never the amount.
+    // The revenue forecast (1.239.0): never the amount.
     case "application.forecast_typed": return "Typed over a candidate's forecast";
     case "application.forecast_reset": return "Set a candidate's forecast back to the worked-out one";
     case "application.moved": {

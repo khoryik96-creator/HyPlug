@@ -39,7 +39,8 @@ export function TodayRow({ it, now, zone, may, busy, onChoose, onCompose }: {
       <div className="td-act">
         <Main it={it} may={may} busy={busy} calling={calling} onCall={callee ? () => { setCalling(!calling); } : undefined}
           onDone={() => { choose("done"); }} onCompose={onCompose} />
-        {it.choices.map((c) => {
+        {/* A task on no record: its main button is Done already, so no second one beside it. */}
+        {it.choices.filter((c) => !(c === "done" && it.action.kind === "done")).map((c) => {
           if (c === "later" && lead) {
             return <button key={c} type="button" className="td-sm" disabled={busy} title="Follow up in 2 days" aria-label={`Later: ${named}`}
               onClick={() => { choose("later"); }}>In 2 days</button>;
