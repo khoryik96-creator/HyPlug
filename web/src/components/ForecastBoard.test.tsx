@@ -61,7 +61,7 @@ describe("forecast board", () => {
     const put = vi.spyOn(api, "PUT").mockResolvedValue(noContent());
     const del = vi.spyOn(api, "DELETE").mockResolvedValue(noContent());
     renderWithClient(<ForecastBoard team />);
-    fireEvent.click(await screen.findByRole("button", { name: "Type over Arif Rahman's forecast" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change Arif Rahman's forecast" }));
     const input = screen.getByRole("textbox", { name: "Arif Rahman's forecast" });
     fireEvent.change(input, { target: { value: "abc" } });
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
@@ -73,7 +73,7 @@ describe("forecast board", () => {
     });
 
     // No value: typed in the board's currency unless another is chosen.
-    fireEvent.click(screen.getByRole("button", { name: "Type over Farah Aziz's forecast" }));
+    fireEvent.click(screen.getByRole("button", { name: "Type a forecast for Farah Aziz" }));
     const currency = screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency of Farah Aziz's forecast" });
     expect(currency.value).toBe("MYR");
     fireEvent.change(currency, { target: { value: "SGD" } });
@@ -84,7 +84,7 @@ describe("forecast board", () => {
         { params: { path: { applicationId: "appl_3" } }, body: { amount: "5000", currency: "SGD" } });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Set Dana Lim's forecast back to the worked-out one" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Dana Lim's forecast to the worked-out one" }));
     await waitFor(() => {
       expect(del).toHaveBeenCalledWith("/v1/reports/forecast/candidates/{applicationId}", { params: { path: { applicationId: "appl_1" } } });
     });
@@ -100,7 +100,7 @@ describe("forecast board", () => {
     expect(screen.getByRole("heading", { name: "Your candidates in the forecast" })).toBeTruthy();
     expect(screen.queryByRole("columnheader", { name: "Forecast" })).toBeNull();
     expect(screen.queryByText(/MYR/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Type over/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /forecast/ })).toBeNull();
     expect(screen.getByText("Farah Aziz")).toBeTruthy();
   });
 

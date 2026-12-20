@@ -92,10 +92,11 @@ function Forecast({ row, board }: { row: Row; board: Board }) {
       {row.typed && row.worked !== null && row.currency && <span className="muted small">worked out {formatMoney(row.worked, row.currency)}</span>}
       {board.mayType && (
         <span className="forecast-actions">
-          <button type="button" className="link" aria-label={`Type over ${row.candidateName}'s forecast`}
+          <button type="button" className="link"
+            aria-label={row.forecast === null ? `Type a forecast for ${row.candidateName}` : `Change ${row.candidateName}'s forecast`}
             onClick={() => { setDraft(row.forecast ?? ""); }}>{row.forecast === null ? "Type a forecast" : "Change"}</button>
           {row.typed && (
-            <button type="button" className="link" disabled={reset.isPending} aria-label={`Set ${row.candidateName}'s forecast back to the worked-out one`}
+            <button type="button" className="link" disabled={reset.isPending} aria-label={`Reset ${row.candidateName}'s forecast to the worked-out one`}
               onClick={() => { reset.mutate(); }}>Reset</button>
           )}
         </span>
