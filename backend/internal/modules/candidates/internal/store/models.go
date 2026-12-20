@@ -1393,6 +1393,7 @@ type FormattedCv struct {
 	Blind         bool
 	IncludeSalary bool
 	CreatedAt     time.Time
+	FromUpload    bool
 }
 
 type HrApolloConnection struct {

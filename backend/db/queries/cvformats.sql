@@ -81,9 +81,10 @@ INSERT INTO studio_cv_ai_use (tenant_id, studio_cv_id, tokens) VALUES (app_curre
 
 
 -- How a formatted CV was made (blind, with salary): only those without salary go to clients.
+-- from_upload: an edit of a formatted CV the agency uploaded, not one HyPlug made.
 -- name: RecordFormattedCv :exec
-INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary)
-VALUES (app_current_tenant(), @document_id, @candidate_id, @blind, @include_salary)
+INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary, from_upload)
+VALUES (app_current_tenant(), @document_id, @candidate_id, @blind, @include_salary, @from_upload)
 ON CONFLICT (tenant_id, document_id) DO NOTHING;
 
 -- name: GetFormattedCv :one

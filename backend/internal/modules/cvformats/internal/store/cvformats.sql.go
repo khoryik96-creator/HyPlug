@@ -105,7 +105,7 @@ func (q *Queries) FinishStudioCv(ctx context.Context, arg FinishStudioCvParams) 
 }
 
 const getFormattedCv = `-- name: GetFormattedCv :one
-SELECT tenant_id, document_id, candidate_id, blind, include_salary, created_at FROM formatted_cv WHERE document_id = $1
+SELECT tenant_id, document_id, candidate_id, blind, include_salary, created_at, from_upload FROM formatted_cv WHERE document_id = $1
 `
 
 func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (FormattedCv, error) {
@@ -118,6 +118,7 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 		&i.Blind,
 		&i.IncludeSalary,
 		&i.CreatedAt,
+		&i.FromUpload,
 	)
 	return i, err
 }
@@ -792,8 +793,8 @@ func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) 
 }
 
 const recordFormattedCv = `-- name: RecordFormattedCv :exec
-INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary)
-VALUES (app_current_tenant(), $1, $2, $3, $4)
+INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary, from_upload)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5)
 ON CONFLICT (tenant_id, document_id) DO NOTHING
 `
 
@@ -802,15 +803,18 @@ type RecordFormattedCvParams struct {
 	CandidateID   string
 	Blind         bool
 	IncludeSalary bool
+	FromUpload    bool
 }
 
 // How a formatted CV was made (blind, with salary): only those without salary go to clients.
+// from_upload: an edit of a formatted CV the agency uploaded, not one HyPlug made.
 func (q *Queries) RecordFormattedCv(ctx context.Context, arg RecordFormattedCvParams) error {
 	_, err := q.db.Exec(ctx, recordFormattedCv,
 		arg.DocumentID,
 		arg.CandidateID,
 		arg.Blind,
 		arg.IncludeSalary,
+		arg.FromUpload,
 	)
 	return err
 }

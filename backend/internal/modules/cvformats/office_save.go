@@ -153,28 +153,43 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if err != nil {
 		return nil, err
 	}
-	// A CV Studio run of the replaced CV no longer says what the CV does.
-	// Unlinked before the document is replaced: every save and a rename lock
-	// the page editor's copy before the document (edit.go, rename.go).
-	if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
-		return nil, err
+	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor}
+	var docID string
+	var undo func()
+	if f.uploaded {
+		// An uploaded CV stays as it was: the edit is saved beside it (office_upload.go).
+		if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoomSaved); err != nil {
+			if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeOFFICENOTEDITABLE {
+				return notSaved(string(api.OfficeEditStateFailed), officeNoRoomSaved, "no room")
+			}
+			return nil, err
+		}
+		docID, undo, err = s.deps.Documents.AddFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, editedName(f.FileName), data, nil)
+		changes["editedFrom"], changes["uploaded"] = c.Document, true
+	} else {
+		// A CV Studio run of the replaced CV no longer says what the CV does.
+		// Unlinked before the document is replaced: every save and a rename lock
+		// the page editor's copy before the document (edit.go, rename.go).
+		if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
+			return nil, err
+		}
+		docID, undo, err = s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
+		changes["replaced"] = c.Document
 	}
-	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
 	if err != nil {
 		return undo, err
 	}
 	if err := q.RecordFormattedCv(ctx, store.RecordFormattedCvParams{
-		DocumentID: docID, CandidateID: f.CandidateID, Blind: f.made.Blind, IncludeSalary: f.made.IncludeSalary,
+		DocumentID: docID, CandidateID: f.CandidateID, Blind: f.made.Blind, IncludeSalary: f.made.IncludeSalary, FromUpload: f.uploaded || f.made.FromUpload,
 	}); err != nil {
 		return undo, err
 	}
 	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
 		return undo, err
 	}
-	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "replaced", c.Document)
-	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: map[string]any{
-		"documentId": docID, "replaced": c.Document, "blind": f.made.Blind, "in": "office", "editedBy": editor,
-	}})
+	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", c.Document, "uploaded", f.uploaded)
+	changes["documentId"] = docID
+	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: changes})
 }
 
 // officeEditor is who edited it: the last person to change it, as the

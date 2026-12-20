@@ -268,7 +268,7 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		return err
 	}
 	if err := q.RecordFormattedCv(ctx, store.RecordFormattedCvParams{
-		DocumentID: docID, CandidateID: run.CandidateID, Blind: run.Blind || was.Blind, IncludeSalary: was.IncludeSalary,
+		DocumentID: docID, CandidateID: run.CandidateID, Blind: run.Blind || was.Blind, IncludeSalary: was.IncludeSalary, FromUpload: was.FromUpload,
 	}); err != nil {
 		undo()
 		return err

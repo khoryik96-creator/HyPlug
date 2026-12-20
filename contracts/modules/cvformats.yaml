@@ -36,7 +36,10 @@ x-module:
       description: Editing in the Word-like editor (ONLYOFFICE) is not set up on this server (HP_OFFICE_URL); edit on the page instead.
     OFFICE_NOT_EDITABLE:
       status: 409
-      description: Only a formatted CV that HyPlug made, as a Word file, is edited in the Word-like editor.
+      description: >-
+        Only a formatted CV that is a Word (.docx) file is edited in the Word-like editor (one HyPlug made or
+        one the agency uploaded); the message says why this one is not (a PDF, an old .doc, not a formatted
+        CV, or no room beside an uploaded one for its edit) and what to do instead.
     OFFICE_SAVING:
       status: 409
       description: The last edit of this CV in the Word-like editor is being saved; open it again in a moment (it may then be the saved one).
@@ -365,7 +368,10 @@ paths:
         server only). When the last person editing closes it, the editor sends
         the file back; it is saved in place of this one, the old one to the Bin
         (a blind CV only when it does not show the candidate's name, email or
-        phone). Ask for the edit (GET) until it is saved, unchanged or refused.
+        phone). A formatted CV the agency uploaded (uploaded) stays as it was:
+        the edit is saved beside it as a new formatted CV, so it opens only
+        when the candidate has room for one more. Ask for the edit (GET) until
+        it is saved, unchanged or refused.
       x-permission: cvformats:create
       responses:
         '200':
@@ -395,7 +401,7 @@ paths:
 components:
   responses:
     OfficeEditNotPossible:
-      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV HyPlug made as a Word file (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
+      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV that is a Word (.docx) file, or an uploaded one with no room for its edit beside it (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -466,12 +472,17 @@ components:
     OfficeEdit:
       type: object
       additionalProperties: false
-      required: [documentId, blind, state, savedDocumentId, message, updatedAt, editor]
+      required: [documentId, blind, uploaded, state, savedDocumentId, message, updatedAt, editor]
       properties:
         documentId: { $ref: '#/components/schemas/DocumentId' }
         blind:
           type: boolean
           description: A blind CV (checked for the candidate's name, email and phone before it is saved).
+        uploaded:
+          type: boolean
+          description: >-
+            A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit
+            is saved beside it as a new formatted CV, named as it is with "(edited)".
         state: { $ref: '#/components/schemas/OfficeEditState' }
         savedDocumentId:
           allOf: [{ $ref: '#/components/schemas/DocumentId' }]
