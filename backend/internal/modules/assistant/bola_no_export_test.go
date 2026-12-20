@@ -96,11 +96,12 @@ func TestNoExportIsIdempotent(t *testing.T) {
 
 func TestAsksToExport(t *testing.T) {
 	for _, q := range []string{"export my candidates to excel", "give me a CSV of all contacts", "download all jobs",
-		"list all my candidates with their phones", "put them in a spreadsheet", "eksport semua calon", "muat turun"} {
+		"list all my candidates with their phones", "put them in a spreadsheet", "show me all my candidates", "list all candidates in a spreadsheet", "eksport semua calon", "muat turun"} {
 		assert.True(t, AsksToExport(q), q)
 	}
 	for _, q := range []string{"does her CV mention Excel?", "is she good at Excel and SQL?", "find candidates for the Export Manager job",
-		"download speed of the CV?", "did she download the offer letter?", "who should I chase today?", "what's her notice period?"} {
+		"download speed of the CV?", "did she download the offer letter?", "who should I chase today?", "what's her notice period?",
+		"show me all candidates for the Senior Auditor job", "list all candidates who know SAP", "give me all candidates in Kuala Lumpur"} {
 		assert.False(t, AsksToExport(q), q)
 	}
 }

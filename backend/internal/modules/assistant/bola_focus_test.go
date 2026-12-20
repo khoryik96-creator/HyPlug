@@ -124,3 +124,24 @@ func TestDroppedIDIsTheRecordDropped(t *testing.T) {
 	assert.Equal(t, dana, *droppedID(Question{OnPage: dana, Dropped: true}))
 	assert.Equal(t, "comp_1", *droppedID(Question{Screen: &Screen{Type: ScreenCompany, ID: "comp_1"}, Dropped: true}))
 }
+
+// A drop is remembered 30 days from when it was dropped, not from the last
+// answer that carried it: carrying it on never keeps it longer.
+func TestLastFocusForgetsADropThirtyDaysAfterItWasDropped(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	row := func(f Focus, age time.Duration) store.ChatFocusRow {
+		return store.ChatFocusRow{Focus: marshalFocus(f), CreatedAt: now.Add(-age)}
+	}
+	dropped := NextFocus(Focus{}, true, Question{OnPage: dana, Dropped: true}, readOf(dana), nil, nil, Refer{Primary: dana}, false)
+	assert.Zero(t, dropped.DroppedAt, "the answer that dropped it dates it")
+	f, _ := LastFocus([]store.ChatFocusRow{row(dropped, 29*24*time.Hour)}, now)
+	require.NotNil(t, f.Dropped, "29 days after the drop")
+	assert.Equal(t, now.Add(-29*24*time.Hour).Unix(), f.DroppedAt)
+
+	carried := NextFocus(f, false, Question{}, nil, nil, nil, Refer{}, false) // asked again on day 29: carried on
+	assert.Equal(t, f.DroppedAt, carried.DroppedAt, "carrying keeps when it was dropped")
+	later := now.Add(2 * 24 * time.Hour) // day 31 after the drop, a day after the carrying answer
+	got, _ := LastFocus([]store.ChatFocusRow{{Focus: marshalFocus(carried), CreatedAt: now}}, later)
+	assert.Nil(t, got.Dropped, "forgotten 30 days after the drop")
+	assert.Equal(t, Focus{}, got)
+}

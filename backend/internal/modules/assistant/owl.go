@@ -160,6 +160,8 @@ func checkChat(q Question, errs *apperr.FieldErrors) {
 		errs.Add("dropped", "never with page: a record dropped on Bola, in HyPlug")
 	case q.OnPage == "" && q.Screen == nil:
 		errs.Add("dropped", "only with candidateId or onScreen: the record dropped")
+	case q.OnPage != "" && !isKind(q.OnPage, "candidate"), q.OnPage == "" && !isKind(q.Screen.ID, q.Screen.Type):
+		errs.Add("dropped", "the record dropped is not a HyPlug candidate, job, company or contact id") // kept as an id: never saved malformed
 	}
 	switch {
 	case q.SubjectType != SubjectChat && q.Document != "":

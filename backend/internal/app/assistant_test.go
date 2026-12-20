@@ -207,6 +207,8 @@ func TestAssistantChecksADrop(t *testing.T) {
 		"with a page":  {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "candidateId": c.Id, "page": page, "dropped": true},
 		"not a chat":   {"subjectType": "candidate", "subjectId": c.Id, "kind": "summary", "dropped": true},
 		"chat, false?": {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "dropped": "yes"},
+		"not an id":    {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "candidateId": "Dana-Lim", "dropped": true},
+		"wrong kind":   {"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Who is this?", "onScreen": map[string]any{"type": "job", "id": "comp_01jbz6w0m0k8q9x2r3s4t5v6w7"}, "dropped": true},
 	} {
 		res := a.ask(token, body)
 		require.Equal(t, http.StatusBadRequest, res.Status, "%s: %s", name, res.Body)

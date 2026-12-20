@@ -31,14 +31,33 @@ var asksToExport = regexp.MustCompile(`(?i)` + strings.Join([]string{
 	`\b(csv|tsv|xlsx|spreadsheet|excel (file|sheet))\s+(of|with|for)\b`,
 	`\bdownload\s+(all|every|the (whole|full) list|a list|them all|my|our)\b`,
 	`\b(dump|back\s?up)\s+(all|every|my|our|the)\b`,
-	`\b(list|give me|show me|send me|copy)\s+(me\s+)?(all|every)( of)?( my| our| the)?\s+(candidates|contacts|clients|companies|jobs|placements|emails|phone numbers)\b`,
 	`\ball\s+(their\s+|the\s+)?(emails|email addresses|phone numbers|phones|contact details)\b`,
 }, "|"))
 
+// listAll asks for every record of a kind ("list all my candidates"), and
+// narrowed says the words after it make that a search ("show me all
+// candidates for the auditor job", "… who know SAP"), not a dump.
+var (
+	listAll  = regexp.MustCompile(`(?i)\b(list|give me|show me|send me|copy)\s+(me\s+)?(all|every)( of)?( my| our| the)?\s+(candidates|contacts|clients|companies|jobs|placements|emails|phone numbers)\b`)
+	narrowed = regexp.MustCompile(`(?i)^\s+(for|who|whose|which|that|in|at|from|on|near|based|currently|available|matching|like|under|over|without|interviewing|placed|applying)\b`)
+)
+
 // AsksToExport reports a question asking to take records out of HyPlug
-// ("export my candidates to Excel", "a CSV of all contacts"); not one that
-// only mentions Excel, an Export Manager job or a download.
-func AsksToExport(question string) bool { return asksToExport.MatchString(question) }
+// ("export my candidates to Excel", "a CSV of all contacts", "list all my
+// candidates"); not one that only mentions Excel, an Export Manager job or a
+// download, nor a search for some of them ("show me all candidates for the
+// auditor job").
+func AsksToExport(question string) bool {
+	if asksToExport.MatchString(question) {
+		return true
+	}
+	for _, m := range listAll.FindAllStringIndex(question, -1) {
+		if !narrowed.MatchString(question[m[1]:]) {
+			return true
+		}
+	}
+	return false
+}
 
 // ExportTitle heads the section on taking records out of HyPlug.
 const ExportTitle = "The recruiter asks to take records out of HyPlug"

@@ -151,12 +151,15 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 
 // singular is who "him" or "her" means (rule 5): the page's candidate when
 // nothing fresh is remembered, or they are the same; the chat's when no
-// candidate page is open; both when they differ, the one meant being whoever
+// candidate page is open (none with a contact open: they mean the contact);
+// both when they differ, the one meant being whoever
 // came last (the chat's, while the recruiter has not moved since).
 func (r *Refer) singular(top, by string, prev Focus, q Question) {
 	switch p := q.OnPage; {
 	case top == "" || p == top:
 		r.mean(p, whyScreen, true)
+	case p == "" && q.Screen != nil && q.Screen.Type == ScreenContact:
+		// a contact open: "her" is that contact, not the chat's candidate
 	case p == "":
 		r.mean(top, by, false)
 	case prev.By == focusDrop || prev.Page == p:

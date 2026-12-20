@@ -9,6 +9,7 @@ package assistant
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -76,20 +77,60 @@ type OpenJobRef struct{ ID, Title, Company string }
 // JobAsked is the open job a question names (its id, "" for none): the one
 // whose whole title it holds, the longest title first; of jobs with the same
 // title, the one whose client it names too, else the first (the newest).
-// With no title held, the only open job of the one client it names
-// ("which one fits the Northwind job?", 1.240.0); none when it has more.
+// With no title held, the only open job of the one client it names, when it
+// asks about a job ("which one fits the Northwind job?", 1.240.0); none when
+// that client has more.
 func JobAsked(question string, jobs []OpenJobRef) string {
-	q := words(question)
-	// The clients it names, as the client history reads them: by the whole
-	// name, or by a first word no other client has ("Global" names neither
-	// Global Logistics nor Global Trading).
+	if id := JobTitled(question, jobs); id != "" {
+		return id
+	}
+	return ClientsOnlyJob(question, jobs)
+}
+
+// jobWord is a question asking about a job, not only naming a client.
+var jobWord = regexp.MustCompile(`(?i)\b(job|role|position|vacancy|opening)s?\b`)
+
+// ClientsOnlyJob is the only open job of the one client a question names,
+// when the question asks about a job ("the Northwind job"); "" otherwise.
+func ClientsOnlyJob(question string, jobs []OpenJobRef) string {
+	if !jobWord.MatchString(question) {
+		return ""
+	}
+	named := NamedClients(question, jobClients(jobs))
+	if len(named) != 1 {
+		return ""
+	}
+	var of []string
+	for _, j := range jobs {
+		if strings.TrimSpace(j.Company) == named[0] {
+			of = append(of, j.ID)
+		}
+	}
+	if len(of) != 1 {
+		return ""
+	}
+	return of[0]
+}
+
+// jobClients are the clients of the jobs, as the client history reads them.
+func jobClients(jobs []OpenJobRef) []ClientRecord {
 	var clients []ClientRecord
 	for _, j := range jobs {
 		if c := strings.TrimSpace(j.Company); c != "" && !slices.ContainsFunc(clients, func(r ClientRecord) bool { return r.ID == c }) {
 			clients = append(clients, ClientRecord{ID: c, Name: c})
 		}
 	}
-	named := NamedClients(question, clients)
+	return clients
+}
+
+// JobTitled is the open job whose whole title a question holds (JobAsked
+// without the client's only job): "" for none.
+func JobTitled(question string, jobs []OpenJobRef) string {
+	q := words(question)
+	// The clients it names, as the client history reads them: by the whole
+	// name, or by a first word no other client has ("Global" names neither
+	// Global Logistics nor Global Trading).
+	named := NamedClients(question, jobClients(jobs))
 	best, bestLen, bestClient := "", 0, false
 	for _, j := range jobs {
 		t := words(j.Title)
@@ -99,17 +140,6 @@ func JobAsked(question string, jobs []OpenJobRef) string {
 		client := slices.Contains(named, strings.TrimSpace(j.Company))
 		if len(t) > bestLen || (len(t) == bestLen && client && !bestClient) {
 			best, bestLen, bestClient = j.ID, len(t), client
-		}
-	}
-	if best == "" && len(named) == 1 {
-		var of []string
-		for _, j := range jobs {
-			if strings.TrimSpace(j.Company) == named[0] {
-				of = append(of, j.ID)
-			}
-		}
-		if len(of) == 1 {
-			best = of[0]
 		}
 	}
 	return best

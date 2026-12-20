@@ -1434,7 +1434,8 @@ a drop is its own subject; names and labels typed come first; "the one I
 dropped" is the last drop (30 days); "them", "both" and "which one" the chat's
 candidates (under a day old); "this candidate" the one on screen; "her" the
 chat's candidate or the one on screen, both read when they differ, the one
-meant being whoever came last, and Bola is told which; "this job" with none
+meant being whoever came last, and Bola is told which (with a contact open and
+no candidate, the contact); "this job" with none
 open is the job the chat read last, said to be not open. With a LinkedIn page
 open, "she" is the page's person and only "the one I dropped" or a label typed
 reads a HyPlug candidate. The chat keeps its last eight turns (the older four
@@ -1446,7 +1447,9 @@ are asked in turn (a fourth says to wait), and the "Dropped:" chip comes back
 after a reload.
 
 Bola **never exports**: no CSV, spreadsheet, table, JSON, file or download
-link, and at most 10 records in one answer. Asked to export, it is told where
+link, and at most 10 records in one answer. Asked to export ("export my
+candidates to Excel", "list all my contacts"; "show me all candidates for the
+auditor job" is a search), it is told where
 each list's Export is and whether the recruiter's role may use it, and
 searches for nobody; an answer that exports anyway is cut before it is kept
 (rows, data blocks and file links out, the list stopped at 10) and ends with a

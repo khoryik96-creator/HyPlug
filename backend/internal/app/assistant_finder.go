@@ -36,18 +36,24 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	if err != nil {
 		return f, err
 	}
-	f.JobID = assistant.JobAsked(question, refs)
+	// A job's title first, then the job open on screen, and only then a
+	// client's only open job ("find more for the Northwind job", 1.240.0):
+	// naming a client never takes the place of the job open.
+	f.JobID = assistant.JobTitled(question, refs)
 	if f.JobID == "" && slices.ContainsFunc(refs, func(r assistant.OpenJobRef) bool { return r.ID == onScreen }) {
 		f.JobID = onScreen // "find candidates for this job" with the job open (1.224.0)
-	}
-	for _, r := range refs {
-		if r.ID == f.JobID {
-			f.JobTitle, f.Company = r.Title, r.Company
-		}
 	}
 	if f.JobID == "" && onScreen != "" { // on hold, or older than the newest open ones (1.225.0: a job dropped on Bola)
 		if f.JobID, f.JobTitle, f.Company, err = a.onScreenJob(ctx, tx, p, onScreen); err != nil {
 			return f, err
+		}
+	}
+	if f.JobID == "" {
+		f.JobID = assistant.ClientsOnlyJob(question, refs)
+	}
+	for _, r := range refs {
+		if r.ID == f.JobID && f.JobTitle == "" {
+			f.JobTitle, f.Company = r.Title, r.Company
 		}
 	}
 	if f.JobID == "" {

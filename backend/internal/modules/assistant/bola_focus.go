@@ -32,7 +32,10 @@ type Focus struct {
 	Document   string       `json:"d,omitempty"`  // a CV dropped, read for DocumentOf in place of their newest
 	DocumentOf string       `json:"do,omitempty"` // whose CV Document is (kept only while they are in Candidates)
 	Screen     *FocusRecord `json:"s,omitempty"`  // the job, company or contact read last
-	Dropped    *FocusRecord `json:"x,omitempty"`  // the last record dropped on Bola (kept up to 30 days)
+	Dropped    *FocusRecord `json:"x,omitempty"`  // the last record dropped on Bola (kept up to ChatKeptFor after the drop)
+	// DroppedAt is when Dropped was dropped (Unix seconds); 0 on the answer
+	// that dropped it, whose own time it is then (LastFocus).
+	DroppedAt int64 `json:"xt,omitempty"`
 }
 
 // Limits on what is remembered.
@@ -91,19 +94,31 @@ func (f Focus) valid() Focus {
 			f.Dropped = &FocusRecord{Kind: x.Kind, ID: x.ID}
 		}
 	}
+	if f.Dropped == nil || f.DroppedAt < 0 {
+		f.DroppedAt = 0
+	}
 	return f
 }
 
 // LastFocus is the chat's focus after its newest answer that has one (rows
 // newest first, as ChatFocus lists them; queued and failed ones too), and
-// whether it is fresh enough for a bare "her" to mean its candidate.
+// whether it is fresh enough for a bare "her" to mean its candidate. A drop
+// is forgotten ChatKeptFor after it was dropped, however often it was
+// carried since.
 func LastFocus(rows []store.ChatFocusRow, now time.Time) (Focus, bool) {
 	for _, r := range rows {
 		var f Focus
 		if len(r.Focus) == 0 || json.Unmarshal(r.Focus, &f) != nil {
 			continue
 		}
-		if f = f.valid(); !f.empty() {
+		f = f.valid()
+		if f.Dropped != nil && f.DroppedAt == 0 { // dropped with this answer
+			f.DroppedAt = r.CreatedAt.Unix()
+		}
+		if f.Dropped != nil && now.Sub(time.Unix(f.DroppedAt, 0)) >= ChatKeptFor {
+			f.Dropped, f.DroppedAt = nil, 0
+		}
+		if !f.empty() {
 			return f, now.Sub(r.CreatedAt) < focusFresh
 		}
 	}
@@ -116,7 +131,7 @@ func LastFocus(rows []store.ChatFocusRow, now time.Time) (Focus, bool) {
 // its drop, so carrying never refreshes a stale "her".
 func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, onScreen *OnScreen, ref Refer, page bool) Focus {
 	if !fresh {
-		prev = Focus{Dropped: prev.Dropped}
+		prev = Focus{Dropped: prev.Dropped, DroppedAt: prev.DroppedAt}
 	}
 	next := prev
 	ids := readIDs(read)
@@ -156,6 +171,7 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 		next.Screen = &FocusRecord{Kind: asked.Type, ID: asked.ID}
 	}
 	if q.Dropped {
+		next.DroppedAt = 0 // dropped with this answer: dated by it (LastFocus)
 		switch {
 		case q.Document != "":
 			next.Dropped = &FocusRecord{Kind: "document", ID: q.Document, Of: q.OnPage}
