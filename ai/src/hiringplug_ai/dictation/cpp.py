@@ -1,5 +1,5 @@
 """Reads recordings with whisper.cpp: the same Whisper model, in GGML's format
-(turbo with 5-bit weights), worked out by GGML's own processor code and
+(turbo with 8-bit weights), worked out by GGML's own processor code and
 OpenBLAS instead of Intel MKL and oneDNN. MKL runs its slow code on other
 makers' processors (on the owner's AMD server the model read at a quarter of
 the speed of speech, and its 8-bit and oneDNN maths wrote "!!!!"); GGML and

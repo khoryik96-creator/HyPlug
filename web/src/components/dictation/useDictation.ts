@@ -15,7 +15,7 @@ export type DictationLanguage = Schemas["DictationLanguage"];
 export type DictationState = "idle" | "starting" | "recording" | "reading";
 
 const MAX_MS = 10 * 60 * 1000; // the server reads at most ten minutes at once
-const ASK_EVERY_MS = 1000;
+const ASK_EVERY_MS = 400; // a piece is read in a few seconds: its words show at most this long after
 const GIVE_UP_MS = 3 * 60 * 1000; // a recording takes seconds to read: the worker is likely down
 /** Every piece of a recording was silent. */
 export const NOTHING_HEARD_MIC = "Nothing was heard: check the microphone and speak again.";
