@@ -32,14 +32,22 @@ export function companyExtrasFilled(values: CompanyExtraValues, needed: string[]
   return needed.every((f) => (f === "industry" ? (values.industry?.ids.length ?? 0) > 0 : (values.text[f] ?? "").trim() !== ""));
 }
 
-/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY"), else "". A
+// The US states by name, as LinkedIn writes a US company's headquarters ("Tampa, Florida"; 1.236.0). Georgia is
+// left out: it is a country too.
+const US_STATES = new RegExp(`\\b(?:${["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida",
+  "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota",
+  "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina",
+  "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah",
+  "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming", "district of columbia"].join("|")})$`, "i");
+
+/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY", "Tampa, Florida"), else "". A
  *  place's own name counts first; a closing code only when it is a country's ("Austin, TX" is not). */
 export function countryIn(place: string | null | undefined): string {
   const p = (place ?? "").trim();
   const known: [RegExp, string][] = [[/\bmalaysia\b|kuala lumpur|selangor|penang|johor|petaling jaya|shah alam|cyberjaya|putrajaya/i, "MY"],
     [/\bsingapore\b/i, "SG"], [/\bindonesia\b|jakarta/i, "ID"], [/\bphilippines\b|manila/i, "PH"], [/\bthailand\b|bangkok/i, "TH"],
     [/\bvietnam\b|ho chi minh|hanoi/i, "VN"], [/\bhong kong\b/i, "HK"], [/\bindia\b/i, "IN"], [/\baustralia\b/i, "AU"],
-    [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"]];
+    [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"], [US_STATES, "US"]];
   const named = known.find(([re]) => re.test(p))?.[1];
   if (named) return named;
   const code = /,\s*([A-Z]{2})$/.exec(p)?.[1];

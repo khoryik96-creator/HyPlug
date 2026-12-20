@@ -17,7 +17,7 @@ afterEach(() => {
 /** No search yet: the settings and "Find HR people". */
 function fresh(version = "1.24.0") {
   vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version });
-  vi.spyOn(api, "GET").mockResolvedValue(ok({ scan: null }) as never);
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ scan: null }));
 }
 
 describe("starting Find HR (1.236.0)", () => {
@@ -26,9 +26,9 @@ describe("starting Find HR (1.236.0)", () => {
     let answer: (v: unknown) => void = () => undefined;
     const call = vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => (action === "companyId"
       ? new Promise((r) => { answer = r; })
-      : Promise.resolve({ people: [], has_next: false }))) as never);
-    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...scan, status: "running", next: { query: 0, page: 1 }, people: [] }) as never);
-    vi.spyOn(api, "POST").mockResolvedValue(ok({ ...scan, people: [] }) as never);
+      : Promise.resolve({ people: [], has_next: false }))));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...scan, status: "running", next: { query: 0, page: 1 }, people: [] }));
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ ...scan, people: [] }));
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));
     const status = await screen.findByRole("status");
@@ -61,7 +61,7 @@ describe("starting Find HR (1.236.0)", () => {
     fresh();
     let answer: (v: unknown) => void = () => undefined;
     const call = vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => (action === "companyId"
-      ? new Promise((r) => { answer = r; }) : Promise.resolve(true))) as never);
+      ? new Promise((r) => { answer = r; }) : Promise.resolve(true))));
     const put = vi.spyOn(api, "PUT");
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Find HR people" }));

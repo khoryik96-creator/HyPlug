@@ -9,7 +9,9 @@ describe("company extras", () => {
     expect(countryIn("Remote, SG")).toBe("SG");
     expect(countryIn("Kuala Lumpur, KL"), "a place's own name wins over a code that is no country's").toBe("MY");
     expect(countryIn("Austin, TX"), "a state is no country").toBe("");
-    expect(countryIn("Indiana")).toBe("");
+    expect(countryIn("Indiana"), "a US state by name is the United States, not India (1.236.0)").toBe("US");
+    expect(countryIn("Tampa, Florida"), "as LinkedIn writes a US company's headquarters").toBe("US");
+    expect(countryIn("Tbilisi, Georgia"), "Georgia is a country too").toBe("");
     expect(countryIn(null)).toBe("");
   });
 

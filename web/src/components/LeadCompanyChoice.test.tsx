@@ -168,6 +168,32 @@ describe("a lead's company, step 1", () => {
     });
   });
 
+  it("takes the city and country from the company's LinkedIn page as one place, never with the job ad's country (1.236.0)", async () => {
+    serve({ mandatory: ["country"] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    let headquarters = "Tampa, Florida";
+    vi.spyOn(companion, "companionCall").mockImplementation((() => Promise.resolve({
+      company_url: page, name: "Bluewater Logistics", industry: "", size: "", website: "", headquarters, about: "",
+    })));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "comp_new", name: "Bluewater Logistics", version: 1, linkedinUrl: page }));
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...lead, version: 5, companyId: "comp_new" }));
+    const onLinked = vi.fn();
+    const found = { ...lead, companyName: "Bluewater Logistics", companyLinkedinUrl: page, location: "Malaysia" }; // found by a search in Malaysia
+    renderWithClient(<LeadCompanyChoice lead={found} permissions={[...ALL]} onLinked={onLinked} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    const country = within(form).getByLabelText<HTMLInputElement>("Country (2-letter code)");
+    await waitFor(() => { expect(country.value, "not Tampa, Malaysia").toBe("US"); });
+    fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
+    await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
+    expect(sentBody(post)).toMatchObject({ country: "US", city: "Tampa" });
+    cleanup();
+    headquarters = "Lyon, Auvergne-Rhône-Alpes"; // a country it cannot name: the guess goes, to be chosen
+    renderWithClient(<LeadCompanyChoice lead={found} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const again = await screen.findByRole("form", { name: "New company" });
+    await within(again).findByText(/From LinkedIn:/);
+    expect(within(again).getByLabelText<HTMLInputElement>("Country (2-letter code)").value).toBe("");
+  });
+
   it("reads no LinkedIn page while the company is one in HyPlug, only once adding a new one (review of 1.170.1)", async () => {
     serve({ named: () => [{ id: "comp_maju", name: "Maju Foods Berhad", sameName: true, city: null } as Schemas["CompanyNamedLike"]] });
     vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
