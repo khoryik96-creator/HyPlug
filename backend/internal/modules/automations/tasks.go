@@ -4,6 +4,8 @@ package automations
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -55,6 +57,38 @@ func (s *Service) SetTaskDone(ctx context.Context, p authz.Principal, id string,
 			out = views[0]
 		}
 		return err
+	})
+	return out, err
+}
+
+// CreateTask adds a task of p's own for a day, on no record (Bola's Remind
+// me, 1.234.0). The day is from a year ago to five years ahead. The audit
+// entry has the day, never the words (they may say anything).
+func (s *Service) CreateTask(ctx context.Context, p authz.Principal, title string, due time.Time) (TaskView, error) {
+	title = strings.TrimSpace(title)
+	var bad apperr.FieldErrors
+	if title == "" || len([]rune(title)) > 200 {
+		bad.Add("title", "must be 1 to 200 characters")
+	}
+	today := s.now().UTC().Truncate(24 * time.Hour)
+	if due.Before(today.AddDate(-1, 0, 0)) || due.After(today.AddDate(5, 0, 0)) {
+		bad.Add("dueOn", "must be from a year ago to five years ahead")
+	}
+	if len(bad) > 0 {
+		return TaskView{}, apperr.Validation(bad)
+	}
+	var out TaskView
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		row, err := store.New(tx).InsertTask(ctx, store.InsertTaskParams{UserID: p.UserID, Title: title, DueOn: due})
+		if err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, tx, audit.Entry{Action: "task.created", EntityType: "task", EntityID: row.ID,
+			Changes: map[string]any{"dueOn": due.Format(time.DateOnly)}}); err != nil {
+			return err
+		}
+		out = TaskView{RecruiterTask: row}
+		return nil
 	})
 	return out, err
 }
