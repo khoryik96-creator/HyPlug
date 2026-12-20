@@ -62,7 +62,7 @@ describe("dropping a record on Bola", () => {
     expect(ballOf().className).not.toContain("drop-over");
     expect(await screen.findByRole("dialog", { name: "Bola" })).toBeTruthy();
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
-    expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: CANDIDATE_Q, candidateId: "cand_7k2" });
+    expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: CANDIDATE_Q, candidateId: "cand_7k2", dropped: true });
     expect(await screen.findByText("Dropped: candidate")).toBeTruthy();
   });
 
@@ -73,12 +73,12 @@ describe("dropping a record on Bola", () => {
     renderWithClient(<Bola permissions={ALLOWED} />);
     dropOn(ballOf(), link("#/jobs/jo_1"));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
-    expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: "Find candidates for this job", onScreen: { type: "job", id: "jo_1" } });
+    expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: "Find candidates for this job", onScreen: { type: "job", id: "jo_1" }, dropped: true });
     const chat = await screen.findByRole("dialog", { name: "Bola" });
     dropOn(chat, grip({ kind: "document", id: "doc_1a", candidateId: "cand_7k2", label: "Arif Rahman CV.pdf" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
     expect(sentBody(post, 1)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question",
-      question: "Summarise this CV and match this candidate to my open jobs", candidateId: "cand_7k2", documentId: "doc_1a" });
+      question: "Summarise this CV and match this candidate to my open jobs", candidateId: "cand_7k2", documentId: "doc_1a", dropped: true });
     dropOn(chat, link("#/companies/comp_3"));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(3); });
     expect(sentBody(post, 2)).toMatchObject({ question: "How are we doing with this client?", onScreen: { type: "company", id: "comp_3" } });
@@ -184,5 +184,63 @@ describe("dropping a record on Bola", () => {
     expect(JSON.stringify(sentBody(post))).not.toContain("Dana Lim");
     const chip = await screen.findByText("Dropped: Dana Lim");
     expect(chip.closest(".bola-msg.you")?.textContent).toBe(`Dropped: Dana Lim${CANDIDATE_Q}`);
+  });
+
+  it("marks a drop as dropped, and a typed follow-up carries no drop: the server remembers it (1.240.0)", async () => {
+    serve();
+    const post = answering();
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    dropOn(ballOf(), grip({ kind: "candidate", id: "cand_7k2", label: "Dana Lim" }));
+    const chat = await screen.findByRole("dialog", { name: "Bola" });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(sentBody(post)).toMatchObject({ candidateId: "cand_7k2", dropped: true });
+    const box = within(chat).getByLabelText("Ask Bola");
+    fireEvent.change(box, { target: { value: "What's her notice period?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    expect(sentBody(post, 1)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: "What's her notice period?" });
+  });
+
+  it("asks two quick drops in turn, each with its own record, says one at a time past three, and forgets them on close", async () => {
+    serve();
+    const sent: ((v: unknown) => void)[] = [];
+    const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { body: { question: string } }) =>
+      new Promise((r) => { sent.push(() => { r(ok(answer(`a${String(sent.length)}`, init.body.question))); }); })) as never);
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    dropOn(ballOf(), grip({ kind: "candidate", id: "cand_7k2", label: "Dana Lim" }));
+    const chat = await screen.findByRole("dialog", { name: "Bola" });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    dropOn(chat, link("#/candidates/cand_9")); // dropped while the first is still being sent
+    dropOn(chat, link("#/candidates/cand_10"));
+    dropOn(chat, link("#/candidates/cand_11"));
+    expect(await within(chat).findByText("Drop one candidate, CV, job, company or contact at a time."), "a 4th waiting").toBeTruthy();
+    await act(async () => { sent[0]?.(undefined); await Promise.resolve(); });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    expect(sentBody(post, 1)).toMatchObject({ candidateId: "cand_9", dropped: true });
+    await act(async () => { sent[1]?.(undefined); await Promise.resolve(); });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(3); });
+    expect(sentBody(post, 2)).toMatchObject({ candidateId: "cand_10", dropped: true });
+    expect(sentBody(post)).toMatchObject({ candidateId: "cand_7k2" });
+    fireEvent.click(within(chat).getByRole("button", { name: "Back to a ball" }));
+    await act(async () => { sent[2]?.(undefined); await Promise.resolve(); });
+    await new Promise((r) => { setTimeout(r, 30); });
+    expect(post, "closed: the drop still waiting is forgotten").toHaveBeenCalledTimes(3);
+  });
+
+  it("shows the Dropped chip again after a reload, from the server's dropped", async () => {
+    const done = (id: string, question: string, dropped: object) => ({ ...answer(id, question), status: "done", answer: "Noted.",
+      people: [{ label: "Candidate 1", candidateId: "cand_7k2", name: "Dana Lim" }], dropped });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path === "/v1/assistant") return Promise.resolve(ok({ enabled: true, usedPercent: 10 }));
+      if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items: [
+        done("reload-2", "Find candidates for this job", { kind: "job", id: "jo_1" }),
+        { ...done("reload-1", CANDIDATE_Q, { kind: "candidate", id: "cand_7k2" }), createdAt: new Date(Date.now() - 60000).toISOString() },
+      ] }));
+      return Promise.reject(new Error(`unexpected GET ${path}`));
+    }) as never);
+    renderWithClient(<Bola permissions={ALLOWED} />);
+    fireEvent.doubleClick(ballOf());
+    expect(await screen.findByText("Dropped: Dana Lim")).toBeTruthy();
+    expect(await screen.findByText("Dropped: job")).toBeTruthy();
   });
 });

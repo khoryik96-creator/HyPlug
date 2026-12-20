@@ -17,8 +17,12 @@ export type DroppedKind = "candidate" | "job" | "company" | "contact" | "documen
 export type Dropped = { kind: DroppedKind; id: string; candidateId?: string; label?: string };
 /** A drop handed to the chat: the record to ask about, or a note on why nothing was asked. */
 export type DropAsk = { nonce: number; rec: Dropped } | { nonce: number; note: string };
-/** The context sent with a dropped question: exactly one of these. */
-export type About = { candidateId: string; documentId?: string } | { onScreen: Schemas["AssistantOnScreen"] };
+/**
+ * The context sent with a dropped question: exactly one record, marked dropped
+ * (1.240.0) so the server remembers it: "her", "them" or "the one I dropped"
+ * mean it in later questions. Typed questions send none.
+ */
+export type About = ({ candidateId: string; documentId?: string } | { onScreen: Schemas["AssistantOnScreen"] }) & { dropped: true };
 
 export const MANY_NOTE = "Drop one candidate, CV, job, company or contact at a time.";
 export const NOT_RECORD_NOTE = "Bola takes HyPlug records only.";
@@ -92,9 +96,9 @@ function ownRecord(raw: string): Dropped | null {
 export function askFor(rec: Dropped): { question: string; about: About } {
   const question = DROP_QUESTION[rec.kind];
   switch (rec.kind) {
-    case "candidate": return { question, about: { candidateId: rec.id } };
-    case "document": return { question, about: { candidateId: rec.candidateId ?? "", documentId: rec.id } };
-    case "job": case "company": case "contact": return { question, about: { onScreen: { type: rec.kind, id: rec.id } } };
+    case "candidate": return { question, about: { candidateId: rec.id, dropped: true } };
+    case "document": return { question, about: { candidateId: rec.candidateId ?? "", documentId: rec.id, dropped: true } };
+    case "job": case "company": case "contact": return { question, about: { onScreen: { type: rec.kind, id: rec.id }, dropped: true } };
   }
 }
 

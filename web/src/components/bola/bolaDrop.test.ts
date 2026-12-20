@@ -51,12 +51,12 @@ describe("droppedRecord", () => {
 
 describe("askFor", () => {
   const ask = (rec: Dropped) => askFor(rec);
-  it("asks the fixed question with only the dropped record as context", () => {
-    expect(ask({ kind: "candidate", id: "cand_7k2", label: "Dana Lim" })).toEqual({ question: "Summarise this candidate and match them to my open jobs", about: { candidateId: "cand_7k2" } });
-    expect(ask({ kind: "document", id: "doc_1a", candidateId: "cand_7k2" })).toEqual({ question: "Summarise this CV and match this candidate to my open jobs", about: { candidateId: "cand_7k2", documentId: "doc_1a" } });
-    expect(ask({ kind: "job", id: "jo_1" })).toEqual({ question: "Find candidates for this job", about: { onScreen: { type: "job", id: "jo_1" } } });
-    expect(ask({ kind: "company", id: "comp_3" })).toEqual({ question: "How are we doing with this client?", about: { onScreen: { type: "company", id: "comp_3" } } });
-    expect(ask({ kind: "contact", id: "cont_4q" })).toEqual({ question: "What roles is this contact hiring for?", about: { onScreen: { type: "contact", id: "cont_4q" } } });
+  it("asks the fixed question with only the dropped record as context, marked dropped for every kind (1.240.0)", () => {
+    expect(ask({ kind: "candidate", id: "cand_7k2", label: "Dana Lim" })).toEqual({ question: "Summarise this candidate and match them to my open jobs", about: { candidateId: "cand_7k2", dropped: true } });
+    expect(ask({ kind: "document", id: "doc_1a", candidateId: "cand_7k2" })).toEqual({ question: "Summarise this CV and match this candidate to my open jobs", about: { candidateId: "cand_7k2", documentId: "doc_1a", dropped: true } });
+    expect(ask({ kind: "job", id: "jo_1" })).toEqual({ question: "Find candidates for this job", about: { onScreen: { type: "job", id: "jo_1" }, dropped: true } });
+    expect(ask({ kind: "company", id: "comp_3" })).toEqual({ question: "How are we doing with this client?", about: { onScreen: { type: "company", id: "comp_3" }, dropped: true } });
+    expect(ask({ kind: "contact", id: "cont_4q" })).toEqual({ question: "What roles is this contact hiring for?", about: { onScreen: { type: "contact", id: "cont_4q" }, dropped: true } });
   });
 
   it("keeps the wording the server reads by: 'this candidate' or 'this CV', never 'candidates' or 'who' for a candidate", () => {
