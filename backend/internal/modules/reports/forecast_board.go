@@ -109,7 +109,7 @@ func (s *Service) TypeForecast(ctx context.Context, p authz.Principal, applicati
 			return apperr.Validation(apperr.FieldErrors{{Field: "currency", Message: "must be the currency of the candidate's fee, " + l.Currency}})
 		}
 		if err := store.New(tx).PutTypedForecast(ctx, store.PutTypedForecastParams{
-			ApplicationID: applicationID, Stage: l.Stage, Version: int32(l.Version), Amount: value.FloatString(2), Currency: currency,
+			ApplicationID: applicationID, Stage: l.Stage, Version: int64(l.Version), Amount: value.FloatString(2), Currency: currency,
 		}); err != nil {
 			return err
 		}

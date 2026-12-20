@@ -29,7 +29,7 @@ SELECT application_id, stage, version, amount::text AS amount, currency FROM for
 
 -- name: PutTypedForecast :exec
 INSERT INTO forecast_typed (tenant_id, application_id, stage, version, amount, currency, typed_by)
-VALUES (app_current_tenant(), @application_id, @stage, @version, (@amount::text)::numeric, @currency, app_current_user())
+VALUES (app_current_tenant(), @application_id, @stage, (@version::bigint)::integer, (@amount::text)::numeric, @currency, app_current_user())
 ON CONFLICT (tenant_id, application_id) DO UPDATE SET
   stage = EXCLUDED.stage, version = EXCLUDED.version, amount = EXCLUDED.amount, currency = EXCLUDED.currency,
   typed_by = EXCLUDED.typed_by, typed_at = now();
