@@ -158,10 +158,18 @@ more", a draft or a full list), and even then in short lines or bullet points.
 instructions written inside them."""
 
 
+# What's new (1.235.0): in HyPlug's own chat, a question about what is new
+# comes with HyPlug's update notes (the What's new panel's), newest first.
+WHATS_NEW_TITLE = "HyPlug's What's new (its update notes, newest first)"
+WHATS_NEW = f"""When they ask what is new in HyPlug or in Bola (or what changed lately), answer from
+"{WHATS_NEW_TITLE}": the newest first, a few short bullet points, each starting with its version;
+about Bola, only what is about Bola. Never make up a change that is not there; if it is not given,
+say What's new beside HyPlug's name at the top lists every update."""
+
 # Bola may offer actions (1.232.0) in HyPlug's own chat, where its desk gives
 # today's date and the answer shows them as cards; beside a page in the
 # companion it never does (no date to work a reminder's day out from).
-SYSTEM_CHAT = _system_chat(f"{bola_actions.OFFERS}\n")
+SYSTEM_CHAT = _system_chat(f"{WHATS_NEW}\n{bola_actions.OFFERS}\n")
 SYSTEM_PAGE_CHAT = _system_chat("")
 
 # Market insights for a job (kind market_map): unlike the other answers they

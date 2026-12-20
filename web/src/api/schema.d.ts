@@ -8633,6 +8633,12 @@ export interface components {
             documentId?: string;
             /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
             onScreen?: components["schemas"]["AssistantOnScreen"];
+            /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
+            whatsNew?: components["schemas"]["AssistantWhatsNew"][];
+        };
+        AssistantWhatsNew: {
+            version: string;
+            lines: string[];
         };
         AssistantOnScreen: {
             /** @enum {string} */

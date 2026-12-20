@@ -1362,6 +1362,14 @@ after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
 
+Bola **knows what's new** (1.235.0): a chat question that asks what is new
+("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
+What's new list along (the one the app is built with, newest first, at most
+12 versions), and Bola answers from it: the newest changes first, each with
+its version, only Bola's when asked about Bola, never a change that is not
+there. Other questions send nothing extra; beside a page in the companion it
+is never sent.
+
 Bola **reminds you** (1.234.0): typed or said through the chat's microphone,
 "remind me in 3 days to call the client", "remind me on Thursday at 3pm to
 talk to the team about the Q1 plan" or "next week, remind me to review the

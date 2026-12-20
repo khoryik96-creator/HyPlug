@@ -13568,6 +13568,24 @@ components:
           description: >
             Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.
 
+        whatsNew:
+          type: array
+          maxItems: 12
+          items: {$ref: '#/components/schemas/AssistantWhatsNew'}
+          description: >
+            Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them.
+
+    AssistantWhatsNew:
+      type: object
+      additionalProperties: false
+      required: [version, lines]
+      properties:
+        version: {type: string, pattern: '^\d+\.\d+\.\d+$'}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: {type: string, maxLength: 300}
     AssistantOnScreen:
       type: object
       additionalProperties: false

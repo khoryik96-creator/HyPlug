@@ -62,10 +62,11 @@ type Section struct{ Title, Text string }
 type Question struct {
 	SubjectType, SubjectID, Kind string
 	Question                     *string
-	Page                         *Page   // Owl's Read page (a chat only)
-	OnPage                       string  // Bola (1.220.0): the candidate whose page is open in HyPlug (a chat only)
-	Screen                       *Screen // Bola (1.224.0): the job, company or contact whose page is open (a chat only)
-	Document                     string  // Bola (1.225.0): a CV of OnPage dropped on it, read instead of their newest (a chat only)
+	Page                         *Page           // Owl's Read page (a chat only)
+	OnPage                       string          // Bola (1.220.0): the candidate whose page is open in HyPlug (a chat only)
+	Screen                       *Screen         // Bola (1.224.0): the job, company or contact whose page is open (a chat only)
+	Document                     string          // Bola (1.225.0): a CV of OnPage dropped on it, read instead of their newest (a chat only)
+	WhatsNew                     []WhatsNewEntry // Bola (1.235.0): HyPlug's What's new, newest first, when the question asks (a chat in HyPlug only)
 }
 
 // Screen is the job, company or contact whose page is open in HyPlug.

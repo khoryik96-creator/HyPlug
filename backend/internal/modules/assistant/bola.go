@@ -116,6 +116,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 		}
 	}
+	if q.Page == nil { // HyPlug's own chat: its What's new, when the question asks (1.235.0)
+		out.sections = append(out.sections, WhatsNewSections(q.WhatsNew)...)
+	}
 	out.names = desk.Names
 	// The earlier turns as the question is: the page's person and the candidates out of them (they were kept as typed).
 	person := PageIdentity(q.Page)
