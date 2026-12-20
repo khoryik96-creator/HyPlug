@@ -60,11 +60,18 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, cb officeC
 		}
 		return errOfficeKeep // the editor keeps it: nothing here to keep
 	}
+	return s.saveOfficeData(ctx, c, cb, data, keepOnly, false)
+}
+
+// saveOfficeData saves (or, keepOnly, keeps to check) an edit's file, once
+// it is marked as being saved (startSaving); again: it is the edit kept from
+// before, closed unchanged.
+func (s *Service) saveOfficeData(ctx context.Context, c officeClaims, cb officeCallback, data []byte, keepOnly, again bool) error {
 	var undo func()
-	err = database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
+	err := database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
 		undo = nil
 		var err error
-		undo, err = s.saveOfficeFile(ctx, tx, c, cb, data, keepOnly)
+		undo, err = s.saveOfficeFile(ctx, tx, c, cb, data, keepOnly, again)
 		return err
 	})
 	if err == nil {
@@ -104,9 +111,10 @@ func (s *Service) startSaving(ctx context.Context, c officeClaims) (dup bool, er
 	return dup, err
 }
 
-// saveOfficeFile saves data in place of the document, or keeps it with why
-// not; undo removes a stored file when the transaction rolls back.
-func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims, cb officeCallback, data []byte, keepOnly bool) (func(), error) {
+// saveOfficeFile saves data in place of the document (beside it, for one
+// uploaded), or keeps it with why not; undo removes a stored file when the
+// transaction rolls back. again: data is the edit kept from before.
+func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims, cb officeCallback, data []byte, keepOnly, again bool) (func(), error) {
 	q := store.New(tx)
 	edit, err := q.LockOfficeEdit(ctx, c.Document)
 	if database.IsNoRows(err) {
@@ -145,8 +153,11 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 			return notSaved(string(api.OfficeEditStateRefused), officeNotRead, "unreadable")
 		}
 		if len(leaks) > 0 { // never saved
-			return notSaved(string(api.OfficeEditStateRefused),
-				"This blind CV would show the candidate's "+strings.Join(leaks, " and ")+": open it again (your edit is kept), take it out and close it to save.", "identity")
+			why := "This blind CV would show the candidate's " + strings.Join(leaks, " and ") + ": open it again (your edit is kept), take it out and close it to save."
+			if again {
+				why = officeStillKept
+			}
+			return notSaved(string(api.OfficeEditStateRefused), why, "identity")
 		}
 	}
 	editor, err := s.officeEditor(ctx, tx, cb, edit.OpenedBy)

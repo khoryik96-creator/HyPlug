@@ -148,14 +148,19 @@ func TestAnUploadedWordCVOpensOnlyWithRoomForItsEditBesideIt(t *testing.T) {
 	assert.Contains(t, res.Error().Error.Message, "Move one of their formatted CVs")
 	_, _ = a.openOffice(token, first.DocumentId) // one HyPlug made still opens: its edit takes its place
 
-	// Room made: it opens with the edit kept, which is then saved beside it.
+	// Room made: it opens with the edit kept; closed as it is, as the message
+	// says, the edit is saved beside it (nothing fetched: HyPlug kept it).
 	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/documents/"+second.DocumentId, token, nil).Status)
 	_, editor = a.openOffice(token, up.Id)
 	kept := a.raw(http.MethodGet, editor.Config["document"].(map[string]any)["url"].(string), nil)
 	assert.Equal(t, edited, kept.Body.Bytes(), "the edit kept, to save")
-	_, said = a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), output(keyOf(editor)))))
+	office.serve(nil, http.StatusNotFound)
+	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 4}))
 	assert.JSONEq(t, `{"error":0}`, said)
-	saved := a.officeEdit(token, up.Id).SavedDocumentId.MustGet()
+	assert.Empty(t, office.links())
+	done := a.officeEdit(token, up.Id)
+	require.Equal(t, api.OfficeEditStateSaved, done.State, "%v", done.Message)
+	saved := done.SavedDocumentId.MustGet()
 	assert.Equal(t, edited, a.fileOf(token, saved).Body)
 	assert.Equal(t, original, a.fileOf(token, up.Id).Body)
 }

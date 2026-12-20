@@ -124,11 +124,6 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 				return err
 			}
 		}
-		if f.uploaded { // its edit is saved beside it: only with room for one more
-			if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoom); err != nil {
-				return err
-			}
-		}
 		q := store.New(tx)
 		was, err := q.LockOfficeEdit(ctx, documentID)
 		if err == nil && was.State == officeStateSaving {
@@ -136,6 +131,13 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		}
 		if err != nil && !database.IsNoRows(err) {
 			return err
+		}
+		// Its edit is saved beside it: only with room for one more. Asked
+		// after the edit's lock, as a save asks it (the same order of locks).
+		if f.uploaded {
+			if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoom); err != nil {
+				return err
+			}
 		}
 		opened, err := q.OpenOfficeEdit(ctx, store.OpenOfficeEditParams{
 			DocumentID: documentID, CandidateID: f.CandidateID, DocKey: newOfficeKey(documentID), IncludeSalary: f.made.IncludeSalary,
