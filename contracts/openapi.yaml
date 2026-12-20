@@ -240,6 +240,10 @@ x-error-codes:
     module: shared
     status: 403
     description: You are signed in but lack the permission this operation needs.
+  FORECAST_STALE:
+    module: reports
+    status: 409
+    description: The candidate was moved since the forecast was loaded; reload it and type again.
   INTERNAL:
     module: shared
     status: 500
@@ -11661,7 +11665,7 @@ paths:
       tags: [reports]
       summary: Type over a candidate's worked-out forecast (kept until the candidate is moved)
       description: >
-        For a candidate credited to you (anyone's with reports.forecast:read) who is in the forecast (else NOT_FOUND); needs placements.fees:read. The amount is in the currency of the candidate's fee (any when none could be worked out). It counts instead of the worked-out forecast until the candidate is moved on the pipeline (moved away and back, it is worked out again) or it is set back. Audited without the amount.
+        For a candidate credited to you (anyone's with reports.forecast:read) who is in the forecast (else NOT_FOUND); needs placements.fees:read and jobs.salary:read. Send the row's version: a candidate moved since the board was loaded is refused (FORECAST_STALE). The amount is in the currency of the candidate's fee (any when none could be worked out). It counts instead of the worked-out forecast until the candidate is moved on the pipeline (moved away and back, or a client's answer taken back, it is worked out again) or it is set back. Audited without the amount.
 
       x-permission: reports.forecast:update
       requestBody:
@@ -11675,6 +11679,11 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The candidate was moved since the forecast was loaded (FORECAST_STALE).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
     delete:
       operationId: deleteForecastTyped
       tags: [reports]
@@ -13023,6 +13032,7 @@ components:
         - FILE_LIMIT
         - FOLDER_OWNER_ONLY
         - FORBIDDEN
+        - FORECAST_STALE
         - INTERNAL
         - INTERVIEW_CLASH
         - INTERVIEW_NOT_ALLOWED
@@ -25374,9 +25384,10 @@ components:
       description: "no_salary_budget: the job has none (or one per hour or day); no_terms: the client has no terms of business; no_rate: none of the client's rates fits the salary."
     ForecastBoardRow:
       type: object
-      required: [applicationId, candidateId, candidateName, jobId, jobTitle, companyName, stage, stageLabel, percent, currency, value, valueFrom, worked, forecast, typed, gap]
+      required: [applicationId, version, candidateId, candidateName, jobId, jobTitle, companyName, stage, stageLabel, percent, currency, value, valueFrom, worked, forecast, typed, gap]
       properties:
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
+        version: {type: integer, description: "The application's version (every move raises it): send it back when typing a forecast."}
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         candidateName: {type: string}
         jobId: {$ref: '#/components/schemas/JobOrderId'}
@@ -25445,10 +25456,11 @@ components:
     ForecastTypedInput:
       type: object
       additionalProperties: false
-      required: [amount, currency]
+      required: [amount, currency, version]
       properties:
         amount: {$ref: '#/components/schemas/DecimalAmount'}
         currency: {$ref: '#/components/schemas/CurrencyCode'}
+        version: {type: integer, minimum: 1, description: "The row's version from the board: a candidate moved since is refused (FORECAST_STALE)."}
     Forecast:
       type: object
       required: [months, recruiters, lines, gaps, stageWeights]
@@ -26970,7 +26982,7 @@ x-permissions:
     roles: [owner, admin]
   reports.forecast:update:
     module: reports
-    description: Type over the forecast of a candidate credited to you (anyone's with reports.forecast:read), or set it back to the worked-out one; it also needs placements.fees:read.
+    description: Type over the forecast of a candidate credited to you (anyone's with reports.forecast:read), or set it back to the worked-out one; it also needs placements.fees:read and jobs.salary:read (the fee and its currency come from the job's salary budget).
     sensitive: true
     roles: [owner, admin, recruiter]
   reports.settings:manage:

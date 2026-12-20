@@ -164,7 +164,7 @@ func (a reportForecast) AtStages(ctx context.Context, tx pgx.Tx, stages []string
 	out := make([]reports.OpenApplication, len(briefs))
 	for i, b := range briefs {
 		out[i] = reports.OpenApplication{ID: b.ID, Stage: b.Stage, Category: b.Category, JobID: b.JobID, JobTitle: b.JobTitle, CompanyName: b.CompanyName,
-			CandidateID: b.CandidateID, CandidateName: b.CandidateName, StageChangedAt: b.StageChangedAt}
+			CandidateID: b.CandidateID, CandidateName: b.CandidateName, Version: b.Version}
 	}
 	return out, err
 }

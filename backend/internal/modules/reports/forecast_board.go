@@ -35,9 +35,11 @@ type Board struct {
 }
 
 // MayTypeForecast reports whether p may type over forecasts (theirs, or
-// anyone's with reports.forecast:read).
+// anyone's with reports.forecast:read). Seeing fees is not enough: a fee
+// worked out from the client's terms, and so the currency a typed forecast
+// must be in, comes from the job's salary budget (jobs.salary:read).
 func MayTypeForecast(p authz.Principal) bool {
-	return p.Can(api.PermissionReportsForecastUpdate) && p.Can(api.PermissionPlacementsFeesRead)
+	return p.Can(api.PermissionReportsForecastUpdate) && p.Can(api.PermissionPlacementsFeesRead) && p.Can(api.PermissionJobsSalaryRead)
 }
 
 // Board works out the board for month (this month when nil), as of today.
@@ -86,9 +88,10 @@ func (s *Service) Board(ctx context.Context, p authz.Principal, month *string) (
 }
 
 // TypeForecast types a forecast over a candidate's worked-out one: amount
-// in currency (the fee's, when one was worked out). It counts until the
-// candidate is moved.
-func (s *Service) TypeForecast(ctx context.Context, p authz.Principal, applicationID, amount, currency string) error {
+// in currency (the fee's, when one was worked out), for the application at
+// version (the board's: one moved since is FORECAST_STALE). It counts until
+// the candidate is moved.
+func (s *Service) TypeForecast(ctx context.Context, p authz.Principal, applicationID string, version int, amount, currency string) error {
 	value, ok := new(big.Rat).SetString(amount)
 	if !ok || value.Sign() < 0 {
 		return apperr.Validation(apperr.FieldErrors{{Field: "amount", Message: "must be an amount such as 12000.00"}})
@@ -98,11 +101,15 @@ func (s *Service) TypeForecast(ctx context.Context, p authz.Principal, applicati
 		if err != nil {
 			return err
 		}
+		// Typed for the stage the board showed, not the one it is at now.
+		if l.Version != version {
+			return apperr.New(api.ErrorCodeFORECASTSTALE, "This candidate was moved since the forecast was loaded: reload it and type again.")
+		}
 		if l.Fee != nil && currency != l.Currency {
 			return apperr.Validation(apperr.FieldErrors{{Field: "currency", Message: "must be the currency of the candidate's fee, " + l.Currency}})
 		}
 		if err := store.New(tx).PutTypedForecast(ctx, store.PutTypedForecastParams{
-			ApplicationID: applicationID, Stage: l.Stage, StageChangedAt: l.StageChangedAt, Amount: value.FloatString(2), Currency: currency,
+			ApplicationID: applicationID, Stage: l.Stage, Version: int32(l.Version), Amount: value.FloatString(2), Currency: currency,
 		}); err != nil {
 			return err
 		}
@@ -133,7 +140,7 @@ func (s *Service) ResetForecast(ctx context.Context, p authz.Principal, applicat
 // NOT_FOUND, as for one not in the forecast).
 func (s *Service) typeable(ctx context.Context, tx pgx.Tx, p authz.Principal, applicationID string) (Line, error) {
 	if !MayTypeForecast(p) {
-		return Line{}, apperr.New(api.ErrorCodeFORBIDDEN, "Typing a forecast needs permission to see fees.")
+		return Line{}, apperr.New(api.ErrorCodeFORBIDDEN, "Typing a forecast needs permission to see fees and salary budgets.")
 	}
 	lines, _, err := s.forecastLines(ctx, tx, s.today())
 	if err != nil {

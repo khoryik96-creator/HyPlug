@@ -32,8 +32,15 @@ func (a *testApp) forecastBoard(token, month string) api.ForecastBoard {
 	return b
 }
 
-func typeForecast(a *testApp, token, applicationID, amount, currency string) *response {
-	return a.request(http.MethodPut, "/v1/reports/forecast/candidates/"+applicationID, token, map[string]any{"amount": amount, "currency": currency})
+// typeForecast types a forecast over app's, at the version it is at.
+func typeForecast(a *testApp, token string, app api.Application, amount, currency string) *response {
+	return typeForecastAt(a, token, app.Id, app.Version, amount, currency)
+}
+
+// typeForecastAt types a forecast for an application at version (the board's).
+func typeForecastAt(a *testApp, token, applicationID string, version int, amount, currency string) *response {
+	return a.request(http.MethodPut, "/v1/reports/forecast/candidates/"+applicationID, token,
+		map[string]any{"amount": amount, "currency": currency, "version": version})
 }
 
 // boardRow finds a candidate's row on the board.
@@ -143,7 +150,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 	})
 
 	t.Run("a typed forecast is kept, counted and set back", func(t *testing.T) {
-		require.Equal(t, http.StatusNoContent, typeForecast(a, recruiter.Token, bea.Id, "8000", "MYR").Status)
+		require.Equal(t, http.StatusNoContent, typeForecast(a, recruiter.Token, bea, "8000", "MYR").Status)
 		b := a.forecastBoard(recruiter.Token, "")
 		row := boardRow(t, b, "Bea")
 		assert.True(t, row.Typed)
@@ -157,18 +164,18 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 		}
 
 		// No value worked out: typed in any currency, and counted.
-		require.Equal(t, http.StatusNoContent, typeForecast(a, recruiter.Token, farah.Id, "5000", "MYR").Status)
+		require.Equal(t, http.StatusNoContent, typeForecast(a, recruiter.Token, farah, "5000", "MYR").Status)
 		next := a.forecastBoard(recruiter.Token, month(1))
 		assert.Equal(t, "5000.00", boardRow(t, next, "Farah").Forecast.MustGet())
 		assert.Equal(t, "5000.00", next.Recruiters[0].Totals[0].Expected)
 		assert.Equal(t, "0.00", next.Recruiters[0].Totals[0].Full, "no value to add")
 
-		res := typeForecast(a, recruiter.Token, bea.Id, "8000", "SGD")
+		res := typeForecast(a, recruiter.Token, bea, "8000", "SGD")
 		assert.Equal(t, http.StatusBadRequest, res.Status, "the fee's currency only")
 		assert.Equal(t, []string{"currency"}, fieldNames(t, res.Error()))
-		assert.Equal(t, http.StatusNotFound, typeForecast(a, recruiter.Token, arif.Id, "1", "MYR").Status, "another recruiter's candidate: not in theirs")
-		assert.Equal(t, http.StatusNotFound, typeForecast(a, recruiter.Token, ali.Id, "1", "MYR").Status, "not in the forecast")
-		assert.Equal(t, http.StatusBadRequest, typeForecast(a, recruiter.Token, bea.Id, "-5", "MYR").Status)
+		assert.Equal(t, http.StatusNotFound, typeForecast(a, recruiter.Token, arif, "1", "MYR").Status, "another recruiter's candidate: not in theirs")
+		assert.Equal(t, http.StatusNotFound, typeForecast(a, recruiter.Token, ali, "1", "MYR").Status, "not in the forecast")
+		assert.Equal(t, http.StatusBadRequest, typeForecast(a, recruiter.Token, bea, "-5", "MYR").Status)
 
 		require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+bea.Id, recruiter.Token, nil).Status)
 		row = boardRow(t, a.forecastBoard(recruiter.Token, ""), "Bea")
@@ -177,7 +184,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 
 		// Kept until the candidate is moved: a move works it out again, and
 		// moving back does not bring the old one back.
-		require.Equal(t, http.StatusNoContent, typeForecast(a, owner.Token, dana.Id, "9000", "MYR").Status, "the owner types anyone's")
+		require.Equal(t, http.StatusNoContent, typeForecast(a, owner.Token, dana, "9000", "MYR").Status, "the owner types anyone's")
 		assert.Equal(t, "9000.00", boardRow(t, a.forecastBoard(owner.Token, month(1)), "Dana").Forecast.MustGet())
 		res = a.move(owner.Token, dana, offer())
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
@@ -202,7 +209,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 	})
 
 	t.Run("no money without permission to see fees", func(t *testing.T) {
-		require.Equal(t, http.StatusNoContent, typeForecast(a, recruiter.Token, bea.Id, "8000", "MYR").Status)
+		require.Equal(t, http.StatusNoContent, typeForecast(a, recruiter.Token, bea, "8000", "MYR").Status)
 		noFees := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead,
 			api.PermissionCandidatesCompensationUpdate, api.PermissionPlacementsFeesRead, api.PermissionPlacementsFeesUpdate)
 		a.setRole(owner.Token, "recruiter", map[string]any{"version": 0, "permissions": noFees, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
@@ -225,7 +232,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 		for _, amount := range []string{"12000", "9600", "8000", "6720"} {
 			assert.False(t, strings.Contains(string(res.Body), amount), "no %s in the answer", amount)
 		}
-		assert.Equal(t, http.StatusForbidden, typeForecast(a, recruiter.Token, bea.Id, "1", "MYR").Status)
+		assert.Equal(t, http.StatusForbidden, typeForecast(a, recruiter.Token, bea, "1", "MYR").Status)
 		assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+bea.Id, recruiter.Token, nil).Status)
 		assert.Equal(t, "8000.00", boardRow(t, a.forecastBoard(owner.Token, ""), "Bea").Forecast.MustGet(), "kept for those who see fees")
 	})
@@ -235,7 +242,7 @@ func TestForecastBoardPerRecruiterAndMonth(t *testing.T) {
 		assert.Empty(t, b.Recruiters)
 		b = a.forecastBoard(other, month(1))
 		assert.Empty(t, b.Recruiters)
-		assert.Equal(t, http.StatusNotFound, typeForecast(a, other, bea.Id, "1", "MYR").Status)
+		assert.Equal(t, http.StatusNotFound, typeForecast(a, other, bea, "1", "MYR").Status)
 		assert.Equal(t, http.StatusNotFound, a.request(http.MethodDelete, "/v1/reports/forecast/candidates/"+bea.Id, other, nil).Status)
 	})
 }

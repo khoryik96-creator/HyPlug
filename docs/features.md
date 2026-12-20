@@ -4269,11 +4269,15 @@ history before this was rebuilt from the audit log.
   weight and the forecast, with the recruiter's forecast and pipeline value
   added up. The forecast is worked out (the value at the stage's weight)
   unless someone typed over it (`reports.forecast:update`, with
-  `placements.fees:read`: a recruiter their own candidates, owners and
-  admins anyone's): a typed forecast is marked, counts in every total of the
-  forecast (and its export), holds until the candidate is moved on the
-  pipeline (moved away and back, the forecast is worked out again), and can
-  be set back. A candidate with no value can be given a
+  `placements.fees:read` and `jobs.salary:read`, since the fee and its
+  currency come from the job's salary budget: a recruiter their own
+  candidates, owners and admins anyone's): a typed forecast is marked,
+  counts in every total of the forecast (and its export), holds until the
+  candidate is moved on the pipeline (it is kept with the application's
+  version, which every move raises: moved away and back, or a client's
+  answer taken back, the forecast is worked out again), and can be set
+  back. Typing for a candidate moved since the board was loaded is refused
+  (FORECAST_STALE), with Reload to type again over the row as it is now. A candidate with no value can be given a
   typed forecast too. Typed forecasts are kept in their own table, which the
   database shows only to roles that see fees; a role without
   `placements.fees:read` sees the candidates and stages, no money. Typing and

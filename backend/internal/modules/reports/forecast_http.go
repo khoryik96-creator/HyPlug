@@ -88,7 +88,7 @@ func (b Board) rowToAPI(l Line) api.ForecastBoardRow {
 	if n, ok := b.CategoryLabels[l.Category]; ok && n != "" {
 		label = n
 	}
-	row := api.ForecastBoardRow{ApplicationId: l.ApplicationID, CandidateId: l.CandidateID, CandidateName: l.CandidateName, JobId: l.JobID,
+	row := api.ForecastBoardRow{ApplicationId: l.ApplicationID, Version: l.Version, CandidateId: l.CandidateID, CandidateName: l.CandidateName, JobId: l.JobID,
 		JobTitle: l.JobTitle, CompanyName: l.CompanyName, Stage: api.ForecastStage(l.Stage), StageLabel: label, Percent: l.Percent,
 		Currency: nullable.NewNullNullable[string](), Value: moneyOrNull(l.Fee), ValueFrom: nullable.NewNullNullable[api.ForecastBoardRowValueFrom](),
 		Worked: moneyOrNull(l.Worked), Forecast: moneyOrNull(l.Expected), Typed: l.Typed, Gap: nullable.NewNullNullable[api.ForecastGapReason]()}
@@ -132,7 +132,7 @@ func (h *HTTP) GetForecastBoard(ctx context.Context, req api.GetForecastBoardReq
 
 // PutForecastTyped handles PUT /v1/reports/forecast/candidates/{applicationId}.
 func (h *HTTP) PutForecastTyped(ctx context.Context, req api.PutForecastTypedRequestObject) (api.PutForecastTypedResponseObject, error) {
-	if err := h.svc.TypeForecast(ctx, authz.MustFromContext(ctx), req.ApplicationId, req.Body.Amount, req.Body.Currency); err != nil {
+	if err := h.svc.TypeForecast(ctx, authz.MustFromContext(ctx), req.ApplicationId, req.Body.Version, req.Body.Amount, req.Body.Currency); err != nil {
 		return nil, err
 	}
 	return api.PutForecastTyped204Response{}, nil

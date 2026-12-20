@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { ok, renderWithClient } from "../test-utils";
+import { failure, ok, renderWithClient } from "../test-utils";
 import { boardCurrencies, ForecastBoard, stageCounts, typedAmount } from "./ForecastBoard";
 
 afterEach(() => {
@@ -17,7 +17,7 @@ function noContent(): never {
   return { data: undefined, error: undefined, response: new Response(null, { status: 204 }) } as never;
 }
 const row = (over: Partial<Row>): Row => ({
-  applicationId: "appl_1", candidateId: "cand_1", candidateName: "Dana Lim", jobId: "jo_1", jobTitle: "Finance Manager",
+  applicationId: "appl_1", version: 3, candidateId: "cand_1", candidateName: "Dana Lim", jobId: "jo_1", jobTitle: "Finance Manager",
   companyName: "Northwind Trading Sdn Bhd", stage: "offer", stageLabel: "Offer", percent: 70, currency: "MYR", value: "14400.00",
   valueFrom: "terms", worked: "10080.00", forecast: "10080.00", typed: false, gap: null, ...over,
 });
@@ -27,7 +27,7 @@ const board: Schemas["ForecastBoard"] = {
   recruiters: [{
     recruiterId: "usr_mei", recruiterName: "Mei Tan", totals: [{ currency: "MYR", expected: "30080.00", full: "38400.00" }],
     rows: [
-      row({ applicationId: "appl_2", candidateName: "Arif Rahman", stage: "placed", stageLabel: "Placed", percent: 100, value: "12000.00",
+      row({ applicationId: "appl_2", version: 5, candidateName: "Arif Rahman", stage: "placed", stageLabel: "Placed", percent: 100, value: "12000.00",
         valueFrom: "placement", worked: "12000.00", forecast: "12000.00" }),
       row({ forecast: "8000.00", typed: true }),
       row({ applicationId: "appl_3", candidateName: "Farah Aziz", stage: "interview", stageLabel: "Final Interview", percent: 30, currency: null,
@@ -69,7 +69,7 @@ describe("forecast board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(put).toHaveBeenCalledWith("/v1/reports/forecast/candidates/{applicationId}",
-        { params: { path: { applicationId: "appl_2" } }, body: { amount: "11500", currency: "MYR" } });
+        { params: { path: { applicationId: "appl_2" } }, body: { amount: "11500", currency: "MYR", version: 5 } });
     });
 
     // No value: typed in the board's currency unless another is chosen.
@@ -81,13 +81,29 @@ describe("forecast board", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(put).toHaveBeenLastCalledWith("/v1/reports/forecast/candidates/{applicationId}",
-        { params: { path: { applicationId: "appl_3" } }, body: { amount: "5000", currency: "SGD" } });
+        { params: { path: { applicationId: "appl_3" } }, body: { amount: "5000", currency: "SGD", version: 3 } });
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Reset Dana Lim's forecast to the worked-out one" }));
     await waitFor(() => {
       expect(del).toHaveBeenCalledWith("/v1/reports/forecast/candidates/{applicationId}", { params: { path: { applicationId: "appl_1" } } });
     });
+  });
+
+  it("says when the candidate was moved since the board was loaded, and reloads it", async () => {
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok(board));
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("FORECAST_STALE", "This candidate was moved since the forecast was loaded: reload it and type again.", undefined, 409));
+    renderWithClient(<ForecastBoard team />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change Arif Rahman's forecast" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Arif Rahman's forecast" }), { target: { value: "11500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/was moved since the forecast was loaded/)).toBeTruthy();
+    const calls = get.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => {
+      expect(get.mock.calls.length).toBeGreaterThan(calls);
+    });
+    expect(screen.queryByRole("textbox", { name: "Arif Rahman's forecast" })).toBeNull();
   });
 
   it("shows no money to a role that may not see fees", async () => {

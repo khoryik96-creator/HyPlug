@@ -185,6 +185,7 @@ class ErrorCode(StrEnum):
     FILE_LIMIT = "FILE_LIMIT"
     FOLDER_OWNER_ONLY = "FOLDER_OWNER_ONLY"
     FORBIDDEN = "FORBIDDEN"
+    FORECAST_STALE = "FORECAST_STALE"
     INTERNAL = "INTERNAL"
     INTERVIEW_CLASH = "INTERVIEW_CLASH"
     INTERVIEW_NOT_ALLOWED = "INTERVIEW_NOT_ALLOWED"
@@ -10660,6 +10661,12 @@ class ValueFrom(StrEnum):
 
 class ForecastBoardRow(BaseModel):
     applicationId: ApplicationId
+    version: Annotated[
+        int,
+        Field(
+            description="The application's version (every move raises it): send it back when typing a forecast."
+        ),
+    ]
     candidateId: CandidateId
     candidateName: str
     jobId: JobOrderId
@@ -10755,6 +10762,13 @@ class ForecastTypedInput(BaseModel):
     )
     amount: DecimalAmount
     currency: CurrencyCode
+    version: Annotated[
+        int,
+        Field(
+            description="The row's version from the board: a candidate moved since is refused (FORECAST_STALE).",
+            ge=1,
+        ),
+    ]
 
 
 class BookingLinkId(RootModel[str]):

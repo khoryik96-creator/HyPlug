@@ -102,8 +102,8 @@ func ExpectedFee(b *Budget, t Terms) (fee *big.Rat, currency, gap string) {
 type Line struct {
 	ApplicationID, CandidateID, JobID           string
 	CandidateName, JobTitle, CompanyName, Stage string
-	Category                                    string    // the category its stage falls under ("" when none)
-	StageChangedAt                              time.Time // when the candidate was last moved
+	Category                                    string // the category its stage falls under ("" when none)
+	Version                                     int    // the application's: every move raises it
 	RecruiterID                                 *string
 	Month                                       string   // 2026-11
 	Currency                                    string   // "" with no fee and nothing typed
@@ -117,19 +117,20 @@ type Line struct {
 }
 
 // Typed is a forecast typed over a candidate's worked-out one, kept with the
-// stage it was typed at and when the candidate had last been moved.
+// stage it was typed at and the application's version then.
 type Typed struct {
 	ApplicationID, Stage, Currency string
-	StageChangedAt                 time.Time
+	Version                        int
 	Amount                         *big.Rat
 }
 
 // ApplyTyped counts t instead of l's worked-out forecast, until the
-// candidate is moved (moved away and back, it is worked out again) and
+// candidate is moved (moved away and back, or a client's answer taken back,
+// it is worked out again: every move raises the version) and
 // while, when a fee was worked out, it is in the fee's currency. It reports
 // whether it applied.
 func ApplyTyped(l *Line, t Typed) bool {
-	if t.Amount == nil || t.Stage != l.Stage || !t.StageChangedAt.Equal(l.StageChangedAt) || (l.Fee != nil && t.Currency != l.Currency) {
+	if t.Amount == nil || t.Stage != l.Stage || t.Version != l.Version || (l.Fee != nil && t.Currency != l.Currency) {
 		return false
 	}
 	l.Expected, l.Currency, l.Typed = new(big.Rat).Set(t.Amount), t.Currency, true

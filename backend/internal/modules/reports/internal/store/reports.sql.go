@@ -7,7 +7,6 @@ package store
 
 import (
 	"context"
-	"time"
 )
 
 const deleteTargets = `-- name: DeleteTargets :exec
@@ -142,15 +141,15 @@ func (q *Queries) ListTargets(ctx context.Context) ([]ActivityTarget, error) {
 }
 
 const listTypedForecasts = `-- name: ListTypedForecasts :many
-SELECT application_id, stage, stage_changed_at, amount::text AS amount, currency FROM forecast_typed
+SELECT application_id, stage, version, amount::text AS amount, currency FROM forecast_typed
 `
 
 type ListTypedForecastsRow struct {
-	ApplicationID  string
-	Stage          string
-	StageChangedAt time.Time
-	Amount         string
-	Currency       string
+	ApplicationID string
+	Stage         string
+	Version       int32
+	Amount        string
+	Currency      string
 }
 
 // Forecasts typed over the worked-out ones (none without placements.fees:read).
@@ -166,7 +165,7 @@ func (q *Queries) ListTypedForecasts(ctx context.Context) ([]ListTypedForecastsR
 		if err := rows.Scan(
 			&i.ApplicationID,
 			&i.Stage,
-			&i.StageChangedAt,
+			&i.Version,
 			&i.Amount,
 			&i.Currency,
 		); err != nil {
@@ -199,26 +198,26 @@ func (q *Queries) PutStageWeight(ctx context.Context, arg PutStageWeightParams) 
 }
 
 const putTypedForecast = `-- name: PutTypedForecast :exec
-INSERT INTO forecast_typed (tenant_id, application_id, stage, stage_changed_at, amount, currency, typed_by)
+INSERT INTO forecast_typed (tenant_id, application_id, stage, version, amount, currency, typed_by)
 VALUES (app_current_tenant(), $1, $2, $3, ($4::text)::numeric, $5, app_current_user())
 ON CONFLICT (tenant_id, application_id) DO UPDATE SET
-  stage = EXCLUDED.stage, stage_changed_at = EXCLUDED.stage_changed_at, amount = EXCLUDED.amount, currency = EXCLUDED.currency,
+  stage = EXCLUDED.stage, version = EXCLUDED.version, amount = EXCLUDED.amount, currency = EXCLUDED.currency,
   typed_by = EXCLUDED.typed_by, typed_at = now()
 `
 
 type PutTypedForecastParams struct {
-	ApplicationID  string
-	Stage          string
-	StageChangedAt time.Time
-	Amount         string
-	Currency       string
+	ApplicationID string
+	Stage         string
+	Version       int32
+	Amount        string
+	Currency      string
 }
 
 func (q *Queries) PutTypedForecast(ctx context.Context, arg PutTypedForecastParams) error {
 	_, err := q.db.Exec(ctx, putTypedForecast,
 		arg.ApplicationID,
 		arg.Stage,
-		arg.StageChangedAt,
+		arg.Version,
 		arg.Amount,
 		arg.Currency,
 	)

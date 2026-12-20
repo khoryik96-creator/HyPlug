@@ -3,7 +3,6 @@ package reports
 import (
 	"math/big"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,17 +27,16 @@ func line(name, stage, month string, recruiter *string, fee string, percent int)
 }
 
 func TestApplyTyped(t *testing.T) {
-	moved := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
 	l := line("Dana", "interview", "2026-12", nil, "20000", 30)
-	l.StageChangedAt = moved
-	typed := func(stage, currency string, at time.Time) Typed {
-		return Typed{Stage: stage, Currency: currency, StageChangedAt: at, Amount: amount("9000")}
+	l.Version = 4
+	typed := func(stage, currency string, version int) Typed {
+		return Typed{Stage: stage, Currency: currency, Version: version, Amount: amount("9000")}
 	}
-	assert.False(t, ApplyTyped(&l, typed("offer", "MYR", moved)), "typed at another stage: worked out again")
-	assert.False(t, ApplyTyped(&l, typed("interview", "MYR", moved.Add(-time.Hour))), "moved since (away and back): worked out again")
-	assert.False(t, ApplyTyped(&l, typed("interview", "SGD", moved)), "not in the fee's currency")
+	assert.False(t, ApplyTyped(&l, typed("offer", "MYR", 4)), "typed at another stage: worked out again")
+	assert.False(t, ApplyTyped(&l, typed("interview", "MYR", 2)), "moved since (away and back, or an answer taken back): worked out again")
+	assert.False(t, ApplyTyped(&l, typed("interview", "SGD", 4)), "not in the fee's currency")
 	assert.Equal(t, "6000.00", Money(l.Expected))
-	require.True(t, ApplyTyped(&l, typed("interview", "MYR", moved)))
+	require.True(t, ApplyTyped(&l, typed("interview", "MYR", 4)))
 	assert.Equal(t, "9000.00", Money(l.Expected))
 	assert.Equal(t, "6000.00", Money(l.Worked), "the worked-out one is kept")
 	assert.True(t, l.Typed)

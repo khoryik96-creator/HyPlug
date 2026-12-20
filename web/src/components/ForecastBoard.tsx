@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { formatMoney } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { monthName } from "./RevenueForecast";
@@ -54,7 +54,7 @@ function Forecast({ row, board }: { row: Row; board: Board }) {
   const done = async () => { setDraft(null); await queryClient.invalidateQueries({ queryKey: ["reports", "forecast"] }); };
   const save = useMutation({
     mutationFn: async (amount: string) => {
-      unwrap(await api.PUT("/v1/reports/forecast/candidates/{applicationId}", { params: { path: { applicationId: row.applicationId } }, body: { amount, currency } }));
+      unwrap(await api.PUT("/v1/reports/forecast/candidates/{applicationId}", { params: { path: { applicationId: row.applicationId } }, body: { amount, currency, version: row.version } }));
     },
     onSuccess: done,
   });
@@ -79,7 +79,12 @@ function Forecast({ row, board }: { row: Row; board: Board }) {
           onChange={(e) => { setDraft(e.target.value); }} onKeyDown={(e) => { if (e.key === "Escape") setDraft(null); }} />
         <button type="submit" disabled={amount === null || save.isPending}>Save</button>
         <button type="button" className="link" onClick={() => { setDraft(null); }}>Cancel</button>
-        <ErrorMessage error={save.error} />
+        <ErrorMessage error={save.error}>
+          {/* Moved since the board was loaded: the row as it is now, to type again. */}
+          {save.error instanceof ApiError && save.error.code === "FORECAST_STALE" && (
+            <button type="button" className="link" onClick={() => { save.reset(); void done(); }}>Reload</button>
+          )}
+        </ErrorMessage>
       </form>
     );
   }

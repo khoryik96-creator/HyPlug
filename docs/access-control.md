@@ -350,7 +350,7 @@ details get their own permissions.
 | `reports.team:read` (everyone's activity against targets, not only your own) | ✓ | ✓ | | | | |
 | `reports.settings:manage` (activity targets and the forecast's stage weights) | ✓ | ✓ | | | | |
 | `reports.forecast:read` (the revenue forecast, and every recruiter's candidates behind it; also needs `placements.fees:read`) | ✓ | ✓ | | | | |
-| `reports.forecast:update` (type over the forecast of a candidate credited to you, or anyone's with `reports.forecast:read`; also needs `placements.fees:read`) | ✓ | ✓ | ✓ | | | |
+| `reports.forecast:update` (type over the forecast of a candidate credited to you, or anyone's with `reports.forecast:read`; also needs `placements.fees:read` and `jobs.salary:read`) | ✓ | ✓ | ✓ | | | |
 | `intake:create` (import CVs and LinkedIn PDFs as candidates; follow your imports) | ✓ | ✓ | ✓ | ✓ | | |
 | `settings:read` (dropdown options and mandatory fields; every form needs it) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `settings:manage` (change them) | ✓ | ✓ | | | | |

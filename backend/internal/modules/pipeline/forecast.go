@@ -72,7 +72,7 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 }
 
 // AtStages returns the applications now at any of stages (at most 5,000),
-// with their job, candidate, category and last move, in the caller's
+// with their job, candidate, category and version, in the caller's
 // transaction.
 func (m *Module) AtStages(ctx context.Context, tx pgx.Tx, stages []string) ([]Brief, error) {
 	rows, err := store.New(tx).ApplicationsAtStages(ctx, stages)
@@ -86,7 +86,7 @@ func (m *Module) AtStages(ctx context.Context, tx pgx.Tx, stages []string) ([]Br
 	out := make([]Brief, len(views))
 	for i, v := range views {
 		out[i] = Brief{ID: v.ID, Stage: v.Stage, JobID: v.JobID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, CandidateID: v.CandidateID, CandidateName: v.CandidateName,
-			StageChangedAt: v.StageChangedAt}
+			Version: v.Version}
 		if v.Category != nil {
 			out[i].Category = *v.Category
 		}
