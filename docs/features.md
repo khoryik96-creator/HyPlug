@@ -1421,6 +1421,39 @@ it sits under the top bar's menus and any dialog, and above the ball when the
 ball was thrown low. Bola reads the list every 5 minutes, not each time the
 window is come back to. Only for those who may see Today.
 
+Bola **remembers who the chat is about** (1.240.0): each chat answer keeps, as
+ids only and for the chat's 30 days, the candidates it was about (the newest
+three), the CV and the job, company or contact read last, and the last record
+dropped on Bola; names are never stored, and every id is read again as the
+recruiter may see it now (deleted, out of their sight or no longer readable:
+read by nobody and never mentioned). So a follow-up such as "her notice
+period?", "compare them", "which one fits the Northwind job?" or "is the one I
+dropped a fit?" reads the right candidates after closing Bola, changing page,
+reloading or signing in again, and in Owl. Who is meant goes in a fixed order:
+a drop is its own subject; names and labels typed come first; "the one I
+dropped" is the last drop (30 days); "them", "both" and "which one" the chat's
+candidates (under a day old); "this candidate" the one on screen; "her" the
+chat's candidate or the one on screen, both read when they differ, the one
+meant being whoever came last, and Bola is told which; "this job" with none
+open is the job the chat read last, said to be not open. With a LinkedIn page
+open, "she" is the page's person and only "the one I dropped" or a label typed
+reads a HyPlug candidate. The chat keeps its last eight turns (the older four
+shortened), asks the one still being answered as such, carries the question
+as the AI saw it (never the page's person), and "when did we last call him?"
+gets that candidate's calls, WhatsApp messages, stage moves and next interview
+of the last 90 days as dates and outcomes only. Two records dropped quickly
+are asked in turn (a fourth says to wait), and the "Dropped:" chip comes back
+after a reload.
+
+Bola **never exports**: no CSV, spreadsheet, table, JSON, file or download
+link, and at most 10 records in one answer. Asked to export, it is told where
+each list's Export is and whether the recruiter's role may use it, and
+searches for nobody; an answer that exports anyway is cut before it is kept
+(rows, data blocks and file links out, the list stopped at 10) and ends with a
+note pointing to Export, in HyPlug and in Owl alike, so a later turn carries
+only the cut answer. Its offers have no export or file kind, and Bola's API
+serves JSON only. Answers outside the chat are not changed.
+
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
 A fit score for a candidate on a job, with its reasons, so a recruiter can see
