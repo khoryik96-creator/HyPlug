@@ -36,18 +36,10 @@ How to write an entry (newest at the top, one per task):
 - State: queued
 - Next: measure where a spoken question's time goes, then cut it. Tests, review, PR, merge when green.
 
-### Find HR by the company's saved LinkedIn page (1.236.0)
+### Find HR by the company's saved LinkedIn page (1.240.0)
 - Who: Claude (account A), a helper of session "relaxed-hopper"
 - Branch: claude/find-hr-company-page
 - Touches: Find HR people on a company's page (companion and companies module, the Find HR tab), Bola's ball position on the company page
 - Started: 20 Dec 2026    Last update: 20 Dec 2026
 - State: in progress
 - Next: search by the saved LinkedIn company page instead of the name filter; never stuck after "Find HR people"; the ball off the "Owner:" label; "Based in" place shown right.
-
-### Revenue forecast per recruiter, candidate by candidate (1.239.0, PR #207)
-- Who: Claude (account A), a helper of session "relaxed-hopper"
-- Branch: claude/forecast-by-candidate
-- Touches: revenue forecast (placements/reports), its page in web/src
-- Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: in progress
-- Next: per recruiter and month, each candidate (job title, stage final/offer/placed, value) behind forecast and pipeline; forecast worked out from pipeline value, can be typed over; fees and salaries behind their permissions.
