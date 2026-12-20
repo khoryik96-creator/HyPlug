@@ -18,14 +18,11 @@ export function placeFrom(headquarters: string | null | undefined): Place {
 // The US postal codes of its states, as a US place is often written ("Austin, TX").
 const US_CODES = new Set(("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA " +
   "RI SC SD TN TX UT VT VA WA WV WI WY PR").split(" "));
-/**
- * Written as a US place is: a closing state code ("Austin, TX") or Washington DC (also "D.C."); with `georgia`, the US
- * state too ("Atlanta, Georgia"), told from the country only by a United States kept already.
- */
-function writtenUS(headquarters: string | null | undefined, georgia: boolean): boolean {
+/** Written as a US place is: a closing state code ("Austin, TX"), Georgia, or Washington DC (also "D.C."). */
+function writtenUS(headquarters: string | null | undefined): boolean {
   const hq = (headquarters ?? "").trim();
   const code = /,\s*([A-Z]{2})$/.exec(hq)?.[1];
-  return (!!code && US_CODES.has(code)) || /\bd\.?\s?c\.?$/i.test(hq) || (georgia && /\bgeorgia$/i.test(hq));
+  return (!!code && US_CODES.has(code)) || /\bgeorgia$/i.test(hq) || /\bd\.?\s?c\.?$/i.test(hq);
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -43,9 +40,10 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function placeFill(now: Place, before: Partial<Place>, headquarters: string | null | undefined, update = false): Place | null {
   const read = placeFrom(headquarters);
   if (!read.city && !read.country) return null;
-  // A place written the US way ("Austin, TX", "Washington, DC"; "Atlanta, Georgia" beside a kept US) is the United States.
+  // A place written the US way ("Austin, TX", "Atlanta, Georgia", "Washington, DC") is the United States only beside a
+  // US kept, typed or guessed: elsewhere the same letters are another country's ("Perth, WA", "Bogotá, D.C.", "Milano, MI").
   const keptUS = now.country.trim().toUpperCase() === "US";
-  const place = (!read.country || keptUS) && writtenUS(headquarters, keptUS) ? { ...read, country: "US" } : read;
+  const place = keptUS && writtenUS(headquarters) ? { ...read, country: "US" } : read;
   const cityFree = (update && !!place.city) || !now.city.trim() || now.city === before.city;
   const cityTyped = !cityFree && !same(now.city, place.city); // a city of their own: its country stays with it
   const countryFree = (update && !!place.country) || !now.country.trim() || (!cityTyped && now.country === before.country);
