@@ -104,11 +104,11 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
-			if sec, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels); err != nil {
+			contact, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels)
+			if err != nil {
 				return chat{}, err
-			} else if sec != nil {
-				out.sections = append(out.sections, *sec)
 			}
+			out.sections = append(out.sections, contact...)
 			if s.deps.Clients != nil {
 				h, err := s.deps.Clients.Clients(ctx, tx, p, question)
 				if err != nil {

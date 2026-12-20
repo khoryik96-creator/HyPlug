@@ -27,25 +27,24 @@ const contactMoves = 3
 
 // contactFor is the contact section of the one candidate the question is
 // about (the one it means, else the only one read), when it asks about
-// calls or contact; nil otherwise.
-func (s *Service) contactFor(ctx context.Context, tx pgx.Tx, p authz.Principal, question string, r *Read, labels Labels) (*Section, error) {
+// calls or contact; none otherwise.
+func (s *Service) contactFor(ctx context.Context, tx pgx.Tx, p authz.Principal, question string, r *Read, labels Labels) ([]Section, error) {
 	if s.deps.History == nil || r == nil || !AsksContact(question) {
-		return nil, nil
+		return []Section{}, nil
 	}
 	id := r.Meant
 	if id == "" && len(r.People) == 1 {
 		id = r.People[0].Candidate.ID
 	}
 	if id == "" {
-		return nil, nil
+		return []Section{}, nil
 	}
 	now := time.Now()
 	h, err := s.deps.History.CatchUp(ctx, tx, p, "candidate", id, now.AddDate(0, 0, -CatchUpDays))
 	if err != nil {
 		return nil, err
 	}
-	sec := ContactSection(labels.of(id), h, now, s.deps.Zone)
-	return &sec, nil
+	return []Section{ContactSection(labels.of(id), h, now, s.deps.Zone)}, nil
 }
 
 // ContactSection is a candidate's contact of the last 90 days from

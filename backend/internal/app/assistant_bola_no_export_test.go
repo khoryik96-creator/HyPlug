@@ -142,7 +142,7 @@ func TestBolaNeverExports(t *testing.T) {
 // JSON, and there is no export, download or file action.
 func TestAssistantServesNoFiles(t *testing.T) {
 	t.Parallel()
-	spec, err := api.GetSwagger()
+	spec, err := api.GetSpec()
 	require.NoError(t, err)
 	jsonOnly := func(where string, content openapi3.Content) {
 		for media := range content {
