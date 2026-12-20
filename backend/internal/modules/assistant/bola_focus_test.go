@@ -43,6 +43,10 @@ func TestNextFocusSetsThePageOnlyWhenItsCandidateChanges(t *testing.T) {
 	moved := NextFocus(follow, true, Question{OnPage: cara}, readOf(cara), nil, nil, Refer{Primary: cara}, false)
 	assert.Equal(t, cara, moved.Page)
 
+	redrop := NextFocus(follow, true, Question{OnPage: dana, Dropped: true}, readOf(dana), nil, nil, Refer{Primary: dana}, false)
+	assert.Equal(t, focusDrop, redrop.By, "dropped again while already the chat's candidate: a drop again")
+	assert.Empty(t, redrop.Page)
+
 	owl := NextFocus(drop, true, Question{}, readOf(dana), nil, nil, Refer{Primary: dana}, true)
 	assert.Equal(t, focusDrop, owl.By, "an Owl page turn never learns a page")
 	assert.Empty(t, owl.Page)
@@ -95,15 +99,15 @@ func TestFocusFitsItsColumn(t *testing.T) {
 
 func TestLastFocusReadsTheNewestValidOne(t *testing.T) {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	row := func(focus string, age time.Duration, status string) store.AssistantAnswer {
-		return store.AssistantAnswer{Focus: []byte(focus), CreatedAt: now.Add(-age), Status: status}
+	row := func(focus string, age time.Duration) store.ChatFocusRow {
+		return store.ChatFocusRow{Focus: []byte(focus), CreatedAt: now.Add(-age)}
 	}
 	good, _ := json.Marshal(Focus{Candidates: []string{dana, "usr_01abc"}, Screen: &FocusRecord{Kind: ScreenJob, ID: "cand_x"}})
-	f, fresh := LastFocus([]store.AssistantAnswer{row("{", time.Minute, "done"), row("{}", 2*time.Minute, "done"), row(string(good), time.Hour, "queued")}, now)
+	f, fresh := LastFocus([]store.ChatFocusRow{row("{", time.Minute), row("{}", 2*time.Minute), row(string(good), time.Hour)}, now)
 	assert.True(t, fresh)
 	assert.Equal(t, []string{dana}, f.Candidates, "a malformed one skipped, a wrong prefix dropped")
 	assert.Nil(t, f.Screen, "a candidate's id as a job's")
-	_, fresh = LastFocus([]store.AssistantAnswer{row(string(good), 25*time.Hour, "done")}, now)
+	_, fresh = LastFocus([]store.ChatFocusRow{row(string(good), 25*time.Hour)}, now)
 	assert.False(t, fresh, "older than a day")
 	f, _ = LastFocus(nil, now)
 	assert.Equal(t, Focus{}, f)

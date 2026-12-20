@@ -95,9 +95,9 @@ func (f Focus) valid() Focus {
 }
 
 // LastFocus is the chat's focus after its newest answer that has one (rows
-// newest first, as listed; queued and failed ones too), and whether it is
-// fresh enough for a bare "her" to mean its candidate.
-func LastFocus(rows []store.AssistantAnswer, now time.Time) (Focus, bool) {
+// newest first, as ChatFocus lists them; queued and failed ones too), and
+// whether it is fresh enough for a bare "her" to mean its candidate.
+func LastFocus(rows []store.ChatFocusRow, now time.Time) (Focus, bool) {
 	for _, r := range rows {
 		var f Focus
 		if len(r.Focus) == 0 || json.Unmarshal(r.Focus, &f) != nil {
@@ -136,7 +136,7 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 		return f.Candidates[0]
 	}
 	switch {
-	case top(next) != top(prev) && q.Dropped && top(next) == q.OnPage:
+	case q.Dropped && top(next) == q.OnPage: // dropped again while already the chat's: still a drop
 		next.By, next.Page = focusDrop, ""
 	case top(next) != top(prev):
 		next.By, next.Page = "", ""

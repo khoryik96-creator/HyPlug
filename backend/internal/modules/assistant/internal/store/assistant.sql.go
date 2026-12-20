@@ -7,7 +7,45 @@ package store
 
 import (
 	"context"
+	"time"
 )
+
+const chatFocus = `-- name: ChatFocus :many
+SELECT focus, created_at FROM assistant_answer
+WHERE user_id = app_current_user() AND subject_type = 'chat' AND subject_id = $1
+  AND created_at > now() - interval '30 days' AND focus <> '{}'::jsonb
+ORDER BY created_at DESC, id DESC
+LIMIT 5
+`
+
+type ChatFocusRow struct {
+	Focus     []byte
+	CreatedAt time.Time
+}
+
+// Who the asker's own chat is about (Bola remembers, 1.240.0): the newest
+// focus of the last 30 days, newest first. Ids only, so an answer hidden for
+// the CV text it used still says who the chat was about; every id is read
+// again as the user may see it now.
+func (q *Queries) ChatFocus(ctx context.Context, subjectID string) ([]ChatFocusRow, error) {
+	rows, err := q.db.Query(ctx, chatFocus, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChatFocusRow
+	for rows.Next() {
+		var i ChatFocusRow
+		if err := rows.Scan(&i.Focus, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const deleteChatAnswer = `-- name: DeleteChatAnswer :execrows
 DELETE FROM assistant_answer WHERE id = $1 AND subject_type = 'chat'

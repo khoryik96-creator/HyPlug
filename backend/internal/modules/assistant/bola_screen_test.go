@@ -50,3 +50,24 @@ func TestBolaSaysWhatIsOpenOnScreenAndNoMore(t *testing.T) {
 	assert.Equal(t, "None among the newest jobs read; older jobs were not read, so there may have been some before.", older[len(older)-1].Text,
 		"older jobs unread: never said to have had none")
 }
+
+// A record the chat read last, carried to "this job" from no page, is not
+// said to be open (1.240.0).
+func TestBolaSaysARememberedRecordIsNotOpen(t *testing.T) {
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	job := &Job{Title: "Senior Auditor", CompanyName: "Northwind Trading Sdn Bhd", Status: "open", Openings: 1}
+	sections, _ := DeskSections(Desk{Screen: &OnScreen{Type: ScreenJob, Job: job, Remembered: true}}, nil, now, time.UTC)
+	text := deskWords(sections)
+	var titles []string
+	for _, s := range sections {
+		titles = append(titles, s.Title)
+	}
+	assert.Contains(t, titles, RememberedTitle)
+	assert.NotContains(t, titles, ScreenTitle)
+	assert.Contains(t, titles, "The job this chat was about: Job")
+	assert.Contains(t, text, "This chat was last about this job (not open on screen now): \"this job\"")
+	assert.NotContains(t, text, "The recruiter has this job open")
+
+	sections, _ = DeskSections(Desk{Screen: &OnScreen{Type: ScreenCompany, Company: "Bluewater Logistics", Remembered: true}}, nil, now, time.UTC)
+	assert.Contains(t, deskWords(sections), "This chat was last about the client Bluewater Logistics (not open on screen now): \"this client\"")
+}

@@ -49,7 +49,11 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			break
 		}
 	}
-	prev, fresh := LastFocus(rows, time.Now())
+	focusRows, err := store.New(tx).ChatFocus(ctx, p.UserID) // every answer's, those hidden for their CV text too
+	if err != nil {
+		return chat{}, err
+	}
+	prev, fresh := LastFocus(focusRows, time.Now())
 	question := deref(q.Question)
 	exporting := AsksToExport(question) // Bola never exports: told where HyPlug's Export is, and no search
 	var (
@@ -75,6 +79,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 			if err := s.screenFor(ctx, tx, p, asked, &desk); err != nil {
 				return chat{}, err
+			}
+			if desk.Screen != nil && q.Screen == nil {
+				desk.Screen.Remembered = true // read last in this chat, not open now
 			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.

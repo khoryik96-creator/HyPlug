@@ -16,6 +16,7 @@ var (
 	bothRef          = regexp.MustCompile(`(?i)\b(both|the two|either)\b`)
 	pronounRef       = regexp.MustCompile(`(?i)\b(he|she|him|her|his|hers|dia|beliau)\b`)
 	thisCandidateRef = regexp.MustCompile(`(?i)\b(this|that) (candidate|person|profile|cv|resume|guy|lady)\b|\bthe one (open )?on my screen\b|\bcalon ini\b`)
+	themRef          = regexp.MustCompile(`(?i)\bthem\b`)
 	screenAsked      = regexp.MustCompile(`(?i)\b(this|that|the) (job|role|position|vacancy|opening|client|company|contact)\b|\bfind more\b|\bmore candidates\b`)
 )
 
@@ -107,8 +108,12 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 			by = whyDropped
 		}
 	}
+	plural := pluralRef.MatchString(rest)
+	if plural && thisCandidateRef.MatchString(rest) { // "this candidate … match them": a singular "them"
+		plural = pluralRef.MatchString(themRef.ReplaceAllString(rest, " "))
+	}
 	switch {
-	case pluralRef.MatchString(rest) && fresh && len(prev.Candidates) > 0: // rule 3
+	case plural && fresh && len(prev.Candidates) > 0: // rule 3
 		n := focusPeople
 		if bothRef.MatchString(rest) {
 			n = 2

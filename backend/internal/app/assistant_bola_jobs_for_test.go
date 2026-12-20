@@ -153,7 +153,8 @@ func TestBolaMatchesADroppedCandidateToOpenJobs(t *testing.T) {
 }
 
 // A CV dropped on Bola (1.225.0) is read instead of the candidate's newest
-// one; a file of anyone else reads no CV text at all. The CV goes only with
+// one, until the candidate is dropped again (1.240.0: drops are marked
+// dropped, as the web sends them); a file of anyone else reads no CV text at all. The CV goes only with
 // its candidate, in a chat.
 func TestBolaReadsTheCVDroppedOnIt(t *testing.T) {
 	t.Parallel()
@@ -172,16 +173,16 @@ func TestBolaReadsTheCVDroppedOnIt(t *testing.T) {
 	arif := a.createCandidate(token, map[string]any{"firstName": "Arif", "lastName": "Rahman", "currentTitle": "Data Engineer"})
 	his := withCV(t, a, aiConn, token, arif.Id, "Data engineer: Spark pipelines on Databricks.")
 
-	dropped := bolaAsk(t, a, aiConn, token, map[string]any{"question": dropCV, "candidateId": mei.Id, "documentId": older})
+	dropped := bolaAsk(t, a, aiConn, token, map[string]any{"question": dropCV, "candidateId": mei.Id, "documentId": older, "dropped": true})
 	assert.Equal(t, dropCV, dropped.question)
 	assert.Contains(t, dropped.all, "EPF, SOCSO and PCB submissions", "the CV dropped")
 	assert.NotContains(t, dropped.all, "HR systems migration", "not her newest")
 	assert.Contains(t, dropped.all, jobsToMatchTitle+dropped.label(mei.Id)+" against")
 
-	newest := bolaAsk(t, a, aiConn, token, map[string]any{"question": dropCandidate, "candidateId": mei.Id})
+	newest := bolaAsk(t, a, aiConn, token, map[string]any{"question": dropCandidate, "candidateId": mei.Id, "dropped": true})
 	assert.Contains(t, newest.all, "HR systems migration", "a candidate dropped: their newest CV")
 
-	someoneElse := bolaAsk(t, a, aiConn, token, map[string]any{"question": dropCV, "candidateId": mei.Id, "documentId": his})
+	someoneElse := bolaAsk(t, a, aiConn, token, map[string]any{"question": dropCV, "candidateId": mei.Id, "documentId": his, "dropped": true})
 	assert.Contains(t, someoneElse.all, "Current title: Payroll Executive", "she is still read")
 	assert.NotContains(t, someoneElse.all, "Spark pipelines", "never another candidate's file")
 	assert.NotContains(t, someoneElse.all, "HR systems migration", "nor her own newest in its place")
