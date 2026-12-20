@@ -80,7 +80,7 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
       <CompanyContacts company={c} canCreate={permissions.includes("contacts:create")} canEmail={permissions.includes("emails:send")}
         canCheck={permissions.includes("contacts:update")} /> },
     { id: "find-hr", label: "Find HR", content: <FindHR company={c} canCreate={permissions.includes("contacts:create")} canUseApollo={permissions.includes("contacts.apollo:use")}
-      canSavePage={canEdit} /> },
+      canSavePage={canEdit && !editing} /> },
     { id: "activity", label: "Activity", content: <Timeline subjectType="company" subjectId={c.id} permissions={permissions} /> },
   ];
 

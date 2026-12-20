@@ -56,6 +56,20 @@ describe("company pages", () => {
     expect(selected(), "another company: its own").toBe("Details");
   });
 
+  it("offers to save the LinkedIn page from Find HR only while the company is not being edited (1.236.0)", async () => {
+    const noPage: Record<string, unknown> = { ...answers, "/v1/companies/{companyId}": { ...company, linkedinUrl: null } };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(noPage[path] ?? { items: [], nextCursor: null, scan: null }))) as never);
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("companies:update")} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Find HR" }));
+    expect(await screen.findByRole("form", { name: "Its LinkedIn page" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit company" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Find HR" })); // back to Find HR, the edit form open on Details
+    expect(screen.getByRole("tab", { name: "Find HR", selected: true })).toBeTruthy();
+    // Saved here, it would change the company under the open form, whose Save would then fail.
+    expect(screen.queryByRole("form", { name: "Its LinkedIn page" })).toBeNull();
+    expect(screen.getByText(/Save its LinkedIn page \(linkedin\.com\/company\/…\) to search: here, or with Edit company/)).toBeTruthy();
+  });
+
   it("says a company was made by the JobAdder import", async () => {
     const imported: Record<string, unknown> = { ...answers, "/v1/companies/{companyId}": { ...company, importedFrom: "jobadder" } };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(imported[path] ?? { items: [], nextCursor: null }))) as never);
