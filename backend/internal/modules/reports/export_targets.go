@@ -50,8 +50,6 @@ func ActivityTable(a ActivityReport) sheet.Table {
 	return t
 }
 
-var forecastStageLabel = map[string]string{"submitted": "Submitted", "interview": "Interview", "offer": "Offer", "placed": "Placed"}
-
 func monthText(m string) string {
 	t, err := time.Parse("2006-01", m)
 	if err != nil {
@@ -83,17 +81,26 @@ func ForecastTables(f Forecast) []sheet.Table {
 	}
 	lines := sheet.Table{Name: "Forecast detail", Columns: []sheet.Column{{Heading: "Candidate"}, {Heading: "Job"}, {Heading: "Client"},
 		{Heading: "Stage"}, {Heading: "Recruiter"}, {Heading: "Month"}, {Heading: "Currency"}, {Heading: "Fee", Kind: sheet.Number},
-		{Heading: "Weight %", Kind: sheet.Number}, {Heading: "Expected", Kind: sheet.Number}, {Heading: "Fee from"}}}
+		{Heading: "Weight %", Kind: sheet.Number}, {Heading: "Expected", Kind: sheet.Number}, {Heading: "Fee from"}, {Heading: "Forecast typed"}}}
 	for _, l := range f.Lines {
-		recruiter, from := "", "Client's terms and the job's salary budget"
+		recruiter, from, fee, typed := "", "Client's terms and the job's salary budget", "", ""
 		if n := f.name(l.RecruiterID); n != nil {
 			recruiter = *n
 		}
-		if l.FromPlacement {
+		switch {
+		case l.FromPlacement:
 			from = "The placement"
+		case l.Fee == nil:
+			from = ""
+		}
+		if l.Fee != nil {
+			fee = Money(l.Fee)
+		}
+		if l.Typed {
+			typed = "Yes"
 		}
 		lines.Rows = append(lines.Rows, []string{l.CandidateName, l.JobTitle, l.CompanyName, forecastStageLabel[l.Stage], recruiter,
-			monthText(l.Month), l.Currency, Money(l.Fee), strconv.Itoa(l.Percent), Money(l.Expected), from})
+			monthText(l.Month), l.Currency, fee, strconv.Itoa(l.Percent), Money(l.Expected), from, typed})
 	}
 	return []sheet.Table{months, recruiters, lines}
 }

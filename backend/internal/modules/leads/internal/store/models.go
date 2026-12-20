@@ -1386,6 +1386,16 @@ type ForecastStageWeight struct {
 	UpdatedAt   time.Time
 }
 
+type ForecastTyped struct {
+	TenantID      string
+	ApplicationID string
+	Stage         string
+	Amount        pgtype.Numeric
+	Currency      string
+	TypedBy       string
+	TypedAt       time.Time
+}
+
 type FormattedCv struct {
 	TenantID      string
 	DocumentID    string

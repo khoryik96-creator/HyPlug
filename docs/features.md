@@ -4238,6 +4238,23 @@ history before this was rebuilt from the audit log.
   recruiter (the placement's recruiter, else the job's owner), with each
   candidate counted and those without a fee (no budget, no terms, no rate
   that fits) listed apart. Fees are never written to the audit log or logs.
+- **Each recruiter's candidates** (1.237.0; everyone with `reports:read`:
+  owners and admins see every recruiter, with `reports.forecast:read`, a
+  recruiter their own): month by month (this month and each later one with a
+  candidate), per recruiter, each candidate behind the forecast and the
+  pipeline: the job and client, the stage as its category names it (Final
+  Interview, Offer, Placed...), the value (the fee, as above), the stage's
+  weight and the forecast, with the recruiter's forecast and pipeline value
+  added up. The forecast is worked out (the value at the stage's weight)
+  unless someone typed over it (`reports.forecast:update`, with
+  `placements.fees:read`: a recruiter their own candidates, owners and
+  admins anyone's): a typed forecast is marked, counts in every total of the
+  forecast (and its export), holds while the candidate stays at the stage it
+  was typed at, and can be set back. A candidate with no value can be given a
+  typed forecast too. Typed forecasts are kept in their own table, which the
+  database shows only to roles that see fees; a role without
+  `placements.fees:read` sees the candidates and stages, no money. Typing and
+  setting back are audited without the amount.
 - **Export:** the Reports export adds an **Activity** sheet (the report's
   period, per person you may see) and, for those who may see the forecast,
   **Forecast by month**, **Forecast by recruiter** and **Forecast detail**.

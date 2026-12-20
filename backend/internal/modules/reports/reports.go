@@ -7,8 +7,8 @@
 //
 // It reads other modules' records through their public functions, in one
 // transaction, as the user (fees and salary budgets the user may not see are
-// left out by the database). Its own tables are the targets and the
-// forecast's stage weights.
+// left out by the database). Its own tables are the targets, the
+// forecast's stage weights and the forecasts typed over the worked-out ones.
 //
 // Layout:
 //
@@ -22,7 +22,10 @@
 //	performance*.go                performance over time (the domain unit tested)
 //	performance_items*.go          what is behind each performance number (the domain unit tested)
 //	forecast.go                    the revenue forecast
-//	http.go, targets_http.go       HTTP handlers: contract types <-> service calls
+//	forecast_board_domain.go       each recruiter's candidates in a month (unit tested)
+//	forecast_board.go              the forecast board, and forecasts typed over the worked-out ones
+//	http.go, targets_http.go,      HTTP handlers: contract types <-> service calls
+//	forecast_http.go
 //	export.go, export_targets.go   the reports as Excel or CSV
 //	internal/store                 generated SQL (db/queries/reports.sql)
 package reports
@@ -205,9 +208,10 @@ type Done struct {
 // Member is an active user.
 type Member struct{ ID, Name string }
 
-// OpenApplication is an application at a forecast stage.
+// OpenApplication is an application at a forecast stage, with the category
+// its stage falls under ("" when none).
 type OpenApplication struct {
-	ID, Stage, JobID, JobTitle, CompanyName, CandidateName string
+	ID, Stage, Category, JobID, JobTitle, CompanyName, CandidateID, CandidateName string
 }
 
 // Uninvoiced is a placement that stands and is not yet invoiced.

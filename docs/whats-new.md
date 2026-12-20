@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.237.0
+
+- Reports shows each recruiter's candidates behind the forecast, month by month: the job and client, the stage (Final Interview, Offer, Placed), the fee it would bring and the forecast. Recruiters see their own.
+- The forecast is worked out from the fee at the stage's weight; press Change to type your own, marked typed, and Reset to go back. Values stay hidden from roles that may not see fees.
+
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.

@@ -163,7 +163,8 @@ func (a reportForecast) AtStages(ctx context.Context, tx pgx.Tx, stages []string
 	briefs, err := a.pipeline.AtStages(ctx, tx, stages)
 	out := make([]reports.OpenApplication, len(briefs))
 	for i, b := range briefs {
-		out[i] = reports.OpenApplication{ID: b.ID, Stage: b.Stage, JobID: b.JobID, JobTitle: b.JobTitle, CompanyName: b.CompanyName, CandidateName: b.CandidateName}
+		out[i] = reports.OpenApplication{ID: b.ID, Stage: b.Stage, Category: b.Category, JobID: b.JobID, JobTitle: b.JobTitle, CompanyName: b.CompanyName,
+			CandidateID: b.CandidateID, CandidateName: b.CandidateName}
 	}
 	return out, err
 }

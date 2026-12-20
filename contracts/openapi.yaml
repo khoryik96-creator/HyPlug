@@ -11611,6 +11611,61 @@ paths:
               schema: {$ref: '#/components/schemas/Forecast'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/reports/forecast/candidates:
+    get:
+      operationId: getForecastBoard
+      tags: [reports]
+      summary: Each candidate behind a month's forecast and pipeline, per recruiter (your own only, unless you may see the revenue forecast)
+      description: >
+        One row per candidate now at a forecast stage (submitted to placed, a placement until it is invoiced) whose fee is expected in the month, by the same rules as /v1/reports/forecast: the job, the stage (and the category it falls under, such as Final Interview), the fee a placement would bring, and the forecast: the one typed over it, else the fee at the stage's weight. Totals per recruiter follow the rows. Values, forecasts and totals only with placements.fees:read; without it the rows have none.
+
+      x-permission: reports:read
+      parameters:
+        - {name: month, in: query, required: false, description: The month (this month unless given)., schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$', example: '2026-12'}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ForecastBoard'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/reports/forecast/candidates/{applicationId}:
+    parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/ApplicationId'}
+    put:
+      operationId: putForecastTyped
+      tags: [reports]
+      summary: Type over a candidate's worked-out forecast (kept while they stay at their stage)
+      description: >
+        For a candidate credited to you (anyone's with reports.forecast:read) who is in the forecast; needs placements.fees:read. The amount is in the currency of the candidate's fee (any when none could be worked out). It counts instead of the worked-out forecast until the candidate moves to another stage or it is set back. Audited without the amount.
+
+      x-permission: reports.forecast:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ForecastTypedInput'}
+      responses:
+        '204': {description: Saved}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      operationId: deleteForecastTyped
+      tags: [reports]
+      summary: Set a candidate's forecast back to the worked-out one
+      x-permission: reports.forecast:update
+      responses:
+        '204': {description: Set back (also when nothing was typed)}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/reports/performance:
     get:
       operationId: getPerformance
@@ -12884,6 +12939,7 @@ components:
         - privacy:record
         - problems:read
         - reports.forecast:read
+        - reports.forecast:update
         - reports.settings:manage
         - reports.team:read
         - reports:read
@@ -25228,7 +25284,7 @@ components:
         totals: {type: array, items: {$ref: '#/components/schemas/ForecastTotal'}}
     ForecastLine:
       type: object
-      required: [applicationId, candidateName, jobTitle, companyName, stage, recruiterId, recruiterName, month, currency, fee, percent, expected, feeFrom]
+      required: [applicationId, candidateName, jobTitle, companyName, stage, recruiterId, recruiterName, month, currency, fee, percent, worked, expected, typed, feeFrom]
       properties:
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
         candidateName: {type: string}
@@ -25241,13 +25297,22 @@ components:
         recruiterName: {type: string, nullable: true}
         month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
         currency: {$ref: '#/components/schemas/CurrencyCode'}
-        fee: {$ref: '#/components/schemas/DecimalAmount'}
+        fee:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/DecimalAmount'}]
+          description: null when none could be worked out and a forecast was typed.
         percent: {type: integer}
-        expected: {$ref: '#/components/schemas/DecimalAmount'}
+        worked:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/DecimalAmount'}]
+          description: The fee at the stage's weight; null with no fee.
+        expected: {allOf: [{$ref: '#/components/schemas/DecimalAmount'}], description: "What counts: the forecast typed over it, else worked."}
+        typed: {type: boolean, description: The forecast was typed over the worked-out one.}
         feeFrom:
           type: string
+          nullable: true
           enum: [placement, terms]
-          description: "placement: the fee recorded on the placement; terms: the client's rate applied to the job's salary budget."
+          description: "placement: the fee recorded on the placement; terms: the client's rate applied to the job's salary budget; null with no fee."
     ForecastGap:
       type: object
       required: [applicationId, candidateName, jobTitle, stage, reason]
@@ -25256,10 +25321,88 @@ components:
         candidateName: {type: string}
         jobTitle: {type: string}
         stage: {$ref: '#/components/schemas/ForecastStage'}
-        reason:
+        reason: {$ref: '#/components/schemas/ForecastGapReason'}
+    ForecastGapReason:
+      type: string
+      enum: [no_salary_budget, no_terms, no_rate]
+      description: "no_salary_budget: the job has none (or one per hour or day); no_terms: the client has no terms of business; no_rate: none of the client's rates fits the salary."
+    ForecastBoardRow:
+      type: object
+      required: [applicationId, candidateId, candidateName, jobId, jobTitle, companyName, stage, stageLabel, percent, currency, value, valueFrom, worked, forecast, typed, gap]
+      properties:
+        applicationId: {$ref: '#/components/schemas/ApplicationId'}
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string}
+        jobId: {$ref: '#/components/schemas/JobOrderId'}
+        jobTitle: {type: string}
+        companyName: {type: string}
+        stage: {$ref: '#/components/schemas/ForecastStage'}
+        stageLabel: {type: string, description: "The category the candidate's stage falls under, as Settings names it (e.g. Final Interview)."}
+        percent: {type: integer, description: The stage's weight.}
+        currency:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/CurrencyCode'}]
+          description: null without placements.fees:read, or with no value and no typed forecast.
+        value:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/DecimalAmount'}]
+          description: The fee a placement would bring; null without placements.fees:read or when none could be worked out (gap says why).
+        valueFrom:
           type: string
-          enum: [no_salary_budget, no_terms, no_rate]
-          description: "no_salary_budget: the job has none (or one per hour or day); no_terms: the client has no terms of business; no_rate: none of the client's rates fits the salary."
+          nullable: true
+          enum: [placement, terms]
+          description: "placement: the fee recorded on the placement; terms: the client's rate on the job's salary budget."
+        worked:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/DecimalAmount'}]
+          description: The value at the stage's weight (the worked-out forecast).
+        forecast:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/DecimalAmount'}]
+          description: "What counts: the forecast typed over it, else worked; null when neither."
+        typed: {type: boolean, description: 'The forecast was typed over the worked-out one (false without placements.fees:read).'}
+        gap:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ForecastGapReason'}]
+          description: Why no value could be worked out (null without placements.fees:read).
+    ForecastBoardRecruiter:
+      type: object
+      required: [recruiterId, recruiterName, totals, rows]
+      properties:
+        recruiterId:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/UserId'}]
+        recruiterName: {type: string, nullable: true, description: null when no recruiter is credited and the job has no owner.}
+        totals:
+          type: array
+          description: "Per currency: expected is the forecast, full the pipeline value (the fees before weighting). Empty without placements.fees:read."
+          items: {$ref: '#/components/schemas/ForecastTotal'}
+        rows:
+          type: array
+          description: Placed first, then offer, interview and submitted; the most forecast first.
+          items: {$ref: '#/components/schemas/ForecastBoardRow'}
+    ForecastBoard:
+      type: object
+      required: [month, months, moneyShown, mayType, recruiters]
+      properties:
+        month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+        months:
+          type: array
+          description: This month and every later one with a candidate in it (for you to choose from), in order.
+          items: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+        moneyShown: {type: boolean, description: "Values, forecasts and totals are shown (placements.fees:read)."}
+        mayType: {type: boolean, description: You may type over these candidates' forecasts.}
+        recruiters:
+          type: array
+          description: Each recruiter with a candidate in the month (only you, unless you may see the revenue forecast), the most forecast first.
+          items: {$ref: '#/components/schemas/ForecastBoardRecruiter'}
+    ForecastTypedInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: {$ref: '#/components/schemas/DecimalAmount'}
+        currency: {$ref: '#/components/schemas/CurrencyCode'}
     Forecast:
       type: object
       required: [months, recruiters, lines, gaps, stageWeights]
@@ -26779,6 +26922,11 @@ x-permissions:
     description: See the revenue forecast (fees expected from the pipeline); it also needs placements.fees:read.
     sensitive: true
     roles: [owner, admin]
+  reports.forecast:update:
+    module: reports
+    description: Type over the forecast of a candidate credited to you (anyone's with reports.forecast:read), or set it back to the worked-out one; it also needs placements.fees:read.
+    sensitive: true
+    roles: [owner, admin, recruiter]
   reports.settings:manage:
     module: reports
     description: Set activity targets (per user, or one for everyone; for calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews, placements and each stage category) and the forecast's weight for each stage.
@@ -27547,7 +27695,7 @@ x-modules:
   - name: rates
     description: 'Daily exchange rates to the ringgit (MYR) from Bank Negara Malaysia''s open API, fetched by the Go worker once a day. They are the same for every company (one shared table, read-only to companies). The browser converts a salary with them ("≈ RM 15,840" beside an INR figure): no salary is sent to the server for converting.'
   - name: reports
-    description: 'How the business is doing over a period: how far candidates get (pipeline conversion), which sources bring candidates who get hired, placements and fees per recruiter, and how long jobs take to fill; each recruiter''s activity (calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews arranged, placements) against the targets set for them; and the fees expected from the open pipeline, weighted by stage. Reports read other modules'' records; they keep only the targets and the forecast''s stage weights.'
+    description: 'How the business is doing over a period: how far candidates get (pipeline conversion), which sources bring candidates who get hired, placements and fees per recruiter, and how long jobs take to fill; each recruiter''s activity (calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews arranged, placements) against the targets set for them; and the fees expected from the open pipeline, weighted by stage (or typed over), with each recruiter''s candidates behind it. Reports read other modules'' records; they keep only the targets, the forecast''s stage weights and the forecasts typed over the worked-out ones.'
   - name: scheduling
     description: Booking links. Each user sets when they take calls (weekly hours in their time zone) and may give the private calendar address Google Calendar or Outlook offers, so their own meetings count as busy. A booking link, inserted into an email to a candidate, opens a public page with the free times; the candidate picks one, and both get a calendar invitation (an .ics invite that Gmail and Outlook add to the calendar), which blocks the time. Interviews the user is on and their other bookings count as busy too. The candidate can move the time with the same link; the user can cancel it.
   - name: settings

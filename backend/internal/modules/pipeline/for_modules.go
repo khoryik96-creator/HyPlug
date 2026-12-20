@@ -21,6 +21,7 @@ import (
 // Brief is an application as other modules show it (interviews, placements).
 type Brief struct {
 	ID, Stage                  string
+	Category                   string // the category its stage falls under ("" when none; filled by AtStages)
 	JobID, JobTitle            string
 	CompanyID, CompanyName     string
 	CandidateID, CandidateName string
