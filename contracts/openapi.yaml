@@ -13530,7 +13530,7 @@ components:
         person: {type: string, maxLength: 200, description: "The person the page is about (a LinkedIn profile's name), to take out of the text."}
     AssistantAnswer:
       type: object
-      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, read, people, createdAt, answeredAt]
+      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, read, people, actions, createdAt, answeredAt]
       properties:
         id: {$ref: '#/components/schemas/AssistantAnswerId'}
         subjectType: {$ref: '#/components/schemas/AssistantSubjectType'}
@@ -13547,8 +13547,44 @@ components:
           maxItems: 400
           description: "Bola (1.215.0): who each \"Candidate n\" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers."
           items: {$ref: '#/components/schemas/AssistantPerson'}
+        actions:
+          type: array
+          maxItems: 5
+          description: >
+            Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.
+
+          items: {$ref: '#/components/schemas/AssistantAction'}
         createdAt: {type: string, format: date-time}
         answeredAt: {type: string, format: date-time, nullable: true}
+    AssistantActionKind:
+      type: string
+      description: >
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on.
+
+      enum: [note, remind, move]
+    AssistantAction:
+      type: object
+      additionalProperties: false
+      required: [kind, label, candidateId, text]
+      properties:
+        kind: {$ref: '#/components/schemas/AssistantActionKind'}
+        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people."}
+        candidateId: {type: string, maxLength: 40}
+        text: {type: string, maxLength: 2000, description: "The note (note, remind); for move, why (may be empty)."}
+        due: {type: string, format: date, description: "remind: the day of the reminder."}
+        stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
+        job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
+    AssistantProposal:
+      type: object
+      additionalProperties: false
+      required: [kind, label, text]
+      properties:
+        kind: {$ref: '#/components/schemas/AssistantActionKind'}
+        label: {type: string, maxLength: 20}
+        text: {type: string, maxLength: 2000}
+        due: {type: string, format: date}
+        stage: {type: string, maxLength: 80}
+        job: {type: string, maxLength: 200}
     AssistantPerson:
       type: object
       required: [label, candidateId, name]
@@ -13777,6 +13813,11 @@ components:
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
+        actions:
+          type: array
+          maxItems: 5
+          description: "What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people."
+          items: {$ref: '#/components/schemas/AssistantProposal'}
     AuditActionFilter:
       type: string
       description: One action or kind of action, or several separated by commas (at most 20).

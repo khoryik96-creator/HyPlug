@@ -8641,10 +8641,43 @@ export interface components {
             read: string | null;
             /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
             people: components["schemas"]["AssistantPerson"][];
+            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
+            actions: components["schemas"]["AssistantAction"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             answeredAt: string | null;
+        };
+        /**
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on.
+         * @enum {string}
+         */
+        AssistantActionKind: "note" | "remind" | "move";
+        AssistantAction: {
+            kind: components["schemas"]["AssistantActionKind"];
+            /** @description "Candidate 2": who it is for, as in the answer's people. */
+            label: string;
+            candidateId: string;
+            /** @description The note (note, remind); for move, why (may be empty). */
+            text: string;
+            /**
+             * Format: date
+             * @description remind: the day of the reminder.
+             */
+            due?: string;
+            /** @description move: the stage's name, as Bola wrote it (matched to the job's stages). */
+            stage?: string;
+            /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. */
+            job?: string;
+        };
+        AssistantProposal: {
+            kind: components["schemas"]["AssistantActionKind"];
+            label: string;
+            text: string;
+            /** Format: date */
+            due?: string;
+            stage?: string;
+            job?: string;
         };
         AssistantPerson: {
             /** @description "Candidate 2" */
@@ -8837,6 +8870,8 @@ export interface components {
             model: string | null;
             inputTokens: number;
             outputTokens: number;
+            /** @description What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people. */
+            actions?: components["schemas"]["AssistantProposal"][];
         };
         /** @description One action or kind of action, or several separated by commas (at most 20). */
         AuditActionFilter: string;
