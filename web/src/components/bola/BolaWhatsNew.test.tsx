@@ -17,11 +17,12 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("what's new, asked of Bola (the owner: it could not say what's new on Bola or on the ATS)", () => {
   it("knows a question that asks what is new, and leaves others alone", () => {
-    for (const q of ["What's new on Bola?", "whats new on the ATS", "What’s new?", "What is new in HyPlug", "What has changed lately?",
+    for (const q of ["What's new on Bola?", "whats new on the ATS", "What’s new?", "What is new in HyPlug", "What has changed lately?", "What's the latest on Bola?", "anything new in the app?",
       "Any new features?", "latest updates please", "show me the release notes", "what's new in hyplug this week"]) {
       expect(asksWhatsNew(q), q).toBe(true);
     }
-    for (const q of ["Who needs a call today?", "Any new candidates for the Finance Manager job?", "Any updates on Dana Lim?", "Find me a new accountant"]) {
+    for (const q of ["Who needs a call today?", "Any new candidates for the Finance Manager job?", "Any updates on Dana Lim?", "Find me a new accountant",
+      "What's new with Dana Lim?", "what changed on her application?", "What's new for the Finance Manager job at Northwind Trading Sdn Bhd?"]) {
       expect(asksWhatsNew(q), q).toBe(false);
     }
   });

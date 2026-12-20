@@ -8,13 +8,20 @@ import { WHATS_NEW } from "../whatsNew/useWhatsNew";
 /** The most versions sent (as the contract allows), each as the panel shows it. */
 const MAX_SENT = 12;
 
+// HyPlug itself, by the names a recruiter uses: "what's new" about anything else (a candidate) is not about it.
+const APP = String.raw`(?:hyplug|hiring\s?plug|bola|(?:the\s+)?(?:ats|app|system|crm))`;
 const ASKS = new RegExp([
-  String.raw`\bwhat'?s\s+new\b`, String.raw`\bwhat\s+is\s+new\b`, String.raw`\bwhat(?:'s|\s+has)?\s+changed\b`,
+  String.raw`^\W*(?:so\s+|ok(?:ay)?\s+|hey\s+bola\W*)?(?:what'?s|what\s+is|anything)\s+new\W*$`, // "What's new?" on its own
+  String.raw`\b(?:what'?s|what\s+is|anything|something)\s+new\s+(?:on|in|with|for|about|at)\s+` + APP + String.raw`\b`,
+  String.raw`\b(?:what'?s|what\s+has|what)\s+changed\s+(?:on|in|with|for|about)\s+` + APP + String.raw`\b`,
+  String.raw`\bwhat(?:'s|\s+has)?\s+changed\s+(?:lately|recently)\b`,
   String.raw`\b(?:latest|recent|newest)\s+(?:updates?|versions?|releases?|features?|changes)\b`,
-  String.raw`\bnew\s+(?:features?|in\s+(?:hyplug|bola|the\s+(?:ats|app|system)))\b`, String.raw`\bchangelog\b`, String.raw`\brelease\s+notes\b`,
+  String.raw`\b(?:what'?s|what\s+is)\s+the\s+latest\s+(?:on|in|with)\s+` + APP + String.raw`\b`,
+  String.raw`\bnew\s+(?:features?|updates?|versions?)\b`, String.raw`\b(?:updates?|changes)\s+(?:on|in|to|of)\s+` + APP + String.raw`\b`,
+  String.raw`\bchangelog\b`, String.raw`\brelease\s+notes\b`,
 ].join("|"), "i");
 
-/** Whether the question asks what is new ("what's new on Bola?", "any new features?", "latest updates"). */
+/** Whether the question asks what is new in HyPlug ("what's new on Bola?", "any new features?", "latest updates"), not about a candidate. */
 export const asksWhatsNew = (question: string): boolean => ASKS.test(question.replace(/[‘’]/g, "'"));
 
 /** What's new to send with the question: only when it asks, the newest first. */
