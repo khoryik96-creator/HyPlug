@@ -824,6 +824,9 @@ paths:
       operationId: listAssistantAnswers
       tags: [assistant]
       summary: Your latest questions about one candidate, job or application, newest first
+      description: >
+        For a chat (Bola and Owl), the server also remembers what the chat is about, as record ids only (never names), for 30 days, re-read as you may see them at each question.
+
       x-permission: assistant:use
       parameters:
         - {name: subjectType, in: query, required: true, schema: {$ref: '#/components/schemas/AssistantSubjectType'}}
@@ -13575,6 +13578,11 @@ components:
           description: >
             Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them.
 
+        dropped:
+          type: boolean
+          description: >
+            Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page.
+
     AssistantWhatsNew:
       type: object
       additionalProperties: false
@@ -13631,12 +13639,21 @@ components:
             Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.
 
           items: {$ref: '#/components/schemas/AssistantAction'}
+        dropped: {$ref: '#/components/schemas/AssistantDropped'}
         createdAt: {type: string, format: date-time}
         answeredAt: {type: string, format: date-time, nullable: true}
+    AssistantDropped:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      description: The record dropped on Bola for this question (ids only; a candidate's name comes from people).
+      properties:
+        kind: {type: string, enum: [candidate, document, job, company, contact]}
+        id: {type: string, maxLength: 40}
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
 
       enum: [note, remind, move, remind_me]
     AssistantAction:

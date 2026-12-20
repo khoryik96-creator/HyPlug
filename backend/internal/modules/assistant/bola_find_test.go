@@ -80,3 +80,17 @@ func TestBolaWritesOutTheCandidatesFoundAsLabelsWithWhy(t *testing.T) {
 	sections, _ = DeskSections(Desk{Found: &Found{}}, nil, deskNow, time.UTC)
 	assert.NotContains(t, deskWords(sections), "None looked for", "not asked: no section")
 }
+
+// "Which one fits the Northwind job?" names no title: the client's only open
+// job (1.240.0); none when the client has two; a title still wins.
+func TestJobAskedByClientWithOneOpenJob(t *testing.T) {
+	jobs := []OpenJobRef{
+		{ID: "jo_1", Title: "Finance Manager", Company: "Northwind Trading Sdn Bhd"},
+		{ID: "jo_2", Title: "Driver", Company: "Bluewater Logistics"},
+		{ID: "jo_3", Title: "Accounts Executive", Company: "Bluewater Logistics"},
+	}
+	assert.Equal(t, "jo_1", JobAsked("which one fits the Northwind Trading Sdn Bhd job better?", jobs))
+	assert.Equal(t, "", JobAsked("which one fits the Bluewater Logistics job better?", jobs), "two open jobs: none")
+	assert.Equal(t, "jo_3", JobAsked("is she a fit for Bluewater Logistics' accounts executive role?", jobs), "a title still wins")
+	assert.Equal(t, "", JobAsked("which one fits better?", jobs))
+}

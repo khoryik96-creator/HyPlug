@@ -1,11 +1,13 @@
 package assistant
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
@@ -35,4 +37,24 @@ func TestRemindMeKeepsADayWordsAndATimeOfDay(t *testing.T) {
 		assert.Empty(t, a.CandidateId)
 		assert.Empty(t, a.Label)
 	}
+}
+
+// There is no export, download or file offer: a proposal of any other kind is
+// dropped, and proposed keeps only labels of the answer's people.
+func TestActionsForDropsUnknownKinds(t *testing.T) {
+	var proposals []api.AssistantProposal
+	require.NoError(t, json.Unmarshal([]byte(`[{"kind":"export","label":"Candidate 1","text":"all as csv"},{"kind":"note","label":"Candidate 1","text":"Called"},{"kind":"note","label":"Candidate 3","text":"x"}]`), &proposals))
+	got := ActionsFor(proposals, []string{"cand_a"})
+	require.Len(t, got, 1)
+	assert.Equal(t, api.AssistantActionKindNote, got[0].Kind)
+
+	job := api.AssistantAnsweredJob{Actions: &proposals}
+	raw, err := proposed(job, []string{"cand_a"}, false)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"kind":"note","label":"Candidate 1","candidateId":"cand_a","text":"Called"}]`, string(raw))
+	raw, err = proposed(job, []string{"cand_a"}, true)
+	require.NoError(t, err)
+	assert.Equal(t, "[]", string(raw), "already answered, or forgotten")
+	raw, _ = proposed(api.AssistantAnsweredJob{}, []string{"cand_a"}, false)
+	assert.Equal(t, "[]", string(raw))
 }

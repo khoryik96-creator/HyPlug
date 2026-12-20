@@ -906,6 +906,22 @@ class AssistantPage(BaseModel):
     ] = None
 
 
+class Kind(StrEnum):
+    candidate = "candidate"
+    document = "document"
+    job = "job"
+    company = "company"
+    contact = "contact"
+
+
+class AssistantDropped(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Kind
+    id: Annotated[str, Field(max_length=40)]
+
+
 class AssistantActionKind(StrEnum):
     note = "note"
     remind = "remind"
@@ -1716,7 +1732,7 @@ class CalendarPushJob(BaseModel):
     connectionId: str
 
 
-class Kind(StrEnum):
+class Kind1(StrEnum):
     interview = "interview"
     booking = "booking"
 
@@ -1725,7 +1741,7 @@ class CalendarSourceJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    kind: Kind
+    kind: Kind1
     sourceId: str
 
 
@@ -2154,7 +2170,7 @@ class CandidateMerge(BaseModel):
     version: Annotated[int, Field(description="The version of the candidate you keep.", ge=1)]
 
 
-class Kind1(StrEnum):
+class Kind2(StrEnum):
     name = "name"
     email = "email"
     phone = "phone"
@@ -3283,7 +3299,7 @@ class Tier(StrEnum):
     C = "C"
 
 
-class Kind2(StrEnum):
+class Kind3(StrEnum):
     profile = "profile"
     same_name = "same_name"
     similar_name = "similar_name"
@@ -5860,7 +5876,7 @@ class Microsoft(StrEnum):
     required = "required"
 
 
-class Kind3(StrEnum):
+class Kind4(StrEnum):
     invite = "invite"
     reset = "reset"
     reconnect = "reconnect"
@@ -5874,7 +5890,7 @@ class AuthLink(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind3,
+        Kind4,
         Field(
             description="reconnect: an owner's link to connect a Microsoft account (/v1/auth/microsoft/start with invite); no password is chosen with it."
         ),
@@ -10163,7 +10179,7 @@ class ProblemKind(StrEnum):
     companion = "companion"
 
 
-class Kind4(StrEnum):
+class Kind5(StrEnum):
     page_crash = "page_crash"
     page_error = "page_error"
     promise_rejection = "promise_rejection"
@@ -10190,7 +10206,7 @@ class ProblemReport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    kind: Kind4
+    kind: Kind5
     message: Annotated[
         str | None, Field(description="The error's message (not for the companion).", max_length=2000)
     ] = None
@@ -11484,6 +11500,12 @@ class AssistantQuestion(BaseModel):
             max_length=12,
         ),
     ] = None
+    dropped: Annotated[
+        bool | None,
+        Field(
+            description='Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page.\n'
+        ),
+    ] = None
 
 
 class AssistantAnswer(BaseModel):
@@ -11516,6 +11538,7 @@ class AssistantAnswer(BaseModel):
             max_length=5,
         ),
     ]
+    dropped: AssistantDropped | None = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
 
@@ -12506,7 +12529,7 @@ class HrScanJoined(BaseModel):
 
 class HrScanMatch(BaseModel):
     kind: Annotated[
-        Kind2,
+        Kind3,
         Field(
             description='profile = the same LinkedIn profile (them); same_name = the same name, in any order (titles, bin/binti and the like aside); similar_name = one name inside the other ("Aisyah Ahmad", "Nur Aisyah binti Ahmad").\n'
         ),
@@ -14696,7 +14719,7 @@ class ScreeningCallResult(BaseModel):
 
 class CandidateFindSearch(BaseModel):
     text: Annotated[str, Field(description="The search as typed.")]
-    kind: Kind1
+    kind: Kind2
     company: Annotated[str | None, Field(description='From "name - company".')]
     error: Annotated[str | None, Field(description="Why it could not be run as typed (nothing is searched).")]
     items: Annotated[list[CandidateFound], Field(description="The matches (at most 10).")]

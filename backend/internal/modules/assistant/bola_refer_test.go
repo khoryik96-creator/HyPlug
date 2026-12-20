@@ -1,0 +1,132 @@
+package assistant
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+const (
+	dana = "cand_dana"
+	arif = "cand_arif"
+	cara = "cand_cara"
+	mei  = "cand_mei"
+	// the web's fixed question for a dropped candidate (bolaDrop.ts)
+	dropQuestion = "Summarise this candidate and match them to my open jobs"
+)
+
+// Who "her", "them", "this candidate" and "the one I dropped" mean, rule by
+// rule, against what the chat remembers and the page open now.
+func TestResolvePrecedence(t *testing.T) {
+	type want struct {
+		ids             []string
+		onPage          bool
+		primary, why    string
+		secondary, why2 string
+		plural          []string
+		document, docOf string
+		screen          *Screen
+	}
+	dropped := Focus{Candidates: []string{dana}, By: focusDrop}
+	chatOn := func(page string) Focus { return Focus{Candidates: []string{dana, arif, cara}, Page: page} }
+	cases := []struct {
+		name     string
+		question string
+		prev     Focus
+		fresh    bool
+		q        Question
+		page     bool
+		want     want
+	}{
+		{"a drop is its own subject", dropQuestion, Focus{}, true, Question{OnPage: dana, Dropped: true},
+			false, want{onPage: true, primary: dana, why: whyDropped}},
+		{"a dropped CV is read in place of the newest", dropQuestion, Focus{}, true, Question{OnPage: dana, Document: "doc_1", Dropped: true},
+			false, want{onPage: true, primary: dana, why: whyDropped, document: "doc_1", docOf: dana}},
+		{"F only: her is the chat's", "what's her notice period?", chatOn(""), true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyChat}},
+		{"P only: her is the page's", "what's her notice period?", Focus{}, true, Question{OnPage: arif},
+			false, want{onPage: true, primary: arif, why: whyScreen}},
+		{"P == F: the page's", "what's her notice period?", chatOn(dana), true, Question{OnPage: dana},
+			false, want{onPage: true, primary: dana, why: whyScreen}},
+		{"P != F, not moved since: F first, P too", "what's her notice period?", chatOn(arif), true, Question{OnPage: arif},
+			false, want{ids: []string{dana}, onPage: true, primary: dana, why: whyChat, secondary: arif, why2: whyScreen}},
+		{"P != F after a drop: F first", "what's her notice period?", dropped, true, Question{OnPage: arif},
+			false, want{ids: []string{dana}, onPage: true, primary: dana, why: whyDropped, secondary: arif, why2: whyScreen}},
+		{"P opened after F: P first, F too", "what's her notice period?", chatOn(mei), true, Question{OnPage: arif},
+			false, want{ids: []string{dana}, onPage: true, primary: arif, why: whyScreen, secondary: dana, why2: whyChat}},
+		{"compare them: the chat's, in order", "compare them", chatOn(""), true, Question{},
+			false, want{ids: []string{dana, arif, cara}, plural: []string{dana, arif, cara}}},
+		{"which one: the chat's, P within the cap", "which one fits the Northwind job better?", Focus{Candidates: []string{dana, arif}}, true, Question{OnPage: mei},
+			false, want{ids: []string{dana, arif}, onPage: true, plural: []string{dana, arif, mei}}},
+		{"both takes two", "are both available next month?", chatOn(""), true, Question{},
+			false, want{ids: []string{dana, arif}, plural: []string{dana, arif}}},
+		{"the one I dropped: the drop", "is the one I dropped a fit for the Senior Auditor job?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped}},
+		{"the CV I dropped: its candidate and the CV", "does the CV I dropped mention SAP?", Focus{Dropped: &FocusRecord{Kind: "document", ID: "doc_1", Of: dana}}, true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped, document: "doc_1", docOf: dana}},
+		{"the job I dropped: the screen record", "find more candidates for the job I dropped", Focus{Dropped: &FocusRecord{Kind: "job", ID: "jo_1"}}, true, Question{},
+			false, want{screen: &Screen{Type: "job", ID: "jo_1"}}},
+		{"a page binds no pronoun", "is she senior enough?", chatOn(""), true, Question{},
+			true, want{}},
+		{"a page still finds the one I dropped", "is the one I dropped a fit for this role?", Focus{Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{},
+			true, want{ids: []string{dana}, primary: dana, why: whyDropped}},
+		{"a stale focus binds no pronoun", "what's her notice period?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, false, Question{},
+			false, want{}},
+		{"a stale focus still has its drop", "is the one I dropped available?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, false, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyDropped}},
+		{"about nobody", "how many jobs are open?", chatOn(""), true, Question{},
+			false, want{}},
+		{"this candidate with P: P only", "is this candidate a fit?", chatOn(""), true, Question{OnPage: arif},
+			false, want{onPage: true, primary: arif, why: whyScreen}},
+		{"this candidate without P: F", "is this candidate a fit?", chatOn(""), true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyChat}},
+		{"her CV: the one dropped", "does her CV mention SAP?", Focus{Candidates: []string{dana}, Document: "doc_1", DocumentOf: dana}, true, Question{},
+			false, want{ids: []string{dana}, primary: dana, why: whyChat, document: "doc_1", docOf: dana}},
+		{"this job after leaving its page", "find more candidates for this job", Focus{Screen: &FocusRecord{Kind: "job", ID: "jo_1"}}, true, Question{},
+			false, want{screen: &Screen{Type: "job", ID: "jo_1"}}},
+		{"the job open now wins", "find more candidates for this job", Focus{Screen: &FocusRecord{Kind: "job", ID: "jo_1"}}, true, Question{Screen: &Screen{Type: "job", ID: "jo_2"}},
+			false, want{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Resolve(c.question, c.prev, c.fresh, c.q, c.page)
+			assert.Equal(t, c.want.ids, got.IDs, "ids")
+			assert.Equal(t, c.want.onPage, got.OnPage, "on page")
+			assert.Equal(t, c.want.primary, got.Primary, "primary")
+			assert.Equal(t, c.want.why, got.PrimaryWhy)
+			assert.Equal(t, c.want.secondary, got.Secondary, "secondary")
+			assert.Equal(t, c.want.why2, got.SecondaryWhy)
+			assert.Equal(t, c.want.plural, got.Plural, "plural")
+			assert.Equal(t, c.want.document, got.Document, "document")
+			assert.Equal(t, c.want.docOf, got.DocumentOf)
+			assert.Equal(t, c.want.screen, got.Screen, "screen")
+		})
+	}
+}
+
+func TestResolveNotesAQuestionWithoutPronounIsWeak(t *testing.T) {
+	r := Resolve("notice period?", Focus{Candidates: []string{dana}}, true, Question{}, false)
+	assert.Equal(t, []string{dana}, r.IDs)
+	assert.True(t, r.Weak, "read only when nobody is named")
+	assert.False(t, Resolve("what's her notice period?", Focus{Candidates: []string{dana}}, true, Question{}, false).Weak)
+}
+
+func TestScreenAskedIsNarrow(t *testing.T) {
+	for _, q := range []string{"find more candidates for this job", "how is that client doing?"} {
+		assert.True(t, ScreenAsked(q), q)
+	}
+	for _, q := range []string{"is it good?", "what do they think?", "is she there?"} {
+		assert.False(t, ScreenAsked(q), q)
+	}
+}
+
+func TestWithRefsNamesOnlyWhoWasRead(t *testing.T) {
+	r := &Read{People: []ReadPerson{{Candidate: Candidate{ID: arif}}}, OnPage: arif}
+	withRefs(r, Refer{Primary: dana, PrimaryWhy: whyChat, Secondary: arif, SecondaryWhy: whyScreen, Plural: []string{dana, arif}})
+	assert.Empty(t, r.Also, "no one meant: not read, never mentioned")
+	assert.Equal(t, arif, r.Meant, "them, with one read: that one")
+	assert.Empty(t, r.Plural)
+	both := &Read{People: []ReadPerson{{Candidate: Candidate{ID: dana}}, {Candidate: Candidate{ID: arif}}}}
+	withRefs(both, Refer{Primary: dana, PrimaryWhy: whyDropped, Secondary: arif, SecondaryWhy: whyScreen})
+	assert.Equal(t, []string{dana, whyDropped, arif, whyScreen}, []string{both.Meant, both.MeantWhy, both.Also, both.AlsoWhy})
+}

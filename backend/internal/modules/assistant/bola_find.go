@@ -76,6 +76,8 @@ type OpenJobRef struct{ ID, Title, Company string }
 // JobAsked is the open job a question names (its id, "" for none): the one
 // whose whole title it holds, the longest title first; of jobs with the same
 // title, the one whose client it names too, else the first (the newest).
+// With no title held, the only open job of the one client it names
+// ("which one fits the Northwind job?", 1.240.0); none when it has more.
 func JobAsked(question string, jobs []OpenJobRef) string {
 	q := words(question)
 	// The clients it names, as the client history reads them: by the whole
@@ -97,6 +99,17 @@ func JobAsked(question string, jobs []OpenJobRef) string {
 		client := slices.Contains(named, strings.TrimSpace(j.Company))
 		if len(t) > bestLen || (len(t) == bestLen && client && !bestClient) {
 			best, bestLen, bestClient = j.ID, len(t), client
+		}
+	}
+	if best == "" && len(named) == 1 {
+		var of []string
+		for _, j := range jobs {
+			if strings.TrimSpace(j.Company) == named[0] {
+				of = append(of, j.ID)
+			}
+		}
+		if len(of) == 1 {
+			best = of[0]
 		}
 	}
 	return best

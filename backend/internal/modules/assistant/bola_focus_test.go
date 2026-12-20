@@ -1,0 +1,117 @@
+package assistant
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
+)
+
+func readOf(ids ...string) *Read {
+	r := &Read{}
+	for _, id := range ids {
+		r.People = append(r.People, ReadPerson{Candidate: Candidate{ID: id}})
+	}
+	return r
+}
+
+func TestNextFocusRollsTheCandidatesNewestFirst(t *testing.T) {
+	f := NextFocus(Focus{Candidates: []string{arif, cara}}, true, Question{}, readOf(mei, cara), nil, nil, Refer{}, false)
+	assert.Equal(t, []string{mei, cara, arif}, f.Candidates, "newest first, no duplicates, at most 3")
+	f = NextFocus(Focus{Candidates: []string{arif, cara}}, true, Question{}, readOf(mei, dana), nil, nil, Refer{Primary: dana}, false)
+	assert.Equal(t, []string{dana, mei, arif}, f.Candidates, "the one meant first")
+}
+
+func TestNextFocusSetsThePageOnlyWhenItsCandidateChanges(t *testing.T) {
+	drop := NextFocus(Focus{}, true, Question{OnPage: dana, Dropped: true}, readOf(dana), nil, nil, Refer{Primary: dana}, false)
+	assert.Equal(t, focusDrop, drop.By)
+	assert.Empty(t, drop.Page, "a drop is not the page open")
+	assert.Equal(t, &FocusRecord{Kind: "candidate", ID: dana}, drop.Dropped)
+
+	follow := NextFocus(drop, true, Question{OnPage: arif}, readOf(dana, arif), nil, nil, Refer{Primary: dana}, false)
+	assert.Empty(t, follow.By, "the first follow-up after a drop")
+	assert.Equal(t, arif, follow.Page, "learns the page open")
+
+	again := NextFocus(follow, true, Question{OnPage: cara}, readOf(dana), nil, nil, Refer{Primary: dana}, false)
+	assert.Equal(t, arif, again.Page, "the same candidate: the page stays")
+
+	moved := NextFocus(follow, true, Question{OnPage: cara}, readOf(cara), nil, nil, Refer{Primary: cara}, false)
+	assert.Equal(t, cara, moved.Page)
+
+	owl := NextFocus(drop, true, Question{}, readOf(dana), nil, nil, Refer{Primary: dana}, true)
+	assert.Equal(t, focusDrop, owl.By, "an Owl page turn never learns a page")
+	assert.Empty(t, owl.Page)
+	owlNew := NextFocus(drop, true, Question{}, readOf(arif), nil, nil, Refer{}, true)
+	assert.Empty(t, owlNew.Page)
+}
+
+func TestNextFocusKeepsTheDropUntilTheNext(t *testing.T) {
+	f := NextFocus(Focus{}, true, Question{OnPage: dana, Document: "doc_1", Dropped: true}, readOf(dana), nil, nil, Refer{Primary: dana, Document: "doc_1", DocumentOf: dana}, false)
+	assert.Equal(t, &FocusRecord{Kind: "document", ID: "doc_1", Of: dana}, f.Dropped)
+	assert.Equal(t, "doc_1", f.Document)
+	for range 25 {
+		f = NextFocus(f, true, Question{}, nil, nil, nil, Refer{}, false)
+	}
+	assert.Equal(t, &FocusRecord{Kind: "document", ID: "doc_1", Of: dana}, f.Dropped, "kept through 25 questions")
+	f = NextFocus(f, true, Question{Screen: &Screen{Type: ScreenJob, ID: "jo_1"}, Dropped: true}, nil, &Screen{Type: ScreenJob, ID: "jo_1"}, &OnScreen{Type: ScreenJob}, Refer{}, false)
+	assert.Equal(t, &FocusRecord{Kind: ScreenJob, ID: "jo_1"}, f.Dropped, "replaced by a new drop")
+}
+
+func TestNextFocusDropsTheCVOnceItsCandidateGoes(t *testing.T) {
+	f := Focus{Candidates: []string{dana}, Document: "doc_1", DocumentOf: dana}
+	f = NextFocus(f, true, Question{}, readOf(arif, cara), nil, nil, Refer{}, false)
+	assert.Equal(t, "doc_1", f.Document, "still in c")
+	f = NextFocus(f, true, Question{}, readOf(mei), nil, nil, Refer{}, false)
+	assert.Empty(t, f.Document, "gone from c")
+	assert.Empty(t, f.DocumentOf)
+}
+
+func TestNextFocusRemembersOnlyAScreenRecordRead(t *testing.T) {
+	job := &Screen{Type: ScreenJob, ID: "jo_1"}
+	assert.Nil(t, NextFocus(Focus{}, true, Question{}, nil, job, nil, Refer{}, false).Screen, "not read")
+	assert.Nil(t, NextFocus(Focus{}, true, Question{}, nil, job, &OnScreen{NotRead: true}, Refer{}, false).Screen, "one they may not see")
+	assert.Equal(t, &FocusRecord{Kind: ScreenJob, ID: "jo_1"}, NextFocus(Focus{}, true, Question{}, nil, job, &OnScreen{Type: ScreenJob}, Refer{}, false).Screen)
+}
+
+func TestNextFocusFromAStaleOneKeepsOnlyTheDrop(t *testing.T) {
+	stale := Focus{Candidates: []string{arif}, Page: arif, Document: "doc_1", DocumentOf: arif, Screen: &FocusRecord{Kind: ScreenJob, ID: "jo_1"}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}
+	assert.Equal(t, Focus{Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, NextFocus(stale, false, Question{}, nil, nil, nil, Refer{}, false))
+}
+
+func TestFocusFitsItsColumn(t *testing.T) {
+	id := func(prefix string) string { return prefix + strings.Repeat("z", 36) }
+	f := NextFocus(Focus{Candidates: []string{id("cand_"), "cand_" + strings.Repeat("y", 36)}, Screen: &FocusRecord{Kind: ScreenContact, ID: id("cont_")}},
+		true, Question{OnPage: "cand_" + strings.Repeat("x", 36), Document: id("doc_"), Dropped: true},
+		readOf("cand_"+strings.Repeat("x", 36)), nil, nil, Refer{Primary: "cand_" + strings.Repeat("x", 36), Document: id("doc_"), DocumentOf: "cand_" + strings.Repeat("x", 36)}, false)
+	require.Len(t, f.Candidates, 3)
+	assert.LessOrEqual(t, len(marshalFocus(f)), focusMax)
+	assert.Equal(t, "{}", string(marshalFocus(Focus{})))
+}
+
+func TestLastFocusReadsTheNewestValidOne(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	row := func(focus string, age time.Duration, status string) store.AssistantAnswer {
+		return store.AssistantAnswer{Focus: []byte(focus), CreatedAt: now.Add(-age), Status: status}
+	}
+	good, _ := json.Marshal(Focus{Candidates: []string{dana, "usr_01abc"}, Screen: &FocusRecord{Kind: ScreenJob, ID: "cand_x"}})
+	f, fresh := LastFocus([]store.AssistantAnswer{row("{", time.Minute, "done"), row("{}", 2*time.Minute, "done"), row(string(good), time.Hour, "queued")}, now)
+	assert.True(t, fresh)
+	assert.Equal(t, []string{dana}, f.Candidates, "a malformed one skipped, a wrong prefix dropped")
+	assert.Nil(t, f.Screen, "a candidate's id as a job's")
+	_, fresh = LastFocus([]store.AssistantAnswer{row(string(good), 25*time.Hour, "done")}, now)
+	assert.False(t, fresh, "older than a day")
+	f, _ = LastFocus(nil, now)
+	assert.Equal(t, Focus{}, f)
+}
+
+func TestDroppedIDIsTheRecordDropped(t *testing.T) {
+	assert.Nil(t, droppedID(Question{OnPage: dana}))
+	assert.Equal(t, "doc_1", *droppedID(Question{OnPage: dana, Document: "doc_1", Dropped: true}))
+	assert.Equal(t, dana, *droppedID(Question{OnPage: dana, Dropped: true}))
+	assert.Equal(t, "comp_1", *droppedID(Question{Screen: &Screen{Type: ScreenCompany, ID: "comp_1"}, Dropped: true}))
+}

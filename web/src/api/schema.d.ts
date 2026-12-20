@@ -217,7 +217,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your latest questions about one candidate, job or application, newest first */
+        /**
+         * Your latest questions about one candidate, job or application, newest first
+         * @description For a chat (Bola and Owl), the server also remembers what the chat is about, as record ids only (never names), for 30 days, re-read as you may see them at each question.
+         */
         get: operations["listAssistantAnswers"];
         put?: never;
         /** Ask the assistant (answered in the background) */
@@ -8635,6 +8638,8 @@ export interface components {
             onScreen?: components["schemas"]["AssistantOnScreen"];
             /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
             whatsNew?: components["schemas"]["AssistantWhatsNew"][];
+            /** @description Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page. */
+            dropped?: boolean;
         };
         AssistantWhatsNew: {
             version: string;
@@ -8670,13 +8675,20 @@ export interface components {
             people: components["schemas"]["AssistantPerson"][];
             /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
             actions: components["schemas"]["AssistantAction"][];
+            dropped?: components["schemas"]["AssistantDropped"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             answeredAt: string | null;
         };
+        /** @description The record dropped on Bola for this question (ids only; a candidate's name comes from people). */
+        AssistantDropped: {
+            /** @enum {string} */
+            kind: "candidate" | "document" | "job" | "company" | "contact";
+            id: string;
+        };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
          * @enum {string}
          */
         AssistantActionKind: "note" | "remind" | "move" | "remind_me";

@@ -80,3 +80,25 @@ func TestBolaWritesOutTheCandidatesItRead(t *testing.T) {
 	assert.Contains(t, all.String(), "not their CVs: the recruiter may not read CVs")
 	assert.Contains(t, all.String(), "The job asked about: Job\nTitle: DevOps Engineer")
 }
+
+// Who "her" or "them" means (1.240.0) is said where the candidates read start.
+func TestBolaSaysWhoTheQuestionMeans(t *testing.T) {
+	labels := Labels{"cand_a", "cand_b", "cand_c"}
+	text := func(r *Read) string { return readSections(r, labels)[0].Text }
+	two := []ReadPerson{{Candidate: Candidate{ID: "cand_a"}}, {Candidate: Candidate{ID: "cand_b"}}}
+
+	dropped := text(&Read{People: two[:1], Meant: "cand_a", MeantWhy: whyDropped})
+	assert.Contains(t, dropped, "\nCandidate 1 is who \"this candidate\", \"him\" or \"her\" means (the one the recruiter dropped on Bola).")
+
+	also := text(&Read{People: two, OnPage: "cand_b", Meant: "cand_a", MeantWhy: whyChat, Also: "cand_b", AlsoWhy: whyScreen})
+	assert.Contains(t, also, "Candidate 1 is who \"this candidate\", \"him\" or \"her\" means (the candidate this chat is about).")
+	assert.Contains(t, also, "\nCandidate 2 is also read (open on the recruiter's screen): if the question plainly follows on from them, answer about them, and say which candidate you mean.")
+	assert.NotContains(t, also, "means them.", "never two people for \"her\"")
+
+	plural := text(&Read{People: append(two, ReadPerson{Candidate: Candidate{ID: "cand_c"}}), Plural: []string{"cand_a", "cand_b", "cand_c"}})
+	assert.Contains(t, plural, "\n\"Them\", \"both\" or \"which one\" means Candidate 1, Candidate 2 and Candidate 3 (who this chat is about).")
+
+	onPage := text(&Read{People: two[1:], OnPage: "cand_b", Meant: "cand_b", MeantWhy: whyScreen})
+	assert.True(t, strings.HasSuffix(onPage, "Answer about them by these labels.\nCandidate 2 is the candidate open on the recruiter's screen: \"this candidate\", \"him\" or \"her\" means them."), "unchanged, byte for byte: %q", onPage)
+	assert.Equal(t, onPage, text(&Read{People: two[1:], OnPage: "cand_b"}))
+}
