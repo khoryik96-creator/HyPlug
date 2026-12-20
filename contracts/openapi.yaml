@@ -396,7 +396,7 @@ x-error-codes:
   OFFICE_NOT_EDITABLE:
     module: cvformats
     status: 409
-    description: Only a formatted CV that HyPlug made, as a Word file, is edited in the Word-like editor.
+    description: Only a formatted CV that is a Word (.docx) file is edited in the Word-like editor (one HyPlug made or one the agency uploaded); the message says why this one is not (a PDF, an old .doc, not a formatted CV, or no room beside an uploaded one for its edit) and what to do instead.
   OFFICE_OFF:
     module: cvformats
     status: 409
@@ -4224,7 +4224,7 @@ paths:
       tags: [cvformats]
       summary: Open a formatted CV in the Word-like editor (ONLYOFFICE)
       description: >-
-        Returns what the browser gives the editor: its script and a signed configuration (the file and where to save it, for the editor on this server only). When the last person editing closes it, the editor sends the file back; it is saved in place of this one, the old one to the Bin (a blind CV only when it does not show the candidate's name, email or phone). Ask for the edit (GET) until it is saved, unchanged or refused.
+        Returns what the browser gives the editor: its script and a signed configuration (the file and where to save it, for the editor on this server only). When the last person editing closes it, the editor sends the file back; it is saved in place of this one, the old one to the Bin (a blind CV only when it does not show the candidate's name, email or phone). A formatted CV the agency uploaded (uploaded) stays as it was: the edit is saved beside it as a new formatted CV, so it opens only when the candidate has room for one more. Ask for the edit (GET) until it is saved, unchanged or refused.
       x-permission: cvformats:create
       responses:
         '200':
@@ -4240,7 +4240,15 @@ paths:
       operationId: getOfficeEdit
       tags: [cvformats]
       summary: How the last edit of a formatted CV in the Word-like editor went
+      description: >-
+        With key (the edit's key its POST gave), how that edit went, even when the CV was opened again since (an uploaded CV stays in place, so it can be at once): the answer's key says which edit it is about.
       x-permission: cvformats:create
+      parameters:
+        - name: key
+          in: query
+          required: false
+          schema: {type: string, maxLength: 128}
+          description: The key of the edit asked about (OfficeEdit.key from its POST).
       responses:
         '200':
           description: OK (editor is null)
@@ -12631,7 +12639,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     OfficeEditNotPossible:
-      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV HyPlug made as a Word file (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
+      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV that is a Word (.docx) file, or an uploaded one with no room for its edit beside it (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -17297,12 +17305,20 @@ components:
     OfficeEdit:
       type: object
       additionalProperties: false
-      required: [documentId, blind, state, savedDocumentId, message, updatedAt, editor]
+      required: [documentId, key, blind, uploaded, state, savedDocumentId, message, updatedAt, editor]
       properties:
         documentId: {$ref: '#/components/schemas/DocumentId'}
+        key:
+          type: string
+          description: >-
+            Which edit this is (people editing the CV at once share one): the browser asks how its own edit went with it (GET ?key=), and an answer about another edit means its own ended without HyPlug knowing how (the CV was opened again more than once since).
         blind:
           type: boolean
           description: A blind CV (checked for the candidate's name, email and phone before it is saved).
+        uploaded:
+          type: boolean
+          description: >-
+            A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)".
         state: {$ref: '#/components/schemas/OfficeEditState'}
         savedDocumentId:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]

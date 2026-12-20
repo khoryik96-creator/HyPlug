@@ -3,7 +3,9 @@
 // site's own address. Closing it sends it back: the server saves it in this
 // one's place (a blind CV only when it does not show the candidate) and says
 // how it went; this shows that, and offers to open it again when it was not
-// saved (HyPlug keeps that edit, and it is what opens next).
+// saved (HyPlug keeps that edit, and it is what opens next). A formatted CV
+// the agency uploaded opens too (1.238.0): it stays as it was, and the edit
+// is saved beside it as a new formatted CV, as the editor says.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -21,7 +23,8 @@ interface DocsAPI { DocEditor: new (id: string, config: Record<string, unknown>)
 declare global { interface Window { DocsAPI?: DocsAPI } }
 
 export const officeEditingKey = ["office-editing"] as const;
-export const officeEditKey = (documentId: string) => ["office-edit", documentId] as const;
+/** How one edit of a CV went (its key: the CV can be opened again before this one learns its outcome). */
+export const officeEditKey = (documentId: string, key: string) => ["office-edit", documentId, key] as const;
 
 /** Whether formatted CVs open in the Word-like editor on this server. */
 export function useOfficeEditing(enabled: boolean) {
@@ -63,7 +66,7 @@ export function loadOffice(scriptUrl: string, waitMs = LOAD_MS): Promise<DocsAPI
  * saves it. onClose says whether the editor had opened the file (only then is
  * there anything to save).
  */
-export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened: boolean, doc: Document) => void }) {
+export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened: boolean, doc: Document, key: string) => void }) {
   const queryClient = useQueryClient();
   const dialog = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -71,6 +74,8 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
   const [problem, setProblem] = useState<unknown>(null);
   const [ready, setReady] = useState(false);
   const [blind, setBlind] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
+  const [editKey, setEditKey] = useState(""); // which edit this is: its outcome is asked by it
   const [name, setName] = useState(doc.fileName); // renamed here: what it is saved and downloaded as
   const id = `office-${doc.id}`;
 
@@ -82,8 +87,8 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         const given: OfficeEditor | null = opened.editor;
         if (!given) throw new Error("The editor was not given.");
         // This edit, from now: never how an earlier one went.
-        queryClient.setQueryData(officeEditKey(doc.id), { ...opened, editor: null });
-        if (!life.gone) setBlind(opened.blind);
+        queryClient.setQueryData(officeEditKey(doc.id, opened.key), { ...opened, editor: null });
+        if (!life.gone) { setBlind(opened.blind); setUploaded(opened.uploaded); setEditKey(opened.key); }
         const docs = await loadOffice(given.scriptUrl);
         if (life.gone || !frame.current) return;
         editor.current = new docs.DocEditor(id, {
@@ -106,7 +111,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
 
   const [notesShown, setNotesShown, canReadNotes] = useCallNotesShown();
   useEffect(() => { dialog.current?.focus(); }, []);
-  const close = () => { onClose(ready, { ...doc, fileName: name }); }; // under the name it has now
+  const close = () => { onClose(ready && editKey !== "", { ...doc, fileName: name }, editKey); }; // under the name it has now
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">
@@ -122,6 +127,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         </header>
         <ErrorMessage error={problem} />
         {blind && <p className="muted small cv-editor-note">A blind CV: it is checked for the candidate's name, email and phone before it is saved.</p>}
+        {uploaded && <p className="muted small cv-editor-note">An uploaded CV: it stays as it was, and your changes are saved beside it as a new formatted CV, named as it is with “(edited)”.</p>}
         <div className="cv-editor-body">
           <div className="office-frame"><div id={id} ref={frame} /></div>
           {notesShown && <CallNotesAside candidateId={doc.candidateId} />}
@@ -138,8 +144,8 @@ const GIVE_UP_MS = 15 * 60_000;
  * How an edit went, after the editor is closed: saving, then gone when it
  * is saved (onSaved) or closed unchanged; why, when it was not saved.
  */
-export function OfficeSaving({ documentId, candidateId, onSaved, onOpenAgain, onDone }: {
-  documentId: string; candidateId: string; onSaved: (documentId: string) => void; onOpenAgain: () => void; onDone: () => void;
+export function OfficeSaving({ documentId, editKey, candidateId, onSaved, onOpenAgain, onDone }: {
+  documentId: string; editKey: string; candidateId: string; onSaved: (documentId: string) => void; onOpenAgain: () => void; onDone: () => void;
 }) {
   const queryClient = useQueryClient();
   // The editor still has it after a few minutes (others editing it too), or
@@ -150,14 +156,21 @@ export function OfficeSaving({ documentId, candidateId, onSaved, onOpenAgain, on
     const timers = [window.setTimeout(() => { setSlow(true); }, SLOW_MS), window.setTimeout(() => { setGivenUp(true); }, GIVE_UP_MS)];
     return () => { timers.forEach((t) => { window.clearTimeout(t); }); };
   }, []);
+  // This edit's own outcome, asked by its key: someone may open the CV again
+  // (an uploaded one stays in place) before this one learns how it went.
   const edit = useQuery({
-    queryKey: officeEditKey(documentId),
-    queryFn: async () => unwrap(await api.GET("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId } } })),
+    queryKey: officeEditKey(documentId, editKey),
+    queryFn: async () => unwrap(await api.GET("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId }, query: { key: editKey } } })),
     refetchOnMount: "always",
-    refetchInterval: (q) => (givenUp ? false : q.state.data?.state === "open" || !q.state.data ? (slow ? 10_000 : 1500) : false),
+    refetchInterval: (q) => (givenUp || (q.state.data && q.state.data.key !== editKey) ? false
+      : q.state.data?.state === "open" || !q.state.data ? (slow ? 10_000 : 1500) : false),
   });
-  const state = edit.data?.state;
-  const saved = edit.data?.savedDocumentId ?? null;
+  const other = edit.data !== undefined && edit.data.key !== editKey; // an answer about another edit: this one ended, how is not known
+  const state = other ? undefined : edit.data?.state;
+  const saved = other ? null : edit.data?.savedDocumentId ?? null;
+  useEffect(() => {
+    if (other) void queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
+  }, [other, candidateId, queryClient]);
   useEffect(() => {
     if (state === "saved" && saved) {
       void queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
@@ -168,6 +181,12 @@ export function OfficeSaving({ documentId, candidateId, onSaved, onOpenAgain, on
   }, [state, saved, candidateId, queryClient, onSaved, onDone]);
 
   if (edit.error) return <div className="edit-hint" role="alert"><ErrorMessage error={edit.error} /><IconButton label="Close" icon={<CloseIcon />} onClick={onDone} /></div>;
+  if (other) {
+    return <div className="edit-hint" role="status">
+      <span>Your edit has ended and the CV was opened again since: if your changes were saved, they show in the list.</span>
+      <IconButton label="Close" icon={<CloseIcon />} onClick={onDone} />
+    </div>;
+  }
   if (state === "refused" || state === "failed") {
     return <div className="edit-hint office-not-saved" role="alert">
       <span>Not saved: {edit.data?.message}</span>

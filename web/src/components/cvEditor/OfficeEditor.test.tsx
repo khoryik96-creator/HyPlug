@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
-import { ok, renderWithClient } from "../../test-utils";
+import { failure, ok, renderWithClient } from "../../test-utils";
 import { WORKING_EVENT } from "../SessionKeeper";
 import { loadOffice } from "./OfficeEditor";
 import { useEditCv } from "./useEditCv";
 
 const doc = { id: "doc_1", fileName: "Hyppies CV - Siti Aisyah.docx", source: "formatted" } as Schemas["Document"];
 const edit = (over: Partial<Schemas["OfficeEdit"]> = {}): Schemas["OfficeEdit"] => ({
-  documentId: "doc_1", blind: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
+  documentId: "doc_1", key: "doc_1-a1", blind: false, uploaded: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
 });
 const editor: Schemas["OfficeEditor"] = {
   scriptUrl: "/office/web-apps/apps/api/documents/api.js",
@@ -88,6 +88,45 @@ describe("a formatted CV in the Word-like editor", () => {
     await openIt();
     expect(screen.getByText("Blind")).toBeTruthy();
     expect(screen.getByText(/checked for the candidate's name, email and phone/)).toBeTruthy();
+  });
+
+  it("says an uploaded CV stays as it was, its edit saved beside it", async () => {
+    serve(edit({ editor, uploaded: true }));
+    await openIt();
+    expect(screen.getByText(/An uploaded CV: it stays as it was, and your changes are saved beside it as a new formatted CV/)).toBeTruthy();
+  });
+
+  it("says nothing of uploads for a CV HyPlug made", async () => {
+    serve(edit({ editor }));
+    await openIt();
+    expect(screen.queryByText(/An uploaded CV/)).toBeNull();
+  });
+
+  it("says plainly why a formatted CV does not open", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true }));
+    vi.spyOn(api, "POST").mockResolvedValue(failure("OFFICE_NOT_EDITABLE",
+      "This formatted CV is an old Word file (.doc), and the Word-like editor opens only .docx files: open it in Word, save it as a Word Document (.docx) and upload that as a formatted CV to edit it here.", undefined, 409));
+    renderWithClient(<Harness onSaved={vi.fn()} />);
+    await act(() => Promise.resolve());
+    fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("is an old Word file (.doc)");
+    expect(alert.textContent).toContain("save it as a Word Document (.docx)");
+    expect(made).toHaveLength(0);
+  });
+
+  it("asks how its own edit went, and is not shown another edit's outcome", async () => {
+    serve(edit({ editor }));
+    const onSaved = await openIt();
+    now = edit();
+    fireEvent.click(screen.getByRole("button", { name: "Close and save" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Saving your changes");
+    expect(api.GET).toHaveBeenCalledWith("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId: "doc_1" }, query: { key: "doc_1-a1" } } });
+    // Someone opened the CV again, twice since: a new edit, saved, but not this one.
+    now = edit({ key: "doc_1-c3", state: "saved", savedDocumentId: "doc_9" });
+    expect((await screen.findByText(/Your edit has ended and the CV was opened again since/, {}, { timeout: 4000 })).textContent).toContain("they show in the list");
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Not saved/)).toBeNull();
   });
 
   it("saves it on close, and shows the saved one", async () => {
