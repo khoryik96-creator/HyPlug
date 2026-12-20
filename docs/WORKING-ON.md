@@ -20,7 +20,7 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola remembers the conversation and dropped records (1.239.0)
+### Bola remembers the conversation and dropped records (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-remembers
 - Touches: assistant module (Bola chat sections), ai/ assistant_ask, web/src/components/bola (BolaChat, the dropped-record context)
@@ -28,7 +28,7 @@ How to write an entry (newest at the top, one per task):
 - State: starting
 - Next: Bola keeps earlier turns and the records dropped on it within a conversation. Tests, review, PR, merge when green.
 
-### Bola replies faster by voice (1.240.0)
+### Bola replies faster by voice (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-voice-faster (starts after 1.239.0)
 - Touches: web/src/components/bola/bolaVoice.ts and the speech path; Bola's answer timing
@@ -44,7 +44,7 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: search by the saved LinkedIn company page instead of the name filter; never stuck after "Find HR people"; the ball off the "Owner:" label; "Based in" place shown right.
 
-### Revenue forecast per recruiter, candidate by candidate (1.237.0)
+### Revenue forecast per recruiter, candidate by candidate (1.239.0, after the Word CV update)
 - Who: Claude (account A), a helper of session "relaxed-hopper"
 - Branch: claude/forecast-by-candidate
 - Touches: revenue forecast (placements/reports), its page in web/src
