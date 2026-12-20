@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { CloseIcon } from "../ActionIcons";
@@ -7,7 +7,7 @@ import type { TodayItem } from "../today/todayModel";
 import { plainTitle } from "../today/TodayRow";
 import { useTodayChoices } from "../today/useToday";
 import { BolaOrb } from "./BolaBall";
-import { type Nudges, nudgeLine } from "./bolaNudges";
+import { type BubbleAt, bubbleAt, type Nudges, nudgeLine } from "./bolaNudges";
 
 const SHOWN = 5;
 const BUBBLE_MS = 15_000;
@@ -56,30 +56,32 @@ export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) 
 /**
  * A small bubble under the ball when something new needs the recruiter
  * (1.233.0): what, and Show to open the chat at it. It goes by itself after
- * 15 seconds (the ball keeps its dot until the chat is opened) or with ✕,
- * which counts them as seen.
+ * 15 seconds (onGone; the ball keeps its dot until the chat is opened) or
+ * with ✕, which counts them as seen. Above the ball when it was thrown low.
  */
-export function BolaNudgeBubble({ nudges, ballRef, onShow, onDismiss }: {
-  nudges: Nudges; ballRef: RefObject<HTMLButtonElement | null>; onShow: () => void; onDismiss: () => void;
+export function BolaNudgeBubble({ nudges, ballRef, onShow, onDismiss, onGone }: {
+  nudges: Nudges; ballRef: RefObject<HTMLButtonElement | null>; onShow: () => void; onDismiss: () => void; onGone: () => void;
 }) {
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
-  const [gone, setGone] = useState(false);
+  const [at, setAt] = useState<BubbleAt | null>(null);
+  const gone = useRef(onGone);
+  useEffect(() => { gone.current = onGone; }, [onGone]);
   useLayoutEffect(() => {
     const place = () => {
       const r = ballRef.current?.getBoundingClientRect();
-      setAt(r ? { top: r.bottom + 10, left: Math.max(16, Math.min(window.innerWidth - 16 - 300, r.left + r.width / 2 - 150)) } : null);
+      const bar = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+      setAt(r ? bubbleAt(r, { w: window.innerWidth, h: window.innerHeight }, bar) : null);
     };
     place();
     window.addEventListener("resize", place);
     return () => { window.removeEventListener("resize", place); };
   }, [ballRef]);
   useEffect(() => {
-    const t = setTimeout(() => { setGone(true); }, BUBBLE_MS);
+    const t = setTimeout(() => { gone.current(); }, BUBBLE_MS);
     return () => { clearTimeout(t); };
   }, []);
-  if (gone || !at) return null;
+  if (!at) return null;
   return createPortal(
-    <div className="bola-bubble" role="status" style={{ top: at.top, left: at.left }}>
+    <div className="bola-bubble" role="status" style={{ top: at.top, bottom: at.bottom, left: at.left }}>
       <span><strong>Bola:</strong> {nudgeLine(nudges)}</span>
       <button type="button" className="link" onClick={onShow}>Show</button>
       <button type="button" className="icon-action" aria-label="Dismiss" onClick={onDismiss}><CloseIcon /></button>

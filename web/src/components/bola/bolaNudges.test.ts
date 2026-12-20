@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ROWS } from "../today/todayFixtures";
 import type { TodayItem } from "../today/todayModel";
-import { nudgeLine, nudgesOf, unseenCount } from "./bolaNudges";
+import { bubbleAt, nudgeKeys, nudgeLine, nudgesOf, unseenCount, unseenIds } from "./bolaNudges";
 
 const row = (over: Partial<TodayItem>): TodayItem => ({ ...ROWS[6], ...over } as TodayItem);
 const match = row({ key: "possible_match:job_1", kind: "possible_match", category: "candidates", label: "Possible match", due: undefined, choices: ["later"] });
@@ -24,6 +24,35 @@ describe("what Bola nudges about", () => {
   it("counts only those not seen yet", () => {
     const n = nudgesOf([...ROWS, match], "2026-12-13");
     expect(unseenCount(n, [])).toBe(3);
-    expect(unseenCount(n, ["task:task_1", "possible_match:job_1"])).toBe(1);
+    expect(unseenCount(n, ["task:task_1@2026-12-13", "possible_match:job_1"])).toBe(1);
+  });
+
+  it("nudges again about a lead's next follow-up, though its row keeps the key", () => {
+    const first = nudgesOf(ROWS, "2026-12-13");
+    const seen = nudgeKeys(first);
+    const lead = ROWS.find((r) => r.kind === "lead_follow_up") as TodayItem;
+    const next = nudgesOf([ROWS[6] as TodayItem, { ...lead, due: "2026-12-17" }], "2026-12-17");
+    expect(unseenIds(next, seen)).toEqual(["lead_follow_up:lead_1@2026-12-17"]);
+  });
+
+  it("lists the unseen in a steady order, whatever the list's", () => {
+    const a = nudgesOf([...ROWS, match], "2026-12-13");
+    const b = nudgesOf([match, ...[...ROWS].reverse()], "2026-12-13");
+    expect(unseenIds(a, [])).toEqual(unseenIds(b, []));
+  });
+});
+
+describe("where the bubble goes", () => {
+  const win = { w: 1280, h: 800 };
+
+  it("goes under the ball in the top bar, and under the bar itself when the bar runs lower (a phone's search row)", () => {
+    expect(bubbleAt({ top: 16, bottom: 40, left: 700, width: 24 }, win, 50)).toEqual({ left: 562, top: 55 });
+    expect(bubbleAt({ top: 12, bottom: 36, left: 300, width: 24 }, { w: 390, h: 800 }, 110)).toEqual({ left: 74, top: 115 });
+  });
+
+  it("goes above a ball thrown into the lower half of the window, so it stays on screen", () => {
+    const at = bubbleAt({ top: 760, bottom: 784, left: 1240, width: 24 }, win, 50);
+    expect(at).toEqual({ left: 964, bottom: 50 });
+    expect(at.top).toBeUndefined();
   });
 });

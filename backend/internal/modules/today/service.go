@@ -34,8 +34,10 @@ type List struct {
 	AsOf                          time.Time
 }
 
-// List returns the user's Today list, only the rows of category when not "".
-func (s *Service) List(ctx context.Context, p authz.Principal, category string) (List, error) {
+// List is the user's Today list, best first and cut to Shown rows. category
+// and kinds (when not empty) keep only those rows before the cut; the counts
+// are always those of the whole list.
+func (s *Service) List(ctx context.Context, p authz.Principal, category string, kinds []string) (List, error) {
 	now := s.now()
 	out := List{AsOf: now}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -47,6 +49,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, category string) 
 		out.Counts = Count(items)
 		if category != "" {
 			items = slices.DeleteFunc(items, func(it Item) bool { return it.Category != category })
+		}
+		if len(kinds) > 0 {
+			items = slices.DeleteFunc(items, func(it Item) bool { return !slices.Contains(kinds, it.Kind) })
 		}
 		out.Total = len(items)
 		out.Items = items[:min(len(items), Shown)]

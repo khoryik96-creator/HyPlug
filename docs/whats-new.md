@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.
+- Bola's chat answers are shorter still, a sentence or two or a few short points, and a long one shows folded with Show more, so there is nothing to scroll through.
 
 ## 1.232.0
 

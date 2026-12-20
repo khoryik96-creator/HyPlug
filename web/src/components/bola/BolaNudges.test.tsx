@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,6 +62,40 @@ describe("Bola nudges about what needs you", () => {
     renderWithClient(<Bola permissions={MAY} />);
     fireEvent.click(within(await screen.findByRole("status")).getByRole("button", { name: "Dismiss" }));
     await waitFor(() => { expect(document.querySelector(".bola-nudge-dot")).toBeNull(); });
+  });
+
+  it("does not bring the bubble back once it went by itself when a row leaves or the order changes; a new row does", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    serveToday(MAY, rows);
+    const { client } = renderWithClient(<Bola permissions={MAY} />);
+    await screen.findByRole("status");
+    act(() => { vi.advanceTimersByTime(15_001); });
+    expect(screen.queryByRole("status")).toBeNull();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    const { get } = serveToday(MAY, [...rows].filter((r) => r.key !== "task:task_1").reverse()); // done on the dashboard; the rest come back in another order
+    await act(async () => { await client.invalidateQueries({ queryKey: ["today"] }); await new Promise((r) => setTimeout(r, 50)); });
+    expect(get).toHaveBeenCalledWith("/v1/today", { params: { query: { kind: ["task", "lead_follow_up", "possible_match"] } } });
+    expect(client.getQueryData<{ items: TodayItem[] }>(["today", "kinds", "task", "lead_follow_up", "possible_match"])?.items.some((i) => i.key === "task:task_1")).toBe(false);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.querySelector(".bola-nudge-dot")).not.toBeNull();
+    vi.restoreAllMocks();
+    serveToday(MAY, [...rows, { ...match, key: "possible_match:job_10" }]);
+    await act(async () => { await client.invalidateQueries({ queryKey: ["today"] }); });
+    expect((await screen.findByRole("status")).textContent).toContain("possible candidates for 2 jobs");
+  });
+
+  it("does not read the Today list again each time the window is come back to (Bola is on every page)", async () => {
+    const { get } = serveToday(MAY, rows);
+    renderWithClient(<Bola permissions={MAY} />);
+    await screen.findByRole("status");
+    const reads = () => get.mock.calls.filter((c) => (c as unknown[])[0] === "/v1/today").length;
+    expect(reads()).toBe(1);
+    try {
+      act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(reads()).toBe(1);
+    } finally { focusManager.setFocused(undefined); }
   });
 
   it("stays quiet for a role without the Today list, and with nothing due", async () => {

@@ -264,3 +264,23 @@ func TestDashboardOrderSavedBeforeTodayReadsWithoutTheRetiredBlocks(t *testing.T
 	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/me/preferences", rec.Token,
 		map[string]any{"dashboardBlocks": []string{"today", "openJobs", "numbers", "import"}}).Status)
 }
+
+// Bola's nudges ask for a few kinds only (1.233.0): rows of those kinds are
+// kept before the list is cut to 30, so better-ranked rows never crowd them out.
+func TestTodayKindFilterComesBeforeTheCut(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	s := newTodaySetup(t, a)
+	todaySQL(t, `INSERT INTO recruiter_task (tenant_id, user_id, title, due_on)
+		SELECT $1, $2, 'Task ' || n, (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - n FROM generate_series(1, 35) n`, s.tenant.ID, s.rec.ID)
+	all := a.today(s.rec.Token, "")
+	require.Len(t, all.Items, 30)
+	assert.NotContains(t, todayKinds(all), api.TodayKindLeadFollowUp, "crowded out of the first 30")
+
+	l := a.today(s.rec.Token, "?kind=lead_follow_up&kind=new_applicant")
+	assert.Equal(t, []api.TodayKind{api.TodayKindNewApplicant, api.TodayKindLeadFollowUp}, todayKinds(l), "%v", todayRows(l))
+	assert.Equal(t, 2, l.Total, "the total is of the rows asked for")
+	assert.Equal(t, all.Counts, l.Counts, "the counts stay those of the whole list")
+
+	assert.Equal(t, http.StatusBadRequest, a.request(http.MethodGet, "/v1/today?kind=nonsense", s.rec.Token, nil).Status)
+}

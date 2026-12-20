@@ -5,7 +5,6 @@ import type { Permission } from "../../api/client";
 import { BolaBall } from "./BolaBall";
 import { BolaChat, useBolaChat } from "./BolaChat";
 import type { DropAsk } from "./bolaDrop";
-import { nudgeKeys } from "./bolaNudges";
 import { BolaNudgeBubble } from "./BolaNudges";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
 import { sideOf } from "./bolaThrow";
@@ -52,6 +51,9 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const reading = open && !min;
   const { markSeen, unseen } = nudge;
   useEffect(() => { if (reading && unseen > 0) markSeen(); }, [reading, unseen, markSeen]); // the chat open shows them
+  // The bubble shows for unseen nudges it has not gone by itself for: a row leaving, the list's order or a throw does not bring it back.
+  const [quiet, setQuiet] = useState<string[]>([]);
+  const news = nudge.fresh.filter((k) => !quiet.includes(k));
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
   const close = () => { setOpen(false); setMin(false); setDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
@@ -64,9 +66,10 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
           onPress={(e) => { press(e, e.currentTarget); }}
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
-      {nudge.unseen > 0 && !open && !moving && (
-        <BolaNudgeBubble key={nudgeKeys(nudge.nudges).join(" ")} nudges={nudge.nudges} ballRef={ball}
-          onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen} />
+      {news.length > 0 && !open && !moving && (
+        <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball}
+          onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen}
+          onGone={() => { setQuiet((q) => [...q, ...news]); }} />
       )}
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close}

@@ -12,11 +12,26 @@ import { type Filter, type Gone, type TodayItem, type TodayList, todayKey, witho
 export type LaterWhen = NonNullable<Schemas["TodayMarkCreate"]["later"]>;
 export type Choice = { it: TodayItem; gone: Gone; later?: LaterWhen };
 
-export function useTodayList(filter: Filter, enabled = true) {
+/** The list (enabled: whether to read it; staleTime: how old it may be before coming back to the window reads it again). */
+export function useTodayList(filter: Filter) {
   return useQuery({
-    queryKey: [...todayKey, filter], enabled,
+    queryKey: [...todayKey, filter],
     queryFn: async () => unwrap(await api.GET("/v1/today", { params: { query: filter === "all" ? {} : { category: filter } } })),
     placeholderData: keepPreviousData, // the last rows stay while another filter loads
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+type Kind = TodayItem["kind"];
+
+/**
+ * The Today rows of some kinds only (Bola's nudges), cut to 30 after they are picked. Under todayKey, so
+ * the list's choices (Done, Later) update and read it again as they do the dashboard's.
+ */
+export function useTodayKinds(kinds: readonly Kind[], { enabled = true, staleTime = 0 }: { enabled?: boolean; staleTime?: number } = {}) {
+  return useQuery({
+    queryKey: [...todayKey, "kinds", ...kinds], enabled, staleTime,
+    queryFn: async () => unwrap(await api.GET("/v1/today", { params: { query: { kind: [...kinds] } } })),
     refetchInterval: 5 * 60_000,
   });
 }

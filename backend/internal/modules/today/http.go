@@ -18,7 +18,13 @@ func (h *HTTP) GetToday(ctx context.Context, req api.GetTodayRequestObject) (api
 	if req.Params.Category != nil {
 		category = string(*req.Params.Category)
 	}
-	l, err := h.svc.List(ctx, authz.MustFromContext(ctx), category)
+	var kinds []string
+	if req.Params.Kind != nil {
+		for _, k := range *req.Params.Kind {
+			kinds = append(kinds, string(k))
+		}
+	}
+	l, err := h.svc.List(ctx, authz.MustFromContext(ctx), category, kinds)
 	if err != nil {
 		return nil, err
 	}
