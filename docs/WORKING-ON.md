@@ -19,10 +19,3 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Stronger meaning model: mdbr-leaf-ir (1.231.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/leaf-ir
-- Touches: ai/src/hiringplug_ai/meaning/ (model, fetch, folder, query reading), the meaning module's ranking weights (domain.go) and its benches, call outcomes and the rough sort (thresholds for the new model), task setup and the AI image's model download
-- Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: in progress
-- Next: swap the model, retune the rules so benches A/B/C, scope and traps hold, test, review, PR, merge when green, then remove this entry
