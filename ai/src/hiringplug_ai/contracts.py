@@ -12676,10 +12676,22 @@ class OfficeEdit(BaseModel):
         extra="forbid",
     )
     documentId: DocumentId
+    key: Annotated[
+        str,
+        Field(
+            description="Which edit this is (people editing the CV at once share one): the browser asks how its own edit went with it (GET ?key=), and an answer about another edit means its own ended without HyPlug knowing how (the CV was opened again more than once since)."
+        ),
+    ]
     blind: Annotated[
         bool,
         Field(
             description="A blind CV (checked for the candidate's name, email and phone before it is saved)."
+        ),
+    ]
+    uploaded: Annotated[
+        bool,
+        Field(
+            description='A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)".'
         ),
     ]
     state: OfficeEditState

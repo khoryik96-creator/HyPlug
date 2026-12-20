@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -55,16 +56,25 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, cb officeC
 	data, err := s.fetchOfficeFile(ctx, cb.URL)
 	if err != nil {
 		logx.From(ctx).Warn("office file not fetched", "document_id", c.Document, "error", err)
-		if err := s.endOfficeEdit(ctx, c, string(api.OfficeEditStateFailed), officeNoFile); err != nil {
+		octx, done := outcomeCtx(ctx)
+		defer done()
+		if err := s.endOfficeEdit(octx, c, string(api.OfficeEditStateFailed), officeNoFile); err != nil {
 			return err
 		}
 		return errOfficeKeep // the editor keeps it: nothing here to keep
 	}
+	return s.saveOfficeData(ctx, c, cb, data, keepOnly, false)
+}
+
+// saveOfficeData saves (or, keepOnly, keeps to check) an edit's file, once
+// it is marked as being saved (startSaving); again: it is the edit kept from
+// before, closed unchanged.
+func (s *Service) saveOfficeData(ctx context.Context, c officeClaims, cb officeCallback, data []byte, keepOnly, again bool) error {
 	var undo func()
-	err = database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
+	err := database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
 		undo = nil
 		var err error
-		undo, err = s.saveOfficeFile(ctx, tx, c, cb, data, keepOnly)
+		undo, err = s.saveOfficeFile(ctx, tx, c, cb, data, keepOnly, again)
 		return err
 	})
 	if err == nil {
@@ -77,7 +87,20 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, cb officeC
 		return err
 	}
 	logx.From(ctx).Error("office edit not saved", "document_id", c.Document, "error", err)
-	return s.keepOfficeFile(ctx, c, data, string(api.OfficeEditStateFailed), officeServerErr, "error")
+	octx, done := outcomeCtx(ctx)
+	defer done()
+	return s.keepOfficeFile(octx, c, data, string(api.OfficeEditStateFailed), officeServerErr, "error")
+}
+
+// officeOutcomeTimeout is the time given to record how a save ended (kept,
+// or failed), apart from the save's own limit: a save that ran out of time
+// is still recorded, so its edit is kept and the CV is not left "saving".
+const officeOutcomeTimeout = 30 * time.Second
+
+// outcomeCtx is a context for recording a save's outcome: it keeps ctx's
+// values (the log fields) but not its deadline or cancellation.
+func outcomeCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), officeOutcomeTimeout)
 }
 
 // startSaving marks the current edit as being saved (a new edit waits for
@@ -104,9 +127,10 @@ func (s *Service) startSaving(ctx context.Context, c officeClaims) (dup bool, er
 	return dup, err
 }
 
-// saveOfficeFile saves data in place of the document, or keeps it with why
-// not; undo removes a stored file when the transaction rolls back.
-func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims, cb officeCallback, data []byte, keepOnly bool) (func(), error) {
+// saveOfficeFile saves data in place of the document (beside it, for one
+// uploaded), or keeps it with why not; undo removes a stored file when the
+// transaction rolls back. again: data is the edit kept from before.
+func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims, cb officeCallback, data []byte, keepOnly, again bool) (func(), error) {
 	q := store.New(tx)
 	edit, err := q.LockOfficeEdit(ctx, c.Document)
 	if database.IsNoRows(err) {
@@ -145,36 +169,58 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 			return notSaved(string(api.OfficeEditStateRefused), officeNotRead, "unreadable")
 		}
 		if len(leaks) > 0 { // never saved
-			return notSaved(string(api.OfficeEditStateRefused),
-				"This blind CV would show the candidate's "+strings.Join(leaks, " and ")+": open it again (your edit is kept), take it out and close it to save.", "identity")
+			why := "This blind CV would show the candidate's " + strings.Join(leaks, " and ") + ": open it again (your edit is kept), take it out and close it to save."
+			if again {
+				why = officeStillKept
+			}
+			return notSaved(string(api.OfficeEditStateRefused), why, "identity")
 		}
 	}
 	editor, err := s.officeEditor(ctx, tx, cb, edit.OpenedBy)
 	if err != nil {
 		return nil, err
 	}
-	// A CV Studio run of the replaced CV no longer says what the CV does.
-	// Unlinked before the document is replaced: every save and a rename lock
-	// the page editor's copy before the document (edit.go, rename.go).
-	if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
-		return nil, err
+	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor}
+	var docID string
+	var undo func()
+	if f.uploaded {
+		// An uploaded CV stays as it was: the edit is saved beside it (office_upload.go).
+		if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoomSaved); err != nil {
+			if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeOFFICENOTEDITABLE {
+				return notSaved(string(api.OfficeEditStateFailed), officeNoRoomSaved, "no room")
+			}
+			return nil, err
+		}
+		docID, undo, err = s.deps.Documents.AddFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, editedName(f.FileName), data, nil)
+		changes["editedFrom"], changes["uploaded"] = c.Document, true
+	} else {
+		// A CV Studio run of the replaced CV no longer says what the CV does.
+		// Unlinked before the document is replaced: every save and a rename lock
+		// the page editor's copy before the document (edit.go, rename.go).
+		if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
+			return nil, err
+		}
+		docID, undo, err = s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
+		changes["replaced"] = c.Document
 	}
-	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
 	if err != nil {
 		return undo, err
 	}
 	if err := q.RecordFormattedCv(ctx, store.RecordFormattedCvParams{
-		DocumentID: docID, CandidateID: f.CandidateID, Blind: f.made.Blind, IncludeSalary: f.made.IncludeSalary,
+		DocumentID: docID, CandidateID: f.CandidateID, Blind: f.made.Blind, IncludeSalary: f.made.IncludeSalary, FromUpload: f.uploaded || f.made.FromUpload,
 	}); err != nil {
 		return undo, err
 	}
-	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
+	savedKey := &c.Key // the editor's same answer again is saved once
+	if again {
+		savedKey = nil // a kept edit, closed unchanged: a later answer for this key (someone who joined it) is still saved
+	}
+	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: savedKey}); err != nil {
 		return undo, err
 	}
-	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "replaced", c.Document)
-	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: map[string]any{
-		"documentId": docID, "replaced": c.Document, "blind": f.made.Blind, "in": "office", "editedBy": editor,
-	}})
+	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", c.Document, "uploaded", f.uploaded)
+	changes["documentId"] = docID
+	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: changes})
 }
 
 // officeEditor is who edited it: the last person to change it, as the

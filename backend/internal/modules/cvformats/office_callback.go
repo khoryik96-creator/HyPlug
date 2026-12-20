@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -79,6 +80,10 @@ func (s *Service) serveOfficeFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// officeSaveTimeout bounds what the editor's call starts (fetching and saving
+// the edited file, or keeping it): well within officeStaleAfter.
+const officeSaveTimeout = 5 * time.Minute
+
 // errOfficeKeep: the edit could not be had or kept here; the editor is told
 // (error 1) and keeps it itself.
 var errOfficeKeep = errors.New("edit kept in the editor")
@@ -118,7 +123,11 @@ func (s *Service) officeCallback(w http.ResponseWriter, r *http.Request) {
 		reply(1)
 		return
 	}
-	switch err := s.officeDone(ctx, c, cb); {
+	// The save is not given up with the editor's call (it may stop waiting):
+	// it runs to its end, or its own time limit, keeping the edit when it fails.
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), officeSaveTimeout)
+	defer cancel()
+	switch err := s.officeDone(saveCtx, c, cb); {
 	case errors.Is(err, errOfficeKeep):
 		reply(1)
 	case err != nil:
@@ -144,13 +153,53 @@ func (s *Service) officeDone(ctx context.Context, c officeClaims, cb officeCallb
 		}
 		return s.endOfficeEdit(ctx, c, string(api.OfficeEditStateFailed), officeEditorErr)
 	case officeClosedAsWas:
-		return s.endOfficeEdit(ctx, c, string(api.OfficeEditStateUnchanged), "")
+		return s.closedAsWas(ctx, c, cb)
 	default: // editing, or a save asked for while it is open (not offered): saved when closed
 		return nil
 	}
 }
 
 const officeStateOpen = "open"
+
+// closedAsWas records the current edit closed with no change. When what was
+// open is an edit kept from before (not saved: no room beside an uploaded CV,
+// the editor's or the server's trouble, a blind CV showing the candidate), it
+// is saved now, checked again as any edit is: closing it is how its message
+// says to save it.
+func (s *Service) closedAsWas(ctx context.Context, c officeClaims, cb officeCallback) error {
+	var kept []byte
+	err := database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
+		q := store.New(tx)
+		edit, err := q.LockOfficeEdit(ctx, c.Document)
+		if database.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if edit.DocKey != c.Key || edit.State != officeStateOpen || !edit.Kept {
+			return nil // an earlier edit, one ended or being saved, or nothing kept
+		}
+		kept, err = q.KeptOfficeEdit(ctx, c.Document)
+		if database.IsNoRows(err) {
+			kept = nil
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		// Being saved from now, under the same lock: no one opening it
+		// meanwhile joins this edit (they wait for the save, OFFICE_SAVING).
+		return setOfficeEdit(ctx, q, c.Document, officeStateSaving, nil, "")
+	})
+	if err != nil {
+		return err
+	}
+	if kept == nil {
+		return s.endOfficeEdit(ctx, c, string(api.OfficeEditStateUnchanged), "")
+	}
+	return s.saveOfficeData(ctx, c, cb, kept, false, true)
+}
 
 // endOfficeEdit records the current edit's end without a file: unchanged
 // (still not saved, when an edit is kept from before), or failed.
