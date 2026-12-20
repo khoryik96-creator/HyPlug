@@ -1,25 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type Box, DRAG_FROM, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
+import { type Box, DRAG_FROM, EDGE, type Sample, type Vec, atRest, clampTo, overTopBar, step, throwVelocity } from "./bolaThrow";
+import { clearOf, pageRects } from "./bolaClear";
 import { clearSpot, saveSpot, savedSpot } from "./bolaSide";
 
 const win = (): Box => ({ w: window.innerWidth, h: window.innerHeight });
 const barBottom = () => document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 56;
 const calm = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const JUST_DRAGGED_MS = 500; // a double-click this soon after a drag is part of the drag
+const LOOK_AGAIN_MS = 200; // the page changed: where the ball may rest is looked at again this soon after
+/** Where the ball is shown for the spot it was let go at: there, or the nearest spot clear of the page's controls and words. */
+const clearSpotFor = (p: Vec) => clearOf(p, pageRects(win()), win(), barBottom() + EDGE);
 
 /**
  * Dragging and throwing Bola's ball (1.221.0). `at` is where the ball floats
  * (its top left in the window) or null when it sits home in the top bar.
  * `press` starts on a pointerdown on the ball: past a few px it is a drag;
  * let go, it flies on, slows, bounces off the edges and rests there (kept in
- * this browser), or home again when it rests over the top bar. `dragged`
+ * this browser), or home again when it rests over the top bar. Resting, it
+ * steps aside from the page's controls and words (1.236.0, bolaClear.ts),
+ * and back when the page changes and its spot is clear again. `dragged`
  * tells a double-click that was really a drag, and `moving` whether it is
  * being dragged or is flying now. A press on a flying ball catches it.
  */
 export function useBolaThrow(onLand: (at: Vec | null) => void) {
   const [at, setAt] = useState<Vec | null>(() => { const s = savedSpot(); return s && clampTo(s, win()); });
   const pos = useRef(at);
+  const chosen = useRef(at); // where it was let go (kept); `at` may be beside it, clear of the page
   const dragging = useRef(false);
   const dragEnd = useRef(-1e9);
   const frame = useRef(0);
@@ -30,8 +37,10 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
 
   const settle = useCallback((p: Vec) => {
     setMoving(false);
-    if (overTopBar(p, barBottom())) { put(null); clearSpot(); land.current(null); return; }
+    if (overTopBar(p, barBottom())) { chosen.current = null; put(null); clearSpot(); land.current(null); return; }
     saveSpot(p, win());
+    chosen.current = p;
+    put(clearSpotFor(p));
     land.current(p);
   }, []);
 
@@ -83,11 +92,29 @@ export function useBolaThrow(onLand: (at: Vec | null) => void) {
     window.addEventListener("pointercancel", done);
   }, [fly, settle]);
 
-  // Kept in the window when it is made smaller; no flight left running when Bola goes.
+  // Kept in the window when it is made smaller, and clear of the page as it changes under it (another page, more
+  // loaded, a scroll); no flight left running when Bola goes.
   useEffect(() => {
-    const fit = () => { if (pos.current && !frame.current && !dragging.current) put(clampTo(pos.current, win())); };
+    const fit = () => {
+      const p = chosen.current;
+      if (!p || frame.current || dragging.current) return;
+      chosen.current = clampTo(p, win());
+      const q = clearSpotFor(chosen.current);
+      if (!pos.current || q.x !== pos.current.x || q.y !== pos.current.y) put(q);
+    };
+    let soon = 0;
+    const later = () => { if (chosen.current) { clearTimeout(soon); soon = window.setTimeout(fit, LOOK_AGAIN_MS); } };
+    const changes = typeof MutationObserver === "undefined" ? null : new MutationObserver(later);
+    changes?.observe(document.body, { childList: true, subtree: true, characterData: true });
     window.addEventListener("resize", fit);
-    return () => { window.removeEventListener("resize", fit); cancelAnimationFrame(frame.current); };
+    window.addEventListener("hashchange", later);
+    window.addEventListener("scroll", later, { capture: true, passive: true });
+    fit(); // a spot kept from before: clear of this page
+    return () => {
+      changes?.disconnect(); clearTimeout(soon); cancelAnimationFrame(frame.current);
+      window.removeEventListener("resize", fit); window.removeEventListener("hashchange", later);
+      window.removeEventListener("scroll", later, { capture: true });
+    };
   }, []);
 
   const dragged = useCallback((now: number) => dragging.current || now - dragEnd.current < JUST_DRAGGED_MS, []);
