@@ -1,6 +1,6 @@
 package assistant
 
-// Bola remembers who the chat is about (1.240.0): with each chat answer, the
+// Bola remembers who the chat is about (1.241.0): with each chat answer, the
 // records its question was about, as ids only (never names or values), so a
 // later "her", "them" or "the one I dropped" means them. Pure functions: how
 // it is read back and how it moves from one question to the next. Every id is

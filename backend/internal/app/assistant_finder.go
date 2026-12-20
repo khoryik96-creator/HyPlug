@@ -37,7 +37,7 @@ func (a assistantFinder) Find(ctx context.Context, tx pgx.Tx, p authz.Principal,
 		return f, err
 	}
 	// A job's title first, then the job open on screen, and only then a
-	// client's only open job ("find more for the Northwind job", 1.240.0):
+	// client's only open job ("find more for the Northwind job", 1.241.0):
 	// naming a client never takes the place of the job open.
 	f.JobID = assistant.JobTitled(question, refs)
 	if f.JobID == "" && slices.ContainsFunc(refs, func(r assistant.OpenJobRef) bool { return r.ID == onScreen }) {

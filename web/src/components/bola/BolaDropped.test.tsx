@@ -186,7 +186,7 @@ describe("dropping a record on Bola", () => {
     expect(chip.closest(".bola-msg.you")?.textContent).toBe(`Dropped: Dana Lim${CANDIDATE_Q}`);
   });
 
-  it("marks a drop as dropped, and a typed follow-up carries no drop: the server remembers it (1.240.0)", async () => {
+  it("marks a drop as dropped, and a typed follow-up carries no drop: the server remembers it (1.241.0)", async () => {
     serve();
     const post = answering();
     renderWithClient(<Bola permissions={ALLOWED} />);

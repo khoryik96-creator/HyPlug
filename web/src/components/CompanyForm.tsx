@@ -11,7 +11,7 @@ import { guessCompanyName } from "./companyNameGuess";
 import { companionCan, companyPage, companyWithPage, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
 import { CompanyLinkedinFind } from "./CompanyLinkedinFind";
 import { CompanyLinkedinFill } from "./CompanyLinkedinFill";
-import { countryIn } from "./CompanyExtras";
+import { placeFill } from "./companyPlace";
 import type { LinkedinCompanyFound } from "./LinkedinPageFinder";
 import { IndustryPicker } from "./IndustryPicker";
 import { Field } from "./Field";
@@ -82,14 +82,14 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
     },
     onSuccess: ({ op, about: a }) => {
       if (current.current !== op) return; // stopped: a late answer is ignored
-      // "Shah Alam, Selangor": its city is the first part; its country as a lead's new company gets it (Leads › Find HR).
-      const read = { name: a.name.slice(0, 200), size: sizeFromLinkedin(a.size) ?? "", website: a.website, about: a.about,
-        city: (a.headquarters.split(",")[0]?.trim() ?? "").slice(0, 100), country: countryIn(a.headquarters) } as const;
       // Each is filled when empty, or replaced when an earlier page filled it (another company picked): what was typed stays.
       const before = fromPage.current;
+      // "Shah Alam, Selangor": its city and its country, as one place (companyPlace.ts, 1.240.0).
+      const place = placeFill({ city: form.city, country: form.country }, before, a.headquarters, !isNew);
+      const read = { name: a.name.slice(0, 200), size: sizeFromLinkedin(a.size) ?? "", website: a.website, about: a.about, city: place?.city ?? "", country: place?.country ?? "" };
       const filled: string[] = [];
       const next = { ...form };
-      for (const k of keysOf(read)) {
+      for (const k of keysOf(read).filter((f) => place || (f !== "city" && f !== "country"))) {
         // Update from LinkedIn (a company in HyPlug): what LinkedIn says replaces what differs, the name staying.
         const free = isNew ? !form[k].trim() || form[k] === before[k] || (k === "name" && nameGuessed)
           : k !== "name" && !!read[k] && read[k] !== form[k];

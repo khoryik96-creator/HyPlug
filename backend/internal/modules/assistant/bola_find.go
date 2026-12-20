@@ -78,7 +78,7 @@ type OpenJobRef struct{ ID, Title, Company string }
 // whose whole title it holds, the longest title first; of jobs with the same
 // title, the one whose client it names too, else the first (the newest).
 // With no title held, the only open job of the one client it names, when it
-// asks about a job ("which one fits the Northwind job?", 1.240.0); none when
+// asks about a job ("which one fits the Northwind job?", 1.241.0); none when
 // that client has more.
 func JobAsked(question string, jobs []OpenJobRef) string {
 	if id := JobTitled(question, jobs); id != "" {

@@ -27,7 +27,7 @@ type chat struct {
 	names    map[string]string
 	usedCV   bool // candidates found for a job: what their CVs say reached the AI (the answer needs documents:read)
 	// What the chat is about after this question (ids only), the record
-	// dropped on Bola for it, and the question as the AI saw it (1.240.0).
+	// dropped on Bola for it, and the question as the AI saw it (1.241.0).
 	focus      Focus
 	dropped    *string
 	questionAI *string
@@ -197,7 +197,7 @@ func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 
 // readFor reads the candidates the question is about (1.220.0) onto the desk:
 // those it names, and those it points at by what the chat remembers (Resolve,
-// 1.240.0); their names to take out of what was typed, and whether a CV
+// 1.241.0); their names to take out of what was typed, and whether a CV
 // reached the AI. With Owl's page, labels and "the one I dropped" only.
 func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, known Labels, prev Focus, fresh, page bool, desk *Desk, out *chat) (Refer, error) {
 	question := deref(q.Question)
@@ -251,7 +251,7 @@ func (s *Service) jobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 }
 
 // screenFor reads the job, company or contact open on the recruiter's
-// screen (1.224.0), or the one the chat read last (1.240.0), onto the desk,
+// screen (1.224.0), or the one the chat read last (1.241.0), onto the desk,
 // with its candidates' names to take out.
 func (s *Service) screenFor(ctx context.Context, tx pgx.Tx, p authz.Principal, asked *Screen, desk *Desk) error {
 	if s.deps.Screen == nil || asked == nil {

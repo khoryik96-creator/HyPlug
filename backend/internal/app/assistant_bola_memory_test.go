@@ -105,7 +105,7 @@ const (
 
 var anyRM = regexp.MustCompile(`\bRM\b`)
 
-// Bola remembers (1.240.0), scenario 1: a candidate dropped on Bola is who
+// Bola remembers (1.241.0), scenario 1: a candidate dropped on Bola is who
 // "her" means in the questions after it, from no page or from another
 // candidate's page; no pay ever reaches the AI; an action on "her" is kept
 // with her candidate id.

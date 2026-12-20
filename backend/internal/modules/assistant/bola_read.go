@@ -26,7 +26,7 @@ type ReadAsk struct {
 	Names    []string // runs of its words that may be someone's whole name (NameRuns)
 	Labelled []string // the candidates it names by label ("Candidate 3"), in order
 	OnPage   string   // the candidate whose page is open in HyPlug ("": none)
-	Referred []string // the remembered candidates the question points at, the one meant first (1.240.0)
+	Referred []string // the remembered candidates the question points at, the one meant first (1.241.0)
 	// ReferredUnlessNamed: Referred only when nobody is named by label or name ("notice period?").
 	ReferredUnlessNamed bool
 	Document            string // a CV dropped on Bola, read for DocumentOf instead of their newest ("": none)
@@ -41,7 +41,7 @@ type Read struct {
 	Job    *Job              // the open job the question names (nil: none)
 	NoCV   bool              // the recruiter may not read CVs: profiles only
 	Names  map[string]string // candidate id → name: only to take the names out
-	// Who the question means (1.240.0), of those read: "her" (Meant, and Also
+	// Who the question means (1.241.0), of those read: "her" (Meant, and Also
 	// when it may mean another one read) and "them" (Plural); each Why is
 	// whyScreen, whyChat or whyDropped.
 	Meant, MeantWhy, Also, AlsoWhy string

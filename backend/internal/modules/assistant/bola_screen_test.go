@@ -52,7 +52,7 @@ func TestBolaSaysWhatIsOpenOnScreenAndNoMore(t *testing.T) {
 }
 
 // A record the chat read last, carried to "this job" from no page, is not
-// said to be open (1.240.0).
+// said to be open (1.241.0).
 func TestBolaSaysARememberedRecordIsNotOpen(t *testing.T) {
 	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 	job := &Job{Title: "Senior Auditor", CompanyName: "Northwind Trading Sdn Bhd", Status: "open", Openings: 1}

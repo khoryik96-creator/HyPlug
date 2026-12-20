@@ -19,7 +19,7 @@ export type Dropped = { kind: DroppedKind; id: string; candidateId?: string; lab
 export type DropAsk = { nonce: number; rec: Dropped } | { nonce: number; note: string };
 /**
  * The context sent with a dropped question: exactly one record, marked dropped
- * (1.240.0) so the server remembers it: "her", "them" or "the one I dropped"
+ * (1.241.0) so the server remembers it: "her", "them" or "the one I dropped"
  * mean it in later questions. Typed questions send none.
  */
 export type About = ({ candidateId: string; documentId?: string } | { onScreen: Schemas["AssistantOnScreen"] }) & { dropped: true };

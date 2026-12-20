@@ -416,7 +416,7 @@ def test_bola_answers_whats_new_from_hyplugs_own_notes_in_its_chat_only() -> Non
 
 
 def test_bola_follows_who_hyplug_says_her_means_and_never_exports() -> None:
-    # Bola remembers (1.240.0): HyPlug decides who "her" or "them" means and says so beside the records;
+    # Bola remembers (1.241.0): HyPlug decides who "her" or "them" means and says so beside the records;
     # Bola never takes records out of HyPlug, in its own chat and beside a page.
     for system in (assistant_ask.SYSTEM_CHAT, assistant_ask.SYSTEM_PAGE_CHAT):
         flat = " ".join(system.split())

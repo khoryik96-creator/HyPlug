@@ -21,7 +21,7 @@ MAX_OFFERS = 3
 DESK_TITLE = "The recruiter's HyPlug: their Today list"
 LABEL = re.compile(r"^Candidate \d{1,3}$")
 LINE = re.compile(r"^\s*[-*]?\s*DO\s+(note|remind[\s_]+me|remind|move)\s*\|(.*)$", re.IGNORECASE)
-# An offer line of any other kind ("DO export | all | csv"): never shown, never offered (1.240.0).
+# An offer line of any other kind ("DO export | all | csv"): never shown, never offered (1.241.0).
 UNKNOWN = re.compile(r"^\s*[-*]?\s*DO\s+[a-z][a-z_ ]*\|", re.IGNORECASE)
 CLOCK = re.compile(r"^([01]?[0-9]|2[0-3])[:.h]([0-5][0-9])h?$", re.IGNORECASE)
 TWELVE = re.compile(r"^(1[0-2]|0?[1-9])(?:[:.]([0-5][0-9]))?\s*([ap])\.?\s*m\.?$", re.IGNORECASE)

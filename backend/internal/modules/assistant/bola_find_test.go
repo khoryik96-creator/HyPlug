@@ -82,7 +82,7 @@ func TestBolaWritesOutTheCandidatesFoundAsLabelsWithWhy(t *testing.T) {
 }
 
 // "Which one fits the Northwind job?" names no title: the client's only open
-// job (1.240.0); none when the client has two; a title still wins.
+// job (1.241.0); none when the client has two; a title still wins.
 func TestJobAskedByClientWithOneOpenJob(t *testing.T) {
 	jobs := []OpenJobRef{
 		{ID: "jo_1", Title: "Finance Manager", Company: "Northwind Trading Sdn Bhd"},

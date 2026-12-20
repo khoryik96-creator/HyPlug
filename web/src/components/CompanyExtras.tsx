@@ -32,14 +32,40 @@ export function companyExtrasFilled(values: CompanyExtraValues, needed: string[]
   return needed.every((f) => (f === "industry" ? (values.industry?.ids.length ?? 0) > 0 : (values.text[f] ?? "").trim() !== ""));
 }
 
-/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY"), else "". A
- *  place's own name counts first; a closing code only when it is a country's ("Austin, TX" is not). */
+// The US states by name, as LinkedIn writes a US company's headquarters ("Tampa, Florida"; 1.240.0). Georgia is
+// left out: it is a country too.
+const US_STATES = new RegExp(`\\b(?:${["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida",
+  "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota",
+  "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina",
+  "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah",
+  "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming", "district of columbia"].join("|")})$`, "i");
+
+// Malaysia by name, by every state and federal territory as each is spelt, and by the places only it has (1.240.0).
+const MY_NAMED = new RegExp(`\\b(?:${["malaysia", "kuala lumpur", "selangor", "penang", "pinang", "pulau pinang", "johor", "perak", "sabah",
+  "sarawak", "kedah", "kelantan", "terengganu", "pahang", "negeri sembilan", "negri sembilan", "melaka", "malacca", "perlis", "labuan",
+  "putrajaya", "wilayah persekutuan", "petaling jaya", "shah alam", "cyberjaya"].join("|")})\\b`, "i");
+// Its main cities, as a headquarters may be written alone ("Kota Kinabalu"): only alone, since some are elsewhere too
+// ("Georgetown, Texas", "George Town, Cayman Islands", "Taiping, Taichung"); with their state, MY_NAMED has them.
+const MY_CITY_ALONE = new RegExp(`^(?:${["subang jaya", "klang", "port klang", "puchong", "kajang", "bangi", "seri kembangan", "ampang", "cheras",
+  "damansara", "bangsar", "mont kiara", "rawang", "sepang", "nilai", "seremban", "george town", "georgetown", "butterworth", "bayan lepas",
+  "ipoh", "taiping", "johor bahru", "iskandar puteri", "batu pahat", "muar", "kulai", "alor setar", "sungai petani", "kulim", "kota bharu",
+  "kuala terengganu", "kuantan", "kota kinabalu", "sandakan", "tawau", "kuching", "miri", "sibu", "bintulu"].join("|")})$`, "i");
+
+/** The countries whose every place countryIn names (by its states, 1.240.0): a place it does not name is elsewhere. */
+export const NAMED_BY_EVERY_PLACE = ["MY", "SG", "US"];
+/** The countries countryIn names by some of their places: a guess of one of them goes with a place it does not name. */
+export const NAMED_BY_PLACES = ["MY", "SG", "ID", "PH", "TH", "VN", "HK", "IN", "AU", "GB", "US", "AE"];
+
+/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY", "Tampa, Florida"), else "". A
+ *  place's own name counts first, another country's or a US state's before Malaysia's places ("Georgetown, Texas");
+ *  a closing code only when it is a country's ("Austin, TX" is not). */
 export function countryIn(place: string | null | undefined): string {
   const p = (place ?? "").trim();
-  const known: [RegExp, string][] = [[/\bmalaysia\b|kuala lumpur|selangor|penang|johor|petaling jaya|shah alam|cyberjaya|putrajaya/i, "MY"],
+  const known: [RegExp, string][] = [
     [/\bsingapore\b/i, "SG"], [/\bindonesia\b|jakarta/i, "ID"], [/\bphilippines\b|manila/i, "PH"], [/\bthailand\b|bangkok/i, "TH"],
     [/\bvietnam\b|ho chi minh|hanoi/i, "VN"], [/\bhong kong\b/i, "HK"], [/\bindia\b/i, "IN"], [/\baustralia\b/i, "AU"],
-    [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"]];
+    [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"], [US_STATES, "US"],
+    [MY_NAMED, "MY"], [MY_CITY_ALONE, "MY"]];
   const named = known.find(([re]) => re.test(p))?.[1];
   if (named) return named;
   const code = /,\s*([A-Z]{2})$/.exec(p)?.[1];

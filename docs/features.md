@@ -1421,7 +1421,7 @@ it sits under the top bar's menus and any dialog, and above the ball when the
 ball was thrown low. Bola reads the list every 5 minutes, not each time the
 window is come back to. Only for those who may see Today.
 
-Bola **remembers who the chat is about** (1.240.0): each chat answer keeps, as
+Bola **remembers who the chat is about** (1.241.0): each chat answer keeps, as
 ids only and for the chat's 30 days, the candidates it was about (the newest
 three), the CV and the job, company or contact read last, and the last record
 dropped on Bola; names are never stored, and every id is read again as the

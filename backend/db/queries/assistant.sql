@@ -21,7 +21,7 @@ WHERE user_id = app_current_user() AND subject_type = @subject_type AND subject_
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
 
--- Who the asker's own chat is about (Bola remembers, 1.240.0): the newest
+-- Who the asker's own chat is about (Bola remembers, 1.241.0): the newest
 -- focus of the last 30 days, newest first. Ids only, so an answer hidden for
 -- the CV text it used still says who the chat was about; every id is read
 -- again as the user may see it now.

@@ -1,6 +1,6 @@
 package assistant
 
-// Who a chat question points at (Bola remembers, 1.240.0): "her", "them",
+// Who a chat question points at (Bola remembers, 1.241.0): "her", "them",
 // "both", "which one", "the one I dropped", "this job", resolved against what
 // the chat is about (Focus) and the page open now, in a fixed order. Names
 // and labels are not handled here: the Reader reads them first. Pure.

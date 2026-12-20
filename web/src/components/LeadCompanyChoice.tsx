@@ -13,6 +13,7 @@ import { companionCan, companyPage, companySlug, type LinkedinAbout, sizeFromLin
 import { COMPANY_SIZE } from "../labels";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
 import { keepSaved } from "../api/keepSaved";
+import { placeFill, placeHeld } from "./companyPlace";
 
 type Lead = Schemas["JobLead"];
 /** Which button a link came from, so its error shows beside it: a match's, the LinkedIn page's owner, or the company with the name. */
@@ -51,28 +52,36 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
     onSuccess: ({ page, about }) => {
       if (companyPage(linkedin) !== page) return; // another page chosen meanwhile
       setFromLinkedin({ page, about });
-      const city = about.headquarters.split(",")[0]?.trim() ?? "";
-      const read: Record<string, string> = {
-        country: countryIn(about.headquarters), city: city.slice(0, 100), website: about.website,
-        size: sizeFromLinkedin(about.size) ?? "", about: about.about.slice(0, 4000),
-      };
+      const read: Record<string, string> = { website: about.website, size: sizeFromLinkedin(about.size) ?? "", about: about.about.slice(0, 4000) };
       // A field is filled when empty, or replaced when an earlier page's read filled it (review of 1.170.1: a page
       // typed in reads partway first): what the person typed themselves stays.
       const before = filledFromPage.current;
+      // What this read fills; its place once worked out below (placeHeld), as the next read must replace it.
+      filledFromPage.current = { ...read, city: before.city ?? "", country: before.country ?? "" };
       setExtras((x) => {
         const text = { ...x.text };
         for (const [f, v] of Object.entries(read)) {
           const was = (text[f] ?? "").trim();
           if (!was || was === before[f]) text[f] = v;
         }
+        // Its city and country as one place (1.240.0): the country guessed from the job's location goes with it, so a
+        // company in "Tampa, Florida" is never based in "Tampa, Malaysia" because its ad was found in Malaysia.
+        const now = { city: text.city ?? "", country: text.country ?? "" };
+        const place = placeFill(now, before, about.headquarters);
+        if (place) {
+          Object.assign(text, place);
+          const held: Record<string, string> = { ...filledFromPage.current };
+          delete held.city; delete held.country;
+          filledFromPage.current = { ...held, ...placeHeld(now, before, place) };
+        }
         return { ...x, text };
       });
-      filledFromPage.current = read;
       if (about.name && (name === lead.companyName || name === before.name)) setName(about.name.slice(0, 200));
       filledFromPage.current.name = about.name.slice(0, 200);
     },
   });
-  const filledFromPage = useRef<Record<string, string>>({}); // what the last page read filled in
+  // What the last page read filled in, or the country guessed from where the job is: replaced like an empty field.
+  const filledFromPage = useRef<Record<string, string>>({ country: countryIn(lead.location) });
   const page = companyPage(linkedin);
   /** What LinkedIn gave that is not asked for as mandatory: saved with the new company too. */
   const fromPage = (): Partial<Schemas["CompanyCreate"]> => {

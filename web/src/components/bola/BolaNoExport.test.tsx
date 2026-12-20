@@ -1,4 +1,4 @@
-// Bola never exports (1.240.0): an answer is shown as plain text, never as a
+// Bola never exports (1.241.0): an answer is shown as plain text, never as a
 // link, a download or a file, whatever it holds; and Bola has no Export button.
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

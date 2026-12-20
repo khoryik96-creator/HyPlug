@@ -35,7 +35,7 @@ type OnScreen struct {
 	Industry, About *string           // what it does (a company, or the contact's)
 	Title           *string           // the contact's job title
 	NotRead         bool              // the recruiter may not see it: nothing is known of it
-	Remembered      bool              // not open now: the record this chat read last (1.240.0)
+	Remembered      bool              // not open now: the record this chat read last (1.241.0)
 	Names           map[string]string // candidate id → name: only to take the names out
 }
 

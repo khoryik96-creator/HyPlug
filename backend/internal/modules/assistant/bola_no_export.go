@@ -1,6 +1,6 @@
 package assistant
 
-// Bola never exports (1.240.0). It reads any record the asker may see, one
+// Bola never exports (1.241.0). It reads any record the asker may see, one
 // question at a time, but never takes records out of HyPlug: no file, CSV,
 // spreadsheet, table, JSON or download link, and never more than maxListed
 // records in one answer. On the question side, a question asking to export is

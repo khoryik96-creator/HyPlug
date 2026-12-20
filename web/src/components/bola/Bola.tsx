@@ -39,7 +39,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
     const s = sideOf(p, { w: window.innerWidth, h: window.innerHeight }); // the chat opens on the ball's side
     setSide(s); saveSide(s);
   });
-  // 1.225.0: the records dropped, asked in turn (1.240.0: at most 3 waiting), or why one was refused (last).
+  // 1.225.0: the records dropped, asked in turn (1.241.0: at most 3 waiting), or why one was refused (last).
   const [queue, setQueue] = useState<DropAsk[]>([]);
   const drops = useRef(0);
   const take: DropTake = {
@@ -77,7 +77,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
       {news.length > 0 && !open && !moving && (
-        <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball}
+        <BolaNudgeBubble key={news.join(" ")} nudges={nudge.nudges} ballRef={ball} ballAt={at}
           onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen}
           onGone={() => { setQuiet((q) => [...q, ...news]); }} />
       )}

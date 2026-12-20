@@ -86,7 +86,7 @@ type Answer = Schemas["AssistantAnswer"];
  * Asks the chat's question about a record dropped (1.225.0), once per drop
  * (a nonce, so StrictMode's second run asks nothing), as soon as the AI's
  * state is known and the chat is not busy, then says it is done (settled:
- * asked or failed), so the next drop waiting is asked (1.240.0). With the AI
+ * asked or failed), so the next drop waiting is asked (1.241.0). With the AI
  * off nothing is sent, and a note stays: neither is ever done.
  */
 export function useDroppedAsk(dropped: DropAsk | null | undefined, { known, enabled, busy, ask, done }: {

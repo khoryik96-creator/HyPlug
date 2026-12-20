@@ -5,7 +5,7 @@ package assistant
 // AI sees of it. The page in front (Read page) without emails, links, phone
 // numbers, money amounts or the page's person; the chat's earlier turns, so a
 // follow-up question makes sense: the newest four as they were and four older
-// ones in short, within a size limit (Bola remembers, 1.240.0).
+// ones in short, within a size limit (Bola remembers, 1.241.0).
 
 import (
 	"net/url"

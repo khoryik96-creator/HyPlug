@@ -81,7 +81,7 @@ func TestBolaWritesOutTheCandidatesItRead(t *testing.T) {
 	assert.Contains(t, all.String(), "The job asked about: Job\nTitle: DevOps Engineer")
 }
 
-// Who "her" or "them" means (1.240.0) is said where the candidates read start.
+// Who "her" or "them" means (1.241.0) is said where the candidates read start.
 func TestBolaSaysWhoTheQuestionMeans(t *testing.T) {
 	labels := Labels{"cand_a", "cand_b", "cand_c"}
 	text := func(r *Read) string { return readSections(r, labels)[0].Text }

@@ -153,7 +153,7 @@ func TestBolaMatchesADroppedCandidateToOpenJobs(t *testing.T) {
 }
 
 // A CV dropped on Bola (1.225.0) is read instead of the candidate's newest
-// one, until the candidate is dropped again (1.240.0: drops are marked
+// one, until the candidate is dropped again (1.241.0: drops are marked
 // dropped, as the web sends them); a file of anyone else reads no CV text at all. The CV goes only with
 // its candidate, in a chat.
 func TestBolaReadsTheCVDroppedOnIt(t *testing.T) {

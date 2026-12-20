@@ -1,4 +1,4 @@
--- assistant_answer: what Bola remembers of a chat (Bola remembers, 1.240.0).
+-- assistant_answer: what Bola remembers of a chat (Bola remembers, 1.241.0).
 -- focus: what the question was about, ids only, never names or values:
 --   {"c":[candidate ids <=3, newest first],"by":"drop"?,"p":candidate page?,
 --    "d":doc id?,"do":its candidate?,"s":{"k":job|company|contact,"id":...}?,

@@ -56,7 +56,7 @@ type Deps struct {
 	// History is a candidate's or a job's history since a moment that is
 	// not sensitive, as the user may see it, in the caller's transaction:
 	// what Catch me up reads (notes, pipeline, interviews, shortlists and
-	// automations). Bola's contact section uses it too (1.240.0): dates,
+	// automations). Bola's contact section uses it too (1.241.0): dates,
 	// kinds and outcomes only, for one candidate asked about. Nil: none.
 	History interface {
 		CatchUp(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID string, since time.Time) (History, error)
@@ -80,7 +80,7 @@ type Deps struct {
 	// Reader reads the candidates a chat question is about (1.220.0): those
 	// it names by label or whole name and the one open on the recruiter's
 	// screen (at most ReadPeople), and those the chat remembers it points at
-	// (ReadAsk.Referred, 1.240.0), as the user may see them, with the open
+	// (ReadAsk.Referred, 1.241.0), as the user may see them, with the open
 	// job it names. Nil: Bola reads none.
 	Reader interface {
 		Read(ctx context.Context, tx pgx.Tx, p authz.Principal, ask ReadAsk) (Read, error)

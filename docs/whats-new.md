@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.240.0
+## 1.241.0
 
 - Bola remembers who you are talking about: after a drop or a question about someone, "her", "them", "which one" and "the one I dropped" follow on, also after a reload, on another page or in Owl. Try: drop a candidate, open another candidate, ask "her notice period?".
 - Bola never exports: no CSV, spreadsheet, table or file, and at most 10 records in an answer; for more it points to Export on the list, if your role may. It also keeps more of the chat, asks two quick drops in turn and can say when you last called a candidate.
+
+## 1.240.0
+
+- Find HR people searches LinkedIn by the company's saved LinkedIn page, so a company LinkedIn names differently no longer stops it. After you press Find HR people the page always ends with results or a clear message. Update the LinkedIn companion to 1.24.0.
+- Bola's ball steps aside from page labels and buttons, such as "Owner:". A company's city and country from LinkedIn now come together: no more "Based in Tampa, Malaysia".
 
 ## 1.239.0
 

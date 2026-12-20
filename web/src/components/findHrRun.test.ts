@@ -40,6 +40,17 @@ describe("Find HR's run", () => {
     expect((post.mock.calls[0]?.[1] as unknown as { body: unknown }).body).toMatchObject({ query: 0, page: 2, error: expect.stringContaining("sign in") as unknown });
   });
 
+  it("stops the companion's read this page gave up waiting for before asking for the page again (1.240.0)", async () => {
+    const call = vi.spyOn(companion, "companionCall")
+      .mockRejectedValueOnce(new Error("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again."))
+      .mockResolvedValue({ people: [], has_next: false });
+    vi.spyOn(api, "POST").mockResolvedValue(ok(scan({ status: "done", next: null, pagesRead: 1 })));
+    const run = newRun(vi.fn(), () => Promise.resolve());
+    await runScan(scan(), run, vi.fn());
+    expect(call.mock.calls.map((c) => c[0])).toEqual(["peoplePage", "cancel", "peoplePage"]);
+    expect(call.mock.calls[1]?.[1]).toEqual({ operation_id: run.operation });
+  });
+
   it("resumes a stopped scan at the page that failed", async () => {
     const call = vi.spyOn(companion, "companionCall").mockResolvedValue({ people: [], has_next: false });
     vi.spyOn(api, "POST").mockResolvedValue(ok(scan({ status: "done", next: null })));

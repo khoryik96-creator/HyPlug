@@ -1,6 +1,6 @@
 package assistant
 
-// Bola says when you last called a candidate (1.240.0): "when did we last
+// Bola says when you last called a candidate (1.241.0): "when did we last
 // call him?" about the one candidate the question means gets their contact of
 // the last 90 days from what Catch me up reads, as dates, kinds and outcomes
 // only: never what a note says, a task's title, a name or an amount.

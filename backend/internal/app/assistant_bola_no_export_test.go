@@ -48,7 +48,7 @@ func distinctLabels(text string) int {
 	return len(seen)
 }
 
-// Bola never exports (1.240.0): asked to, it is told where HyPlug's Export
+// Bola never exports (1.241.0): asked to, it is told where HyPlug's Export
 // is and whether the role may use it, and searches for nobody; an answer
 // that exports anyway is cut to at most 10 records with no rows, JSON or
 // file, in HyPlug and in Owl alike, before anyone sees it or a later turn

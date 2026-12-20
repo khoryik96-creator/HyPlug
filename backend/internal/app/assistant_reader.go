@@ -2,7 +2,7 @@ package app
 
 // Bola reads a candidate (1.220.0): the candidates a chat question names by
 // label or whole name, those the chat remembers it points at ("her", "them",
-// "the one I dropped", 1.240.0), and the one open on the recruiter's screen,
+// "the one I dropped", 1.241.0), and the one open on the recruiter's screen,
 // as the user may see them now (candidates module), with their newest CV's
 // text (documents module, with documents:read; the CV dropped on Bola
 // instead, 1.225.0, checked again at each question) and the open job the

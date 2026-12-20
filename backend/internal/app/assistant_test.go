@@ -193,7 +193,7 @@ func TestAssistantQuestionRules(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, res.Status)
 }
 
-// A drop (1.240.0) is a chat question about one record in HyPlug: never
+// A drop (1.241.0) is a chat question about one record in HyPlug: never
 // without the record, with a companion page, or outside a chat.
 func TestAssistantChecksADrop(t *testing.T) {
 	t.Parallel()

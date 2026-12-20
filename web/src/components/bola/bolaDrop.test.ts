@@ -51,7 +51,7 @@ describe("droppedRecord", () => {
 
 describe("askFor", () => {
   const ask = (rec: Dropped) => askFor(rec);
-  it("asks the fixed question with only the dropped record as context, marked dropped for every kind (1.240.0)", () => {
+  it("asks the fixed question with only the dropped record as context, marked dropped for every kind (1.241.0)", () => {
     expect(ask({ kind: "candidate", id: "cand_7k2", label: "Dana Lim" })).toEqual({ question: "Summarise this candidate and match them to my open jobs", about: { candidateId: "cand_7k2", dropped: true } });
     expect(ask({ kind: "document", id: "doc_1a", candidateId: "cand_7k2" })).toEqual({ question: "Summarise this CV and match this candidate to my open jobs", about: { candidateId: "cand_7k2", documentId: "doc_1a", dropped: true } });
     expect(ask({ kind: "job", id: "jo_1" })).toEqual({ question: "Find candidates for this job", about: { onScreen: { type: "job", id: "jo_1" }, dropped: true } });

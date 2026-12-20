@@ -49,7 +49,7 @@ export function useBolaChat(enabled: boolean) {
 export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
-  /** 1.240.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
+  /** 1.241.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
   dropNote?: string | null; onDropDone?: () => void;
 }) {
   const client = useQueryClient();

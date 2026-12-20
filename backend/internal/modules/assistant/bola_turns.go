@@ -1,7 +1,7 @@
 package assistant
 
 // The chat's earlier turns as the AI may see them now (Bola remembers,
-// 1.240.0): each question as the AI saw it when asked, the candidates as the
+// 1.241.0): each question as the AI saw it when asked, the candidates as the
 // chat's labels now (renumbered when the labels started again past
 // deskPeopleMax), no money and not the page's person; one still being
 // answered says so, a failed one is left out.
