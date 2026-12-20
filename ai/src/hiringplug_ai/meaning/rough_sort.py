@@ -10,8 +10,9 @@ Never logs the words."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
@@ -19,18 +20,27 @@ from ..contracts import DictationSection
 from .call_sections import CUES, SAID, WITH_A_NUMBER
 
 # A sentence is put in a section only when it is at least this near in
-# meaning (a cosine); below, it goes to "other".
-NEAR_ENOUGH = 0.25
+# meaning (a cosine between what the section looks for and the sentence);
+# below, it goes to "other" (small talk is near 0, an answer 0.2 or more).
+NEAR_ENOUGH = 0.12
 # A sentence this short ("Yes.", "One month.") is an answer: it goes where
 # the question before it went.
 ANSWER_WORDS = 3
 # How much nearer a sentence is to a screening call field it names in words
 # (call_sections.CUES): enough to settle a near tie between salary and notice,
-# not to pull a sentence from a section it is clearly about.
-CUE = 0.15
+# not to pull a sentence from a section it is clearly about, nor to lift
+# small talk that names it to NEAR_ENOUGH ("Did you notice the weather?").
+CUE = 0.08
 # Longer stretches (a speech model that wrote no full stops) are read in
 # pieces of about this many characters, cut between words.
 LONGEST = 300
+
+
+class Embed(Protocol):
+    """The meaning model's embed: query, the texts are what is searched for."""
+
+    def __call__(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray: ...
+
 
 _ENDS = re.compile(r"(?<=[.!?。！？])\s+|(?<=[。！？])|\n+")
 _PLACEHOLDER = re.compile(r"⟨\d+⟩")
@@ -142,9 +152,7 @@ def assign(said: Sequence[str], near: Sequence[tuple[int, float]]) -> list[int]:
     return out
 
 
-def rough_sort(
-    text: str, sections: Sequence[DictationSection], embed: Callable[[Sequence[str]], np.ndarray]
-) -> Sorted:
+def rough_sort(text: str, sections: Sequence[DictationSection], embed: Embed) -> Sorted:
     """The text's sentences, as said, each in its nearest section (or other)."""
     said = sentences(text)
     if not said:
@@ -155,8 +163,9 @@ def rough_sort(
         for anchor in anchors(section):
             read.append(anchor)
             owners.append(i)
-    vectors = embed(read + [readable(s) for s in said])
-    places = assign(said, nearest(vectors[len(read) :], vectors[: len(read)], owners, cues(said, sections)))
+    looked_for = embed(read, query=True)  # what each section looks for, as a search
+    vectors = embed([readable(s) for s in said])
+    places = assign(said, nearest(vectors, looked_for, owners, cues(said, sections)))
     boxes: dict[str, list[str]] = {}
     other: list[str] = []
     for sentence, place in zip(said, places, strict=True):

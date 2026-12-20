@@ -210,7 +210,8 @@ func (s *Service) rankFor(ctx context.Context, tx pgx.Tx, p authz.Principal, que
 	if err != nil {
 		return nil, nil, err
 	}
-	meta := Query{HasRole: query.HasRole, HasContext: query.HasContext, Describes: query.Describes, Exact: query.Exact, Needs: int(query.Needs)}
+	meta := Query{HasRole: query.HasRole, HasContext: query.HasContext, Describes: query.Describes, Exact: query.Exact, Needs: int(query.Needs),
+		Scale: ScaleOf(model)}
 	if understood.Family != nil {
 		meta.Family = *understood.Family
 	}
@@ -247,7 +248,7 @@ func (s *Service) rankFor(ctx context.Context, tx pgx.Tx, p authz.Principal, que
 
 // why says, in words, what found a candidate; their CV only to those who may read CVs.
 func why(scored Scored, e Evidence, mayReadCVs bool) api.MeaningWhy {
-	w := api.MeaningWhy{Score: float32(min(1, scored.Score)), Strength: api.MeaningWhyStrength(Strength(scored.Score)), Words: []string{}}
+	w := api.MeaningWhy{Score: float32(min(1, scored.Score)), Strength: api.MeaningWhyStrength(scored.Strength()), Words: []string{}}
 	if r := scored.Role; r != nil {
 		title, when := r.Title, When(*r)
 		w.Title, w.TitleWhen, w.Family = &title, &when, r.Family

@@ -44,7 +44,7 @@ TITLE_ONLY = (0.7, 0.3)  # role, profile
 WITH_CONTEXT = (0.45, 0.35, 0.2)  # role, CV passage on the rest of the search, profile
 DESCRIBES = (0.5, 0.5)  # CV passage on the whole search, role (its family)
 DESCRIBES_NO_FAMILY = (0.75, 0.25)  # CV passage, profile
-JOB = (0.55, 0.25, 0.2)  # role, needs met by the CV, profile
+JOB = (0.45, 0.35, 0.2)  # role, needs met by the CV, profile
 WORDS = 0.06  # the search's own words in the CV
 WORDS_EXACT = 0.25  # ... when it names a tool, qualification or code (S/4HANA, ACCA)
 LEVEL_STEP, LEVEL_MAX_STEPS = 0.03, 3
@@ -52,7 +52,10 @@ OLD_ROLE_STEP, OLD_ROLE_FLOOR = 0.05, 0.55
 PAST_UNKNOWN = 0.8  # a past job whose end year is not known
 OTHER_FIELD = 0.75  # their best title in another field, not a neighbour (families.NEAR)
 BACK_LOW, BACK_HIGH, BACK_FLOOR = 0.55, 0.9, 0.5  # a job's title counts as far as the CV's work backs it up
-GOOD = 0.5  # what a score must reach to be called a good match
+GOOD, STRONG = 0.5, 0.65  # what a score must reach to be called a good, a strong match
+# mdbr-leaf-ir's scores on the scale the rules were set on (Go's meaning.ScaleOf):
+# fitted on these benches, its scores' spread matched to all-MiniLM-L6-v2's.
+SCALE = (1.25, 0.12)
 
 
 @pytest.fixture(scope="module")
@@ -127,14 +130,20 @@ def backing(met: np.ndarray) -> np.ndarray:
 def job_scores(r: Read, m: meaning_model.MeaningModel, title: str, needs: list[str]) -> np.ndarray:
     """Possible candidates for a job, scored as the Go meaning module scores them."""
     asked, reading = job_reading(title, " ".join(needs))  # as the worker reads a job
-    role = m.embed([reading])[0]
-    whole = m.embed([(expand(title) + ". " + " ".join(needs))])[0]
-    need_v = m.embed(needs)
+    role = m.embed([reading], query=True)[0]
+    whole = m.embed([(expand(title) + ". " + " ".join(needs))], query=True)[0]
+    need_v = m.embed(needs, query=True)
     roles, counts = best_roles(r, role, said_level(title), asked[0] if asked else None)
     met = (r.passages @ need_v.T).mean(axis=1)  # each need against their CV
     a, b, c = JOB
-    scores: np.ndarray = (a * roles * backing(met) + b * met + c * (r.profiles @ whole)) * counts
-    return scores
+    return scaled((a * roles * backing(met) + b * met + c * (r.profiles @ whole)) * counts)
+
+
+def scaled(meaning: np.ndarray) -> np.ndarray:
+    """Go's meaning.Scale: a score on the scale the rules were set on (whatever the model)."""
+    times, plus = SCALE
+    out: np.ndarray = times * meaning + plus
+    return out
 
 
 def other_field(asked: str | None, theirs: str | None) -> bool:
@@ -215,29 +224,43 @@ def keywords(texts: list[str], query: str) -> np.ndarray:
 
 def search(r: Read, m: meaning_model.MeaningModel, query: str) -> np.ndarray:
     """Scores for a typed search, as the Go meaning module ranks."""
+    return search_read(r, m, query)[0]
+
+
+def strength(score: float, another_field: bool) -> str:
+    """Go's Scored.Strength: what a score says; their best title in another
+    field is at most a possible match, however close the words."""
+    if score >= STRONG and not another_field:
+        return "strong"
+    return "good" if score >= GOOD and not another_field else "possible"
+
+
+def search_read(r: Read, m: meaning_model.MeaningModel, query: str) -> tuple[np.ndarray, np.ndarray]:
+    """Scores for a typed search, and who is in another field."""
     s = read_search(query)
-    whole = m.embed([expand(query)])[0]
+    whole = m.embed([expand(query)], query=True)[0]
     profile = r.profiles @ whole
     words = (WORDS_EXACT if s.exact else WORDS) * keywords(r.texts, query)
     asked = s.family[0] if s.family else None
     scores: np.ndarray
+    counts = np.ones(len(r.ids))
     if s.describes and s.family is None:
         a, b = DESCRIBES_NO_FAMILY
         scores = a * (r.passages @ whole) + b * profile
     elif s.describes and s.family is not None:
-        roles, counts = best_roles(r, m.embed([s.family[1]])[0], None, asked)
+        roles, counts = best_roles(r, m.embed([s.family[1]], query=True)[0], None, asked)
         a, b = DESCRIBES
         scores = (a * (r.passages @ whole) + b * roles) * counts
     else:
-        roles, counts = best_roles(r, m.embed([search_reading(s)])[0], s.level, asked)
+        roles, counts = best_roles(r, m.embed([search_reading(s)], query=True)[0], s.level, asked)
         if s.context:
-            context = m.embed([expand(s.context)])[0]
+            context = m.embed([expand(s.context)])[0]  # read as a CV would say it (meaning_read.py)
             a, b, c = WITH_CONTEXT
             scores = (a * roles + b * (r.passages @ context) + c * profile) * counts
         else:
             a, b = TITLE_ONLY
             scores = (a * roles + b * profile) * counts
-    return scores + words
+    return scaled(scores + words), counts < 1
 
 
 def grade(families: list[str], cid: str, wanted: dict[str, int]) -> int:

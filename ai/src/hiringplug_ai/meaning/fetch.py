@@ -17,11 +17,16 @@ import httpx
 
 from .folder import default_folder
 
-REPO = "sentence-transformers/all-MiniLM-L6-v2"
-REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+REPO = "MongoDB/mdbr-leaf-ir"
+REVISION = "4262131b32c3182bd06e67e92ae69d7bd66e0c5c"
 FILES = {
-    "model.onnx": ("onnx/model.onnx", "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452"),
-    "tokenizer.json": ("tokenizer.json", "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"),
+    "model.onnx": ("onnx/model.onnx", "9546f40fdbf194103951b7dd3bbf82a14489cab8cc55e9540c13f1dce957573f"),
+    # The weights, which model.onnx reads from beside it.
+    "model.onnx_data": (
+        "onnx/model.onnx_data",
+        "c509bc3c7759c3d851cf610b02b47908e5456f334c19743fa74b1a4cee8fdc27",
+    ),
+    "tokenizer.json": ("tokenizer.json", "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"),
 }
 
 

@@ -25,7 +25,7 @@ const (
 	contextRole, contextPassage, contextProfile        = 0.45, 0.35, 0.2
 	describesPassage, describesRole                    = 0.5, 0.5
 	describesNoFamilyPassage, describesNoFamilyProfile = 0.75, 0.25
-	jobRole, jobNeeds, jobProfile                      = 0.55, 0.25, 0.2
+	jobRole, jobNeeds, jobProfile                      = 0.45, 0.35, 0.2
 	wordsWeight, exactWordsWeight                      = 0.06, 0.25 // the search's own words in the CV
 
 	levelStep, levelMaxSteps = 0.03, 3    // a level away from the one asked for
@@ -45,9 +45,31 @@ const (
 	wordWeight, codeWeight = 1, 2.5
 
 	// What a score says (measured on the benches: right answers mostly
-	// above Strong, wrong ones almost all below Shown).
+	// above Strong, wrong ones almost all below Shown), on the scale of
+	// all-MiniLM-L6-v2, the first model; another model's scores are put on
+	// it (ScaleOf).
 	Strong, Good, Shown = 0.65, 0.5, 0.38
 )
+
+// Scale puts a model's scores on the scale Strong, Good and Shown were set
+// on: times, plus. Each model compares texts on a scale of its own;
+// mdbr-leaf-ir's is narrower (a right answer about 0.5 where
+// all-MiniLM-L6-v2 gave 0.8, a wrong one 0.04 where it gave 0.18), so its
+// scores are stretched to match, as measured on the benches
+// (ai/tests/test_meaning_bench.py's SCALE: change both together). The order
+// is the same: only what a score says changes.
+type Scale struct{ Times, Plus float64 }
+
+var scales = map[string]Scale{"mdbr-leaf-ir@4262131b": {Times: 1.25, Plus: 0.12}}
+
+// ScaleOf is the scale of the model a search was read with (its Space):
+// as it is for all-MiniLM-L6-v2 or a model not measured.
+func ScaleOf(model string) Scale {
+	if s, ok := scales[Space(model)]; ok {
+		return s
+	}
+	return Scale{Times: 1}
+}
 
 // Query is how a search or a job was read.
 type Query struct {
@@ -60,6 +82,7 @@ type Query struct {
 	BestMet    float64  // for a job: the most of its needs anyone being ranked meets (see NeedsMet)
 	Family     string   // the role's job family ("" unknown)
 	Near       []string // the families a recruiter also looks at for it
+	Scale      Scale    // the model's scores on the rules' scale (zero: as they are)
 }
 
 // InAnotherField says whether a title's family is neither the one asked for
@@ -184,6 +207,11 @@ func Score(q Query, e Evidence, thisYear int) Scored {
 	if !q.HasRole {
 		out.Role = nil
 	}
+	// Only what the model compared is on its scale: someone it has not read
+	// (being read again by a new model) is scored by their words alone.
+	if q.Scale.Times != 0 && e.Read {
+		out.Score = q.Scale.Times*out.Score + q.Scale.Plus
+	}
 	return out
 }
 
@@ -208,6 +236,18 @@ func Backing(met, best float64) float64 {
 	}
 	rel := met / best
 	return math.Max(backFloor, math.Min(1, (rel-backLow)/(backHigh-backLow)))
+}
+
+// Strength says the score in words: their best title in another field is at
+// most a possible match, however close the words (an Account Executive who
+// sells, for an Accounts Executive; a palm oil mill's engineer, for oil and
+// gas). The order still follows the score: holding it below Good ranked
+// worse on a bench held out from tuning.
+func (s Scored) Strength() string {
+	if s.AnotherField {
+		return "possible"
+	}
+	return Strength(s.Score)
 }
 
 // Strength says a score in words.
@@ -235,7 +275,7 @@ func When(r RoleSim) string {
 }
 
 // Space is the model a reading was made with, without its reading rules
-// ("all-MiniLM-L6-v2@1110a243/r5" is all-MiniLM-L6-v2@1110a243): vectors of
+// ("mdbr-leaf-ir@4262131b/r6" is mdbr-leaf-ir@4262131b): vectors of
 // the same model can be compared (older rules read a little differently
 // until everyone is read again); those of another model never are.
 func Space(model string) string {

@@ -16,7 +16,9 @@ from hiringplug_ai.jobs import Deps, dictation_sort
 from hiringplug_ai.meaning import model as meaning_model
 from hiringplug_ai.meaning.model import DIMENSIONS
 from hiringplug_ai.meaning.rough_sort import (
+    CUE,
     LONGEST,
+    NEAR_ENOUGH,
     anchors,
     assign,
     cues,
@@ -110,16 +112,31 @@ def test_a_sentence_naming_a_salary_or_the_notice_is_nudged_towards_that_field()
     ]
     nudge = cues(said, SCREENING)
     keys = [k.key for k in SCREENING]
-    assert nudge[0].tolist() == pytest.approx([0.15 if k == "expected_salary" else 0 for k in keys])
-    assert nudge[1, keys.index("current_salary")] == pytest.approx(0.15)
-    assert nudge[2, keys.index("notice_period")] == pytest.approx(0.15)
+    assert nudge[0].tolist() == pytest.approx([CUE if k == "expected_salary" else 0 for k in keys])
+    assert nudge[1, keys.index("current_salary")] == pytest.approx(CUE)
+    assert nudge[2, keys.index("notice_period")] == pytest.approx(CUE)
     assert not nudge[3].any()
     assert not nudge[4].any()
     # Near a month's notice by meaning, a little nearer the expected salary: the nudge settles it.
     sentence = np.array([[1, 0]], dtype=np.float32)
     anchor = np.array([[0.46, 0.89], [0.43, 0.9]], dtype=np.float32)
     assert nearest(sentence, anchor, owners=[0, 1])[0][0] == 0
-    assert nearest(sentence, anchor, owners=[0, 1], nudge=np.array([[0, 0.15]], dtype=np.float32))[0][0] == 1
+    assert nearest(sentence, anchor, owners=[0, 1], nudge=np.array([[0, CUE]], dtype=np.float32))[0][0] == 1
+
+
+def test_a_fields_word_alone_never_puts_a_sentence_in_it() -> None:
+    """Small talk that names a field's word ("notice") but means nothing of
+    it stays in other: the nudge alone never reaches NEAR_ENOUGH."""
+    assert CUE < NEAR_ENOUGH
+    said = ["Did you notice the weather today?", "Yes."]
+    anchor_vectors = np.eye(len(SCREENING), dtype=np.float32)
+    near = nearest(
+        np.zeros((2, len(SCREENING)), dtype=np.float32),
+        anchor_vectors,
+        owners=list(range(len(SCREENING))),
+        nudge=cues(said, SCREENING),
+    )
+    assert assign(said, near) == [-1, -1]
 
 
 def test_a_short_answer_follows_its_question() -> None:
@@ -129,7 +146,7 @@ def test_a_short_answer_follows_its_question() -> None:
     # An answer near nothing after a question near a section goes with it too.
     assert assign(["Why leave?", "The boss shouts at everyone daily."], [(0, 0.5), (3, 0.05)]) == [0, 0]
     # A question in other leaves its answer to itself.
-    assert assign(["Good time?", "Yes."], [(0, 0.1), (1, 0.3)]) == [-1, 1]
+    assert assign(["Good time?", "Yes."], [(0, 0.1), (1, 0.5)]) == [-1, 1]
 
 
 class Stand:
@@ -139,9 +156,12 @@ class Stand:
 
     def __init__(self) -> None:
         self.read: list[str] = []
+        self.asked: list[str] = []
 
-    def embed(self, texts: Sequence[str]) -> np.ndarray:
+    def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
         self.read.extend(texts)
+        if query:
+            self.asked.extend(texts)
         out = np.zeros((len(texts), DIMENSIONS), dtype=np.float32)
         for i, text in enumerate(texts):
             hits = [k for k, w in enumerate(self.WORDS) if w in text.lower()]
@@ -238,6 +258,16 @@ def test_without_the_meaning_model_the_notes_stay_as_spoken_with_why() -> None:
     assert got.error == dictation_sort.AI_OFF
 
 
+def test_a_section_is_read_as_what_is_looked_for_and_what_was_said_as_it_is() -> None:
+    """The meaning model reads a search with an instruction in front: a
+    section looks for what was said about it, so it is the search."""
+    stand = Stand()
+    rough_sort("So why are you thinking of leaving?", SCREENING, stand.embed)
+    assert stand.asked == [a for s in SCREENING for a in anchors(s)]
+    assert "So why are you thinking of leaving?" in stand.read
+    assert "So why are you thinking of leaving?" not in stand.asked
+
+
 def test_a_note_said_aloud_is_never_sorted_roughly() -> None:
     note = DictationSortJob.model_validate(
         {"sortId": SORT, "text": "Spoke to Siti.", "kind": "note", "sections": []}
@@ -275,6 +305,9 @@ def test_the_meaning_model_sorts_a_screening_call_roughly(model: meaning_model.M
     assert told.sections["expected_salary"] == "Expects around ⟨1⟩ a month."
     assert told.sections["current_salary"] == "Currently drawing ⟨2⟩ basic."
     assert told.sections["notice_period"] == "Her notice period is one month."
+    # Small talk with a field's word in it is no answer to that field.
+    chat = rough_sort("Did you notice the weather today? Yes.", SCREENING, model.embed)
+    assert (chat.sections, chat.other) == ({}, "Did you notice the weather today?\nYes.")
 
 
 def test_the_meaning_model_sorts_a_business_development_call_roughly(

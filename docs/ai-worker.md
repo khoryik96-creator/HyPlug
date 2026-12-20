@@ -602,10 +602,19 @@ part of a key) are replaced by fixed messages. See
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 
-A small sentence model (all-MiniLM-L6-v2, ONNX, 384 numbers per text, pinned
-by revision and checked by SHA-256; `python -m hiringplug_ai.meaning.fetch`
-downloads it, `task setup` and the AI image do so) runs in the worker: no AI
-provider, nothing sent away. It has its own slot (`job_claim_kinds`), so
+A small sentence model (MongoDB's mdbr-leaf-ir, Apache 2.0, ONNX, 384
+numbers per text, about 90 MB, pinned by revision and checked by SHA-256;
+`python -m hiringplug_ai.meaning.fetch` downloads it, `task setup` and the AI
+image do so) runs in the worker: no AI provider, nothing sent away. It is
+trained for search: what is searched for (a search, a job, a role read as its
+family's work, a call section's description in the rough sort) is read with
+the model's instruction in front (`model.QUERY`, `embed(query=True)`); what
+is searched (a CV, a title someone holds, a profile, a call's sentence) and
+the rest of a search ("finance roles", read as a CV would say it) without.
+It replaced all-MiniLM-L6-v2 in 1.231.0: on a bench written after the rules
+were tuned (IT, finance, sales, marketing, operations and HR) it ranks the
+right people first more often (NDCG@10 0.875 against 0.835), at the same
+speed and size. It has its own slot (`job_claim_kinds`), so
 searches are read in a moment even while CVs are being read; searches first.
 The other slots never take its jobs (`job_claim_except_kinds`), so reading a
 whole company in the background never holds up CV reading or AI jobs. The
@@ -640,15 +649,29 @@ PostgreSQL (pgvector, HNSW), gathers the nearest by each, compares them
 exactly and ranks (`domain.go`; the same weights as
 `tests/test_meaning_bench.py`, change both together). The model's name
 carries the rules' version (`model.READING`): raising it makes every company
-read everyone again, and searches are read again (cached by model).
+read everyone again, and searches are read again (cached by model). A new
+model does the same; until someone is read again they are found by their
+words only, and the search shows how many are read.
+
+Each model compares texts on a scale of its own, while what a score says
+(strong 0.65, good 0.5, shown from 0.38) was set on all-MiniLM-L6-v2's. Go
+puts a model's scores on that scale (`meaning.ScaleOf`: mdbr-leaf-ir's times
+1.25 plus 0.12, fitted on the benches so right and wrong answers spread as
+they did; `SCALE` in the bench, change both together): the order is the
+same, only what a score says moves. Only what the model compared is put on
+its scale: someone it has not read yet is scored by their words alone.
+Someone whose best title is in another field is at most a possible match,
+however close the words; their score is left as it is (holding it below
+good ranked worse on a bench held out from tuning).
 
 The agency's verticals (software, data, DevOps, cyber security, sales,
 marketing, finance, operations, compliance) have their typical titles, tools
 and qualifications checked in `tests/test_meaning_verticals.py`.
 
 Measured by three recruiter benches (`tests/meaning_bench_*.py`, made up):
-NDCG@10 0.97 / 0.95 / 0.96 against 0.62 / 0.66 / 0.61 for keywords; bench C
-was written after the rules were tuned and measured once. Set
+NDCG@10 0.97 / 0.93 / 0.95 against 0.62 / 0.66 / 0.61 for keywords; bench C
+was written after the rules were tuned and measured once (all-MiniLM-L6-v2
+scored 0.97 / 0.95 / 0.96 on the benches its rules were tuned on). Set
 `HP_SKIP_MEANING_TESTS=1` to skip the bench on a machine without the model.
 
 ## Call outcomes and the rough sort (built: `call_outcome.suggest`, `call_outcome.train`, 1.195.0)
@@ -696,7 +719,9 @@ question marks, Chinese and Japanese stops, lines; a long run cut at a comma
 near 300 characters) and each goes, word for word, to the section whose
 anchors are nearest in meaning: its label and description, and for the
 built-in items a few things people say to them (`meaning/call_sections.py`).
-Below a likeness of 0.25 a sentence goes to Other notes, unless it follows a
+A section's anchors are read as what is searched for (the model's
+instruction in front), the sentences as said. Below a likeness of 0.12 (small
+talk is near 0, an answer 0.2 or more) a sentence goes to Other notes, unless it follows a
 question, when it goes with that question's section (as does any answer of
 three words or fewer). Hidden numbers are read as "a number" and put back by
 Go as usual. The result says `rough`; Go records no AI use for it and the box
@@ -728,7 +753,8 @@ tokens as `call_notes`; a job given up marks it failed. **Summarize**
 (`POST /v1/call-summaries/{noteId}`) asks again for a call with none or a
 failed one (the next run). Logs and the audit log hold counts, never words.
 
-**Memory**, measured with 4,000 made-up calls on the real model: the worker
+**Memory**, measured with 4,000 made-up calls on all-MiniLM-L6-v2 (mdbr-leaf-ir
+is about the same size, 207 MB loaded against 225 MB): the worker
 is about 99 MB before the meaning model and 251 MB with it loaded (as for
 search by meaning); learning peaks at about 333 MB (+80 MB) for some 12
 seconds, and about 290 MB stays held by the allocator afterwards (+39 MB;

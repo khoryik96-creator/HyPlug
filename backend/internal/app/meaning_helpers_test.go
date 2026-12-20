@@ -186,6 +186,12 @@ func readByMeaningWith(t *testing.T, a *testApp, conn *pgx.Conn, tenantID, model
 // readSearch plays the worker on the tenant's waiting search (or job): ok false when none waits.
 func readSearch(t *testing.T, a *testApp, conn *pgx.Conn, tenantID string, understood api.MeaningUnderstood) (api.MeaningReadQueryJob, bool) {
 	t.Helper()
+	return readSearchWith(t, a, conn, tenantID, understood, "stand-in")
+}
+
+// readSearchWith is readSearch with a model of that name.
+func readSearchWith(t *testing.T, a *testApp, conn *pgx.Conn, tenantID string, understood api.MeaningUnderstood, model string) (api.MeaningReadQueryJob, bool) {
+	t.Helper()
 	job, ok := claimAIJobOfKind(t, conn, tenantID, api.JobKindMeaningReadQuery)
 	if !ok {
 		return api.MeaningReadQueryJob{}, false
@@ -198,7 +204,7 @@ func readSearch(t *testing.T, a *testApp, conn *pgx.Conn, tenantID string, under
 	}
 	role, whole := fakeMeaning(text), fakeMeaning(asked.Body)
 	answerAIJob(t, a, conn, job, api.JobKindMeaningQueryRead, api.MeaningQueryReadJob{
-		QueryId: asked.QueryId, Model: "stand-in", Role: &role, Whole: &whole, Understood: &understood, Needs: []api.MeaningNeedRead{},
+		QueryId: asked.QueryId, Model: model, Role: &role, Whole: &whole, Understood: &understood, Needs: []api.MeaningNeedRead{},
 		Describes: understood.Describes,
 	})
 	return asked, true

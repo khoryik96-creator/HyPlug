@@ -19,9 +19,20 @@ from hiringplug_ai.meaning.passages import needs
 from hiringplug_ai.meaning.recruiter import expand, job_reading, said_level
 
 from . import meaning_bench_traps
-from .test_meaning_bench import GOOD, JOB, Read, best_roles, read_bench, search
+from .test_meaning_bench import (
+    GOOD,
+    JOB,
+    STRONG,
+    Read,
+    best_roles,
+    read_bench,
+    scaled,
+    search,
+    search_read,
+    strength,
+)
 
-STRONG, SHOWN = 0.65, 0.38  # what a score says: backend/internal/modules/meaning/domain.go
+SHOWN = 0.38  # below it, not shown: backend/internal/modules/meaning/domain.go
 
 Traps = tuple[meaning_model.MeaningModel, Read]
 
@@ -41,6 +52,13 @@ def scores(traps: Traps, query: str) -> dict[str, float]:
     return dict(zip(r.ids, (float(x) for x in search(r, m, query)), strict=True))
 
 
+def said(traps: Traps, query: str) -> dict[str, str]:
+    """What each score says: strong, good or possible."""
+    m, r = traps
+    got, other = search_read(r, m, query)
+    return {cid: strength(float(got[i]), bool(other[i])) for i, cid in enumerate(r.ids)}
+
+
 @pytest.mark.parametrize(
     ("query", "right", "wrong", "below"),
     [
@@ -55,10 +73,13 @@ def scores(traps: Traps, query: str) -> dict[str, float]:
 def test_a_title_sharing_a_word_with_another_field_is_not_a_match(
     traps: Traps, query: str, right: str, wrong: list[str], below: float
 ) -> None:
-    got = scores(traps, query)
-    assert got[right] >= STRONG, got
+    got, told = scores(traps, query), said(traps, query)
+    assert told[right] == "strong", got
     for cid in wrong:
-        assert got[cid] < below, (cid, round(got[cid], 3))
+        if below == SHOWN:  # not shown at all
+            assert got[cid] < SHOWN, (cid, round(got[cid], 3))
+        else:  # at most a possible match
+            assert told[cid] == "possible", (cid, round(got[cid], 3))
 
 
 def test_a_pa_is_found_as_a_pa_whoever_they_work_for(traps: Traps) -> None:
@@ -73,11 +94,13 @@ def job_scores(traps: Traps, title: str, description: str) -> dict[str, float]:
     m, r = traps
     listed = needs(description)
     found, role = job_reading(title, " ".join(listed))
-    whole = m.embed([expand(title) + ". " + " ".join(listed)])[0]
-    roles, counts = best_roles(r, m.embed([role])[0], said_level(title), found[0] if found else None)
-    met = (r.passages @ m.embed(listed).T).mean(axis=1)
+    whole = m.embed([expand(title) + ". " + " ".join(listed)], query=True)[0]
+    roles, counts = best_roles(
+        r, m.embed([role], query=True)[0], said_level(title), found[0] if found else None
+    )
+    met = (r.passages @ m.embed(listed, query=True).T).mean(axis=1)
     a, b, c = JOB
-    got = (a * roles + b * met + c * (r.profiles @ whole)) * counts
+    got = scaled((a * roles + b * met + c * (r.profiles @ whole)) * counts)
     return dict(zip(r.ids, (float(x) for x in got), strict=True))
 
 

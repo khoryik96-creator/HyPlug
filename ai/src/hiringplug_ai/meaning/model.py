@@ -1,10 +1,13 @@
-"""The meaning model: all-MiniLM-L6-v2 (Apache 2.0), as ONNX, on the CPU.
+"""The meaning model: MongoDB's mdbr-leaf-ir (Apache 2.0), as ONNX, on the CPU.
 
 It turns a text into 384 numbers; texts that mean the same thing get close
-numbers, whatever their words. Compared with larger models on a recruiter
-bench (titles, CVs and searches, with traps such as "Account Executive" and
-"Accounts Executive") it did as well, and it reads about twice as fast, which
-matters when it first reads every CV on an ordinary computer.
+numbers, whatever their words. It is trained for search: a search (or a job,
+which is a search for people) is read with a short instruction in front, and
+a CV as it is. On a recruiter bench written after the rules were tuned (IT,
+finance, sales, marketing, operations and HR CVs against jobs) it ranked the
+right people first more often than all-MiniLM-L6-v2, which it replaced
+(0.875 against 0.835), at the same speed and size, so a first read-through
+of every CV still fits an ordinary computer.
 """
 
 from __future__ import annotations
@@ -26,13 +29,16 @@ log = logging.getLogger(__name__)
 READING = 6
 # The model itself (its files' version): a text read as it is, without the
 # reading rules (call outcomes), reads the same whatever READING is.
-WEIGHTS = "all-MiniLM-L6-v2@1110a243"
+WEIGHTS = "mdbr-leaf-ir@4262131b"
 # Reported with every result: vectors of another model (or other rules) are
 # never compared; a new name makes the app read everyone again.
 NAME = f"{WEIGHTS}/r{READING}"
 DIMENSIONS = 384
-MAX_TOKENS = 256  # the model's own limit; longer texts are cut
+MAX_TOKENS = 512  # the model's own limit; longer texts are cut
 BATCH = 32
+# Put in front of what is searched for (a search, a job), never of what is
+# searched (a CV, a call): the model was trained that way.
+QUERY = "Represent this sentence for searching relevant passages: "
 
 
 class MeaningModel:
@@ -59,10 +65,13 @@ class MeaningModel:
         self._inputs = {i.name for i in self._session.get_inputs()}
         self._lock = threading.Lock()  # the tokenizer's padding settings are shared state
 
-    def embed(self, texts: Sequence[str]) -> np.ndarray:
-        """One unit-length row of 384 numbers per text (mean of the tokens)."""
+    def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
+        """One unit-length row of 384 numbers per text (mean of the tokens).
+        query: the texts are what is searched for (a search or a job)."""
         if not texts:
             return np.zeros((0, DIMENSIONS), dtype=np.float32)
+        if query:
+            texts = [QUERY + t for t in texts]
         # Read in batches of texts of about the same length (a batch is padded
         # to its longest), then put back in the order asked for.
         order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
@@ -91,8 +100,11 @@ _loaded: dict[Path, MeaningModel] = {}
 _loading = threading.Lock()
 
 
+FILES = ("model.onnx", "model.onnx_data", "tokenizer.json")  # model.onnx_data: its weights, beside it
+
+
 def installed(folder: Path) -> bool:
-    return (folder / "model.onnx").is_file() and (folder / "tokenizer.json").is_file()
+    return all((folder / name).is_file() for name in FILES)
 
 
 def load(folder: Path | None = None) -> MeaningModel | None:

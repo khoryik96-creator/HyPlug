@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -176,7 +177,12 @@ def run_query(payload: MeaningReadQueryJob, deps: Deps) -> list[FollowUp]:
             )
         ]
     if payload.title and payload.title.strip():
-        return [_answer(JobKind.meaning_query_read, _read_job(payload, payload.title.strip(), model.embed))]
+        return [
+            _answer(
+                JobKind.meaning_query_read,
+                _read_job(payload, payload.title.strip(), partial(model.embed, query=True)),
+            )
+        ]
     search = read_search(payload.body)
     texts = _Texts()
     role = None
@@ -185,9 +191,12 @@ def run_query(payload: MeaningReadQueryJob, deps: Deps) -> list[FollowUp]:
     elif search.role:
         role = texts.add(search_reading(search))
     whole = texts.add(expand(payload.body)[:WHOLE_CHARS])
-    # What else the search says ("for finance roles"); a search that describes work is all context.
-    context = texts.add(expand(search.context)) if search.context and not search.describes else None
-    vectors = model.embed(texts.items)
+    vectors = model.embed(texts.items, query=True)  # what is searched for
+    # What else the search says ("for finance roles"; a search that describes
+    # work is all context): read as a CV would say it, to find the CV passage
+    # that does ("placing accountants and finance managers").
+    said = expand(search.context) if search.context and not search.describes else None
+    context_vector = model.embed([said])[0] if said else None
     lvl = search.level
     understood = MeaningUnderstood(
         role=expand(search.role).lower() or None,
@@ -206,7 +215,7 @@ def run_query(payload: MeaningReadQueryJob, deps: Deps) -> list[FollowUp]:
                 model=NAME,
                 role=_vector(vectors[role]) if role is not None else None,
                 whole=_vector(vectors[whole]),
-                context=_vector(vectors[context]) if context is not None else None,
+                context=_vector(context_vector) if context_vector is not None else None,
                 level=lvl,
                 describes=search.describes,
                 exact=search.exact,

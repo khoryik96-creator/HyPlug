@@ -24,13 +24,17 @@ from hiringplug_ai.meaning.model import DIMENSIONS, NAME
 
 
 class Recorder:
-    """Reads every text as the same unit vector, and keeps the texts."""
+    """Reads every text as the same unit vector, and keeps the texts (and
+    those read as what is searched for)."""
 
     def __init__(self) -> None:
         self.read: list[str] = []
+        self.asked: list[str] = []
 
-    def embed(self, texts: Sequence[str]) -> np.ndarray:
+    def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
         self.read.extend(texts)
+        if query:
+            self.asked.extend(texts)
         out = np.zeros((len(texts), DIMENSIONS), dtype=np.float32)
         out[:, 0] = 1
         return out
@@ -107,6 +111,7 @@ def test_each_candidate_is_read_title_by_title_with_their_cv() -> None:
     # Read as a recruiter would: the family's work, then the title's words, then what they did.
     assert any(t.startswith("recruitment: finding") and "consultant" in t for t in model.read)
     assert any(t.startswith("recruitment: finding") and "360 desk" in t for t in model.read)
+    assert model.asked == [], "a CV is what is searched, never what is searched for"
     # Someone with nothing to read is answered too, so they are not queued again.
     assert (empty.candidateId, empty.roles, empty.passages, empty.profile) == ("cand_2", [], [], None)
 
@@ -123,13 +128,31 @@ def test_without_the_model_go_is_told_and_nothing_is_read() -> None:
     assert answer.payload.unavailable
 
 
-def read_query(job: MeaningReadQueryJob) -> tuple[MeaningQueryReadJob, list[str]]:
-    model = Recorder()
+def read_query(
+    job: MeaningReadQueryJob, model: Recorder | None = None
+) -> tuple[MeaningQueryReadJob, list[str]]:
+    model = model or Recorder()
     [answer] = HANDLERS[JobKind.meaning_read_query].run(job, deps(model))
     assert answer.kind == JobKind.meaning_query_read
     assert answer.queue == "core"
     assert isinstance(answer.payload, MeaningQueryReadJob)
     return answer.payload, model.read
+
+
+def test_a_search_is_read_as_what_is_searched_for_and_its_context_as_a_cv_says_it() -> None:
+    """The model reads what is searched for with an instruction in front; the
+    rest of a search ("finance roles") is read as a CV would say it, to find
+    the passage that does."""
+    model = Recorder()
+    read_query(MeaningReadQueryJob(queryId="mnq_8", body="Senior headhunter for finance roles"), model)
+    assert model.asked[0].startswith("recruitment: finding")  # the role
+    assert any("headhunter for finance roles" in t for t in model.asked)  # the whole search
+    assert "finance roles" in model.read
+    assert "finance roles" not in model.asked
+    model = Recorder()
+    jd = "Requirements\n- Full set of accounts\n- Bank reconciliations\n"
+    read_query(MeaningReadQueryJob(queryId="mnq_9", title="Accounts Executive", body=jd), model)
+    assert model.asked == model.read, "a job is a search for people: all of it"
 
 
 def test_a_search_is_read_as_its_role_and_the_rest() -> None:
