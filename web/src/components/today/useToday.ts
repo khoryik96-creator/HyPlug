@@ -12,9 +12,9 @@ import { type Filter, type Gone, type TodayItem, type TodayList, todayKey, witho
 export type LaterWhen = NonNullable<Schemas["TodayMarkCreate"]["later"]>;
 export type Choice = { it: TodayItem; gone: Gone; later?: LaterWhen };
 
-export function useTodayList(filter: Filter) {
+export function useTodayList(filter: Filter, enabled = true) {
   return useQuery({
-    queryKey: [...todayKey, filter],
+    queryKey: [...todayKey, filter], enabled,
     queryFn: async () => unwrap(await api.GET("/v1/today", { params: { query: filter === "all" ? {} : { category: filter } } })),
     placeholderData: keepPreviousData, // the last rows stay while another filter loads
     refetchInterval: 5 * 60_000,

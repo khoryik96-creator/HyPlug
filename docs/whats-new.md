@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.233.0
+
+- Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.
+
 ## 1.232.0
 
 - Bola can offer to do things for a candidate it talks about: add a note, set a reminder for a day, or move them to a stage on a job. Each comes as a card with one button, and nothing happens until you press it. Try "what should I do next with Dana?".

@@ -1,14 +1,17 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { Permission } from "../../api/client";
 import { BolaBall } from "./BolaBall";
 import { BolaChat, useBolaChat } from "./BolaChat";
 import type { DropAsk } from "./bolaDrop";
+import { nudgeKeys } from "./bolaNudges";
+import { BolaNudgeBubble } from "./BolaNudges";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
 import { sideOf } from "./bolaThrow";
 import { useBolaThrow } from "./useBolaThrow";
 import { type DropTake, useBolaDrop, useRecordDragging } from "./useBolaDrop";
+import { useBolaNudges } from "./useBolaNudges";
 import "./bolaLook.css";
 
 /**
@@ -20,8 +23,10 @@ import "./bolaLook.css";
  * of the bar and thrown (1.221.0): it rests where it lands, the chat docks on
  * that side (standing in for the ball until it closes or folds down), and
  * dropped on the top bar it goes home. A record dragged onto the ball or the
- * open chat (1.225.0) opens the chat and asks about it. Only for those who may
- * use the AI assistant.
+ * open chat (1.225.0) opens the chat and asks about it. It nudges (1.233.0)
+ * when something on the recruiter's Today list needs them: a dot on the ball,
+ * a bubble under it, and the rows at the end of the chat. Only for those who
+ * may use the AI assistant.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -43,6 +48,10 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   };
   const onBall = useBolaDrop(take);
   const dragging = useRecordDragging();
+  const nudge = useBolaNudges(permissions, allowed);
+  const reading = open && !min;
+  const { markSeen, unseen } = nudge;
+  useEffect(() => { if (reading && unseen > 0) markSeen(); }, [reading, unseen, markSeen]); // the chat open shows them
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
   const close = () => { setOpen(false); setMin(false); setDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
@@ -50,14 +59,18 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
     <>
       {/* thrown, it floats above the page; resting while the chat is open, the chat stands in for it */}
       {!(at && open && !min && !moving) && ((b) => (at ? createPortal(b, document.body) : b))(
-        <BolaBall open={open} thinking={thinking} ballRef={ball} at={at} dragged={dragged}
+        <BolaBall open={open} thinking={thinking} nudging={nudge.unseen > 0 && !reading} ballRef={ball} at={at} dragged={dragged}
           drop={moving ? undefined : onBall.props} dropOver={onBall.over && !moving} dropReady={dragging && !moving}
           onPress={(e) => { press(e, e.currentTarget); }}
           onToggle={() => { if (open && !min) close(); else { setOpen(true); setMin(false); } }} />,
       )}
+      {nudge.unseen > 0 && !open && !moving && (
+        <BolaNudgeBubble key={nudgeKeys(nudge.nudges).join(" ")} nudges={nudge.nudges} ballRef={ball}
+          onShow={() => { setOpen(true); setMin(false); }} onDismiss={nudge.markSeen} />
+      )}
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close}
-          onSide={(s) => { setSide(s); saveSide(s); }} dropped={drop} take={take} />,
+          onSide={(s) => { setSide(s); saveSide(s); }} dropped={drop} take={take} nudges={nudge.nudges} zone={nudge.zone} />,
         document.body,
       )}
     </>

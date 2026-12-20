@@ -1358,6 +1358,19 @@ after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
 
+Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
+follow-up due (a task due today or before, or a lead's follow-up due today) or
+a job with possible candidates nobody has looked at, the ball gets a red dot
+and a small note under it says what ("2 follow-ups due · possible candidates
+for 1 job"), with **Show** to open the chat; the note goes by itself after 15
+seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
+five, the rest on Today), each opening where it is done, with **Done** (Sent
+for a lead) and **Tomorrow** (In 2 days for a lead), the same marks as on
+Today. It is read from the Today list itself, so the two always agree, and
+needs no AI; a nudge counts as seen once the chat was open with it or ✕ was
+pressed (kept in that browser), and new rows nudge again. Only for those who
+may see Today.
+
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
 A fit score for a candidate on a job, with its reasons, so a recruiter can see

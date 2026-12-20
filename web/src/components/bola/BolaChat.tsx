@@ -13,6 +13,8 @@ import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
 import type { About, DropAsk } from "./bolaDrop";
+import type { Nudges } from "./bolaNudges";
+import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import type { BolaSide } from "./bolaSide";
@@ -43,9 +45,9 @@ export function useBolaChat(enabled: boolean) {
  * words out and Bola asks them (or runs a spoken /find). A record dropped on
  * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, take }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, take, nudges, zone }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
-  onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake;
+  onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
 }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: assistantKey, queryFn: async () => unwrap(await api.GET("/v1/assistant")) });
@@ -205,6 +207,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             </BolaSays>
           </div>
         ))}
+        {nudges && <BolaNudges nudges={nudges} zone={zone} />}
       </div>
       <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>
         <div className="bola-pill">

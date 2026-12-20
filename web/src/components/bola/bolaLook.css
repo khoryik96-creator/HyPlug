@@ -199,3 +199,16 @@
 .cv-library .cv-entry > .record-grip { position: absolute; top: 8px; right: 4px; z-index: 1; margin: 0; display: inline-flex; }
 .cv-library .cv-entry > .record-grip ~ button { padding-right: 30px; }
 .cv-library .record-grip span { margin-top: 0; }
+
+/* 1.233.0: nudges. A dot on the ball, a bubble under it, the rows at the end of the chat. */
+.bola-nudge-dot { position: absolute; z-index: 1; pointer-events: none; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%;
+  background: #e5484d; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.bola-bubble { position: fixed; z-index: 60; width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.55rem 0.5rem 0.55rem 0.8rem; border-radius: 14px; background: var(--surface, #fff); color: var(--text, #1f1b2e);
+  border: 1px solid var(--line, rgba(122, 88, 224, 0.2)); box-shadow: 0 8px 24px rgba(40, 24, 90, 0.18); font-size: 0.86rem; line-height: 1.35; }
+.bola-bubble > span { flex: 1; min-width: 0; }
+.bola-bubble .link { font-weight: 600; white-space: nowrap; }
+.bola-bubble .icon-action { flex: none; }
+.bola-msg.bola ul.bola-nudge-list { list-style: none; padding: 0; margin: 0.35rem 0 0.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.bola-nudge-list li { font-size: 0.88rem; }
+.bola-nudge-act { display: inline-flex; gap: 0.6rem; margin-left: 0.5rem; }

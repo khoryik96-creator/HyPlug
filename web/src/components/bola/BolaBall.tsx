@@ -10,10 +10,11 @@ import type { DropProps } from "./useBolaDrop";
  * dragged out and thrown (1.221.0): `at` is where it floats then (null: home
  * in the top bar), and a drag is never a double-click. A record can be dropped
  * on it (1.225.0): it grows while one is dragged (dropReady) and lights up
- * while one is above it (dropOver).
+ * while one is above it (dropOver). A dot on it says something new needs the
+ * recruiter (nudging, 1.233.0).
  */
-export function BolaBall({ open, thinking, onToggle, ballRef, at = null, onPress, dragged = () => false, drop, dropOver = false, dropReady = false }: {
-  open: boolean; thinking: boolean; onToggle: () => void; ballRef: RefObject<HTMLButtonElement | null>;
+export function BolaBall({ open, thinking, nudging = false, onToggle, ballRef, at = null, onPress, dragged = () => false, drop, dropOver = false, dropReady = false }: {
+  open: boolean; thinking: boolean; nudging?: boolean; onToggle: () => void; ballRef: RefObject<HTMLButtonElement | null>;
   at?: Vec | null; onPress?: (e: ReactPointerEvent<HTMLButtonElement>) => void; dragged?: (now: number) => boolean;
   drop?: DropProps; dropOver?: boolean; dropReady?: boolean;
 }) {
@@ -40,6 +41,7 @@ export function BolaBall({ open, thinking, onToggle, ballRef, at = null, onPress
       }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) onToggle(); } }}>
       <span className="bola-shine" aria-hidden="true" />
+      {nudging && <span className="bola-nudge-dot" aria-hidden="true" />}
     </button>
   );
 }
