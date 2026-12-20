@@ -31,6 +31,19 @@ async function shown(perms = PERMS) {
 }
 
 describe("the Today list", () => {
+  it("shows one Done for a task on no record (Bola's Remind me), whose main button is Done", async () => {
+    const own = { key: "task:task_9", kind: "task", category: "tasks", label: "Task", at: "2026-12-13T01:00:00Z", due: "2026-12-13",
+      title: [{ text: "15:00 Talk to the team about the Q1 plan", strong: false }], why: "Due today",
+      action: { kind: "done", label: "Done", href: "#/" }, choices: ["done", "later"], refs: { taskId: "task_9" } } as (typeof ROWS)[number];
+    const { post } = serveToday(PERMS, [own]);
+    renderWithClient(<TodayList permissions={PERMS} />);
+    const mine = await screen.findByRole("listitem", { name: /Q1 plan/ });
+    expect(within(mine).getAllByRole("button", { name: /^Done/ })).toHaveLength(1);
+    expect(within(mine).getByRole("button", { name: /^Later:/ })).toBeTruthy();
+    fireEvent.click(within(mine).getByRole("button", { name: "Done" }));
+    await waitFor(() => { expect(marks(post)).toEqual([{ key: "task:task_9", mark: "done" }]); });
+  });
+
   it("lists what needs you best first, with each row's tag, words, draft and buttons, and filters it by kind", async () => {
     const { get } = await shown();
     expect(screen.getByRole("heading", { name: "Today 9" })).toBeTruthy();
