@@ -18,6 +18,21 @@ describe("company extras", () => {
     expect(countryIn("Seremban, Negri Sembilan"), "spelt either way").toBe("MY");
     expect(countryIn("George Town, Pinang")).toBe("MY");
     expect(countryIn("Kota Kinabalu"), "a main city written alone").toBe("MY");
+    expect(countryIn("Ipoh")).toBe("MY");
+    expect(countryIn("George Town")).toBe("MY");
+    expect(countryIn("Shah Alam")).toBe("MY");
+  });
+
+  it("names another country, or a US state, before a Malaysian city's name found elsewhere too (1.236.0)", () => {
+    expect(countryIn("Georgetown, Texas")).toBe("US");
+    expect(countryIn("Georgetown, Kentucky, United States")).toBe("US");
+    expect(countryIn("George Town, Tasmania, Australia")).toBe("AU");
+    expect(countryIn("George Town, Cayman Islands"), "not Malaysia").toBe("");
+    expect(countryIn("Butterworth, Eastern Cape")).toBe("");
+    expect(countryIn("Taiping, Taichung")).toBe("");
+    expect(countryIn("Georgetown, TX"), "not Malaysia").toBe("");
+    expect(countryIn("George Town, Pinang")).toBe("MY");
+    expect(countryIn("Butterworth, Penang")).toBe("MY");
     expect(countryIn(null)).toBe("");
   });
 

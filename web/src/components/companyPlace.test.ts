@@ -41,10 +41,24 @@ describe("a company's place from LinkedIn (1.236.0)", () => {
     expect(placeFill({ city: "", country: "MY" }, {}, "Austin, TX"), "not beside Malaysia").toEqual({ city: "", country: "MY" });
   });
 
-  it("keeps a country guessed from the job's location when LinkedIn's words name none but would not have to", () => {
+  it("keeps a country guessed from the job's location only beside a place that fits it", () => {
     expect(placeFill({ city: "", country: "US" }, { country: "US" }, "Austin, TX"), "guessed US stays").toEqual({ city: "Austin", country: "US" });
-    expect(placeFill({ city: "", country: "JP" }, { country: "JP" }, "Osaka, Osaka"), "a guess no place names stays").toEqual({ city: "Osaka", country: "JP" });
     expect(placeFill({ city: "", country: "MY" }, { country: "MY" }, "Seremban, Negri Sembilan"), "spelt either way").toEqual({ city: "Seremban", country: "MY" });
+    expect(placeFill({ city: "", country: "JP" }, { country: "JP" }, "Osaka, Osaka"), "Japan, whose places its words would not name, stays")
+      .toEqual({ city: "Osaka", country: "JP" });
+    expect(placeFill({ city: "", country: "JP" }, { country: "JP" }, "Austin, TX"), "but not beside a place named elsewhere").toEqual({ city: "Austin", country: "US" });
+    expect(placeFill({ city: "", country: "JP" }, { country: "JP" }, "Shah Alam, Selangor")).toEqual({ city: "Shah Alam", country: "MY" });
+    expect(placeFill({ city: "", country: "IN" }, { country: "IN" }, "Austin, TX"), "not Austin, India").toEqual({ city: "Austin", country: "US" });
+    expect(placeFill({ city: "", country: "ID" }, { country: "ID" }, "Paris, Île-de-France"), "not Paris, Indonesia").toEqual({ city: "Paris", country: "" });
+    expect(placeFill({ city: "", country: "IN" }, { country: "IN" }, "Bengaluru, Karnataka"), "a place it cannot tie to India: to be chosen")
+      .toEqual({ city: "Bengaluru", country: "" });
+    expect(placeFill({ city: "", country: "MY" }, { country: "MY" }, "Tbilisi, Georgia"), "Georgia the country, not a US state")
+      .toEqual({ city: "Tbilisi", country: "" });
+  });
+
+  it("never moves a US company to Malaysia for a city name Malaysia has too", () => {
+    expect(placeFill({ city: "Round Rock", country: "US" }, {}, "Georgetown, Texas", true)).toEqual({ city: "Georgetown", country: "US" });
+    expect(placeFill({ city: "", country: "" }, {}, "George Town, Cayman Islands", true)).toEqual({ city: "George Town", country: "" });
   });
 
   it("knows a Malaysian place however it is written, and city-only headquarters, beside a kept Malaysia", () => {
