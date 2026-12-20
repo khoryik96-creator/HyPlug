@@ -15,6 +15,9 @@ describe("company extras", () => {
     expect(countryIn("Ipoh, Perak"), "every Malaysian state names Malaysia").toBe("MY");
     expect(countryIn("Kuching, Sarawak")).toBe("MY");
     expect(countryIn("Seremban, Negeri Sembilan")).toBe("MY");
+    expect(countryIn("Seremban, Negri Sembilan"), "spelt either way").toBe("MY");
+    expect(countryIn("George Town, Pinang")).toBe("MY");
+    expect(countryIn("Kota Kinabalu"), "a main city written alone").toBe("MY");
     expect(countryIn(null)).toBe("");
   });
 

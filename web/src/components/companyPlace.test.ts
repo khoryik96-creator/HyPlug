@@ -33,6 +33,27 @@ describe("a company's place from LinkedIn (1.236.0)", () => {
     expect(placeFill({ city: "", country: "SG" }, { country: "SG" }, "Ipoh, Perak"), "a Malaysian state names Malaysia").toEqual({ city: "Ipoh", country: "MY" });
   });
 
+  it("takes a US place as the US writes it beside a kept United States: a state's code, Georgia, Washington DC", () => {
+    expect(placeFill({ city: "", country: "US" }, {}, "Austin, TX"), "a new company").toEqual({ city: "Austin", country: "US" });
+    expect(placeFill({ city: "Dallas", country: "US" }, {}, "Austin, TX", true), "Update from LinkedIn").toEqual({ city: "Austin", country: "US" });
+    expect(placeFill({ city: "", country: "US" }, {}, "Atlanta, Georgia")).toEqual({ city: "Atlanta", country: "US" });
+    expect(placeFill({ city: "", country: "US" }, {}, "Washington, D.C.")).toEqual({ city: "Washington", country: "US" });
+    expect(placeFill({ city: "", country: "MY" }, {}, "Austin, TX"), "not beside Malaysia").toEqual({ city: "", country: "MY" });
+  });
+
+  it("keeps a country guessed from the job's location when LinkedIn's words name none but would not have to", () => {
+    expect(placeFill({ city: "", country: "US" }, { country: "US" }, "Austin, TX"), "guessed US stays").toEqual({ city: "Austin", country: "US" });
+    expect(placeFill({ city: "", country: "JP" }, { country: "JP" }, "Osaka, Osaka"), "a guess no place names stays").toEqual({ city: "Osaka", country: "JP" });
+    expect(placeFill({ city: "", country: "MY" }, { country: "MY" }, "Seremban, Negri Sembilan"), "spelt either way").toEqual({ city: "Seremban", country: "MY" });
+  });
+
+  it("knows a Malaysian place however it is written, and city-only headquarters, beside a kept Malaysia", () => {
+    expect(placeFill({ city: "", country: "MY" }, {}, "George Town, Pinang")).toEqual({ city: "George Town", country: "MY" });
+    expect(placeFill({ city: "", country: "MY" }, {}, "Kota Kinabalu")).toEqual({ city: "Kota Kinabalu", country: "MY" });
+    expect(placeFill({ city: "Klang", country: "MY" }, {}, "Kuching", true), "Update from LinkedIn").toEqual({ city: "Kuching", country: "MY" });
+    expect(placeFill({ city: "", country: "MY" }, {}, "Bukit Jalil, Wilayah Persekutuan Kuala Lumpur")).toEqual({ city: "Bukit Jalil", country: "MY" });
+  });
+
   it("updating a company in HyPlug, replaces its place with LinkedIn's; a country LinkedIn does not name is never cleared", () => {
     expect(placeFill({ city: "Petaling Jaya", country: "MY" }, {}, "Tampa, Florida", true)).toEqual({ city: "Tampa", country: "US" });
     expect(placeFill({ city: "Petaling Jaya", country: "MY" }, {}, "Lyon, Auvergne-Rhône-Alpes", true), "never Lyon, Malaysia: the place stays")

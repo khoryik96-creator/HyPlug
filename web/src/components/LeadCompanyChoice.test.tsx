@@ -192,6 +192,13 @@ describe("a lead's company, step 1", () => {
     const again = await screen.findByRole("form", { name: "New company" });
     await within(again).findByText(/From LinkedIn:/);
     expect(within(again).getByLabelText<HTMLInputElement>("Country (2-letter code)").value).toBe("");
+    cleanup();
+    headquarters = "Austin, TX"; // the US way, no country named: a right guess from the job's location stays
+    const inUS = { ...found, location: "Austin, Texas, United States" };
+    renderWithClient(<LeadCompanyChoice lead={inUS} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const us = await screen.findByRole("form", { name: "New company" });
+    await within(us).findByText(/From LinkedIn:/);
+    expect(within(us).getByLabelText<HTMLInputElement>("Country (2-letter code)").value, "the Country asked for is not emptied").toBe("US");
   });
 
   it("reads no LinkedIn page while the company is one in HyPlug, only once adding a new one (review of 1.170.1)", async () => {
