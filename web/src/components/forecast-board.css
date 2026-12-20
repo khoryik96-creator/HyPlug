@@ -5,7 +5,14 @@
 .forecast-recruiter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1rem; margin-bottom: 0.5rem; }
 .forecast-recruiter-head h4 { margin: 0; }
 .forecast-totals { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-left: auto; }
-.forecast-board td { vertical-align: top; }
+.forecast-board td { vertical-align: top; overflow-wrap: anywhere; }
+/* The same columns for every recruiter, so their tables line up. */
+.forecast-recruiter table { table-layout: fixed; width: 100%; }
+.forecast-recruiter table.with-money { min-width: 54rem; }
+.forecast-recruiter .c-candidate { width: 30%; } .forecast-recruiter .c-job { width: 45%; } .forecast-recruiter .c-stage { width: 25%; }
+.forecast-recruiter .with-money .c-candidate { width: 15%; } .forecast-recruiter .with-money .c-job { width: 24%; }
+.forecast-recruiter .with-money .c-stage { width: 13%; } .forecast-recruiter .with-money .c-value { width: 18%; }
+.forecast-recruiter .with-money .c-weight { width: 8%; } .forecast-recruiter .with-money .c-forecast { width: 22%; }
 .forecast-board td .small { display: block; }
 .forecast-value .small { white-space: normal; max-width: 16rem; }
 .forecast-cell { display: flex; flex-direction: column; gap: 0.15rem; min-width: 9rem; }

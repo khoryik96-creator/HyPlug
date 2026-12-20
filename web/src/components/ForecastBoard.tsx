@@ -122,7 +122,11 @@ function Recruiter({ r, board }: { r: Board["recruiters"][number]; board: Board 
           </span>
         )}
       </div>
-      <div className="table-scroll"><table>
+      <div className="table-scroll"><table className={board.moneyShown ? "with-money" : undefined}>
+        <colgroup>
+          <col className="c-candidate" /><col className="c-job" /><col className="c-stage" />
+          {board.moneyShown && <><col className="c-value" /><col className="c-weight" /><col className="c-forecast" /></>}
+        </colgroup>
         <thead>
           <tr><th>Candidate</th><th>Job</th><th>Stage</th>{board.moneyShown && <><th>Value</th><th>Weight</th><th>Forecast</th></>}</tr>
         </thead>
