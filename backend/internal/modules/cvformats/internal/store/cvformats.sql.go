@@ -125,7 +125,7 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 
 const getOfficeEdit = `-- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message, kept_by
 FROM office_edit WHERE document_id = $1
 `
 
@@ -146,6 +146,7 @@ type GetOfficeEditRow struct {
 	LastState           *string
 	LastSavedDocumentID *string
 	LastMessage         *string
+	KeptBy              *string
 }
 
 func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOfficeEditRow, error) {
@@ -168,6 +169,7 @@ func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOffi
 		&i.LastState,
 		&i.LastSavedDocumentID,
 		&i.LastMessage,
+		&i.KeptBy,
 	)
 	return i, err
 }
@@ -317,17 +319,20 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 }
 
 const keepOfficeEdit = `-- name: KeepOfficeEdit :exec
-UPDATE office_edit SET kept_docx = $1 WHERE document_id = $2
+UPDATE office_edit SET kept_docx = $1, kept_by = $2, kept_by_opened = false WHERE document_id = $3
 `
 
 type KeepOfficeEditParams struct {
 	KeptDocx   []byte
+	KeptBy     *string
 	DocumentID string
 }
 
-// An edit not saved, kept to open again in its place (NULL: none kept).
+// An edit not saved, kept to open again in its place, with whose changes they
+// are (kept_by); not yet opened by them (the edit open now, if any, opened
+// what was kept before).
 func (q *Queries) KeepOfficeEdit(ctx context.Context, arg KeepOfficeEditParams) error {
-	_, err := q.db.Exec(ctx, keepOfficeEdit, arg.KeptDocx, arg.DocumentID)
+	_, err := q.db.Exec(ctx, keepOfficeEdit, arg.KeptDocx, arg.KeptBy, arg.DocumentID)
 	return err
 }
 
@@ -429,7 +434,7 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]CvTemplate, error) {
 
 const lockOfficeEdit = `-- name: LockOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, kept_by, kept_by_opened
 FROM office_edit WHERE document_id = $1 FOR UPDATE
 `
 
@@ -446,6 +451,8 @@ type LockOfficeEditRow struct {
 	UpdatedAt       time.Time
 	Kept            bool
 	SavedKey        *string
+	KeptBy          *string
+	KeptByOpened    bool
 }
 
 func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOfficeEditRow, error) {
@@ -464,6 +471,8 @@ func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOf
 		&i.UpdatedAt,
 		&i.Kept,
 		&i.SavedKey,
+		&i.KeptBy,
+		&i.KeptByOpened,
 	)
 	return i, err
 }
@@ -721,7 +730,7 @@ func (q *Queries) NewTemplateID(ctx context.Context) (string, error) {
 
 const officeEditSaved = `-- name: OfficeEditSaved :exec
 UPDATE office_edit SET state = 'saved', saved_document_id = $1, saved_key = $2, message = NULL,
-  kept_docx = NULL, updated_at = now()
+  kept_docx = NULL, kept_by = NULL, kept_by_opened = false, updated_at = now()
 WHERE document_id = $3
 `
 
@@ -738,6 +747,24 @@ func (q *Queries) OfficeEditSaved(ctx context.Context, arg OfficeEditSavedParams
 	return err
 }
 
+const officeLastEditSaved = `-- name: OfficeLastEditSaved :exec
+UPDATE office_edit SET last_state = 'saved', last_saved_document_id = $1, last_message = NULL
+WHERE document_id = $2 AND last_key = $3
+`
+
+type OfficeLastEditSavedParams struct {
+	SavedDocumentID *string
+	DocumentID      string
+	DocKey          *string
+}
+
+// A late answer for the edit before the current one (last_key), saved: how
+// that edit went, never the current one's outcome.
+func (q *Queries) OfficeLastEditSaved(ctx context.Context, arg OfficeLastEditSavedParams) error {
+	_, err := q.db.Exec(ctx, officeLastEditSaved, arg.SavedDocumentID, arg.DocumentID, arg.DocKey)
+	return err
+}
+
 const openOfficeEdit = `-- name: OpenOfficeEdit :one
 INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key, include_salary)
 VALUES (app_current_tenant(), $1, $2, app_current_user(), $3, $4)
@@ -751,9 +778,12 @@ ON CONFLICT (tenant_id, document_id) DO UPDATE
       last_saved_document_id = CASE WHEN office_edit.state = 'open' THEN office_edit.last_saved_document_id ELSE office_edit.saved_document_id END,
       last_message = CASE WHEN office_edit.state = 'open' THEN office_edit.last_message
                           WHEN office_edit.state = 'saving' THEN $5::text ELSE office_edit.message END,
+      -- Whether the person whose changes are kept opened this edit (joined, or opened it anew).
+      kept_by_opened = coalesce(office_edit.kept_by = app_current_user(), false)
+                       OR (office_edit.state = 'open' AND office_edit.kept_by_opened),
       state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
 RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message, kept_by
 `
 
 type OpenOfficeEditParams struct {
@@ -781,6 +811,7 @@ type OpenOfficeEditRow struct {
 	LastState           *string
 	LastSavedDocumentID *string
 	LastMessage         *string
+	KeptBy              *string
 }
 
 // A formatted CV opened in the Word-like editor (office_edit).
@@ -815,6 +846,7 @@ func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) 
 		&i.LastState,
 		&i.LastSavedDocumentID,
 		&i.LastMessage,
+		&i.KeptBy,
 	)
 	return i, err
 }

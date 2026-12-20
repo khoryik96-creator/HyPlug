@@ -165,6 +165,9 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		if out, err = officeEditOf(row, f.made.Blind, f.uploaded); err != nil {
 			return err
 		}
+		if err := s.keptIn(ctx, tx, p, row, &out); err != nil {
+			return err
+		}
 		out.Editor.Set(editor)
 		return audit.Record(ctx, tx, audit.Entry{Action: "cv.office_opened", EntityType: "candidate", EntityID: f.CandidateID, Changes: map[string]any{
 			"documentId": documentID, "blind": f.made.Blind, "uploaded": f.uploaded,
@@ -191,10 +194,32 @@ func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, document
 		if err != nil {
 			return err
 		}
-		out, err = officeEditOf(asked(row, key), blind, uploaded)
-		return err
+		if out, err = officeEditOf(asked(row, key), blind, uploaded); err != nil {
+			return err
+		}
+		return s.keptIn(ctx, tx, p, row, &out)
 	})
 	return out, err
+}
+
+// keptIn says on out whether the CV's file holds changes kept from an earlier
+// edit, not saved, and whose (by name, when known): the editor opens them in
+// place of the CV, so the person opening it is told.
+func (s *Service) keptIn(ctx context.Context, tx pgx.Tx, p authz.Principal, row store.GetOfficeEditRow, out *api.OfficeEdit) error {
+	out.Kept = row.Kept
+	out.KeptBy.SetNull()
+	if !row.Kept || row.KeptBy == nil {
+		return nil
+	}
+	out.KeptByYou = *row.KeptBy == p.UserID
+	names, err := s.deps.Users.UserNames(ctx, tx, []string{*row.KeptBy})
+	if err != nil {
+		return err
+	}
+	if name := names[*row.KeptBy]; name != "" {
+		out.KeptBy.Set(name)
+	}
+	return nil
 }
 
 // newOfficeKey is a new key for an edit of a document in the editor (it
@@ -230,6 +255,7 @@ func officeEditOf(row store.GetOfficeEditRow, blind, uploaded bool) (api.OfficeE
 	}
 	out := api.OfficeEdit{DocumentId: row.DocumentID, Key: row.DocKey, Blind: blind, Uploaded: uploaded, State: state, UpdatedAt: row.UpdatedAt}
 	out.Editor.SetNull()
+	out.KeptBy.SetNull()
 	out.SavedDocumentId.SetNull()
 	if row.SavedDocumentID != nil {
 		out.SavedDocumentId.Set(*row.SavedDocumentID)
