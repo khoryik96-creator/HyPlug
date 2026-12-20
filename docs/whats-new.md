@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.235.0
+
+- Ask Bola "what's new on Bola?" or "what's new in HyPlug?": it answers from HyPlug's own What's new list, newest first, with each change's version.
+
 ## 1.233.0
 
 - Bola nudges you when something on your Today list needs you now: follow-ups due and jobs with new possible candidates. A red dot on the ball and a short note under it; open the chat to see them, with Done and Tomorrow as on Today.

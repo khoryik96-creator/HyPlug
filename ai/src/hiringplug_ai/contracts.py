@@ -864,6 +864,18 @@ class AssistantStatus(BaseModel):
     ]
 
 
+class Line(RootModel[str]):
+    root: Annotated[str, Field(max_length=300)]
+
+
+class AssistantWhatsNew(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[str, Field(pattern="^\\d+\\.\\d+\\.\\d+$")]
+    lines: Annotated[list[Line], Field(max_length=2, min_length=1)]
+
+
 class Type(StrEnum):
     job = "job"
     company = "company"
@@ -11434,6 +11446,13 @@ class AssistantQuestion(BaseModel):
         AssistantOnScreen | None,
         Field(
             description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.\n'
+        ),
+    ] = None
+    whatsNew: Annotated[
+        list[AssistantWhatsNew] | None,
+        Field(
+            description="Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers \"what's new on Bola?\" from them.\n",
+            max_length=12,
         ),
     ] = None
 

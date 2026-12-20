@@ -1362,6 +1362,14 @@ after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
 
+Bola **knows what's new** (1.235.0): a chat question that asks what is new
+("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
+What's new list along (the one the app is built with, newest first, at most
+12 versions), and Bola answers from it: the newest changes first, each with
+its version, only Bola's when asked about Bola, never a change that is not
+there. Other questions send nothing extra; beside a page in the companion it
+is never sent.
+
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or
 a job with possible candidates nobody has looked at, the ball gets a red dot
