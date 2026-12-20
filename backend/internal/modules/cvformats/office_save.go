@@ -195,7 +195,11 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	}); err != nil {
 		return undo, err
 	}
-	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
+	savedKey := &c.Key // the editor's same answer again is saved once
+	if again {
+		savedKey = nil // a kept edit, closed unchanged: a later answer for this key (someone who joined it) is still saved
+	}
+	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: savedKey}); err != nil {
 		return undo, err
 	}
 	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", c.Document, "uploaded", f.uploaded)

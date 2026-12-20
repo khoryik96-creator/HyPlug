@@ -22,7 +22,7 @@ export function useEditCv({ candidateId, runs, canEdit, onSaved, onFormatAgain }
   const [problem, setProblem] = useState<unknown>(null);
   const office = useOfficeEditing(canEdit);
   const [inOffice, setInOffice] = useState<Document | null>(null);
-  const [closed, setClosed] = useState<Document | null>(null); // closed in the editor: how its save went
+  const [closed, setClosed] = useState<{ doc: Document; key: string } | null>(null); // closed in the editor: how its save went
   // The run that made this CV: among the latest, or else looked up by the CV (one formatted long ago).
   const open = async (doc: Document) => {
     setProblem(null);
@@ -39,12 +39,12 @@ export function useEditCv({ candidateId, runs, canEdit, onSaved, onFormatAgain }
     if (run?.editable) setEditing(run.id); else setHint(doc.id);
   };
   // Not while an edit in the Word editor is being saved: the next opens on the saved CV.
-  const button = (doc: Document) => <IconButton label="Edit this CV" icon={<EditIcon />} disabled={closed?.id === doc.id} onClick={() => { void open(doc); }} />;
+  const button = (doc: Document) => <IconButton label="Edit this CV" icon={<EditIcon />} disabled={closed?.doc.id === doc.id} onClick={() => { void open(doc); }} />;
   const panels = (selectedId: string | undefined) => <>
     <ErrorMessage error={problem} />
-    {inOffice && <OfficeEditor doc={inOffice} onClose={(opened, now) => { if (opened) setClosed(now); setInOffice(null); }} />}
-    {closed && <OfficeSaving key={closed.id} documentId={closed.id} candidateId={candidateId} onSaved={onSaved}
-      onOpenAgain={() => { setInOffice(closed); setClosed(null); }} onDone={() => { setClosed(null); }} />}
+    {inOffice && <OfficeEditor doc={inOffice} onClose={(opened, now, key) => { if (opened) setClosed({ doc: now, key }); setInOffice(null); }} />}
+    {closed && <OfficeSaving key={`${closed.doc.id}:${closed.key}`} documentId={closed.doc.id} editKey={closed.key} candidateId={candidateId} onSaved={onSaved}
+      onOpenAgain={() => { setInOffice(closed.doc); setClosed(null); }} onDone={() => { setClosed(null); }} />}
     {hint !== null && hint === selectedId && <div className="edit-hint" role="status">
       <span>This CV cannot be edited on its page (uploaded, formatted before editing came in, made from a Word template, or edited as a Word file): format it again with CV Studio to edit it here.</span>
       <button type="button" className="doc-btn" onClick={() => { setHint(null); onFormatAgain(); }}>Format again</button>

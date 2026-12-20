@@ -125,23 +125,27 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 
 const getOfficeEdit = `-- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message
 FROM office_edit WHERE document_id = $1
 `
 
 type GetOfficeEditRow struct {
-	TenantID        string
-	DocumentID      string
-	CandidateID     string
-	OpenedBy        string
-	OpenedAt        time.Time
-	DocKey          string
-	State           string
-	SavedDocumentID *string
-	Message         *string
-	UpdatedAt       time.Time
-	Kept            bool
-	SavedKey        *string
+	TenantID            string
+	DocumentID          string
+	CandidateID         string
+	OpenedBy            string
+	OpenedAt            time.Time
+	DocKey              string
+	State               string
+	SavedDocumentID     *string
+	Message             *string
+	UpdatedAt           time.Time
+	Kept                bool
+	SavedKey            *string
+	LastKey             *string
+	LastState           *string
+	LastSavedDocumentID *string
+	LastMessage         *string
 }
 
 func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOfficeEditRow, error) {
@@ -160,6 +164,10 @@ func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOffi
 		&i.UpdatedAt,
 		&i.Kept,
 		&i.SavedKey,
+		&i.LastKey,
+		&i.LastState,
+		&i.LastSavedDocumentID,
+		&i.LastMessage,
 	)
 	return i, err
 }
@@ -723,7 +731,8 @@ type OfficeEditSavedParams struct {
 	DocumentID      string
 }
 
-// The edit doc_key saved in place of the document (the same answer again is saved once).
+// The edit doc_key saved in place of the document (the same answer again is
+// saved once); NULL: a kept edit saved, which no answer of the editor's is.
 func (q *Queries) OfficeEditSaved(ctx context.Context, arg OfficeEditSavedParams) error {
 	_, err := q.db.Exec(ctx, officeEditSaved, arg.SavedDocumentID, arg.DocKey, arg.DocumentID)
 	return err
@@ -736,9 +745,15 @@ ON CONFLICT (tenant_id, document_id) DO UPDATE
   SET opened_by = EXCLUDED.opened_by, opened_at = now(), candidate_id = EXCLUDED.candidate_id,
       include_salary = EXCLUDED.include_salary,
       doc_key = CASE WHEN office_edit.state = 'open' THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
+      last_key = CASE WHEN office_edit.state = 'open' THEN office_edit.last_key ELSE office_edit.doc_key END,
+      last_state = CASE WHEN office_edit.state = 'open' THEN office_edit.last_state
+                        WHEN office_edit.state = 'saving' THEN 'failed' ELSE office_edit.state END,
+      last_saved_document_id = CASE WHEN office_edit.state = 'open' THEN office_edit.last_saved_document_id ELSE office_edit.saved_document_id END,
+      last_message = CASE WHEN office_edit.state = 'open' THEN office_edit.last_message
+                          WHEN office_edit.state = 'saving' THEN $5::text ELSE office_edit.message END,
       state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
 RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message
 `
 
 type OpenOfficeEditParams struct {
@@ -746,33 +761,41 @@ type OpenOfficeEditParams struct {
 	CandidateID   string
 	DocKey        string
 	IncludeSalary bool
+	StaleMessage  string
 }
 
 type OpenOfficeEditRow struct {
-	TenantID        string
-	DocumentID      string
-	CandidateID     string
-	OpenedBy        string
-	OpenedAt        time.Time
-	DocKey          string
-	State           string
-	SavedDocumentID *string
-	Message         *string
-	UpdatedAt       time.Time
-	Kept            bool
-	SavedKey        *string
+	TenantID            string
+	DocumentID          string
+	CandidateID         string
+	OpenedBy            string
+	OpenedAt            time.Time
+	DocKey              string
+	State               string
+	SavedDocumentID     *string
+	Message             *string
+	UpdatedAt           time.Time
+	Kept                bool
+	SavedKey            *string
+	LastKey             *string
+	LastState           *string
+	LastSavedDocumentID *string
+	LastMessage         *string
 }
 
 // A formatted CV opened in the Word-like editor (office_edit).
 // Opened again while it is being edited (by someone else): the same doc_key,
 // so they edit it together; else a new one (the editor takes an edit's key
-// once).
+// once), and how the edit before it ended is kept as the last one (last_*):
+// one being saved for too long (stale, as the caller decided) as failed, with
+// @stale_message.
 func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) (OpenOfficeEditRow, error) {
 	row := q.db.QueryRow(ctx, openOfficeEdit,
 		arg.DocumentID,
 		arg.CandidateID,
 		arg.DocKey,
 		arg.IncludeSalary,
+		arg.StaleMessage,
 	)
 	var i OpenOfficeEditRow
 	err := row.Scan(
@@ -788,6 +811,10 @@ func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) 
 		&i.UpdatedAt,
 		&i.Kept,
 		&i.SavedKey,
+		&i.LastKey,
+		&i.LastState,
+		&i.LastSavedDocumentID,
+		&i.LastMessage,
 	)
 	return i, err
 }

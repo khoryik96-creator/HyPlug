@@ -847,7 +847,10 @@ candidate's name, email and phone first; one that shows any is not saved
 (*Not saved: …* says what), and the edit is kept: **Open again** opens it as it
 was left, to take it out and close it to save. An edit kept for another reason
 (the editor's or the server's trouble, no room beside an uploaded CV) is saved
-when it is opened again and closed, changed or not (1.238.0). A CV with the salary stays one,
+when it is opened again and closed, changed or not (1.238.0). Whoever closed
+an edit is told how their own edit went, even when the CV was opened again
+since; an edit whose save never finished (the server stopped mid-save) no
+longer keeps the CV from opening after 15 minutes. A CV with the salary stays one,
 a blind CV stays blind. The editor has no plugins, so nothing in a CV goes to an
 outside service. Without the editor on the server, ✎ opens the page editor
 below. Server set-up: [deploy guide](playbooks/deploy-to-a-server.md#the-word-like-editor-for-formatted-cvs-optional).

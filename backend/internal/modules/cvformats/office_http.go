@@ -23,7 +23,7 @@ func (h *HTTP) OpenOfficeEdit(ctx context.Context, req api.OpenOfficeEditRequest
 
 // GetOfficeEdit handles GET /v1/formatted-cvs/{documentId}/office-edit.
 func (h *HTTP) GetOfficeEdit(ctx context.Context, req api.GetOfficeEditRequestObject) (api.GetOfficeEditResponseObject, error) {
-	out, err := h.svc.GetOfficeEdit(ctx, authz.MustFromContext(ctx), req.DocumentId)
+	out, err := h.svc.GetOfficeEdit(ctx, authz.MustFromContext(ctx), req.DocumentId, req.Params.Key)
 	if err != nil {
 		return nil, err
 	}

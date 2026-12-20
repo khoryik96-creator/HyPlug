@@ -2388,19 +2388,23 @@ type OfferSalary struct {
 }
 
 type OfficeEdit struct {
-	TenantID        string
-	DocumentID      string
-	CandidateID     string
-	OpenedBy        string
-	OpenedAt        time.Time
-	DocKey          string
-	State           string
-	SavedDocumentID *string
-	Message         *string
-	KeptDocx        []byte
-	UpdatedAt       time.Time
-	SavedKey        *string
-	IncludeSalary   bool
+	TenantID            string
+	DocumentID          string
+	CandidateID         string
+	OpenedBy            string
+	OpenedAt            time.Time
+	DocKey              string
+	State               string
+	SavedDocumentID     *string
+	Message             *string
+	KeptDocx            []byte
+	UpdatedAt           time.Time
+	SavedKey            *string
+	IncludeSalary       bool
+	LastKey             *string
+	LastState           *string
+	LastSavedDocumentID *string
+	LastMessage         *string
 }
 
 type OutlookAvailability struct {

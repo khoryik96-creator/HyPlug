@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -79,6 +80,10 @@ func (s *Service) serveOfficeFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// officeSaveTimeout bounds what the editor's call starts (fetching and saving
+// the edited file, or keeping it): well within officeStaleAfter.
+const officeSaveTimeout = 5 * time.Minute
+
 // errOfficeKeep: the edit could not be had or kept here; the editor is told
 // (error 1) and keeps it itself.
 var errOfficeKeep = errors.New("edit kept in the editor")
@@ -118,7 +123,11 @@ func (s *Service) officeCallback(w http.ResponseWriter, r *http.Request) {
 		reply(1)
 		return
 	}
-	switch err := s.officeDone(ctx, c, cb); {
+	// The save is not given up with the editor's call (it may stop waiting):
+	// it runs to its end, or its own time limit, keeping the edit when it fails.
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), officeSaveTimeout)
+	defer cancel()
+	switch err := s.officeDone(saveCtx, c, cb); {
 	case errors.Is(err, errOfficeKeep):
 		reply(1)
 	case err != nil:
@@ -176,19 +185,18 @@ func (s *Service) closedAsWas(ctx context.Context, c officeClaims, cb officeCall
 			kept = nil
 			return nil
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		// Being saved from now, under the same lock: no one opening it
+		// meanwhile joins this edit (they wait for the save, OFFICE_SAVING).
+		return setOfficeEdit(ctx, q, c.Document, officeStateSaving, nil, "")
 	})
 	if err != nil {
 		return err
 	}
 	if kept == nil {
 		return s.endOfficeEdit(ctx, c, string(api.OfficeEditStateUnchanged), "")
-	}
-	switch dup, err := s.startSaving(ctx, c); {
-	case err != nil:
-		return err
-	case dup:
-		return nil
 	}
 	return s.saveOfficeData(ctx, c, cb, kept, false, true)
 }

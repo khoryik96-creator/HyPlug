@@ -12628,6 +12628,12 @@ class OfficeEdit(BaseModel):
         extra="forbid",
     )
     documentId: DocumentId
+    key: Annotated[
+        str,
+        Field(
+            description="Which edit this is (people editing the CV at once share one): the browser asks how its own edit went with it (GET ?key=), and an answer about another edit means its own ended without HyPlug knowing how (the CV was opened again more than once since)."
+        ),
+    ]
     blind: Annotated[
         bool,
         Field(

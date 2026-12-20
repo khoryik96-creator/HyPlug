@@ -27,12 +27,20 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/config"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
 const (
 	officeOff        = "The Word-like editor is not set up on this server: edit the CV on its page."
 	officeBeingSaved = "Its last edit is being saved: open it again in a moment."
+	// officeSaveStale: an edit whose save never finished (the server stopped
+	// mid-save), told to the browser that waited on it once the CV is opened again.
+	officeSaveStale = "Saving this edit did not finish, so it may not be saved: if it is not in the list, tell your administrator (the editor keeps a backup copy of it)."
+	// officeStaleAfter: an edit still being saved after this is taken as one
+	// whose save never finished (a save is given officeSaveTimeout), so the
+	// CV opens again.
+	officeStaleAfter = 15 * time.Minute
 	// officePath is where browsers reach the editor on this site (the HTTPS
 	// front passes it on: deploy/Caddyfile); officeScript its script there.
 	officePath   = "/office/"
@@ -127,7 +135,10 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		q := store.New(tx)
 		was, err := q.LockOfficeEdit(ctx, documentID)
 		if err == nil && was.State == officeStateSaving {
-			return apperr.New(api.ErrorCodeOFFICESAVING, officeBeingSaved)
+			if s.office.now().Sub(was.UpdatedAt) < officeStaleAfter {
+				return apperr.New(api.ErrorCodeOFFICESAVING, officeBeingSaved)
+			}
+			logx.From(ctx).Warn("office edit save never finished: opened again", "document_id", documentID, "since", was.UpdatedAt)
 		}
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -141,6 +152,7 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		}
 		opened, err := q.OpenOfficeEdit(ctx, store.OpenOfficeEditParams{
 			DocumentID: documentID, CandidateID: f.CandidateID, DocKey: newOfficeKey(documentID), IncludeSalary: f.made.IncludeSalary,
+			StaleMessage: officeSaveStale,
 		})
 		if err != nil {
 			return err
@@ -161,8 +173,10 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 	return out, err
 }
 
-// GetOfficeEdit returns how the last edit of a formatted CV in the editor went.
-func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, documentID string) (api.OfficeEdit, error) {
+// GetOfficeEdit returns how the last edit of a formatted CV in the editor
+// went; with key, how that edit went, when the CV was opened again since and
+// HyPlug knows (the edit before the current one).
+func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, documentID string, key *string) (api.OfficeEdit, error) {
 	var out api.OfficeEdit
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -177,7 +191,7 @@ func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, document
 		if err != nil {
 			return err
 		}
-		out, err = officeEditOf(row, blind, uploaded)
+		out, err = officeEditOf(asked(row, key), blind, uploaded)
 		return err
 	})
 	return out, err
@@ -189,6 +203,17 @@ func newOfficeKey(documentID string) string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	return documentID + "-" + hex.EncodeToString(b)
+}
+
+// asked is the edit a browser asks about by its key: the current one, or the
+// one before it (last_*), when that is the one; else the current one (its key
+// says it is another edit).
+func asked(row store.GetOfficeEditRow, key *string) store.GetOfficeEditRow {
+	if key == nil || *key == row.DocKey || row.LastKey == nil || *row.LastKey != *key || row.LastState == nil {
+		return row
+	}
+	row.DocKey, row.State, row.SavedDocumentID, row.Message = *key, *row.LastState, row.LastSavedDocumentID, row.LastMessage
+	return row
 }
 
 // officeStateSaving: closed, its file being fetched and saved. Shown as open
@@ -203,7 +228,7 @@ func officeEditOf(row store.GetOfficeEditRow, blind, uploaded bool) (api.OfficeE
 	if !state.Valid() {
 		return api.OfficeEdit{}, apperr.New(api.ErrorCodeINTERNAL, "unknown edit state "+row.State)
 	}
-	out := api.OfficeEdit{DocumentId: row.DocumentID, Blind: blind, Uploaded: uploaded, State: state, UpdatedAt: row.UpdatedAt}
+	out := api.OfficeEdit{DocumentId: row.DocumentID, Key: row.DocKey, Blind: blind, Uploaded: uploaded, State: state, UpdatedAt: row.UpdatedAt}
 	out.Editor.SetNull()
 	out.SavedDocumentId.SetNull()
 	if row.SavedDocumentID != nil {

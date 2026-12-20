@@ -387,7 +387,17 @@ paths:
       operationId: getOfficeEdit
       tags: [cvformats]
       summary: How the last edit of a formatted CV in the Word-like editor went
+      description: >-
+        With key (the edit's key its POST gave), how that edit went, even when
+        the CV was opened again since (an uploaded CV stays in place, so it
+        can be at once): the answer's key says which edit it is about.
       x-permission: cvformats:create
+      parameters:
+        - name: key
+          in: query
+          required: false
+          schema: { type: string, maxLength: 128 }
+          description: The key of the edit asked about (OfficeEdit.key from its POST).
       responses:
         '200':
           description: OK (editor is null)
@@ -472,9 +482,15 @@ components:
     OfficeEdit:
       type: object
       additionalProperties: false
-      required: [documentId, blind, uploaded, state, savedDocumentId, message, updatedAt, editor]
+      required: [documentId, key, blind, uploaded, state, savedDocumentId, message, updatedAt, editor]
       properties:
         documentId: { $ref: '#/components/schemas/DocumentId' }
+        key:
+          type: string
+          description: >-
+            Which edit this is (people editing the CV at once share one): the browser asks how its own edit
+            went with it (GET ?key=), and an answer about another edit means its own ended without HyPlug
+            knowing how (the CV was opened again more than once since).
         blind:
           type: boolean
           description: A blind CV (checked for the candidate's name, email and phone before it is saved).
