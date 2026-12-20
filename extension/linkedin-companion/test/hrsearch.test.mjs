@@ -16,11 +16,13 @@ const card = (slug, name, title, place) => `<li class="reusable-search__result-c
 const pill = (value, label) => `<button type="button" class="artdeco-pill artdeco-pill--selected"${label ? ` aria-label="${label}"` : ''}>${value} <span aria-hidden="true">▾</span></button>`;
 const plain = value => `<button type="button" class="artdeco-pill">${value}</button>`;
 
-function page(filters) {
+const SEARCH = 'https://www.linkedin.com/search/results/people/?currentCompany=%5B%22123%22%5D&geoUrn=%5B%22106808692%22%5D';
+
+function page(filters, url = SEARCH) {
   const dom = new JSDOM(`<main><div class="search-reusables__filters-bar">${filters.join('')}</div>
     <ul>${card('ana-example', 'Ana Example', 'Talent Acquisition Lead @ Contoh Verify', 'Greater Kuala Lumpur')}
     ${card('ben-example', 'Ben Example', 'Client Services Manager @ Contoh Verify', 'Greater Kuala Lumpur')}</ul></main>`,
-  {url: 'https://www.linkedin.com/search/results/people/?currentCompany=%5B%22123%22%5D&geoUrn=%5B%22106808692%22%5D', runScripts: 'outside-only'});
+  {url, runScripts: 'outside-only'});
   const {window} = dom;
   window.Element.prototype.getClientRects = function () { return [{}]; }; // all of it shown
   Object.defineProperty(window.HTMLElement.prototype, 'innerText', {get() { return this.textContent; }});
@@ -179,4 +181,36 @@ test('a company filter not chosen says what the bar showed, or that there was no
   assert.equal(none.wait_stage, 'company_filter');
   assert.equal(none.bar, false);
   assert.deepEqual([...none.said], []);
+});
+
+// Companion 1.24.0: Find HR searches by the company's number, read from the LinkedIn page saved in HyPlug, and the
+// country's (currentCompany=["123"], geoUrn=["106808692"] in the address). A run stopped with "LinkedIn did not show the
+// company filter as Northwind Trading Sdn Bhd" when the bar drew the company under another name, or not at all.
+const pinned = {company_id: '123', geo_id: '106808692'};
+
+test("the search's address holding the company's number is the company filter, whatever the bar names it or if it draws none (companion 1.24.0)", () => {
+  for (const bar of [[pill('People'), pill('Malaysia'), plain('Current companies')], [pill('People'), pill('Malaysia'), pill('NWT Group')], [pill('People'), pill('Malaysia')]]) {
+    const read = page(bar).readHRSearch('Northwind Trading Sdn Bhd', 'Malaysia', 'talent acquisition', pinned);
+    assert.equal(read.wait_stage, undefined, JSON.stringify(read));
+    assert.deepEqual(Array.from(read.people, p => p.name), ['Ana Example']);
+  }
+  assert.equal(page([pill('People'), pill('Malaysia'), plain('Current companies')]).readHRSearch('Northwind Trading Sdn Bhd', 'Malaysia', 'talent acquisition').wait_stage,
+    'company_filter', 'without the number (an older HyPlug) the bar must still name the company');
+});
+
+test("the country's number in the address counts for the country filter too (companion 1.24.0)", () => {
+  const read = page([pill('People'), pill('Northwind Trading')]).readHRSearch('Northwind Trading', 'Malaysia', 'talent acquisition', pinned);
+  assert.equal(read.wait_stage, undefined, JSON.stringify(read));
+  assert.equal(page([pill('People'), pill('Northwind Trading')]).readHRSearch('Northwind Trading', 'Malaysia', 'talent acquisition', {...pinned, geo_id: '1'}).wait_stage,
+    'country_filter', 'another country in the address is not the one asked for');
+});
+
+test('an address with another company, more than one, or none is no evidence: the bar must name the company (companion 1.24.0)', () => {
+  const bar = [pill('People'), pill('Malaysia'), plain('Current companies')];
+  assert.equal(page(bar).readHRSearch('Northwind Trading', 'Malaysia', 'talent acquisition', {...pinned, company_id: '999'}).wait_stage, 'company_filter');
+  for (const url of [SEARCH.replace('%5B%22123%22%5D', '%5B%22123%22%2C%22456%22%5D'), SEARCH + '&currentCompany=%5B%22123%22%5D',
+    'https://www.linkedin.com/search/results/people/?geoUrn=%5B%22106808692%22%5D', SEARCH.replace('%5B%22123%22%5D', '123')]) {
+    assert.equal(page(bar, url).readHRSearch('Northwind Trading', 'Malaysia', 'talent acquisition', pinned).wait_stage, 'company_filter', url);
+  }
+  assert.equal(page(bar).readHRSearch('Northwind Trading', 'Malaysia', 'talent acquisition', {company_id: '12x'}).wait_stage, 'company_filter', 'not a number');
 });

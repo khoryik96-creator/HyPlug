@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {app, browser, company, op, profile} from './browser.mjs';
+import {app, browser, company, op, plain, profile} from './browser.mjs';
 
 const check = {action: 'employment', args: {operation_id: op, url: profile, company_url: company, company_id: '123456'}};
 
@@ -191,7 +191,8 @@ test('Find HR reads one page of a people search at the company, filtered to a co
   }});
   const reply = await b.send({action: 'peoplePage', args: {operation_id: op, company_id: '123456', company_name: 'Maju Bank', geo_id: '106808692', country: 'Malaysia',
     query: '"talent acquisition" OR "recruiter"', keywords: 'talent acquisition,recruiter', page: 2}});
-  assert.equal(seen, JSON.stringify(['Maju Bank', 'Malaysia', 'talent acquisition,recruiter']));
+  assert.equal(seen, JSON.stringify(['Maju Bank', 'Malaysia', 'talent acquisition,recruiter', {company_id: '123456', geo_id: '106808692'}]),
+    "the reader checks the company's and the country's numbers in the address (companion 1.24.0)");
   assert.deepEqual(JSON.parse(JSON.stringify(reply.result)), {people: [{url: 'https://www.linkedin.com/in/farah', name: 'Farah Aziz', title: 'Head of Talent Acquisition', location: 'Kuala Lumpur'}], has_next: true});
   const url = new URL(opened);
   assert.equal(url.pathname, '/search/results/people/');
@@ -224,6 +225,29 @@ test('Find HR says what the filter bar showed not as chosen, or that it found no
     'LinkedIn did not show the company filter as Ryt Bank (the companion could not find its filter bar). Check the company\'s LinkedIn page.');
   assert.equal(await ask(() => ({loading: true, wait_stage: 'company_filter', shown: ['malaysia'], said: ['malaysia'], bar: true})),
     'LinkedIn did not show the company filter as Ryt Bank. Check the company\'s LinkedIn page.');
+});
+
+test('Find HR always answers: a read that never finishes stops at its time, says so, and frees the companion (companion 1.24.0)', async () => {
+  let hang = true;
+  const b = browser({page: () => (hang ? new Promise(() => {}) : {people: [], hasNext: false, empty: true})});
+  b.context.hiringplugCompanion.DEADLINES.peoplePage = 40;
+  const ask = {action: 'peoplePage', args: {operation_id: op, company_id: '123456', company_name: 'Northwind Trading', geo_id: '106808692', country: 'Malaysia',
+    query: '"HR"', keywords: 'HR', page: 1}};
+  assert.match((await b.send(ask)).error, /^LinkedIn did not answer within \d+ seconds\. Check the LinkedIn tab/);
+  assert.equal((await b.send({action: 'status'})).result.busy, false, 'the companion is free for the next read');
+  hang = false;
+  assert.deepEqual(plain((await b.send(ask)).result), {people: [], has_next: false});
+  b.context.hiringplugCompanion.DEADLINES.companyId = 40;
+  hang = true;
+  assert.match((await b.send({action: 'companyId', args: {operation_id: 'e'.repeat(32), company_url: company}})).error, /did not answer within/);
+});
+
+test("Find HR says when a company's People page links only to several pages' people together (companion 1.24.0)", async () => {
+  const b = browser({page: () => ({loading: true, company_name: 'Northwind Trading', company_ids: ['111', '222', '333']}), fast: true});
+  assert.equal((await b.send({action: 'companyId', args: {operation_id: 'f'.repeat(32), company_url: company}})).error,
+    "LinkedIn shows this company's people together with 2 related pages, so it gave no one number for the company. Check that the LinkedIn page saved in HyPlug is the company's own.");
+  const slow = browser({page: () => ({loading: true}), fast: true});
+  assert.match((await slow.send({action: 'companyId', args: {operation_id: 'f'.repeat(32), company_url: company}})).error, /did not finish loading the company's People page/);
 });
 
 test("reads a new contact's name and current roles from their profile", async () => {

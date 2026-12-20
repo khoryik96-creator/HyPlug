@@ -897,14 +897,27 @@
     const span = [...first.querySelectorAll('[role="link"]')].find(visible);
     return {url:profileURL(link.href), name:span ? text(span) : text(first).replace(/\s*•\s*(?:1st|2nd|3rd\+?)$/i, '')};
   }
-  function readHRSearch(company, country, keywords) {
+  // HyPlug (companion 1.24.0): whether this search's own address filters by exactly the one number asked for: the
+  // company's, read from its saved LinkedIn page (currentCompany=["…"]), or the country's (geoUrn=["…"]). LinkedIn
+  // searches by that number, however its filter bar writes the name, or whether it draws the filter at all.
+  function hrAddressHas(name, id) {
+    if (typeof id !== 'string' || !/^[0-9]{1,24}$/.test(id)) return false;
+    try {
+      const values = new URLSearchParams(location.search).getAll(name);
+      const ids = values.length === 1 ? JSON.parse(values[0]) : null;
+      return Array.isArray(ids) && ids.length === 1 && ids[0] === id;
+    } catch { return false; }
+  }
+  // pinned (HyPlug, companion 1.24.0): {company_id, geo_id}, the numbers the companion put in the address. With them the
+  // address is the evidence; without (an older HyPlug), the filter bar must name the company and the country.
+  function readHRSearch(company, country, keywords, pinned) {
     assertPage('standard','search');
     const toolbar = hrToolbar();
     const labels = hrChosen(toolbar);
-    if (!hrCompanyChosen(labels, company)) {
+    if (!hrAddressHas('currentCompany', pinned?.company_id) && !hrCompanyChosen(labels, company)) {
       return {loading:true,wait_stage:'company_filter',shown:[...new Set(labels)].slice(0,8).map(l=>l.slice(0,80)),bar:!!toolbar,said:hrBarWords(toolbar)};
     }
-    if (country && !labels.includes(normalized(country))) return {loading:true,wait_stage:'country_filter'};
+    if (country && !labels.includes(normalized(country)) && !hrAddressHas('geoUrn', pinned?.geo_id)) return {loading:true,wait_stage:'country_filter'};
     const primary = one(document, 'search.primary');
     const scope = primary || document.querySelector('main');
     if (!scope) return {loading:true};
@@ -1067,8 +1080,8 @@
     return compact(value).toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N} ]+/gu,' ')
       .replace(/\b(?:sdn|bhd|berhad|pte|ltd|limited|inc|incorporated|plc|llc|corp|corporation|co|m)\b/g,' ').replace(/\s+/g,' ').trim();
   }
-  function nextHRSearch(signature, company, country, keywords) {
-    const snapshot = readHRSearch(company,country,keywords);
+  function nextHRSearch(signature, company, country, keywords, pinned) {
+    const snapshot = readHRSearch(company,country,keywords,pinned);
     if (snapshot.loading || !signature || snapshot.signature !== signature) throw Error('The HR results changed before paging.');
     const button = hrNextButton(); if (!snapshot.hasNext || !button) return false;
     button.click(); return true;

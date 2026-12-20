@@ -78,6 +78,27 @@ export async function runScan(scan: Scan, run: Run, onScan: (s: Scan) => void): 
   return s;
 }
 
+/**
+ * Starting a search (1.236.0): the companion opens the company's saved LinkedIn page and reads LinkedIn's number for
+ * the company, which every search then uses. It answers within 80 seconds (companion 1.24.0); this waits 90 at most
+ * for an older one, so the page always ends with the search or a message, never waiting on.
+ */
+export const START_WAIT_MS = 90_000;
+export interface Starting { operation: string; started: number; stopped: boolean }
+export const newStarting = (): Starting => ({ operation: operationId(), started: Date.now(), stopped: false });
+
+/** LinkedIn's number and name for the company, from its LinkedIn page; null once Stop was pressed. */
+export async function readCompanyNumber(page: string, starting: Starting): Promise<{ company_id: string; company_name: string } | null> {
+  const id = await companionCall<{ company_id: string; company_name: string }>("companyId", { operation_id: starting.operation, company_url: page }, START_WAIT_MS);
+  return starting.stopped ? null : id;
+}
+
+/** Stops a search being started: the companion closes the company's page, and its late answer is not used. */
+export function stopStarting(starting: Starting) {
+  starting.stopped = true;
+  void companionCall("cancel", { operation_id: starting.operation }, 5_000).catch(() => undefined);
+}
+
 /** Stops the read in progress (the companion closes its tab). */
 export function stopRun(run: Run) {
   run.stopped = true;

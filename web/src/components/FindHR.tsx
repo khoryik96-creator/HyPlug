@@ -7,6 +7,9 @@
 // verified like every new address). A click on a name opens the profile.
 // While a search runs its page is kept as it was left when you go elsewhere,
 // its tab orange until the search ends (1.204.0); closing that tab stops it.
+// It searches by the company's saved LinkedIn page (LinkedIn's number for the
+// company), and from the click on Find HR people it always ends with the
+// search or a message (1.236.0, FindHRStart).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 
@@ -18,7 +21,8 @@ import { ErrorMessage } from "./ErrorMessage";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
 import { ApolloEmailAction } from "./FindHRApolloRow";
 import { HRGuess, HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
-import { activeRuns, newRun, type Run, runScan, splitName, stopRun } from "./findHrRun";
+import { activeRuns, newRun, newStarting, readCompanyNumber, type Run, runScan, splitName, type Starting, stopRun, stopStarting } from "./findHrRun";
+import { FindHRByPageNote, FindHRNeedsPage, FindHRStarting } from "./FindHRStart";
 import { PageContext, useHoldPage, whenDropped } from "./keptPages";
 import { companyPage } from "./linkedinCompany";
 
@@ -36,8 +40,10 @@ export const FINDING = "Finding HR people on LinkedIn";
 
 export const hrScanKey = (companyId: string) => ["hr-scan", companyId] as const;
 
-/** `compact` lays it out for a narrow side panel (a lead's Find HR); it works the same. */
-export function FindHR({ company, canCreate, canUseApollo, compact = false }: { company: Company; canCreate: boolean; canUseApollo: boolean; compact?: boolean }) {
+/** `compact` lays it out for a narrow side panel (a lead's Find HR); it works the same. `canSavePage`: the company's LinkedIn page may be saved here. */
+export function FindHR({ company, canCreate, canUseApollo, compact = false, canSavePage = false }: {
+  company: Company; canCreate: boolean; canUseApollo: boolean; compact?: boolean; canSavePage?: boolean;
+}) {
   const queryClient = useQueryClient();
   const companion = useCompanion();
   const key = hrScanKey(company.id);
@@ -52,6 +58,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
   // A run goes on while another tab of the company is shown; shown again here, it is picked up.
   const [running, setRunning] = useState<Run | null>(() => activeRuns.get(company.id) ?? null);
   const [note, setNote] = useState(() => activeRuns.get(company.id)?.note ?? "");
+  const [starting, setStarting] = useState<Starting | null>(null); // the company's LinkedIn page being opened to start
   const [error, setError] = useState<unknown>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [showHidden, setShowHidden] = useState(false);
@@ -63,14 +70,15 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
   const at = useContext(PageContext)?.key;
   useEffect(() => (at === undefined ? undefined : whenDropped(at, () => { const r = activeRuns.get(company.id); if (r) stopRun(r); })), [at, company.id]);
   useEffect(() => {
-    if (!running) return;
+    if (!running && !starting) return;
     const t = setInterval(() => {
       setNow(Date.now());
+      if (!running) return;
       if (!activeRuns.has(company.id)) setRunning(null); // it ended while this tab was not shown
       else setNote(running.note);
     }, 1000);
     return () => { clearInterval(t); };
-  }, [running, company.id]);
+  }, [running, starting, company.id]);
 
   const s = scan.data ?? null;
   const page = companyPage(company.linkedinUrl ?? "");
@@ -82,18 +90,22 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
     setRunning(run); setError(null); setNow(run.started);
     try { await runScan(from, run, show); } catch (e) { setError(e); } finally { activeRuns.delete(company.id); setRunning(null); setNote(""); }
   };
+  // From the click, what it does shows (FindHRStarting) until the search runs or a message says why not.
   const start = async () => {
-    setError(null);
+    const st = newStarting();
+    setStarting(st); setError(null); setNow(st.started);
     try {
-      const id = await companionCall<{ company_id: string; company_name: string }>("companyId", { operation_id: operationId(), company_url: page });
+      const id = await readCompanyNumber(page, st);
+      if (!id) return; // stopped
       const fresh = unwrap(await api.PUT("/v1/companies/{companyId}/hr-scan", { params: { path: { companyId: company.id } }, body: {
         linkedinCompanyId: id.company_id, linkedinCompanyName: id.company_name || company.name, linkedinCompanyUrl: page, pages: form.pages,
         keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
         ...(form.country ? { country: form.country as Schemas["HrCountry"] } : {}),
       } }));
-      show(fresh); setEditing(false); setPicked([]);
+      if (st.stopped) return;
+      show(fresh); setEditing(false); setPicked([]); setStarting(null);
       await go(fresh);
-    } catch (e) { setError(e); }
+    } catch (e) { if (!st.stopped) setError(e); } finally { setStarting((x) => (x === st ? null : x)); }
   };
 
   const people = s?.people ?? [];
@@ -168,9 +180,10 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
     setApolloPerson(null);
   };
 
-  if (!page) return <section className="panel"><h3>Find HR</h3><p className="muted">Add the company&apos;s LinkedIn page (Edit company) to find its HR people.</p></section>;
+  if (!page) return <FindHRNeedsPage company={company} canSavePage={canSavePage} />;
   const settings = !s || editing;
-  const seconds = running ? Math.max(0, Math.round((now - running.started) / 1000)) : 0;
+  const since = running?.started ?? starting?.started;
+  const seconds = since ? Math.max(0, Math.round((now - since) / 1000)) : 0;
   return (
     <section className={`panel find-hr${compact ? " compact" : ""}`} aria-label="Find HR">
       <div className="row spread">
@@ -184,6 +197,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
       </div>
       {companion.ready === false && <p className="warning">Install and connect the LinkedIn companion (Settings › LinkedIn companion) to search.</p>}
       {companion.ready && !newer(companion.version) && <p className="warning">Update the LinkedIn companion to {NEEDS} to search.</p>}
+      {companion.ready && newer(companion.version) && <FindHRByPageNote version={companion.version} />}
       {settings && canCreate && (
         <form className="hr-settings" onSubmit={(e) => { e.preventDefault(); void start(); }}>
           <label className="field">Country
@@ -201,11 +215,12 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
             </select>
           </label>
           <div className="row">
-            <button type="submit" disabled={!companion.ready || !newer(companion.version) || !!running}>Find HR people</button>
-            {s && <button type="button" className="link" onClick={() => { setEditing(false); }}>Cancel</button>}
+            <button type="submit" disabled={!companion.ready || !newer(companion.version) || !!running || !!starting}>{starting ? "Starting…" : "Find HR people"}</button>
+            {s && !starting && <button type="button" className="link" onClick={() => { setEditing(false); }}>Cancel</button>}
           </div>
         </form>
       )}
+      {starting && <FindHRStarting name={company.name} seconds={seconds} onStop={() => { stopStarting(starting); setStarting(null); }} />}
       {s && !settings && (
         <div className={`hr-status ${running ? "running" : s.status}`} role="status">
           <span>

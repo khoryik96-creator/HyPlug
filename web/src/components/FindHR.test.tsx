@@ -183,7 +183,7 @@ describe("Find HR", () => {
   it("asks for the company's LinkedIn page first", () => {
     serve();
     renderWithClient(<FindHR company={{ ...company, linkedinUrl: null }} canCreate canUseApollo={false} />);
-    expect(screen.getByText(/Add the company's LinkedIn page/)).toBeTruthy();
+    expect(screen.getByText(/Save its LinkedIn page \(linkedin\.com\/company\/…\) to search/)).toBeTruthy();
   });
 
   it("lays out the same scan for a narrow panel when compact", async () => {
