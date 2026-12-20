@@ -1221,7 +1221,11 @@ answer" on the bar.
 Bola **answers as in a chat** (1.220.3): the answer first, in one to three
 sentences or up to five short points, about 100 words at most (the
 companion's side panel too); more only when asked ("in detail", "explain",
-"tell me more", a draft or a full list).
+"tell me more", a draft or a full list). Since 1.233.0 shorter still: one or
+two short sentences or up to four short points, about 60 words at most, never
+a block of text, and in short lines when more was asked for; an answer longer
+than about 420 characters shows folded to its first lines, with **Show more**
+(and **Show less**).
 Bola **reads HyPlug** (1.215.0), as a personal assistant would: a question in
 the chat (not one sent with a web page from the companion) also gets the
 person's Today list, their open jobs (the agency's when they own none) with how
@@ -1357,6 +1361,24 @@ cannot be pressed twice. The LinkedIn companion lists the offers
 after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
+
+Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
+follow-up due (a task due today or before, or a lead's follow-up due today) or
+a job with possible candidates nobody has looked at, the ball gets a red dot
+and a small note under it says what ("2 follow-ups due · possible candidates
+for 1 job"), with **Show** to open the chat; the note goes by itself after 15
+seconds, or with ✕. The chat ends with **Needs you now**: those rows (at most
+five, the rest on Today), each opening where it is done, with **Done** (Sent
+for a lead) and **Tomorrow** (In 2 days for a lead), the same marks as on
+Today. It is read from the Today list itself (its rows of those kinds alone,
+so a long list never pushes them out of its 30), so the two always agree, and
+needs no AI; a nudge counts as seen once the chat was open with it or ✕ was
+pressed (kept in that browser), and new rows nudge again, as does a follow-up
+due on another day (a lead's next one, or one moved on). The note does not
+come back once it went by itself, unless something new needs the recruiter;
+it sits under the top bar's menus and any dialog, and above the ball when the
+ball was thrown low. Bola reads the list every 5 minutes, not each time the
+window is come back to. Only for those who may see Today.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

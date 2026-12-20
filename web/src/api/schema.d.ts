@@ -33544,6 +33544,8 @@ export interface operations {
             query?: {
                 /** @description Only the rows of one filter (the counts stay those of the whole list). */
                 category?: components["schemas"]["TodayCategory"];
+                /** @description Only rows of these kinds, before the list is cut to 30, so a short list of one kind is never crowded out by better-ranked rows of others (Bola's nudges, 1.233.0). The counts stay those of the whole list. */
+                kind?: components["schemas"]["TodayKind"][];
             };
             header?: never;
             path?: never;

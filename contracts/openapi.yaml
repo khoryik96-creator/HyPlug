@@ -12475,6 +12475,18 @@ paths:
           required: false
           description: Only the rows of one filter (the counts stay those of the whole list).
           schema: {$ref: '#/components/schemas/TodayCategory'}
+        - name: kind
+          in: query
+          required: false
+          description: >
+            Only rows of these kinds, before the list is cut to 30, so a short list of one kind is never crowded out by better-ranked rows of others (Bola's nudges, 1.233.0). The counts stay those of the whole list.
+
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 15
+            items: {$ref: '#/components/schemas/TodayKind'}
       responses:
         '200':
           description: OK

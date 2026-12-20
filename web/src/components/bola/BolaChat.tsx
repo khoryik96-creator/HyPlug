@@ -5,14 +5,16 @@ import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey, assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
-import { AdText } from "../AdText";
 import { BolaActions } from "./BolaActions";
+import { BolaFold } from "./BolaFold";
 import { withNames } from "./bolaNames";
 import { DictateButton } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
 import { type OwlFound, owlFind } from "../owl/owlAsks";
 import { BolaOrb } from "./BolaBall";
 import type { About, DropAsk } from "./bolaDrop";
+import type { Nudges } from "./nudgeRows";
+import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import type { BolaSide } from "./bolaSide";
@@ -43,9 +45,9 @@ export function useBolaChat(enabled: boolean) {
  * words out and Bola asks them (or runs a spoken /find). A record dropped on
  * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, take }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, take, nudges, zone }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
-  onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake;
+  onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
 }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: assistantKey, queryFn: async () => unwrap(await api.GET("/v1/assistant")) });
@@ -188,7 +190,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <BolaSays>
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">Thinking…</span><i /><i /><i /></p>}
               {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}
-              {m.status === "done" && <><AdText text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} /></>}
+              {m.status === "done" && <><BolaFold text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} /></>}
             </BolaSays>
           </div>
         ) : (
@@ -205,6 +207,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             </BolaSays>
           </div>
         ))}
+        {nudges && <BolaNudges nudges={nudges} zone={zone} />}
       </div>
       <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>
         <div className="bola-pill">
