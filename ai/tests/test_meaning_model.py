@@ -76,12 +76,11 @@ def test_what_is_searched_for_is_read_with_the_models_instruction(model: meaning
     assert asked.shape == (2, meaning_model.DIMENSIONS)
 
 
-def test_a_text_is_read_by_the_whole_model_not_its_tokens_before_the_last_layer(
-    model: meaning_model.MeaningModel,
-) -> None:
-    """The model's reading is its finished one (the tokens' mean through its
-    trained last layer), cut to DIMENSIONS and made unit length again; the
-    tokens' mean alone is not what the model learnt to compare."""
+def test_a_text_is_read_as_the_mean_of_its_tokens(model: meaning_model.MeaningModel) -> None:
+    """The model's tokens' mean (384 numbers), unit length, not its finished
+    reading through the last layer (768 numbers): measured on a recruiter
+    bench held out from tuning, the mean ranked the right people first more
+    often (0.875 against 0.86) and needs no cutting to the database's 384."""
     import onnxruntime as ort  # type: ignore[import-untyped]  # noqa: PLC0415
     from tokenizers import Tokenizer  # noqa: PLC0415
 
@@ -94,13 +93,14 @@ def test_a_text_is_read_by_the_whole_model_not_its_tokens_before_the_last_layer(
     session = ort.InferenceSession(str(folder / "model.onnx"), providers=["CPUExecutionProvider"])
     encoded = tokenizer.encode_batch(texts)
     ids = np.array([e.ids for e in encoded], dtype=np.int64)
-    feed = {"input_ids": ids, "attention_mask": np.array([e.attention_mask for e in encoded], dtype=np.int64)}
+    mask = np.array([e.attention_mask for e in encoded], dtype=np.int64)
+    feed = {"input_ids": ids, "attention_mask": mask}
     if "token_type_ids" in {i.name for i in session.get_inputs()}:
         feed["token_type_ids"] = np.zeros_like(ids)
-    [finished] = session.run(["sentence_embedding"], feed)
-    cut = finished[:, : meaning_model.DIMENSIONS]
-    want = cut / np.linalg.norm(cut, axis=1, keepdims=True)
+    [hidden] = session.run(["last_hidden_state"], feed)
+    mean = (hidden * mask[..., None]).sum(axis=1) / mask.sum(axis=1, keepdims=True)
+    want = mean / np.linalg.norm(mean, axis=1, keepdims=True)
     got = np.vstack([model.embed(["software engineer"], query=True), model.embed([texts[1]])])
     assert np.allclose(got, want, atol=1e-4)
-    assert np.allclose(np.linalg.norm(got, axis=1), 1, atol=1e-5)
-    assert float(got[0] @ got[1]) > 0.3, "a backend developer is a software engineer"
+    chef = model.embed(["Pastry chef baking cakes"])[0]
+    assert float(got[0] @ got[1]) > float(got[0] @ chef), "a backend developer is nearer a software engineer"

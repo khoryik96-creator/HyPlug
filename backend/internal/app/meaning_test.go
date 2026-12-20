@@ -344,8 +344,8 @@ func TestAnotherFieldCountsForLessInASearchByMeaning(t *testing.T) {
 	assert.Less(t, whys["Kumar"].Score, float32(0.8)*whys["Siti"].Score)
 }
 
-// Each model compares texts on a scale of its own: mdbr-leaf-ir's scores sit
-// higher and closer together than all-MiniLM-L6-v2's, so they are put on the
+// Each model compares texts on a scale of its own: mdbr-leaf-ir's right
+// answers score lower than all-MiniLM-L6-v2's, so its scores are put on the
 // scale strong, good and shown were set on. The same candidate and search,
 // read by each, say the same thing; the order is the same.
 func TestAModelsScoresArePutOnTheScaleTheRulesWereSetOn(t *testing.T) {
@@ -358,8 +358,8 @@ func TestAModelsScoresArePutOnTheScaleTheRulesWereSetOn(t *testing.T) {
 	why := func(model string) api.MeaningWhy {
 		tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 		token := tenant.Users[api.RoleRecruiter].Token
-		// Partly recruitment: 0.58 alike in the stand-in's eyes.
-		a.createCandidate(token, map[string]any{"firstName": "Aina", "currentTitle": "Recruiter Sales Engineer"})
+		// Partly recruitment: 0.41 alike in the stand-in's eyes.
+		a.createCandidate(token, map[string]any{"firstName": "Aina", "currentTitle": "Recruiter Sales Software Engineer"})
 		a.request(http.MethodGet, "/v1/meaning/status", token, nil)
 		require.Equal(t, 1, readByMeaningWith(t, a, aiConn, tenant.ID, model))
 		search := func() api.CandidateSearchPage {
@@ -377,8 +377,8 @@ func TestAModelsScoresArePutOnTheScaleTheRulesWereSetOn(t *testing.T) {
 		return w
 	}
 	first, leaf := why("all-MiniLM-L6-v2@1110a243/r6"), why("mdbr-leaf-ir@4262131b/r6")
-	assert.InDelta(t, 0.58, first.Score, 0.01)
-	assert.InDelta(t, 1.5*first.Score-0.19, leaf.Score, 1e-4)
-	assert.Equal(t, api.MeaningWhyStrengthGood, first.Strength)
-	assert.Equal(t, api.MeaningWhyStrengthStrong, leaf.Strength)
+	assert.InDelta(t, 0.41, first.Score, 0.01)
+	assert.InDelta(t, 1.25*first.Score+0.12, leaf.Score, 1e-4)
+	assert.Equal(t, api.MeaningWhyStrengthPossible, first.Strength)
+	assert.Equal(t, api.MeaningWhyStrengthGood, leaf.Strength)
 }

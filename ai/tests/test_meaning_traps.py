@@ -100,7 +100,7 @@ def job_scores(traps: Traps, title: str, description: str) -> dict[str, float]:
     )
     met = (r.passages @ m.embed(listed, query=True).T).mean(axis=1)
     a, b, c = JOB
-    got = scaled((a * roles + b * met + c * (r.profiles @ whole)) * counts, counts < 1)
+    got = scaled((a * roles + b * met + c * (r.profiles @ whole)) * counts)
     return dict(zip(r.ids, (float(x) for x in got), strict=True))
 
 

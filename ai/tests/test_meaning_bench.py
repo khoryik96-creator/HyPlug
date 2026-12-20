@@ -54,9 +54,8 @@ OTHER_FIELD = 0.75  # their best title in another field, not a neighbour (famili
 BACK_LOW, BACK_HIGH, BACK_FLOOR = 0.55, 0.9, 0.5  # a job's title counts as far as the CV's work backs it up
 GOOD, STRONG = 0.5, 0.65  # what a score must reach to be called a good, a strong match
 # mdbr-leaf-ir's scores on the scale the rules were set on (Go's meaning.ScaleOf):
-# fitted on these benches, its right and wrong answers' mean scores (0.65, 0.25)
-# put where all-MiniLM-L6-v2's were (0.79, 0.18).
-SCALE = (1.5, -0.19)
+# fitted on these benches, its scores' spread matched to all-MiniLM-L6-v2's.
+SCALE = (1.25, 0.12)
 
 
 @pytest.fixture(scope="module")
@@ -137,17 +136,13 @@ def job_scores(r: Read, m: meaning_model.MeaningModel, title: str, needs: list[s
     roles, counts = best_roles(r, role, said_level(title), asked[0] if asked else None)
     met = (r.passages @ need_v.T).mean(axis=1)  # each need against their CV
     a, b, c = JOB
-    return scaled((a * roles * backing(met) + b * met + c * (r.profiles @ whole)) * counts, counts < 1)
+    return scaled((a * roles * backing(met) + b * met + c * (r.profiles @ whole)) * counts)
 
 
-def scaled(meaning: np.ndarray, other: np.ndarray) -> np.ndarray:
-    """Go's meaning.Score from its weighted sum: on the scale the rules were
-    set on (whatever the model, meaning.Scale), and someone whose best title is
-    in another field (other) at most a possible match, below GOOD."""
+def scaled(meaning: np.ndarray) -> np.ndarray:
+    """Go's meaning.Scale: a score on the scale the rules were set on (whatever the model)."""
     times, plus = SCALE
-    out: np.ndarray = np.where(
-        other, np.minimum(times * meaning + plus, np.nextafter(GOOD, 0)), times * meaning + plus
-    )
+    out: np.ndarray = times * meaning + plus
     return out
 
 
@@ -265,7 +260,7 @@ def search_read(r: Read, m: meaning_model.MeaningModel, query: str) -> tuple[np.
         else:
             a, b = TITLE_ONLY
             scores = (a * roles + b * profile) * counts
-    return scaled(scores + words, counts < 1), counts < 1
+    return scaled(scores + words), counts < 1
 
 
 def grade(families: list[str], cid: str, wanted: dict[str, int]) -> int:

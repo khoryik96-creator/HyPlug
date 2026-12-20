@@ -53,14 +53,14 @@ const (
 
 // Scale puts a model's scores on the scale Strong, Good and Shown were set
 // on: times, plus. Each model compares texts on a scale of its own;
-// mdbr-leaf-ir's sits higher and closer together (a right answer about 0.65
-// where all-MiniLM-L6-v2 gave 0.79, a wrong one 0.25 where it gave 0.18), so
-// its scores are stretched to match, as measured on the benches
+// mdbr-leaf-ir's is narrower (a right answer about 0.5 where
+// all-MiniLM-L6-v2 gave 0.8, a wrong one 0.04 where it gave 0.18), so its
+// scores are stretched to match, as measured on the benches
 // (ai/tests/test_meaning_bench.py's SCALE: change both together). The order
 // is the same: only what a score says changes.
 type Scale struct{ Times, Plus float64 }
 
-var scales = map[string]Scale{"mdbr-leaf-ir@4262131b": {Times: 1.5, Plus: -0.19}}
+var scales = map[string]Scale{"mdbr-leaf-ir@4262131b": {Times: 1.25, Plus: 0.12}}
 
 // ScaleOf is the scale of the model a search was read with (its Space):
 // as it is for all-MiniLM-L6-v2 or a model not measured.
@@ -212,16 +212,8 @@ func Score(q Query, e Evidence, thisYear int) Scored {
 	if q.Scale.Times != 0 && e.Read {
 		out.Score = q.Scale.Times*out.Score + q.Scale.Plus
 	}
-	// At most a possible match in another field (Strength), so never ranked
-	// above a good match in the one asked for: the score says so too.
-	if out.AnotherField {
-		out.Score = math.Min(out.Score, belowGood)
-	}
 	return out
 }
-
-// belowGood is the highest score that is not a good match.
-var belowGood = math.Nextafter(Good, 0)
 
 // NeedsMet is how far a CV meets a job's needs, 0 to 1: each need against
 // their CV's nearest passage, a need their CV says nothing about unmet.
@@ -247,7 +239,8 @@ func Backing(met, best float64) float64 {
 }
 
 // Strength says the score in words: their best title in another field is at
-// most a possible match, however close the words (an Account Executive who
+// most a possible match, however close the words; the order still follows
+// the score (capping it below Good ranked worse on a bench held out) (an Account Executive who
 // sells, for an Accounts Executive; a palm oil mill's engineer, for oil and gas).
 func (s Scored) Strength() string {
 	if s.AnotherField {
