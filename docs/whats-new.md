@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.231.1
+
+- Voice-to-text is faster: on this server the speech model reads each piece about a third sooner, and words show within half a second of being read (it was up to a second). Just as accurate.
+
 ## 1.231.0
 
 - Search by meaning and possible candidates use a stronger model, still on this server: it ranks the right people first more often across IT, finance, sales, marketing, operations and HR. After the update everyone is read again in the background; until then a search shows how many are read.

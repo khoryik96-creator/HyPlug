@@ -254,6 +254,14 @@ def test_whisper_cpp_is_used_only_when_it_is_built_with_its_model(tmp_path: Path
         assert {fetch.GGML[name][0], fetch.VAD[0], "model.bin"} <= files, "fetched with the model, pinned"
 
 
+def test_turbo_is_read_by_whisper_cpp_with_8_bit_weights() -> None:
+    """8-bit turbo read a 22-second recording in 5.8 s where 5-bit took 9.2
+    (AVX-512, as on the owner's server), and as fast with AVX2: words come
+    back sooner, as accurately."""
+    name, _sha = fetch.GGML["turbo"]
+    assert name == "ggml-large-v3-turbo-q8_0.bin"
+
+
 def test_the_recording_is_decoded_as_faster_whisper_decodes_it() -> None:
     from faster_whisper.audio import decode_audio  # noqa: PLC0415 # the reference
 

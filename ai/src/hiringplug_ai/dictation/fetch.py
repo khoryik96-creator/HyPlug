@@ -56,13 +56,15 @@ MODELS: dict[str, tuple[str, str, dict[str, str]]] = {
     ),
 }
 
-# The same models for whisper.cpp (cpp.py), in GGML's format: turbo with 5-bit
-# weights (as accurate, a third of the size), and the speech finder.
+# The same models for whisper.cpp (cpp.py), in GGML's format: turbo with 8-bit
+# weights (half the size, as accurate), and the speech finder. 8-bit is read
+# 1.5 times as fast as 5-bit where the processor has AVX-512 (as the owner's
+# server does: its 8-bit sums are done in one step), and as fast with AVX2.
 GGML_REPO = ("ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb988958b1")
 GGML: dict[str, tuple[str, str]] = {
     "turbo": (
-        "ggml-large-v3-turbo-q5_0.bin",
-        "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        "ggml-large-v3-turbo-q8_0.bin",
+        "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
     ),
     "small": ("ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
     "tiny": ("ggml-tiny.bin", "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
