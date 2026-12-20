@@ -20,10 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola nudges (1.233.0)
+### Bola voice reminders (1.234.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-nudges
-- Touches: web/src/components/bola/ (the ball and chat: a nudge when something needs you), possibly the assistant module and today/automations reads for what is due
+- Branch: claude/bola-reminders
+- Touches: Bola's chat offers (assistant module, ai/ assistant_ask and bola_actions, web/src/components/bola/), reminder tasks, and a placeholder on the calendar
 - Started: 20 Dec 2026    Last update: 20 Dec 2026
 - State: in progress
-- Next: Bola nudges about follow-ups due today or overdue and good matches nobody has contacted, from HyPlug's own records (no AI). Then tests, review, PR, merge when green, remove this entry. Next after: Bola remembers dropped records and on-screen context, faster voice replies.
+- Next: "remind me in 3 days / on Thursday / next week to talk about X", typed or said: Bola offers a reminder not tied to a candidate, with a placeholder on the calendar, confirmed with one tap. Then tests, review, PR, merge when green, remove this entry. Next after: Bola answers "what's new", Find HR by the company's saved LinkedIn page, revenue forecast per recruiter.
