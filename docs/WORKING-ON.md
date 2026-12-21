@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Paste or drop a client's benefits on Bola to fill its Benefits section (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-benefits
+- Touches: web/src/components/bola (drop and paste), CompanyBenefits form, companies module (read benefits from a document), ai/ (a benefits-reading job)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: Bola reads pasted text or a dropped file into the agency's benefits items; the recruiter reviews the filled-in form and saves. Tests, screenshot, review, PR, merge when green.
+
 ### Editing an uploaded formatted CV saves over it, no "(edited)" copy (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-edit-in-place
