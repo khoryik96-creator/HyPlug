@@ -20,10 +20,18 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola learns from corrections and thumbs up/down (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-learn
+- Touches: assistant module (feedback table, answer prompt), ai/ assistant_ask, web/src/components/bola (answer bubbles: thumbs and correct)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: store thumbs and corrections per agency, feed close past corrections back into answers. Tests, review, PR, merge when green.
+
 ### Bola replies faster by voice (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-voice-faster (starts after 1.239.0)
+- Branch: claude/bola-voice-faster
 - Touches: web/src/components/bola/bolaVoice.ts and the speech path; Bola's answer timing
 - Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: queued
+- State: in progress
 - Next: measure where a spoken question's time goes, then cut it. Tests, review, PR, merge when green.
