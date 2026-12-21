@@ -23,6 +23,16 @@ describe("the Help sent with a how-to question", () => {
     expect(screen?.parts[0]?.heading).toBe("The Bola icon beside a name or file");
   });
 
+  it("finds the orb when one of the words is not in its topic, as a recruiter asked it", () => {
+    for (const q of ["what is the new bola indicator on CV and candidate profile name", "what is the new bola indicator on the cv"]) {
+      const [first] = howToFor(q) ?? [];
+      expect(first?.parts[0]?.heading, q).toBe("The Bola icon beside a name or file");
+    }
+    // Most of the words, the rare ones counting most, when no topic has every one ("logo", "dashboard").
+    expect(howToFor("what is the purple orb next to the company logo")?.[0]?.parts[0]?.heading).toBe("The Bola icon beside a name or file");
+    expect(howToFor("what is the red dot on the bola ball on the dashboard")?.flatMap((t) => t.parts.map((p) => p.heading))).toContain("Bola's ball");
+  });
+
   it("finds things on the screen by any of the words people use for them", () => {
     for (const word of ["icon", "indicator", "dot", "orb", "ball", "bubble", "marker", "handle"]) {
       const sent = howToFor(`what is the bola ${word} beside the name?`);

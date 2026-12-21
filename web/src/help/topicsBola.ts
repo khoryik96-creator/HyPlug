@@ -61,7 +61,7 @@ const SCREEN: HelpTopic = {
   id: "screen",
   title: "What's on the screen",
   summary: "What the icons, badges and colours on a page mean: the Bola icon, a candidate's status and work band, the files list.",
-  words: "icon icons badge badges dot orb ball bubble indicator marker handle symbol colour color band stripe label status tag chip purple round thing beside next to name file what does this mean",
+  words: "icon icons badge badges dot orb ball bubble indicator marker handle symbol colour color band stripe label status tag chip purple round thing beside next to name file profile page what does this mean",
   links: [],
   sections: [
     {

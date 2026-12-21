@@ -33,7 +33,7 @@ const SYNONYMS: Record<string, string[]> = {
 };
 const APP_NAMES = new Set(["bola", "owl"]);
 
-type Scored = { topic: HelpTopic; score: number; inAbout: boolean };
+type Scored = { topic: HelpTopic; score: number; inAbout: boolean; found: number };
 
 /** How well one word (or any of its synonyms, a little less) matches some words. */
 const matches = (token: string, words: string[]) =>
@@ -65,7 +65,7 @@ function score(topics: readonly HelpTopic[], tokens: string[], every: boolean): 
       inAbout ||= a > 0 || b > 0;
       total += (a * 6 + b * 3 + c) * (rare.get(t) ?? 1);
     }
-    return found > 0 ? [{ topic, score: total, inAbout }] : [];
+    return found > 0 ? [{ topic, score: total, inAbout, found }] : [];
   }).sort((x, y) => y.score - x.score);
 }
 
@@ -82,6 +82,8 @@ export function howToFor(question: string, topics: readonly HelpTopic[] = HELP_T
     const rest = known.filter((t) => !APP_NAMES.has(t));
     tokens = rest.length > 0 ? rest : known;
     found = tokens.length >= 2 || (tokens.length === 1 && known.length !== tokens.length) ? score(topics, tokens, true) : [];
+    // One stray word ("the new Bola indicator on the profile") is not in the right topic: most of the words, the rare ones counting most.
+    if (found.length === 0 && tokens.length >= 3) found = score(topics, tokens, false).filter((f) => f.found >= Math.ceil(tokens.length * 0.6));
   }
   const best = found[0];
   if (!best || (strength === "weak" && !best.inAbout)) return undefined;
