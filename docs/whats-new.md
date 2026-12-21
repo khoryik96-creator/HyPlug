@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.250.0
+
+- Send to HyPlug: make a code in Settings › JobAdder import and paste it into MigratorX, which sends only what HyPlug does not have yet. HyPlug imports it by itself and shows the progress there.
+- Sort the JobAdder contacts and make companies, jobs and placements live from the same page, with the contacts you tick. A code can only send the export and stops after 30 days.
+
 ## 1.249.0
 
 - Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.
