@@ -188,7 +188,7 @@ export const ROUTES: Route[] = [
     menu: { in: "settings", label: "Claims storage", href: "#/settings/claims-storage" }, render: () => <ClaimsStorage /> },
   { section: "industries", path: /^#\/industries/, permission: "settings:manage", menu: { in: "settings", label: "Industries", href: "#/industries" }, render: () => <Industries /> },
   { section: "ai-provider", path: /^#\/ai-provider/, permission: "aiproviders:manage", menu: { in: "settings", label: "AI provider", href: "#/ai-provider" },
-    render: () => <AiProvider /> },
+    render: (c) => <AiProvider permissions={c.permissions} /> },
   // Everyone else sees where the AI is set up, and who may do it.
   { section: "ai-provider", path: /^#\/ai-provider/, unless: "aiproviders:manage", menu: { in: "settings", label: "AI provider", href: "#/ai-provider" },
     render: (c) => (

@@ -113,6 +113,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "match.score": "CV vs job fit scores",
   "match.scored": "Saving fit scores",
   "match.watch": "Checking open jobs for new possible candidates (Bola's alerts)",
+  "match.auto_profiles": "AI checking new CVs against open jobs",
   "meaning.sweep": "Search by meaning: finding candidates to read",
   "meaning.read_candidates": "Search by meaning: reading candidates",
   "meaning.candidates_read": "Search by meaning: saving what was read",

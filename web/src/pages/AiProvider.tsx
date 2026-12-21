@@ -1,14 +1,16 @@
 // Settings > AI provider: which AI the company uses (DeepSeek, Claude,
 // ChatGPT or Qwen with its own API key, the server's own, or none), each provider's
 // model and key, and whether they work. Keys are never shown back: only their
-// last four characters.
+// last four characters. Owners also choose whether the AI checks new CVs
+// against open jobs by itself, and how many a day.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, type Schemas, unwrap } from "../api/client";
+import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { assistantKey } from "../api/keys";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
+import { AiAutoCheck } from "./AiAutoCheck";
 
 type Providers = Schemas["AiProviders"];
 type Name = Schemas["AiProviderName"];
@@ -25,7 +27,7 @@ export const PROVIDERS: Record<Name, { label: string; maker: string; models: str
   qwen: { label: "Qwen", maker: "Alibaba Cloud", models: ["qwen-plus", "qwen3-max", "qwen-flash"], keysAt: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key" },
 };
 
-export function AiProvider() {
+export function AiProvider({ permissions = [] }: { permissions?: Permission[] }) {
   const queryClient = useQueryClient();
   const state = useQuery({
     queryKey: aiProvidersKey,
@@ -66,6 +68,7 @@ export function AiProvider() {
           <div className="ai-providers">
             {st.providers.map((p) => <ProviderCard key={p.provider} entry={p} active={st.active === p.provider} disabled={!st.keysSupported} onSaved={saved} />)}
           </div>
+          {permissions.includes("matching:manage") && <AiAutoCheck />}
         </>
       )}
     </main>

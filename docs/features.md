@@ -1675,6 +1675,35 @@ for each of their jobs, with **Score fit** / **Score again**.
   client turned down** before, for any of its jobs, has a red tag with that
   job, the month and the client's reason. Each shows when their profile last
   changed.
+  **Level and job function** (1.249.0): the ranking reads the seniority of the
+  job's title and each candidate's current title (English and Malay: Pengurus,
+  Pengarah Urusan, Eksekutif Kanan...) and their job function (finance, IT,
+  sales, HR...): someone two or more levels away, or in another function, is
+  moved down, with a note why ("Far more senior and another job function:
+  Managing Director for a SAP FICO Business Analyst role"), so a Managing
+  Director whose CV mentions SAP does not rank near the top for an SAP FICO
+  analyst, with or without the AI; general management counts as any function
+  at director level. The AI scope check weighs level and function first and
+  adds one line on them; those it scored under 40 fold under **Not a fit (N)**
+  with its reason, out of the tabs.
+- **New CVs checked against open jobs** (1.249.0, `match.auto_profiles`): a
+  profile made from a CV by any route, or a new main CV, is queued; a few
+  minutes later (once its text and meaning are read) the AI scope check reads
+  it against its closest open jobs (up to 10 a profile, shortlisted by meaning
+  and the job's words, level and function guard applied), as a lean scope
+  check (no JD notes, job text up to 8,000 characters). Each new or changed
+  open job (the hourly match watch notices its text changed) has its top 20
+  possible candidates read the same way; jobs open before 1.249.0 are only
+  noted, not checked. Both share the scope check's storage, so their readings
+  show under Possible candidates, and a pair of job text and CV text is read
+  once, manually or by itself (`match_pair_check`). A fit of 70 or more is a
+  match alert like a strong match by meaning; the AI's reading overrides the
+  meaning ranking. **Settings › AI provider › Checking new CVs** (owners and
+  admins, `matching:manage`): on by default, at most 200 pairs in 24 hours
+  (0-5,000). Nothing is queued without an AI provider, past the daily cap or
+  over the month's AI limit (the meaning ranking stays). Salary lines are
+  taken out of the job and CV text before the AI reads them; the audit holds
+  counts only.
 
 ## 1, 2. Companies and contacts
 
