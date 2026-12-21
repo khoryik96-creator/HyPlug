@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Escape closes Outlook's attachment preview from inside the PDF (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/outlook-preview-escape
+- Touches: web/src/components/outlook (AttachmentPreview, OutlookMessageFrame), web/src/components/PdfFrame
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.
+
 ### AI call summaries beside a formatted CV being edited (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-editor-call-summary
