@@ -30,6 +30,17 @@ def test_the_section_is_named_as_go_names_it() -> None:
     assert bola_help.HOW_TO_TITLE == "HyPlug's Help (how to use HyPlug, in its own words)"
 
 
+def test_how_to_comes_after_never_exporting_and_makes_no_file() -> None:
+    # 1.241.0's rule stands: steps for Export are where to press it, never the records as a file.
+    no_export, rule = flat(assistant_ask.NO_EXPORT), flat(bola_help.HOW_TO)
+    for prompt in (assistant_ask.SYSTEM_CHAT, assistant_ask.SYSTEM_PAGE_CHAT):
+        p = flat(prompt)
+        assert no_export in p
+        assert p.index(no_export) < p.index(rule)
+    for word in ("csv", "file", "table", "spreadsheet", "download"):
+        assert word not in rule.lower(), word
+
+
 def test_the_rule_is_in_both_chats_and_no_other_prompt() -> None:
     rule = flat(bola_help.HOW_TO)
     for prompt in (assistant_ask.SYSTEM_CHAT, assistant_ask.SYSTEM_PAGE_CHAT):

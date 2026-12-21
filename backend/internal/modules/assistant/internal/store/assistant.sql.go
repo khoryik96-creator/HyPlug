@@ -7,19 +7,44 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
-const answerPeople = `-- name: AnswerPeople :one
-SELECT people FROM assistant_answer WHERE id = $1 AND status = 'queued'
+const chatFocus = `-- name: ChatFocus :many
+SELECT focus, created_at FROM assistant_answer
+WHERE user_id = app_current_user() AND subject_type = 'chat' AND subject_id = $1
+  AND created_at > now() - interval '30 days' AND focus <> '{}'::jsonb
+ORDER BY created_at DESC, id DESC
+LIMIT 5
 `
 
-// Who "Candidate n" is in an answer still being read (Bola's proposals name
-// labels: only those of its people are kept, 1.232.0).
-func (q *Queries) AnswerPeople(ctx context.Context, id string) ([]string, error) {
-	row := q.db.QueryRow(ctx, answerPeople, id)
-	var people []string
-	err := row.Scan(&people)
-	return people, err
+type ChatFocusRow struct {
+	Focus     []byte
+	CreatedAt time.Time
+}
+
+// Who the asker's own chat is about (Bola remembers, 1.241.0): the newest
+// focus of the last 30 days, newest first. Ids only, so an answer hidden for
+// the CV text it used still says who the chat was about; every id is read
+// again as the user may see it now.
+func (q *Queries) ChatFocus(ctx context.Context, subjectID string) ([]ChatFocusRow, error) {
+	rows, err := q.db.Query(ctx, chatFocus, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChatFocusRow
+	for rows.Next() {
+		var i ChatFocusRow
+		if err := rows.Scan(&i.Focus, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteChatAnswer = `-- name: DeleteChatAnswer :execrows
@@ -78,10 +103,11 @@ func (q *Queries) GetEmail(ctx context.Context, id string) (AssistantEmail, erro
 
 const insertAnswer = `-- name: InsertAnswer :one
 
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope)
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7::text[],
-        CASE WHEN $3 = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END)
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions
+        CASE WHEN $3 = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END,
+        $8::jsonb, $9, $10)
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
 `
 
 type InsertAnswerParams struct {
@@ -92,6 +118,9 @@ type InsertAnswerParams struct {
 	UsedCv      bool
 	Read        *string
 	People      []string
+	Focus       []byte
+	Dropped     *string
+	QuestionAi  *string
 }
 
 // Queries owned by the assistant module. Run inside a tenant-scoped transaction.
@@ -104,6 +133,9 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		arg.UsedCv,
 		arg.Read,
 		arg.People,
+		arg.Focus,
+		arg.Dropped,
+		arg.QuestionAi,
 	)
 	var i AssistantAnswer
 	err := row.Scan(
@@ -127,6 +159,9 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		&i.Read,
 		&i.People,
 		&i.Actions,
+		&i.Focus,
+		&i.Dropped,
+		&i.QuestionAi,
 	)
 	return i, err
 }
@@ -159,7 +194,7 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 }
 
 const listAnswers = `-- name: ListAnswers :many
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions FROM assistant_answer
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (NOT used_cv OR app_has_permission('documents:read'))
   AND (subject_type NOT IN ('candidate','application') OR app_has_permission('candidates:read'))
@@ -208,6 +243,9 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 			&i.Read,
 			&i.People,
 			&i.Actions,
+			&i.Focus,
+			&i.Dropped,
+			&i.QuestionAi,
 		); err != nil {
 			return nil, err
 		}
@@ -224,7 +262,7 @@ UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[($1::int)::text], (actions -> $1::int) || jsonb_build_object('done', $2::text))
 WHERE id = $3 AND user_id = app_current_user() AND subject_type = 'chat'
   AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
 `
 
 type MarkActionDoneParams struct {
@@ -258,12 +296,15 @@ func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) 
 		&i.Read,
 		&i.People,
 		&i.Actions,
+		&i.Focus,
+		&i.Dropped,
+		&i.QuestionAi,
 	)
 	return i, err
 }
 
 const ownChatAnswer = `-- name: OwnChatAnswer :one
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
 `
 
 func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {
@@ -290,7 +331,29 @@ func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer
 		&i.Read,
 		&i.People,
 		&i.Actions,
+		&i.Focus,
+		&i.Dropped,
+		&i.QuestionAi,
 	)
+	return i, err
+}
+
+const queuedAnswer = `-- name: QueuedAnswer :one
+SELECT subject_type, people FROM assistant_answer WHERE id = $1 AND status = 'queued'
+`
+
+type QueuedAnswerRow struct {
+	SubjectType string
+	People      []string
+}
+
+// An answer still being read: whether it is a chat (its answer is guarded:
+// Bola never exports) and who "Candidate n" is in it (Bola's proposals name
+// labels: only those of its people are kept, 1.232.0).
+func (q *Queries) QueuedAnswer(ctx context.Context, id string) (QueuedAnswerRow, error) {
+	row := q.db.QueryRow(ctx, queuedAnswer, id)
+	var i QueuedAnswerRow
+	err := row.Scan(&i.SubjectType, &i.People)
 	return i, err
 }
 

@@ -220,7 +220,8 @@ type Uninvoiced struct {
 	ApplicationID          string
 	RecruiterID            *string
 	StartDate              time.Time
-	FeeAmount, FeeCurrency *string // nil when not recorded (or hidden)
+	FeeAmount, FeeCurrency *string   // nil when not recorded (or hidden)
+	FeeSetAt               time.Time // when its fee was last set: the placement recorded, or its money changed since
 }
 
 // FeeJob is what the forecast needs of a job: its client, owner and salary

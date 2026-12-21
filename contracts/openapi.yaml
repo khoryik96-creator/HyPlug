@@ -828,6 +828,9 @@ paths:
       operationId: listAssistantAnswers
       tags: [assistant]
       summary: Your latest questions about one candidate, job or application, newest first
+      description: >
+        For a chat (Bola and Owl), the server also remembers what the chat is about, as record ids only (never names), for 30 days, re-read as you may see them at each question.
+
       x-permission: assistant:use
       parameters:
         - {name: subjectType, in: query, required: true, schema: {$ref: '#/components/schemas/AssistantSubjectType'}}
@@ -13649,6 +13652,11 @@ components:
           description: >
             Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them.
 
+        dropped:
+          type: boolean
+          description: >
+            Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page.
+
         howTo:
           type: array
           maxItems: 3
@@ -13725,12 +13733,21 @@ components:
             Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.
 
           items: {$ref: '#/components/schemas/AssistantAction'}
+        dropped: {$ref: '#/components/schemas/AssistantDropped'}
         createdAt: {type: string, format: date-time}
         answeredAt: {type: string, format: date-time, nullable: true}
+    AssistantDropped:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      description: The record dropped on Bola for this question (ids only; a candidate's name comes from people).
+      properties:
+        kind: {type: string, enum: [candidate, document, job, company, contact]}
+        id: {type: string, maxLength: 40}
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
 
       enum: [note, remind, move, remind_me]
     AssistantAction:
@@ -13899,6 +13916,20 @@ components:
         ai:
           allOf: [{$ref: '#/components/schemas/AiAccess'}]
           description: The provider the company chose; left out = the server's own (HP_AI_*).
+        records:
+          type: array
+          maxItems: 500
+          description: >
+            Bola never exports (1.241.0): the jobs and companies the sections name, for the AI worker to hand back with the answer unchanged, so HyPlug can count the records an answer lists. Left out: none.
+
+          items: {$ref: '#/components/schemas/AssistantRecordName'}
+    AssistantRecordName:
+      type: object
+      additionalProperties: false
+      required: [kind, name]
+      properties:
+        kind: {type: string, enum: [job, company]}
+        name: {type: string, minLength: 1, maxLength: 200}
     AssistantEmailDraftId:
       type: string
       pattern: '^aem_[0-9a-hjkmnp-tv-z]{26}$'
@@ -13998,6 +14029,11 @@ components:
           maxItems: 5
           description: "What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people."
           items: {$ref: '#/components/schemas/AssistantProposal'}
+        records:
+          type: array
+          maxItems: 500
+          description: The ask job's records, handed back unchanged (Bola never exports, 1.241.0).
+          items: {$ref: '#/components/schemas/AssistantRecordName'}
     AuditActionFilter:
       type: string
       description: One action or kind of action, or several separated by commas (at most 20).
@@ -17374,7 +17410,7 @@ components:
     OfficeEdit:
       type: object
       additionalProperties: false
-      required: [documentId, key, blind, uploaded, state, savedDocumentId, message, updatedAt, editor]
+      required: [documentId, key, blind, uploaded, kept, keptBy, keptByYou, state, savedDocumentId, message, updatedAt, editor]
       properties:
         documentId: {$ref: '#/components/schemas/DocumentId'}
         key:
@@ -17388,6 +17424,17 @@ components:
           type: boolean
           description: >-
             A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)".
+        kept:
+          type: boolean
+          description: >-
+            The file holds changes kept from an earlier edit that were not saved (1.240.1): they open in the editor in place of the CV. Closed unchanged, they are saved only when the person who made them opened this edit; any change made in it saves them with it.
+        keptBy:
+          type: string
+          nullable: true
+          description: The name of the person whose changes are kept (null when none are kept, or when it is not known).
+        keptByYou:
+          type: boolean
+          description: The changes kept are the signed-in user's own.
         state: {$ref: '#/components/schemas/OfficeEditState'}
         savedDocumentId:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]

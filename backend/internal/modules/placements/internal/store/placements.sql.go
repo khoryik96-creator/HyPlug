@@ -1167,7 +1167,9 @@ func (q *Queries) PlacementOfApplication(ctx context.Context, applicationID stri
 }
 
 const placementsToInvoice = `-- name: PlacementsToInvoice :many
-SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency
+SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency,
+  -- When its fee was last set: the placement recorded, or its money changed since.
+  greatest(p.created_at, m.updated_at)::timestamptz AS fee_set_at
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.status = 'active' AND p.invoice_status = 'not_invoiced' AND p.imported_from IS NULL
 ORDER BY p.start_date, p.id
@@ -1181,6 +1183,7 @@ type PlacementsToInvoiceRow struct {
 	StartDate     time.Time
 	FeeAmount     pgtype.Numeric
 	FeeCurrency   *string
+	FeeSetAt      time.Time
 }
 
 // Placements that stand and are not yet invoiced, with their fee (none
@@ -1202,6 +1205,7 @@ func (q *Queries) PlacementsToInvoice(ctx context.Context) ([]PlacementsToInvoic
 			&i.StartDate,
 			&i.FeeAmount,
 			&i.FeeCurrency,
+			&i.FeeSetAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1264,7 +1268,18 @@ VALUES ($1, app_current_tenant(), $2::text::numeric, $3, $4,
 ON CONFLICT (placement_id) DO UPDATE SET
   salary_amount = EXCLUDED.salary_amount, salary_currency = EXCLUDED.salary_currency, salary_period = EXCLUDED.salary_period,
   fee_percent = EXCLUDED.fee_percent, fee_amount = EXCLUDED.fee_amount, fee_currency = EXCLUDED.fee_currency,
-  updated_by = EXCLUDED.updated_by, updated_at = now()
+  -- When and by whom its values last changed: a placement saved with the same money keeps them (the forecast
+  -- counts a fee set after a typed forecast instead of it).
+  updated_by = CASE WHEN (placement_money.salary_amount, placement_money.salary_currency, placement_money.salary_period,
+                          placement_money.fee_percent, placement_money.fee_amount, placement_money.fee_currency)
+                         IS DISTINCT FROM (EXCLUDED.salary_amount, EXCLUDED.salary_currency, EXCLUDED.salary_period,
+                          EXCLUDED.fee_percent, EXCLUDED.fee_amount, EXCLUDED.fee_currency)
+                    THEN EXCLUDED.updated_by ELSE placement_money.updated_by END,
+  updated_at = CASE WHEN (placement_money.salary_amount, placement_money.salary_currency, placement_money.salary_period,
+                          placement_money.fee_percent, placement_money.fee_amount, placement_money.fee_currency)
+                         IS DISTINCT FROM (EXCLUDED.salary_amount, EXCLUDED.salary_currency, EXCLUDED.salary_period,
+                          EXCLUDED.fee_percent, EXCLUDED.fee_amount, EXCLUDED.fee_currency)
+                    THEN now() ELSE placement_money.updated_at END
 `
 
 type PutPlacementMoneyParams struct {

@@ -15,7 +15,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // chat is what one chat question sends: the sections, the question as the
@@ -27,6 +26,12 @@ type chat struct {
 	labels   Labels
 	names    map[string]string
 	usedCV   bool // candidates found for a job: what their CVs say reached the AI (the answer needs documents:read)
+	// What the chat is about after this question (ids only), the record
+	// dropped on Bola for it, and the question as the AI saw it (1.241.0).
+	focus      Focus
+	dropped    *string
+	questionAI *string
+	records    []RecordName // the jobs and companies its sections name (Bola never exports, 1.241.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -45,9 +50,18 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			break
 		}
 	}
+	focusRows, err := store.New(tx).ChatFocus(ctx, p.UserID) // every answer's, those hidden for their CV text too
+	if err != nil {
+		return chat{}, err
+	}
+	prev, fresh := LastFocus(focusRows, time.Now())
+	question := deref(q.Question)
+	exporting := AsksToExport(question) // Bola never exports: told where HyPlug's Export is, and no search
 	var (
-		desk Desk
-		out  chat
+		desk  Desk
+		out   chat
+		ref   Refer
+		asked = q.Screen
 	)
 	out.labels = known
 	if s.deps.Desk != nil {
@@ -55,21 +69,27 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if desk, err = s.deps.Desk.Desk(ctx, tx, p); err != nil {
 				return chat{}, err
 			}
-			if err := s.readFor(ctx, tx, p, q, known, &desk, &out); err != nil {
+			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, false, &desk, &out); err != nil {
 				return chat{}, err
+			}
+			if asked == nil {
+				asked = ref.Screen // "this job" after leaving the job read last
 			}
 			if err := s.jobsFor(ctx, tx, p, q, &desk); err != nil {
 				return chat{}, err
 			}
-			if err := s.screenFor(ctx, tx, p, q, &desk); err != nil {
+			if err := s.screenFor(ctx, tx, p, asked, &desk); err != nil {
 				return chat{}, err
+			}
+			if desk.Screen != nil && q.Screen == nil {
+				desk.Screen.Remembered = true // read last in this chat, not open now
 			}
 			// "Is Candidate 3 a fit for the Senior Auditor job?" is about them, not a search: only an outright one (find, source…) runs then.
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
-			_, outright := AsksToFind(deref(q.Question))
-			about := aboutThem(desk.Read, deref(q.Question)) || AsksJobsFor(deref(q.Question))
-			if s.deps.Finder != nil && !ExplainsHow(deref(q.Question)) && (!about || outright) { // "how do I find candidates…" is explained, not run (1.242.0)
-				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question), ScreenJobID(desk.Screen))
+			_, outright := AsksToFind(question)
+			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
+			if s.deps.Finder != nil && !exporting && !ExplainsHow(question) && (!about || outright) { // "how do I find candidates…" is explained, not run (1.242.0)
+				found, err := s.deps.Finder.Find(ctx, tx, p, question, ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
 				}
@@ -85,16 +105,27 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
-			if Restarted(known, out.labels) { // the earlier answers' "Candidate 3" is someone else now
-				rows = nil
+			var clients ClientHistory
+			contact, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels)
+			if err != nil {
+				return chat{}, err
 			}
+			out.sections = append(out.sections, contact...)
 			if s.deps.Clients != nil {
-				h, err := s.deps.Clients.Clients(ctx, tx, p, deref(q.Question))
+				h, err := s.deps.Clients.Clients(ctx, tx, p, question)
 				if err != nil {
 					return chat{}, err
 				}
-				out.sections = append(out.sections, ClientSections(h, deref(q.Question), ScreenClient(desk.Screen), s.deps.Zone)...)
+				clients = h
+				out.sections = append(out.sections, ClientSections(h, question, ScreenClient(desk.Screen), s.deps.Zone)...)
 			}
+			out.records = DeskRecords(desk, clients, question, ScreenClient(desk.Screen))
+		} else if s.deps.Reader != nil { // Owl with a page: a label typed, or "the one I dropped"
+			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, true, &desk, &out); err != nil {
+				return chat{}, err
+			}
+			out.labels = labelsFor(known, readIDs(desk.Read))
+			out.sections = append(out.sections, readSections(desk.Read, out.labels)...)
 		}
 		// The names of the chat's earlier candidates too, to take them out of what was typed.
 		var missing []string
@@ -116,26 +147,24 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 		}
 	}
+	if exporting {
+		out.sections = append(out.sections, ExportSection(p))
+	}
 	if q.Page == nil { // HyPlug's own chat: its What's new, when the question asks (1.235.0)
 		out.sections = append(out.sections, WhatsNewSections(q.WhatsNew)...)
 	}
 	out.sections = append(out.sections, HowToSections(q.HowTo, roleOf(p))...) // Bola and Owl, beside a page too (1.242.0)
 	out.names = desk.Names
-	// The earlier turns as the question is: the page's person and the candidates out of them (they were kept as typed).
+	// The earlier turns as the AI may see them now: renumbered when the labels started again, no money, not the page's person.
 	person := PageIdentity(q.Page)
-	label := func(s *string) *string {
-		if s == nil {
-			return nil
-		}
-		v := LabelNames(*s, desk, out.labels)
-		return &v
+	out.sections = append(ChatSections(q.Page, RecentTurns(earlierTurns(rows, desk, out.labels, person))), out.sections...)
+	if clean := CleanChat(q.Question, person); clean != nil {
+		labelled := LabelNames(*clean, desk, out.labels)
+		out.question = &labelled
+		out.questionAI = clipPtr(labelled, 1200) // kept as the AI saw it: candidates as labels, never their names
 	}
-	earlier := make([]Turn, len(rows))
-	for i, r := range rows {
-		earlier[i] = Turn{Question: deref(label(CleanChat(r.Question, person))), Answer: redact.ScrubWith(deref(r.Answer), person, "the person")}
-	}
-	out.sections = append(ChatSections(q.Page, RecentTurns(earlier)), out.sections...)
-	out.question = label(CleanChat(q.Question, person))
+	out.focus = NextFocus(prev, fresh, q, desk.Read, asked, desk.Screen, ref, q.Page != nil)
+	out.dropped = droppedID(q)
 	return out, nil
 }
 
@@ -172,20 +201,37 @@ func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 }
 
 // readFor reads the candidates the question is about (1.220.0) onto the desk:
-// their names to take out of what was typed, and whether a CV reached the AI.
-func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, known Labels, desk *Desk, out *chat) error {
-	if s.deps.Reader == nil {
-		return nil
-	}
+// those it names, and those it points at by what the chat remembers (Resolve,
+// 1.241.0); their names to take out of what was typed, and whether a CV
+// reached the AI. With Owl's page, labels and "the one I dropped" only.
+func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, known Labels, prev Focus, fresh, page bool, desk *Desk, out *chat) (Refer, error) {
 	question := deref(q.Question)
-	ask := ReadAsk{Question: question, Names: NameRuns(question), Labelled: LabelledIn(question, known)}
-	if OnPageAsked(question) { // "how many jobs are open?" on their page is not about them
-		ask.OnPage, ask.Document = q.OnPage, q.Document
+	ref := Resolve(question, prev, fresh, q, page)
+	if s.deps.Reader == nil {
+		return ref, nil
+	}
+	ask := ReadAsk{Question: question, Labelled: LabelledIn(question, known), Referred: ref.IDs, ReferredUnlessNamed: ref.Weak,
+		Document: ref.Document, DocumentOf: ref.DocumentOf}
+	if !page {
+		ask.Names = NameRuns(question)
+	}
+	if ref.OnPage { // "how many jobs are open?" on their page is not about them
+		ask.OnPage = q.OnPage
+		if ask.Document == "" && q.Document != "" {
+			ask.Document, ask.DocumentOf = q.Document, q.OnPage
+		}
 	}
 	r, err := s.deps.Reader.Read(ctx, tx, p, ask)
 	if err != nil || len(r.People) == 0 {
-		return err
+		return ref, err
 	}
+	if ref.record && r.Named { // "what is Arif Rahman's notice period and when can he start?": he is Arif, not the contact
+		ref.record = false
+		if q.Screen == nil {
+			ref.Screen = nil
+		}
+	}
+	withRefs(&r, ref)
 	desk.Read = &r
 	if desk.Names == nil {
 		desk.Names = map[string]string{}
@@ -196,32 +242,52 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	for _, person := range r.People {
 		out.usedCV = out.usedCV || person.CVText != ""
 	}
-	return nil
+	return ref, nil
 }
 
-// jobsFor reads the jobs to match the one candidate read against (1.225.0),
-// when the question asks which jobs suit them.
+// jobsFor reads the jobs to match a candidate against (1.225.0), when the
+// question asks which jobs suit them: the one it means, else the only one
+// read.
 func (s *Service) jobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, desk *Desk) error {
-	if s.deps.JobsFor == nil || desk.Read == nil || len(desk.Read.People) != 1 || !AsksJobsFor(deref(q.Question)) {
+	id := jobsCandidate(desk.Read)
+	if s.deps.JobsFor == nil || id == "" || !AsksJobsFor(deref(q.Question)) {
 		return nil
 	}
-	jf, err := s.deps.JobsFor.JobsFor(ctx, tx, p, desk.Read.People[0].Candidate.ID)
+	jf, err := s.deps.JobsFor.JobsFor(ctx, tx, p, id)
 	if err != nil {
 		return err
 	}
-	jf.CandidateID = desk.Read.People[0].Candidate.ID
+	jf.CandidateID = id
 	jf = jf.withNamed(desk.Read.Job) // "match her to the Senior Auditor job": that one is weighed too
 	desk.JobsFor = &jf
 	return nil
 }
 
+// jobsCandidate is who "which of my jobs suit him?" is about: the one meant
+// ("him", with a remembered one read too), else the one dropped, else the
+// only one read.
+func jobsCandidate(r *Read) string {
+	switch {
+	case r == nil:
+		return ""
+	case r.Meant != "":
+		return r.Meant
+	case r.Dropped != "":
+		return r.Dropped
+	case len(r.People) == 1:
+		return r.People[0].Candidate.ID
+	}
+	return ""
+}
+
 // screenFor reads the job, company or contact open on the recruiter's
-// screen (1.224.0) onto the desk, with its candidates' names to take out.
-func (s *Service) screenFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, desk *Desk) error {
-	if s.deps.Screen == nil || q.Screen == nil {
+// screen (1.224.0), or the one the chat read last (1.241.0), onto the desk,
+// with its candidates' names to take out.
+func (s *Service) screenFor(ctx context.Context, tx pgx.Tx, p authz.Principal, asked *Screen, desk *Desk) error {
+	if s.deps.Screen == nil || asked == nil {
 		return nil
 	}
-	on, err := s.deps.Screen.Screen(ctx, tx, p, *q.Screen)
+	on, err := s.deps.Screen.Screen(ctx, tx, p, *asked)
 	if err != nil || on == nil {
 		return err
 	}
@@ -237,8 +303,15 @@ func (s *Service) screenFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 
 // aboutThem reports a question about the candidates read, not a search for
 // others: one naming them, or pointing at the one open on screen ("is she a
-// fit for the auditor job?"); "who fits the auditor job?" asked on someone's
-// page is a search.
+// fit for the auditor job?"), or at the ones the chat is about ("which one
+// fits the auditor job?"); "who fits the auditor job?" asked on someone's
+// page is a search, and so is one only its topic ties to someone ("is there a
+// good fit for the auditor job?" on Dana's page, or just after asking about
+// her).
 func aboutThem(r *Read, question string) bool {
-	return r != nil && (r.Named || r.OnPage != "" && AboutThisOne(question))
+	if r == nil {
+		return false
+	}
+	pointed := AboutThisOne(question)
+	return r.Named || r.OnPage != "" && pointed || r.Meant != "" && (!r.MeantWeak || pointed) || r.Dropped != "" || len(r.Plural) > 0
 }

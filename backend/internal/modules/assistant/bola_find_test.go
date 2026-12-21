@@ -80,3 +80,29 @@ func TestBolaWritesOutTheCandidatesFoundAsLabelsWithWhy(t *testing.T) {
 	sections, _ = DeskSections(Desk{Found: &Found{}}, nil, deskNow, time.UTC)
 	assert.NotContains(t, deskWords(sections), "None looked for", "not asked: no section")
 }
+
+// "Which one fits the Northwind job?" names no title: the client's only open
+// job (1.241.0); none when the client has two; a title still wins.
+func TestJobAskedByClientWithOneOpenJob(t *testing.T) {
+	jobs := []OpenJobRef{
+		{ID: "jo_1", Title: "Finance Manager", Company: "Northwind Trading Sdn Bhd"},
+		{ID: "jo_2", Title: "Driver", Company: "Bluewater Logistics"},
+		{ID: "jo_3", Title: "Accounts Executive", Company: "Bluewater Logistics"},
+	}
+	assert.Equal(t, "jo_1", JobAsked("which one fits the Northwind Trading Sdn Bhd job better?", jobs))
+	assert.Equal(t, "", JobAsked("which one fits the Bluewater Logistics job better?", jobs), "two open jobs: none")
+	assert.Equal(t, "jo_3", JobAsked("is she a fit for Bluewater Logistics' accounts executive role?", jobs), "a title still wins")
+	assert.Equal(t, "", JobAsked("which one fits better?", jobs))
+}
+
+// A client named without a job asked about ("find me an auditor for
+// Northwind") is no job of theirs; and a title alone (what the finder reads
+// before the job open on screen) never falls back to the client's only job.
+func TestClientsOnlyJobNeedsAJobAskedAbout(t *testing.T) {
+	jobs := []OpenJobRef{{ID: "jo_1", Title: "Finance Manager", Company: "Northwind Trading Sdn Bhd"}}
+	assert.Equal(t, "", JobAsked("find me an auditor for Northwind Trading Sdn Bhd", jobs), "no job asked about")
+	assert.Equal(t, "", ClientsOnlyJob("how is Northwind Trading Sdn Bhd doing?", jobs))
+	assert.Equal(t, "jo_1", ClientsOnlyJob("find more for the Northwind Trading Sdn Bhd job", jobs))
+	assert.Equal(t, "", JobTitled("find more for the Northwind Trading Sdn Bhd job", jobs), "a title only")
+	assert.Equal(t, "jo_1", JobTitled("find more for the finance manager job", jobs))
+}

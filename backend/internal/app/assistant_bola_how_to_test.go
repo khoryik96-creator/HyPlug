@@ -154,3 +154,21 @@ func TestBolaHowToIsChecked(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
 	assert.Contains(t, string(res.Body), `"field":"howTo"`)
 }
+
+// Bola never exports (1.241.0), also when asked how to: "how do I export my
+// candidates?" comes with Help's Export steps, and an answer that makes a
+// file anyway is cut before anyone sees it.
+func TestBolaHowToExportStillMakesNoFile(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, map[string]string{"HP_AI_PROVIDER": "openai_compatible", "HP_AI_MONTHLY_TOKENS": "1000000"})
+	c := &bolaChat{t: t, a: a, aiConn: aiConnFor(t), token: testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token}
+	queued := c.send(map[string]any{"question": "How do I export my candidates to a CSV?", "howTo": exportsHelp})
+	asked := c.reply(queued, aiSays(anExport()))
+	assert.Contains(t, asked.all, assistant.HowToTitle)
+	assert.Contains(t, asked.all, "- Jobs and placements (their role may: Export the job list; may not: Export placements")
+	text := a.answers(c.token, "chat", "me")[0].Answer.MustGet()
+	assert.Empty(t, csvRow.FindAllString(text, -1), "no delimited rows: %s", text)
+	assert.NotContains(t, text, "```json")
+	assert.LessOrEqual(t, distinctLabels(text), 10, "%s", text)
+	assert.Contains(t, text, assistant.ExportNote)
+}

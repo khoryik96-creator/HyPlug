@@ -1,9 +1,10 @@
 -- Queries owned by the assistant module. Run inside a tenant-scoped transaction.
 
 -- name: InsertAnswer :one
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope)
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai)
 VALUES (app_current_tenant(), app_current_user(), @subject_type, @subject_id, @kind, sqlc.narg(question), @used_cv, sqlc.narg(read), @people::text[],
-        CASE WHEN @kind = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END)
+        CASE WHEN @kind = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END,
+        @focus::jsonb, sqlc.narg(dropped), sqlc.narg(question_ai))
 RETURNING *;
 
 -- The user's own answers about one subject, newest first.
@@ -19,6 +20,17 @@ WHERE user_id = app_current_user() AND subject_type = @subject_type AND subject_
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
+
+-- Who the asker's own chat is about (Bola remembers, 1.241.0): the newest
+-- focus of the last 30 days, newest first. Ids only, so an answer hidden for
+-- the CV text it used still says who the chat was about; every id is read
+-- again as the user may see it now.
+-- name: ChatFocus :many
+SELECT focus, created_at FROM assistant_answer
+WHERE user_id = app_current_user() AND subject_type = 'chat' AND subject_id = @subject_id
+  AND created_at > now() - interval '30 days' AND focus <> '{}'::jsonb
+ORDER BY created_at DESC, id DESC
+LIMIT 5;
 
 -- Once: no row when it was answered already (a repeated result). Returns who asked.
 -- name: SaveAnswer :one
@@ -53,10 +65,11 @@ DELETE FROM assistant_answer WHERE id = @id AND subject_type = 'chat';
 -- name: ForgetAnswers :exec
 DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id = ANY (@ids::text[]);
 
--- Who "Candidate n" is in an answer still being read (Bola's proposals name
+-- An answer still being read: whether it is a chat (its answer is guarded:
+-- Bola never exports) and who "Candidate n" is in it (Bola's proposals name
 -- labels: only those of its people are kept, 1.232.0).
--- name: AnswerPeople :one
-SELECT people FROM assistant_answer WHERE id = @id AND status = 'queued';
+-- name: QueuedAnswer :one
+SELECT subject_type, people FROM assistant_answer WHERE id = @id AND status = 'queued';
 
 -- One of Bola's offers on your own chat answer, marked done once (1.232.0).
 -- name: MarkActionDone :one

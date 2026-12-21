@@ -186,6 +186,9 @@ type AssistantAnswer struct {
 	Read         *string
 	People       []string
 	Actions      []byte
+	Focus        []byte
+	Dropped      *string
+	QuestionAi   *string
 }
 
 type AssistantEmail struct {
@@ -2416,6 +2419,9 @@ type OfficeEdit struct {
 	LastState           *string
 	LastSavedDocumentID *string
 	LastMessage         *string
+	KeptBy              *string
+	KeptByOpened        bool
+	LastSavedKey        *string
 }
 
 type OutlookAvailability struct {

@@ -47,9 +47,11 @@ export function useBolaChat(enabled: boolean) {
  * words out and Bola asks them (or runs a spoken /find). A record dropped on
  * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, take, nudges, zone }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
+  /** 1.241.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
+  dropNote?: string | null; onDropDone?: () => void;
 }) {
   const client = useQueryClient();
   const status = useQuery({ queryKey: assistantKey, queryFn: async () => unwrap(await api.GET("/v1/assistant")) });
@@ -124,8 +126,9 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const busy = ask.isPending || find.isPending || open.isPending;
   const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null;
   const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
-  const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy,
-    ask: (q, asked) => { voice.hush(); ask.mutate(q, { onSuccess: (a) => { asked(a.id); } }); } });
+  const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy, done: onDropDone,
+    ask: (q, asked, settled) => { voice.hush(); ask.mutate(q, { onSuccess: (a) => { asked(a.id); }, onSettled: settled }); } });
+  const dropSays = dropNote ?? fromDrop.note;
   /** A question typed, or spoken (1.213.0: read into words by HyPlug's Whisper and asked at once). */
   const send = (e?: SyntheticEvent, said?: string) => {
     e?.preventDefault();
@@ -181,7 +184,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
             {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
         )}
-        {fromDrop.note && <p className="bola-note" role="status">{fromDrop.note}</p>}
+        {dropSays && <p className="bola-note" role="status">{dropSays}</p>}
         {count === 0 && enabled && (
           <p className="bola-note">Ask me anything about your recruiting, or how to do something in HyPlug, or about a candidate by name (or the one you have open),
             drop a candidate, a CV, a job, a company or a contact on me to ask about it,
@@ -191,7 +194,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         )}
         {timeline.map(({ m, f }) => m ? (
           <div key={m.id} className="bola-turn">
-            {m.question && <p className="bola-msg you">{fromDrop.chip(m.id) && <span className="bola-chip">Dropped: {fromDrop.chip(m.id)}</span>}{m.question}</p>}
+            {m.question && <p className="bola-msg you">{fromDrop.chip(m) && <span className="bola-chip">Dropped: {fromDrop.chip(m)}</span>}{m.question}</p>}
             <BolaSays>
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">Thinking…</span><i /><i /><i /></p>}
               {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}

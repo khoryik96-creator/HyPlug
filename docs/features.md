@@ -847,7 +847,10 @@ candidate's name, email and phone first; one that shows any is not saved
 (*Not saved: …* says what), and the edit is kept: **Open again** opens it as it
 was left, to take it out and close it to save. An edit kept for another reason
 (the editor's or the server's trouble, no room beside an uploaded CV) is saved
-when it is opened again and closed, changed or not (1.238.0). Whoever closed
+when it is opened again and closed, changed or not (1.238.0), by the person
+whose changes they are: anyone else opening it is told the file holds that
+person's unsaved changes, and closing it unchanged leaves them kept, never
+saved in their name (1.240.1). Whoever closed
 an edit is told how their own edit went, even when the CV was opened again
 since; an edit whose save never finished (the server stopped mid-save) no
 longer keeps the CV from opening after 15 minutes. A CV with the salary stays one,
@@ -1443,6 +1446,60 @@ come back once it went by itself, unless something new needs the recruiter;
 it sits under the top bar's menus and any dialog, and above the ball when the
 ball was thrown low. Bola reads the list every 5 minutes, not each time the
 window is come back to. Only for those who may see Today.
+
+Bola **remembers who the chat is about** (1.241.0): each chat answer keeps, as
+ids only and for the chat's 30 days, the candidates it was about (the newest
+three), the CV and the job, company or contact read last, and the last record
+dropped on Bola; names are never stored, and every id is read again as the
+recruiter may see it now (deleted, out of their sight or no longer readable:
+read by nobody and never mentioned). So a follow-up such as "her notice
+period?", "compare them", "which one fits the Northwind job?" or "is the one I
+dropped a fit?" reads the right candidates after closing Bola, changing page,
+reloading or signing in again, and in Owl. Who is meant goes in a fixed order:
+a drop is its own subject; names and labels typed come first; "the one I
+dropped" is the last drop (30 days); "them", "both" and "which one" the chat's
+candidates (under a day old); "this candidate" the one on screen; "her" the
+chat's candidate or the one on screen, both read when they differ, the one
+meant being whoever came last, and Bola is told which (with a contact open and
+no candidate, or just after a contact is dropped with nothing else open and
+no one named, the contact; never a company); in "is the one I dropped better
+than this candidate?" (or "than her?") each is named as what the question
+calls them, "her" being the one open or else the chat's other candidate, never
+the one dropped; "compare her with Arif" or "can she start either
+day?" is about one; "this job" with none
+open is the job the chat read last, said to be not open. A question only its
+topic ties to someone ("is there a good fit for the auditor job?") still
+searches, and "which of my jobs suit him?" matches the one meant even with a
+remembered candidate read beside them. With a LinkedIn page
+open, "she" is the page's person and only "the one I dropped" or a label typed
+reads a HyPlug candidate. The chat keeps its last eight turns (the older four
+shortened), asks the one still being answered as such, carries the question
+as the AI saw it (never the page's person), and "when did we last call him?"
+gets that candidate's calls, WhatsApp messages, stage moves and next interview
+of the last 90 days as dates and outcomes only. Two records dropped quickly
+are asked in turn (a fourth says to wait), and the "Dropped:" chip comes back
+after a reload.
+
+Bola **never exports**: no CSV, spreadsheet, table, JSON, file or download
+link, and at most 10 records in one answer. Asked plainly to export
+("export my candidates to Excel", "download my jobs as Excel", "put all
+contacts in a spreadsheet"), it is told where each list's Export is and
+whether the recruiter's role may use it, and searches for nobody; a search
+("show me all candidates with SAP experience") or a skill ("proficient in
+Google Sheets") is no export. Whatever was asked, an answer is checked
+before it is kept by the records Bola read for it, not by the shape of its
+lines: candidates by their labels, jobs and companies by the names the
+question's sections showed the AI (a company also without its "Sdn Bhd" or
+other legal ending; never with an amount from a job's title). An answer stops where it would name an 11th
+record of a kind (mid-line for "1) … 11) …"), a fenced block or JSON naming
+more than 10 goes, file links go, and a delimited run of more than 25 rows
+(data from nowhere in HyPlug) keeps 10; then it ends with a note pointing to
+Export, in HyPlug and in Owl alike, so a later turn carries only the cut
+answer. Lines that name no record never count: a 12-step plan, a dozen
+interview questions, a long draft, a profile of one candidate, a short
+comparison, an address or a fenced Boolean search is kept as written, with
+no note. Its offers have no export or file kind, and Bola's API serves JSON
+only. Answers outside the chat are not changed.
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 

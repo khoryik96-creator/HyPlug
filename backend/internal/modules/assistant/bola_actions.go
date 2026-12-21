@@ -10,16 +10,11 @@ package assistant
 // notes or pipeline endpoints as them (their permissions, their audit).
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 const (
@@ -99,21 +94,15 @@ func clock(s string) bool {
 
 // proposed is the answer's actions as saved (JSON): Bola's proposals for
 // candidates of the answer's people; none for an answer already saved (or
-// forgotten), a failed one, or one without proposals.
-func (s *Service) proposed(ctx context.Context, tx pgx.Tx, r api.AssistantAnsweredJob) ([]byte, error) {
+// forgotten: gone), a failed one, or one without proposals. ActionsFor drops
+// any kind but Bola's four: there is no export, download or file offer.
+func proposed(r api.AssistantAnsweredJob, people []string, gone bool) ([]byte, error) {
 	empty := []byte("[]")
-	if r.Actions == nil || len(*r.Actions) == 0 {
+	if gone || r.Actions == nil || len(*r.Actions) == 0 {
 		return empty, nil
 	}
 	if v, err := r.Error.Get(); err == nil && v != "" {
 		return empty, nil
-	}
-	people, err := store.New(tx).AnswerPeople(ctx, r.AnswerId)
-	if database.IsNoRows(err) {
-		return empty, nil
-	}
-	if err != nil {
-		return nil, err
 	}
 	return json.Marshal(ActionsFor(*r.Actions, people))
 }

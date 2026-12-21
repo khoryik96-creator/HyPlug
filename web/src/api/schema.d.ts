@@ -217,7 +217,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your latest questions about one candidate, job or application, newest first */
+        /**
+         * Your latest questions about one candidate, job or application, newest first
+         * @description For a chat (Bola and Owl), the server also remembers what the chat is about, as record ids only (never names), for 30 days, re-read as you may see them at each question.
+         */
         get: operations["listAssistantAnswers"];
         put?: never;
         /** Ask the assistant (answered in the background) */
@@ -8681,6 +8684,8 @@ export interface components {
             onScreen?: components["schemas"]["AssistantOnScreen"];
             /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
             whatsNew?: components["schemas"]["AssistantWhatsNew"][];
+            /** @description Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page. */
+            dropped?: boolean;
             /** @description HyPlug's own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, by id and part number only. HyPlug reads their text and the permissions each part needs from its own copy of the Help (unknown topics and parts are left out) and decides from the asker's role which parts the AI may give steps for. */
             howTo?: components["schemas"]["AssistantHowToTopic"][];
         };
@@ -8724,13 +8729,20 @@ export interface components {
             people: components["schemas"]["AssistantPerson"][];
             /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer. Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers. */
             actions: components["schemas"]["AssistantAction"][];
+            dropped?: components["schemas"]["AssistantDropped"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             answeredAt: string | null;
         };
+        /** @description The record dropped on Bola for this question (ids only; a candidate's name comes from people). */
+        AssistantDropped: {
+            /** @enum {string} */
+            kind: "candidate" | "document" | "job" | "company" | "contact";
+            id: string;
+        };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
          * @enum {string}
          */
         AssistantActionKind: "note" | "remind" | "move" | "remind_me";
@@ -8876,6 +8888,13 @@ export interface components {
             sections: components["schemas"]["AssistantSection"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
+            /** @description Bola never exports (1.241.0): the jobs and companies the sections name, for the AI worker to hand back with the answer unchanged, so HyPlug can count the records an answer lists. Left out: none. */
+            records?: components["schemas"]["AssistantRecordName"][];
+        };
+        AssistantRecordName: {
+            /** @enum {string} */
+            kind: "job" | "company";
+            name: string;
         };
         /** @example aem_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         AssistantEmailDraftId: string;
@@ -8963,6 +8982,8 @@ export interface components {
             outputTokens: number;
             /** @description What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people. */
             actions?: components["schemas"]["AssistantProposal"][];
+            /** @description The ask job's records, handed back unchanged (Bola never exports, 1.241.0). */
+            records?: components["schemas"]["AssistantRecordName"][];
         };
         /** @description One action or kind of action, or several separated by commas (at most 20). */
         AuditActionFilter: string;
@@ -11373,6 +11394,12 @@ export interface components {
             blind: boolean;
             /** @description A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)". */
             uploaded: boolean;
+            /** @description The file holds changes kept from an earlier edit that were not saved (1.240.1): they open in the editor in place of the CV. Closed unchanged, they are saved only when the person who made them opened this edit; any change made in it saves them with it. */
+            kept: boolean;
+            /** @description The name of the person whose changes are kept (null when none are kept, or when it is not known). */
+            keptBy: string | null;
+            /** @description The changes kept are the signed-in user's own. */
+            keptByYou: boolean;
             state: components["schemas"]["OfficeEditState"];
             savedDocumentId: components["schemas"]["DocumentId"] | null;
             message: string | null;

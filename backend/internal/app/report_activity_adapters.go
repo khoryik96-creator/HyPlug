@@ -173,7 +173,8 @@ func (a reportForecast) ToInvoice(ctx context.Context, tx pgx.Tx) ([]reports.Uni
 	rows, err := a.placements.ToInvoice(ctx, tx)
 	out := make([]reports.Uninvoiced, len(rows))
 	for i, r := range rows {
-		out[i] = reports.Uninvoiced{ApplicationID: r.ApplicationID, RecruiterID: r.RecruiterID, StartDate: r.StartDate, FeeAmount: r.FeeAmount, FeeCurrency: r.FeeCurrency}
+		out[i] = reports.Uninvoiced{ApplicationID: r.ApplicationID, RecruiterID: r.RecruiterID, StartDate: r.StartDate, FeeAmount: r.FeeAmount, FeeCurrency: r.FeeCurrency,
+			FeeSetAt: r.FeeSetAt}
 	}
 	return out, err
 }

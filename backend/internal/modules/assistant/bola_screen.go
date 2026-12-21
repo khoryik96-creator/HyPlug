@@ -35,6 +35,7 @@ type OnScreen struct {
 	Industry, About *string           // what it does (a company, or the contact's)
 	Title           *string           // the contact's job title
 	NotRead         bool              // the recruiter may not see it: nothing is known of it
+	Remembered      bool              // not open now: the record this chat read last (1.241.0)
 	Names           map[string]string // candidate id → name: only to take the names out
 }
 
@@ -44,8 +45,12 @@ const (
 	screenAbout = 2000 // characters of what a company is about
 )
 
-// ScreenTitle heads what the AI sees of the record open on screen.
-const ScreenTitle = "Open on the recruiter's screen now"
+// ScreenTitle heads what the AI sees of the record open on screen, and
+// RememberedTitle of the one this chat read last, when none is open.
+const (
+	ScreenTitle     = "Open on the recruiter's screen now"
+	RememberedTitle = "What this chat was about last (not open on the recruiter's screen now)"
+)
 
 // screenIDs are the candidates the record on screen writes out.
 func screenIDs(s *OnScreen) []string {
@@ -83,9 +88,13 @@ func screenSections(s *OnScreen, labels Labels, text catchUpText, day func(time.
 	if s == nil {
 		return nil
 	}
+	title, has := ScreenTitle, func(what string) string { return "The recruiter has " + what + " open" }
+	if s.Remembered {
+		title, has = RememberedTitle, func(what string) string { return "This chat was last about " + what + " (not open on screen now)" }
+	}
 	what := map[string]string{ScreenJob: "a job", ScreenCompany: "a company (a client)", ScreenContact: "a contact at a client"}[s.Type]
 	if s.NotRead {
-		return []Section{{Title: ScreenTitle, Text: "The recruiter has " + what + " open that they may not see in full: nothing is known of it here."}}
+		return []Section{{Title: title, Text: has(what) + " that they may not see in full: nothing is known of it here."}}
 	}
 	var b strings.Builder
 	switch s.Type {
@@ -93,7 +102,7 @@ func screenSections(s *OnScreen, labels Labels, text catchUpText, day func(time.
 		if s.Job == nil {
 			return nil
 		}
-		b.WriteString("The recruiter has this job open: \"this job\", \"this role\" or \"it\" means it. Its details follow.\n")
+		b.WriteString(has("this job") + ": \"this job\", \"this role\" or \"it\" means it. Its details follow.\n")
 		switch {
 		case s.NoApps:
 			b.WriteString("Its candidates: not known (the recruiter may not see the pipeline).")
@@ -110,15 +119,18 @@ func screenSections(s *OnScreen, labels Labels, text catchUpText, day func(time.
 			}
 			b.WriteString("Its candidates still in the running: " + strings.Join(parts, ", ") + ".")
 		}
-		out := []Section{{Title: ScreenTitle, Text: b.String()}}
+		out, of := []Section{{Title: title, Text: b.String()}}, "The job open on screen: "
+		if s.Remembered {
+			of = "The job this chat was about: "
+		}
 		for _, j := range JobSections(*s.Job) {
-			out = append(out, Section{Title: "The job open on screen: " + j.Title, Text: text.row(j.Text, maxDescription)})
+			out = append(out, Section{Title: of + j.Title, Text: text.row(j.Text, maxDescription)})
 		}
 		return out
 	case ScreenCompany:
-		fmt.Fprintf(&b, "The recruiter has the client %s open: \"this client\", \"this company\" or \"they\" means it.", clip(strings.TrimSpace(s.Company), 120))
+		fmt.Fprintf(&b, "%s: \"this client\", \"this company\" or \"they\" means it.", has("the client "+clip(strings.TrimSpace(s.Company), 120)))
 	case ScreenContact:
-		b.WriteString("The recruiter has a contact open (not named here): \"this contact\", \"him\" or \"her\" means them.")
+		b.WriteString(has("a contact") + " (not named here): \"this contact\", \"him\" or \"her\" means them.")
 		if s.Title != nil && strings.TrimSpace(*s.Title) != "" {
 			b.WriteString(" Their job title: " + clip(redact.Scrub(strings.TrimSpace(*s.Title), redact.Identity{}), 120) + ".")
 		}
@@ -136,5 +148,5 @@ func screenSections(s *OnScreen, labels Labels, text catchUpText, day func(time.
 	if s.About != nil && strings.TrimSpace(*s.About) != "" {
 		b.WriteString("\nWhat the client does: " + text.row(*s.About, screenAbout))
 	}
-	return []Section{{Title: ScreenTitle, Text: b.String()}}
+	return []Section{{Title: title, Text: b.String()}}
 }
