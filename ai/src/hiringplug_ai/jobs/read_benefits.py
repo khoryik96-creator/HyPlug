@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..contracts import CompanyBenefitsReadJob, CompanyReadBenefitsJob, JobKind
 from ..cvstudio import answer_json
+from ..download import DownloadError, FileTooLargeError, GiveUpError
 from ..extraction import extract
 from ..extraction.text import clean_text
 from ..providers import UNNAMED, ProviderError
@@ -28,12 +29,15 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
-MAX_TEXT_CHARS = 16000
+MAX_TEXT_CHARS = 20000  # all the API takes pasted (ReadTextMax in Go)
 MAX_ANSWER_TOKENS = 2500
 
 NO_TEXT = "There is no text in this file that Bola can read. Try a clearer picture, or paste the text."
 AI_OFF = "The AI is switched off in the AI worker, so Bola cannot read benefits."
 NOT_JSON = "Bola could not make sense of the AI's answer. Try again."
+TOO_LARGE = "The file is too large for Bola to read."
+GONE = "Bola could not get the file to read. Paste the text or drop the file again."
+COULD_NOT = "Bola could not read these benefits. Try again, or paste the text."
 
 SYSTEM = (
     "You fill in a recruitment agency's form of a client company's employee benefits and its steps before "
@@ -105,7 +109,8 @@ def reading(answer: dict[str, Any], payload: CompanyReadBenefitsJob) -> dict[str
     for b in answer.get("benefits") or []:
         if (
             not isinstance(b, dict)
-            or b.get("key") not in benefit_keys
+            or not isinstance(b.get("key"), str)
+            or b["key"] not in benefit_keys
             or any(x["key"] == b["key"] for x in benefits)
         ):
             continue
@@ -133,7 +138,8 @@ def reading(answer: dict[str, Any], payload: CompanyReadBenefitsJob) -> dict[str
     for s in answer.get("preOffer") or []:
         if (
             not isinstance(s, dict)
-            or s.get("key") not in step_keys
+            or not isinstance(s.get("key"), str)
+            or s["key"] not in step_keys
             or any(x["key"] == s["key"] for x in steps)
         ):
             continue
@@ -150,10 +156,10 @@ def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
     found: dict[str, Any] = {"grades": [], "benefits": [], "preOffer": [], "notPlaced": []}
     error = model = None
     input_tokens = output_tokens = 0
-    data = deps.download(payload.downloadUrl, deps.max_download_bytes)
-    text, error = text_of(payload, data, deps)
-    if text is not None:
-        try:
+    try:
+        data = deps.download(payload.downloadUrl, deps.max_download_bytes)
+        text, error = text_of(payload, data, deps)
+        if text is not None:
             ai = deps.provider(payload.ai)
             if ai is None:
                 error = AI_OFF
@@ -165,8 +171,20 @@ def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
                     error = NOT_JSON
                 else:
                     found = reading(answer, payload)
-        except ProviderError as exc:  # its text is safe to show (never the provider's own words)
-            error = str(exc)
+    except ProviderError as exc:  # its text is safe to show (never the provider's own words)
+        error = str(exc)
+    except FileTooLargeError:
+        error = TOO_LARGE
+    except GiveUpError:
+        error = GONE
+    except DownloadError:
+        raise  # the file server busy: tried again (and, given up, Go ends the reading)
+    except Exception as exc:  # noqa: BLE001 - a wrong-shaped answer or a failed extraction: said, never its text
+        log.warning(
+            "benefits reading failed",
+            extra={"reading_id": payload.readingId.root, "error": type(exc).__name__},
+        )
+        error = COULD_NOT
     # Counts only: never the text or what it says.
     log.info(
         "benefits read",

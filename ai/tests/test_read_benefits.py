@@ -11,6 +11,7 @@ import pytest
 
 from hiringplug_ai.allowance import FEATURE_OF_KIND
 from hiringplug_ai.contracts import CompanyBenefitsReadJob, CompanyReadBenefitsJob, JobKind
+from hiringplug_ai.download import DownloadError, FileMissingError, FileTooLargeError
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, read_benefits
 from hiringplug_ai.providers import Completion, ProviderError
@@ -25,6 +26,7 @@ PASTED = (
     "Dental covered. Company laptop. Free parking.\n"
     "Background check before the offer."
 )
+PASTED_BYTES = PASTED.encode()
 
 
 def job(**over: object) -> CompanyReadBenefitsJob:
@@ -63,10 +65,13 @@ class FakeProvider:
         return Completion(text=self.reply, model="fake-model", input_tokens=900, output_tokens=200)
 
 
-def deps(ai: FakeProvider | None, data: bytes = PASTED.encode()) -> Deps:
-    return Deps(
-        download=lambda u, n: data, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1 << 20, ai=ai
-    )
+def deps(ai: FakeProvider | None, data: bytes | Exception = PASTED_BYTES) -> Deps:
+    def download(url: str, limit: int) -> bytes:
+        if isinstance(data, Exception):
+            raise data
+        return data
+
+    return Deps(download=download, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1 << 20, ai=ai)
 
 
 ANSWER = {
@@ -92,7 +97,9 @@ ANSWER = {
 
 
 def read(
-    ai: FakeProvider | None, payload: CompanyReadBenefitsJob | None = None, data: bytes = PASTED.encode()
+    ai: FakeProvider | None,
+    payload: CompanyReadBenefitsJob | None = None,
+    data: bytes | Exception = PASTED_BYTES,
 ) -> CompanyBenefitsReadJob:
     out = read_benefits.run(payload or job(), deps(ai, data))
     assert len(out) == 1
@@ -160,3 +167,46 @@ def test_the_text_and_its_amounts_are_never_logged(caplog: pytest.LogCaptureFixt
 def test_it_counts_as_bolas_ai_use_and_answers_on_the_contracts_queue() -> None:
     assert FEATURE_OF_KIND[JobKind.company_read_benefits.value] == "assistant"
     assert x_jobs()["company.benefits_read"]["queue"] == read_benefits.RESULT_QUEUE
+
+
+def test_a_reading_that_goes_wrong_reports_back_and_never_says_what_went_wrong_inside() -> None:
+    gone = read(
+        FakeProvider(json.dumps(ANSWER)),
+        data=FileMissingError("file missing (HTTP 404) at http://files.test/brd"),
+    )
+    assert gone.status.value == "failed"
+    assert gone.error == read_benefits.GONE
+    big = read(FakeProvider(json.dumps(ANSWER)), data=FileTooLargeError("too large"))
+    assert big.error == read_benefits.TOO_LARGE
+    ai = FakeProvider(
+        json.dumps({"benefits": [{"key": ["annual_leave"], "value": "18 days"}], "preOffer": [{"key": {}}]})
+    )
+    odd = read(ai)
+    assert odd.status.value == "done", "an item named by something not a key is left out"
+    assert odd.benefits == []
+    assert (odd.inputTokens, odd.outputTokens) == (900, 200), (
+        "the tokens spent are counted, not spent again on a retry"
+    )
+    broken = read(FakeProvider(json.dumps(ANSWER)), job(contentType="application/pdf"), data=b"%PDF")
+    assert broken.status.value == "failed"
+    with pytest.raises(DownloadError):
+        read(FakeProvider(json.dumps(ANSWER)), data=DownloadError("the file server is busy"))
+
+
+def test_an_unexpected_failure_is_reported_with_a_plain_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*_: object, **__: object) -> object:
+        raise TypeError("unhashable type: 'list' RM 2,000")
+
+    monkeypatch.setattr(read_benefits, "reading", boom)
+    got = read(FakeProvider(json.dumps(ANSWER)))
+    assert got.status.value == "failed"
+    assert got.error == read_benefits.COULD_NOT
+    assert got.inputTokens == 900
+
+
+def test_a_paste_as_long_as_the_api_takes_reaches_the_ai_whole() -> None:
+    long = (PASTED + "\n") * 200
+    long = long[:19980].rstrip() + " LAST-LINE"
+    ai = FakeProvider(json.dumps(ANSWER))
+    read(ai, data=long.encode())
+    assert "LAST-LINE" in ai.calls[0][1]
