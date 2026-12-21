@@ -19,13 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-search-folder
-- Touches: assistant module (a search offer), web/src/components/bola (offers and actions), folders (add items through its public API), candidate search
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: "find data engineers with Snowflake" runs HyPlug's search, shows the top people, and offers to save them to a new or existing folder; the recruiter confirms. Tests, screenshot, review, PR, merge when green.
 
 ### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -42,3 +35,11 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
+
+### Find HR reads LinkedIn's newer People page layout (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/find-hr-people-header
+- Touches: extension/linkedin-companion (reader.js readHRCompany, worker.js companyId), companion 1.25.1
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress (review fixes)
+- Next: read the company's number from the header's connections link or its members link, never another company's; tests, review, PR, merge when green.
