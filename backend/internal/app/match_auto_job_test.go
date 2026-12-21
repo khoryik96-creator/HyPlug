@@ -134,7 +134,7 @@ func TestANewJobsTopPossibleCandidatesAreCheckedByTheAIAndStrongFitsAreAlerts(t 
 }
 
 // A job opened while the automatic check was off is checked once it is on
-// again (not only at its first hourly check); a job open before 1.250.0 is
+// again (not only at its first hourly check); a job open before 1.252.0 is
 // only noted, until its text changes.
 func TestAJobOpenedWhileTheAutoCheckWasOffIsCheckedOnceItIsOn(t *testing.T) {
 	t.Parallel()
@@ -177,7 +177,7 @@ func TestAJobOpenedWhileTheAutoCheckWasOffIsCheckedOnceItIsOn(t *testing.T) {
 	watch()
 	searches := autoSearches(t, tenant.ID)
 	assert.Equal(t, [][]string{{mei.Id}}, searches[job.Id], "checked once it is on")
-	assert.NotContains(t, searches, older.Id, "open before 1.250.0: noted, not checked")
+	assert.NotContains(t, searches, older.Id, "open before 1.252.0: noted, not checked")
 	var noted string
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT job_hash FROM match_auto_job WHERE job_id = $1`, older.Id).Scan(&noted))
 	assert.NotEqual(t, "before-1.249.0", noted, "its text's version is noted: checked when it changes")

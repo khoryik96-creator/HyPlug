@@ -19,7 +19,7 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.250.0
+## 1.252.0
 
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
 - Check a job's Possible candidates: the AI's score and its line on level and function come first, and those under 40 fold under Not a fit. Owners can switch it off or set the most checks a day in Settings › AI provider (on, 200 a day).

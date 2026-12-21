@@ -91,7 +91,7 @@ type TalentResult struct {
 	Verdict     string   `json:"verdict"`
 	Reasons     []string `json:"reasons"`
 	Gaps        []string `json:"gaps"`
-	Line        string   `json:"line,omitempty"` // one line on their level and job function (1.250.0)
+	Line        string   `json:"line,omitempty"` // one line on their level and job function (1.252.0)
 }
 
 // TalentResults checks the AI's ranking against who it was sent (C1 is

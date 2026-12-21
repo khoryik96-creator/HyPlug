@@ -8,7 +8,7 @@ already taken out. The model reads what the job needs the way CV Studio's
 Job Fit does (responsibilities, requirements, tech stack and tools, nice to
 have; not the company, location, benefits or culture), then rates each
 candidate with reasons and gaps, weighing their level and job function
-against the job's first, with one line saying how (1.250.0), and writes
+against the job's first, with one line saying how (1.252.0), and writes
 sourcing notes (not for an automatic check: lean). Go checks every
 reference against who it sent.
 """

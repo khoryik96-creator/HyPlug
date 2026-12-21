@@ -8735,7 +8735,7 @@ class ScopeResult(BaseModel):
     line: Annotated[
         str | None,
         Field(
-            description="The AI's one line on their level and job function against the job's (null from checks before 1.250.0)."
+            description="The AI's one line on their level and job function against the job's (null from checks before 1.252.0)."
         ),
     ] = None
     checkedAt: AwareDatetime

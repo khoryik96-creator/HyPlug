@@ -1,6 +1,6 @@
 package matching
 
-// The AI checks new profiles against the open jobs by itself (1.250.0): the
+// The AI checks new profiles against the open jobs by itself (1.252.0): the
 // company's setting (on by default, with a daily cap of pairs), what room
 // is left today and in the AI limit, and the queue of profiles whose CV
 // was just read. Its readings land where the scope check's do.

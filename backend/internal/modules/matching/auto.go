@@ -42,7 +42,7 @@ func (m *Module) WhenAdded(ctx context.Context, tx pgx.Tx, tenantID string, a Ap
 
 // WhenCVRead scores a candidate's open jobs again once a new CV of theirs
 // has been read, and has the AI check them against the closest open jobs a
-// few minutes later (1.250.0: a new profile, or a new CV), in the caller's
+// few minutes later (1.252.0: a new profile, or a new CV), in the caller's
 // transaction (a hook of the documents module).
 func (m *Module) WhenCVRead(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error {
 	apps, err := m.service.deps.Applications.OpenOfCandidate(ctx, tx, candidateID)

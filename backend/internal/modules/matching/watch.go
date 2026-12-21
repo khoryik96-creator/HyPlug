@@ -75,7 +75,7 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 // dueJob is a job to check and who it is checked as.
 type dueJob struct {
 	id    string
-	open  bool // open, not on hold: the AI checks its top possible candidates by itself (1.250.0)
+	open  bool // open, not on hold: the AI checks its top possible candidates by itself (1.252.0)
 	as    authz.Principal
 	since *time.Time // its first full check (nil: this is it, and who is found is noted with no alert)
 }
@@ -225,7 +225,7 @@ func DueForWatch(jobs []WatchedJob, checked map[string]time.Time, now time.Time,
 }
 
 // StrongFit is the AI's score from which a checked candidate is worth an
-// alert (1.250.0).
+// alert (1.252.0).
 const StrongFit = 70
 
 // farOff: the level and function guard pushed them well down (three or

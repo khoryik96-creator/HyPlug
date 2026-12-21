@@ -1,6 +1,6 @@
 // Settings > AI provider: whether the AI checks each new CV against the open
 // jobs (and each new job's top possible candidates) by itself, and the most
-// pairs it checks in a day, so the monthly AI limit lasts (1.250.0).
+// pairs it checks in a day, so the monthly AI limit lasts (1.252.0).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 

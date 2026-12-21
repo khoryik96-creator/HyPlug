@@ -1680,7 +1680,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   client turned down** before, for any of its jobs, has a red tag with that
   job, the month and the client's reason. Each shows when their profile last
   changed.
-  **Level and job function** (1.250.0): the ranking reads the seniority of the
+  **Level and job function** (1.252.0): the ranking reads the seniority of the
   job's title and each candidate's current title (English and Malay: Pengurus,
   Pengarah Urusan, Eksekutif Kanan...) and their job function (finance, IT,
   sales, HR...): someone two or more levels away, or in another function, is
@@ -1691,7 +1691,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   at director level. The AI scope check weighs level and function first and
   adds one line on them; those it scored under 40 fold under **Not a fit (N)**
   with its reason, out of the tabs.
-- **New CVs checked against open jobs** (1.250.0, `match.auto_profiles`): a
+- **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
@@ -1699,7 +1699,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   check (no JD notes, job text up to 8,000 characters). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
   possible candidates read the same way, as soon as there is room (a job
-  opened while it was off is checked once it is on); jobs open before 1.250.0
+  opened while it was off is checked once it is on); jobs open before 1.252.0
   are only noted, not checked, until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
   once, manually or by itself (`match_pair_check`; the job's text being its

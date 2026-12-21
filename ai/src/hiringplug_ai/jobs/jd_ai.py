@@ -71,7 +71,7 @@ def without_pay(text: str) -> str:
 
 # Only money or a salary word with a figure is pay in what a job needs:
 # "Compensation and benefits experience of 5+ years", "annual budget for 12
-# business units" are requirements (1.250.0).
+# business units" are requirements (1.252.0).
 _MONEY = re.compile(rf"(?i)(?<![a-z]){_CURRENCY}\s?\d")
 _SALARY_FIGURE = re.compile(r"(?i)\b(?:salary|salaries|remuneration|gaji|ctc|pay range|pay scale)\b.*\d")
 

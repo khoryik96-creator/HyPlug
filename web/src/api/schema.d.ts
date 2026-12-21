@@ -15865,7 +15865,7 @@ export interface components {
             verdict: components["schemas"]["TalentVerdict"];
             reasons: string[];
             gaps: string[];
-            /** @description The AI's one line on their level and job function against the job's (null from checks before 1.250.0). */
+            /** @description The AI's one line on their level and job function against the job's (null from checks before 1.252.0). */
             line?: string | null;
             /** Format: date-time */
             checkedAt: string;

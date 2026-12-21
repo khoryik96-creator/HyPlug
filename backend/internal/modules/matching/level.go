@@ -1,6 +1,6 @@
 package matching
 
-// The level and job function guard (1.250.0), with no AI: a candidate's
+// The level and job function guard (1.252.0), with no AI: a candidate's
 // seniority, read from their current title, and the job's, read from its
 // title, in English and the common Malay forms; and the job function family
 // each title names. Someone two or more levels from the job, or from a

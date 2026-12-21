@@ -133,7 +133,7 @@ func (a matchingMeaning) ForJob(ctx context.Context, tx pgx.Tx, p authz.Principa
 	return found, err
 }
 
-// ForJobAmong reads only these candidates for a job: a new profile against the open jobs (1.250.0).
+// ForJobAmong reads only these candidates for a job: a new profile against the open jobs (1.252.0).
 func (a matchingMeaning) ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (matching.MeaningFound, error) {
 	if strings.TrimSpace(title) == "" {
 		title, _, _ = strings.Cut(strings.TrimSpace(text), "\n")

@@ -23689,7 +23689,7 @@ components:
         verdict: {$ref: '#/components/schemas/TalentVerdict'}
         reasons: {type: array, items: {type: string}}
         gaps: {type: array, items: {type: string}}
-        line: {type: string, nullable: true, description: "The AI's one line on their level and job function against the job's (null from checks before 1.250.0)."}
+        line: {type: string, nullable: true, description: "The AI's one line on their level and job function against the job's (null from checks before 1.252.0)."}
         checkedAt: {type: string, format: date-time}
     ClientTurnedDown:
       type: object
@@ -28231,7 +28231,7 @@ x-jobs:
     payload: MatchAutoProfilesJob
     priority: low
     description: |
-      Check new profiles against the open jobs (1.250.0): each candidate whose CV was read a few minutes ago (a new profile, or a new CV) is compared with the company's open jobs by meaning and words, and the closest jobs, at most 10, are sent to the AI with them, one AI candidate search per job (as the job's scope check), unless the AI has checked that pair from the same CV and job text, the setting is off, today's cap or the AI limit is reached (Go worker).
+      Check new profiles against the open jobs (1.252.0): each candidate whose CV was read a few minutes ago (a new profile, or a new CV) is compared with the company's open jobs by meaning and words, and the closest jobs, at most 10, are sent to the AI with them, one AI candidate search per job (as the job's scope check), unless the AI has checked that pair from the same CV and job text, the setting is off, today's cap or the AI limit is reached (Go worker).
   match.score:
     module: matching
     queue: ai

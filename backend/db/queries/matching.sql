@@ -156,7 +156,7 @@ WHERE candidate_id = @candidate_id
 ORDER BY found_at DESC, job_id
 LIMIT 50;
 
--- The AI checks new profiles against open jobs by itself (1.250.0).
+-- The AI checks new profiles against open jobs by itself (1.252.0).
 -- name: GetAutoSetting :many
 SELECT enabled, daily_pairs, version, updated_at FROM match_auto_setting;
 

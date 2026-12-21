@@ -128,7 +128,7 @@ func JobText(j Job) (text string, ok bool) {
 }
 
 // JobVersion identifies what a job asks for, for the AI's automatic check
-// (1.250.0): its title, description and ad, without salary. The client's
+// (1.252.0): its title, description and ad, without salary. The client's
 // name, the place or the work type changing is not a new job to check.
 func JobVersion(j Job) string {
 	parts := []string{j.Title, redact.WithoutSalary(trimmed(j.Description)), trimmed(j.AdTitle), redact.WithoutSalary(trimmed(j.AdText))}

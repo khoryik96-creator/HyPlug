@@ -1,6 +1,6 @@
 package matching
 
-// A new profile checked against the open jobs (1.250.0): each waiting
+// A new profile checked against the open jobs (1.252.0): each waiting
 // candidate is compared with the company's open jobs by meaning and by the
 // jobs' distinctive words, the level and function guard pushing down jobs
 // far from them; the closest jobs (at most 10 each) are sent to the AI with
