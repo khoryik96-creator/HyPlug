@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recorded calls survive a server update (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/calls-survive-updates
+- Touches: web/src/components/dictation (keep and re-send parts), dictations module (keep a recording that failed for a passing reason), ai/ worker (speech check remembered, drain on stop), deploy/ (ai-worker not rebuilt when unchanged, stop grace period)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
+
 ### Paste or drop a client's benefits on Bola to fill its Benefits section (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits
