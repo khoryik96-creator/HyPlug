@@ -3,6 +3,7 @@
 // and "Remove from this folder".
 import { type ReactNode, useEffect, useState } from "react";
 
+import { hashParam } from "../../hashQuery";
 import { ErrorMessage } from "../ErrorMessage";
 import { AddToFolder } from "./AddToFolder";
 import { FolderHead } from "./FolderHead";
@@ -36,7 +37,8 @@ export interface FolderView {
  */
 export function useFolderView(kind: FolderKind, on: boolean, meId: string, unchoose: () => void): FolderView {
   const list = useFolderList(kind, on);
-  const [open, setOpenState] = useState<string | null>(() => (on ? readOpenFolder(kind) : null));
+  // A folder given in the address (Bola's Open folder, 1.250.0), else the one opened last on this device.
+  const [open, setOpenState] = useState<string | null>(() => (on ? hashFolder() ?? readOpenFolder(kind) : null));
   const setOpen = (id: string | null) => {
     if (id !== open) unchoose();
     setOpenState(id);
@@ -95,4 +97,10 @@ export function WithFolders({ view, tools, children }: { view: FolderView; tools
       </div>
     </div>
   );
+}
+
+/** A folder id in the page address ("#/candidates?folder=fld_…"), or null. */
+function hashFolder(): string | null {
+  const id = hashParam("folder");
+  return /^fld_[0-9a-z]{26}$/.test(id) ? id : null;
 }

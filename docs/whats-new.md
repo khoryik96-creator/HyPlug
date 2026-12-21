@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.250.0
+
+- Ask Bola to find people, like "find data engineers with Snowflake" or "search for SAP FICO consultants in Penang": it searches your candidates and lists the top 10 with why, with Open in search to refine it on the Candidates page.
+- Save to folder puts the top 10, 20 or all found (up to 50) in a new folder or one of yours, only when you press Save. Then "add Arif Rahman to that folder too" works. Without the AI, type "search" and the words.
+
 ## 1.247.0
 
 - A meeting invitation in Outlook Mail now shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline, and Add a note for the organiser. After answering it says "You accepted", with Change response.

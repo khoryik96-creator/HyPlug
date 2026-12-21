@@ -6,6 +6,8 @@ import { assistantAnswersKey, assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { BolaActions } from "./BolaActions";
+import { BolaSearch } from "./BolaSearch";
+import { type BolaSearchSpec, nameOf, plainSearch } from "./bolaFound";
 import { BolaFeedback } from "./BolaFeedback";
 import { BolaFold } from "./BolaFold";
 import { withNames } from "./bolaNames";
@@ -26,7 +28,9 @@ import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
-type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[] };
+type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[];
+  /** 1.250.0: without the AI, "search data engineer snowflake" as a plain search of those words. */
+  search?: BolaSearchSpec };
 
 const chatKey = assistantAnswersKey("chat", "me");
 
@@ -129,7 +133,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
 
   const enabled = status.data?.enabled ?? false;
   const busy = ask.isPending || find.isPending || open.isPending;
-  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null;
+  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null || (!enabled && plainSearch(text) !== null);
   const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
   const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy, done: onDropDone,
     ask: (q, asked, settled) => { voice.hush(); ask.mutate(q, { onSuccess: (a) => { asked(a.id); }, onSettled: settled }); } });
@@ -143,10 +147,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     // Spoken, "find Dana Lim." is a /find too (the full stop Whisper adds left off).
     const findMatch = (said ? /^\/?(?:slash\s+)?find\b[:,]?\s*(.*?)[.!?]*$/i : /^\/find\b\s*(.*)$/i).exec(q);
     const o = findMatch ? null : openAsk(q);
+    const plain = findMatch || o || enabled ? null : plainSearch(q); // without the AI: a plain search (1.250.0)
     if (findMatch) {
       if (findMatch[1]?.trim()) find.mutate(findMatch[1].trim());
     } else if (o) open.mutate({ said: q, o });
     else if (enabled) ask.mutate({ question: q });
+    else if (plain) setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q, groups: [], searched: [], said: q, search: plain }]);
     else { if (said) setText(q); return; }
     if (!said) setText("");
   };
@@ -188,7 +194,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         {voice.missing && <p className="bola-note" role="status">This computer has no voice of its own to read answers aloud with, so Bola stays silent. (An online voice would send candidates&apos; names away.)</p>}
         {status.data && !enabled && (
           <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
-            {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
+            {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work, and <em>search</em> some words (<em>search data engineer snowflake</em>) searches your candidates for them.</p>
         )}
         {dropSays && <p className="bola-note" role="status">{dropSays}</p>}
         {count === 0 && enabled && (
@@ -212,7 +218,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <div key={f.id} className="bola-turn">
             <p className="bola-msg you">{f.said ?? `/find ${f.q}`}</p>
             <BolaSays>
-              {f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
+              {f.search ? <BolaSearch spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
+                : f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
                 ? <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>
                 : f.groups.map((g) => (
                   <div key={g.label} className="bola-found"><strong>{g.label}</strong>

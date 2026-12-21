@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer search shortlist folder save",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -63,6 +63,16 @@ const BOLA: HelpTopic = {
         "Your later questions like it are answered with your correction in mind at once; your colleagues' (never another agency's) once the agency's owner approves it in Settings › Bola. Bola takes it as advice on where to look and how to answer, never as a fact.",
         "Names, contact details and numbers are taken out first, and the answer itself is not kept. A correction asking Bola to export, list everything or change its rules is refused, and none lets Bola show what your role may not see.",
         "The agency's owner sees, approves and deletes what Bola learned in Settings › Bola; after 180 days it goes by itself.",
+      ],
+    },
+    { // after the others, so their parts keep their numbers
+      heading: "Search and shortlist into a folder",
+      points: [
+        "Ask Bola to find people by what they are: \"find data engineers with Snowflake\", \"search for SAP FICO consultants in Penang\". Bola turns it into HyPlug's own candidate search (the words and the place) and runs it as you, so it finds only candidates you may see. Years of experience are not a search filter.",
+        "Under the answer it says how many it found and lists the top 10: each name opens the candidate, with their title, company and why (where their CV matched). Open in search opens the Candidates page with the same search filled in, to refine it there.",
+        "Save to folder saves them to a new folder (Bola suggests a name; change it if you like) or one of your folders, shared ones included: choose the top 10, the top 20 or all found, up to 50, and press Save. Nothing is saved until you do. Those in the folder already are skipped and counted; Open folder shows it.",
+        "\"Shortlist finance controllers into my Q1 Finance folder\" chooses that folder for you. Afterwards, \"add Arif Rahman to that folder too\" offers Add to folder for him, into the folder you saved to last in the chat.",
+        "Without the AI, type search and the words (\"search data engineer snowflake\"): HyPlug searches your candidates for those words. Bola never exports or makes a file of them.",
       ],
     },
   ],

@@ -1390,6 +1390,29 @@ after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
 
+Bola **searches and shortlists into a folder** (1.250.0): "find data engineers
+with Snowflake", "search for SAP FICO consultants in Penang" or "shortlist
+finance controllers into my Q1 Finance folder" gets, after a short answer, a
+search the AI wrote for HyPlug's own advanced search (a boolean of the titles,
+skills and tools said, and a place; years of experience are no filter, and
+Bola says so), kept by Go as a `search` offer (one per answer; none for a
+question asking to export). The app runs it as the recruiter through the
+Candidates page's search (`candidates:read`, row-level security), so only
+those they may see are found: "Found 23; top 10:" with each name opening the
+record, their title and company and why (the CV's matched words), **Open in
+search** (the Candidates page with the same boolean and place, by words) and
+**Save to folder** (`folders:use`): a new folder with Bola's suggested name,
+or one of theirs (shared ones too; the one named is chosen), and the top 10,
+20 or all found up to 50. Only Save calls the folders endpoints (create, then
+add; those in the folder already are skipped and counted), audited as the
+folders module audits; the offer is marked done with what was saved and the
+folder, which the chat remembers: "add Arif Rahman to that folder too" gets a
+`folder` offer (**Add to folder**) for him into the folder named, else the one
+saved to last, and later questions are told what was saved where. The search's
+words never go to the audit or logs. Without the AI, "search data engineer
+snowflake" runs the same card as a plain search of those words. Nothing is
+exported, downloaded or made a file; the chat lists at most 10.
+
 Bola **knows what's new** (1.235.0): a chat question that asks what is new
 ("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
 What's new list along (the one the app is built with, newest first, at most
