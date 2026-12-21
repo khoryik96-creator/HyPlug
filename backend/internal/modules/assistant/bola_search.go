@@ -92,4 +92,3 @@ func doneNotes(raw []byte) string {
 	}
 	return "(Done from this answer: " + strings.Join(said, "; ") + ")"
 }
-
