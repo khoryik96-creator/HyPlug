@@ -46,8 +46,11 @@ type Config struct {
 	AuthIssuer    string // HP_AUTH_ISSUER
 	AuthAudience  string // HP_AUTH_AUDIENCE
 
-	FilesDir       string // HP_FILES_DIR: where uploaded files are stored
-	FilesURLSecret []byte // HP_FILES_URL_SECRET: signs download links for workers
+	FilesDir string // HP_FILES_DIR: where uploaded files are stored
+	// JobadderTransferDir is HP_JOBADDER_TRANSFER_DIR: where exports sent
+	// from MigratorX are kept until imported ("": Send to HyPlug is off).
+	JobadderTransferDir string
+	FilesURLSecret      []byte // HP_FILES_URL_SECRET: signs download links for workers
 	// ClamAVAddr is ClamAV's scanning service (host:port): every file is
 	// checked for viruses before it is kept. Empty: files are not checked.
 	ClamAVAddr string // HP_CLAMAV_ADDR
@@ -140,26 +143,27 @@ const devSecret = "dev-only-secret-change-me-0123456789abcdef" //nolint:gosec //
 func Load(getenv func(string) string) (Config, error) {
 	r := reader{getenv: getenv}
 	c := Config{
-		Env:               r.oneOf("HP_ENV", EnvDevelopment, EnvDevelopment, EnvTest, EnvProduction),
-		HTTPAddr:          r.str("HP_HTTP_ADDR", ":8080"),
-		ClamAVAddr:        r.str("HP_CLAMAV_ADDR", ""),
-		ShutdownTimeout:   r.duration("HP_SHUTDOWN_TIMEOUT", 15*time.Second),
-		WorkerConcurrency: int(r.int64("HP_WORKER_CONCURRENCY", 4)),
-		DatabaseURL:       r.url("HP_DATABASE_URL", ""),
-		LogFormat:         r.oneOf("HP_LOG_FORMAT", "json", "json", "text"),
-		AuthJWTSecret:     []byte(r.str("HP_AUTH_JWT_SECRET", devSecret)),
-		AuthIssuer:        r.str("HP_AUTH_ISSUER", "hiringplug"),
-		AuthAudience:      r.str("HP_AUTH_AUDIENCE", "hiringplug-api"),
-		FilesDir:          r.str("HP_FILES_DIR", "./data/files"),
-		FilesURLSecret:    []byte(r.str("HP_FILES_URL_SECRET", devSecret)),
-		BackupDir:         r.str("HP_BACKUP_DIR", ""),
-		BackupTenant:      r.str("HP_BACKUP_TENANT", ""),
-		InternalBaseURL:   strings.TrimRight(r.url("HP_INTERNAL_BASE_URL", "http://localhost:8080"), "/"),
-		MaxUploadBytes:    r.int64("HP_MAX_UPLOAD_BYTES", 10<<20),
-		DefaultPhoneArea:  strings.ToUpper(r.str("HP_DEFAULT_PHONE_REGION", "MY")),
-		ClientIPHeader:    r.str("HP_CLIENT_IP_HEADER", ""),
-		WebhookKeysSecret: []byte(r.str("HP_WEBHOOK_KEYS_SECRET", "")),
-		PublicURL:         strings.TrimRight(r.url("HP_PUBLIC_URL", "http://localhost:5173"), "/"),
+		Env:                 r.oneOf("HP_ENV", EnvDevelopment, EnvDevelopment, EnvTest, EnvProduction),
+		HTTPAddr:            r.str("HP_HTTP_ADDR", ":8080"),
+		ClamAVAddr:          r.str("HP_CLAMAV_ADDR", ""),
+		ShutdownTimeout:     r.duration("HP_SHUTDOWN_TIMEOUT", 15*time.Second),
+		WorkerConcurrency:   int(r.int64("HP_WORKER_CONCURRENCY", 4)),
+		DatabaseURL:         r.url("HP_DATABASE_URL", ""),
+		LogFormat:           r.oneOf("HP_LOG_FORMAT", "json", "json", "text"),
+		AuthJWTSecret:       []byte(r.str("HP_AUTH_JWT_SECRET", devSecret)),
+		AuthIssuer:          r.str("HP_AUTH_ISSUER", "hiringplug"),
+		AuthAudience:        r.str("HP_AUTH_AUDIENCE", "hiringplug-api"),
+		FilesDir:            r.str("HP_FILES_DIR", "./data/files"),
+		FilesURLSecret:      []byte(r.str("HP_FILES_URL_SECRET", devSecret)),
+		JobadderTransferDir: r.str("HP_JOBADDER_TRANSFER_DIR", ""),
+		BackupDir:           r.str("HP_BACKUP_DIR", ""),
+		BackupTenant:        r.str("HP_BACKUP_TENANT", ""),
+		InternalBaseURL:     strings.TrimRight(r.url("HP_INTERNAL_BASE_URL", "http://localhost:8080"), "/"),
+		MaxUploadBytes:      r.int64("HP_MAX_UPLOAD_BYTES", 10<<20),
+		DefaultPhoneArea:    strings.ToUpper(r.str("HP_DEFAULT_PHONE_REGION", "MY")),
+		ClientIPHeader:      r.str("HP_CLIENT_IP_HEADER", ""),
+		WebhookKeysSecret:   []byte(r.str("HP_WEBHOOK_KEYS_SECRET", "")),
+		PublicURL:           strings.TrimRight(r.url("HP_PUBLIC_URL", "http://localhost:5173"), "/"),
 	}
 	c.Office = Office{
 		URL:       strings.TrimRight(r.url("HP_OFFICE_URL", ""), "/"),

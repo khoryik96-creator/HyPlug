@@ -40,6 +40,7 @@ const Duplicates = page(() => import("./pages/Duplicates"), "Duplicates");
 const CandidateDuplicates = page(() => import("./pages/CandidateDuplicates"), "CandidateDuplicates");
 const JobAdderPerson = page(() => import("./pages/JobAdderPerson"), "JobAdderPerson");
 const JobAdderArchive = page(() => import("./pages/JobAdderArchive"), "JobAdderArchive");
+const JobAdderImport = page(() => import("./pages/JobAdderImport"), "JobAdderImport");
 const ArchiveCvCheck = page(() => import("./pages/ArchiveCvCheck"), "ArchiveCvCheck");
 const CandidateMerges = page(() => import("./pages/CandidateMerges"), "CandidateMerges");
 const AiSearch = page(() => import("./pages/AiSearch"), "AiSearch");
@@ -215,6 +216,9 @@ export const ROUTES: Route[] = [
     render: (c) => <AuditLog canSeeSalaryViews={can(c, "auditlog.salary_views:read")} /> },
   { section: "integrations", path: /^#\/integrations/, permission: "integrations:manage", menu: { in: "settings", label: "Integrations", href: "#/integrations" },
     render: () => <Integrations /> },
+  // Settings › JobAdder import (1.250.0): MigratorX's Send to HyPlug, and the import, sorting and release it starts.
+  { section: "jobadder-import", path: /^#\/settings\/jobadder-import/, permission: "jobadder.transfer:manage",
+    menu: { in: "settings", label: "JobAdder import", href: "#/settings/jobadder-import" }, render: () => <JobAdderImport /> },
   { section: "cv-templates", path: /^#\/cv-templates/, permission: "cvformats:create", menu: { in: "settings", label: "CV templates", href: "#/cv-templates" },
     render: (c) => <CvTemplates canManage={can(c, "cvformats.templates:manage")} /> },
   { section: "email-connection", path: /^#\/email-connection/, permission: "emails:send", menu: { in: "settings", label: "Email connection", href: "#/email-connection" }, render: (c) => <EmailConnection canManageApps={can(c, "emails.apps:manage")} /> },

@@ -45,6 +45,9 @@ type Job struct {
 	RequestID   string
 	// LastError is why it failed, for a dead-job handler (OnDead); empty otherwise.
 	LastError string
+	// Worker and Lease are who claimed it and for how long (KeepLease).
+	Worker string
+	Lease  time.Duration
 }
 
 // Decode parses the payload into v (the generated type for the job kind).
@@ -281,7 +284,7 @@ func (w *Worker) claim(ctx context.Context) (Job, bool, error) {
 	if err != nil {
 		return Job{}, false, fmt.Errorf("claiming a job: %w", err)
 	}
-	j.Kind = api.JobKind(kind)
+	j.Kind, j.Worker, j.Lease = api.JobKind(kind), w.ID, w.Lease
 	if reqID != nil {
 		j.RequestID = *reqID
 	}

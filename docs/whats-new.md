@@ -24,6 +24,11 @@ number is not the top one here.
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
 - Check a job's Possible candidates: the AI's score and its line on level and function come first, and those under 40 fold under Not a fit. Owners can switch it off or set the most checks a day in Settings › AI provider (on, 200 a day).
 
+## 1.250.0
+
+- Send to HyPlug: make a code in Settings › JobAdder import and paste it into MigratorX, which sends only what HyPlug does not have yet. HyPlug imports it by itself and shows the progress there.
+- Sort the JobAdder contacts and make companies, jobs and placements live from the same page, with the contacts you tick. A code can only send the export and stops after 30 days.
+
 ## 1.249.0
 
 - Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.
