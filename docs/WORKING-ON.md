@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Accept, Tentative and Decline on Outlook meeting invites (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/outlook-meeting-invites
+- Touches: Outlook mail reading (web/src/components/outlook/OutlookReadingPane and its module's contract/handlers), Microsoft Graph events
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: a meeting request shows its time, place and Accept / Tentative / Decline. Tests, screenshot, review, PR, merge when green.
+
 ### Escape closes Outlook's attachment preview from inside the PDF (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/outlook-preview-escape
