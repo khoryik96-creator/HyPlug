@@ -61,8 +61,12 @@ export async function owlAsk(ask: { question: string; page?: Schemas["AssistantP
   } catch (e) { return why(e, "HyPlug could not ask the AI."); }
 }
 
-/** A thumbs up or down on one's own answer (with a correction), or none: taken back (1.244.0). */
-export async function owlRate(ask: { answerId: string; rating: "up" | "down" | "none"; correction?: string }): Promise<object> {
+/**
+ * A thumbs up or down on one's own answer (with a correction), or none: taken
+ * back (1.244.0). person: the profile in front, sent with a correction so
+ * HyPlug takes the name out (never kept).
+ */
+export async function owlRate(ask: { answerId: string; rating: "up" | "down" | "none"; correction?: string; person?: string }): Promise<object> {
   try {
     const path = { answerId: ask.answerId };
     if (ask.rating === "none") {
@@ -70,8 +74,9 @@ export async function owlRate(ask: { answerId: string; rating: "up" | "down" | "
       return { feedback: null };
     }
     const correction = ask.correction?.trim().slice(0, 300);
+    const pagePerson = correction ? ask.person?.trim().slice(0, 200) : undefined;
     const feedback = unwrap(await api.PUT("/v1/assistant/answers/{answerId}/feedback", {
-      params: { path }, body: { rating: ask.rating, ...(correction ? { correction } : {}) },
+      params: { path }, body: { rating: ask.rating, ...(correction ? { correction } : {}), ...(pagePerson ? { pagePerson } : {}) },
     }));
     return { feedback };
   } catch (e) { return why(e, "HyPlug could not keep that."); }

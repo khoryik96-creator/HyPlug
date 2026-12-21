@@ -48,16 +48,18 @@ CREATE POLICY lesson_update ON assistant_lesson AS RESTRICTIVE FOR UPDATE
 CREATE POLICY lesson_delete ON assistant_lesson AS RESTRICTIVE FOR DELETE
   USING (user_id = app_current_user() OR app_has_permission('assistant.lessons:manage'));
 
--- Approval stays the owner's and follows the words: only who may manage
--- lessons approves one; a changed question or correction asks for it again.
+-- Approval stays the owner's and follows what was approved: only who may
+-- manage lessons approves one (approved_at or approved_by); a changed
+-- question, correction or rating asks for it again.
 -- +goose StatementBegin
 CREATE FUNCTION assistant_lesson_approval() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.question IS DISTINCT FROM OLD.question OR NEW.correction IS DISTINCT FROM OLD.correction THEN
+  IF NEW.question IS DISTINCT FROM OLD.question OR NEW.correction IS DISTINCT FROM OLD.correction
+      OR NEW.rating IS DISTINCT FROM OLD.rating THEN
     NEW.approved_at := NULL;
     NEW.approved_by := NULL;
-  ELSIF NEW.approved_at IS DISTINCT FROM OLD.approved_at AND NEW.approved_at IS NOT NULL
+  ELSIF (NEW.approved_at IS DISTINCT FROM OLD.approved_at OR NEW.approved_by IS DISTINCT FROM OLD.approved_by)
       AND NOT app_has_permission('assistant.lessons:manage') THEN
     RAISE EXCEPTION 'only the agency owner approves what Bola learned';
   END IF;

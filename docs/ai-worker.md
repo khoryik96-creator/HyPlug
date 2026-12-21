@@ -619,7 +619,8 @@ Bola learns (1.244.0): a chat question may come with `lessons`, the
 corrections it may use (the asker's own and those the owner approved; at
 most 10 of each person and 40 in all, none older than 180 days), already
 cleaned by Go (no names, companies, contact details or numbers; never the
-answer; none about exporting, listing everything or the rules). `jobs/bola_lessons.py`
+answer; no correction about exporting, listing everything or the rules, no
+question about the rules). `jobs/bola_lessons.py`
 reads the question (its labels as "a candidate") and each lesson's question
 with the meaning model, both as searches (`MeaningModel.embed(query=True)`,
 cached per worker, so a lesson is read once), and keeps those at cosine 0.5

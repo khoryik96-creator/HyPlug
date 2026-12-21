@@ -24,7 +24,8 @@
  * - owlRate (1.25.0, HyPlug 1.244.0): a thumbs up or down on one of the
  *   answers, with an optional short correction (300 characters), or none to
  *   take it back. HyPlug keeps it for the agency, cleaned, and Bola learns
- *   from it.
+ *   from it. With a correction goes the name of the person whose profile is
+ *   in front, so HyPlug takes it out (never kept).
  */
 (() => {
   const PAGE_TEXT = 12000;
@@ -110,7 +111,8 @@
       const answerId = typeof args.answerId === 'string' && /^ask_[0-9a-z]{26}$/.test(args.answerId) ? args.answerId : '';
       if (!answerId || !['up', 'down', 'none'].includes(args.rating)) throw safeError('That answer cannot be rated.');
       const correction = typeof args.correction === 'string' ? args.correction.trim().slice(0, 300) : '';
-      return answered(await askPage(page.id, {step: 'owlRate', answerId, rating: args.rating, ...(correction ? {correction} : {})}));
+      const person = correction ? text((await readPage(windowId).catch(() => ({}))).page?.person, 200) : '';
+      return answered(await askPage(page.id, {step: 'owlRate', answerId, rating: args.rating, ...(correction ? {correction} : {}), ...(person ? {person} : {})}));
     }
     if (action === 'owlFind') {
       let q = text(args.q, 300);

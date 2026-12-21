@@ -303,7 +303,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a correction so Bola uses it for everyone at the agency (1.244.0)
-         * @description Only a lesson with a correction; until then only its giver's own questions use it.
+         * @description Only a lesson with a correction; until then only its giver's own questions use it. Approves the words the owner saw: updatedAt as listed; if its giver changed it since (words or rating), nothing is approved (409 CONFLICT_STALE_VERSION) and the list is to be read again.
          */
         post: operations["approveAssistantLesson"];
         delete?: never;
@@ -8825,6 +8825,8 @@ export interface components {
             rating: components["schemas"]["AssistantRating"];
             /** @description What Bola should have said or done ("No, the notice period is in the CV", "Say it shorter"); optional. */
             correction?: string;
+            /** @description Owl: the name of the person on the page open, only to take it out of what is kept; never kept itself. */
+            pagePerson?: string;
         };
         AssistantFeedback: {
             rating: components["schemas"]["AssistantRating"];
@@ -8847,6 +8849,18 @@ export interface components {
             approvedAt: string | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description When its words or rating last changed: what Approve sends back.
+             */
+            updatedAt: string;
+        };
+        AssistantLessonApproval: {
+            /**
+             * Format: date-time
+             * @description The lesson's updatedAt as the owner saw it.
+             */
+            updatedAt: string;
         };
         AssistantLessonList: {
             items: components["schemas"]["AssistantLesson"][];
@@ -19231,7 +19245,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantLessonApproval"];
+            };
+        };
         responses: {
             /** @description Approved (or already was) */
             204: {
@@ -19240,9 +19258,11 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     deleteAssistantLesson: {

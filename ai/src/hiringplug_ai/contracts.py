@@ -942,6 +942,13 @@ class AssistantFeedbackRequest(BaseModel):
             max_length=300,
         ),
     ] = None
+    pagePerson: Annotated[
+        str | None,
+        Field(
+            description="Owl: the name of the person on the page open, only to take it out of what is kept; never kept itself.",
+            max_length=200,
+        ),
+    ] = None
 
 
 class AssistantFeedback(BaseModel):
@@ -972,6 +979,16 @@ class AssistantLesson(BaseModel):
         ),
     ]
     createdAt: AwareDatetime
+    updatedAt: Annotated[
+        AwareDatetime, Field(description="When its words or rating last changed: what Approve sends back.")
+    ]
+
+
+class AssistantLessonApproval(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    updatedAt: Annotated[AwareDatetime, Field(description="The lesson's updatedAt as the owner saw it.")]
 
 
 class AssistantLessonList(BaseModel):

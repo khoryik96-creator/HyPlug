@@ -10,6 +10,7 @@ package assistant
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -31,10 +32,13 @@ type Feedback struct {
 // Rate keeps the asker's thumbs up or down on one of their own answered chat
 // answers, with an optional correction: the question and correction cleaned
 // (LessonText), never the answer; a second press replaces the first (changed
-// words wait for the owner's approval again). Not their own answered chat
+// words wait for the owner's approval again). pagePerson is the person whose
+// page Owl was open on, taken out and never kept. Not their own answered chat
 // answer: not found. A correction asking to export, list everything or drop
-// the rules, or on an answer too old to clean its question, is refused.
-func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating string, correction *string) (out Feedback, err error) {
+// the rules, on a question about Bola's rules, or on an answer too old to
+// clean its question, is refused: a correction kept always goes with the
+// questions (SafeLesson).
+func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating string, correction, pagePerson *string) (out Feedback, err error) {
 	if rating != RatingUp && rating != RatingDown {
 		return out, apperr.Validation(apperr.FieldErrors{{Field: "rating", Message: "up or down"}})
 	}
@@ -57,15 +61,20 @@ func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating 
 				return apperr.Validation(apperr.FieldErrors{{Field: "correction", Message: "This answer is too old to correct: rate it, or ask again and correct the new answer."}})
 			}
 		} else {
-			names, err := s.lessonNames(ctx, tx, p, own, *own.QuestionAi+"\n"+typed)
+			names, err := s.lessonNames(ctx, tx, p, own, *own.QuestionAi, typed)
 			if err != nil {
 				return err
+			}
+			if pp := strings.TrimSpace(deref(pagePerson)); pp != "" {
+				names.People = append(names.People, pp)
 			}
 			if t := LessonText(*own.QuestionAi, names, MaxLessonQuestion); t != "" {
 				params.Question = t
 			}
 			if c := LessonText(typed, names, MaxLessonCorrection); c != "" {
-				if !SafeLessonText(typed) || !SafeLessonText(c) { // as typed too: cleaning may hide a word
+				// as typed and asked too: cleaning may hide a word
+				raw := Lesson{Rating: rating, Question: *own.QuestionAi, Correction: &typed}
+				if !SafeLesson(raw) || !SafeLesson(Lesson{Rating: rating, Question: params.Question, Correction: &c}) {
 					return apperr.Validation(apperr.FieldErrors{{Field: "correction", Message: "Bola cannot learn this: it never exports or lists every record, and a correction cannot change its rules or what a role may see."}})
 				}
 				params.Correction = &c
@@ -87,11 +96,25 @@ func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating 
 	return out, err
 }
 
+// lessonNamesMax is how many names of each kind a lesson's words are looked
+// up among.
+const lessonNamesMax = 200
+
 // lessonNames are the names the giver may see that a lesson may hold: the
-// candidates of the answer and of their desk, and the companies of their
-// desk and of the agency's clients they may see (those text names first).
-func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer, text string) (LessonNames, error) {
+// candidates of the answer and of their desk, the candidates, contacts and
+// companies whose names hold one of the lesson's words, and the companies
+// of their desk and of the agency's clients they may see (those text names
+// first).
+func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer, question, typed string) (LessonNames, error) {
 	var out LessonNames
+	text := question + "\n" + typed
+	if s.deps.Namer != nil {
+		people, companies, err := s.deps.Namer.NamesWithWords(ctx, tx, p, LessonWords(question, typed), lessonNamesMax)
+		if err != nil {
+			return out, err
+		}
+		out.People, out.Companies = people, companies
+	}
 	if s.deps.Desk == nil {
 		return out, nil
 	}
@@ -157,12 +180,20 @@ func (s *Service) Lessons(ctx context.Context, p authz.Principal) (out []LessonR
 	return out, err
 }
 
-// ApproveLesson lets Bola use a correction for everyone at the agency.
-func (s *Service) ApproveLesson(ctx context.Context, p authz.Principal, id string) error {
+// ApproveLesson lets Bola use a correction for everyone at the agency: the
+// one the owner saw (seen is its updatedAt). One changed since: a stale
+// version conflict, so the owner reads it again first.
+func (s *Service) ApproveLesson(ctx context.Context, p authz.Principal, id string, seen time.Time) error {
 	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		rating, err := store.New(tx).ApproveLesson(ctx, id)
+		q := store.New(tx)
+		rating, err := q.ApproveLesson(ctx, store.ApproveLessonParams{ID: id, Seen: seen})
 		if database.IsNoRows(err) {
-			return apperr.NotFound("lesson")
+			if _, err := q.LessonSeen(ctx, id); database.IsNoRows(err) {
+				return apperr.NotFound("lesson")
+			} else if err != nil {
+				return err
+			}
+			return apperr.New(api.ErrorCodeCONFLICTSTALEVERSION, "This correction changed since you read it: read it again, then approve it.")
 		}
 		if err != nil {
 			return err
@@ -238,7 +269,7 @@ func lessonsToAPI(in []Lesson) *[]api.AssistantLessonForAI {
 
 // RateAssistantAnswer handles PUT /v1/assistant/answers/{answerId}/feedback.
 func (h *HTTP) RateAssistantAnswer(ctx context.Context, req api.RateAssistantAnswerRequestObject) (api.RateAssistantAnswerResponseObject, error) {
-	f, err := h.svc.Rate(ctx, authz.MustFromContext(ctx), req.AnswerId, string(req.Body.Rating), req.Body.Correction)
+	f, err := h.svc.Rate(ctx, authz.MustFromContext(ctx), req.AnswerId, string(req.Body.Rating), req.Body.Correction, req.Body.PagePerson)
 	if err != nil {
 		return nil, err
 	}
@@ -262,14 +293,14 @@ func (h *HTTP) ListAssistantLessons(ctx context.Context, _ api.ListAssistantLess
 	out := api.AssistantLessonList{Items: make([]api.AssistantLesson, len(rows))}
 	for i, r := range rows {
 		out.Items[i] = api.AssistantLesson{Id: r.ID, Rating: api.AssistantRating(r.Rating), Question: r.Question,
-			Correction: apiconv.OrNull(r.Correction), ApprovedAt: apiconv.OrNull(r.ApprovedAt), CreatedAt: r.UpdatedAt}
+			Correction: apiconv.OrNull(r.Correction), ApprovedAt: apiconv.OrNull(r.ApprovedAt), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	}
 	return api.ListAssistantLessons200JSONResponse(out), nil
 }
 
 // ApproveAssistantLesson handles POST /v1/assistant/lessons/{lessonId}/approve.
 func (h *HTTP) ApproveAssistantLesson(ctx context.Context, req api.ApproveAssistantLessonRequestObject) (api.ApproveAssistantLessonResponseObject, error) {
-	if err := h.svc.ApproveLesson(ctx, authz.MustFromContext(ctx), req.LessonId); err != nil {
+	if err := h.svc.ApproveLesson(ctx, authz.MustFromContext(ctx), req.LessonId, req.Body.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return api.ApproveAssistantLesson204Response{}, nil

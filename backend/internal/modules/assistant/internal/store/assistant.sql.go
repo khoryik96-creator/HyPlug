@@ -12,12 +12,19 @@ import (
 
 const approveLesson = `-- name: ApproveLesson :one
 UPDATE assistant_lesson SET approved_by = coalesce(approved_by, app_current_user()), approved_at = coalesce(approved_at, now())
-WHERE id = $1 AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
+WHERE id = $1 AND updated_at = $2 AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
 RETURNING rating
 `
 
-func (q *Queries) ApproveLesson(ctx context.Context, id string) (string, error) {
-	row := q.db.QueryRow(ctx, approveLesson, id)
+type ApproveLessonParams struct {
+	ID   string
+	Seen time.Time
+}
+
+// Approves the words the owner saw (updated_at as listed): none if its giver
+// changed them since (LessonSeen tells which).
+func (q *Queries) ApproveLesson(ctx context.Context, arg ApproveLessonParams) (string, error) {
+	row := q.db.QueryRow(ctx, approveLesson, arg.ID, arg.Seen)
 	var rating string
 	err := row.Scan(&rating)
 	return rating, err
@@ -242,6 +249,18 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 	return i, err
 }
 
+const lessonSeen = `-- name: LessonSeen :one
+SELECT updated_at FROM assistant_lesson
+WHERE id = $1 AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
+`
+
+func (q *Queries) LessonSeen(ctx context.Context, id string) (time.Time, error) {
+	row := q.db.QueryRow(ctx, lessonSeen, id)
+	var updated_at time.Time
+	err := row.Scan(&updated_at)
+	return updated_at, err
+}
+
 const lessonsForAsk = `-- name: LessonsForAsk :many
 SELECT l.rating, l.question, l.correction::text AS correction FROM (
   SELECT rating, question, correction, updated_at, id,
@@ -355,7 +374,7 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 }
 
 const listLessons = `-- name: ListLessons :many
-SELECT id, rating, question, correction, approved_at, updated_at FROM assistant_lesson
+SELECT id, rating, question, correction, approved_at, created_at, updated_at FROM assistant_lesson
 WHERE updated_at > now() - interval '180 days'
 ORDER BY updated_at DESC, id DESC
 LIMIT 200
@@ -367,6 +386,7 @@ type ListLessonsRow struct {
 	Question   string
 	Correction *string
 	ApprovedAt *time.Time
+	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
 
@@ -386,6 +406,7 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 			&i.Question,
 			&i.Correction,
 			&i.ApprovedAt,
+			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err

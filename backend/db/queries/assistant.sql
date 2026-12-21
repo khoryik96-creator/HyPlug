@@ -129,15 +129,21 @@ LIMIT @lim;
 
 -- Settings › Bola: what Bola learned, newest first, exactly as kept.
 -- name: ListLessons :many
-SELECT id, rating, question, correction, approved_at, updated_at FROM assistant_lesson
+SELECT id, rating, question, correction, approved_at, created_at, updated_at FROM assistant_lesson
 WHERE updated_at > now() - interval '180 days'
 ORDER BY updated_at DESC, id DESC
 LIMIT 200;
 
+-- Approves the words the owner saw (updated_at as listed): none if its giver
+-- changed them since (LessonSeen tells which).
 -- name: ApproveLesson :one
 UPDATE assistant_lesson SET approved_by = coalesce(approved_by, app_current_user()), approved_at = coalesce(approved_at, now())
-WHERE id = @id AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
+WHERE id = @id AND updated_at = @seen AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
 RETURNING rating;
+
+-- name: LessonSeen :one
+SELECT updated_at FROM assistant_lesson
+WHERE id = @id AND correction IS NOT NULL AND updated_at > now() - interval '180 days';
 
 -- name: DeleteLesson :one
 DELETE FROM assistant_lesson WHERE id = @id RETURNING rating;

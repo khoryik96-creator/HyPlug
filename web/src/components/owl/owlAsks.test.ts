@@ -87,6 +87,7 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     post({ step: "owlListen", audio: { type: "audio/webm" } });
     post({ step: "owlRate", answerId: "ask_01jbz6w0m0k8q9x2r3s4t5v6w7", rating: "down", correction: "Say it shorter" });
     post({ step: "owlRate", answerId: "ask_01jbz6w0m0k8q9x2r3s4t5v6w7", rating: "sideways" });
+    post({ step: "owlRate", answerId: "ask_01jbz6w0m0k8q9x2r3s4t5v6w7", rating: "up", person: 5 });
     post({ step: "owlRate", answerId: "../../v1/team", rating: "up" });
     post({ step: "importReady" });
     await new Promise((r) => { setTimeout(r, 0); });
@@ -111,8 +112,10 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     const del = vi.spyOn(api, "DELETE").mockResolvedValue({ response: new Response(null, { status: 204 }) });
     expect(await owlRate({ answerId: "ask_1", rating: "down", correction: "  Say it shorter.  " })).toEqual({ feedback: { rating: "down", correction: "Say it shorter." } });
     expect(put).toHaveBeenCalledWith("/v1/assistant/answers/{answerId}/feedback", { params: { path: { answerId: "ask_1" } }, body: { rating: "down", correction: "Say it shorter." } });
-    await owlRate({ answerId: "ask_1", rating: "up", correction: "   " });
+    await owlRate({ answerId: "ask_1", rating: "up", correction: "   ", person: "Ravi Kumar" });
     expect(sentBody(put, 1)).toEqual({ rating: "up" });
+    await owlRate({ answerId: "ask_1", rating: "down", correction: "Ravi prefers mornings", person: " Ravi Kumar " });
+    expect(sentBody(put, 2)).toEqual({ rating: "down", correction: "Ravi prefers mornings", pagePerson: "Ravi Kumar" });
     expect(await owlRate({ answerId: "ask_1", rating: "none" })).toEqual({ feedback: null });
     expect(del).toHaveBeenCalledWith("/v1/assistant/answers/{answerId}/feedback", { params: { path: { answerId: "ask_1" } } });
     vi.spyOn(api, "PUT").mockResolvedValue(failure("NOT_FOUND", "Not found.", undefined, 404));

@@ -174,3 +174,14 @@ func (m *Module) Untouched(ctx context.Context, tx pgx.Tx, since time.Time) (int
 	n, err := store.New(tx).CountUntouchedCompanies(ctx, since)
 	return int(n), err
 }
+
+// NamesWithWords returns the names of companies the caller may see whose
+// name begins with one of words (lowercase), newest first, at most max, in
+// the caller's transaction (Bola learns: a client's names taken out of a
+// lesson, 1.244.0).
+func (m *Module) NamesWithWords(ctx context.Context, tx pgx.Tx, words []string, max int) ([]string, error) {
+	if len(words) == 0 {
+		return nil, nil
+	}
+	return store.New(tx).CompanyNamesWithWords(ctx, store.CompanyNamesWithWordsParams{Words: words, MaxRows: int32(max)}) //nolint:gosec // a small limit
+}

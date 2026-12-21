@@ -62,18 +62,19 @@ type Lesson struct {
 	Correction       *string
 }
 
-// SafeLesson reports whether a lesson may be kept and go to the AI: none
-// asking to export or list everything, none about Bola's rules.
+// SafeLesson reports whether a lesson may be kept and go to the AI: a
+// question and a correction, the question not about Bola's rules (a "how do
+// I download a CV?" question is fine: Bola answers it anyway), the
+// correction asking to export or list nothing and not about its rules
+// either. Rate keeps a correction only when this holds, so every correction
+// kept goes with the questions.
 func SafeLesson(l Lesson) bool {
-	for _, t := range []string{l.Question, deref(l.Correction)} {
-		if !SafeLessonText(t) {
-			return false
-		}
-	}
-	return strings.TrimSpace(l.Question) != ""
+	return strings.TrimSpace(l.Question) != "" && !lessonOverride.MatchString(l.Question) &&
+		strings.TrimSpace(deref(l.Correction)) != "" && SafeLessonText(deref(l.Correction))
 }
 
-// SafeLessonText reports whether one text of a lesson is safe (as cleaned).
+// SafeLessonText reports whether a correction is safe (as cleaned, and as
+// typed).
 func SafeLessonText(t string) bool {
 	return !lessonExport.MatchString(t) && !lessonEverything.MatchString(t) && !lessonOverride.MatchString(t) && !AsksToExport(t)
 }
@@ -84,7 +85,7 @@ func LessonsForAI(in []Lesson) []api.AssistantLessonForAI {
 	var out []api.AssistantLessonForAI
 	for _, l := range in {
 		c := strings.TrimSpace(deref(l.Correction))
-		if c == "" || !SafeLesson(l) {
+		if !SafeLesson(l) {
 			continue
 		}
 		out = append(out, api.AssistantLessonForAI{Rating: api.AssistantRating(l.Rating), Question: clipRunes(l.Question, MaxLessonQuestion),

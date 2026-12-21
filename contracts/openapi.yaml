@@ -954,15 +954,24 @@ paths:
       operationId: approveAssistantLesson
       tags: [assistant]
       summary: Approve a correction so Bola uses it for everyone at the agency (1.244.0)
-      description: Only a lesson with a correction; until then only its giver's own questions use it.
+      description: >
+        Only a lesson with a correction; until then only its giver's own questions use it. Approves the words the owner saw: updatedAt as listed; if its giver changed it since (words or rating), nothing is approved (409 CONFLICT_STALE_VERSION) and the list is to be read again.
+
       x-permission: assistant.lessons:manage
       parameters:
         - {name: lessonId, in: path, required: true, schema: {$ref: '#/components/schemas/AssistantLessonId'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantLessonApproval'}
       responses:
         '204': {description: Approved (or already was)}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/assistant/lessons/{lessonId}:
     delete:
       operationId: deleteAssistantLesson
@@ -13837,6 +13846,10 @@ components:
           type: string
           maxLength: 300
           description: "What Bola should have said or done (\"No, the notice period is in the CV\", \"Say it shorter\"); optional."
+        pagePerson:
+          type: string
+          maxLength: 200
+          description: "Owl: the name of the person on the page open, only to take it out of what is kept; never kept itself."
     AssistantFeedback:
       type: object
       additionalProperties: false
@@ -13850,7 +13863,7 @@ components:
       example: lsn_01jbz6w0m0k8q9x2r3s4t5v6w7
     AssistantLesson:
       type: object
-      required: [id, rating, question, correction, approvedAt, createdAt]
+      required: [id, rating, question, correction, approvedAt, createdAt, updatedAt]
       description: One thing Bola learned, exactly as kept (cleaned; people as "a candidate" or "someone").
       properties:
         id: {$ref: '#/components/schemas/AssistantLessonId'}
@@ -13863,6 +13876,13 @@ components:
           nullable: true
           description: "When the owner approved it for everyone; null: only its giver's questions use it."
         createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time, description: "When its words or rating last changed: what Approve sends back."}
+    AssistantLessonApproval:
+      type: object
+      additionalProperties: false
+      required: [updatedAt]
+      properties:
+        updatedAt: {type: string, format: date-time, description: "The lesson's updatedAt as the owner saw it."}
     AssistantLessonList:
       type: object
       required: [items]

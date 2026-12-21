@@ -5,7 +5,7 @@
 // once approved here; one deleted is never given to the AI again.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
 import "./bolaLessons.css";
@@ -20,11 +20,20 @@ export function BolaSettings() {
     mutationFn: async (id: string) => { unwrap(await api.DELETE("/v1/assistant/lessons/{lessonId}", { params: { path: { lessonId: id } } })); return id; },
     onSuccess: (id) => { client.setQueryData<Lesson[]>(lessonsKey, (old) => old?.filter((l) => l.id !== id)); },
   });
+  // Approves the correction as the owner read it (its updatedAt): one changed
+  // since is refused (409), and the list is read again to show the new words.
   const approve = useMutation({
-    mutationFn: async (id: string) => { unwrap(await api.POST("/v1/assistant/lessons/{lessonId}/approve", { params: { path: { lessonId: id } } })); return id; },
-    onSuccess: (id) => {
+    mutationFn: async (l: Lesson) => {
+      unwrap(await api.POST("/v1/assistant/lessons/{lessonId}/approve", { params: { path: { lessonId: l.id } }, body: { updatedAt: l.updatedAt } }));
+      return l;
+    },
+    onSuccess: (read) => {
       const at = new Date().toISOString();
-      client.setQueryData<Lesson[]>(lessonsKey, (old) => old?.map((l) => (l.id === id ? { ...l, approvedAt: l.approvedAt ?? at } : l)));
+      client.setQueryData<Lesson[]>(lessonsKey, (old) => old?.map((l) => (l.id === read.id && l.updatedAt === read.updatedAt ? { ...l, approvedAt: l.approvedAt ?? at } : l)));
+      void client.invalidateQueries({ queryKey: lessonsKey });
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === "CONFLICT_STALE_VERSION") void client.invalidateQueries({ queryKey: lessonsKey });
     },
   });
   const items = list.data ?? [];
@@ -52,8 +61,8 @@ export function BolaSettings() {
                   {l.correction && <> · {l.approvedAt ? <span className="bola-lesson-shared">Approved: used for everyone</span> : <span className="bola-lesson-waiting">Waiting: only its giver&apos;s questions use it</span>}</>}</p>
                 <div className="bola-lesson-acts">
                   {l.correction && !l.approvedAt && (
-                    <button type="button" className="small" disabled={approve.isPending && approve.variables === l.id}
-                      onClick={() => { approve.mutate(l.id); }} aria-label={`Approve: ${l.question}`}>Approve</button>
+                    <button type="button" className="small" disabled={approve.isPending && approve.variables.id === l.id}
+                      onClick={() => { approve.mutate(l); }} aria-label={`Approve: ${l.question}`}>Approve</button>
                   )}
                   <button type="button" className="secondary small danger" disabled={drop.isPending && drop.variables === l.id}
                     onClick={() => { drop.mutate(l.id); }} aria-label={`Delete: ${l.question}`}>Delete</button>

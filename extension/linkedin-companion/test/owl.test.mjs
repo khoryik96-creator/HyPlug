@@ -288,8 +288,10 @@ test('a thumbs up or down goes to the HyPlug tab with its correction; a malforme
   const [ask] = owlAsks(b);
   assert.equal(ask.tabId, 1, 'through the HyPlug tab, with its sign-in');
   assert.deepEqual(plain({answerId: ask.answerId, rating: ask.rating, correction: ask.correction}), {answerId: id, rating: 'down', correction: 'Say it shorter.'});
+  assert.equal(ask.person, 'Ravi Kumar', 'the profile in front, for HyPlug to take its name out');
   await send(b, 'owlRate', {answerId: id, rating: 'none'});
   assert.equal(owlAsks(b)[1].correction, undefined);
+  assert.equal(owlAsks(b)[1].person, undefined, 'no correction: no page read');
   assert.match((await send(b, 'owlRate', {answerId: '../v1/team', rating: 'up'})).error, /cannot be rated/);
   assert.match((await send(b, 'owlRate', {answerId: id, rating: 'sideways'})).error, /cannot be rated/);
   assert.equal(owlAsks(b).length, 2);

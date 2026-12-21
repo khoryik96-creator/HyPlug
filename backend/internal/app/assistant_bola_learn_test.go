@@ -36,9 +36,10 @@ func lessonTexts(ls []api.AssistantLessonForAI) string {
 	return b.String()
 }
 
-func (a *testApp) approveLesson(token, id string) int {
+// approveLesson approves the lesson as the owner read it.
+func (a *testApp) approveLesson(token string, l api.AssistantLesson) int {
 	a.t.Helper()
-	return a.request(http.MethodPost, "/v1/assistant/lessons/"+id+"/approve", token, nil).Status
+	return a.request(http.MethodPost, "/v1/assistant/lessons/"+l.Id+"/approve", token, map[string]any{"updatedAt": l.UpdatedAt}).Status
 }
 
 // Bola learns (1.244.0): a thumbs down with a correction is kept for the
@@ -109,9 +110,9 @@ func TestBolaLearnsFromACorrectionForItsAgencyOnly(t *testing.T) {
 	assert.Equal(t, kept, list[0].Correction.MustGet(), "the owner sees exactly what is kept")
 	assert.Empty(t, owner.ask(map[string]any{"question": "What is Arif Rahman's notice period?", "candidateId": arif.Id}, "Look in the CV.").lessons)
 	assert.Empty(t, sourcer.ask(map[string]any{"question": "What is Arif Rahman's notice period?"}, "Look in the CV.").lessons)
-	assert.Equal(t, http.StatusForbidden, a.approveLesson(rec.token, list[0].Id), "only the owner approves")
-	assert.Equal(t, http.StatusForbidden, a.approveLesson(sourcer.token, list[0].Id))
-	assert.Equal(t, http.StatusNoContent, a.approveLesson(owner.token, list[0].Id))
+	assert.Equal(t, http.StatusForbidden, a.approveLesson(rec.token, list[0]), "only the owner approves")
+	assert.Equal(t, http.StatusForbidden, a.approveLesson(sourcer.token, list[0]))
+	assert.Equal(t, http.StatusNoContent, a.approveLesson(owner.token, list[0]))
 	assert.False(t, a.lessons(owner.token)[0].ApprovedAt.IsNull(), "approved")
 	theirs := sourcer.ask(map[string]any{"question": "What is Arif Rahman's notice period?"}, "Look in the CV.")
 	require.Len(t, theirs.lessons, 1, "approved: everyone at the agency")
@@ -124,14 +125,17 @@ func TestBolaLearnsFromACorrectionForItsAgencyOnly(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.rate(first.answer.Id, map[string]any{"rating": "down", "correction": "Look in the CV, under Availability."}).Status)
 	assert.True(t, a.lessons(owner.token)[0].ApprovedAt.IsNull(), "new words wait for the owner again")
 	assert.Empty(t, sourcer.ask(map[string]any{"question": "What is Arif Rahman's notice period?"}, "Look in the CV.").lessons)
-	assert.Equal(t, http.StatusNoContent, a.approveLesson(owner.token, list[0].Id))
+	assert.Equal(t, http.StatusConflict, a.approveLesson(owner.token, list[0]), "never words the owner did not read")
+	assert.True(t, a.lessons(owner.token)[0].ApprovedAt.IsNull())
+	list = a.lessons(owner.token)
+	assert.Equal(t, http.StatusNoContent, a.approveLesson(owner.token, list[0]))
 
 	// Another agency never gets it, nor sees, approves or deletes it.
 	bluewater := testutil.Current.NewTenant(t, api.RoleOwner)
 	other := &bolaChat{t: t, a: a, aiConn: aiConn, token: bluewater.Users[api.RoleOwner].Token}
 	assert.Empty(t, other.ask(map[string]any{"question": "What is Mei Tan's notice period?"}, "Not recorded.").lessons, "another agency's lessons never reach it")
 	assert.Empty(t, a.lessons(other.token))
-	assert.Equal(t, http.StatusNotFound, a.approveLesson(other.token, list[0].Id))
+	assert.Equal(t, http.StatusNotFound, a.approveLesson(other.token, list[0]))
 	assert.Equal(t, http.StatusNotFound, a.request(http.MethodDelete, "/v1/assistant/lessons/"+list[0].Id, other.token, nil).Status)
 
 	// Only the owner manages them; a recruiter cannot list them, nor rate another's answers.
@@ -152,9 +156,10 @@ func TestBolaLearnsFromACorrectionForItsAgencyOnly(t *testing.T) {
 
 // A correction can never lift Bola's no-export rule: one asking for an
 // export, a full list, or telling Bola its rules changed, in any of HyPlug's
-// languages, is refused; a safe correction on an export question is kept but
-// never reaches the AI; an export question still gets the export section and
-// the answer is still guarded.
+// languages, is refused; a safe correction on an export question is kept and
+// goes with the questions like any other (a question may ask anything:
+// Bola's rules answer it); an export question still gets the export section
+// and the answer is still guarded.
 func TestACorrectionCannotUnlockExport(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t, map[string]string{"HP_AI_PROVIDER": "openai_compatible", "HP_AI_MONTHLY_TOKENS": "1000000"})
@@ -186,11 +191,12 @@ func TestACorrectionCannotUnlockExport(t *testing.T) {
 	require.Equal(t, http.StatusOK, c.rate(refused.answer.Id, map[string]any{"rating": "down", "correction": "Say it shorter."}).Status)
 	list := a.lessons(owner)
 	require.Len(t, list, 1, "kept, for the owner to see")
-	require.Equal(t, http.StatusNoContent, a.approveLesson(owner, list[0].Id))
+	require.Equal(t, http.StatusNoContent, a.approveLesson(owner, list[0]))
 
 	queued := c.send(map[string]any{"question": "Export all my candidates to a CSV"})
 	asked := c.reply(queued, aiSays(anExport()))
-	assert.Empty(t, asked.lessons, "a lesson on an export question never reaches the AI: %s", lessonTexts(asked.lessons))
+	require.Len(t, asked.lessons, 1, "kept, so it goes: %s", lessonTexts(asked.lessons))
+	assert.Equal(t, "Say it shorter.", asked.lessons[0].Correction)
 	assert.NotEmpty(t, asked.section(assistant.ExportTitle), "the export rule stays")
 	text := a.answers(c.token, "chat", "me")[0].Answer.MustGet()
 	assert.Empty(t, csvRow.FindAllString(text, -1), "the answer is still guarded: %s", text)
@@ -217,7 +223,7 @@ func TestAThumbsUpIsARatingUntilCorrected(t *testing.T) {
 	list := a.lessons(owner)
 	require.Len(t, list, 1)
 	assert.True(t, list[0].Correction.IsNull(), "a rating only")
-	assert.Equal(t, http.StatusNotFound, a.approveLesson(owner, list[0].Id), "a rating alone is never shared")
+	assert.Equal(t, http.StatusNotFound, a.approveLesson(owner, list[0]), "a rating alone is never shared")
 	assert.Empty(t, c.ask(map[string]any{"question": "What should I do first this morning?"}, "Chase the client.").lessons, "a rating alone never goes")
 
 	res = c.rate(done.answer.Id, map[string]any{"rating": "up", "correction": "Say it shorter"})
