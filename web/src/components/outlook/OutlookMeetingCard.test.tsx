@@ -59,7 +59,7 @@ describe("a meeting invitation in Outlook Mail", () => {
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
 
     // Changed to a decline, with a note for the organiser.
-    post.mockResolvedValue(ok(meeting({ response: "declined" })));
+    post.mockResolvedValue(ok(meeting({ response: "declined", inCalendar: false })));
     fireEvent.click(screen.getByRole("button", { name: "Change response" }));
     expect(screen.getByRole("button", { name: "Accept" }).getAttribute("aria-pressed")).toBe("true"); // the answer given
     expect(screen.getByRole("button", { name: "Decline" }).getAttribute("aria-pressed")).toBe("false");
@@ -68,6 +68,16 @@ describe("a meeting invitation in Outlook Mail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(await screen.findByText(/You declined/)).toBeTruthy();
     expect(sentBody(post, 1)).toEqual({ answer: "decline", comment: "Clashing with an interview, sorry." });
+    // Outlook took it out of the calendar: no Change response, no buttons, no "no longer in your calendar".
+    expect(screen.queryByRole("button", { name: "Change response" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.queryByText("This meeting is no longer in your calendar.")).toBeNull();
+  });
+
+  it("offers no Change response once declined, even if the calendar still held it", () => {
+    renderWithClient(<OutlookMeetingCard messageId="omg_invite" meeting={meeting({ response: "declined" })} />);
+    expect(screen.getByText(/You declined/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows why an answer was not sent, and lets it be tried again", async () => {

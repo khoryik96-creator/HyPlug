@@ -28,11 +28,11 @@ import (
 
 // Invitations answers a meeting invitation in the user's Outlook calendar
 // (calendars module): accept, tentative or decline, with a note for the
-// organiser, when the calendar is connected with mailbox's account. Its
+// organiser (sent only with sendResponse: when the organiser asked for answers), when the calendar is connected with mailbox's account. Its
 // errors that say why have an InvitationProblem() string method
 // (invitationError).
 type Invitations interface {
-	AnswerInvitation(ctx context.Context, p authz.Principal, mailbox, eventID, answer, comment string) error
+	AnswerInvitation(ctx context.Context, p authz.Principal, mailbox, eventID, answer, comment string, sendResponse bool) error
 }
 
 // AnswerInvitationsWith lets Outlook Mail answer meeting invitations (without
@@ -175,16 +175,18 @@ func (s *Service) outlookMeeting(ctx context.Context, token, path string) (*api.
 
 // readingMeeting is the meeting shown above a message Microsoft typed as
 // odataType. It never stops the message opening: a meeting that cannot be
-// read is left out.
-func (s *Service) readingMeeting(ctx context.Context, token, path, odataType string) nullable.Nullable[api.OutlookMeeting] {
+// read is left out, and unread says so (the message is read again next
+// time, never kept as one with no meeting).
+func (s *Service) readingMeeting(ctx context.Context, token, path, odataType string) (meeting nullable.Nullable[api.OutlookMeeting], unread bool) {
 	if !meetingMessage(odataType) {
-		return apiconv.OrNull[api.OutlookMeeting](nil)
+		return apiconv.OrNull[api.OutlookMeeting](nil), false
 	}
-	meeting, _, err := s.outlookMeeting(ctx, token, path)
+	m, _, err := s.outlookMeeting(ctx, token, path)
 	if err != nil {
 		logx.From(ctx).Warn("outlook mail: meeting not read", "error", err)
+		return apiconv.OrNull[api.OutlookMeeting](nil), true
 	}
-	return apiconv.OrNull(meeting)
+	return apiconv.OrNull(m), false
 }
 
 var invitationAnswers = map[api.OutlookInvitationAnswerAnswer]api.OutlookMeetingResponse{
@@ -237,7 +239,9 @@ func (s *Service) answerOutlookInvitation(ctx context.Context, p authz.Principal
 	case s.invitations == nil:
 		return api.OutlookMeeting{}, invitationError(errNoCalendar)
 	}
-	if err := s.invitations.AnswerInvitation(ctx, p, mailbox, eventID, string(in.Answer), comment); err != nil {
+	// The organiser hears of the answer only when they asked for answers:
+	// Microsoft refuses one sent to a meeting that asked for none (a town hall).
+	if err := s.invitations.AnswerInvitation(ctx, p, mailbox, eventID, string(in.Answer), comment, meeting.ResponseRequested); err != nil {
 		return api.OutlookMeeting{}, invitationError(err)
 	}
 	// The answer kind alone: never the note, the meeting or who is in it.
@@ -249,6 +253,9 @@ func (s *Service) answerOutlookInvitation(ctx context.Context, p authz.Principal
 		return api.OutlookMeeting{}, outlookFailure(err, true)
 	}
 	meeting.Response = response
+	// Outlook takes a declined meeting out of the calendar: there is nothing
+	// left to answer again.
+	meeting.InCalendar = response != api.OutlookMeetingResponseDeclined
 	return *meeting, nil
 }
 

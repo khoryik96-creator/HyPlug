@@ -12411,6 +12411,8 @@ export interface components {
             messageKey?: string | null;
             /** @description The meeting, when the message is a meeting invitation or its cancellation (null for any other message, and for an answer to an invitation). */
             meeting?: components["schemas"]["OutlookMeeting"] | null;
+            /** @description The message is a meeting invitation or cancellation whose meeting Outlook did not give this time (busy, or a timeout): meeting is null, and the message is read again next time, never kept in the browser's copy. */
+            meetingUnread?: boolean;
         };
         /** @description A meeting an Outlook message invites to (or cancels), as the person's calendar holds it. */
         OutlookMeeting: {

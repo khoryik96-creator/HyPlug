@@ -27,6 +27,7 @@ type inviteGraph struct {
 	expanded int            // invitations read with their meeting
 	answers  []inviteAnswer // answers Microsoft took, in order
 	status   int            // the answer to an answer, when not 0 (Microsoft refusing, or the meeting gone)
+	failRead int            // the answer to reading the meeting, when not 0 (Outlook busy)
 	start    time.Time
 	calendar *outlookFixture // the calendar's Microsoft, once connected
 }
@@ -82,6 +83,10 @@ func (g *inviteGraph) mail(f *outlookMailFixture) http.HandlerFunc {
 		}
 		if r.URL.Query().Get("$expand") == "microsoft.graph.eventMessage/event" {
 			g.expanded++
+			if g.failRead != 0 {
+				w.WriteHeader(g.failRead)
+				return
+			}
 			types := map[string]string{"request": "meetingRequest", "cancellation": "meetingCancelled", "response": "meetingAccepted"}
 			message["meetingMessageType"] = types[g.kind]
 			if g.kind == "" {
@@ -111,6 +116,9 @@ func (g *inviteGraph) connectCalendar(t *testing.T, a *testApp, token, account s
 			g.mu.Lock()
 			g.answers = append(g.answers, inviteAnswer{path: r.URL.Path, body: body})
 			status := g.status
+			if g.event != nil && g.event["responseRequested"] == false && body["sendResponse"] != false {
+				status = http.StatusBadRequest // as Microsoft: no answer may be sent to a meeting that asked for none
+			}
 			g.mu.Unlock()
 			if status != 0 {
 				w.WriteHeader(status)
@@ -121,7 +129,15 @@ func (g *inviteGraph) connectCalendar(t *testing.T, a *testApp, token, account s
 			if e := cal.events[parts[0]]; e != nil {
 				e["responseStatus"] = map[string]any{"response": responses[parts[1]]}
 			}
+			if parts[1] == "decline" { // as Exchange: a declined meeting leaves the calendar
+				delete(cal.events, parts[0])
+			}
 			cal.mu.Unlock()
+			if parts[1] == "decline" {
+				g.mu.Lock()
+				g.event = nil
+				g.mu.Unlock()
+			}
 			w.WriteHeader(http.StatusAccepted)
 			return
 		}
@@ -222,10 +238,22 @@ func TestOutlookMeetingInvitationShowsItsMeetingAndIsAnswered(t *testing.T) {
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	assert.Len(t, calendarMeetings(t, a, token, g.start), 1, "the accepted meeting shows in the calendar after the refresh it asked for")
 
-	require.Equal(t, 200, answerInvite(a, token, id, "tentative", "").Status)
-	require.Equal(t, 200, answerInvite(a, token, id, "decline", "Sorry, clashing with an interview.").Status)
+	r = answerInvite(a, token, id, "tentative", "")
+	require.Equal(t, 200, r.Status, "%s", r.Body)
+	r.JSON(&answered)
+	assert.True(t, answered.InCalendar, "a tentative answer can be changed")
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	assert.Len(t, calendarMeetings(t, a, token, g.start), 1, "answering again never duplicates it")
+
+	// Declined: Outlook takes it out of the calendar, so there is nothing left to answer.
+	r = answerInvite(a, token, id, "decline", "Sorry, clashing with an interview.")
+	require.Equal(t, 200, r.Status, "%s", r.Body)
+	r.JSON(&answered)
+	assert.Equal(t, api.OutlookMeetingResponseDeclined, answered.Response)
+	assert.False(t, answered.InCalendar, "no Change response after a decline")
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Empty(t, calendarMeetings(t, a, token, g.start), "the declined meeting leaves the calendar")
+	assert.False(t, readInvite(t, a, token, id).Meeting.MustGet().InCalendar)
 
 	g.mu.Lock()
 	require.Len(t, g.answers, 3)
@@ -347,4 +375,43 @@ func TestOutlookMeetingInvitationNeedsTheMailboxsCalendar(t *testing.T) {
 	g.mu.Lock()
 	assert.Empty(t, g.answers, "another account's calendar is never asked")
 	g.mu.Unlock()
+}
+
+func TestOutlookMeetingInvitationAskingNoAnswersIsAnsweredQuietly(t *testing.T) {
+	t.Parallel()
+	a, tenant, token, g, id := inviteSetup(t)
+	g.connectCalendar(t, a, token, "recruiter")
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	g.mu.Lock()
+	g.event["responseRequested"] = false // a town hall: the organiser asked for no answers
+	g.mu.Unlock()
+	g.calendar.mu.Lock()
+	g.calendar.events[inviteEventID] = g.event
+	g.calendar.mu.Unlock()
+	assert.False(t, readInvite(t, a, token, id).Meeting.MustGet().ResponseRequested)
+
+	r := answerInvite(a, token, id, "accept", "Count me in.")
+	require.Equal(t, 200, r.Status, "%s", r.Body)
+	g.mu.Lock()
+	require.Len(t, g.answers, 1)
+	assert.Equal(t, map[string]any{"sendResponse": false}, g.answers[0].body, "the calendar changes; nothing is sent to the organiser")
+	g.mu.Unlock()
+}
+
+func TestOutlookMeetingNotReadIsSaidSoTheMessageIsReadAgain(t *testing.T) {
+	t.Parallel()
+	a, _, token, g, id := inviteSetup(t)
+	assert.Nil(t, readInvite(t, a, token, id).MeetingUnread, "read: nothing to say")
+	g.mu.Lock()
+	g.failRead = http.StatusBadRequest
+	g.mu.Unlock()
+	body := readInvite(t, a, token, id)
+	assert.True(t, body.Meeting.IsNull())
+	require.NotNil(t, body.MeetingUnread, "an invitation whose meeting was not read says so")
+	assert.True(t, *body.MeetingUnread)
+	assert.Contains(t, body.Text, "Agenda", "the message itself still opens")
+	g.mu.Lock()
+	g.kind = "plain"
+	g.mu.Unlock()
+	assert.Nil(t, readInvite(t, a, token, id).MeetingUnread, "any other message is not read for a meeting")
 }

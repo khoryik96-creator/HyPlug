@@ -84,7 +84,10 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 		}
 	}
 	// A meeting invitation shows its meeting above it, to answer (1.244.0).
-	out.Meeting = s.readingMeeting(ctx, token, path, remote.Type)
+	var unread bool
+	if out.Meeting, unread = s.readingMeeting(ctx, token, path, remote.Type); unread {
+		out.MeetingUnread = &unread
+	}
 	switch strings.ToLower(remote.Importance) {
 	case "high":
 		out.Importance = api.OutlookMessageBodyImportanceHigh

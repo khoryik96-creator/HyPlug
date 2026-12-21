@@ -80,7 +80,8 @@ export function OutlookMeetingCard({ messageId, meeting, timeZone }: { messageId
   });
   const cancelled = meeting.kind === "cancellation" || meeting.cancelled;
   const answered = ANSWERED[meeting.response];
-  const canAnswer = meeting.kind === "request" && !cancelled && meeting.inCalendar && meeting.response !== "organizer";
+  // Outlook takes a declined meeting out of the calendar: nothing is left to answer again.
+  const canAnswer = meeting.kind === "request" && !cancelled && meeting.inCalendar && meeting.response !== "organizer" && meeting.response !== "declined";
   const asking = canAnswer && (!answered || changing);
   const organizer = meeting.organizer;
   return <section className={`outlook-meeting${cancelled ? " cancelled" : ""}`} aria-label={cancelled ? "Cancelled meeting" : "Meeting invitation"}>

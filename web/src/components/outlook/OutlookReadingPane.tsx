@@ -40,8 +40,9 @@ export function outlookBodyQuery(messageId: string) {
       // says it is a meeting invitation: read again once.
       if (kept && "body" in kept && kept.keyKept && kept.meetingRead) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
-      // One missing a picture is read again, as is an invitation (its answer changes).
-      if (!body.missingPictures && !body.meeting) void localMail.keep("body", messageId, { body, keyKept: true, meetingRead: true });
+      // One missing a picture is read again, as is an invitation (its answer changes) and one whose
+      // meeting Outlook did not give this time.
+      if (!body.missingPictures && !body.meeting && !body.meetingUnread) void localMail.keep("body", messageId, { body, keyKept: true, meetingRead: true });
       return body;
     },
     staleTime: 5 * 60_000,

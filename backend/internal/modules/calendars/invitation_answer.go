@@ -49,14 +49,16 @@ func (e *InvitationProblem) CalendarAccount() string { return e.Account }
 var invitationOperations = map[string]string{"accept": "accept", "tentative": "tentativelyAccept", "decline": "decline"}
 
 // AnswerInvitation answers the meeting eventID in the user's Outlook
-// calendar (accept, tentative or decline), sending the organiser the answer
-// with comment, when the calendar is connected with mailbox's account. The
-// calendar is then refreshed. Errors that say why are *InvitationProblem.
-func (m *Module) AnswerInvitation(ctx context.Context, p authz.Principal, mailbox, eventID, answer, comment string) error {
-	return m.service.answerInvitation(ctx, p, mailbox, eventID, answer, comment)
+// calendar (accept, tentative or decline), when the calendar is connected
+// with mailbox's account. With sendResponse the organiser gets the answer
+// with comment; without (a meeting that asked for no answers, which
+// Microsoft refuses one for) it only changes the calendar. The calendar is
+// then refreshed. Errors that say why are *InvitationProblem.
+func (m *Module) AnswerInvitation(ctx context.Context, p authz.Principal, mailbox, eventID, answer, comment string, sendResponse bool) error {
+	return m.service.answerInvitation(ctx, p, mailbox, eventID, answer, comment, sendResponse)
 }
 
-func (s *Service) answerInvitation(ctx context.Context, p authz.Principal, mailbox, eventID, answer, comment string) error {
+func (s *Service) answerInvitation(ctx context.Context, p authz.Principal, mailbox, eventID, answer, comment string, sendResponse bool) error {
 	operation, ok := invitationOperations[answer]
 	if !ok || eventID == "" {
 		return errors.New("calendars: unknown invitation answer")
@@ -64,7 +66,11 @@ func (s *Service) answerInvitation(ctx context.Context, p authz.Principal, mailb
 	if s.deps.Apps == nil || s.deps.Users == nil {
 		return &InvitationProblem{Kind: "not_connected"}
 	}
-	body, err := json.Marshal(map[string]any{"comment": comment, "sendResponse": true})
+	answerBody := map[string]any{"sendResponse": sendResponse}
+	if sendResponse {
+		answerBody["comment"] = comment // a note goes only with an answer sent
+	}
+	body, err := json.Marshal(answerBody)
 	if err != nil {
 		return err
 	}

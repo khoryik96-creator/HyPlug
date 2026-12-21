@@ -72,6 +72,16 @@ it("reads again once an email kept before invitations showed their meeting, and 
   expect(kept).not.toHaveBeenCalled(); // its answer changes: read each time
 });
 
+it("never keeps an invitation whose meeting Outlook did not give, so its card shows next time (1.244.0)", async () => {
+  const answer = { text: "Hi", truncated: false, html: null, blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const,
+    messageKey: "cab1@mail.test", meeting: null, meetingUnread: true };
+  const kept = vi.spyOn(localMail, "keep").mockResolvedValue(undefined);
+  vi.spyOn(localMail, "read").mockResolvedValue(null);
+  vi.spyOn(api, "GET").mockResolvedValue(ok(answer));
+  await outlookBodyQuery("omg_1").queryFn();
+  expect(kept).not.toHaveBeenCalled();
+});
+
 it("forgets the emails kept in this browser when Outlook sync is turned off", async () => {
   const forget = vi.spyOn(localMail, "forget").mockResolvedValue(undefined);
   vi.spyOn(api, "GET").mockResolvedValue(ok({ connected: true, enabled: true, folders: [{ id: "omf_inbox", name: "Inbox", kind: "inbox" }], items: [] }));

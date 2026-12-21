@@ -15293,6 +15293,12 @@ class OutlookMessageBody(BaseModel):
             description="The meeting, when the message is a meeting invitation or its cancellation (null for any other message, and for an answer to an invitation)."
         ),
     ] = None
+    meetingUnread: Annotated[
+        bool | None,
+        Field(
+            description="The message is a meeting invitation or cancellation whose meeting Outlook did not give this time (busy, or a timeout): meeting is null, and the message is read again next time, never kept in the browser's copy."
+        ),
+    ] = None
 
 
 class EmailPreviewRequest(BaseModel):
