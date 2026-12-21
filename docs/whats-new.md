@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.243.0
+
+- Bola learns from you: give any Bola or Owl answer a thumbs up or down, and after a thumbs down say what it should have said, such as "the notice period is in the CV" or "say it shorter". Later questions like it are answered with that in mind, for everyone at your agency.
+- Agency owners see and delete what Bola learned in Settings › Bola. Names and amounts are taken out first, and a correction can never make Bola export records or show what your role may not see.
+
 ## 1.242.0
 
 - Ask Bola how to do something in HyPlug, or what something on the screen is, such as "how do I add my email signature?" or "what is the Bola icon beside the name?". It answers in a few steps from HyPlug's Help, and tells you when your role can't do it. Owl answers these too.

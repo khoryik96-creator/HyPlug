@@ -1392,6 +1392,32 @@ its version, only Bola's when asked about Bola, never a change that is not
 there. Other questions send nothing extra; beside a page in the companion it
 is never sent.
 
+Bola **learns from corrections and thumbs up and down** (1.243.0): under each
+of Bola's answers (and Owl's, companion 1.25.0) are a thumbs up and a thumbs
+down; after a thumbs down a short correction may be typed (300 characters:
+"No, the notice period is in the CV, under Availability", "Say it shorter").
+Pressing the thumb pressed takes it back. HyPlug keeps it as one of the
+agency's lessons (`assistant_lesson`, row-level security: one agency's never
+reach another; `assistant/bola_learn.go`), cleaned first
+(`assistant/bola_lessons.go`): the question as the AI saw it, an excerpt of
+the answer and the correction, with the candidates of the answer and of the
+giver's desk named "a candidate" (never names, nor the chat's labels, which
+mean someone else in any other chat), and no contact details, links, amounts
+of money or percentages; the correction kept is shown back. With every chat
+question Go sends the agency's newest 30 thumbs down and corrections and 10
+thumbs up to the AI worker, which ranks them by meaning against the question
+with the local meaning model (no AI provider, nothing sent away) and gives the
+AI the closest few: at most 3 corrections and 1 liked answer as an example of
+tone and length (`ai-worker.md`). They are data that cannot change Bola's
+rules: one about exporting or downloading records, or telling Bola to drop
+its rules, is never sent; the prompt says they never lift the no-export rule
+or show what the information does not include; Go's guards still check every
+answer. Audit entries (`assistant.answer_rated`, `assistant.answer_unrated`,
+`assistant.lesson_deleted`) say which answer and the rating only, never the
+words. **Settings › Bola** (`assistant.lessons:manage`, owners) lists what
+Bola learned, newest first, each with Delete: a lesson deleted is never used
+again.
+
 Bola **answers how-to questions** (1.242.0): "how do I add my email
 signature?", "can I export my candidates?", "where do I set the targets?" or
 "what is the Bola icon beside the name?" (in HyPlug, and in Owl with or

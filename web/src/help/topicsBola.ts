@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -46,6 +46,15 @@ const BOLA: HelpTopic = {
         "Bola may offer Add note, Set reminder or Move for a candidate, and \"remind me…\" gets a Remind me card. Nothing happens until you press the card.",
         "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings or click anything for you, and it never sends anything or rejects anyone.",
         "Chat messages are kept 30 days, then deleted. Only you see your chat.",
+      ],
+    },
+    {
+      heading: "Teach Bola: thumbs up and down",
+      points: [
+        "Under each of Bola's answers (and Owl's) are a thumbs up (Good answer) and a thumbs down (Not helpful). Press the same thumb again to take it back.",
+        "After a thumbs down, say what Bola should have said (\"the notice period is in the CV\", \"say it shorter\") and press Save correction. Correct Bola adds one later; Edit correction changes it.",
+        "Bola learns from it for everyone at your agency, never another: later questions like it are answered with it in mind. Names, contact details and amounts are taken out first, and a correction never lets Bola export or show what your role may not see.",
+        "The agency's owner sees and deletes what Bola learned in Settings › Bola.",
       ],
     },
     {
