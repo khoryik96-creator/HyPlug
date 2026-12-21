@@ -27514,9 +27514,9 @@ x-permissions:
     roles: [owner, admin]
   jobadder.transfer:send:
     module: jobadder
-    description: 'What a Send to HyPlug code may do, and nothing else: upload MigratorX''s export and ask for its import. No role has it; only a code made in Settings › JobAdder import carries it.'
+    description: 'Upload MigratorX''s export and ask for its import: all a Send to HyPlug code made in Settings › JobAdder import may do (owners and admins may too, as they may manage the import).'
     sensitive: false
-    roles: []
+    roles: [owner, admin]
   jobs.documents:delete:
     module: jobs
     description: Delete the job descriptions kept with a job (give it to the people you trust).

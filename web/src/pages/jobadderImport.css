@@ -1,0 +1,16 @@
+/* Settings › JobAdder import (1.249.0): MigratorX's Send to HyPlug. */
+.jobadder-import .panel { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.jobadder-import .panel table { width: 100%; }
+.jobadder-import-steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.jobadder-import-address { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; overflow-wrap: anywhere; }
+.jobadder-import .secret { overflow-wrap: anywhere; }
+.jobadder-import-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0; }
+.jobadder-import-facts dt { color: var(--muted); }
+.jobadder-import-facts dd { margin: 0; }
+.jobadder-import-buckets { border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.9rem 0.7rem; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; width: 100%; box-sizing: border-box; }
+.jobadder-import-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.jobadder-import-run { padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-left: 3px solid var(--muted); border-radius: 10px; background: var(--surface); }
+.jobadder-import-run p { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.jobadder-import-run.running, .jobadder-import-run.queued { border-left-color: #2563eb; }
+.jobadder-import-run.done { border-left-color: var(--success, #1f7a4d); }
+.jobadder-import-run.failed { border-left-color: #b91c1c; }

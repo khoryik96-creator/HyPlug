@@ -28,8 +28,8 @@ x-module:
       description: "Settings › JobAdder import: make and revoke Send to HyPlug codes for MigratorX, see what it sent, and run the import, the contacts' sorting and the release on the job queue."
       roles: [owner, admin]
     jobadder.transfer:send:
-      description: "What a Send to HyPlug code may do, and nothing else: upload MigratorX's export and ask for its import. No role has it; only a code made in Settings › JobAdder import carries it."
-      roles: []
+      description: "Upload MigratorX's export and ask for its import: all a Send to HyPlug code made in Settings › JobAdder import may do (owners and admins may too, as they may manage the import)."
+      roles: [owner, admin]
   errorCodes:
     JOBADDER_ALREADY_BROUGHT:
       status: 409
