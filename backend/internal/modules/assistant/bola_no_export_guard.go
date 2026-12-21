@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // maxListed is the most records of one kind a chat answer names.
@@ -41,10 +42,12 @@ type RecordName struct {
 	Name string
 }
 
-// DeskRecords are the jobs and companies a chat question's sections name:
-// the open jobs, the job found for, the one read or open on screen, the jobs
-// a candidate is matched against and the clients with their jobs.
-func DeskRecords(d Desk, clients ClientHistory) []RecordName {
+// DeskRecords are the jobs and companies a chat question's sections show,
+// each cleaned as its section shows it (so never with an amount): the
+// companies first (of the open jobs, the clients overview, the job found
+// for, read or open, and the jobs matched), then the titles (the open jobs,
+// those, and the jobs of the clients written out job by job).
+func DeskRecords(d Desk, clients ClientHistory, question, onScreen string) []RecordName {
 	var out []RecordName
 	seen := map[string]bool{}
 	add := func(kind, name string) {
@@ -56,40 +59,70 @@ func DeskRecords(d Desk, clients ClientHistory) []RecordName {
 		seen[key] = true
 		out = append(out, RecordName{Kind: kind, Name: name})
 	}
-	job := func(j *Job) {
-		if j != nil {
-			add("job", j.Title)
-			add("company", j.CompanyName)
-		}
+	desk := func(s string) string { // as the desk and the screen write a row
+		return clip(redact.WithoutAmounts(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(s), redact.Identity{}))), 120)
 	}
-	for _, j := range d.Jobs {
-		add("job", j.Title)
-		add("company", j.Company)
+	read := func(s string) string { return redact.WithoutMoney(strings.TrimSpace(s)) } // as a job read is written
+	jobs := d.Jobs[:min(len(d.Jobs), deskJobs)]
+	for _, j := range jobs {
+		add("company", desk(j.Company))
+	}
+	listed := byJobs(clients.Clients)
+	for _, c := range listed[:min(len(listed), clientsListed)] {
+		add("company", clip(strings.TrimSpace(c.Name), 120))
 	}
 	if f := d.Found; f != nil {
-		add("job", f.JobTitle)
-		add("company", f.Company)
+		add("company", clip(strings.TrimSpace(f.Company), 120))
 	}
-	if d.Read != nil {
-		job(d.Read.Job)
+	if d.Read != nil && d.Read.Job != nil {
+		add("company", read(d.Read.Job.CompanyName))
 	}
-	if s := d.Screen; s != nil {
-		job(s.Job)
-		add("company", s.Company)
+	if sc := d.Screen; sc != nil {
+		if sc.Job != nil {
+			add("company", desk(sc.Job.CompanyName))
+		}
+		add("company", clip(strings.TrimSpace(sc.Company), 120))
 	}
 	if jf := d.JobsFor; jf != nil {
 		for _, j := range jf.On {
-			add("job", j.Title)
-			add("company", j.Company)
+			add("company", jobWords(j.Company))
 		}
-		for i := range jf.Jobs {
-			job(&jf.Jobs[i].Job)
+		for _, j := range jf.Jobs {
+			add("company", jobWords(j.Job.CompanyName))
 		}
 	}
-	for _, c := range clients.Clients {
-		add("company", c.Name)
-		for _, j := range c.Jobs {
-			add("job", j.Title)
+	for _, j := range jobs {
+		add("job", desk(j.Title))
+	}
+	if f := d.Found; f != nil {
+		add("job", title(f.JobTitle))
+	}
+	if d.Read != nil && d.Read.Job != nil {
+		add("job", read(d.Read.Job.Title))
+	}
+	if sc := d.Screen; sc != nil && sc.Job != nil {
+		add("job", desk(sc.Job.Title))
+	}
+	if jf := d.JobsFor; jf != nil {
+		for _, j := range jf.On {
+			add("job", jobWords(j.Title))
+		}
+		for _, j := range jf.Jobs {
+			add("job", jobWords(j.Job.Title))
+		}
+	}
+	named := NamedClients(question, clients.Clients)
+	if onScreen != "" && !slices.Contains(named, onScreen) {
+		named = append([]string{onScreen}, named...)
+	}
+	for _, id := range named {
+		i := slices.IndexFunc(clients.Clients, func(c ClientRecord) bool { return c.ID == id })
+		if i < 0 {
+			continue
+		}
+		c := clients.Clients[i]
+		for _, j := range c.Jobs[:min(len(c.Jobs), clientJobsShown)] {
+			add("job", title(j.Title))
 		}
 	}
 	return out
@@ -145,17 +178,49 @@ type nameMatcher struct {
 	runes     int
 }
 
-// nameMatchers find each name as whole words, any case; the longest first,
-// so "Senior Auditor" is not also "Auditor".
+// legalSuffix is the end of a company's name an answer may leave out:
+// "Northwind Trading Sdn Bhd" is also "Northwind Trading".
+var legalSuffix = regexp.MustCompile(`(?i)[\s,.]+(\((m|s|pte|private)\)|sdn\.?\s*bhd\.?|bhd\.?|berhad|pte\.?\s*ltd\.?|pty\.?\s*ltd\.?|pvt\.?\s*ltd\.?|private limited|limited|ltd\.?|plc|llc|llp|inc\.?|incorporated|corp\.?|corporation|co\.?|company|gmbh|ag|s\.?a\.?|b\.?v\.?|tbk|pt|jsc)$`)
+
+// minShortName is the fewest runes a company's name without its legal
+// suffix needs to be counted by.
+const minShortName = 5
+
+// shortName is a company's name without its legal suffixes ("": the same).
+func shortName(name string) string {
+	short := name
+	for {
+		next := strings.TrimSpace(legalSuffix.ReplaceAllString(short, ""))
+		if next == short {
+			break
+		}
+		short = next
+	}
+	if short == name || utf8.RuneCountInString(short) < minShortName {
+		return ""
+	}
+	return short
+}
+
+// nameMatchers find each name as whole words, any case, and a company also
+// without its legal suffix; the longest first, so "Senior Auditor" is not
+// also "Auditor".
 func nameMatchers(known []RecordName) []nameMatcher {
 	var out []nameMatcher
+	match := func(kind, key, n string) {
+		out = append(out, nameMatcher{kind: kind, key: key, runes: utf8.RuneCountInString(n),
+			re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(` + regexp.QuoteMeta(n) + `)(?:$|[^\p{L}\p{N}])`)})
+	}
 	for _, r := range known {
 		n := strings.TrimSpace(r.Name)
 		if utf8.RuneCountInString(n) < minName || (r.Kind != "job" && r.Kind != "company") {
 			continue
 		}
-		out = append(out, nameMatcher{kind: r.Kind, key: r.Kind + ":" + strings.ToLower(n), runes: utf8.RuneCountInString(n),
-			re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(` + regexp.QuoteMeta(n) + `)(?:$|[^\p{L}\p{N}])`)})
+		key := r.Kind + ":" + strings.ToLower(n)
+		match(r.Kind, key, n)
+		if short := shortName(n); r.Kind == "company" && short != "" {
+			match(r.Kind, key, short)
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].runes > out[j].runes })
 	return out

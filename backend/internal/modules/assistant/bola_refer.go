@@ -10,8 +10,11 @@ import (
 	"slices"
 )
 
+// droppedPhrase is "the one I dropped" and its kin.
+const droppedPhrase = `\bthe (one|candidate|person|cv|resume|job|role|company|client|contact)s? (i|we) (just )?dropped\b|\bthe dropped (one|candidate|cv|job)\b|\bwhat i (just )?dropped\b`
+
 var (
-	droppedRef = regexp.MustCompile(`(?i)\bthe (one|candidate|person|cv|resume|job|role|company|client|contact)s? (i|we) (just )?dropped\b|\bthe dropped (one|candidate|cv|job)\b|\bwhat i (just )?dropped\b`)
+	droppedRef = regexp.MustCompile(`(?i)` + droppedPhrase)
 	pluralRef  = regexp.MustCompile(`(?i)\b(them|both|the (two|three)|each of them|which one|which of (them|the two|the three)|either( of them)?|compare|these (two|three|candidates)|those (two|three|candidates)|mereka|kedua-dua|yang mana)\b`)
 	// plainPlural is pluralRef without "compare" and a lone "either", which
 	// a singular "her" can go with ("compare her with Arif", "can she start
@@ -21,10 +24,15 @@ var (
 	pronounRef       = regexp.MustCompile(`(?i)\b(he|she|him|her|his|hers|dia|beliau)\b`)
 	thisCandidateRef = regexp.MustCompile(`(?i)\b(this|that) (candidate|person|profile|cv|resume|guy|lady)\b|\bthe one (open )?on my screen\b|\bcalon ini\b`)
 	themRef          = regexp.MustCompile(`(?i)\bthem\b`)
-	// besideRef is a "her" set against another ("better than her", "her or
-	// the one I dropped"), not one pointing back at the one dropped ("the one
-	// I dropped, what's her current title?").
-	besideRef   = regexp.MustCompile(`(?i)\b(than|versus|vs|against|with|or|and|over)\s+(her|him)\b|\b(her|him|she|he)\s+(or|and|versus|vs)\b`)
+	// besideRef is a "her" set against the one dropped ("better than her",
+	// "compare the one I dropped with her", "is she better than the one I
+	// dropped?", "her or the one I dropped"), as an object that ends the
+	// phrase, not one pointing back at the one dropped ("her current
+	// employer", "spoke with her", "she or her referee").
+	besideRef = regexp.MustCompile(`(?i)\b(than|versus|vs\.?|against|over|or|and)\s+(her|him)\s*([.?!,;:)]|$|\s+(or|and|vs\.?|versus)\b)` +
+		`|\bcompare\b.*\b(with|to|and)\s+(her|him)\s*([.?!,;:)]|$)` +
+		`|\b(she|he|her|him)\b.*\b(than|vs\.?|versus|or)\b.*(` + droppedPhrase + `)` +
+		`|\bthan\s+(she|he)\b`)
 	screenAsked = regexp.MustCompile(`(?i)\b(this|that|the) (job|role|position|vacancy|opening|client|company|contact)\b|\bfind more\b|\bmore candidates\b`)
 )
 
@@ -171,12 +179,13 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 		if q.OnPage != "" && pronounRef.MatchString(rest) { // "compare her with both of them": her, the one open, and two more
 			r.mean(q.OnPage, whyScreen, true)
 			r.Plural = append(r.Plural, q.OnPage)
+			n = min(n, ReadPeople-1) // the Reader reads the one open last: room is kept for her
 		}
 		for _, id := range prev.Candidates {
 			add(id)
 		}
 		add(q.OnPage)
-	case r.Dropped != "" && (thisCandidateRef.MatchString(rest) || besideRef.MatchString(rest)):
+	case r.Dropped != "" && (thisCandidateRef.MatchString(rest) || besideRef.MatchString(question)):
 		// "is the one I dropped better than her?": her is someone else, or nobody if no one else is known
 		if id, why, on := beside(); id != "" {
 			r.mean(id, why, on)

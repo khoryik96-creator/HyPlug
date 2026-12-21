@@ -1463,7 +1463,8 @@ whether the recruiter's role may use it, and searches for nobody; a search
 Google Sheets") is no export. Whatever was asked, an answer is checked
 before it is kept by the records Bola read for it, not by the shape of its
 lines: candidates by their labels, jobs and companies by the names the
-question's desk gave the AI. An answer stops where it would name an 11th
+question's sections showed the AI (a company also without its "Sdn Bhd" or
+other legal ending; never with an amount from a job's title). An answer stops where it would name an 11th
 record of a kind (mid-line for "1) … 11) …"), a fenced block or JSON naming
 more than 10 goes, file links go, and a delimited run of more than 25 rows
 (data from nowhere in HyPlug) keeps 10; then it ends with a note pointing to

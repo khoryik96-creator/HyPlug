@@ -184,3 +184,43 @@ func TestWithRefsNamesOnlyWhoWasRead(t *testing.T) {
 	withRefs(both, Refer{Primary: dana, PrimaryWhy: whyDropped, Secondary: arif, SecondaryWhy: whyScreen})
 	assert.Equal(t, []string{dana, whyDropped, arif, whyScreen}, []string{both.Meant, both.MeantWhy, both.Also, both.AlsoWhy})
 }
+
+// "Her" beside the one dropped is someone else only when set against them;
+// a "her" pointing back at the one dropped reads nobody else.
+func TestResolveTellsHerBesideTheDropFromHerPointingBack(t *testing.T) {
+	prev := Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}
+	for _, q := range []string{
+		"how long has the one I dropped been with her current employer?",
+		"the one I dropped, what's her notice period and her expected start date?",
+		"for the one I dropped, go over her CV for gaps",
+		"what did the one I dropped say when we spoke with her?",
+		"the one I dropped, does she or her referee have SAP?",
+		"And the one I dropped, what's her current title?",
+	} {
+		r := Resolve(q, prev, true, Question{OnPage: mei}, false)
+		assert.Equal(t, []string{dana}, r.IDs, q)
+		assert.False(t, r.OnPage, "the one open is not read: %s", q)
+		assert.Empty(t, r.Primary, q)
+		assert.Equal(t, dana, r.Dropped, q)
+	}
+	for _, q := range []string{
+		"is she better than the one I dropped?",
+		"is the one I dropped more senior than she is?",
+		"which is stronger, her or the one I dropped",
+		"is the one I dropped better than her?",
+		"compare the one I dropped with her",
+	} {
+		r := Resolve(q, prev, true, Question{OnPage: mei}, false)
+		assert.True(t, r.OnPage, "the one open is read: %s", q)
+		assert.Equal(t, mei, r.Primary, q)
+		assert.Equal(t, dana, r.Dropped, q)
+	}
+}
+
+func TestResolveKeepsRoomForHerAmongThem(t *testing.T) {
+	r := Resolve("compare her with them", Focus{Candidates: []string{arif, dana, cara}}, true, Question{OnPage: mei}, false)
+	assert.Equal(t, mei, r.Primary)
+	assert.True(t, r.OnPage)
+	assert.Equal(t, []string{arif, dana}, r.IDs, "the Reader reads at most 3, the one open last: two remembered")
+	assert.Equal(t, []string{mei, arif, dana}, r.Plural)
+}

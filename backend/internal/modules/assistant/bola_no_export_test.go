@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,17 +144,62 @@ func TestNoExportIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestDeskRecordsAreTheJobsAndCompaniesNamed(t *testing.T) {
+func TestDeskRecordsAreTheJobsAndCompaniesShown(t *testing.T) {
 	d := Desk{
 		Jobs:   []DeskJob{{Title: "Senior Auditor", Company: "Northwind Trading Sdn Bhd"}, {Title: "Senior Auditor", Company: "Northwind Trading Sdn Bhd"}},
 		Found:  &Found{JobTitle: "Tax Consultant", Company: "Bluewater Logistics"},
 		Screen: &OnScreen{Type: ScreenCompany, Company: "Bluewater Logistics"},
 	}
-	got := DeskRecords(d, ClientHistory{Clients: []ClientRecord{{Name: "Northwind Trading Sdn Bhd", Jobs: []ClientJob{{Title: "Payroll Lead"}}}}})
-	assert.Equal(t, []RecordName{{"job", "Senior Auditor"}, {"company", "Northwind Trading Sdn Bhd"}, {"job", "Tax Consultant"},
-		{"company", "Bluewater Logistics"}, {"job", "Payroll Lead"}}, got, "each once")
+	got := DeskRecords(d, ClientHistory{Clients: []ClientRecord{{ID: "comp_n", Name: "Northwind Trading Sdn Bhd", Jobs: []ClientJob{{Title: "Payroll Lead"}}}}}, "how is Northwind Trading Sdn Bhd doing?", "")
+	assert.Equal(t, []RecordName{{"company", "Northwind Trading Sdn Bhd"}, {"company", "Bluewater Logistics"}, {"job", "Senior Auditor"},
+		{"job", "Tax Consultant"}, {"job", "Payroll Lead"}}, got, "each once, the companies first")
 	assert.Nil(t, recordsToAPI(nil))
 	assert.Equal(t, got, recordsFromAPI(recordsToAPI(got)), "to the AI worker and back")
+}
+
+func TestDeskRecordsKeepEveryClientShownAndNoAmounts(t *testing.T) {
+	var h ClientHistory
+	for c := range 30 {
+		rec := ClientRecord{ID: fmt.Sprintf("comp_%02d", c), Name: fmt.Sprintf("Client%02d Trading Sdn Bhd", c)}
+		for j := range 40 {
+			rec.Jobs = append(rec.Jobs, ClientJob{Title: fmt.Sprintf("Analyst %d-%d", c, j)})
+		}
+		h.Clients = append(h.Clients, rec)
+	}
+	var d Desk
+	for i := range 35 {
+		d.Jobs = append(d.Jobs, DeskJob{Title: fmt.Sprintf("Officer %d", i), Company: "Northwind Trading Sdn Bhd"})
+	}
+	d.Jobs[0].Title, d.Jobs[1].Title = "Sales Executive RM8k basic + comm", "Accountant 8000 MYR"
+	got := DeskRecords(d, h, "what has Client01 Trading Sdn Bhd had from us?", "")
+	has := func(kind, name string) bool { return slices.Contains(got, RecordName{kind, name}) }
+	for _, c := range byJobs(h.Clients)[:clientsListed] {
+		assert.True(t, has("company", c.Name), "every client the overview lists: %s", c.Name)
+	}
+	assert.True(t, has("job", "Analyst 1-39"), "the named client's jobs as written out")
+	assert.False(t, has("job", "Analyst 2-0"), "not the jobs of clients not written out")
+	assert.False(t, has("job", "Officer 34"), "only the 30 open jobs the desk shows")
+	for _, r := range got {
+		assert.NotContains(t, r.Name, "8k", "no amount in a record: %q", r.Name)
+		assert.NotContains(t, r.Name, "8000", "no amount in a record: %q", r.Name)
+	}
+	assert.True(t, slices.ContainsFunc(got, func(r RecordName) bool { return strings.HasPrefix(r.Name, "Sales Executive") }), "the title as the desk shows it")
+}
+
+func TestNoExportCountsACompanyByItsShortName(t *testing.T) {
+	var known []RecordName
+	for c := range 20 {
+		known = append(known, RecordName{Kind: "company", Name: fmt.Sprintf("Client%c Trading Sdn Bhd", 'A'+c)})
+	}
+	answer := rows(20, func(i int) string { return fmt.Sprintf("- Client%c Trading: 3 jobs", 'A'+i-1) })
+	got, cut := NoExport(answer, known)
+	assert.True(t, cut)
+	assert.Contains(t, got, "- ClientJ Trading: 3 jobs")
+	assert.NotContains(t, got, "ClientK Trading", "the 11th client, without its Sdn Bhd, is cut: %q", got)
+	assert.Equal(t, "Northwind Trading", shortName("Northwind Trading Sdn. Bhd."))
+	assert.Equal(t, "Bluewater Logistics", shortName("Bluewater Logistics (M) Sdn Bhd"))
+	assert.Empty(t, shortName("Abc Bhd"), "too short without it")
+	assert.Empty(t, shortName("Bluewater Logistics"), "nothing to leave out")
 }
 
 func TestAsksToExport(t *testing.T) {
