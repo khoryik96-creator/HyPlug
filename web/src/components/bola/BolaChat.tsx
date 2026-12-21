@@ -26,6 +26,8 @@ import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./bolaBenefits";
 
+const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text. If these are a client's benefits, say so, e.g. “fill these benefits”.";
+
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
 type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[] };
@@ -157,10 +159,10 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     if (pasted !== null && !said && !busy) { // what was pasted: a client's benefits, or part of the question
       voice.hush();
       if (!benefits.fromPaste(q, pasted)) {
-        if (!enabled) return;
+        if (!enabled) { setPasteNote(AI_OFF_PASTE); return; } // kept, to say what it is ("fill these benefits")
         ask.mutate({ question: `${q}\n\n${pasted}`.trim().slice(0, 1000) });
       }
-      setPasted(null); setText("");
+      setPasted(null); setPasteNote(null); setText("");
       return;
     }
     if (!q || busy) return; // Enter pressed again while it is still sending

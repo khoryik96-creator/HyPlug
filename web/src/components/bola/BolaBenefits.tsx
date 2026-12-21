@@ -130,7 +130,7 @@ function ReadingAnswer({ company, readingId, file, permissions }: { company: Com
     refetchInterval: (q) => (q.state.data?.status === "reading" ? 1000 : false),
   });
   const settings = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 60_000 });
-  const [kept, setKept] = useState<string | null>(null) // "keeping", "kept" or why not;
+  const [kept, setKept] = useState<string | null>(null); // "keeping", "kept" or why not
   const r = reading.data;
   if (reading.error) return <p className="warning">{messageOf(reading.error)}</p>;
   if (!r || r.status === "reading") return <p className="bola-typing" role="status"><span className="visually-hidden">Reading…</span><i /><i /><i /></p>;

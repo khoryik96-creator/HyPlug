@@ -1,14 +1,16 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Company } from "../api/client";
 import { ok, RECRUITER, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CompanyDetail } from "./CompanyDetail";
 import { CompanyList } from "./CompanyList";
+import { clearFill, offerFill } from "../components/bola/bolaFill";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  clearFill(company.id);
   sessionStorage.clear();
   window.location.hash = "";
 });
@@ -23,7 +25,7 @@ const company: Company = {
 const answers: Record<string, unknown> = {
   "/v1/companies/{companyId}": company,
   "/v1/companies/{companyId}/autofill": { status: "idle", checkedAt: null, error: null, suggestions: [] },
-  "/v1/companies/{companyId}/benefits": { benefits: [], preOffer: [], version: 0, updatedAt: null },
+  "/v1/companies/{companyId}/benefits": { grades: [], benefits: [], preOffer: [], version: 0, updatedAt: null },
   "/v1/settings/fields": testFieldSettings(),
   "/v1/companies/{companyId}/terms": {
     tiers: [
@@ -54,6 +56,18 @@ describe("company pages", () => {
     renderWithClient(<CompanyDetail id="comp_01jbz6w0m0k8q9x2r3s4t5other" permissions={RECRUITER} />);
     await screen.findByRole("tab", { name: "Terms & benefits" });
     expect(selected(), "another company: its own").toBe("Details");
+  });
+
+  it("opens Terms & benefits when Bola hands over the benefits it read (1.248.0)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
+    renderWithClient(<CompanyDetail id={company.id} permissions={[...RECRUITER, "companies:update"]} />);
+    await screen.findByRole("tab", { name: "Details", selected: true });
+    act(() => {
+      offerFill({ id: "brd_1", companyId: company.id, status: "done", source: "text", fileName: null, error: null, items: 5, found: 1,
+        createdAt: "2026-12-21T00:00:00Z", grades: [], notPlaced: [], benefits: [{ key: "annual_leave", value: "18 days" }], preOffer: [] });
+    });
+    expect(await screen.findByRole("tab", { name: "Terms & benefits", selected: true })).toBeTruthy();
+    expect(await screen.findByRole("form", { name: "Benefits form" })).toBeTruthy();
   });
 
   it("offers to save the LinkedIn page from Find HR only while the company is not being edited (1.240.0)", async () => {

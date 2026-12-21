@@ -159,4 +159,21 @@ describe("a client's benefits given to Bola", () => {
     expect(await within(chat).findByText(/The AI is off, so Bola cannot read benefits/)).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("says why a paste that is not benefits cannot be asked with the AI off, and keeps it", async () => {
+    serve({ enabled: false });
+    const fetch = posting();
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
+    renderWithClient(<Bola permissions={EDITOR} />);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Bola" }));
+    const chat = await screen.findByRole("dialog", { name: "Bola" });
+    await within(chat).findByText(/No AI/);
+    const box = within(chat).getByLabelText("Ask Bola");
+    paste(box, "Minutes of the Monday meeting\nWe talked about the new office\nAnd the team lunch next week, nothing else");
+    fireEvent.change(box, { target: { value: "summarise this" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    expect(await within(chat).findByText(/The AI is off, so Bola cannot answer about the pasted text/)).toBeTruthy();
+    expect(within(chat).getByText(/Pasted: \d+ characters/)).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
