@@ -1402,7 +1402,9 @@ reach another; `assistant/bola_learn.go`), cleaned first
 (`assistant/bola_lessons.go`): the question as the AI saw it, an excerpt of
 the answer and the correction, with the candidates of the answer and of the
 giver's desk named "a candidate" (never names, nor the chat's labels, which
-mean someone else in any other chat), and no contact details, links, amounts
+mean someone else in any other chat), the clients of the giver's jobs as "a
+client" (a liked answer reaches recruiters who may not see them), and no
+contact details, links, amounts
 of money or percentages; the correction kept is shown back. With every chat
 question Go sends the agency's newest 30 thumbs down and corrections and 10
 thumbs up to the AI worker, which ranks them by meaning against the question

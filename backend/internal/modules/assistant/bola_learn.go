@@ -47,20 +47,21 @@ func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating 
 		if err != nil {
 			return err
 		}
-		names, err := s.lessonNames(ctx, tx, p, own, typed != "" || own.QuestionAi == nil)
+		names, clients, err := s.lessonNames(ctx, tx, p, own)
 		if err != nil {
 			return err
 		}
+		clean := func(t string, n int) string { return LessonText(WithoutClients(t, clients), names, n) }
 		question := own.QuestionAi
 		if question == nil {
 			question = own.Question
 		}
 		params := store.SaveLessonParams{AnswerID: own.ID, Rating: rating,
-			Question: LessonText(deref(question), names, MaxLessonQuestion), Answer: LessonText(deref(own.Answer), names, MaxLessonAnswer)}
+			Question: clean(deref(question), MaxLessonQuestion), Answer: clean(deref(own.Answer), MaxLessonAnswer)}
 		if params.Question == "" {
 			params.Question = "(a question)"
 		}
-		if c := LessonText(typed, names, MaxLessonCorrection); c != "" {
+		if c := clean(typed, MaxLessonCorrection); c != "" {
 			params.Correction = &c
 		}
 		row, err := q.SaveLesson(ctx, params)
@@ -79,32 +80,35 @@ func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating 
 	return out, err
 }
 
-// lessonNames are the names to take out of a lesson: those of the answer's
-// candidates, and (when what was typed may name others) of the asker's desk.
-func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer, typed bool) (map[string]string, error) {
+// lessonNames are what to take out of a lesson: the names of the answer's
+// candidates and of the asker's desk (what was asked, answered or typed may
+// name any of them), and the desk's client companies.
+func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer) (map[string]string, []string, error) {
 	names := map[string]string{}
 	if s.deps.Desk == nil {
-		return names, nil
+		return names, nil, nil
 	}
 	if len(own.People) > 0 {
 		got, err := s.deps.Desk.Names(ctx, tx, own.People)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for id, n := range got {
 			names[id] = n
 		}
 	}
-	if typed {
-		desk, err := s.deps.Desk.Desk(ctx, tx, p)
-		if err != nil {
-			return nil, err
-		}
-		for id, n := range desk.Names {
-			names[id] = n
-		}
+	desk, err := s.deps.Desk.Desk(ctx, tx, p)
+	if err != nil {
+		return nil, nil, err
 	}
-	return names, nil
+	for id, n := range desk.Names {
+		names[id] = n
+	}
+	clients := make([]string, 0, len(desk.Jobs))
+	for _, j := range desk.Jobs {
+		clients = append(clients, j.Company)
+	}
+	return names, clients, nil
 }
 
 // Unrate takes back the asker's thumbs on one of their own chat answers.
@@ -179,7 +183,7 @@ func ownFeedback(ctx context.Context, tx pgx.Tx, rows []store.AssistantAnswer) (
 		}
 	}
 	if len(ids) == 0 {
-		return nil, nil
+		return map[string]Feedback{}, nil
 	}
 	got, err := store.New(tx).OwnLessons(ctx, ids)
 	if err != nil {

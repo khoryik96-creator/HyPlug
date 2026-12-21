@@ -167,6 +167,8 @@ func TestAThumbsUpIsAnExampleUntilTakenBack(t *testing.T) {
 	a := newTestApp(t, map[string]string{"HP_AI_PROVIDER": "openai_compatible", "HP_AI_MONTHLY_TOKENS": "1000000"})
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	c := &bolaChat{t: t, a: a, aiConn: aiConnFor(t), token: tenant.Users[api.RoleRecruiter].Token}
+	northwind := a.createCompany(c.token, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	a.createJob(c.token, map[string]any{"companyId": northwind.Id, "title": "Finance Manager"})
 
 	waiting := c.send(map[string]any{"question": "What should I do first today?"})
 	assert.Equal(t, http.StatusNotFound, c.rate(waiting.Id, map[string]any{"rating": "up"}).Status, "not answered yet")
@@ -182,7 +184,8 @@ func TestAThumbsUpIsAnExampleUntilTakenBack(t *testing.T) {
 	next := c.ask(map[string]any{"question": "What should I do first this morning?"}, "Chase the client.")
 	require.Len(t, next.lessons, 1)
 	assert.Equal(t, api.AssistantRatingUp, next.lessons[0].Rating)
-	assert.Equal(t, "Call the two candidates waiting on Northwind Trading Sdn Bhd.", deref(next.lessons[0].Answer))
+	assert.Equal(t, "Call the two candidates waiting on a client.", deref(next.lessons[0].Answer),
+		"a client of the giver's goes to everyone at the agency, some of whom may not see it")
 	assert.Equal(t, "Say it shorter", deref(next.lessons[0].Correction))
 
 	assert.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/assistant/answers/"+done.answer.Id+"/feedback", c.token, nil).Status)

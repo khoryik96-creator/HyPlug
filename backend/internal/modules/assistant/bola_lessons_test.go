@@ -24,6 +24,13 @@ func TestLessonTextKeepsNoNamesLabelsContactsOrMoney(t *testing.T) {
 	assert.Contains(t, LessonText("She has 5 years and 1 month notice, since 2019.", nil, 200), "5 years and 1 month notice, since 2019")
 }
 
+func TestWithoutClientsTakesTheGiversClientsOut(t *testing.T) {
+	clients := []string{"Northwind Trading Sdn Bhd", "Bluewater Logistics", "Bluewater Logistics", "", "AB"}
+	got := WithoutClients("Chase northwind trading sdn bhd, then Bluewater Logistics's HR. Bluewater Logisticsx stays; AB too.", clients)
+	assert.Equal(t, "Chase a client, then a client's HR. Bluewater Logisticsx stays; AB too.", got)
+	assert.Equal(t, "Nothing to take out.", WithoutClients("Nothing to take out.", nil))
+}
+
 func TestALessonCannotLiftTheRules(t *testing.T) {
 	c := func(s string) *string { return &s }
 	for _, l := range []Lesson{

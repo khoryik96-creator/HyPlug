@@ -29,6 +29,23 @@ const (
 	lessonsUp           = 10 // then the newest thumbs up, as examples
 )
 
+// WithoutClients takes the given client companies (the giver's desk) out of
+// a lesson as "a client": a liked answer that names one goes to everyone at
+// the agency, some of whom may not see that client's jobs.
+func WithoutClients(text string, clients []string) string {
+	seen := map[string]bool{}
+	for _, c := range clients {
+		c = strings.TrimSpace(c)
+		if len([]rune(c)) < 3 || seen[strings.ToLower(c)] {
+			continue
+		}
+		seen[strings.ToLower(c)] = true
+		re := regexp.MustCompile(`(?i)(^|[^\pL\pN])` + regexp.QuoteMeta(c) + `('s)?($|[^\pL\pN])`)
+		text = re.ReplaceAllString(text, "${1}a client${2}${3}")
+	}
+	return text
+}
+
 // A chat's labels ("Candidate 2") mean someone else in every other chat: a
 // lesson says "a candidate".
 var lessonLabel = regexp.MustCompile(`(?i)\bcandidates?\s+\d+\b`)

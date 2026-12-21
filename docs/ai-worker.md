@@ -601,7 +601,7 @@ say so when it does not cover the question.
 Bola learns (1.243.0): a chat question may come with `lessons`, the
 agency's newest thumbs down and corrections, then thumbs up (at most 40),
 already cleaned by Go (no names, contact details, amounts or percentages;
-candidates as "a candidate"; none about exporting records or dropping the
+candidates as "a candidate", the giver's clients as "a client"; none about exporting records or dropping the
 rules). `jobs/bola_lessons.py` reads the question (its labels as "a
 candidate") and each lesson's question with the meaning model, both as
 searches (`MeaningModel.embed(query=True)`, cached per worker, so a lesson is
