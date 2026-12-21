@@ -58,7 +58,7 @@ def test_an_offer_that_is_not_well_formed_is_left_out() -> None:
         "DO email | Candidate 1 | not an offer Bola makes"
     )
     assert offers == []
-    assert text == "Done.\nDO email | Candidate 1 | not an offer Bola makes"
+    assert text == "Done.", "an offer of a kind Bola never makes is not shown either (1.241.0)"
 
 
 def test_an_answer_of_offers_alone_still_says_something() -> None:
@@ -195,3 +195,12 @@ def test_bola_is_never_told_to_offer_for_candidates_alone() -> None:
     words = " ".join(bola_actions.OFFERS.split())
     assert "Offer only for candidates" not in words
     assert "a remind me line names no one" in words
+
+
+def test_an_offer_of_any_other_kind_is_never_shown_or_offered() -> None:
+    # Bola never exports (1.241.0): no export, download or file offer, not even as text.
+    assert bola_actions.split("Sure.\nDO export | all | csv\nDO download | Candidate 2") == ("Sure.", [])
+    text, offers = bola_actions.split("Sure.\nDO export | all | csv\nDO note | Candidate 2 | x")
+    assert text == "Sure."
+    assert [o.kind for o in offers] == [AssistantActionKind.note]
+    assert "There is no export, download or file offer" in " ".join(bola_actions.OFFERS.split())

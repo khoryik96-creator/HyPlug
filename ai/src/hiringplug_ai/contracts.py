@@ -908,6 +908,22 @@ class AssistantPage(BaseModel):
     ] = None
 
 
+class Kind(StrEnum):
+    candidate = "candidate"
+    document = "document"
+    job = "job"
+    company = "company"
+    contact = "contact"
+
+
+class AssistantDropped(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Kind
+    id: Annotated[str, Field(max_length=40)]
+
+
 class AssistantActionKind(StrEnum):
     note = "note"
     remind = "remind"
@@ -1062,27 +1078,17 @@ class AssistantSection(BaseModel):
     text: str
 
 
-class AssistantAskJob(BaseModel):
+class Kind1(StrEnum):
+    job = "job"
+    company = "company"
+
+
+class AssistantRecordName(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    answerId: AssistantAnswerId
-    kind: AssistantKind
-    subjectType: Annotated[
-        AssistantSubjectType | None,
-        Field(
-            description="What it is about (a job is asked about as a job, not a candidate); left out = a candidate."
-        ),
-    ] = None
-    question: Annotated[str | None, Field(...)]
-    sections: Annotated[
-        list[AssistantSection],
-        Field(description="What the asking user may see, without contact details or salary."),
-    ]
-    ai: Annotated[
-        AiAccess | None,
-        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
-    ] = None
+    kind: Kind1
+    name: Annotated[str, Field(max_length=200, min_length=1)]
 
 
 class AssistantEmailDraftId(RootModel[str]):
@@ -1223,6 +1229,13 @@ class AssistantAnsweredJob(BaseModel):
         Field(
             description="What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people.",
             max_length=5,
+        ),
+    ] = None
+    records: Annotated[
+        list[AssistantRecordName] | None,
+        Field(
+            description="The ask job's records, handed back unchanged (Bola never exports, 1.241.0).",
+            max_length=500,
         ),
     ] = None
 
@@ -1718,7 +1731,7 @@ class CalendarPushJob(BaseModel):
     connectionId: str
 
 
-class Kind(StrEnum):
+class Kind2(StrEnum):
     interview = "interview"
     booking = "booking"
 
@@ -1727,7 +1740,7 @@ class CalendarSourceJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    kind: Kind
+    kind: Kind2
     sourceId: str
 
 
@@ -2156,7 +2169,7 @@ class CandidateMerge(BaseModel):
     version: Annotated[int, Field(description="The version of the candidate you keep.", ge=1)]
 
 
-class Kind1(StrEnum):
+class Kind3(StrEnum):
     name = "name"
     email = "email"
     phone = "phone"
@@ -3285,7 +3298,7 @@ class Tier(StrEnum):
     C = "C"
 
 
-class Kind2(StrEnum):
+class Kind4(StrEnum):
     profile = "profile"
     same_name = "same_name"
     similar_name = "similar_name"
@@ -5862,7 +5875,7 @@ class Microsoft(StrEnum):
     required = "required"
 
 
-class Kind3(StrEnum):
+class Kind5(StrEnum):
     invite = "invite"
     reset = "reset"
     reconnect = "reconnect"
@@ -5876,7 +5889,7 @@ class AuthLink(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind3,
+        Kind5,
         Field(
             description="reconnect: an owner's link to connect a Microsoft account (/v1/auth/microsoft/start with invite); no password is chosen with it."
         ),
@@ -10165,7 +10178,7 @@ class ProblemKind(StrEnum):
     companion = "companion"
 
 
-class Kind4(StrEnum):
+class Kind6(StrEnum):
     page_crash = "page_crash"
     page_error = "page_error"
     promise_rejection = "promise_rejection"
@@ -10192,7 +10205,7 @@ class ProblemReport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    kind: Kind4
+    kind: Kind6
     message: Annotated[
         str | None, Field(description="The error's message (not for the companion).", max_length=2000)
     ] = None
@@ -11586,6 +11599,12 @@ class AssistantQuestion(BaseModel):
             max_length=12,
         ),
     ] = None
+    dropped: Annotated[
+        bool | None,
+        Field(
+            description='Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page.\n'
+        ),
+    ] = None
 
 
 class AssistantAnswer(BaseModel):
@@ -11618,6 +11637,7 @@ class AssistantAnswer(BaseModel):
             max_length=5,
         ),
     ]
+    dropped: AssistantDropped | None = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
 
@@ -11678,6 +11698,36 @@ class AssistantCatchUp(BaseModel):
         list[AssistantCatchUpTask],
         Field(description="Your open tasks and reminders on it, soonest due first.", max_length=5),
     ]
+
+
+class AssistantAskJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answerId: AssistantAnswerId
+    kind: AssistantKind
+    subjectType: Annotated[
+        AssistantSubjectType | None,
+        Field(
+            description="What it is about (a job is asked about as a job, not a candidate); left out = a candidate."
+        ),
+    ] = None
+    question: Annotated[str | None, Field(...)]
+    sections: Annotated[
+        list[AssistantSection],
+        Field(description="What the asking user may see, without contact details or salary."),
+    ]
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+    records: Annotated[
+        list[AssistantRecordName] | None,
+        Field(
+            description="Bola never exports (1.241.0): the jobs and companies the sections name, for the AI worker to hand back with the answer unchanged, so HyPlug can count the records an answer lists. Left out: none.\n",
+            max_length=500,
+        ),
+    ] = None
 
 
 class AuditEntry(BaseModel):
@@ -12608,7 +12658,7 @@ class HrScanJoined(BaseModel):
 
 class HrScanMatch(BaseModel):
     kind: Annotated[
-        Kind2,
+        Kind4,
         Field(
             description='profile = the same LinkedIn profile (them); same_name = the same name, in any order (titles, bin/binti and the like aside); similar_name = one name inside the other ("Aisyah Ahmad", "Nur Aisyah binti Ahmad").\n'
         ),
@@ -14844,7 +14894,7 @@ class ScreeningCallResult(BaseModel):
 
 class CandidateFindSearch(BaseModel):
     text: Annotated[str, Field(description="The search as typed.")]
-    kind: Kind1
+    kind: Kind3
     company: Annotated[str | None, Field(description='From "name - company".')]
     error: Annotated[str | None, Field(description="Why it could not be run as typed (nothing is searched).")]
     items: Annotated[list[CandidateFound], Field(description="The matches (at most 10).")]

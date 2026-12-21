@@ -1,5 +1,6 @@
 import { type DragEvent as ReactDragEvent, useEffect, useRef, useState } from "react";
 
+import type { Schemas } from "../../api/client";
 import { type About, AI_OFF_NOTE, askFor, type DropAsk, type Dropped, droppedRecord, KIND_WORD, MANY_NOTE, mayDrop, NOT_RECORD_NOTE } from "./bolaDrop";
 
 /** What a drop target takes: a record to ask about, or a note on why it was refused. */
@@ -75,18 +76,24 @@ export function useRecordDragging(): boolean {
   return dragging;
 }
 
-// The "Dropped:" chips, by answer id: kept in this browser tab only, never sent.
+// The "Dropped:" chips, by answer id, as dropped in this tab (with the name
+// shown on the page); after a reload they come from the server's dropped.
 const chips = new Map<string, string>();
+
+type Answer = Schemas["AssistantAnswer"];
 
 /**
  * Asks the chat's question about a record dropped (1.225.0), once per drop
  * (a nonce, so StrictMode's second run asks nothing), as soon as the AI's
- * state is known and the chat is not busy. With the AI off nothing is sent.
+ * state is known and the chat is not busy, then says it is done (settled:
+ * asked or failed), so the next drop waiting is asked (1.241.0). With the AI
+ * off nothing is sent, and a note stays: neither is ever done.
  */
-export function useDroppedAsk(dropped: DropAsk | null | undefined, { known, enabled, busy, ask }: {
+export function useDroppedAsk(dropped: DropAsk | null | undefined, { known, enabled, busy, ask, done }: {
   known: boolean; enabled: boolean; busy: boolean;
-  ask: (q: { question: string; about: About }, asked: (answerId: string) => void) => void;
-}): { note: string | null; chip: (answerId: string) => string | undefined } {
+  ask: (q: { question: string; about: About }, asked: (answerId: string) => void, settled: () => void) => void;
+  done?: () => void;
+}): { note: string | null; chip: (a: Answer) => string | undefined } {
   const handled = useRef(0);
   const [, setChipped] = useState(0);
   const rec = dropped && "rec" in dropped ? dropped.rec : null;
@@ -95,8 +102,16 @@ export function useDroppedAsk(dropped: DropAsk | null | undefined, { known, enab
     if (!rec || handled.current === nonce || !known || busy) return;
     handled.current = nonce;
     if (!enabled) return;
-    ask(askFor(rec), (id) => { chips.set(id, rec.label ?? KIND_WORD[rec.kind]); setChipped((n) => n + 1); });
-  }, [rec, nonce, known, enabled, busy, ask]);
+    ask(askFor(rec), (id) => { chips.set(id, rec.label ?? KIND_WORD[rec.kind]); setChipped((n) => n + 1); }, () => { done?.(); });
+  }, [rec, nonce, known, enabled, busy, ask, done]);
   const note = !dropped ? null : "note" in dropped ? dropped.note : known && !enabled ? AI_OFF_NOTE : null;
-  return { note, chip: (id) => chips.get(id) };
+  return { note, chip: (a) => chips.get(a.id) ?? droppedChip(a) };
+}
+
+/** The chip of an answer from the server's dropped: a candidate's name from its people, else the kind's word. */
+function droppedChip(a: Answer): string | undefined {
+  const d = a.dropped;
+  if (!d) return undefined;
+  if (d.kind === "candidate") return a.people.find((p) => p.candidateId === d.id)?.name ?? KIND_WORD.candidate;
+  return KIND_WORD[d.kind];
 }

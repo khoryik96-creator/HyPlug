@@ -41,6 +41,29 @@ func TestBolaSearchesUnlessTheQuestionIsAboutWhoItRead(t *testing.T) {
 	assert.True(t, aboutThem(&Read{People: onPage.People, Named: true}, "Is Dana Lim a fit for the auditor job?"))
 }
 
+// readFlow is aboutThem as chatSections reaches it: Resolve, the candidates
+// it reads, and who withRefs says is meant.
+func readFlow(question string, prev Focus, q Question) bool {
+	ref := Resolve(question, prev, true, q, false)
+	r := readOf(ref.IDs...)
+	if ref.OnPage {
+		r.People = append(r.People, ReadPerson{Candidate: Candidate{ID: q.OnPage}})
+		r.OnPage = q.OnPage
+	}
+	withRefs(r, ref)
+	return aboutThem(r, question)
+}
+
+func TestBolaSearchesWhenOnlyTheTopicPointsAtSomeone(t *testing.T) {
+	q := "is there a good fit for the Northwind Senior Auditor job?"
+	assert.False(t, readFlow(q, Focus{}, Question{OnPage: dana}), "on Dana's page: still a search")
+	assert.False(t, readFlow(q, Focus{Candidates: []string{dana}}, Question{}), "with a fresh focus on Dana: still a search")
+	assert.False(t, readFlow("Is this a fit for the auditor job?", Focus{}, Question{OnPage: dana}), "the one on screen, but not pointed at")
+	assert.True(t, readFlow("Is she a fit for the auditor job?", Focus{}, Question{OnPage: dana}))
+	assert.True(t, readFlow("is she a fit for the auditor job?", Focus{Candidates: []string{dana}}, Question{}))
+	assert.True(t, readFlow("is the one I dropped a fit for the auditor job?", Focus{Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, Question{}))
+}
+
 func TestBolaKnowsTheLabelsAQuestionNames(t *testing.T) {
 	labels := Labels{"cand_a", "cand_b", "cand_c"}
 	assert.Equal(t, []string{"cand_c", "cand_a"}, LabelledIn("Compare candidate 3 with Candidate 1, and Candidate 3 again", labels))
@@ -79,4 +102,26 @@ func TestBolaWritesOutTheCandidatesItRead(t *testing.T) {
 	}
 	assert.Contains(t, all.String(), "not their CVs: the recruiter may not read CVs")
 	assert.Contains(t, all.String(), "The job asked about: Job\nTitle: DevOps Engineer")
+}
+
+// Who "her" or "them" means (1.241.0) is said where the candidates read start.
+func TestBolaSaysWhoTheQuestionMeans(t *testing.T) {
+	labels := Labels{"cand_a", "cand_b", "cand_c"}
+	text := func(r *Read) string { return readSections(r, labels)[0].Text }
+	two := []ReadPerson{{Candidate: Candidate{ID: "cand_a"}}, {Candidate: Candidate{ID: "cand_b"}}}
+
+	dropped := text(&Read{People: two[:1], Meant: "cand_a", MeantWhy: whyDropped})
+	assert.Contains(t, dropped, "\nCandidate 1 is who \"this candidate\", \"him\" or \"her\" means (the one the recruiter dropped on Bola).")
+
+	also := text(&Read{People: two, OnPage: "cand_b", Meant: "cand_a", MeantWhy: whyChat, Also: "cand_b", AlsoWhy: whyScreen})
+	assert.Contains(t, also, "Candidate 1 is who \"this candidate\", \"him\" or \"her\" means (the candidate this chat is about).")
+	assert.Contains(t, also, "\nCandidate 2 is also read (open on the recruiter's screen): if the question plainly follows on from them, answer about them, and say which candidate you mean.")
+	assert.NotContains(t, also, "means them.", "never two people for \"her\"")
+
+	plural := text(&Read{People: append(two, ReadPerson{Candidate: Candidate{ID: "cand_c"}}), Plural: []string{"cand_a", "cand_b", "cand_c"}})
+	assert.Contains(t, plural, "\n\"Them\", \"both\" or \"which one\" means Candidate 1, Candidate 2 and Candidate 3 (who this chat is about).")
+
+	onPage := text(&Read{People: two[1:], OnPage: "cand_b", Meant: "cand_b", MeantWhy: whyScreen})
+	assert.True(t, strings.HasSuffix(onPage, "Answer about them by these labels.\nCandidate 2 is the candidate open on the recruiter's screen: \"this candidate\", \"him\" or \"her\" means them."), "unchanged, byte for byte: %q", onPage)
+	assert.Equal(t, onPage, text(&Read{People: two[1:], OnPage: "cand_b"}))
 }

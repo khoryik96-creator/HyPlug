@@ -3,8 +3,9 @@ package assistant
 // Owl (1.162.0), the recruiter's own chat with the AI in the LinkedIn
 // companion's side panel, brought over from Kano: as pure functions, what the
 // AI sees of it. The page in front (Read page) without emails, links, phone
-// numbers, money amounts or the page's person; the last few turns of the chat,
-// so a follow-up question makes sense.
+// numbers, money amounts or the page's person; the chat's earlier turns, so a
+// follow-up question makes sense: the newest four as they were and four older
+// ones in short, within a size limit (Bola remembers, 1.241.0).
 
 import (
 	"net/url"
@@ -31,8 +32,11 @@ const ChatKeptFor = 30 * 24 * time.Hour
 // Limits on what is sent, in characters, and how many earlier turns.
 const (
 	maxPageText   = 12000
-	maxTurnAnswer = 1500
-	chatTurns     = 4
+	maxTurnAnswer = 1500 // an earlier answer, at most
+	chatTurns     = 8    // earlier turns, at most
+	fullTurns     = 4    // the newest of them, kept as they were (answers up to maxTurnAnswer)
+	olderTurnText = 300  // the older ones' question and answer, each at most
+	chatBudget    = 9000 // all the earlier turns together (the newest is always kept)
 )
 
 // PageIdentity is who the page is about, to take out of the page and the question.
@@ -94,13 +98,24 @@ func ChatSections(page *Page, turns []Turn) []Section {
 }
 
 // RecentTurns is the chat's last answered turns, oldest first, from its
-// answers newest first (as they are listed).
+// answers newest first (as they are listed): up to chatTurns, the newest
+// fullTurns as they were and the older ones clipped to olderTurnText, while
+// they fit in chatBudget (the newest is always kept).
 func RecentTurns(newestFirst []Turn) []Turn {
 	var out []Turn
+	used := 0
 	for _, t := range newestFirst {
 		if t.Question == "" || t.Answer == "" {
 			continue
 		}
+		if len(out) >= fullTurns {
+			t = Turn{Question: clip(t.Question, olderTurnText), Answer: clip(t.Answer, olderTurnText)}
+		}
+		size := len([]rune(t.Question)) + len([]rune(clip(t.Answer, maxTurnAnswer)))
+		if len(out) > 0 && used+size > chatBudget {
+			break
+		}
+		used += size
 		out = append(out, t)
 		if len(out) == chatTurns {
 			break
@@ -122,7 +137,8 @@ func CleanChat(q *string, person redact.Identity) *string {
 	return &clean
 }
 
-// checkChat: a chat question is a question; a page goes only with one.
+// checkChat: a chat question is a question; a page goes only with one; a
+// drop (Bola) is a record of HyPlug, sent with a chat question about it.
 func checkChat(q Question, errs *apperr.FieldErrors) {
 	if q.SubjectType == SubjectChat && q.Kind != "question" {
 		errs.Add("kind", "a chat is questions only (kind question)")
@@ -135,6 +151,17 @@ func checkChat(q Question, errs *apperr.FieldErrors) {
 	}
 	if q.SubjectType != SubjectChat && q.Screen != nil {
 		errs.Add("onScreen", "only for a chat (subjectType chat)")
+	}
+	switch {
+	case !q.Dropped:
+	case q.SubjectType != SubjectChat:
+		errs.Add("dropped", "only for a chat (subjectType chat)")
+	case q.Page != nil:
+		errs.Add("dropped", "never with page: a record dropped on Bola, in HyPlug")
+	case q.OnPage == "" && q.Screen == nil:
+		errs.Add("dropped", "only with candidateId or onScreen: the record dropped")
+	case q.OnPage != "" && !isKind(q.OnPage, "candidate"), q.OnPage == "" && !isKind(q.Screen.ID, q.Screen.Type):
+		errs.Add("dropped", "the record dropped is not a HyPlug candidate, job, company or contact id") // kept as an id: never saved malformed
 	}
 	switch {
 	case q.SubjectType != SubjectChat && q.Document != "":

@@ -26,7 +26,11 @@ type ReadAsk struct {
 	Names    []string // runs of its words that may be someone's whole name (NameRuns)
 	Labelled []string // the candidates it names by label ("Candidate 3"), in order
 	OnPage   string   // the candidate whose page is open in HyPlug ("": none)
-	Document string   // a CV of OnPage dropped on Bola (1.225.0), read instead of their newest ("": none)
+	Referred []string // the remembered candidates the question points at, the one meant first (1.241.0)
+	// ReferredUnlessNamed: Referred only when nobody is named by label or name ("notice period?").
+	ReferredUnlessNamed bool
+	Document            string // a CV dropped on Bola, read for DocumentOf instead of their newest ("": none)
+	DocumentOf          string // whose CV Document is
 }
 
 // Read is what Bola read of the candidates a question is about.
@@ -37,6 +41,15 @@ type Read struct {
 	Job    *Job              // the open job the question names (nil: none)
 	NoCV   bool              // the recruiter may not read CVs: profiles only
 	Names  map[string]string // candidate id → name: only to take the names out
+	// Who the question means (1.241.0), of those read: "her" (Meant, and Also
+	// when it may mean another one read), "them" (Plural) and "the one I
+	// dropped" (Dropped, when not Meant); each Why is whyScreen, whyChat or
+	// whyDropped. MeantWeak: Meant only as the question asks about someone
+	// ("notice period?"), with no word pointing at them.
+	Meant, MeantWhy, Also, AlsoWhy string
+	Plural                         []string
+	Dropped                        string
+	MeantWeak                      bool
 }
 
 // ReadPerson is one candidate read.
@@ -104,8 +117,13 @@ func NameRuns(question string) []string {
 }
 
 // thisOne are words for the candidate open on the recruiter's screen ("is
-// she a fit?", "this candidate's gaps", "calon ini sesuai?").
-var thisOne = regexp.MustCompile(`(?i)\b(he|she|him|her|his|hers|dia|beliau|(this|that|the)\s+(candidate|person|profile|cv|resume|guy|lady|one)|calon\s+ini)\b`)
+// she a fit?", "this candidate's gaps", "calon ini sesuai?"): a pronoun
+// (pronounRe) or words pointing at one (screenOneRe).
+var (
+	pronounRe   = `he|she|him|her|his|hers|dia|beliau`
+	screenOneRe = `(this|that|the)\s+(candidate|person|profile|cv|resume|guy|lady|one)|calon\s+ini`
+	thisOne     = regexp.MustCompile(`(?i)\b(` + pronounRe + `|` + screenOneRe + `)\b`)
+)
 
 // aboutAPerson are words that ask about one person ("summarise the
 // experience", "any gaps?"), and forOthers words that ask about others.
@@ -137,6 +155,47 @@ func readIDs(r *Read) []string {
 	return out
 }
 
+// whyWords say why a candidate is the one meant.
+var whyWords = map[string]string{
+	whyScreen: "open on the recruiter's screen", whyChat: "the candidate this chat is about", whyDropped: "the one the recruiter dropped on Bola",
+}
+
+// meantText says who the question's "her" or "them" means, of those read.
+func meantText(r *Read, labels Labels) string {
+	var b strings.Builder
+	onPageOnly := r.Meant == r.OnPage && r.Also == "" && r.MeantWhy == whyScreen
+	if r.Meant != "" && !onPageOnly {
+		fmt.Fprintf(&b, "\n%s is who \"this candidate\", \"him\" or \"her\" means (%s).", labels.of(r.Meant), whyWords[r.MeantWhy])
+	}
+	if r.Dropped != "" && r.Dropped != r.Meant {
+		fmt.Fprintf(&b, "\n%s is who \"the one I dropped\" means (%s).", labels.of(r.Dropped), whyWords[whyDropped])
+	}
+	if r.Also != "" {
+		fmt.Fprintf(&b, "\n%s is also read (%s): if the question plainly follows on from them, answer about them, and say which candidate you mean.", labels.of(r.Also), whyWords[r.AlsoWhy])
+	}
+	switch {
+	case len(r.Plural) > 0:
+		parts := make([]string, len(r.Plural))
+		for i, id := range r.Plural {
+			parts[i] = labels.of(id)
+		}
+		fmt.Fprintf(&b, "\n\"Them\", \"both\" or \"which one\" means %s (who this chat is about).", joinAnd(parts))
+	case r.OnPage != "" && (r.Meant == "" || onPageOnly):
+		fmt.Fprintf(&b, "\n%s is the candidate open on the recruiter's screen: \"this candidate\", \"him\" or \"her\" means them.", labels.of(r.OnPage))
+	case r.OnPage != "" && r.OnPage != r.Meant && r.OnPage != r.Also:
+		fmt.Fprintf(&b, "\n%s is the candidate open on the recruiter's screen.", labels.of(r.OnPage))
+	}
+	return b.String()
+}
+
+// joinAnd is "a, b and c".
+func joinAnd(parts []string) string {
+	if len(parts) < 2 {
+		return strings.Join(parts, "")
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
 // readSections is what the AI sees of the candidates read (none: nothing).
 func readSections(r *Read, labels Labels) []Section {
 	if r == nil || len(r.People) == 0 {
@@ -154,9 +213,7 @@ func readSections(r *Read, labels Labels) []Section {
 		b.WriteString(" and their newest CV's text")
 	}
 	b.WriteString("). Answer about them by these labels.")
-	if r.OnPage != "" {
-		fmt.Fprintf(&b, "\n%s is the candidate open on the recruiter's screen: \"this candidate\", \"him\" or \"her\" means them.", labels.of(r.OnPage))
-	}
+	b.WriteString(meantText(r, labels))
 	if r.Job != nil {
 		b.WriteString("\nThe open job the question names follows: weigh them against it.")
 	}

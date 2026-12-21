@@ -50,6 +50,7 @@ func (h *HTTP) GetCatchUp(ctx context.Context, req api.GetCatchUpRequestObject) 
 func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObject) (api.AskAssistantResponseObject, error) {
 	b := req.Body
 	q := Question{SubjectType: string(b.SubjectType), SubjectID: b.SubjectId, Kind: string(b.Kind), Question: b.Question, OnPage: deref(b.CandidateId), Document: deref(b.DocumentId)}
+	q.Dropped = b.Dropped != nil && *b.Dropped
 	if b.OnScreen != nil {
 		q.Screen = &Screen{Type: string(b.OnScreen.Type), ID: b.OnScreen.Id}
 	}
@@ -102,8 +103,20 @@ func answerToAPI(r store.AssistantAnswer, names map[string]string) api.Assistant
 	return api.AssistantAnswer{
 		Id: r.ID, SubjectType: api.AssistantSubjectType(r.SubjectType), SubjectId: r.SubjectID, Kind: api.AssistantKind(r.Kind),
 		Question: apiconv.OrNull(r.Question), Status: api.AssistantAnswerStatus(r.Status), Answer: apiconv.OrNull(r.Answer),
-		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), People: peopleToAPI(r.People, names), Actions: actionsToAPI(r.Actions), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
+		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), People: peopleToAPI(r.People, names), Actions: actionsToAPI(r.Actions), Dropped: droppedToAPI(r.Dropped), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
 	}
+}
+
+// droppedToAPI is the record dropped on Bola for an answer (its "Dropped:"
+// chip after a reload), its kind from its id; nil for none.
+func droppedToAPI(id *string) *api.AssistantDropped {
+	if id == nil {
+		return nil
+	}
+	if k := idKind(*id); k != "" {
+		return &api.AssistantDropped{Kind: api.AssistantDroppedKind(k), Id: *id}
+	}
+	return nil
 }
 
 func catchUpToAPI(c Plain) api.AssistantCatchUp {

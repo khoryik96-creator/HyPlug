@@ -186,6 +186,9 @@ type AssistantAnswer struct {
 	Read         *string
 	People       []string
 	Actions      []byte
+	Focus        []byte
+	Dropped      *string
+	QuestionAi   *string
 }
 
 type AssistantEmail struct {

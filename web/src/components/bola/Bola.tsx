@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Permission } from "../../api/client";
 import { BolaBall } from "./BolaBall";
 import { BolaChat, useBolaChat } from "./BolaChat";
-import type { DropAsk } from "./bolaDrop";
+import { type DropAsk, MANY_NOTE } from "./bolaDrop";
 import { BolaNudgeBubble } from "./BolaNudges";
 import { type BolaSide, saveSide, savedSide } from "./bolaSide";
 import { sideOf } from "./bolaThrow";
@@ -39,12 +39,22 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
     const s = sideOf(p, { w: window.innerWidth, h: window.innerHeight }); // the chat opens on the ball's side
     setSide(s); saveSide(s);
   });
-  const [drop, setDrop] = useState<DropAsk | null>(null); // 1.225.0: the record last dropped, or why it was refused
+  // 1.225.0: the records dropped, asked in turn (1.241.0: at most 3 waiting), or why one was refused (last).
+  const [queue, setQueue] = useState<DropAsk[]>([]);
   const drops = useRef(0);
   const take: DropTake = {
-    onRecord: (rec) => { setOpen(true); setMin(false); setDrop({ nonce: ++drops.current, rec }); },
-    onRefused: (note) => { setOpen(true); setMin(false); setDrop({ nonce: ++drops.current, note }); },
+    onRecord: (rec) => {
+      setOpen(true); setMin(false);
+      setQueue((q) => {
+        const recs = q.filter((d) => "rec" in d);
+        return recs.length >= 3 ? [...recs, { nonce: ++drops.current, note: MANY_NOTE }] : [...recs, { nonce: ++drops.current, rec }];
+      });
+    },
+    onRefused: (note) => { setOpen(true); setMin(false); setQueue((q) => [...q.filter((d) => "rec" in d), { nonce: ++drops.current, note }]); },
   };
+  const head = queue[0] ?? null;
+  const last = queue.at(-1);
+  const waitingNote = last && last !== head && "note" in last ? last.note : null; // shown at once, behind drops still to ask
   const onBall = useBolaDrop(take);
   const dragging = useRecordDragging();
   const nudge = useBolaNudges(permissions, allowed);
@@ -56,7 +66,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const news = nudge.fresh.filter((k) => !quiet.includes(k));
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
-  const close = () => { setOpen(false); setMin(false); setDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
+  const close = () => { setOpen(false); setMin(false); setQueue([]); requestAnimationFrame(() => { ball.current?.focus(); }); };
   return (
     <>
       {/* thrown, it floats above the page; resting while the chat is open, the chat stands in for it */}
@@ -73,7 +83,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       )}
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close}
-          onSide={(s) => { setSide(s); saveSide(s); }} dropped={drop} take={take} nudges={nudge.nudges} zone={nudge.zone} />,
+          onSide={(s) => { setSide(s); saveSide(s); }} dropped={head} dropNote={waitingNote} onDropDone={() => { setQueue((q) => q.slice(1)); }} take={take} nudges={nudge.nudges} zone={nudge.zone} />,
         document.body,
       )}
     </>

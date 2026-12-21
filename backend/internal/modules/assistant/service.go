@@ -120,7 +120,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		}
 		out, err = qs.InsertAnswer(ctx, store.InsertAnswerParams{
 			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: c.usedCV || slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
-			Read: read, People: orEmpty(c.labels),
+			Read: read, People: orEmpty(c.labels), Focus: marshalFocus(c.focus), Dropped: c.dropped, QuestionAi: c.questionAI,
 		})
 		if err != nil {
 			return err
@@ -131,6 +131,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		}
 		job := api.AssistantAskJob{
 			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(question), Sections: toAPISections(sections), Ai: ai,
+			Records: recordsToAPI(c.records),
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err
@@ -232,7 +233,16 @@ func (s *Service) answered(ctx context.Context, tx pgx.Tx, job jobqueue.Job) err
 	} else if params.Answer == nil {
 		params.Status, params.Error = "failed", clipPtr("The AI gave no answer.", 1000)
 	}
-	if params.Actions, err = s.proposed(ctx, tx, r); err != nil {
+	row, err := store.New(tx).QueuedAnswer(ctx, r.AnswerId)
+	gone := database.IsNoRows(err)
+	if err != nil && !gone {
+		return err
+	}
+	if !gone && row.SubjectType == SubjectChat && params.Answer != nil { // Bola never exports: whatever the AI wrote
+		text, _ := NoExport(*params.Answer, recordsFromAPI(r.Records))
+		params.Answer = &text
+	}
+	if params.Actions, err = proposed(r, row.People, gone); err != nil {
 		return err
 	}
 	asker, err := store.New(tx).SaveAnswer(ctx, params)
