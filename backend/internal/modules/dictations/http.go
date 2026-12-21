@@ -83,6 +83,24 @@ func (h *HTTP) GetDictation(ctx context.Context, r api.GetDictationRequestObject
 	return api.GetDictation200JSONResponse(d), nil
 }
 
+// RetryDictation handles POST /v1/dictations/{dictationId}/retry.
+func (h *HTTP) RetryDictation(ctx context.Context, r api.RetryDictationRequestObject) (api.RetryDictationResponseObject, error) {
+	wait := DefaultWait
+	if r.Body != nil && r.Body.WaitSeconds != nil {
+		n := *r.Body.WaitSeconds
+		if n < MinWaitSeconds || n > MaxWaitSeconds {
+			return nil, apperr.Validation(apperr.FieldErrors{{Field: "waitSeconds",
+				Message: fmt.Sprintf("must be a whole number of seconds from %d to %d", MinWaitSeconds, MaxWaitSeconds)}})
+		}
+		wait = time.Duration(n) * time.Second
+	}
+	d, err := h.svc.Retry(ctx, authz.MustFromContext(ctx), r.DictationId, wait)
+	if err != nil {
+		return nil, err
+	}
+	return api.RetryDictation202JSONResponse(d), nil
+}
+
 func readError(err error) error {
 	if _, ok := apperr.As(err); ok {
 		return err

@@ -19,6 +19,21 @@ SET status = @status, text = sqlc.narg(text), error = sqlc.narg(error), seconds 
     storage_key = NULL, finished_at = now()
 WHERE id = @id;
 
+-- name: FailDictationKeepingRecording :exec
+-- Not read for a passing reason (too late: the speech reader busy or
+-- restarting): why, with the recording kept so it can be read again.
+UPDATE dictation
+SET status = 'failed', text = NULL, error = @error, seconds = NULL, finished_at = now()
+WHERE id = @id;
+
+-- name: RetryDictation :one
+-- One of the person's own dictations that failed with its recording kept,
+-- being read again.
+UPDATE dictation
+SET status = 'reading', error = NULL, finished_at = NULL
+WHERE id = @id AND created_by = app_current_user() AND status = 'failed' AND storage_key IS NOT NULL
+RETURNING *;
+
 -- name: OldDictations :many
 -- Dictations made over an hour ago (their recordings, if any left, to delete).
 SELECT id, storage_key FROM dictation WHERE created_at < now() - interval '1 hour';

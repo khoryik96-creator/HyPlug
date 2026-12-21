@@ -27,6 +27,24 @@ func (q *Queries) DeleteOldSorts(ctx context.Context) error {
 	return err
 }
 
+const failDictationKeepingRecording = `-- name: FailDictationKeepingRecording :exec
+UPDATE dictation
+SET status = 'failed', text = NULL, error = $1, seconds = NULL, finished_at = now()
+WHERE id = $2
+`
+
+type FailDictationKeepingRecordingParams struct {
+	Error *string
+	ID    string
+}
+
+// Not read for a passing reason (too late: the speech reader busy or
+// restarting): why, with the recording kept so it can be read again.
+func (q *Queries) FailDictationKeepingRecording(ctx context.Context, arg FailDictationKeepingRecordingParams) error {
+	_, err := q.db.Exec(ctx, failDictationKeepingRecording, arg.Error, arg.ID)
+	return err
+}
+
 const finishDictation = `-- name: FinishDictation :exec
 UPDATE dictation
 SET status = $1, text = $2, error = $3, seconds = $4,
@@ -258,4 +276,32 @@ func (q *Queries) OldDictations(ctx context.Context) ([]OldDictationsRow, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const retryDictation = `-- name: RetryDictation :one
+UPDATE dictation
+SET status = 'reading', error = NULL, finished_at = NULL
+WHERE id = $1 AND created_by = app_current_user() AND status = 'failed' AND storage_key IS NOT NULL
+RETURNING id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at
+`
+
+// One of the person's own dictations that failed with its recording kept,
+// being read again.
+func (q *Queries) RetryDictation(ctx context.Context, id string) (Dictation, error) {
+	row := q.db.QueryRow(ctx, retryDictation, id)
+	var i Dictation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Language,
+		&i.StorageKey,
+		&i.Text,
+		&i.Error,
+		&i.Seconds,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }

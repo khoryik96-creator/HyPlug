@@ -139,6 +139,7 @@ func toAPI(r store.Dictation) api.Dictation {
 		out.Error.Set(*r.Error)
 		out.Silent = r.Status == "failed" && *r.Error == nothingHeard
 	}
+	out.Retryable = r.Status == "failed" && r.StorageKey != nil // failed for a passing reason, its recording kept
 	if r.Seconds != nil {
 		out.Seconds.Set(float32(*r.Seconds))
 	}

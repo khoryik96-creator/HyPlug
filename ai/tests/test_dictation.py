@@ -146,6 +146,7 @@ def test_the_job_answers_with_the_text_and_never_without_a_model() -> None:
     assert isinstance(answer.payload, DictationTranscribedJob)
     assert answer.payload.text is None
     assert answer.payload.error == dictation_transcribe.NOT_SET_UP
+    assert answer.payload.temporary is None, "for good: the recording is deleted"
 
 
 def test_a_recording_its_sender_stopped_waiting_for_is_passed_over_unread() -> None:
@@ -170,6 +171,7 @@ def test_a_recording_its_sender_stopped_waiting_for_is_passed_over_unread() -> N
     (answer,) = dictation_transcribe.run(late, deps, now=after)
     assert isinstance(answer.payload, DictationTranscribedJob)
     assert answer.payload.error == dictation_transcribe.TOO_LATE
+    assert answer.payload.temporary is True, "a passing reason: the API keeps the recording to read again"
     assert answer.payload.text is None
     assert fetched == []
 
