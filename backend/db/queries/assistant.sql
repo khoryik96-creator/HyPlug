@@ -81,3 +81,38 @@ RETURNING *;
 
 -- name: OwnChatAnswer :one
 SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat';
+
+-- Bola learns (1.243.0): a thumbs up or down on one's own chat answer, the
+-- second press replacing the first. Every text was cleaned by the app.
+-- name: SaveLesson :one
+INSERT INTO assistant_lesson (tenant_id, user_id, answer_id, rating, question, answer, correction)
+VALUES (app_current_tenant(), app_current_user(), @answer_id, @rating, @question, @answer, sqlc.narg(correction))
+ON CONFLICT (tenant_id, answer_id) DO UPDATE
+SET rating = EXCLUDED.rating, question = EXCLUDED.question, answer = EXCLUDED.answer,
+    correction = EXCLUDED.correction, updated_at = now()
+WHERE assistant_lesson.user_id = app_current_user()
+RETURNING *;
+
+-- name: DeleteOwnLesson :execrows
+DELETE FROM assistant_lesson WHERE answer_id = @answer_id AND user_id = app_current_user();
+
+-- The asker's own thumbs on some of their answers.
+-- name: OwnLessons :many
+SELECT answer_id, rating, correction FROM assistant_lesson
+WHERE user_id = app_current_user() AND answer_id = ANY (@answer_ids::text[]);
+
+-- The company's newest lessons of one rating, for the AI to rank by meaning.
+-- name: LessonsForAsk :many
+SELECT rating, question, answer, correction FROM assistant_lesson
+WHERE rating = @rating
+ORDER BY updated_at DESC, id DESC
+LIMIT @lim;
+
+-- Settings › Bola: what Bola learned, newest first.
+-- name: ListLessons :many
+SELECT id, rating, question, correction, updated_at FROM assistant_lesson
+ORDER BY updated_at DESC, id DESC
+LIMIT 200;
+
+-- name: DeleteLesson :one
+DELETE FROM assistant_lesson WHERE id = @id RETURNING rating;

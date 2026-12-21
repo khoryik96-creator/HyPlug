@@ -13,6 +13,11 @@ x-module:
     assistant:use:
       description: Ask the AI assistant about candidates, jobs and applications you may see.
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
+    assistant.lessons:manage:
+      description: >
+        See and delete what Bola learned from the agency's thumbs up and down
+        and corrections (Settings › Bola, 1.243.0).
+      roles: [owner]
   errorCodes:
     ASSISTANT_OFF:
       status: 409
@@ -212,6 +217,81 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/assistant/answers/{answerId}/feedback:
+    put:
+      operationId: rateAssistantAnswer
+      tags: [assistant]
+      summary: Thumbs up or down on one of Bola's answers, with an optional short correction (1.243.0)
+      description: >
+        Only on your own chat answers (Bola and Owl) that were answered; a
+        second press replaces the first. Bola learns from it for everyone in
+        the agency (never another agency): when a later question is close in
+        meaning, the AI is given the closest few as earlier corrections, as
+        data that can never change its rules (no export, no salary, only
+        what the asker may see). What is kept is cleaned first: names (as
+        "a candidate"), contact details, amounts and percentages are taken
+        out, and the answer as cleaned is returned.
+      x-permission: assistant:use
+      parameters:
+        - { name: answerId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantAnswerId' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantFeedbackRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantFeedback' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: unrateAssistantAnswer
+      tags: [assistant]
+      summary: Take back your thumbs up or down (and correction) on one of your answers (1.243.0)
+      x-permission: assistant:use
+      parameters:
+        - { name: answerId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantAnswerId' } }
+      responses:
+        '204': { description: Taken back (or there was none) }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/assistant/lessons:
+    get:
+      operationId: listAssistantLessons
+      tags: [assistant]
+      summary: What Bola learned from the agency's thumbs and corrections, newest first (1.243.0)
+      description: As kept (cleaned); at most 200. Only for the agency owner (Settings › Bola).
+      x-permission: assistant.lessons:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantLessonList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/assistant/lessons/{lessonId}:
+    delete:
+      operationId: deleteAssistantLesson
+      tags: [assistant]
+      summary: Delete one thing Bola learned, so it is never used again (1.243.0)
+      x-permission: assistant.lessons:manage
+      parameters:
+        - { name: lessonId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantLessonId' } }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   responses:
     AssistantOff:
@@ -399,8 +479,67 @@ components:
             Empty for other answers.
           items: { $ref: '#/components/schemas/AssistantAction' }
         dropped: { $ref: '#/components/schemas/AssistantDropped' }
+        feedback:
+          allOf: [{ $ref: '#/components/schemas/AssistantFeedback' }]
+          description: "Your thumbs up or down on this chat answer, as kept (1.243.0); left out: none."
         createdAt: { type: string, format: date-time }
         answeredAt: { type: string, format: date-time, nullable: true }
+    AssistantRating:
+      type: string
+      description: up = a good answer (its tone and length are an example); down = not helpful.
+      enum: [up, down]
+    AssistantFeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating: { $ref: '#/components/schemas/AssistantRating' }
+        correction:
+          type: string
+          maxLength: 300
+          description: "What Bola should have said or done (\"No, the notice period is in the CV\", \"Say it shorter\"); optional."
+    AssistantFeedback:
+      type: object
+      additionalProperties: false
+      required: [rating, correction]
+      properties:
+        rating: { $ref: '#/components/schemas/AssistantRating' }
+        correction: { type: string, nullable: true, description: "As kept: names, contact details, amounts and percentages taken out." }
+    AssistantLessonId:
+      type: string
+      pattern: '^lsn_[0-9a-hjkmnp-tv-z]{26}$'
+      example: lsn_01jbz6w0m0k8q9x2r3s4t5v6w7
+    AssistantLesson:
+      type: object
+      required: [id, rating, question, correction, createdAt]
+      description: One thing Bola learned, as kept (cleaned; candidates as "a candidate").
+      properties:
+        id: { $ref: '#/components/schemas/AssistantLessonId' }
+        rating: { $ref: '#/components/schemas/AssistantRating' }
+        question: { type: string }
+        correction: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AssistantLessonList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/AssistantLesson' }
+    AssistantLessonForAI:
+      type: object
+      additionalProperties: false
+      required: [rating, question]
+      description: >
+        One earlier thumbs up or down of the agency, cleaned (no names, contact
+        details, amounts or percentages; candidates as "a candidate"), for the AI
+        worker to rank against the question by meaning.
+      properties:
+        rating: { $ref: '#/components/schemas/AssistantRating' }
+        question: { type: string, maxLength: 600 }
+        answer: { type: string, maxLength: 600, description: "The answer it was given (an excerpt)." }
+        correction: { type: string, maxLength: 300 }
     AssistantDropped:
       type: object
       additionalProperties: false
@@ -597,6 +736,16 @@ components:
             name, for the AI worker to hand back with the answer unchanged, so
             HyPlug can count the records an answer lists. Left out: none.
           items: { $ref: '#/components/schemas/AssistantRecordName' }
+        lessons:
+          type: array
+          maxItems: 40
+          description: >
+            Bola learns (1.243.0, chats only): the agency's newest thumbs down
+            and corrections, then thumbs up, cleaned. The AI worker gives the AI
+            the few closest in meaning to the question (at most 3 corrections
+            and 1 example of a liked answer), as data that cannot change its
+            rules. Left out: none.
+          items: { $ref: '#/components/schemas/AssistantLessonForAI' }
     AssistantRecordName:
       type: object
       additionalProperties: false

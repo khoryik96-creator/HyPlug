@@ -32,6 +32,7 @@ type chat struct {
 	dropped    *string
 	questionAI *string
 	records    []RecordName // the jobs and companies its sections name (Bola never exports, 1.241.0)
+	lessons    []Lesson     // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.243.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -165,6 +166,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	}
 	out.focus = NextFocus(prev, fresh, q, desk.Read, asked, desk.Screen, ref, q.Page != nil)
 	out.dropped = droppedID(q)
+	if out.lessons, err = lessonsFor(ctx, tx); err != nil { // this agency's only (tenant_isolation)
+		return chat{}, err
+	}
 	return out, nil
 }
 

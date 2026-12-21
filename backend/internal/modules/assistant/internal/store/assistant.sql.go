@@ -60,6 +60,29 @@ func (q *Queries) DeleteChatAnswer(ctx context.Context, id string) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const deleteLesson = `-- name: DeleteLesson :one
+DELETE FROM assistant_lesson WHERE id = $1 RETURNING rating
+`
+
+func (q *Queries) DeleteLesson(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, deleteLesson, id)
+	var rating string
+	err := row.Scan(&rating)
+	return rating, err
+}
+
+const deleteOwnLesson = `-- name: DeleteOwnLesson :execrows
+DELETE FROM assistant_lesson WHERE answer_id = $1 AND user_id = app_current_user()
+`
+
+func (q *Queries) DeleteOwnLesson(ctx context.Context, answerID string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOwnLesson, answerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const forgetAnswers = `-- name: ForgetAnswers :exec
 DELETE FROM assistant_answer WHERE subject_type = $1 AND subject_id = ANY ($2::text[])
 `
@@ -193,6 +216,51 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 	return i, err
 }
 
+const lessonsForAsk = `-- name: LessonsForAsk :many
+SELECT rating, question, answer, correction FROM assistant_lesson
+WHERE rating = $1
+ORDER BY updated_at DESC, id DESC
+LIMIT $2
+`
+
+type LessonsForAskParams struct {
+	Rating string
+	Lim    int32
+}
+
+type LessonsForAskRow struct {
+	Rating     string
+	Question   string
+	Answer     string
+	Correction *string
+}
+
+// The company's newest lessons of one rating, for the AI to rank by meaning.
+func (q *Queries) LessonsForAsk(ctx context.Context, arg LessonsForAskParams) ([]LessonsForAskRow, error) {
+	rows, err := q.db.Query(ctx, lessonsForAsk, arg.Rating, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LessonsForAskRow
+	for rows.Next() {
+		var i LessonsForAskRow
+		if err := rows.Scan(
+			&i.Rating,
+			&i.Question,
+			&i.Answer,
+			&i.Correction,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAnswers = `-- name: ListAnswers :many
 SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
@@ -246,6 +314,47 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 			&i.Focus,
 			&i.Dropped,
 			&i.QuestionAi,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLessons = `-- name: ListLessons :many
+SELECT id, rating, question, correction, updated_at FROM assistant_lesson
+ORDER BY updated_at DESC, id DESC
+LIMIT 200
+`
+
+type ListLessonsRow struct {
+	ID         string
+	Rating     string
+	Question   string
+	Correction *string
+	UpdatedAt  time.Time
+}
+
+// Settings › Bola: what Bola learned, newest first.
+func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
+	rows, err := q.db.Query(ctx, listLessons)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLessonsRow
+	for rows.Next() {
+		var i ListLessonsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Rating,
+			&i.Question,
+			&i.Correction,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -338,6 +447,38 @@ func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer
 	return i, err
 }
 
+const ownLessons = `-- name: OwnLessons :many
+SELECT answer_id, rating, correction FROM assistant_lesson
+WHERE user_id = app_current_user() AND answer_id = ANY ($1::text[])
+`
+
+type OwnLessonsRow struct {
+	AnswerID   string
+	Rating     string
+	Correction *string
+}
+
+// The asker's own thumbs on some of their answers.
+func (q *Queries) OwnLessons(ctx context.Context, answerIds []string) ([]OwnLessonsRow, error) {
+	rows, err := q.db.Query(ctx, ownLessons, answerIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OwnLessonsRow
+	for rows.Next() {
+		var i OwnLessonsRow
+		if err := rows.Scan(&i.AnswerID, &i.Rating, &i.Correction); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queuedAnswer = `-- name: QueuedAnswer :one
 SELECT subject_type, people FROM assistant_answer WHERE id = $1 AND status = 'queued'
 `
@@ -427,4 +568,48 @@ func (q *Queries) SaveEmail(ctx context.Context, arg SaveEmailParams) (string, e
 	var user_id string
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const saveLesson = `-- name: SaveLesson :one
+INSERT INTO assistant_lesson (tenant_id, user_id, answer_id, rating, question, answer, correction)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5)
+ON CONFLICT (tenant_id, answer_id) DO UPDATE
+SET rating = EXCLUDED.rating, question = EXCLUDED.question, answer = EXCLUDED.answer,
+    correction = EXCLUDED.correction, updated_at = now()
+WHERE assistant_lesson.user_id = app_current_user()
+RETURNING id, tenant_id, user_id, answer_id, rating, question, answer, correction, created_at, updated_at
+`
+
+type SaveLessonParams struct {
+	AnswerID   string
+	Rating     string
+	Question   string
+	Answer     string
+	Correction *string
+}
+
+// Bola learns (1.243.0): a thumbs up or down on one's own chat answer, the
+// second press replacing the first. Every text was cleaned by the app.
+func (q *Queries) SaveLesson(ctx context.Context, arg SaveLessonParams) (AssistantLesson, error) {
+	row := q.db.QueryRow(ctx, saveLesson,
+		arg.AnswerID,
+		arg.Rating,
+		arg.Question,
+		arg.Answer,
+		arg.Correction,
+	)
+	var i AssistantLesson
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.AnswerID,
+		&i.Rating,
+		&i.Question,
+		&i.Answer,
+		&i.Correction,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

@@ -1,0 +1,243 @@
+package assistant
+
+// Bola learns (1.243.0): thumbs up and down on one's own chat answers (Bola
+// and Owl), each kept cleaned as one of the agency's lessons; the newest go
+// with each chat question (bola_lessons.go); the owner sees and deletes them
+// (Settings › Bola). Audit entries say which answer and rating only: never
+// the question, the answer or the correction.
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+)
+
+// Feedback is a thumbs up or down on an answer, as kept.
+type Feedback struct {
+	Rating     string
+	Correction *string
+}
+
+// Rate keeps the asker's thumbs up or down on one of their own answered chat
+// answers, with an optional correction, cleaned (LessonText); a second press
+// replaces the first. Not their own answered chat answer: not found.
+func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating string, correction *string) (out Feedback, err error) {
+	if rating != RatingUp && rating != RatingDown {
+		return out, apperr.Validation(apperr.FieldErrors{{Field: "rating", Message: "up or down"}})
+	}
+	typed := strings.TrimSpace(deref(correction))
+	if len([]rune(typed)) > MaxLessonCorrection {
+		return out, apperr.Validation(apperr.FieldErrors{{Field: "correction", Message: "at most 300 characters"}})
+	}
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		own, err := q.OwnChatAnswer(ctx, answerID)
+		if database.IsNoRows(err) || err == nil && (own.Status != "done" || own.Answer == nil) {
+			return apperr.NotFound("answer")
+		}
+		if err != nil {
+			return err
+		}
+		names, err := s.lessonNames(ctx, tx, p, own, typed != "" || own.QuestionAi == nil)
+		if err != nil {
+			return err
+		}
+		question := own.QuestionAi
+		if question == nil {
+			question = own.Question
+		}
+		params := store.SaveLessonParams{AnswerID: own.ID, Rating: rating,
+			Question: LessonText(deref(question), names, MaxLessonQuestion), Answer: LessonText(deref(own.Answer), names, MaxLessonAnswer)}
+		if params.Question == "" {
+			params.Question = "(a question)"
+		}
+		if c := LessonText(typed, names, MaxLessonCorrection); c != "" {
+			params.Correction = &c
+		}
+		row, err := q.SaveLesson(ctx, params)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("answer")
+		}
+		if err != nil {
+			return err
+		}
+		out = Feedback{Rating: row.Rating, Correction: row.Correction}
+		return audit.Record(ctx, tx, audit.Entry{ // never the words
+			Action: "assistant.answer_rated", EntityType: "assistant_answer", EntityID: own.ID,
+			Changes: map[string]any{"rating": rating, "corrected": row.Correction != nil},
+		})
+	})
+	return out, err
+}
+
+// lessonNames are the names to take out of a lesson: those of the answer's
+// candidates, and (when what was typed may name others) of the asker's desk.
+func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer, typed bool) (map[string]string, error) {
+	names := map[string]string{}
+	if s.deps.Desk == nil {
+		return names, nil
+	}
+	if len(own.People) > 0 {
+		got, err := s.deps.Desk.Names(ctx, tx, own.People)
+		if err != nil {
+			return nil, err
+		}
+		for id, n := range got {
+			names[id] = n
+		}
+	}
+	if typed {
+		desk, err := s.deps.Desk.Desk(ctx, tx, p)
+		if err != nil {
+			return nil, err
+		}
+		for id, n := range desk.Names {
+			names[id] = n
+		}
+	}
+	return names, nil
+}
+
+// Unrate takes back the asker's thumbs on one of their own chat answers.
+func (s *Service) Unrate(ctx context.Context, p authz.Principal, answerID string) error {
+	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if _, err := q.OwnChatAnswer(ctx, answerID); database.IsNoRows(err) {
+			return apperr.NotFound("answer")
+		} else if err != nil {
+			return err
+		}
+		n, err := q.DeleteOwnLesson(ctx, answerID)
+		if err != nil || n == 0 {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "assistant.answer_unrated", EntityType: "assistant_answer", EntityID: answerID})
+	})
+}
+
+// LessonRow is one thing Bola learned, for Settings › Bola.
+type LessonRow = store.ListLessonsRow
+
+// Lessons lists what Bola learned in the company, newest first.
+func (s *Service) Lessons(ctx context.Context, p authz.Principal) (out []LessonRow, err error) {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		out, err = store.New(tx).ListLessons(ctx)
+		return err
+	})
+	return out, err
+}
+
+// DeleteLesson deletes one thing Bola learned: never used again.
+func (s *Service) DeleteLesson(ctx context.Context, p authz.Principal, id string) error {
+	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		rating, err := store.New(tx).DeleteLesson(ctx, id)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("lesson")
+		}
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "assistant.lesson_deleted", EntityType: "assistant_lesson", EntityID: id,
+			Changes: map[string]any{"rating": rating}})
+	})
+}
+
+// lessonsFor are the company's lessons that go with a chat question: the
+// newest thumbs down and corrections, then the newest thumbs up.
+func lessonsFor(ctx context.Context, tx pgx.Tx) ([]Lesson, error) {
+	var out []Lesson
+	for _, r := range []struct {
+		rating string
+		n      int32
+	}{{RatingDown, lessonsDown}, {RatingUp, lessonsUp}} {
+		rows, err := store.New(tx).LessonsForAsk(ctx, store.LessonsForAskParams{Rating: r.rating, Lim: r.n})
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			out = append(out, Lesson{Rating: row.Rating, Question: row.Question, Answer: row.Answer, Correction: row.Correction})
+		}
+	}
+	return out, nil
+}
+
+// ownFeedback is the asker's thumbs on the given answers, by answer id.
+func ownFeedback(ctx context.Context, tx pgx.Tx, rows []store.AssistantAnswer) (map[string]Feedback, error) {
+	ids := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if r.SubjectType == SubjectChat {
+			ids = append(ids, r.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	got, err := store.New(tx).OwnLessons(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]Feedback, len(got))
+	for _, g := range got {
+		out[g.AnswerID] = Feedback{Rating: g.Rating, Correction: g.Correction}
+	}
+	return out, nil
+}
+
+func feedbackToAPI(f Feedback) api.AssistantFeedback {
+	return api.AssistantFeedback{Rating: api.AssistantRating(f.Rating), Correction: apiconv.OrNull(f.Correction)}
+}
+
+func lessonsToAPI(in []Lesson) *[]api.AssistantLessonForAI {
+	if out := LessonsForAI(in); len(out) > 0 {
+		return &out
+	}
+	return nil
+}
+
+// RateAssistantAnswer handles PUT /v1/assistant/answers/{answerId}/feedback.
+func (h *HTTP) RateAssistantAnswer(ctx context.Context, req api.RateAssistantAnswerRequestObject) (api.RateAssistantAnswerResponseObject, error) {
+	f, err := h.svc.Rate(ctx, authz.MustFromContext(ctx), req.AnswerId, string(req.Body.Rating), req.Body.Correction)
+	if err != nil {
+		return nil, err
+	}
+	return api.RateAssistantAnswer200JSONResponse(feedbackToAPI(f)), nil
+}
+
+// UnrateAssistantAnswer handles DELETE /v1/assistant/answers/{answerId}/feedback.
+func (h *HTTP) UnrateAssistantAnswer(ctx context.Context, req api.UnrateAssistantAnswerRequestObject) (api.UnrateAssistantAnswerResponseObject, error) {
+	if err := h.svc.Unrate(ctx, authz.MustFromContext(ctx), req.AnswerId); err != nil {
+		return nil, err
+	}
+	return api.UnrateAssistantAnswer204Response{}, nil
+}
+
+// ListAssistantLessons handles GET /v1/assistant/lessons.
+func (h *HTTP) ListAssistantLessons(ctx context.Context, _ api.ListAssistantLessonsRequestObject) (api.ListAssistantLessonsResponseObject, error) {
+	rows, err := h.svc.Lessons(ctx, authz.MustFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out := api.AssistantLessonList{Items: make([]api.AssistantLesson, len(rows))}
+	for i, r := range rows {
+		out.Items[i] = api.AssistantLesson{Id: r.ID, Rating: api.AssistantRating(r.Rating), Question: r.Question,
+			Correction: apiconv.OrNull(r.Correction), CreatedAt: r.UpdatedAt}
+	}
+	return api.ListAssistantLessons200JSONResponse(out), nil
+}
+
+// DeleteAssistantLesson handles DELETE /v1/assistant/lessons/{lessonId}.
+func (h *HTTP) DeleteAssistantLesson(ctx context.Context, req api.DeleteAssistantLessonRequestObject) (api.DeleteAssistantLessonResponseObject, error) {
+	if err := h.svc.DeleteLesson(ctx, authz.MustFromContext(ctx), req.LessonId); err != nil {
+		return nil, err
+	}
+	return api.DeleteAssistantLesson204Response{}, nil
+}
