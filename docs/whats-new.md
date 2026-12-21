@@ -21,7 +21,8 @@ number is not the top one here.
 
 ## 1.247.0
 
-- Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy. It opens even when the candidate already has the most formatted CVs; the version before your edit goes to the Bin, as for CVs HyPlug made.
+- Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy.
+- It opens even when the candidate already has the most formatted CVs. The version before your edit goes to the Bin, as for CVs HyPlug made.
 
 ## 1.244.0
 
