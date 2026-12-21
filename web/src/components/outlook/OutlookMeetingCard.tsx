@@ -50,10 +50,10 @@ export function meetingWhen(m: Pick<Meeting, "start" | "end" | "allDay">, timeZo
 }
 
 const ANSWERED: Record<string, string> = { accepted: "You accepted", tentative: "You tentatively accepted", declined: "You declined" };
-const BUTTONS: { answer: Answer; label: string; icon: ReactNode }[] = [
-  { answer: "accept", label: "Accept", icon: <CheckIcon /> },
-  { answer: "tentative", label: "Tentative", icon: <span className="outlook-meeting-maybe" aria-hidden="true">?</span> },
-  { answer: "decline", label: "Decline", icon: <CloseIcon /> },
+const BUTTONS: { answer: Answer; given: Meeting["response"]; label: string; icon: ReactNode }[] = [
+  { answer: "accept", given: "accepted", label: "Accept", icon: <CheckIcon /> },
+  { answer: "tentative", given: "tentative", label: "Tentative", icon: <span className="outlook-meeting-maybe" aria-hidden="true">?</span> },
+  { answer: "decline", given: "declined", label: "Decline", icon: <CloseIcon /> },
 ];
 
 /** A place to look up on a map (not an online meeting or a link). */
@@ -103,7 +103,7 @@ export function OutlookMeetingCard({ messageId, meeting, timeZone }: { messageId
       {asking && <>
         <div className="outlook-meeting-actions" role="group" aria-label="Respond to the invitation">
           {BUTTONS.map((b) => <button key={b.answer} type="button" className={`doc-btn outlook-meeting-${b.answer}`} disabled={send.isPending}
-            aria-busy={send.isPending && send.variables === b.answer} onClick={() => { send.mutate(b.answer); }}>
+            aria-busy={send.isPending && send.variables === b.answer} aria-pressed={changing ? meeting.response === b.given : undefined} onClick={() => { send.mutate(b.answer); }}>
             {send.isPending && send.variables === b.answer ? <span className="outlook-meeting-spinner" aria-hidden="true" /> : b.icon} {b.label}
           </button>)}
           {!noteOpen && <button type="button" className="link" disabled={send.isPending} onClick={() => { setNoteOpen(true); }}>Add a note</button>}

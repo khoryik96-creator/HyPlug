@@ -23,6 +23,7 @@
 .outlook-meeting-actions .doc-btn { min-width: 6.4rem; justify-content: center; }
 .outlook-meeting-actions .outlook-meeting-accept { color: #15803d; }
 .outlook-meeting-actions .outlook-meeting-decline { color: #b91c1c; }
+.outlook-meeting-actions .doc-btn[aria-pressed="true"] { background: var(--accent-soft, #ede7fc); border-color: var(--accent, #7352d8); }
 .outlook-meeting-actions .doc-btn:disabled { opacity: .65; cursor: default; }
 .outlook-meeting-actions button.link { margin-left: .3rem; font-size: .85rem; }
 .outlook-meeting-maybe { display: inline-flex; width: 1rem; justify-content: center; font-weight: 800; }

@@ -280,6 +280,14 @@ func TestOutlookMeetingInvitationErrorsSayWhy(t *testing.T) {
 	r = answerInvite(a, token, id, "accept", "")
 	assert.Equal(t, 409, r.Status, "%s", r.Body)
 	assert.Equal(t, api.ErrorCodeOUTLOOKMEETINGREFUSED, code(r))
+	// No answer from Microsoft: it may have been sent, so it says to check Outlook.
+	g.mu.Lock()
+	g.status = http.StatusServiceUnavailable
+	g.mu.Unlock()
+	r = answerInvite(a, token, id, "accept", "")
+	assert.Equal(t, 503, r.Status, "%s", r.Body)
+	assert.Equal(t, api.ErrorCodeOUTLOOKUNAVAILABLE, code(r))
+	assert.Contains(t, r.Error().Error.Message, "did not confirm")
 	g.mu.Lock()
 	g.status = http.StatusNotFound
 	g.mu.Unlock()

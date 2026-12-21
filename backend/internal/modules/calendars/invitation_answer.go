@@ -28,7 +28,8 @@ import (
 // connection), "other_account" (the calendar is another Microsoft account's
 // than the mailbox), "gone" (the meeting is no longer in the calendar),
 // "refused" (Microsoft refused the answer), "busy" (Microsoft asked to wait;
-// nothing was sent) or "uncertain" (no answer: it may have been sent).
+// nothing was sent), "unreachable" (Microsoft could not be reached before the
+// answer was sent) or "uncertain" (no answer: it may have been sent).
 type InvitationProblem struct {
 	Kind    string
 	Account string // the calendar's account, for "other_account"
@@ -79,15 +80,21 @@ func (s *Service) answerInvitation(ctx context.Context, p authz.Principal, mailb
 			return &InvitationProblem{Kind: "other_account", Account: c.Address}
 		}
 		token, err := s.access(ctx, conn, c)
-		if needsReconnect(err) {
+		var provider *providerError
+		switch {
+		case needsReconnect(err):
 			return &InvitationProblem{Kind: "not_connected"}
-		}
-		if err != nil {
+		case errors.As(err, &provider):
+			return &InvitationProblem{Kind: "unreachable"} // signing in again failed: nothing was sent
+		case err != nil:
 			return err
 		}
 		_, err = s.request(ctx, http.MethodPost, s.graph("/me/events/"+url.PathEscape(eventID)+"/"+operation), token, body, "")
 		return invitationFailure(err)
 	})
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &InvitationProblem{Kind: "unreachable"} // waited too long for this user's other Outlook work
+	}
 	if err != nil {
 		return err
 	}

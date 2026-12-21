@@ -288,6 +288,8 @@ func invitationError(err error) error {
 		return apperr.New(api.ErrorCodeOUTLOOKMEETINGREFUSED, "Outlook refused the answer. Open the invitation in Outlook to answer it there.")
 	case "busy":
 		return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, outlookBusyChange)
+	case "unreachable":
+		return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, "Could not reach your Outlook calendar, so the answer was not sent. Try again in a minute.")
 	}
 	return apperr.New(api.ErrorCodeOUTLOOKUNAVAILABLE, "Outlook did not confirm the answer. Check your calendar in Outlook before trying again.")
 }

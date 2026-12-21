@@ -61,6 +61,8 @@ describe("a meeting invitation in Outlook Mail", () => {
     // Changed to a decline, with a note for the organiser.
     post.mockResolvedValue(ok(meeting({ response: "declined" })));
     fireEvent.click(screen.getByRole("button", { name: "Change response" }));
+    expect(screen.getByRole("button", { name: "Accept" }).getAttribute("aria-pressed")).toBe("true"); // the answer given
+    expect(screen.getByRole("button", { name: "Decline" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
     fireEvent.change(screen.getByRole("textbox", { name: /Note to the organiser/ }), { target: { value: " Clashing with an interview, sorry. " } });
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
