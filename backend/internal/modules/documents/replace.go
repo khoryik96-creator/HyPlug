@@ -5,7 +5,7 @@ package documents
 // and its main-CV mark. The one replaced goes to the Bin, unless it is a CV
 // the candidate sent, tagged formatted (first_source): that one is theirs to
 // keep, never purged from the Bin, so it goes back among their own CVs, and
-// the edit takes its formatted slot (1.247.0).
+// the edit takes its formatted slot (1.248.0).
 
 import (
 	"context"

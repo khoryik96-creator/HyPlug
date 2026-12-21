@@ -19,10 +19,27 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.247.0
+## 1.248.0
 
 - Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy.
 - It opens even when the candidate already has the most formatted CVs. The version before your edit goes to the Bin, as for CVs HyPlug made; a CV the candidate sent you goes back among their own CVs, and the main CV stays the main CV.
+
+## 1.247.1
+
+- In Outlook Mail, Escape closes an attachment previewed beside an email even after you click into the PDF or into the message, and you are back at your mail. Scroll, zoom and select text in the PDF with the mouse as before.
+
+## 1.247.0
+
+- A meeting invitation in Outlook Mail now shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline, and Add a note for the organiser. After answering it says "You accepted", with Change response.
+- Answering uses your Outlook calendar (connect it in Calendar with the same Microsoft account), and the meeting shows in HyPlug's calendar after it refreshes.
+
+## 1.246.0
+
+- Change the rows of a table in an email: click in a row of the candidates table (or a pasted one) and use Row above, Row below or Delete row at the end of the toolbar. New rows are empty and look like the others. Tab in the last cell adds a row, Tab moves from cell to cell, and Ctrl+Z undoes.
+
+## 1.245.0
+
+- While you edit a formatted CV, Call notes beside it now shows the AI summary of each recorded call (situation, what they want, notice, concerns, next steps), with the other calls or on its own under Call summary. The summary leaves salary out; the whole recorded call is not shown there.
 
 ## 1.244.0
 

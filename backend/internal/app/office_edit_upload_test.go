@@ -3,7 +3,7 @@ package app_test
 // A formatted CV the agency uploaded (a Word file in its own format) opens in
 // the Word-like editor too (1.238.0): the file it opens is the upload itself,
 // as it is (header, tables, lists and all), and its edit is saved in its
-// place, under its own name, as an edit of one HyPlug made is (1.247.0).
+// place, under its own name, as an edit of one HyPlug made is (1.248.0).
 
 import (
 	"bytes"

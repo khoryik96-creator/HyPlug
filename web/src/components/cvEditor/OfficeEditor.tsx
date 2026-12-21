@@ -5,7 +5,7 @@
 // how it went; this shows that, and offers to open it again when it was not
 // saved (HyPlug keeps that edit, and it is what opens next). A formatted CV
 // the agency uploaded opens too (1.238.0), and its edit is saved in its place
-// in the same way, under its own name (1.247.0). Changes kept from an earlier
+// in the same way, under its own name (1.248.0). Changes kept from an earlier
 // edit (not saved) open in its place: the editor says so, and whose they are
 // (1.240.1).
 import { useQuery, useQueryClient } from "@tanstack/react-query";

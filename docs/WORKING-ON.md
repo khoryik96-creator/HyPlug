@@ -20,6 +20,38 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-search-folder
+- Touches: assistant module (a search offer), web/src/components/bola (offers and actions), folders (add items through its public API), candidate search
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: "find data engineers with Snowflake" runs HyPlug's search, shows the top people, and offers to save them to a new or existing folder; the recruiter confirms. Tests, screenshot, review, PR, merge when green.
+
+### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/ai-match-new-profiles
+- Touches: matching module (possible candidates, scope checks), ai/ (talent ranking, scope check), a job queued when a profile is made, Settings › AI, job page Possible candidates
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: shortlist open jobs by meaning, the AI judges level and function with a reason; a seniority and function guard in the meaning ranking. Tests, screenshot, review, PR, merge when green.
+
+### Recorded calls survive a server update (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/calls-survive-updates
+- Touches: web/src/components/dictation (keep and re-send parts), dictations module (keep a recording that failed for a passing reason), ai/ worker (speech check remembered, drain on stop), deploy/ (ai-worker not rebuilt when unchanged, stop grace period)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
+
+### Paste or drop a client's benefits on Bola to fill its Benefits section (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-benefits
+- Touches: web/src/components/bola (drop and paste), CompanyBenefits form, companies module (read benefits from a document), ai/ (a benefits-reading job)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: Bola reads pasted text or a dropped file into the agency's benefits items; the recruiter reviews the filled-in form and saves. Tests, screenshot, review, PR, merge when green.
+
 ### Editing an uploaded formatted CV saves over it, no "(edited)" copy (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-edit-in-place
@@ -27,35 +59,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: save an uploaded formatted CV's edit in place under its own name; drop the "(edited)" copy, its no-room check and the note. Tests, screenshot, review, PR, merge when green.
-
-### Accept, Tentative and Decline on Outlook meeting invites (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/outlook-meeting-invites
-- Touches: Outlook mail reading (web/src/components/outlook/OutlookReadingPane and its module's contract/handlers), Microsoft Graph events
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: a meeting request shows its time, place and Accept / Tentative / Decline. Tests, screenshot, review, PR, merge when green.
-
-### Escape closes Outlook's attachment preview from inside the PDF (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/outlook-preview-escape
-- Touches: web/src/components/outlook (AttachmentPreview, OutlookMessageFrame), web/src/components/PdfFrame
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.
-
-### AI call summaries beside a formatted CV being edited (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-editor-call-summary
-- Touches: web/src/components/cvEditor (CallNotesAside), web/src/components/CallSummary
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: the CV editor's Call notes panel also shows recorded calls' AI summaries. Tests, screenshot, review, PR, merge when green.
-
-### Add a row below in an email's table (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/email-table-row
-- Touches: web/src/components/clientEmail (RichEditor toolbar, table tools)
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: a Row below button when the caret is in a table cell, Tab in the last cell adds a row. Tests, screenshot, review, PR, merge when green.

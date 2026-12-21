@@ -50,6 +50,14 @@ func (h *HTTP) ReplyOutlookMessage(ctx context.Context, r api.ReplyOutlookMessag
 	}
 	return api.ReplyOutlookMessage202Response{}, h.svc.replyOutlook(ctx, p, r.MessageId, *r.Body)
 }
+func (h *HTTP) AnswerOutlookInvitation(ctx context.Context, r api.AnswerOutlookInvitationRequestObject) (api.AnswerOutlookInvitationResponseObject, error) {
+	p, err := mailboxUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.svc.answerOutlookInvitation(ctx, p, r.MessageId, *r.Body)
+	return api.AnswerOutlookInvitation200JSONResponse(out), err
+}
 func (h *HTTP) CreateOutlookReplyDraft(ctx context.Context, r api.CreateOutlookReplyDraftRequestObject) (api.CreateOutlookReplyDraftResponseObject, error) {
 	p, err := mailboxUser(ctx)
 	if err != nil {

@@ -3,7 +3,7 @@ package cvformats
 // A formatted CV the agency uploaded (a Word file in its own format, not made
 // by HyPlug) opens in the Word-like editor too (1.238.0). Its edit is saved
 // in its place, under its own name, as an edit of one HyPlug made is
-// (1.247.0; before, it was saved beside it as a copy named "(edited)", which
+// (1.248.0; before, it was saved beside it as a copy named "(edited)", which
 // is now edited in its own place as any formatted CV). The edited one is
 // recorded with formatted_cv.from_upload: still not taken for one HyPlug
 // made, so never sent to clients as one. A formatted CV that is not a Word

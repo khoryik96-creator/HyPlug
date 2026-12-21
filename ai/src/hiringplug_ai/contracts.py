@@ -231,7 +231,11 @@ class ErrorCode(StrEnum):
     OUTLOOK_ATTACHMENT_TOO_LARGE = "OUTLOOK_ATTACHMENT_TOO_LARGE"
     OUTLOOK_DOWNLOADS_BUSY = "OUTLOOK_DOWNLOADS_BUSY"
     OUTLOOK_DRAFT_CHANGED = "OUTLOOK_DRAFT_CHANGED"
+    OUTLOOK_MEETING_CANCELLED = "OUTLOOK_MEETING_CANCELLED"
+    OUTLOOK_MEETING_GONE = "OUTLOOK_MEETING_GONE"
+    OUTLOOK_MEETING_REFUSED = "OUTLOOK_MEETING_REFUSED"
     OUTLOOK_NOT_CONNECTED = "OUTLOOK_NOT_CONNECTED"
+    OUTLOOK_NO_CALENDAR = "OUTLOOK_NO_CALENDAR"
     OUTLOOK_RULES_ACCESS = "OUTLOOK_RULES_ACCESS"
     OUTLOOK_SEND_IN_PROGRESS = "OUTLOOK_SEND_IN_PROGRESS"
     OUTLOOK_UNAVAILABLE = "OUTLOOK_UNAVAILABLE"
@@ -4823,6 +4827,39 @@ class Importance(StrEnum):
     high = "high"
 
 
+class Kind5(StrEnum):
+    request = "request"
+    cancellation = "cancellation"
+
+
+class Response(StrEnum):
+    none = "none"
+    accepted = "accepted"
+    tentative = "tentative"
+    declined = "declined"
+    organizer = "organizer"
+
+
+class Answer(StrEnum):
+    accept = "accept"
+    tentative = "tentative"
+    decline = "decline"
+
+
+class OutlookInvitationAnswer(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answer: Answer
+    comment: Annotated[
+        str | None,
+        Field(
+            description="A short note sent to the organiser with the answer (never kept or logged).",
+            max_length=1000,
+        ),
+    ] = None
+
+
 class OutlookPerson(BaseModel):
     name: str
     address: str
@@ -5986,7 +6023,7 @@ class Microsoft(StrEnum):
     required = "required"
 
 
-class Kind5(StrEnum):
+class Kind6(StrEnum):
     invite = "invite"
     reset = "reset"
     reconnect = "reconnect"
@@ -6000,7 +6037,7 @@ class AuthLink(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind5,
+        Kind6,
         Field(
             description="reconnect: an owner's link to connect a Microsoft account (/v1/auth/microsoft/start with invite); no password is chosen with it."
         ),
@@ -10289,7 +10326,7 @@ class ProblemKind(StrEnum):
     companion = "companion"
 
 
-class Kind6(StrEnum):
+class Kind7(StrEnum):
     page_crash = "page_crash"
     page_error = "page_error"
     promise_rejection = "promise_rejection"
@@ -10316,7 +10353,7 @@ class ProblemReport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    kind: Kind6
+    kind: Kind7
     message: Annotated[
         str | None, Field(description="The error's message (not for the companion).", max_length=2000)
     ] = None
@@ -13294,36 +13331,36 @@ class EmailReactions(BaseModel):
     ]
 
 
-class OutlookMessageBody(BaseModel):
-    text: str
-    truncated: bool
-    html: Annotated[
-        str | None,
+class OutlookMeeting(BaseModel):
+    kind: Kind5
+    title: str
+    start: AwareDatetime
+    end: AwareDatetime
+    allDay: Annotated[
+        bool,
         Field(
-            description="The message's formatting, made safe to show (no scripts, forms or frames). Pictures sent with it are included; pictures from the web are held back as data-hp-src until shown. Null for a plain-text message."
+            description="An all-day meeting: start and end are midnight UTC of its first day and of the day after its last, to show as dates."
         ),
     ]
-    blockedImages: Annotated[
-        int,
-        Field(description="How many pictures from the web are held back (shown only when the person asks)."),
-    ]
-    missingPictures: Annotated[
-        int,
+    timeZone: Annotated[
+        str,
         Field(
-            description="Pictures sent with it that Outlook did not give this time (busy, or a timeout): 0 when every one was had. A message with any missing is read again next time, never kept in the browser's copy."
+            description="The time zone the organiser set it in, as Outlook names it (shown in the reader's own zone)."
         ),
     ]
-    from_: Annotated[OutlookPerson | None, Field(alias="from")]
-    to: list[OutlookPerson]
-    cc: list[OutlookPerson]
-    sentAt: Annotated[AwareDatetime | None, Field(...)]
-    importance: Importance
-    messageKey: Annotated[
-        str | None,
+    location: str
+    organizer: Annotated[OutlookPerson | None, Field(...)]
+    responseRequested: bool
+    response: Annotated[
+        Response, Field(description="The person's answer so far (organizer when it is their own meeting).")
+    ]
+    cancelled: Annotated[bool, Field(description="The organiser cancelled it.")]
+    inCalendar: Annotated[
+        bool,
         Field(
-            description="The email's Message-ID, the same in every copy of it: its reactions are found by it (1.182.0). Null when Outlook gives none."
+            description="False when the meeting is no longer in the person's calendar (removed, or declined): it cannot be answered here."
         ),
-    ] = None
+    ]
 
 
 class OutlookAttachmentList(BaseModel):
@@ -15303,6 +15340,50 @@ class CvReaderModel(BaseModel):
         ),
     ]
     fields: CvReaderWeightsByField
+
+
+class OutlookMessageBody(BaseModel):
+    text: str
+    truncated: bool
+    html: Annotated[
+        str | None,
+        Field(
+            description="The message's formatting, made safe to show (no scripts, forms or frames). Pictures sent with it are included; pictures from the web are held back as data-hp-src until shown. Null for a plain-text message."
+        ),
+    ]
+    blockedImages: Annotated[
+        int,
+        Field(description="How many pictures from the web are held back (shown only when the person asks)."),
+    ]
+    missingPictures: Annotated[
+        int,
+        Field(
+            description="Pictures sent with it that Outlook did not give this time (busy, or a timeout): 0 when every one was had. A message with any missing is read again next time, never kept in the browser's copy."
+        ),
+    ]
+    from_: Annotated[OutlookPerson | None, Field(alias="from")]
+    to: list[OutlookPerson]
+    cc: list[OutlookPerson]
+    sentAt: Annotated[AwareDatetime | None, Field(...)]
+    importance: Importance
+    messageKey: Annotated[
+        str | None,
+        Field(
+            description="The email's Message-ID, the same in every copy of it: its reactions are found by it (1.182.0). Null when Outlook gives none."
+        ),
+    ] = None
+    meeting: Annotated[
+        OutlookMeeting | None,
+        Field(
+            description="The meeting, when the message is a meeting invitation or its cancellation (null for any other message, and for an answer to an invitation)."
+        ),
+    ] = None
+    meetingUnread: Annotated[
+        bool | None,
+        Field(
+            description="The message is a meeting invitation or cancellation whose meeting Outlook did not give this time (busy, or a timeout): meeting is null, and the message is read again next time, never kept in the browser's copy."
+        ),
+    ] = None
 
 
 class EmailPreviewRequest(BaseModel):

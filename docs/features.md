@@ -773,6 +773,12 @@ this browser; only roles that read notes see it). From 1.133.5 it starts with
 breakdown written one way, expected salary, salary notes) and each screening
 call shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
 last screening call above its form: what was said and the salary given on it.
+From 1.245.0 the call notes beside a CV also show each recorded call's AI
+summary ("AI summary", under the same headings as in Activity; **Call
+summary** shows them alone), never the whole call, which has the salary talk
+in it: the summary was written with the salary taken out. Only roles that see
+the recorded call (a sensitive note) see it; Summarize for one with none, for
+roles that write notes; a call with no AI provider set up is left out.
 **Call words not sorted, folded ✅ (1.175.0)**: a call note's other notes,
 where its words not sorted into its boxes by the AI are kept, show folded under
 "Other notes · N words" when over 280 characters, opened with a click; the
@@ -862,7 +868,7 @@ file (.docx, in the agency's own format) opens the same way, the file itself as
 it is (header, tables, lists and all), and its edit is saved in its place,
 under its own name, as any formatted CV's is: the version before it goes to
 the Bin, and no copy is made, so it opens however many formatted CVs the
-candidate has (1.247.0; before, the edit was saved beside the upload as a copy
+candidate has (1.248.0; before, the edit was saved beside the upload as a copy
 named *(edited)*: such a copy is now an ordinary formatted CV, edited in its
 own place). A CV the candidate sent, tagged formatted, is theirs to keep: it
 goes back among their own CVs, never to the Bin, and the edit takes its
@@ -5132,6 +5138,10 @@ Save reply drafts in Outlook or open a message there to see linked attachments. 
 tabs links private threads after the recruiter confirms an exact email match.
 **Inbox rules** can move incoming messages to a selected Outlook folder based
 on the sender address or words in the subject.
+A meeting invitation shows the meeting (time, place, organiser) above the
+email with **Accept**, **Tentative** and **Decline** and **Add a note**; once
+answered it says "You accepted" with **Change response** (1.247.0, through the
+Outlook calendar connection).
 See [Outlook Mail setup](mailbox-connections.md#outlook-mail).
 
 Since 1.49.0: Outlook Mail opens where it was left (the folder, the message,
