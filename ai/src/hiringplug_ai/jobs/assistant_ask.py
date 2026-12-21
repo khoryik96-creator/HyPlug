@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from ..contracts import (
     AssistantAnsweredJob,
+    AssistantAnswerPartJob,
     AssistantAskJob,
     AssistantKind,
     AssistantProposal,
@@ -18,8 +19,9 @@ from ..contracts import (
     JobKind,
 )
 from ..providers import UNNAMED, ProviderError
+from ..providers.stream import complete_streaming
 from ..queue import FollowUp
-from . import assistant_catch_up, bola_actions, bola_help
+from . import assistant_catch_up, bola_actions, bola_help, bola_parts
 
 if TYPE_CHECKING:
     from . import Deps
@@ -267,6 +269,16 @@ def _max_tokens(kind: AssistantKind) -> int:
     return MAX_ANSWER_TOKENS
 
 
+def _parts(payload: AssistantAskJob, deps: Deps) -> bola_parts.Parts:
+    """A chat answer's first sentences, sent to Go while the AI writes the rest (1.243.0)."""
+
+    def send(text: str) -> None:
+        part = AssistantAnswerPartJob(answerId=payload.answerId, answer=text[:20000], records=payload.records)
+        deps.tell(FollowUp(queue=RESULT_QUEUE, kind=JobKind.assistant_answer_part, payload=part))
+
+    return bola_parts.Parts(send)
+
+
 def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
     answer = error = model = None
     offers: list[AssistantProposal] = []
@@ -277,7 +289,16 @@ def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
             error = "the AI assistant is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:
             system = system_for(payload)
-            done = ai.complete(system, prompt(payload), max_tokens=_max_tokens(payload.kind))
+            if payload.subjectType == AssistantSubjectType.chat:  # Bola: its first sentences shown as written
+                done = complete_streaming(
+                    ai,
+                    system,
+                    prompt(payload),
+                    max_tokens=_max_tokens(payload.kind),
+                    on_text=_parts(payload, deps).add,
+                )
+            else:
+                done = ai.complete(system, prompt(payload), max_tokens=_max_tokens(payload.kind))
             answer, model = done.text.strip() or None, done.model
             if answer is not None and payload.kind == AssistantKind.catch_up:
                 answer = assistant_catch_up.four_parts(answer)

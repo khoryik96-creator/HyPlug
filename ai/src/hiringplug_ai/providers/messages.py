@@ -13,6 +13,7 @@ import httpx2
 
 from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
+from .stream import OnText
 
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
 
@@ -44,6 +45,13 @@ class Messages:
     sleep: Callable[[float], None] = time.sleep
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+        return self._ask(system, user, max_tokens, None)
+
+    def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
+        """As complete, the text handed to on_text as it is written (stream.py)."""
+        return self._ask(system, user, max_tokens, on_text)
+
+    def _ask(self, system: str, user: str, max_tokens: int, on_text: OnText | None) -> Completion:
         deepseek = self.provider == "deepseek"
         model = DEEPSEEK_RETIRED.get(self.model, self.model) if deepseek else self.model
         client = anthropic.Anthropic(
@@ -63,12 +71,18 @@ class Messages:
             params["thinking"] = {"type": "disabled"}
         else:
             params["max_tokens"] = min(max_tokens + THINKING_ROOM, MAX_TOKENS)
+        fallbacks = not deepseek and model in FALLBACK_MODELS
+        api: Any = client.beta.messages if fallbacks else client.messages
+        extra: dict[str, Any] = {"betas": [FALLBACK_BETA], "fallbacks": "default"} if fallbacks else {}
 
         def send() -> Any:
             try:
-                if not deepseek and model in FALLBACK_MODELS:
-                    return client.beta.messages.create(**params, betas=[FALLBACK_BETA], fallbacks="default")
-                return client.messages.create(**params)
+                if on_text is None:
+                    return api.create(**params, **extra)
+                with api.stream(**params, **extra) as stream:
+                    for text in stream.text_stream:
+                        on_text(text)
+                    return stream.get_final_message()
             except anthropic.APIStatusError as exc:
                 if exc.status_code in REJECTED_BEFORE_WORK and not _no_credit(exc):
                     raise RejectedError(exc.response.headers.get("retry-after")) from exc

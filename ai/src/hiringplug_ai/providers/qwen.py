@@ -11,11 +11,13 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 
 from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
+from .stream import OnText, chat_chunks
 
 QWEN_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
 
@@ -79,6 +81,56 @@ class Qwen:
         return Completion(
             text=str(text or "").strip(),
             model=str(data.get("model") or self.model),
+            input_tokens=int(usage.get("prompt_tokens") or 0),
+            output_tokens=int(usage.get("completion_tokens") or 0),
+        )
+
+    def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
+        """As complete, the text handed to on_text as it is written (stream.py)."""
+        body: dict[str, object] = {
+            "model": self.model,
+            "messages": ([{"role": "system", "content": system}] if system else [])
+            + [{"role": "user", "content": user}],
+            "max_tokens": max_tokens,
+            "temperature": 0.2,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "enable_thinking": False,
+        }
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
+        deadline = time.monotonic() + self.timeout_seconds
+
+        def send() -> tuple[str, str, dict[str, Any], str]:
+            try:
+                with (
+                    httpx.Client(
+                        timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
+                    ) as client,
+                    client.stream("POST", QWEN_URL, json=body, headers=headers) as response,
+                ):
+                    if response.status_code != httpx.codes.OK:
+                        response.read()
+                        if response.status_code in REJECTED_BEFORE_WORK and _code(response) not in NO_CREDIT:
+                            raise RejectedError(response.headers.get("retry-after"))
+                        raise _status_error(response, self.model)
+                    return chat_chunks(response.iter_lines(), on_text, deadline)
+            except httpx.TimeoutException as exc:
+                raise ProviderTimeoutError(TIMED_OUT) from exc
+            except httpx.HTTPError as exc:
+                raise ProviderError("the AI provider could not be reached") from exc
+
+        text, model, usage, finish = with_retries(
+            send,
+            lambda: ProviderError(
+                "the AI provider is busy (rate limited or overloaded); try again in a minute"
+            ),
+            self.sleep,
+        )
+        if finish == "length":
+            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
+        return Completion(
+            text=text.strip(),
+            model=model or self.model,
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
         )

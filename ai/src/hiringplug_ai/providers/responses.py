@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,6 +11,7 @@ import httpx
 
 from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
+from .stream import OnText, json_events
 
 OPENAI_URL = "https://api.openai.com/v1/responses"
 
@@ -74,6 +75,71 @@ class Responses:
             input_tokens=int(usage.get("input_tokens") or 0),
             output_tokens=int(usage.get("output_tokens") or 0),
         )
+
+    def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
+        """As complete, the text handed to on_text as it is written (stream.py)."""
+        body: dict[str, object] = {
+            "model": self.model,
+            "input": user,
+            "max_output_tokens": max_tokens + REASONING_ROOM,
+            "store": False,
+            "stream": True,
+        }
+        if system:
+            body["instructions"] = system
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
+        deadline = time.monotonic() + self.timeout_seconds
+
+        def send() -> tuple[str, dict[str, Any]]:
+            try:
+                with (
+                    httpx.Client(
+                        timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
+                    ) as client,
+                    client.stream("POST", OPENAI_URL, json=body, headers=headers) as response,
+                ):
+                    if response.status_code != httpx.codes.OK:
+                        response.read()
+                        if response.status_code in REJECTED_BEFORE_WORK and not _no_credit(response):
+                            raise RejectedError(response.headers.get("retry-after"))
+                        raise _status_error(response, self.model)
+                    return _read_stream(response.iter_lines(), on_text, deadline)
+            except httpx.TimeoutException as exc:
+                raise ProviderTimeoutError(TIMED_OUT) from exc
+            except httpx.HTTPError as exc:
+                raise ProviderError("the AI provider could not be reached") from exc
+
+        text, data = with_retries(
+            send,
+            lambda: ProviderError(
+                "the AI provider is busy (rate limited or overloaded); try again in a minute"
+            ),
+            self.sleep,
+        )
+        if data.get("status") == "incomplete":
+            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
+        usage = data.get("usage") or {}
+        return Completion(
+            text=(text or _text(data)).strip(),
+            model=str(data.get("model") or self.model),
+            input_tokens=int(usage.get("input_tokens") or 0),
+            output_tokens=int(usage.get("output_tokens") or 0),
+        )
+
+
+def _read_stream(lines: Iterable[str], on_text: OnText, deadline: float) -> tuple[str, dict[str, Any]]:
+    """A Responses stream read: the text written, and the response as it ended."""
+    text: list[str] = []
+    for event in json_events(lines, deadline):
+        kind = event.get("type")
+        if kind == "response.output_text.delta" and event.get("delta"):
+            text.append(str(event["delta"]))
+            on_text(str(event["delta"]))
+        elif kind in ("response.completed", "response.incomplete"):
+            return "".join(text), event.get("response") or {}
+        elif kind in ("response.failed", "error"):
+            raise ProviderError("the AI provider stopped while answering")
+    raise ProviderError("the AI provider's answer could not be read")
 
 
 def _text(data: dict[str, Any]) -> str:

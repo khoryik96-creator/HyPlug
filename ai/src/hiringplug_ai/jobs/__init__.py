@@ -65,6 +65,7 @@ from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
 from ..providers import Completion, Provider, ProviderError, ProviderTimeoutError
+from ..providers.stream import OnText, complete_streaming
 from ..queue import FollowUp
 from . import (
     ai_check,
@@ -217,6 +218,18 @@ class _Watched:
         self.log.spent(done)
         return done
 
+    def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
+        try:
+            done = complete_streaming(self.inner, system, user, max_tokens=max_tokens, on_text=on_text)
+        except ProviderError as exc:
+            if isinstance(exc, ProviderTimeoutError):
+                self.log.timed_out(system, user)
+            self.log.note(self.name, str(exc))
+            raise
+        self.log.note(self.name, None)
+        self.log.spent(done)
+        return done
+
 
 @dataclass(frozen=True)
 class _Paid:
@@ -235,6 +248,12 @@ class _Paid:
             raise PaidAIPausedError(PAID_PAUSED)
         refuse_if_reached(self.reached())
         return self.inner.complete(system, user, max_tokens=max_tokens)
+
+    def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
+        if self.paused():
+            raise PaidAIPausedError(PAID_PAUSED)
+        refuse_if_reached(self.reached())
+        return complete_streaming(self.inner, system, user, max_tokens=max_tokens, on_text=on_text)
 
 
 @dataclass(frozen=True)
@@ -255,6 +274,9 @@ class Deps:
     keep_alive: Callable[[], None] = lambda: None
     # Where this job's provider calls are noted (the worker sets it per job).
     log: ProviderLog | None = None
+    # Queues a job for Go at once, while this one goes on (the worker sets it
+    # per job: best effort, as queue.enqueue): part of an answer (1.243.0).
+    tell: Callable[[FollowUp], None] = lambda follow_up: None
     # Search by meaning's model (loaded on first use); None when not installed.
     meaning: Callable[[], MeaningModel | None] = lambda: None
     # Dictation's speech model (loaded on first use); None when not installed.
