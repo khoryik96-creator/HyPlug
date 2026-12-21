@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.248.1
+## 1.249.1
 
 - Find HR reads the company's number from LinkedIn's newer People page layout, instead of saying the page did not finish loading. When a page shows no number HyPlug can read, it now says so plainly.
 - Update the LinkedIn companion to 1.25.1 (Settings › LinkedIn companion); installed from the Chrome Web Store, it updates itself.
+
+## 1.249.0
+
+- Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.
+- Press Review and save to open the company's Benefits form filled in, with each change marked and what it said before. Check it and press Save: nothing is saved until you do. What fits no item is listed as Not placed.
 
 ## 1.248.0
 
