@@ -337,6 +337,7 @@ func NewModules(d Deps) *Modules {
 	m.Documents.UseAI(reading)
 	m.Jobs.UseAI(reading)
 	m.Companies.UseAI(reading)
+	m.Companies.UseBenefitsTemplate(benefitsTemplate{m.Settings}) // Bola reads benefits into it (1.248.0)
 	return m
 }
 

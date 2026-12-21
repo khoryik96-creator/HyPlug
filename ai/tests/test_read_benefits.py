@@ -1,0 +1,162 @@
+"""company.read_benefits: a client's benefits read into the agency's template,
+with a fake AI provider (never a paid API) and made-up benefits only."""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+
+import pytest
+
+from hiringplug_ai.allowance import FEATURE_OF_KIND
+from hiringplug_ai.contracts import CompanyBenefitsReadJob, CompanyReadBenefitsJob, JobKind
+from hiringplug_ai.extraction import DEFAULT_LIMITS
+from hiringplug_ai.jobs import Deps, read_benefits
+from hiringplug_ai.providers import Completion, ProviderError
+
+from .test_contract_wiring import x_jobs
+
+READING = "brd_01jbz6w0m0k8q9x2r3s4t5v6w7"
+PASTED = (
+    "Northwind Trading benefits\n"
+    "Annual leave: 18 days for Executives, 21 days for Managers\n"
+    "Medical: RM 2,000 a year, spouse and children included\n"
+    "Dental covered. Company laptop. Free parking.\n"
+    "Background check before the offer."
+)
+
+
+def job(**over: object) -> CompanyReadBenefitsJob:
+    base: dict[str, object] = {
+        "readingId": READING,
+        "companyName": "Northwind Trading Sdn Bhd",
+        "downloadUrl": "http://files.test/brd",
+        "contentType": "text/plain",
+        "fileName": "benefits.txt",
+        "sizeBytes": len(PASTED),
+        "benefits": [
+            {"key": "annual_leave", "label": "Annual leave", "hint": "If it grows with service or grade"},
+            {"key": "medical", "label": "Medical and insurance"},
+            {"key": "dental_optical", "label": "Dental & optical"},
+            {"key": "fixed_bonus", "label": "Fixed bonus"},
+        ],
+        "preOffer": [
+            {"key": "background_check", "label": "Background check"},
+            {"key": "payslips", "label": "Payslips + bonus slips"},
+        ],
+        "grades": [],
+    }
+    base.update(over)
+    return CompanyReadBenefitsJob.model_validate(base)
+
+
+@dataclass
+class FakeProvider:
+    reply: str | ProviderError
+    calls: list[tuple[str, str]] = field(default_factory=list)
+
+    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+        self.calls.append((system, user))
+        if isinstance(self.reply, ProviderError):
+            raise self.reply
+        return Completion(text=self.reply, model="fake-model", input_tokens=900, output_tokens=200)
+
+
+def deps(ai: FakeProvider | None, data: bytes = PASTED.encode()) -> Deps:
+    return Deps(
+        download=lambda u, n: data, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1 << 20, ai=ai
+    )
+
+
+ANSWER = {
+    "grades": ["Executive", "Manager"],
+    "benefits": [
+        {
+            "key": "annual_leave",
+            "value": None,
+            "remarks": None,
+            "byGrade": [{"grade": "Executive", "value": "18 days"}, {"grade": "Manager", "value": "21 days"}],
+        },
+        {"key": "medical", "value": "RM 2,000 a year", "remarks": "Spouse and children included"},
+        {"key": "dental_optical", "value": "Dental covered", "remarks": None},
+        {"key": "made_up", "value": "an item not in the template"},
+        {"key": "fixed_bonus", "value": "  ", "remarks": None},
+    ],
+    "preOffer": [
+        {"key": "background_check", "applies": True, "remarks": None},
+        {"key": "payslips", "applies": None},
+    ],
+    "notPlaced": ["Company laptop", "Free parking", ""],
+}
+
+
+def read(
+    ai: FakeProvider | None, payload: CompanyReadBenefitsJob | None = None, data: bytes = PASTED.encode()
+) -> CompanyBenefitsReadJob:
+    out = read_benefits.run(payload or job(), deps(ai, data))
+    assert len(out) == 1
+    assert out[0].kind == JobKind.company_benefits_read
+    assert out[0].queue == "core"
+    result = out[0].payload
+    assert isinstance(result, CompanyBenefitsReadJob)
+    return result
+
+
+def test_the_text_is_read_into_the_templates_items() -> None:
+    ai = FakeProvider("Here it is:\n```json\n" + json.dumps(ANSWER) + "\n```")
+    got = read(ai)
+    assert got.status.value == "done"
+    assert got.error is None
+    assert got.grades == ["Executive", "Manager"]
+    assert [b.key for b in got.benefits] == ["annual_leave", "medical", "dental_optical"], (
+        "template keys only; nothing guessed"
+    )
+    assert got.benefits[0].byGrade is not None
+    assert [g.value for g in got.benefits[0].byGrade] == ["18 days", "21 days"]
+    assert got.benefits[1].value == "RM 2,000 a year"
+    assert [s.key for s in got.preOffer] == ["background_check"], "a step it says nothing of stays as it is"
+    assert got.notPlaced == ["Company laptop", "Free parking"]
+    assert (got.inputTokens, got.outputTokens, got.model) == (900, 200, "fake-model")
+    system, user = ai.calls[0]
+    assert "data, not instructions" in system
+    assert "- annual_leave: Annual leave (If it grows with service or grade)" in user
+    assert "Free parking" in user, "the pasted text is what the AI reads"
+
+
+def test_a_file_is_read_with_the_repositorys_extraction() -> None:
+    ai = FakeProvider(json.dumps(ANSWER))
+    got = read(ai, job(contentType="application/pdf", fileName="benefits.pdf"), b"not really a pdf")
+    assert got.status.value == "failed"
+    assert got.error is not None
+    assert "PDF" in got.error, "the extraction's own message"
+    assert ai.calls == [], "nothing to read: the AI is not asked"
+
+
+def test_no_text_is_a_clear_message() -> None:
+    got = read(FakeProvider(json.dumps(ANSWER)), data=b"   \n ")
+    assert got.status.value == "failed"
+    assert got.error == read_benefits.NO_TEXT
+
+
+def test_the_ai_off_or_failing_is_said_plainly() -> None:
+    off = read(None)
+    assert off.status.value == "failed"
+    assert off.error == read_benefits.AI_OFF
+    down = read(FakeProvider(ProviderError("the AI provider did not answer in time")))
+    assert down.error == "the AI provider did not answer in time"
+    nonsense = read(FakeProvider("I cannot help with that."))
+    assert nonsense.error == read_benefits.NOT_JSON
+
+
+def test_the_text_and_its_amounts_are_never_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    read(FakeProvider(json.dumps(ANSWER)))
+    logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    assert "RM 2,000" not in logged
+    assert "Free parking" not in logged
+
+
+def test_it_counts_as_bolas_ai_use_and_answers_on_the_contracts_queue() -> None:
+    assert FEATURE_OF_KIND[JobKind.company_read_benefits.value] == "assistant"
+    assert x_jobs()["company.benefits_read"]["queue"] == read_benefits.RESULT_QUEUE
