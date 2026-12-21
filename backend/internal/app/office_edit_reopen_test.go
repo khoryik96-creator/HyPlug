@@ -26,7 +26,7 @@ func (a *testApp) officeEditByKey(token, documentID, key string) api.OfficeEdit 
 	return out
 }
 
-func TestSomeoneWhoJoinedAKeptEditHasTheirOwnEditKeptNotLost(t *testing.T) {
+func TestSomeoneWhoJoinedAKeptEditHasTheirEditSavedOverTheCVAsItIsNow(t *testing.T) {
 	t.Parallel()
 	office := newFakeOffice(t)
 	a := newTestApp(t, office.env())
@@ -58,21 +58,25 @@ func TestSomeoneWhoJoinedAKeptEditHasTheirOwnEditKeptNotLost(t *testing.T) {
 
 	// The colleague's own changes, sent for the same key afterwards, are not
 	// taken for the kept edit's save: the CV they opened was replaced
-	// meanwhile (in the Bin), so they are kept, to save from there.
+	// meanwhile, so they are saved over it as it is now, and told as saved.
 	theirs := simpleDocx(t, "Mei Tan | the colleague's edit")
 	office.serve(theirs, http.StatusOK)
 	_, said = a.callBack(joined, signed(t, officeSecret, ready(key, output(key))))
 	assert.JSONEq(t, `{"error":0}`, said)
 	again := a.officeEditByKey(admin, up.Id, key)
-	assert.Equal(t, api.OfficeEditStateSaved, again.State, "the kept edit is still told as saved")
-	assert.Equal(t, keptSaved, again.SavedDocumentId.MustGet())
-	var held []byte
-	var by string
+	require.Equal(t, api.OfficeEditStateSaved, again.State, "%v", again.Message)
+	saved := again.SavedDocumentId.MustGet()
+	assert.NotEqual(t, keptSaved, saved, "not taken for the kept edit's save")
+	assert.Equal(t, theirs, a.fileOf(admin, saved).Body, "in the CV as it is now")
+	files := a.formattedFiles(admin, c.Id)
+	require.Len(t, files, 1, "one CV, never one stranded in the Bin")
+	assert.Equal(t, saved, files[0].Id)
+	assert.Equal(t, "Mei Tan profile.docx", files[0].FileName)
+	assert.Equal(t, http.StatusNotFound, a.fileOf(admin, keptSaved).Status, "the kept edit's save, replaced in turn")
+	var held int
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
-		`SELECT kept_docx, kept_by FROM office_edit WHERE document_id = $1`, up.Id).Scan(&held, &by))
-	assert.Equal(t, theirs, held, "the colleague's edit is kept, never lost")
-	assert.Equal(t, tenant.Users[api.RoleAdmin].ID, by)
-	assert.Equal(t, kept, a.fileOf(recruiter, keptSaved).Body)
+		`SELECT count(*) FROM office_edit WHERE document_id = $1 AND kept_docx IS NOT NULL`, up.Id).Scan(&held))
+	assert.Zero(t, held, "nothing left kept on the replaced CV")
 }
 
 func TestTheBrowserIsToldHowItsOwnEditWentWhenTheCVWasOpenedAgain(t *testing.T) {

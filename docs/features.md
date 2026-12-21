@@ -864,7 +864,12 @@ under its own name, as any formatted CV's is: the version before it goes to
 the Bin, and no copy is made, so it opens however many formatted CVs the
 candidate has (1.247.0; before, the edit was saved beside the upload as a copy
 named *(edited)*: such a copy is now an ordinary formatted CV, edited in its
-own place). An upload named *(Blinded)* is checked as a blind CV. The edited
+own place). A CV the candidate sent, tagged formatted, is theirs to keep: it
+goes back among their own CVs, never to the Bin, and the edit takes its
+formatted place (with no room among their own CVs, the edit is kept, to save
+once there is). The main CV stays the main CV, and a colleague's edit that
+arrives after the CV was saved by someone else is saved over it as it is now.
+An upload named *(Blinded)* is checked as a blind CV. The edited
 one is still not taken for a CV HyPlug made: it does not go to clients on a
 shortlist link. A formatted CV
 that is not a .docx does not open, and says what it is and what to do: a PDF

@@ -749,6 +749,24 @@ func (q *Queries) OfficeEditSaved(ctx context.Context, arg OfficeEditSavedParams
 	return err
 }
 
+const officeEditSavedAs = `-- name: OfficeEditSavedAs :one
+SELECT saved_document_id, last_saved_document_id FROM office_edit WHERE document_id = $1
+`
+
+type OfficeEditSavedAsRow struct {
+	SavedDocumentID     *string
+	LastSavedDocumentID *string
+}
+
+// What edits of a document were saved as (the current edit's, the one
+// before's): where an edit of it went, once it was replaced.
+func (q *Queries) OfficeEditSavedAs(ctx context.Context, documentID string) (OfficeEditSavedAsRow, error) {
+	row := q.db.QueryRow(ctx, officeEditSavedAs, documentID)
+	var i OfficeEditSavedAsRow
+	err := row.Scan(&i.SavedDocumentID, &i.LastSavedDocumentID)
+	return i, err
+}
+
 const officeLateEditSaved = `-- name: OfficeLateEditSaved :exec
 UPDATE office_edit SET last_saved_key = $1,
   last_state = CASE WHEN last_key = $1 THEN 'saved' ELSE last_state END,

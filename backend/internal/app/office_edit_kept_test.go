@@ -159,17 +159,21 @@ func TestALateAnswerForAMadeCVsSavedEditDoesNotTurnItFailed(t *testing.T) {
 	saved := a.officeEditByKey(dana.Token, made.DocumentId, k1).SavedDocumentId.MustGet()
 	assert.Equal(t, kept, a.fileOf(dana.Token, saved).Body, "in place of the CV")
 
-	// Arif's changes come for K1 after the CV was replaced: kept (restore the
-	// CV from the Bin to save them), and Dana's edit is still told as saved.
-	office.serve(simpleDocx(t, "Arif Rahman | Arif's changes"), http.StatusOK)
+	// Arif's changes come for K1 after the CV was replaced: saved over the CV
+	// as it is now (Dana's save), in his name, and told as saved.
+	arifs := simpleDocx(t, "Arif Rahman | Arif's changes")
+	office.serve(arifs, http.StatusOK)
 	late := ready(k1, output(k1))
 	late["users"] = []any{arif.ID}
 	_, said = a.callBack(joined, signed(t, officeSecret, late))
 	assert.JSONEq(t, `{"error":0}`, said)
 	got := a.officeEditByKey(dana.Token, made.DocumentId, k1)
-	assert.Equal(t, api.OfficeEditStateSaved, got.State, "%v", got.Message)
-	assert.Equal(t, saved, got.SavedDocumentId.MustGet())
-	assert.Equal(t, kept, a.fileOf(dana.Token, saved).Body)
+	require.Equal(t, api.OfficeEditStateSaved, got.State, "%v", got.Message)
+	his := got.SavedDocumentId.MustGet()
+	assert.NotEqual(t, saved, his)
+	assert.Equal(t, arifs, a.fileOf(dana.Token, his).Body)
+	assert.Equal(t, http.StatusNotFound, a.fileOf(dana.Token, saved).Status, "Dana's save, replaced in turn (in the Bin)")
+	assert.Equal(t, 1, editedAudits(t, c.Id, arif.ID))
 }
 
 func TestALateAnswerSaidAgainIsSavedOnce(t *testing.T) {

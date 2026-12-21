@@ -154,6 +154,11 @@ UPDATE office_edit SET last_saved_key = @doc_key,
   last_message = CASE WHEN last_key = @doc_key THEN NULL ELSE last_message END
 WHERE document_id = @document_id;
 
+-- What edits of a document were saved as (the current edit's, the one
+-- before's): where an edit of it went, once it was replaced.
+-- name: OfficeEditSavedAs :one
+SELECT saved_document_id, last_saved_document_id FROM office_edit WHERE document_id = @document_id;
+
 -- An edit not saved, kept to open again in its place, with whose changes they
 -- are (kept_by); not yet opened by them (the edit open now, if any, opened
 -- what was kept before).
