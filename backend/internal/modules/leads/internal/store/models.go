@@ -2046,6 +2046,50 @@ type JobadderRecordPay struct {
 	Original string
 }
 
+type JobadderTransferCode struct {
+	ID         string
+	TenantID   string
+	CodeHash   string
+	Prefix     string
+	CreatedBy  string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	LastUsedAt *time.Time
+	RevokedAt  *time.Time
+}
+
+type JobadderTransferFile struct {
+	ID           string
+	TenantID     string
+	Kind         string
+	Digest       string
+	Size         int64
+	Received     int64
+	FirstOrdinal *int64
+	LastOrdinal  *int64
+	Objects      *int64
+	ExportedAt   *time.Time
+	CompletedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type JobadderTransferRun struct {
+	ID         string
+	TenantID   string
+	Action     string
+	Manifest   *string
+	Buckets    []string
+	Status     string
+	Progress   string
+	Summary    []byte
+	Error      *string
+	StartedBy  string
+	CreatedAt  time.Time
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+}
+
 type LeadFollow struct {
 	TenantID          string
 	UserID            string

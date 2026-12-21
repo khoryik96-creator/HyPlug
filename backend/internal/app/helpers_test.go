@@ -41,9 +41,14 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
+	transferDir, err = os.MkdirTemp("", "hiringplug-test-jobadder-transfer-")
+	if err != nil {
+		panic(err)
+	}
 	code := testutil.Main(m)
 	server.Close()
 	_ = os.RemoveAll(filesDir)
+	_ = os.RemoveAll(transferDir)
 	os.Exit(code)
 }
 
@@ -51,6 +56,10 @@ func TestMain(m *testing.M) {
 // mailServer: a worker in one test may run another test's job (saving a PDF,
 // reading a CV) and must find and keep files where that test looks.
 var filesDir string
+
+// transferDir is where every test app keeps exports sent from MigratorX
+// (Send to HyPlug), shared for the same reason.
+var transferDir string
 
 // mailServer receives the email every test app sends. It is one server for
 // all of them: a worker in one test may run another test's jobs, so every
@@ -81,14 +90,15 @@ func newTestApp(t *testing.T, overrides ...map[string]string) *testApp {
 func newLoggedTestApp(t *testing.T, logs io.Writer, overrides ...map[string]string) *testApp {
 	t.Helper()
 	env := map[string]string{
-		"HP_ENV":               config.EnvTest,
-		"HP_DATABASE_URL":      testutil.Current.AppURL,
-		"HP_AUTH_JWT_SECRET":   testutil.JWTSecret,
-		"HP_FILES_DIR":         filesDir,
-		"HP_FILES_URL_SECRET":  "files-secret-for-tests-0123456789abcdef",
-		"HP_INTERNAL_BASE_URL": "http://api.test",
-		"HP_MAX_UPLOAD_BYTES":  "262144",
-		"HP_LOG_LEVEL":         "error",
+		"HP_ENV":                   config.EnvTest,
+		"HP_DATABASE_URL":          testutil.Current.AppURL,
+		"HP_AUTH_JWT_SECRET":       testutil.JWTSecret,
+		"HP_FILES_DIR":             filesDir,
+		"HP_JOBADDER_TRANSFER_DIR": transferDir,
+		"HP_FILES_URL_SECRET":      "files-secret-for-tests-0123456789abcdef",
+		"HP_INTERNAL_BASE_URL":     "http://api.test",
+		"HP_MAX_UPLOAD_BYTES":      "262144",
+		"HP_LOG_LEVEL":             "error",
 		// Webhook tests post to a local test server.
 		"HP_ALLOW_PRIVATE_NETWORKS": "true",
 		// No test ever asks Bank Negara itself for the day's rates: a

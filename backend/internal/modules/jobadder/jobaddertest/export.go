@@ -23,6 +23,9 @@ import (
 type Export struct {
 	Demo     bool
 	Snapshot string
+	// NoDigests writes the manifest as a MigratorX older than Send to
+	// HyPlug did: its parts without their digest.
+	NoDigests bool
 	tasks    []map[string]any
 	fetches  []map[string]any
 	records  []map[string]any
@@ -150,7 +153,9 @@ func (e *Export) NoteFile(noteID, attachmentID, fileName, contentType string, da
 }
 
 // Write writes the manifest ZIP and the object parts (at most perPart
-// objects each) into dir and returns their paths.
+// objects each) into dir and returns their paths. Written again into
+// another dir after more is added, the parts before the last stay the
+// same and the last grows (as MigratorX's do).
 func (e *Export) Write(t testing.TB, dir string, perPart int) (manifest string, parts []string) {
 	t.Helper()
 	for c, items := range e.lists { // each candidate's attachment listing, a short reference to them in each item
@@ -174,6 +179,7 @@ func (e *Export) Write(t testing.TB, dir string, perPart int) (manifest string, 
 		path := filepath.Join(dir, fmt.Sprintf("jobadder-objects-%d-%d.zip", start+1, end))
 		var objects []map[string]any
 		var bytes int64
+		digest := sha256.New()
 		writeZip(t, path, func(z *zip.Writer) {
 			for i := start; i < end; i++ {
 				w, err := z.CreateHeader(&zip.FileHeader{Name: "objects/" + e.ids[i] + ".bin", Method: zip.Store})
@@ -183,11 +189,16 @@ func (e *Export) Write(t testing.TB, dir string, perPart int) (manifest string, 
 				sum := sha256.Sum256(e.objects[i])
 				objects = append(objects, map[string]any{"ordinal": i + 1, "id": e.ids[i], "sha256": hex.EncodeToString(sum[:]), "bytes": len(e.objects[i])})
 				bytes += int64(len(e.objects[i]))
+				_, _ = fmt.Fprintf(digest, "%d %s %s %d\n", i+1, e.ids[i], hex.EncodeToString(sum[:]), len(e.objects[i]))
 			}
 			writeJSON(t, z, "objects.json", objects)
 		})
 		parts = append(parts, path)
-		list = append(list, map[string]any{"first": start + 1, "last": end, "files": end - start, "bytes": bytes})
+		entry := map[string]any{"first": start + 1, "last": end, "files": end - start, "bytes": bytes}
+		if !e.NoDigests {
+			entry["digest"] = hex.EncodeToString(digest.Sum(nil))
+		}
+		list = append(list, entry)
 	}
 	manifest = filepath.Join(dir, "jobadder-extraction-manifest.zip")
 	writeZip(t, manifest, func(z *zip.Writer) {

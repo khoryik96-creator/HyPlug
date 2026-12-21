@@ -20,6 +20,7 @@
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
 //	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
+//	transfer*.go    Send to HyPlug (1.249.0): MigratorX's export uploaded, then imported, sorted and released on the job queue
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/jobadder.sql); private to this module
 package jobadder
@@ -217,6 +218,14 @@ type Deps struct {
 	Emails EmailChecks
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
 	MaxCVBytes int64
+	// TransferDir is where exports sent from MigratorX are kept
+	// (HP_JOBADDER_TRANSFER_DIR, 1.249.0; "": Send to HyPlug is off). Not
+	// the file store: it is not backed up.
+	TransferDir string
+	// MaxUploadBytes is HP_MAX_UPLOAD_BYTES: a piece of a file sent is within it.
+	MaxUploadBytes int64
+	// PublicURL is where people reach HyPlug (HP_PUBLIC_URL): the address MigratorX sends to.
+	PublicURL string
 	// Zone is the agency's time zone (HP_TIME_ZONE): the day and year a
 	// JobAdder job was made there, as JobAdder's own reports count them.
 	Zone *time.Location
@@ -256,11 +265,20 @@ func (m *Module) Clear(ctx context.Context, opts ClearOptions) (Cleared, error) 
 	return m.service.Clear(ctx, opts)
 }
 
-// OutsideJobHandlers runs bulk Bring into HyPlug on the core queue, with no
-// queue transaction open (each person is brought in in a transaction of
-// their own).
+// OutsideJobHandlers runs bulk Bring into HyPlug and Send to HyPlug's runs
+// on the core queue, with no queue transaction open (each person, and each
+// batch of an import, in a transaction of its own).
 func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
-	return jobqueue.OutsideHandlers{api.JobKindJobadderBringBatch: m.service.runBatch}
+	return jobqueue.OutsideHandlers{
+		api.JobKindJobadderBringBatch:  m.service.runBatch,
+		api.JobKindJobadderTransferRun: m.service.runTransfer,
+	}
+}
+
+// AuthenticateTransferCode signs MigratorX in with a Send to HyPlug code
+// (IsTransferCode): as the person who made it, able only to send the export.
+func (m *Module) AuthenticateTransferCode(ctx context.Context, code string) (authz.Principal, error) {
+	return m.service.AuthenticateTransferCode(ctx, code)
 }
 
 // RecordSalaryViewsWith counts each opening of an archive person's page
@@ -302,11 +320,12 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // DeadJobHandlers end a bulk Bring into HyPlug whose job failed for good
 // (an error on every try): failed, those done so far staying done, so its
 // page stops waiting for it. And they mark a résumé's reading failed when
-// its job is given up (the CV check).
+// its job is given up (the CV check), and a Send to HyPlug run failed.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
-		api.JobKindJobadderBringBatch: m.service.batchDied,
-		api.JobKindJobadderCvExtract:  m.service.cvJobDied,
-		api.JobKindJobadderCvRead:     m.service.cvJobDied,
+		api.JobKindJobadderBringBatch:  m.service.batchDied,
+		api.JobKindJobadderCvExtract:   m.service.cvJobDied,
+		api.JobKindJobadderCvRead:      m.service.cvJobDied,
+		api.JobKindJobadderTransferRun: m.service.transferDied,
 	}
 }

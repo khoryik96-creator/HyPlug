@@ -123,10 +123,20 @@ func partOf(parts []Part, objects []Object) int {
 		return -1
 	}
 	first, last := objects[0].Ordinal, objects[len(objects)-1].Ordinal
+	sum := ""
 	for i, p := range parts {
-		if p.First == first && p.Last == last {
-			return i
+		if p.First != first || p.Last != last {
+			continue
 		}
+		if p.Digest != "" { // an older export's last part, grown since, has the same first and last
+			if sum == "" {
+				sum = ObjectsDigest(objects)
+			}
+			if sum != p.Digest {
+				continue
+			}
+		}
+		return i
 	}
 	return -1
 }
