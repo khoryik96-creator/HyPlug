@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -77,10 +79,23 @@ func TestBolaAnswersHowToFromHelpByRole(t *testing.T) {
 		"question": "How do I export?", "howTo": exportsHelp}).Status, "a viewer may not use Bola")
 }
 
-// "How do I find candidates for the Finance Manager job?" is explained, not
-// run as a search, from its own words, whether Help was named or not; "can I
-// see candidates for the Finance Manager job?" and "find candidates for…"
-// search as before, Help or not.
+// sentWith is the Help the browser's own matcher sends with a question
+// (testdata/bola_how_to.json, written by task gen and checked by
+// web/src/help/howToFixture.test.ts).
+func sentWith(t *testing.T, question string) any {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/bola_how_to.json")
+	require.NoError(t, err)
+	var sent map[string]any
+	require.NoError(t, json.Unmarshal(raw, &sent))
+	howTo, ok := sent[question]
+	require.True(t, ok, "%q is not in testdata/bola_how_to.json: add it to howToFixture.test.ts and run task gen", question)
+	return howTo
+}
+
+// A question that asks how to find and names what (a skill, a job, a place)
+// is searched, with the Help the browser sends as well; "how do I find
+// candidates?" with Help is only explained; with none sent, it searches as before.
 func TestBolaHowToFindIsNotASearch(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t, map[string]string{"HP_AI_PROVIDER": "openai_compatible", "HP_AI_MONTHLY_TOKENS": "1000000"})
@@ -91,15 +106,27 @@ func TestBolaHowToFindIsNotASearch(t *testing.T) {
 	dana := a.createCandidate(token, map[string]any{"firstName": "Dana", "lastName": "Lim", "currentTitle": "Finance Manager", "email": "dana@example.com"})
 	withCV(t, a, aiConn, token, dana.Id, "Finance manager: month-end close, MFRS reporting, SAP FICO")
 
-	search := []map[string]any{{"id": "search", "parts": []int{0}}}
-	for _, q := range []string{"How do I find candidates for the Finance Manager job?", "how to find candidates for the Finance Manager job"} {
-		explained := bolaAsk(t, a, aiConn, token, map[string]any{"question": q, "howTo": search})
-		assert.Contains(t, explained.all, assistant.HowToTitle)
-		assert.NotContains(t, explained.all, assistant.FoundTitle, "%s: explained, not searched", q)
-		assert.NotContains(t, bolaAsk(t, a, aiConn, token, map[string]any{"question": q}).all, assistant.FoundTitle, "%s: no Help named, still not a search", q)
+	for _, q := range []string{"where can I find a Python developer?", "how can I find someone who knows SAP FICO?",
+		"How do i find candidates who know SAP for Northwind", "how do I find accountants in KL",
+		"How do I find candidates for the Finance Manager job?", "how to find candidates for the Finance Manager job",
+		"how do I see candidates for the Finance Manager job?"} {
+		asked := bolaAsk(t, a, aiConn, token, map[string]any{"question": q, "howTo": sentWith(t, q)})
+		assert.Contains(t, asked.all, assistant.FoundTitle, "%s: searched", q)
+		assert.Contains(t, asked.all, assistant.HowToTitle, "%s: and how to search, from Help", q)
 	}
+	finance := bolaAsk(t, a, aiConn, token, map[string]any{"question": "How do I find candidates for the Finance Manager job?",
+		"howTo": sentWith(t, "How do I find candidates for the Finance Manager job?")})
+	assert.Contains(t, finance.all, "## Search for candidates", "the search topic, not team and roles")
+	assert.NotContains(t, finance.all, "## Settings, team and roles")
+	assert.Contains(t, finance.all, "- Candidate 1: Finance Manager", "the job's candidates found")
+
+	bare := "how do I find candidates?"
+	explained := bolaAsk(t, a, aiConn, token, map[string]any{"question": bare, "howTo": sentWith(t, bare)})
+	assert.Contains(t, explained.all, assistant.HowToTitle)
+	assert.NotContains(t, explained.all, assistant.FoundTitle, "nothing named to find: explained, not searched")
+	assert.Contains(t, bolaAsk(t, a, aiConn, token, map[string]any{"question": bare}).all, assistant.FoundTitle, "no Help sent: searched as before")
 	for _, q := range []string{"can I see candidates for the Finance Manager job?", "find candidates for the Finance Manager job"} {
-		assert.Contains(t, bolaAsk(t, a, aiConn, token, map[string]any{"question": q, "howTo": search}).all, assistant.FoundTitle, "%s: a search, Help or not", q)
+		assert.Contains(t, bolaAsk(t, a, aiConn, token, map[string]any{"question": q}).all, assistant.FoundTitle, "%s: a search", q)
 	}
 }
 

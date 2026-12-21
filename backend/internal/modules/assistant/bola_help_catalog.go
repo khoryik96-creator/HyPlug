@@ -11,6 +11,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -60,7 +62,6 @@ func howToFrom(b *[]api.AssistantHowToTopic) []HowToTopic {
 		if !ok || seen[t.Id] || len(out) == maxHowToTopics {
 			continue
 		}
-		seen[t.Id] = true
 		got := HowToTopic{ID: topic.ID, Title: topic.Title, Needs: topic.Needs}
 		used := map[int]bool{}
 		for _, i := range t.Parts {
@@ -71,16 +72,44 @@ func howToFrom(b *[]api.AssistantHowToTopic) []HowToTopic {
 			got.Parts = append(got.Parts, HowToPart(topic.Parts[i]))
 		}
 		if len(got.Parts) > 0 {
+			seen[t.Id] = true // a topic named again with parts that are left out does not stop a later one
 			out = append(out, got)
 		}
 	}
 	return out
 }
 
-// explainsHow: "how do I find candidates for…" asks how to do it in HyPlug,
-// so it is explained, not run as a search, whatever the browser sent.
+// explainsHow: "how do I find candidates?" asks how to do it in HyPlug.
 var explainsHow = regexp.MustCompile(`(?i)^\s*(?:(?:hey|hi|ok(?:ay)?)\s+bola\b[\s,!.:-]*|bola\s*[,:!-]\s*|please\s+)*(?:how\s+(?:do|can)\s+(?:i|we)|how\s+to|where\s+(?:do|can)\s+i)\b`)
 
 // ExplainsHow reports whether a question asks how to do something in HyPlug
-// (or where), not for records: Bola does not search for it.
+// (or where to): "how do I find candidates?", "where can I find a Python
+// developer?". With nothing specific to find, it is explained, not searched.
 func ExplainsHow(question string) bool { return explainsHow.MatchString(question) }
+
+// notWhatToFind are the words of a question that name nothing to find: how to
+// ask, find itself, the bare word candidates and filler.
+var notWhatToFind = func() map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.Fields(`how do does i we can could to where find finding search searching look looking source sourcing
+		shortlist cari for candidates candidate someone anyone people person a an the in on into with using use hyplug bola owl app my our
+		new more good best right some any is are there way me you help get it them this that macam mana nak boleh saya cara di kat`) {
+		out[w] = true
+	}
+	return out
+}()
+
+// NamesWhatToFind reports whether a question names something specific to
+// find (a skill, a job or role, a place or a company: "how do I find
+// accountants in KL?"), not only the bare word candidates ("how do I find
+// candidates?"). Then Bola searches, and may say how to search as well.
+func NamesWhatToFind(question string) bool {
+	return slices.ContainsFunc(words(question), func(w string) bool { return !notWhatToFind[w] })
+}
+
+// SearchesFor reports whether Bola runs the search for a question that asks
+// to find: always, unless it asks how to (explained from the Help sent) and
+// names nothing specific to find.
+func SearchesFor(question string, helpSent bool) bool {
+	return !ExplainsHow(question) || !helpSent || NamesWhatToFind(question)
+}

@@ -1407,9 +1407,10 @@ they may or may not use and sends no steps for one they may not; Bola answers fr
 steps naming the screens as Help does, says when their role cannot and who
 can change it, and says it does not know (pointing to Help) when Help does
 not cover it. A question about a record or a search sends nothing extra;
-"how do I find candidates for…" is explained, not run as a search (HyPlug
-decides that from the question's own words), while "can I see candidates for
-the Finance Manager job?" still searches. The audit
+"how do I find accountants in KL?" or "how do I find candidates for the
+Finance Manager job?" names what to find, so Bola searches and may also say how
+to search; only "how do I find candidates?", naming nothing, is explained and
+not searched (HyPlug decides that from the question's own words). The audit
 keeps the topics' ids, never their text. Help has topics on Bola, What's on
 the screen (the Bola icon, a candidate's status badge and work band, the
 files list, the top bar), What's new and Targets and forecast, and a test

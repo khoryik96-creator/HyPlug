@@ -88,7 +88,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
 			_, outright := AsksToFind(question)
 			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
-			if s.deps.Finder != nil && !exporting && !ExplainsHow(question) && (!about || outright) { // "how do I find candidates…" is explained, not run (1.242.0)
+			if s.deps.Finder != nil && !exporting && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0)
 				found, err := s.deps.Finder.Find(ctx, tx, p, question, ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err

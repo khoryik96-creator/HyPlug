@@ -41,6 +41,17 @@ const POSITIVE: [string, string | string[]][] = [
   ["how do I create a company?", "companies-contacts"],
   ["how do I open a new job", "jobs-pipeline"],
   ["how do I turn off Bola?", "bola"],
+  // A record's title is what it is about, not what to do: "finance" and "manager" are not roles here.
+  ["How do I find candidates for the Finance Manager job?", "search"],
+  ["how to find candidates for the Finance Manager job", "search"],
+  ["where can I find a Python developer?", "search"],
+  ["where do I find my signature", ["emails", "your-account"]],
+  // A doing word adds, but does not choose the topic.
+  ["how do I create a report?", "reports"],
+  ["how do I make a report?", "reports"],
+  ["how do I add a placement?", "offers-placements"],
+  ["how do I create a placement?", "offers-placements"],
+  ["how do I make a new job opening?", "jobs-pipeline"],
   // In Malay.
   ["boleh saya export calon?", "exports"],
   ["kat mana nak tukar password", "your-account"],

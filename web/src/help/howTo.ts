@@ -33,6 +33,7 @@ const SYNONYMS: Record<string, string[]> = {
   bubble: ["icon", "ball"], badge: ["badge"], marker: ["icon", "badge"], handle: ["handle", "icon"], grip: ["handle", "icon"],
   band: ["band"], stripe: ["band"], colour: ["colours", "band"], color: ["colours", "band"],
   create: ["add"], new: ["add"], make: ["add"], post: ["add"], open: ["add"],
+  opening: ["job"], openings: ["job"], vacancy: ["job"], find: ["search"],
   turn: ["switch"], disable: ["switch", "off"], enable: ["switch"], hide: ["switch", "off"],
   // Malay
   calon: ["candidate"], tambah: ["add"], tukar: ["change"], padam: ["delete"], eksport: ["export"], laporan: ["reports"],
@@ -60,17 +61,22 @@ const textOf = (topic: HelpTopic) => ({
 
 type Scored = { topic: HelpTopic; score: number; inAbout: boolean; found: string[] };
 
+// Doing words: "how do I create a report?" asks about reports. Each counts
+// when the topic has it, but a topic without it is not left out for that.
+const VERBS = new Set(["add", "create", "make", "new", "post", "open", "find", "tambah"]);
+
 /**
- * The topics with the words, best first: every one in the title, summary or
- * headings ("strong"), every one anywhere ("all"), or most ("some"). A word
- * few topics have counts for more than one most have.
+ * The topics with the words, best first: every one ("all"; a doing word only
+ * adds, unless the question has nothing else) or most ("some"). A word few
+ * topics have counts for more than one most have.
  */
-function score(topics: readonly HelpTopic[], tokens: string[], mode: "strong" | "all" | "some"): Scored[] {
+function score(topics: readonly HelpTopic[], tokens: string[], mode: "all" | "some"): Scored[] {
   const texts = topics.map(textOf);
   const rare = new Map(tokens.map((t) => {
     const holding = texts.filter((x) => matches(t, [...x.title, ...x.about, ...x.headings, ...x.body]) > 0).length;
     return [t, Math.log(1 + topics.length / Math.max(1, holding))];
   }));
+  const optional = tokens.some((t) => !VERBS.has(t)) ? VERBS : new Set<string>();
   return topics.flatMap((topic, i) => {
     const { title, about, headings, body } = texts[i] ?? textOf(topic);
     let total = 0;
@@ -78,8 +84,7 @@ function score(topics: readonly HelpTopic[], tokens: string[], mode: "strong" | 
     const found: string[] = [];
     for (const t of tokens) {
       const [a, b, h, c] = [matches(t, title), matches(t, about), matches(t, headings), matches(t, body)];
-      const there = mode === "strong" ? a || b || h : a || b || h || c;
-      if (!there) { if (mode !== "some") return []; continue; }
+      if (!(a || b || h || c)) { if (mode === "all" && !optional.has(t)) return []; continue; }
       found.push(t);
       inAbout ||= a > 0 || b > 0;
       total += (a * 6 + b * 3 + h * 3 + c) * (rare.get(t) ?? 1);
@@ -90,14 +95,17 @@ function score(topics: readonly HelpTopic[], tokens: string[], mode: "strong" | 
   }).sort((x, y) => y.score - x.score);
 }
 
-/** Every word, anywhere; those in titles, summaries and headings count most. */
+/** Every word, anywhere (a doing word only adds); those in titles, summaries and headings count most. */
 const everyWord = (topics: readonly HelpTopic[], tokens: string[]) => score(topics, tokens, "all");
+
+// A record named by its title, "for the Finance Manager job": what it is about, not what to do in HyPlug.
+const RECORD_TITLE = /\bfor\s+(?:the|this|that|a|an|our|my|their)\s+(?:[\w'&.-]+\s+){0,6}?(?:job|role|position|vacancy|opening)s?\b/gi;
 
 /** The Help topics (and parts) that match a how-to question, best first; empty when it does not ask or nothing matches. */
 export function howToMatches(question: string, topics: readonly HelpTopic[] = HELP_TOPICS): HowToMatch[] {
   const strength = asksHowTo(question);
   if (!strength) return [];
-  const asked = [...new Set(wordsOf(question).filter((t) => !stopWords.has(t) && !MORE_STOP.has(t)))];
+  const asked = [...new Set(wordsOf(question.replace(RECORD_TITLE, " ")).filter((t) => !stopWords.has(t) && !MORE_STOP.has(t)))];
   if (asked.length === 0) return [];
   let tokens = asked;
   let found = everyWord(topics, tokens);
