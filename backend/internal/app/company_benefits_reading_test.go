@@ -123,9 +123,13 @@ func TestBolaReadsAClientsBenefitsForTheRecruiterWhoAsked(t *testing.T) {
 		assert.NotContains(t, changes, "Annual leave")
 	})
 
-	t.Run("reading needs companies:read; a viewer may read too", func(t *testing.T) {
+	t.Run("reading needs companies:read and Bola (assistant:use): a viewer may not spend Bola's allowance", func(t *testing.T) {
 		res := a.readBenefits(viewer, company.Id, pastedBenefits, "", nil)
-		assert.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		assert.Equal(t, http.StatusForbidden, res.Status, "%s", res.Body)
+		var waiting int
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT count(*) FROM job WHERE tenant_id = $1 AND kind = 'company.read_benefits' AND status = 'pending'`, tenant.ID).Scan(&waiting))
+		assert.Zero(t, waiting, "nothing queued for the viewer")
 		hr := testutil.Current.NewTenant(t, api.RoleHiringManager).Users[api.RoleHiringManager].Token
 		assert.Equal(t, http.StatusNotFound, a.readBenefits(hr, company.Id, pastedBenefits, "", nil).Status, "another agency's company")
 		assert.Equal(t, http.StatusUnauthorized, a.readBenefits("", company.Id, pastedBenefits, "", nil).Status)
@@ -156,6 +160,23 @@ func TestBolaReadsAClientsBenefitsForTheRecruiterWhoAsked(t *testing.T) {
 		assert.Equal(t, api.ErrorCodeCOMPANYBENEFITSUNREADABLE, res.Error().Error.Code)
 		res = a.readBenefits(recruiter, company.Id, "   ", "", nil)
 		assert.Equal(t, api.ErrorCodeCOMPANYBENEFITSUNREADABLE, res.Error().Error.Code)
+	})
+
+	t.Run("a reading whose job dies ends failed, its file gone, not read for ever", func(t *testing.T) {
+		res := a.readBenefits(recruiter, company.Id, pastedBenefits, "", nil)
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var r api.CompanyBenefitsReading
+		res.JSON(&r)
+		failAIJob(t, conn, claimAIJobWhere(t, conn, "readingId", r.Id), true, "RuntimeError: killed")
+		runCoreJobsUntilIdle(t, a, tenant.ID)
+		var died api.CompanyBenefitsReading
+		a.request(http.MethodGet, "/v1/companies/"+company.Id+"/benefits/readings/"+r.Id, recruiter, nil).JSON(&died)
+		assert.Equal(t, api.CompanyBenefitsReadingStatusFailed, died.Status)
+		assert.Equal(t, "Bola could not read these benefits: the reading stopped before it finished. Try again.", died.Error.MustGet())
+		var kept bool
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT storage_key IS NOT NULL OR input_tokens + output_tokens > 0 FROM company_benefit_reading WHERE id = $1`, r.Id).Scan(&kept))
+		assert.False(t, kept, "its file gone, no tokens counted")
 	})
 
 	t.Run("with the allowance used up, it says so", func(t *testing.T) {

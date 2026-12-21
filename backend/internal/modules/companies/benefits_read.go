@@ -94,9 +94,12 @@ func whatToRead(in ReadInput) (source, contentType, name string, data []byte, er
 }
 
 // ReadBenefits queues the AI's reading of a client's benefits for the
-// person asking (companies:read), with the agency's template; the reading
+// person asking (companies:read and assistant:use), with the agency's template; the reading
 // and its job are committed together.
 func (s *Service) ReadBenefits(ctx context.Context, p authz.Principal, companyID string, in ReadInput) (store.CompanyBenefitReading, error) {
+	if !p.Can(api.PermissionAssistantUse) { // it is Bola's work, on Bola's AI allowance (the route needs companies:read)
+		return store.CompanyBenefitReading{}, apperr.New(api.ErrorCodeFORBIDDEN, "Reading a client's benefits is Bola's work, and your role may not use Bola.")
+	}
 	source, ctype, name, data, err := whatToRead(in)
 	if err != nil {
 		return store.CompanyBenefitReading{}, err
@@ -305,4 +308,35 @@ func readFromAPI(r api.CompanyBenefitsReadJob) BenefitsRead {
 		out.PreOffer = append(out.PreOffer, FoundStep{Key: st.Key, Applies: valueOf(st.Applies), Remarks: valueOf(st.Remarks)})
 	}
 	return out
+}
+
+// DeadJobHandlers end a reading whose job was given up (the AI worker's
+// reading, or the saving of what it read): failed, its file gone, and
+// waiting no longer (the chat stops asking). No tokens are counted: none
+// were reported.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindCompanyReadBenefits: m.service.readingDied, api.JobKindCompanyBenefitsRead: m.service.readingDied}
+}
+
+func (s *Service) readingDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var j struct {
+		ReadingID string `json:"readingId"`
+	}
+	if err := job.Decode(&j); err != nil || j.ReadingID == "" {
+		return nil //nolint:nilerr // an unreadable job names no reading
+	}
+	why := "Bola could not read these benefits: the reading stopped before it finished. Try again."
+	row, err := store.New(tx).SaveBenefitReading(ctx, store.SaveBenefitReadingParams{ID: j.ReadingID, Status: "failed", Error: &why})
+	if database.IsNoRows(err) {
+		return nil // read already, or gone with its company
+	}
+	if err != nil {
+		return err
+	}
+	if row.ReadKey != "" {
+		if derr := s.files.Delete(row.ReadKey); derr != nil {
+			logx.From(ctx).Warn("could not remove a benefits reading's file", "error", derr)
+		}
+	}
+	return nil
 }
