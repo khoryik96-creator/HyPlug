@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import type { Schemas } from "../api/client";
+import { blankBenefit, blankStep, type Benefit, type Row, type Step } from "./benefitRows";
+import { fillFrom } from "./benefitsFill";
+
+const row = <T,>(item: T): Row<T> => ({ item, hint: "", retired: false });
+const reading: Schemas["CompanyBenefitsReading"] = {
+  id: "brd_1", companyId: "comp_1", status: "done", source: "text", fileName: null, error: null, items: 5, found: 4,
+  createdAt: "2026-12-21T00:00:00Z", grades: ["executive", "Manager"], notPlaced: ["Company laptop"],
+  benefits: [
+    { key: "annual_leave", byGrade: [{ grade: "Executive", value: "18 days" }, { grade: "manager", value: "21 days" }] },
+    { key: "dental_optical", value: "Covered", remarks: null },
+    { key: "fixed_bonus", value: "13th month" },
+  ],
+  preOffer: [{ key: "reference_check", applies: true, remarks: "2 referees" }],
+};
+
+describe("Bola's reading over the Benefits form", () => {
+  it("fills what it found, keeps what it did not, and marks each change with what it said before", () => {
+    const benefits: Row<Benefit>[] = [
+      row({ key: "annual_leave", label: "Annual leave", value: "14 days", remarks: "Rising with service" }),
+      row(blankBenefit({ key: "dental_optical", label: "Dental & optical" })),
+      row({ key: "fixed_bonus", label: "Fixed bonus", value: "13th month", remarks: null }),
+      row({ key: "medical", label: "Medical", value: "RM 1,500", remarks: null }),
+    ];
+    const steps: Row<Step>[] = [row(blankStep({ key: "reference_check", label: "Reference check" })), row(blankStep({ key: "health_screening", label: "Health screening" }))];
+    const got = fillFrom(reading, ["Executive"], benefits, steps);
+    expect(got.grades).toEqual(["Executive", "Manager"]);
+    expect(got.benefits[0]?.item).toEqual({ key: "annual_leave", label: "Annual leave", value: null, remarks: "Rising with service",
+      byGrade: [{ grade: "Executive", value: "18 days" }, { grade: "Manager", value: "21 days" }] });
+    expect(got.benefits[1]?.item.value).toBe("Covered");
+    expect(got.benefits[3]?.item.value, "not found: kept").toBe("RM 1,500");
+    expect(got.steps[0]?.item).toMatchObject({ applies: true, remarks: "2 referees" });
+    expect(got.marks).toEqual({
+      "b:annual_leave:value": { was: "14 days" },
+      "b:dental_optical:value": { was: null },
+      "p:reference_check:applies": { was: null },
+      "p:reference_check:remarks": { was: null },
+    });
+  });
+});

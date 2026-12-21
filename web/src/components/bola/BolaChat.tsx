@@ -23,6 +23,8 @@ import { asksHowTo } from "../../help/howToAsks";
 import type { BolaSide } from "./bolaSide";
 import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
+import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
+import { isPastedBlock, PASTE_MAX } from "./bolaBenefits";
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
@@ -51,9 +53,11 @@ export function useBolaChat(enabled: boolean) {
  * words out and Bola asks them (or runs a spoken /find). A record dropped on
  * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
+  /** 1.248.0: a file dropped on Bola on a company's page, read as its benefits. */
+  droppedFile?: { nonce: number; file: File } | null;
   /** 1.241.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
   dropNote?: string | null; onDropDone?: () => void;
 }) {
@@ -107,12 +111,25 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       if (went && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
     },
   });
+  const enabled = status.data?.enabled ?? false;
+  // 1.248.0: a client's benefits pasted (held beside the box) or dropped as a file, read into its Benefits form.
+  const canRead = permissions.includes("companies:read");
+  const benefits = useBolaBenefits(enabled);
+  const [pasted, setPasted] = useState<string | null>(null);
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const fileTaken = useRef(0);
+  useEffect(() => {
+    if (!droppedFile || fileTaken.current === droppedFile.nonce || !status.data) return; // once the AI's state is known
+    fileTaken.current = droppedFile.nonce;
+    benefits.fromFile(droppedFile.file);
+  }, [droppedFile, benefits, status.data]);
   const messages = [...(chat.data ?? [])].reverse();
-  const count = messages.length + found.length;
-  // Questions and finds in the order they were asked (a find is kept in this chat only).
+  const count = messages.length + found.length + benefits.turns.length;
+  // Questions, finds and benefits read in the order they were asked (finds and benefits are kept in this chat only).
   const timeline = [
-    ...messages.map((m) => ({ at: Date.parse(m.createdAt), m, f: undefined })),
-    ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f })),
+    ...messages.map((m) => ({ at: Date.parse(m.createdAt), m, f: undefined, b: undefined })),
+    ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f, b: undefined })),
+    ...benefits.turns.map((b) => ({ at: Date.parse(b.at), m: undefined, f: undefined, b })),
   ].sort((a, b) => a.at - b.at);
   const newest = chat.data?.[0]?.status ?? null; // its answer coming in scrolls too
   const written = chat.data?.[0]?.answer?.length ?? 0; // and so does each sentence of it (1.243.0)
@@ -127,7 +144,6 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   }
   const unseen = seen.unseen;
 
-  const enabled = status.data?.enabled ?? false;
   const busy = ask.isPending || find.isPending || open.isPending;
   const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null;
   const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
@@ -138,6 +154,15 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const send = (e?: SyntheticEvent, said?: string) => {
     e?.preventDefault();
     const q = (said ?? text).trim();
+    if (pasted !== null && !said && !busy) { // what was pasted: a client's benefits, or part of the question
+      voice.hush();
+      if (!benefits.fromPaste(q, pasted)) {
+        if (!enabled) return;
+        ask.mutate({ question: `${q}\n\n${pasted}`.trim().slice(0, 1000) });
+      }
+      setPasted(null); setText("");
+      return;
+    }
     if (!q || busy) return; // Enter pressed again while it is still sending
     voice.hush(); // a new question: the last answer stops being read
     // Spoken, "find Dana Lim." is a /find too (the full stop Whisper adds left off).
@@ -191,14 +216,21 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work.</p>
         )}
         {dropSays && <p className="bola-note" role="status">{dropSays}</p>}
+        {pasteNote && <p className="bola-note" role="status">{pasteNote}</p>}
         {count === 0 && enabled && (
           <p className="bola-note">Ask me anything about your recruiting, or how to do something in HyPlug, or about a candidate by name (or the one you have open),
             drop a candidate, a CV, a job, a company or a contact on me to ask about it,
+            paste a client's benefits (or drop their file on me on the company's page) to fill in its Benefits,
             say <em>open</em> and a name to go to a candidate, job, company or contact,
             or type <em>/find</em> and a name, email or phone to search HyPlug.
             This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
         )}
-        {timeline.map(({ m, f }) => m ? (
+        {timeline.map(({ m, f, b }) => b ? (
+          <div key={b.id} className="bola-turn">
+            <p className="bola-msg you"><span className="bola-chip">{b.chip}</span>{b.said}</p>
+            <BolaSays><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} /></BolaSays>
+          </div>
+        ) : m ? (
           <div key={m.id} className="bola-turn">
             {m.question && <p className="bola-msg you">{fromDrop.chip(m) && <span className="bola-chip">Dropped: {fromDrop.chip(m)}</span>}{m.question}</p>}
             <BolaSays>
@@ -225,11 +257,23 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         {nudges && <BolaNudges nudges={nudges} zone={zone} />}
       </div>
       <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>
+        {pasted !== null && (
+          <p className="bola-pasted"><span className="bola-chip">Pasted: {pasted.length.toLocaleString("en")} characters</span>
+            <span className="muted">say what to do with it, e.g. “fill these benefits”</span>
+            <button type="button" className="link" aria-label="Remove the pasted text" onClick={() => { setPasted(null); }}>×</button></p>
+        )}
         <div className="bola-pill">
           <textarea ref={box} rows={1} maxLength={1000} aria-label="Ask Bola"
-            value={text} onChange={(e) => { setText(e.target.value); }} onKeyDown={keys} />
+            value={text} onChange={(e) => { setText(e.target.value); }} onKeyDown={keys}
+            onPaste={(e) => {
+              const t = e.clipboardData.getData("text/plain");
+              if (!canRead || !isPastedBlock(t)) return; // a few words: typed in as usual
+              e.preventDefault();
+              if (t.length > PASTE_MAX) { setPasteNote("That is too long for Bola to read at once: paste at most 20,000 characters."); return; }
+              setPasteNote(null); setPasted(t);
+            }} />
           {permissions.includes("dictations:create") && <DictateButton what="your question to Bola" onText={(said) => { send(undefined, said); }} />}
-          <button type="submit" className="bola-send" aria-label="Send" data-tip="Send" disabled={!text.trim() || busy || (!enabled && !isFind)}>
+          <button type="submit" className="bola-send" aria-label="Send" data-tip="Send" disabled={pasted !== null ? busy : !text.trim() || busy || (!enabled && !isFind)}>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>
         </div>

@@ -2,9 +2,20 @@ import { type DragEvent as ReactDragEvent, useEffect, useRef, useState } from "r
 
 import type { Schemas } from "../../api/client";
 import { type About, AI_OFF_NOTE, askFor, type DropAsk, type Dropped, droppedRecord, KIND_WORD, MANY_NOTE, mayDrop, NOT_RECORD_NOTE } from "./bolaDrop";
+import { onScreenPage } from "./bolaScreen";
 
-/** What a drop target takes: a record to ask about, or a note on why it was refused. */
-export type DropTake = { onRecord: (rec: Dropped) => void; onRefused: (note: string) => void };
+/**
+ * What a drop target takes: a record to ask about, or a note on why it was
+ * refused; onFile (1.248.0): a file dropped on a company's page, read as its
+ * benefits (anywhere else a file is left alone, as before).
+ */
+export type DropTake = { onRecord: (rec: Dropped) => void; onRefused: (note: string) => void; onFile?: (file: File) => void };
+
+export const ONE_FILE_NOTE = "Drop one file at a time.";
+
+/** Whether a drag carrying these types is a file Bola takes: on a company's page only. */
+const takesFile = (types: readonly string[] | DOMStringList, onFile: unknown) =>
+  !!onFile && Array.from(types as ArrayLike<string>).includes("Files") && onScreenPage()?.type === "company";
 export type DropProps = {
   onDragEnter: (e: ReactDragEvent) => void; onDragOver: (e: ReactDragEvent) => void;
   onDragLeave: (e: ReactDragEvent) => void; onDrop: (e: ReactDragEvent) => void;
@@ -16,8 +27,9 @@ export type DropProps = {
  * across its child elements). A drop that may be a record is always taken, so
  * a link dropped on the chat's box is never typed in as an address; plain
  * text (or a file) is left alone, so text dragged into the box still lands there.
+ * A file is taken on a company's page only (1.248.0), as its benefits to read.
  */
-export function useBolaDrop({ onRecord, onRefused }: DropTake): { over: boolean; props: DropProps } {
+export function useBolaDrop({ onRecord, onRefused, onFile }: DropTake): { over: boolean; props: DropProps } {
   const [over, setOver] = useState(false);
   const depth = useRef(0);
   useEffect(() => {
@@ -26,29 +38,36 @@ export function useBolaDrop({ onRecord, onRefused }: DropTake): { over: boolean;
     document.addEventListener("drop", reset);
     return () => { document.removeEventListener("dragend", reset); document.removeEventListener("drop", reset); };
   }, []);
+  const mayTake = (types: readonly string[] | DOMStringList) => mayDrop(types) || takesFile(types, onFile);
   const props: DropProps = {
     onDragEnter: (e) => {
-      if (!mayDrop(e.dataTransfer.types)) return;
+      if (!mayTake(e.dataTransfer.types)) return;
       e.preventDefault();
       depth.current += 1;
       setOver(true);
     },
     onDragOver: (e) => {
-      if (!mayDrop(e.dataTransfer.types)) return;
+      if (!mayTake(e.dataTransfer.types)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
       setOver(true);
     },
     onDragLeave: (e) => {
-      if (!mayDrop(e.dataTransfer.types)) return;
+      if (!mayTake(e.dataTransfer.types)) return;
       depth.current = Math.max(0, depth.current - 1);
       if (depth.current === 0) setOver(false);
     },
     onDrop: (e) => {
-      if (!mayDrop(e.dataTransfer.types)) return; // text dragged into the box: typed in as usual
+      if (!mayTake(e.dataTransfer.types)) return; // text dragged into the box: typed in as usual
       e.preventDefault();
       depth.current = 0;
       setOver(false);
+      if (!mayDrop(e.dataTransfer.types)) { // a file, on a company's page
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length === 1 && files[0]) onFile?.(files[0]);
+        else onRefused(ONE_FILE_NOTE);
+        return;
+      }
       const rec = droppedRecord(e.dataTransfer, window.location.origin);
       if (rec === "many") onRefused(MANY_NOTE);
       else if (rec) onRecord(rec);
