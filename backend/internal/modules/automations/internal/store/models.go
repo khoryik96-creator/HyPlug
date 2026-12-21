@@ -807,6 +807,25 @@ type CompanyBenefit struct {
 	Grades    []byte
 }
 
+type CompanyBenefitReading struct {
+	ID           string
+	TenantID     string
+	CompanyID    string
+	AskedBy      string
+	Source       string
+	FileName     *string
+	StorageKey   *string
+	Items        int32
+	Status       string
+	Result       []byte
+	Error        *string
+	Model        *string
+	InputTokens  int32
+	OutputTokens int32
+	CreatedAt    time.Time
+	ReadAt       *time.Time
+}
+
 type CompanyDocument struct {
 	ID          string
 	TenantID    string

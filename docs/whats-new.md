@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.249.0
+## 1.251.0
 
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
 - If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.
+
+## 1.249.0
+
+- Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.
+- Press Review and save to open the company's Benefits form filled in, with each change marked and what it said before. Check it and press Save: nothing is saved until you do. What fits no item is listed as Not placed.
 
 ## 1.248.0
 

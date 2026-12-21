@@ -1814,6 +1814,35 @@ for each of their jobs, with **Score fit** / **Score again**.
   General (Company benefits template): rename, reorder, hide or add items and
   change their hints; an item taken out keeps what was recorded for it. The
   audit log says which items changed, not what they say.
+  **Filled by Bola ✅ (1.249.0):** paste the client's own benefits text into
+  Bola's chat (it is held beside the box, as "Pasted: N characters") and say
+  "fill these benefits" on the company's page, or name the client ("fill
+  Northwind's benefits with this"); without such words, text that reads like
+  benefits gets one question ("Fill Northwind's benefits with this?"). On a
+  company's page a file dropped on Bola (PDF, Word, text, a picture or a
+  screenshot) is read the same way; elsewhere a file is left alone. The AI
+  reads it into the agency's template in the background (a job on the AI
+  queue, counted as Bola's AI use): each item's value, remarks and values by
+  grade with the grades it names, and the pre-offer steps; an item it does not
+  find stays as it is, and what fits no item is a short "Not placed" list
+  that is shown, never saved. Bola answers "Found 9 of 18 items for
+  Northwind Trading Sdn Bhd" with **Review and save**, which opens the
+  Benefits form filled in, each changed field marked with what it said before;
+  nothing is saved until Save (the usual save, with its version check). For a
+  dropped file, **Also keep the file** keeps it with the benefits documents.
+  Reading needs `companies:read` and Bola (`assistant:use`: it spends Bola's
+  AI allowance); Review and save needs `companies:update` (without it Bola
+  says so). The form starts from the benefits as saved when Review and save
+  was pressed, and keeps a grade's saved value where the text names only some
+  grades. Words typed with a paste that are not a benefits request, a paste
+  away from any client, or No, send the paste to Bola as a question. A
+  reading whose job is given up ends failed (its file deleted); the chat
+  stops waiting after five minutes. Each reading is its asker's own (the database
+  shows it to no one else); the text is never kept, logged or audited (the
+  audit log says that Bola read a benefits document, and the file's name).
+  With the AI off or its allowance used up, Bola says so plainly
+  (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
+  `web/src/components/bola/BolaBenefits.tsx`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
@@ -3666,7 +3695,7 @@ sourcers, hiring managers): speak instead of typing.
   does closing the browser tab during a call. The same holds for words being
   read or tidied (the 🎤 anywhere on a record's page). If the last minutes are slow to come in
   (the speech reader busy or down), **Stop waiting** appears after 30
-  seconds and sorts what is in. Through an update of HyPlug (1.249.0) a call
+  seconds and sorts what is in. Through an update of HyPlug (1.251.0) a call
   goes on: each part's recording stays in the browser until its words are in,
   is sent again for about three minutes while the server restarts, and once
   more at End if it still was not read (a part the server kept, not read in
@@ -3897,7 +3926,7 @@ sourcers, hiring managers): speak instead of typing.
   setting whose check did not finish is tried again for longer, and dictation
   is turned off only when every setting read the clip wrong. whisper.cpp,
   once it reads the clip right, is kept however slow a busy server made it
-  look (1.249.0), and the check's choice is remembered across restarts for
+  look (1.251.0), and the check's choice is remembered across restarts for
   the same model, whisper.cpp build and processor (HP_AI_STATE_DIR). The AI
   worker's other work (CVs, LibreOffice, CV Studio's renderer) runs at a lower
   priority than the speech reader. One unreadable

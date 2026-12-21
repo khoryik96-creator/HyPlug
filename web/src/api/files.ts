@@ -185,3 +185,26 @@ export async function recordReferenceFile(candidateId: string, file: File, field
   if (!res.ok) await throwFor(res);
   return await res.json() as Schemas["Note"];
 }
+
+/** Bola reads a client's benefits (1.249.0): pasted text or a dropped file; ask for the reading until done or failed. */
+export async function readCompanyBenefits(companyId: string, what: { text: string } | { file: File }): Promise<Schemas["CompanyBenefitsReading"]> {
+  const body = new FormData();
+  if ("text" in what) body.append("text", what.text);
+  else body.append("file", what.file, what.file.name);
+  const res = await fetch(`/v1/companies/${encodeURIComponent(companyId)}/benefits/readings`, {
+    method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+  });
+  if (!res.ok) await throwFor(res);
+  return await res.json() as Schemas["CompanyBenefitsReading"];
+}
+
+/** Keeps a file with a client's terms or benefits (its documents). */
+export async function keepCompanyDocument(companyId: string, section: Schemas["CompanyDocumentSection"], file: File): Promise<void> {
+  const body = new FormData();
+  body.append("section", section);
+  body.append("file", file, file.name);
+  const res = await fetch(`/v1/companies/${encodeURIComponent(companyId)}/documents`, {
+    method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+  });
+  if (!res.ok) await throwFor(res);
+}
