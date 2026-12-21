@@ -154,7 +154,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   };
   const other: BolaSide = side === "right" ? "left" : "right";
   const thinking = messages.some((m) => m.status === "queued");
-  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : thinking ? "Thinking…" : "Ready · drop a record or ask";
+  const writing = messages.some((m) => m.status === "queued" && m.answer); // its first sentences are in (1.243.0)
+  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : writing ? "Writing…" : thinking ? "Thinking…" : "Ready · drop a record or ask";
   const chevron = (d: string) => (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   );

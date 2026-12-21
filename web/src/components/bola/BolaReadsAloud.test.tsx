@@ -151,6 +151,7 @@ describe("Bola reads its answers aloud", () => {
     await waitFor(() => { expect(said).toEqual(["Dana Lim is furthest along: her second interview is on Friday."]); }, { timeout: 2000 });
     expect(within(chat).getByText(/her second interview is on Friday/), "on screen as it is read").toBeTruthy();
     expect(within(chat).getByRole("status").textContent, "the rest is still coming").toContain("Still writing");
+    expect(within(chat).getByText("Writing…"), "and the header says so").toBeTruthy();
     const started = cancels;
     items = [answer("asa_8", "done", "Candidate 1 is furthest along: her second interview is on Friday. Arif Rahman waits for feedback.\n- Chase it on Thursday", dana)];
     await waitFor(() => { expect(said).toEqual(["Dana Lim is furthest along: her second interview is on Friday.", "Arif Rahman waits for feedback.", "Chase it on Thursday."]); }, { timeout: 2000 });
