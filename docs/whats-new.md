@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.244.0
+
+- Add a row to a table in an email: click in a row of the candidates table (or any table you pasted) and press Row below on the toolbar for an empty row under it, shaped like the rows above. Tab in the last cell adds one too, Tab moves from cell to cell, and Ctrl+Z takes a row back.
+
 ## 1.243.0
 
 - Bola replies faster when you ask by voice: it starts reading its answer aloud as soon as the first sentence is written, instead of waiting for the whole answer. You hear it about 3 seconds sooner, about half the wait before.

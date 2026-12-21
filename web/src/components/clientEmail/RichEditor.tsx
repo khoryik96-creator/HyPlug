@@ -6,13 +6,15 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
 import {
-  AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, StepsIcon,
+  AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, RowBelowIcon, StepsIcon,
   StrikeIcon,
 } from "../ActionIcons";
 import { pastedHtml, pasteInto } from "./pasteHtml";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 import { useEditorHistory } from "./editorHistory";
 import { useTableResize } from "./tableResize";
+import { updateCandidates } from "./candidateRows";
+import { addRowBelow, caretInto, cellAt, nextCell } from "./tableRows";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
@@ -71,6 +73,7 @@ type Props = {
 
 export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [inTable, setInTable] = useState(false); // the caret in a table's cell: Row below shows
   const extras = !compact || expanded;
   const vals = values ?? NONE;
   const fields = fieldOptions ?? NO_FIELDS;
@@ -112,7 +115,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   // Wherever the cursor goes in the message (a click, the keyboard, a field
   // just put in), it is remembered, so the next field goes exactly there.
   useEffect(() => {
-    const track = () => { if (box.current) cursor.current = saveRange(box.current) ?? cursor.current; };
+    const track = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(cellAt(box.current, cursor.current) !== null); } };
     document.addEventListener("selectionchange", track);
     return () => { document.removeEventListener("selectionchange", track); };
   }, []);
@@ -126,7 +129,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey, vals, fields]);
 
-  const remember = () => { if (box.current) cursor.current = saveRange(box.current) ?? cursor.current; };
+  const remember = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(cellAt(box.current, cursor.current) !== null); } };
   const changed = (typing?: unknown) => {
     remember();
     if (!box.current) return;
@@ -163,17 +166,29 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     showBanners(box.current, bannerUrls);
     changed();
   };
+  // A new row below the caret's (or cell's) row, the caret in its first cell: one step to undo (1.244.0).
+  const addRow = (at?: HTMLTableCellElement) => {
+    if (!box.current) return;
+    if (!at) back();
+    const cell = at ?? cellAt(box.current, cursor.current);
+    if (!cell) return;
+    history.hold(() => { const first = addRowBelow(cell); if (first) caretInto(first); });
+    changed();
+  };
+  // Tab in a table goes to the next cell (Shift+Tab the one before), and adds a row after the last, as in Word and Outlook.
+  const keyDown = (e: React.KeyboardEvent) => {
+    const sel = window.getSelection();
+    const cell = e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && sel && sel.rangeCount > 0 ? cellAt(box.current, sel.getRangeAt(0)) : null;
+    if (!cell) { history.onKeyDown(e); return; }
+    e.preventDefault();
+    const to = nextCell(cell, e.shiftKey);
+    if (to) { cursor.current = caretInto(to); setInTable(true); }
+    else if (!e.shiftKey) addRow(cell);
+  };
   useEffect(() => {
     if (!inserting || !box.current) return;
     if (inserting.removeIds || inserting.order) {
-      for(const section of box.current.querySelectorAll('[data-candidate-summary="true"]')) {
-        for(const row of section.querySelectorAll('[data-candidate-id]')) if(inserting.removeIds?.includes(row.getAttribute("data-candidate-id") ?? "")) row.remove();
-        const rows=[...section.querySelectorAll<HTMLElement>('[data-candidate-id]')];
-        if(rows.length===0){section.remove();continue;}
-        const parents=[...new Set(rows.map((r)=>r.parentElement))];
-        for(const parent of parents) for(const id of inserting.order ?? []) {const row=rows.find((r)=>r.parentElement===parent && r.dataset.candidateId===id);if(row)parent?.appendChild(row);}
-        rows.forEach((r)=>{const at=inserting.order?.indexOf(r.dataset.candidateId ?? "") ?? -1;const title=r.tagName==="P"?r.querySelector("b"):null;const first=title?.firstChild;if(at>=0 && first?.nodeType===Node.TEXT_NODE)first.textContent=first.textContent?.replace(/^\d+\./,`${String(at+1)}.`) ?? "";});
-      }
+      updateCandidates(box.current, inserting.removeIds, inserting.order);
       cursor.current=null;changed();return;
     }
     if (inserting.managed) {
@@ -229,6 +244,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           const url = window.prompt("Link to (https://…)");
           if (url && /^(https?:\/\/|mailto:)/i.test(url)) run("createLink", url);
         }}><LinkIcon /></button>
+        {inTable && !readOnly && <button type="button" className={iconTools ? `${toolClass} icon-tool` : toolClass} aria-label="Row below" data-tip={iconTools ? "Row below" : undefined}
+          onMouseDown={keep} onClick={() => { addRow(); }}>{iconTools ? <RowBelowIcon /> : "Row below"}</button>}
         <span className="extra-formatting" hidden={!extras}>{button("Clear format", "removeFormat", iconTools ? <ClearFormatIcon /> : "Clear format")}
         <select aria-label="Font" defaultValue="Calibri" onChange={(e) => { run("fontName", e.target.value); }}>
           {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -278,7 +295,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
-        onInput={typed} onBlur={changed} onKeyUp={remember} onKeyDown={readOnly ? undefined : history.onKeyDown} onMouseUp={remember} onFocus={onFocus} {...resizing}
+        onInput={typed} onBlur={changed} onKeyUp={remember} onKeyDown={readOnly ? undefined : keyDown} onMouseUp={remember} onFocus={onFocus} {...resizing}
         onDrop={cleanPaste ? (event) => { event.preventDefault(); } : undefined}
         onPaste={cleanPaste ? (event) => {
           event.preventDefault();
