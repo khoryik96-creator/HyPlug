@@ -7,7 +7,7 @@
 // in editable text, so the row is built here. Tab elsewhere in a table moves
 // to the next cell, Shift+Tab to the one before.
 
-import { cellNear, crossing, type Grid, gridOf } from "./tableGrid";
+import { cellNear, crossing, type Grid, gridOf, settleSpans } from "./tableGrid";
 
 // What a new cell takes from the one above it: its look and its width, never
 // what marks its content (a field, a candidate, a detail not on record).
@@ -47,6 +47,7 @@ export function addRow(cell: HTMLTableCellElement, where: "above" | "below" = "b
   const grid = gridOf(group);
   const place = grid.place.get(cell);
   if (!place) return null;
+  settleSpans(grid);
   const added = document.createElement("tr");
   for (const attr of ["style", "align", "valign"]) {
     const value = row.getAttribute(attr);
@@ -113,6 +114,7 @@ export function deleteRow(cell: HTMLTableCellElement): Range | null {
     return range;
   }
   const grid = gridOf(groupOf(row, table));
+  settleSpans(grid);
   const at = grid.rows.indexOf(row);
   const column = grid.place.get(cell)?.col ?? 0;
   for (const c of crossing(grid, at)) c.rowSpan = (grid.place.get(c)?.rows ?? 2) - 1;
@@ -125,10 +127,16 @@ export function deleteRow(cell: HTMLTableCellElement): Range | null {
   }
   const to = rows[rows.indexOf(row) + 1] ?? rows[rows.indexOf(row) - 1];
   row.remove();
-  if (!to) return null;
-  const after = gridOf(groupOf(to, table));
-  const target = cellNear(after, after.rows.indexOf(to), column);
-  return target ? caretInto(target) : null;
+  // The same column, or the row's last cell when it is narrower (1.246.0); the caret always stays in the message.
+  const after = to && gridOf(groupOf(to, table));
+  const target = (after && cellNear(after, after.rows.indexOf(to), column)) ?? to?.cells[to.cells.length - 1];
+  if (target) return caretInto(target);
+  const range = document.createRange();
+  range.setStartBefore(table);
+  range.collapse(true);
+  window.getSelection()?.removeAllRanges();
+  window.getSelection()?.addRange(range);
+  return range;
 }
 
 /** An empty body cell shaped like `above`, across `cols` columns: a <br> to put the caret in. A header's shading stays in the header. */

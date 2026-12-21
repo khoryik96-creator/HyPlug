@@ -93,3 +93,43 @@ describe("taking out a row where cells across rows overlap (1.246.0)", () => {
     expect(caretCell(), "the same column of the row below").toBe(cellWith(box, "D"));
   });
 });
+
+describe("tables from other emails, drawn as browsers draw them (1.246.0)", () => {
+  it("a title cell across \"100%\" of the columns does not make the new row a hundred cells wide", () => {
+    const box = editor("<table><tbody><tr><td colspan=\"100%\">Shortlist for Maybank</td></tr><tr><td>Dana</td><td>Audit</td><td>KL</td></tr></tbody></table>");
+    caretIn(box, "KL");
+    fireEvent.keyDown(box, { key: "Tab" });
+    expect(box.querySelectorAll("tr")[2]?.children, "Tab in the last cell").toHaveLength(3);
+    caretIn(box, "Shortlist for Maybank");
+    fireEvent.click(screen.getByRole("button", { name: "Row below" }));
+    const below = box.querySelectorAll("tr")[1] as HTMLTableRowElement;
+    expect([...below.cells].map((c) => c.colSpan), "under the title: one cell across the table's three columns").toEqual([3]);
+  });
+
+  it("keeps the caret in the message when the row below is narrower than the column it was in", () => {
+    const box = editor("<p>Hi Mei,</p><table><tbody><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td></tr></tbody></table>");
+    caretIn(box, "c");
+    fireEvent.click(screen.getByRole("button", { name: "Delete row" }));
+    expect([...box.querySelectorAll("tr")].map((r) => r.textContent)).toEqual(["d"]);
+    expect(caretCell(), "the narrower row's last cell").toBe(cellWith(box, "d"));
+  });
+
+  it("a cell across more rows than its body has stops at the body's end, so a row added at the end is not swallowed", () => {
+    const box = editor("<table><tbody><tr><td rowspan=\"5\">Dana</td><td>a</td></tr><tr><td>b</td></tr><tr><td>c</td></tr></tbody></table>");
+    caretIn(box, "c");
+    fireEvent.click(screen.getByRole("button", { name: "Row below" }));
+    expect(cellWith(box, "Dana").rowSpan, "written as drawn").toBe(3);
+    expect(box.querySelectorAll("tr")[3]?.children).toHaveLength(2);
+    expect(widths(box)).toEqual([2, 2, 2, 2]);
+  });
+
+  it("rowspan=\"0\" reaches to the body's end, as browsers draw it, and is written as its real number", () => {
+    const box = editor("<table><tbody><tr><td rowspan=\"0\">Dana</td><td>a</td></tr><tr><td>b</td></tr><tr><td>c</td></tr></tbody></table>");
+    caretIn(box, "b");
+    fireEvent.click(screen.getByRole("button", { name: "Row below" }));
+    expect(cellWith(box, "Dana").rowSpan, "over the new row too").toBe(4);
+    expect([...box.querySelectorAll("tr")].map((r) => r.textContent)).toEqual(["Danaa", "b", "", "c"]);
+    expect(columnOf(box, "c")).toBe(1);
+    expect(widths(box)).toEqual([2, 2, 2, 2]);
+  });
+});
