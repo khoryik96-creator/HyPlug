@@ -2418,6 +2418,7 @@ type OfficeEdit struct {
 	LastMessage         *string
 	KeptBy              *string
 	KeptByOpened        bool
+	LastSavedKey        *string
 }
 
 type OutlookAvailability struct {

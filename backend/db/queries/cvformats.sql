@@ -130,7 +130,7 @@ FROM office_edit WHERE document_id = @document_id;
 
 -- name: LockOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, kept_by, kept_by_opened
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, kept_by, kept_by_opened, last_saved_key
 FROM office_edit WHERE document_id = @document_id FOR UPDATE;
 
 -- name: SetOfficeEdit :exec
@@ -144,11 +144,15 @@ UPDATE office_edit SET state = 'saved', saved_document_id = @saved_document_id, 
   kept_docx = NULL, kept_by = NULL, kept_by_opened = false, updated_at = now()
 WHERE document_id = @document_id;
 
--- A late answer for the edit before the current one (last_key), saved: how
--- that edit went, never the current one's outcome.
--- name: OfficeLastEditSaved :exec
-UPDATE office_edit SET last_state = 'saved', last_saved_document_id = @saved_document_id, last_message = NULL
-WHERE document_id = @document_id AND last_key = @doc_key;
+-- A late answer for an edit that has ended, saved: its key (the same answer
+-- again is saved once), and, for the edit before the current one (last_key),
+-- how that edit went, never the current one's outcome.
+-- name: OfficeLateEditSaved :exec
+UPDATE office_edit SET last_saved_key = @doc_key,
+  last_state = CASE WHEN last_key = @doc_key THEN 'saved' ELSE last_state END,
+  last_saved_document_id = CASE WHEN last_key = @doc_key THEN @saved_document_id ELSE last_saved_document_id END,
+  last_message = CASE WHEN last_key = @doc_key THEN NULL ELSE last_message END
+WHERE document_id = @document_id;
 
 -- An edit not saved, kept to open again in its place, with whose changes they
 -- are (kept_by); not yet opened by them (the edit open now, if any, opened

@@ -181,3 +181,52 @@ func TestALateAnswerForAMadeCVsSavedEditDoesNotTurnItFailed(t *testing.T) {
 	assert.Equal(t, saved, got.SavedDocumentId.MustGet())
 	assert.Equal(t, kept, a.fileOf(dana.Token, saved).Body)
 }
+
+func TestALateAnswerSaidAgainIsSavedOnce(t *testing.T) {
+	t.Parallel()
+	office := newFakeOffice(t)
+	a := newTestApp(t, office.env())
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	dana, mei := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleOwner]
+
+	for _, uploaded := range []bool{true, false} {
+		name := map[bool]string{true: "an uploaded CV", false: "a CV HyPlug made"}[uploaded]
+		c := a.createCandidate(dana.Token, map[string]any{"firstName": "Mei", "lastName": "Tan"})
+		var documentID string
+		if uploaded {
+			documentID = a.uploadFormatted(dana.Token, c.Id, "Mei Tan profile.docx", agencyCV(t)).Id
+		} else {
+			made, _ := a.formatCv(dana.Token, c.Id, map[string]any{}, http.StatusCreated)
+			documentID = made.DocumentId
+		}
+		// Dana's tab closes unchanged; Mei opens the CV again (a new edit); then
+		// Dana's changes come late, and the editor says it again.
+		_, first := a.openOffice(dana.Token, documentID)
+		k1 := keyOf(first)
+		_, said := a.callBack(first, signed(t, officeSecret, map[string]any{"key": k1, "status": 4}))
+		require.JSONEq(t, `{"error":0}`, said, name)
+		_, meis := a.openOffice(mei.Token, documentID)
+		require.NotEqual(t, k1, keyOf(meis), name)
+		late := ready(k1, output(k1))
+		late["users"] = []any{dana.ID}
+		office.serve(simpleDocx(t, "Mei Tan | Dana's late changes"), http.StatusOK)
+		for range 2 {
+			_, said = a.callBack(first, signed(t, officeSecret, late))
+			assert.JSONEq(t, `{"error":0}`, said, name)
+		}
+		assert.Equal(t, 1, editedAudits(t, c.Id, ""), "%s: the same answer twice is saved once", name)
+		var formatted, notSaved int
+		var kept bool
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT count(*) FROM document WHERE candidate_id = $1 AND source = 'formatted' AND binned_at IS NULL`, c.Id).Scan(&formatted))
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT count(*) FROM audit_log WHERE entity_id = $1 AND action = 'cv.office_not_saved'`, c.Id).Scan(&notSaved))
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+			`SELECT kept_docx IS NOT NULL FROM office_edit WHERE document_id = $1`, documentID).Scan(&kept))
+		assert.Equal(t, map[bool]int{true: 2, false: 1}[uploaded], formatted, "%s: one copy beside the upload, or one in the CV's place", name)
+		assert.Zero(t, notSaved, "%s: nothing kept as not saved", name)
+		assert.False(t, kept, name)
+		require.Equal(t, api.OfficeEditStateSaved, a.officeEditByKey(dana.Token, documentID, k1).State, name)
+		assert.Equal(t, api.OfficeEditStateOpen, a.officeEdit(mei.Token, documentID).State, "%s: Mei's edit goes on", name)
+	}
+}

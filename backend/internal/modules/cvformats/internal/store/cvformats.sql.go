@@ -434,7 +434,7 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]CvTemplate, error) {
 
 const lockOfficeEdit = `-- name: LockOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, kept_by, kept_by_opened
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, kept_by, kept_by_opened, last_saved_key
 FROM office_edit WHERE document_id = $1 FOR UPDATE
 `
 
@@ -453,6 +453,7 @@ type LockOfficeEditRow struct {
 	SavedKey        *string
 	KeptBy          *string
 	KeptByOpened    bool
+	LastSavedKey    *string
 }
 
 func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOfficeEditRow, error) {
@@ -473,6 +474,7 @@ func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOf
 		&i.SavedKey,
 		&i.KeptBy,
 		&i.KeptByOpened,
+		&i.LastSavedKey,
 	)
 	return i, err
 }
@@ -747,21 +749,25 @@ func (q *Queries) OfficeEditSaved(ctx context.Context, arg OfficeEditSavedParams
 	return err
 }
 
-const officeLastEditSaved = `-- name: OfficeLastEditSaved :exec
-UPDATE office_edit SET last_state = 'saved', last_saved_document_id = $1, last_message = NULL
-WHERE document_id = $2 AND last_key = $3
+const officeLateEditSaved = `-- name: OfficeLateEditSaved :exec
+UPDATE office_edit SET last_saved_key = $1,
+  last_state = CASE WHEN last_key = $1 THEN 'saved' ELSE last_state END,
+  last_saved_document_id = CASE WHEN last_key = $1 THEN $2 ELSE last_saved_document_id END,
+  last_message = CASE WHEN last_key = $1 THEN NULL ELSE last_message END
+WHERE document_id = $3
 `
 
-type OfficeLastEditSavedParams struct {
+type OfficeLateEditSavedParams struct {
+	DocKey          *string
 	SavedDocumentID *string
 	DocumentID      string
-	DocKey          *string
 }
 
-// A late answer for the edit before the current one (last_key), saved: how
-// that edit went, never the current one's outcome.
-func (q *Queries) OfficeLastEditSaved(ctx context.Context, arg OfficeLastEditSavedParams) error {
-	_, err := q.db.Exec(ctx, officeLastEditSaved, arg.SavedDocumentID, arg.DocumentID, arg.DocKey)
+// A late answer for an edit that has ended, saved: its key (the same answer
+// again is saved once), and, for the edit before the current one (last_key),
+// how that edit went, never the current one's outcome.
+func (q *Queries) OfficeLateEditSaved(ctx context.Context, arg OfficeLateEditSavedParams) error {
+	_, err := q.db.Exec(ctx, officeLateEditSaved, arg.DocKey, arg.SavedDocumentID, arg.DocumentID)
 	return err
 }
 

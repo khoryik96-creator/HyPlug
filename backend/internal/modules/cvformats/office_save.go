@@ -115,7 +115,7 @@ func (s *Service) startSaving(ctx context.Context, c officeClaims) (dup bool, er
 		if err != nil {
 			return err
 		}
-		if edit.SavedKey != nil && *edit.SavedKey == c.Key {
+		if savedAlready(edit, c.Key) {
 			dup = true // said again: saved already
 			return nil
 		}
@@ -139,7 +139,7 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if err != nil {
 		return nil, err
 	}
-	if edit.SavedKey != nil && *edit.SavedKey == c.Key {
+	if savedAlready(edit, c.Key) {
 		return func() {}, nil // said again: saved already (nothing to undo)
 	}
 	editor, err := s.changedBy(ctx, tx, cb, edit, again)
@@ -219,15 +219,22 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 		if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: savedKey}); err != nil {
 			return undo, err
 		}
-	} else if err := q.OfficeLastEditSaved(ctx, store.OfficeLastEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
+	} else if err := q.OfficeLateEditSaved(ctx, store.OfficeLateEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
 		// A late answer for an edit that has ended (the CV opened again since):
-		// saved, and told as that edit's outcome when it is the one before the
+		// saved once (its key kept: the editor says it again when unsure it was
+		// heard), and told as that edit's outcome when it is the one before the
 		// current (last_*), never as the current edit's, which goes on as it is.
 		return undo, err
 	}
 	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", c.Document, "uploaded", f.uploaded)
 	changes["documentId"] = docID
 	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: changes})
+}
+
+// savedAlready tells an answer for key that was saved already: the current
+// edit's (saved_key), or a late one for an edit that had ended (last_saved_key).
+func savedAlready(edit store.LockOfficeEditRow, key string) bool {
+	return (edit.SavedKey != nil && *edit.SavedKey == key) || (edit.LastSavedKey != nil && *edit.LastSavedKey == key)
 }
 
 // changedBy is who made the changes in data: for an edit kept from before
