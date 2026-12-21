@@ -310,6 +310,46 @@ func (q *Queries) ContactLookalikes(ctx context.Context, ids []string) ([]Contac
 	return items, nil
 }
 
+const contactNamesWithWords = `-- name: ContactNamesWithWords :many
+SELECT first_name, last_name FROM contact
+WHERE binned_at IS NULL
+  AND name_text ~ ('\m(' || (SELECT string_agg(regexp_replace(app_normalize_text(w), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|') FROM unnest($1::text[]) AS w) || ')\M')
+ORDER BY updated_at DESC, id LIMIT $2
+`
+
+type ContactNamesWithWordsParams struct {
+	Words   []string
+	MaxRows int32
+}
+
+type ContactNamesWithWordsRow struct {
+	FirstName string
+	LastName  string
+}
+
+// Bola learns (1.244.0): the contacts the user may see with a name word
+// among the words given (lowercase, unaccented, at least 3 letters), to take
+// their names out of a lesson. Whole words, any case.
+func (q *Queries) ContactNamesWithWords(ctx context.Context, arg ContactNamesWithWordsParams) ([]ContactNamesWithWordsRow, error) {
+	rows, err := q.db.Query(ctx, contactNamesWithWords, arg.Words, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContactNamesWithWordsRow
+	for rows.Next() {
+		var i ContactNamesWithWordsRow
+		if err := rows.Scan(&i.FirstName, &i.LastName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactsForLinkedin = `-- name: ContactsForLinkedin :many
 SELECT c.id, c.company_id, c.first_name, c.last_name, c.linkedin_url, l.checked_at AS last_checked
 FROM contact c LEFT JOIN LATERAL (

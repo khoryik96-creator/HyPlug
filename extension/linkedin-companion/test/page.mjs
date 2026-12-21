@@ -8,7 +8,7 @@ import vm from 'node:vm';
 class Element {
   constructor(id = '') {
     this.id = id; this.textContent = ''; this.hidden = false; this.className = ''; this.children = [];
-    this.listeners = {}; this.parentElement = null; this.attributes = {}; this.ownerDocument = null;
+    this.listeners = {}; this.parentElement = null; this.attributes = {}; this.ownerDocument = null; this.style = {};
   }
   addEventListener(type, f) { (this.listeners[type] ||= []).push(f); }
   /** A click: its listeners run, and what they started is awaited (a page's async handlers). */
@@ -34,6 +34,7 @@ export function page(chrome, files, globals = {}) {
       return elements.get(id);
     },
     createElement: tag => Object.assign(new Element(), {tagName: String(tag).toUpperCase()}),
+    createElementNS: (ns, tag) => Object.assign(new Element(), {tagName: String(tag), namespaceURI: ns}),
     createTextNode: text => ({nodeType: 3, textContent: String(text)}),
     addEventListener: (type, f) => { (listeners[type] ||= []).push(f); },
   };

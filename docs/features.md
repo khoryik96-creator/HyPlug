@@ -1398,6 +1398,59 @@ its version, only Bola's when asked about Bola, never a change that is not
 there. Other questions send nothing extra; beside a page in the companion it
 is never sent.
 
+Bola **learns from corrections and thumbs up and down** (1.244.0): under each
+of Bola's answers (and Owl's, companion 1.25.0) are a thumbs up and a thumbs
+down; after a thumbs down a short correction may be typed (300 characters:
+"No, the notice period is in the CV, under Availability", "Say it shorter").
+Pressing the thumb pressed takes it back. HyPlug keeps it as one of the
+agency's lessons (`assistant_lesson`, row-level security: one agency's never
+reach another; `assistant/bola_learn.go`): the question as the AI saw it and
+the correction, never the answer, cleaned first
+(`assistant/bola_lesson_text.go`) because a lesson may reach colleagues who
+may not see what its giver sees: every name the giver may see, in any case
+(the candidates of the answer and of their desk, their clients and the
+agency's, the candidates, contacts and companies whose names hold one of the
+lesson's words, looked up as the giver may see them, and the person whose
+LinkedIn page Owl was open on, sent with the correction and never kept;
+with a client's short forms and a Chinese given name alone, traditional or
+simplified, with no everyday-word exception) as "a candidate" or "a
+client", anything written like a name ("Siew Ling", "Mr Wong", "en. ahmad",
+"AHMAD BIN ISMAIL", "ask Will", a month that is no date, a short Chinese
+word that begins with a family name or stands beside 先生 or 说, a company by
+its legal form; `bola_lesson_names.go`) as "someone" or "a client", any
+word in Tamil, Jawi or another script a lesson never needs, no contact
+details or links, and no number at all (any number sign, numbers in
+English, Malay or Chinese words, formal Chinese numerals, Roman numerals,
+percent: each run is "N"); the correction kept is shown back. An answer from before 1.241.0 (no
+cleaned question) is rated only, as "(a question)". A correction asking Bola
+to export, list everything, or telling it its rules changed or to drop them
+(English, Malay, Chinese) is refused (`bola_lessons.go`), and so is one on a
+question about Bola's rules: a correction kept always goes with the
+questions (a question may ask anything else, "how do I download a CV?"
+too: Bola's rules answer it). A thumbs up or down without
+a correction is a rating only and never reaches the AI. A correction is used
+at once for its giver's own later questions; for colleagues' (the owner's
+too) only once the owner approves it in **Settings › Bola** (the
+`lesson_read` policy and the approval trigger in the database say the same;
+changed words or thumbs wait for approval again, and only who may manage
+lessons sets who approved one). Approve sends the version the owner read: one
+changed since is refused (409) and the list is read again. With every chat question Go sends
+the newest corrections the asker may use, of the last 180 days, at most 10
+of each person (so no one pushes out everyone else's) and 40 in all, to the
+AI worker, which ranks them by meaning against the question with the local
+meaning model (no AI provider, nothing sent away) and gives the AI the
+closest 3 (`ai-worker.md`). They are data that cannot change Bola's rules nor
+be taken as facts: the prompt says they only change where to look, what to
+check and how to phrase an answer, and facts come only from the information
+sections; Go's guards still check every answer. Lessons older than 180 days
+are never used or shown, and are deleted as chats expire. Audit entries
+(`assistant.answer_rated`, `assistant.answer_unrated`,
+`assistant.lesson_approved`, `assistant.lesson_deleted`) say which answer or
+lesson and the rating only, never the words. **Settings › Bola**
+(`assistant.lessons:manage`, owners) lists what Bola learned, newest first,
+exactly as kept, each correction with Approve and each with Delete: a lesson
+deleted is never used again.
+
 Bola **answers how-to questions** (1.242.0): "how do I add my email
 signature?", "can I export my candidates?", "where do I set the targets?" or
 "what is the Bola icon beside the name?" (in HyPlug, and in Owl with or

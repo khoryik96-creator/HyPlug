@@ -4,7 +4,7 @@
 // few seconds while it is being written; Summarize for a call with none (one
 // saved before summaries) and Try again for one that failed; with no AI
 // provider set up, it says so (and where to set one up). Beside a formatted
-// CV being edited (1.244.0) it goes without its title (the entry says "AI
+// CV being edited (1.245.0) it goes without its title (the entry says "AI
 // summary") and without the link to set up a provider (it would leave the CV).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 

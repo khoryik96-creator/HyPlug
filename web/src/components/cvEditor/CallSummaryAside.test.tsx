@@ -1,4 +1,4 @@
-// A recorded call's AI summary beside a formatted CV being edited (1.244.0).
+// A recorded call's AI summary beside a formatted CV being edited (1.245.0).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 

@@ -2,7 +2,7 @@
 // the CV on the left, what was said on the screening, update and reference
 // calls on the right, newest first, to write the CV from. Read only. With
 // salary and notice at the top, and each screening call's salary (1.133.5).
-// A recorded call's AI summary among them (1.244.0), as on Notes and activity,
+// A recorded call's AI summary among them (1.245.0), as on Notes and activity,
 // never the whole call: its salary was taken out before the AI read it.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

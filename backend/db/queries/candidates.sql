@@ -531,3 +531,12 @@ RETURNING was.availability;
 -- When candidates were added (Bola's alerts, 1.218.0).
 -- name: CandidatesAddedAt :many
 SELECT id, created_at FROM candidate WHERE id = ANY(@ids::text[]);
+
+-- Bola learns (1.244.0): the candidates the user may see with a first, last
+-- or other name word among the words given (lowercase, unaccented, at least
+-- 3 letters), to take their names out of a lesson. Whole words, any case.
+-- name: CandidateNamesWithWords :many
+SELECT first_name, last_name FROM candidate
+WHERE binned_at IS NULL
+  AND name_text ~ ('\m(' || (SELECT string_agg(regexp_replace(app_normalize_text(w), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|') FROM unnest(@words::text[]) AS w) || ')\M')
+ORDER BY updated_at DESC, id LIMIT @max_rows;

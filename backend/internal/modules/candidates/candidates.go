@@ -14,6 +14,7 @@ package candidates
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -116,6 +117,25 @@ type Brief struct {
 // are left out), for other modules (e.g. a job's pipeline).
 func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Brief, error) {
 	return m.service.Briefs(ctx, tx, ids)
+}
+
+// NamesWithWords returns the whole names of candidates the caller may see
+// with a name word among words (lowercase, at least 3 letters), newest first,
+// at most max, in the caller's transaction (Bola learns: names taken out of a
+// lesson, 1.244.0).
+func (m *Module) NamesWithWords(ctx context.Context, tx pgx.Tx, words []string, max int) ([]string, error) {
+	if len(words) == 0 {
+		return nil, nil
+	}
+	rows, err := store.New(tx).CandidateNamesWithWords(ctx, store.CandidateNamesWithWordsParams{Words: words, MaxRows: int32(max)}) //nolint:gosec // a small limit
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, strings.TrimSpace(r.FirstName+" "+r.LastName))
+	}
+	return out, nil
 }
 
 // IDsByNames returns candidates whose whole name is one of names (case,

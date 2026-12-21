@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { answerOwl } from "../../companion";
 import { howToFor } from "../../help/howTo";
 import { failure, ok, sentBody } from "../../test-utils";
-import { owlAsk, owlChat, owlFind, owlListen } from "./owlAsks";
+import { owlAsk, owlChat, owlFind, owlListen, owlRate } from "./owlAsks";
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -85,10 +85,14 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     post({ step: "owlAsk", question: "Hi", page: { url: 1 } });
     post({ step: "owlListen", audio: { type: "audio/webm", data: "AAAA" } });
     post({ step: "owlListen", audio: { type: "audio/webm" } });
+    post({ step: "owlRate", answerId: "ask_01jbz6w0m0k8q9x2r3s4t5v6w7", rating: "down", correction: "Say it shorter" });
+    post({ step: "owlRate", answerId: "ask_01jbz6w0m0k8q9x2r3s4t5v6w7", rating: "sideways" });
+    post({ step: "owlRate", answerId: "ask_01jbz6w0m0k8q9x2r3s4t5v6w7", rating: "up", person: 5 });
+    post({ step: "owlRate", answerId: "../../v1/team", rating: "up" });
     post({ step: "importReady" });
     await new Promise((r) => { setTimeout(r, 0); });
     stop();
-    expect(answered.map((a) => (a as { step: string }).step)).toEqual(["owlChat", "owlFind", "owlAsk", "owlListen"]);
+    expect(answered.map((a) => (a as { step: string }).step)).toEqual(["owlChat", "owlFind", "owlAsk", "owlListen", "owlRate"]);
   });
 
   it("reads a question asked aloud into words with the speech reader (1.177.0)", async () => {
@@ -101,5 +105,28 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     expect(await owlListen({ audio: { type: "audio/webm", data: "%%%" } }, { upload, text })).toEqual({ error: "The recording could not be read." });
     const refused = vi.fn().mockRejectedValue(new Error("The speech reader is not answering (is the AI worker running?): type it for now."));
     expect(JSON.stringify(await owlListen({ audio: { type: "audio/webm", data: btoa("x") } }, { upload: refused, text }))).toMatch(/"error":"The speech reader/);
+  });
+
+  it("keeps a thumbs up or down with its correction, or takes it back (Bola learns, 1.244.0)", async () => {
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ rating: "down", correction: "Say it shorter." }));
+    const del = vi.spyOn(api, "DELETE").mockResolvedValue({ response: new Response(null, { status: 204 }) });
+    expect(await owlRate({ answerId: "ask_1", rating: "down", correction: "  Say it shorter.  " })).toEqual({ feedback: { rating: "down", correction: "Say it shorter." } });
+    expect(put).toHaveBeenCalledWith("/v1/assistant/answers/{answerId}/feedback", { params: { path: { answerId: "ask_1" } }, body: { rating: "down", correction: "Say it shorter." } });
+    await owlRate({ answerId: "ask_1", rating: "up", correction: "   ", person: "Ravi Kumar" });
+    expect(sentBody(put, 1)).toEqual({ rating: "up" });
+    await owlRate({ answerId: "ask_1", rating: "down", correction: "Ravi prefers mornings", person: " Ravi Kumar " });
+    expect(sentBody(put, 2)).toEqual({ rating: "down", correction: "Ravi prefers mornings", pagePerson: "Ravi Kumar" });
+    expect(await owlRate({ answerId: "ask_1", rating: "none" })).toEqual({ feedback: null });
+    expect(del).toHaveBeenCalledWith("/v1/assistant/answers/{answerId}/feedback", { params: { path: { answerId: "ask_1" } } });
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("NOT_FOUND", "Not found.", undefined, 404));
+    expect(await owlRate({ answerId: "ask_1", rating: "up" })).toEqual({ error: "Not found." });
+  });
+
+  it("says the thumbs kept on each answer in the chat", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/assistant"
+      ? { enabled: true, usedTokens: 1, monthlyTokens: 10, usedPercent: 10 }
+      : { items: [answer({ status: "done", answer: "Heads finance.", feedback: { rating: "up", correction: null } })] }))) as never);
+    const out = await owlChat() as { messages: { feedback?: unknown }[] };
+    expect(out.messages[0]?.feedback).toEqual({ rating: "up", correction: null });
   });
 });

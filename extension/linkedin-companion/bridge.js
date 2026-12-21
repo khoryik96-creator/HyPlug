@@ -69,7 +69,7 @@
     };
     // Recording may first ask for the microphone in HyPlug: the recruiter is given time to allow it.
     const timer = setTimeout(() => { done(null); }, m.ask.step === 'record' ? RECORD_WAIT_MS : m.ask.step === 'import' ? IMPORT_WAIT_MS
-      : ['importCheck', 'jobAdSave', 'owlAsk', 'owlChat', 'owlFind'].includes(m.ask.step) ? CHECK_WAIT_MS : 5000);
+      : ['importCheck', 'jobAdSave', 'owlAsk', 'owlChat', 'owlFind', 'owlRate'].includes(m.ask.step) ? CHECK_WAIT_MS : 5000);
     window.addEventListener('message', listen);
     send({type: 'ask', id, ask: m.ask});
     return true; // answered later
