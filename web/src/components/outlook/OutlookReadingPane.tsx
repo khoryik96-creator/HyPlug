@@ -36,7 +36,7 @@ export function outlookBodyQuery(messageId: string) {
     queryFn: async () => {
       const kept = await localMail.read("body", messageId);
       // A copy kept before 1.182.2 has no messageKey (before 1.182.0), or one the server never kept on
-      // this mailbox's copy (1.182.0), so its reactions would not open; one kept before 1.244.0 never
+      // this mailbox's copy (1.182.0), so its reactions would not open; one kept before 1.247.0 never
       // says it is a meeting invitation: read again once.
       if (kept && "body" in kept && kept.keyKept && kept.meetingRead) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));

@@ -50,7 +50,7 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	}
 	var remote struct {
 		outlookRemoteMessage
-		Type string `json:"@odata.type"` // a meeting invitation's own (1.244.0)
+		Type string `json:"@odata.type"` // a meeting invitation's own (1.247.0)
 	}
 	if err := s.outlookRequest(ctx, token, http.MethodGet, path+outlookReadingFields, nil, &remote); err != nil {
 		return out, outlookFailure(err, false)
@@ -83,7 +83,7 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 			out.MessageKey = apiconv.OrNull(&key)
 		}
 	}
-	// A meeting invitation shows its meeting above it, to answer (1.244.0).
+	// A meeting invitation shows its meeting above it, to answer (1.247.0).
 	var unread bool
 	if out.Meeting, unread = s.readingMeeting(ctx, token, path, remote.Type); unread {
 		out.MeetingUnread = &unread

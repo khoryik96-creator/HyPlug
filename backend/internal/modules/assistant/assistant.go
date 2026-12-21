@@ -69,6 +69,13 @@ type Deps struct {
 		Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (Desk, error)
 		Names(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]string, error)
 	}
+	// Namer finds the names that hold any of the words of a lesson (1.244.0):
+	// candidates' and contacts' first, last or whole names and companies'
+	// names, among those the giver may see, each with its permission, at most
+	// max of each. Nil: a lesson is cleaned with the desk's names only.
+	Namer interface {
+		NamesWithWords(ctx context.Context, tx pgx.Tx, p authz.Principal, words []string, max int) (people, companies []string, err error)
+	}
 	// Clients is what the agency did for each client (1.216.0): every job
 	// of any status by client with its placements, and how far the
 	// candidates got on the jobs of the clients the question names

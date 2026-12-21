@@ -204,6 +204,7 @@ func NewModules(d Deps) *Modules {
 		Market:       assistantMarket{m},
 		History:      assistantHistory{m}, // Catch me up (1.189.0)
 		Desk:         assistantDesk{m},    // Bola reads HyPlug (1.215.0)
+		Namer:        assistantNamer{m},   // and finds the names a lesson holds (1.244.0)
 		Clients:      assistantClients{m}, // and what the agency did for each client (1.216.0)
 		Finder:       assistantFinder{m},  // and finds candidates for a job (1.217.0)
 		Reader:       assistantReader{m},  // and reads a candidate asked about (1.220.0)
@@ -277,7 +278,7 @@ func NewModules(d Deps) *Modules {
 	graph := graphlimit.New(graphlimit.Share)
 	m.Emails.LimitGraphWith(graph)
 	m.Calendars.LimitGraphWith(graph)
-	// Outlook Mail's Accept / Tentative / Decline go through the calendar (1.244.0).
+	// Outlook Mail's Accept / Tentative / Decline go through the calendar (1.247.0).
 	m.Emails.AnswerInvitationsWith(m.Calendars)
 	m.Identity.ConnectOutlookWith(outlookAtSignIn{m.Emails, m.Calendars}) // one Microsoft consent signs in and connects Outlook
 	m.Interviews.UseCalendar(m.Calendars)

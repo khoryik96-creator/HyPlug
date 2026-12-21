@@ -26,13 +26,17 @@ func (h *HTTP) GetAssistant(ctx context.Context, _ api.GetAssistantRequestObject
 
 // ListAssistantAnswers handles GET /v1/assistant/answers.
 func (h *HTTP) ListAssistantAnswers(ctx context.Context, req api.ListAssistantAnswersRequestObject) (api.ListAssistantAnswersResponseObject, error) {
-	rows, names, err := h.svc.List(ctx, authz.MustFromContext(ctx), string(req.Params.SubjectType), req.Params.SubjectId)
+	rows, names, feedback, err := h.svc.List(ctx, authz.MustFromContext(ctx), string(req.Params.SubjectType), req.Params.SubjectId)
 	if err != nil {
 		return nil, err
 	}
 	out := api.AssistantAnswerList{Items: make([]api.AssistantAnswer, len(rows))}
 	for i, r := range rows {
 		out.Items[i] = answerToAPI(r, names)
+		if f, ok := feedback[r.ID]; ok {
+			fb := feedbackToAPI(f)
+			out.Items[i].Feedback = &fb
+		}
 	}
 	return api.ListAssistantAnswers200JSONResponse(out), nil
 }

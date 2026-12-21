@@ -3,7 +3,9 @@
 // salary taken out. Shown as plain text (never markup); read again every
 // few seconds while it is being written; Summarize for a call with none (one
 // saved before summaries) and Try again for one that failed; with no AI
-// provider set up, it says so (and where to set one up).
+// provider set up, it says so (and where to set one up). Beside a formatted
+// CV being edited (1.245.0) it goes without its title (the entry says "AI
+// summary") and without the link to set up a provider (it would leave the CV).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
@@ -25,7 +27,9 @@ export const SUMMARY_HEADING: Record<Schemas["CallSummaryHeading"], string> = {
 /** How often a summary being written is read again, in milliseconds. */
 export const SUMMARY_POLL_MS = 3000;
 
-export function CallSummary({ noteId, summary, permissions }: { noteId: string; summary: Summary; permissions: readonly Permission[] }) {
+export function CallSummary({ noteId, summary, permissions, inEditor = false }: { noteId: string; summary: Summary; permissions: readonly Permission[];
+  /** Beside a CV being edited: no title, and no link away to set up an AI provider. */
+  inEditor?: boolean }) {
   const client = useQueryClient();
   const key = callSummaryKey(noteId);
   // Its cache holds what was read or asked for since (a disabled query still shows it).
@@ -46,7 +50,7 @@ export function CallSummary({ noteId, summary, permissions }: { noteId: string; 
   );
   return (
     <section className="call-summary" aria-label="Summary">
-      <h3 className="call-summary-title">Summary</h3>
+      {!inEditor && <h3 className="call-summary-title">Summary</h3>}
       {shown.status === "done" && (shown.sections.length === 0
         ? <p className="muted">Nothing to summarise: the call says nothing about the person's situation, wants, notice, concerns or next steps.</p>
         : shown.sections.map((s) => (
@@ -69,7 +73,7 @@ export function CallSummary({ noteId, summary, permissions }: { noteId: string; 
         </div>
       )}
       {shown.status === "ai_off" && (
-        <p className="muted">Off: no AI provider is set up.{permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>}</p>
+        <p className="muted">Off: no AI provider is set up.{!inEditor && permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>}</p>
       )}
       <ErrorMessage error={ask.error ?? live.error} />
     </section>

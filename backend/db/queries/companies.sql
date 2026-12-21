@@ -370,3 +370,12 @@ INSERT INTO company (tenant_id, name, type, website, phone, imported_from, creat
 VALUES (app_current_tenant(), @name, 'client', sqlc.narg(website), sqlc.narg(phone), 'jobadder', app_current_user(),
   coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING id;
+
+-- Bola learns (1.244.0): the companies the user may see whose name begins
+-- with one of the words given (lowercase, unaccented, legal form left out),
+-- to take their names and short forms out of a lesson.
+-- name: CompanyNamesWithWords :many
+SELECT name FROM company
+WHERE binned_at IS NULL
+  AND split_part(name_core, ' ', 1) = ANY (SELECT app_normalize_text(w) FROM unnest(@words::text[]) AS w)
+ORDER BY updated_at DESC, id LIMIT @max_rows;

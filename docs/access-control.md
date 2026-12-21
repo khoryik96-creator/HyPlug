@@ -355,6 +355,7 @@ details get their own permissions.
 | `settings:read` (dropdown options and mandatory fields; every form needs it) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `settings:manage` (change them) | ✓ | ✓ | | | | |
 | `assistant:use` (the AI assistant; it sees only what you may see, never contact details or salary) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `assistant.lessons:manage` (Settings › Bola: see, approve for everyone and delete what Bola learned from the agency's thumbs and corrections, 1.244.0) | ✓ | | | | | |
 | `matching:read` (fit scores and reasons; the CV quotes in them also need `documents:read`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `interview_prep:read`, `interview_prep:manage` (a job's interview insights: questions asked and the AI's interview prep) | ✓ | ✓ | ✓ | ✓ | | |
 | `matching:create` (ask for fit scores; uses the AI allowance) | ✓ | ✓ | ✓ | ✓ | | |

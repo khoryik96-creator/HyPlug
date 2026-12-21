@@ -11,7 +11,7 @@ import { answerCompanionImports, answerCompanionOwn, answerJobAds, answerOwl } f
 import { answerCompanionAsk } from "./linkedin/companionAsks";
 import { answerJobAd } from "./linkedin/linkedinJobAds";
 import { answerLinkedInImport, checkLinkedIn } from "./linkedin/linkedinImports";
-import { owlAsk, owlChat, owlFind, owlListen } from "./owl/owlAsks";
+import { owlAsk, owlChat, owlFind, owlListen, owlRate } from "./owl/owlAsks";
 import { answerImport } from "./whatsapp/whatsappImports";
 
 /** Answers the companion's imports while signed in. Returns the way to stop. */
@@ -23,7 +23,7 @@ export function answerCompanionFiles(client: QueryClient): () => void {
   const stopJobAds = answerJobAds((ask) => answerJobAd(client, ask));
   // Owl, the side panel's chat with the AI (1.162.0), and a question asked aloud (1.177.0).
   const stopOwl = answerOwl((ask) => (ask.step === "owlChat" ? owlChat() : ask.step === "owlAsk" ? owlAsk(ask)
-    : ask.step === "owlListen" ? owlListen(ask) : owlFind(client, ask.q)));
+    : ask.step === "owlListen" ? owlListen(ask) : ask.step === "owlRate" ? owlRate(ask) : owlFind(client, ask.q)));
   const stopOwn = answerCompanionOwn(answerCompanionAsk);
   return () => { stopImports(); stopJobAds(); stopOwl(); stopOwn(); };
 }

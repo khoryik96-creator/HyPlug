@@ -59,7 +59,7 @@ it("reads again once an email kept before its Message-ID was kept on the server,
   expect(get).toHaveBeenCalledTimes(1); // kept since: from this browser
 });
 
-it("reads again once an email kept before invitations showed their meeting, and never keeps an invitation (1.244.0)", async () => {
+it("reads again once an email kept before invitations showed their meeting, and never keeps an invitation (1.247.0)", async () => {
   const answer = { text: "Hi", truncated: false, html: null, blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const, messageKey: "cab1@mail.test" };
   const meeting = { kind: "request" as const, title: "Quarterly review", start: "2026-12-22T02:30:00Z", end: "2026-12-22T03:30:00Z", allDay: false, timeZone: "UTC",
     location: "Level 3 Café", organizer: null, responseRequested: true, response: "none" as const, cancelled: false, inCalendar: true };
@@ -72,7 +72,7 @@ it("reads again once an email kept before invitations showed their meeting, and 
   expect(kept).not.toHaveBeenCalled(); // its answer changes: read each time
 });
 
-it("never keeps an invitation whose meeting Outlook did not give, so its card shows next time (1.244.0)", async () => {
+it("never keeps an invitation whose meeting Outlook did not give, so its card shows next time (1.247.0)", async () => {
   const answer = { text: "Hi", truncated: false, html: null, blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const,
     messageKey: "cab1@mail.test", meeting: null, meetingUnread: true };
   const kept = vi.spyOn(localMail, "keep").mockResolvedValue(undefined);

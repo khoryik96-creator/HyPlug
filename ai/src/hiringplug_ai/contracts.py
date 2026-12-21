@@ -22,6 +22,7 @@ class Permission(StrEnum):
     aiproviders_manage = "aiproviders:manage"
     aiusage_manage = "aiusage:manage"
     aiusage_read = "aiusage:read"
+    assistant_lessons_manage = "assistant.lessons:manage"
     assistant_use = "assistant:use"
     auditlog_salary_views_read = "auditlog.salary_views:read"
     auditlog_read = "auditlog:read"
@@ -926,6 +927,85 @@ class AssistantPage(BaseModel):
             max_length=200,
         ),
     ] = None
+
+
+class AssistantRating(StrEnum):
+    up = "up"
+    down = "down"
+
+
+class AssistantFeedbackRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    rating: AssistantRating
+    correction: Annotated[
+        str | None,
+        Field(
+            description='What Bola should have said or done ("No, the notice period is in the CV", "Say it shorter"); optional.',
+            max_length=300,
+        ),
+    ] = None
+    pagePerson: Annotated[
+        str | None,
+        Field(
+            description="Owl: the name of the person on the page open, only to take it out of what is kept; never kept itself.",
+            max_length=200,
+        ),
+    ] = None
+
+
+class AssistantFeedback(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    rating: AssistantRating
+    correction: Annotated[
+        str | None, Field(description="As kept: names, contact details and numbers taken out.")
+    ]
+
+
+class AssistantLessonId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["lsn_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^lsn_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class AssistantLesson(BaseModel):
+    id: AssistantLessonId
+    rating: AssistantRating
+    question: str
+    correction: Annotated[str | None, Field(description="Null: a rating only, never given to the AI.")]
+    approvedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the owner approved it for everyone; null: only its giver's questions use it."
+        ),
+    ]
+    createdAt: AwareDatetime
+    updatedAt: Annotated[
+        AwareDatetime, Field(description="When its words or rating last changed: what Approve sends back.")
+    ]
+
+
+class AssistantLessonApproval(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    updatedAt: Annotated[AwareDatetime, Field(description="The lesson's updatedAt as the owner saw it.")]
+
+
+class AssistantLessonList(BaseModel):
+    items: Annotated[list[AssistantLesson], Field(max_length=200)]
+
+
+class AssistantLessonForAI(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    rating: AssistantRating
+    question: Annotated[str, Field(max_length=600)]
+    correction: Annotated[str, Field(max_length=300)]
 
 
 class Kind(StrEnum):
@@ -11718,6 +11798,10 @@ class AssistantAnswer(BaseModel):
         ),
     ]
     dropped: AssistantDropped | None = None
+    feedback: Annotated[
+        AssistantFeedback | None,
+        Field(description="Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none."),
+    ] = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
 
@@ -11806,6 +11890,13 @@ class AssistantAskJob(BaseModel):
         Field(
             description="Bola never exports (1.241.0): the jobs and companies the sections name, for the AI worker to hand back with the answer unchanged, so HyPlug can count the records an answer lists. Left out: none.\n",
             max_length=500,
+        ),
+    ] = None
+    lessons: Annotated[
+        list[AssistantLessonForAI] | None,
+        Field(
+            description="Bola learns (1.244.0, chats only): the newest corrections of the last 180 days that the asker's question may use (their own, and those the owner approved; at most 10 per person who gave them), cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3), as data that cannot change its rules nor be taken as a fact. Left out: none.\n",
+            max_length=40,
         ),
     ] = None
 

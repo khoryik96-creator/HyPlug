@@ -279,3 +279,55 @@ test('Profile, Connect and Owl are pages under the header: one shown at a time, 
   p.context.hyplugOwlPanel.stop();
   again.context.hyplugOwlPanel.stop();
 });
+
+test('a thumbs up or down goes to the HyPlug tab with its correction; a malformed answer id never does (companion 1.25.0)', async () => {
+  const b = companion({owl: ask => (ask.step === 'owlRate' ? {feedback: ask.rating === 'none' ? null : {rating: ask.rating, correction: ask.correction ?? null}} : {})});
+  const id = 'ask_01jbz6w0m0k8q9x2r3s4t5v6w7';
+  const r = await send(b, 'owlRate', {answerId: id, rating: 'down', correction: '  Say it shorter.  '});
+  assert.deepEqual(r.result.feedback, {rating: 'down', correction: 'Say it shorter.'});
+  const [ask] = owlAsks(b);
+  assert.equal(ask.tabId, 1, 'through the HyPlug tab, with its sign-in');
+  assert.deepEqual(plain({answerId: ask.answerId, rating: ask.rating, correction: ask.correction}), {answerId: id, rating: 'down', correction: 'Say it shorter.'});
+  assert.equal(ask.person, 'Ravi Kumar', 'the profile in front, for HyPlug to take its name out');
+  await send(b, 'owlRate', {answerId: id, rating: 'none'});
+  assert.equal(owlAsks(b)[1].correction, undefined);
+  assert.equal(owlAsks(b)[1].person, undefined, 'no correction: no page read');
+  assert.match((await send(b, 'owlRate', {answerId: '../v1/team', rating: 'up'})).error, /cannot be rated/);
+  assert.match((await send(b, 'owlRate', {answerId: id, rating: 'sideways'})).error, /cannot be rated/);
+  assert.equal(owlAsks(b).length, 2);
+});
+
+test('in the panel, each answer has thumbs; a thumbs down asks for a correction and shows what HyPlug kept; pressed again it is taken back', async () => {
+  const id = 'ask_01jbz6w0m0k8q9x2r3s4t5v6w7';
+  const chat = [msg({id, answer: 'Her notice period is not recorded.'}), msg({id: 'ask_01jbz6w0m0k8q9x2r3s4t5v6w8', status: 'queued', answer: null, at: '2026-12-10T08:05:00Z'})];
+  const kept = 'No, a candidate\'s notice period is in the CV.';
+  const b = companion({owl: ask => (ask.step === 'owlChat' ? {enabled: true, messages: chat.slice().reverse()}
+    : ask.step === 'owlRate' ? {feedback: ask.rating === 'none' ? null : {rating: ask.rating, correction: ask.correction ? kept : null}} : {})});
+  const p = panel(b);
+  await settle(40);
+  const answer = () => p.el('owl-log').children[0].children[1];
+  const find = (el, pred) => (el.children || []).reduce((got, c) => got || (pred(c) ? c : find(c, pred)), null);
+  const button = label => find(answer(), c => c.tagName === 'BUTTON' && (c.getAttribute('aria-label') === label || c.textContent === label));
+  assert.ok(button('Good answer') && button('Not helpful'), 'thumbs under the answer');
+  assert.equal(find(p.el('owl-log').children[1], c => c.tagName === 'BUTTON' && c.getAttribute('aria-label') === 'Not helpful'), null, 'none while it is being answered');
+  await button('Not helpful').click();
+  await settle(10);
+  assert.deepEqual(plain({rating: owlAsks(b).at(-1).rating, answerId: owlAsks(b).at(-1).answerId}), {rating: 'down', answerId: id});
+  assert.equal(button('Not helpful').getAttribute('aria-pressed'), 'true');
+  const box = find(answer(), c => c.tagName === 'TEXTAREA');
+  assert.ok(box, 'a thumbs down asks for a correction');
+  assert.equal(box.maxLength, 300);
+  assert.ok(texts(answer()).some(t => /Settings › Bola/.test(t)), 'says who sees it');
+  box.value = "No, Dana's notice period is in her CV.";
+  for (const f of box.listeners.input) f();
+  await button('Save correction').click();
+  await settle(10);
+  assert.equal(owlAsks(b).at(-1).correction, "No, Dana's notice period is in her CV.");
+  assert.ok(texts(answer()).includes(`Bola will remember: “${kept}”`));
+  assert.equal(find(answer(), c => c.tagName === 'TEXTAREA'), null, 'the box closes');
+  await button('Not helpful').click();
+  await settle(10);
+  assert.equal(owlAsks(b).at(-1).rating, 'none', 'pressed again: taken back');
+  assert.equal(button('Not helpful').getAttribute('aria-pressed'), 'false');
+  p.context.hyplugOwlPanel.stop();
+});

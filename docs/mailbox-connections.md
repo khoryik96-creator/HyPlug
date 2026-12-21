@@ -237,7 +237,7 @@ when requested. HyPlug indexes subject, the sender's name, participants,
 dates, flag and folder/read state locally and does not store bodies or
 attachment contents in the inbox index.
 
-**Meeting invitations (1.244.0).** A message Microsoft types as a meeting
+**Meeting invitations (1.247.0).** A message Microsoft types as a meeting
 invitation (`eventMessageRequest`) or a cancellation is read a second time with
 `$expand=microsoft.graph.eventMessage/event`, and the reading pane shows the
 meeting above it: title, time (in the reader's zone), place, organiser, and the

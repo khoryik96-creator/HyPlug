@@ -20,6 +20,30 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recorded calls survive a server update (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/calls-survive-updates
+- Touches: web/src/components/dictation (keep and re-send parts), dictations module (keep a recording that failed for a passing reason), ai/ worker (speech check remembered, drain on stop), deploy/ (ai-worker not rebuilt when unchanged, stop grace period)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
+
+### Paste or drop a client's benefits on Bola to fill its Benefits section (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-benefits
+- Touches: web/src/components/bola (drop and paste), CompanyBenefits form, companies module (read benefits from a document), ai/ (a benefits-reading job)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: Bola reads pasted text or a dropped file into the agency's benefits items; the recruiter reviews the filled-in form and saves. Tests, screenshot, review, PR, merge when green.
+
+### Editing an uploaded formatted CV saves over it, no "(edited)" copy (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/cv-edit-in-place
+- Touches: cvformats module (office_upload.go, Word-like editor save), web/src/components/cvEditor/OfficeEditor.tsx
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: save an uploaded formatted CV's edit in place under its own name; drop the "(edited)" copy, its no-room check and the note. Tests, screenshot, review, PR, merge when green.
+
 ### Accept, Tentative and Decline on Outlook meeting invites (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/outlook-meeting-invites
@@ -36,14 +60,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.
 
-### AI call summaries beside a formatted CV being edited (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-editor-call-summary
-- Touches: web/src/components/cvEditor (CallNotesAside), web/src/components/CallSummary
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: the CV editor's Call notes panel also shows recorded calls' AI summaries. Tests, screenshot, review, PR, merge when green.
-
 ### Add a row below in an email's table (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/email-table-row
@@ -51,11 +67,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: a Row below button when the caret is in a table cell, Tab in the last cell adds a row. Tests, screenshot, review, PR, merge when green.
-
-### Bola learns from corrections and thumbs up/down (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-learn
-- Touches: assistant module (feedback table, answer prompt), ai/ assistant_ask, web/src/components/bola (answer bubbles: thumbs and correct)
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: store thumbs and corrections per agency, feed close past corrections back into answers. Tests, review, PR, merge when green.
