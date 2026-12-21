@@ -17,8 +17,7 @@ func TestLessonTextKeepsNoNamesLabelsContactsOrNumbers(t *testing.T) {
 	for _, gone := range []string{"Dana", "Arif", "arif", "Candidate 2", "8,500", "RM", "20", "%", "012", "@", "candidates 3"} {
 		assert.NotContains(t, got, gone)
 	}
-	assert.Contains(t, got, "notice period is in her CV under Availability")
-	assert.Contains(t, got, "a candidate")
+	assert.Contains(t, got, "a candidate's notice period is in her CV under Availability", "a name's possessive stays")
 	assert.Contains(t, got, "some candidates")
 
 	assert.Equal(t, "Say it shorter.", LessonText("  Say it   shorter. ", LessonNames{}, MaxLessonCorrection))

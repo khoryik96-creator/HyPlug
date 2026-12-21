@@ -41,7 +41,7 @@ var (
 	// Percent in any of HyPlug's languages: the number before it goes too.
 	lessonPercent = regexp.MustCompile(`(?i)%|％|百分之|\b(percent|per\s?cent|pct|perc|peratus|persen)\b`)
 	lessonDigits  = regexp.MustCompile(`\p{Nd}+(?:[.,:/]\p{Nd}+)*`)
-	lessonNumWord = regexp.MustCompile(`(?i)\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|` +
+	lessonNumWord = regexp.MustCompile(`(?i)\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|` +
 		`kosong|sifar|satu|dua|tiga|empat|lima|enam|tujuh|lapan|sembilan|sepuluh|sebelas|seratus|seribu|sejuta|belas|puluh|ratus|ribu|juta|bilion)\b`)
 	// Chinese numerals: a run with one other than 一 alone (一下, 一起 stay).
 	lessonHanNum = regexp.MustCompile(`[零〇一二两兩三四五六七八九十百千万萬亿億]*[零〇二两兩三四五六七八九十百千万萬亿億][零〇一二两兩三四五六七八九十百千万萬亿億]*`)
@@ -218,7 +218,7 @@ func replaceAll(text string, names []string, as string) string {
 	var keep []string
 	for _, n := range names {
 		k := strings.ToLower(strings.TrimSpace(n))
-		short := utf8.RuneCountInString(k) < 3 && !(allHan(k) && utf8.RuneCountInString(k) >= 2)
+		short := utf8.RuneCountInString(k) < 3 && (!allHan(k) || utf8.RuneCountInString(k) < 2)
 		if k == "" || short || seen[k] {
 			continue
 		}
@@ -237,10 +237,10 @@ func replaceAll(text string, names []string, as string) string {
 		for i := range words {
 			words[i] = regexp.QuoteMeta(words[i])
 		}
-		re = regexp.MustCompile(`(?i)(^|[^\pL\pN])` + strings.Join(words, `\s+`) + `(?:'s|’s)?($|[^\pL\pN])`)
+		re = regexp.MustCompile(`(?i)(^|[^\pL\pN])` + strings.Join(words, `\s+`) + `('s|’s)?($|[^\pL\pN])`)
 		for prev := ""; prev != text; { // overlapping matches share a separator: run again
 			prev = text
-			text = re.ReplaceAllString(text, "${1}"+as+"${2}")
+			text = re.ReplaceAllString(text, "${1}"+as+"${2}${3}")
 		}
 	}
 	return text

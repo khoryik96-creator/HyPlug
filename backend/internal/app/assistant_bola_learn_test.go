@@ -41,13 +41,6 @@ func (a *testApp) approveLesson(token, id string) int {
 	return a.request(http.MethodPost, "/v1/assistant/lessons/"+id+"/approve", token, nil).Status
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // Bola learns (1.244.0): a thumbs down with a correction is kept for the
 // agency, cleaned (no names, labels or numbers; never the answer), and goes
 // at once with its giver's later questions; a colleague's (even the owner's)
