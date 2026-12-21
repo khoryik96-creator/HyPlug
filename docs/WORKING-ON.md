@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-search-folder
+- Touches: assistant module (a search offer), web/src/components/bola (offers and actions), folders (add items through its public API), candidate search
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: "find data engineers with Snowflake" runs HyPlug's search, shows the top people, and offers to save them to a new or existing folder; the recruiter confirms. Tests, screenshot, review, PR, merge when green.
+
 ### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/ai-match-new-profiles
