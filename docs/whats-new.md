@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.244.0
+
+- While you edit a formatted CV, Call notes beside it now shows the AI summary of each recorded call (situation, what they want, notice, concerns, next steps), with the other calls or on its own under Call summary. The summary leaves salary out; the whole recorded call is not shown there.
+
 ## 1.243.0
 
 - Bola replies faster when you ask by voice: it starts reading its answer aloud as soon as the first sentence is written, instead of waiting for the whole answer. You hear it about 3 seconds sooner, about half the wait before.

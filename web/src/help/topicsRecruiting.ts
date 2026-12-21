@@ -167,6 +167,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Blind leaves out the name and contact details and describes employers instead of naming them.",
           "✎ on a formatted CV opens it as its page: type on it, bold, indent, add or remove a job, then Save. It is laid out again in the same template; a blind one is checked for the candidate first.",
           "When your server has the Word editor, ✎ opens the CV's Word file in it instead (any formatted CV); closing it saves it in its place. A blind one is checked first; one not saved is kept to open again and fix.",
+          "Call notes, beside the CV while you edit it, shows the candidate's screening, update, interview and reference notes and the AI summary of each recorded call (Call summary), to write the CV from. The summary leaves salary out.",
           "A candidate keeps up to three formatted and four other CVs; adding one more asks which to replace.",
         ],
       },
