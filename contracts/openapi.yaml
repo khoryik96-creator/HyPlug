@@ -13971,29 +13971,42 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
 
-      enum: [note, remind, move, remind_me]
+      enum: [note, remind, move, remind_me, search, folder]
+    AssistantSearch:
+      type: object
+      additionalProperties: false
+      description: >
+        Bola's search (1.250.0): the advanced search's boolean and place, as the Candidates page takes them. Run as the recruiter, so only those they may see are found; never kept with the audit or in logs.
+
+      properties:
+        boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for."}
+        location: {type: string, maxLength: 100, description: "Part of where they are, when a place was asked for."}
     AssistantAction:
       type: object
       additionalProperties: false
       required: [kind, label, candidateId, text]
       properties:
         kind: {$ref: '#/components/schemas/AssistantActionKind'}
-        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me)."}
-        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me."}
-        text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty)."}
+        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me and search)."}
+        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me and search."}
+        text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them (\"Data engineers – Snowflake\")."}
         due: {type: string, format: date, description: "remind, remind_me: the day of the reminder."}
         at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
+        search: {$ref: '#/components/schemas/AssistantSearch'}
+        folder: {type: string, maxLength: 100, description: "search, folder: a folder of theirs the recruiter named (\"my Q1 Finance folder\"); left out: none named."}
         done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
+        folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "search, folder: the folder they were saved to, once done (1.250.0): \"that folder\" in this chat."}
     AssistantActionDone:
       type: object
       additionalProperties: false
       required: [said]
       properties:
         said: {type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it."}
+        folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "A search or folder offer: the folder saved to (1.250.0); ignored for other offers."}
     AssistantProposal:
       type: object
       additionalProperties: false
@@ -14006,6 +14019,8 @@ components:
         at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         stage: {type: string, maxLength: 80}
         job: {type: string, maxLength: 200}
+        search: {$ref: '#/components/schemas/AssistantSearch'}
+        folder: {type: string, maxLength: 100}
     AssistantPerson:
       type: object
       required: [label, candidateId, name]

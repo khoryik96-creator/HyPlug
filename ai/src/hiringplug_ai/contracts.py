@@ -1029,6 +1029,24 @@ class AssistantActionKind(StrEnum):
     remind = "remind"
     move = "move"
     remind_me = "remind_me"
+    search = "search"
+    folder = "folder"
+
+
+class AssistantSearch(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    boolean: Annotated[
+        str | None,
+        Field(
+            description='AND, OR, NOT, ( ), "phrases", word*: the titles, skills and tools asked for.',
+            max_length=1000,
+        ),
+    ] = None
+    location: Annotated[
+        str | None, Field(description="Part of where they are, when a place was asked for.", max_length=100)
+    ] = None
 
 
 class AssistantAction(BaseModel):
@@ -1039,15 +1057,15 @@ class AssistantAction(BaseModel):
     label: Annotated[
         str,
         Field(
-            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me).',
+            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me and search).',
             max_length=20,
         ),
     ]
-    candidateId: Annotated[str, Field(description="Empty for remind_me.", max_length=40)]
+    candidateId: Annotated[str, Field(description="Empty for remind_me and search.", max_length=40)]
     text: Annotated[
         str,
         Field(
-            description="The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty).",
+            description='The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake").',
             max_length=2000,
         ),
     ]
@@ -1075,11 +1093,26 @@ class AssistantAction(BaseModel):
             max_length=200,
         ),
     ] = None
+    search: AssistantSearch | None = None
+    folder: Annotated[
+        str | None,
+        Field(
+            description='search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named.',
+            max_length=100,
+        ),
+    ] = None
     done: Annotated[
         str | None,
         Field(
             description='Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager").',
             max_length=120,
+        ),
+    ] = None
+    folderId: Annotated[
+        str | None,
+        Field(
+            description='search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat.',
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
         ),
     ] = None
 
@@ -1091,6 +1124,13 @@ class AssistantActionDone(BaseModel):
     said: Annotated[
         str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
     ]
+    folderId: Annotated[
+        str | None,
+        Field(
+            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
 
 
 class AssistantProposal(BaseModel):
@@ -1104,6 +1144,8 @@ class AssistantProposal(BaseModel):
     at: Annotated[str | None, Field(pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")] = None
     stage: Annotated[str | None, Field(max_length=80)] = None
     job: Annotated[str | None, Field(max_length=200)] = None
+    search: AssistantSearch | None = None
+    folder: Annotated[str | None, Field(max_length=100)] = None
 
 
 class AssistantPerson(BaseModel):

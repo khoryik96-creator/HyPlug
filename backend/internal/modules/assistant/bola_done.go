@@ -23,7 +23,9 @@ const maxDoneSaid = 120
 // MarkDone marks offer index of one's own chat answer done, with what was
 // done as the card says it. Not one's own answer, or no such offer: not
 // found; done already: a stale-version conflict.
-func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, said string) (out store.AssistantAnswer, names map[string]string, err error) {
+// A search or folder offer keeps the folder it saved to (1.250.0): "that
+// folder" in a later question.
+func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, said string, folderID *string) (out store.AssistantAnswer, names map[string]string, err error) {
 	said = clipRunes(strings.TrimSpace(said), maxDoneSaid)
 	if said == "" {
 		return out, nil, apperr.Validation(apperr.FieldErrors{{Field: "said", Message: "Say what was done."}})
@@ -33,7 +35,17 @@ func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, in
 	}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, ID: id}) //nolint:gosec // 0..4, checked above
+		var folder *string
+		if folderID != nil {
+			own, err := q.OwnChatAnswer(ctx, id)
+			if err != nil && !database.IsNoRows(err) {
+				return err
+			}
+			if acts := actionsToAPI(own.Actions); err == nil && index < len(acts) && savesToFolder(acts[index].Kind) {
+				folder = folderID
+			}
+		}
+		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, FolderID: folder, ID: id}) //nolint:gosec // 0..4, checked above
 		if database.IsNoRows(err) {
 			return whyNotDone(ctx, q, id, index)
 		}
@@ -76,7 +88,7 @@ func whyNotDone(ctx context.Context, q *store.Queries, id string, index int) err
 
 // MarkAssistantActionDone handles POST /v1/assistant/answers/{answerId}/actions/{index}/done.
 func (h *HTTP) MarkAssistantActionDone(ctx context.Context, req api.MarkAssistantActionDoneRequestObject) (api.MarkAssistantActionDoneResponseObject, error) {
-	a, names, err := h.svc.MarkDone(ctx, authz.MustFromContext(ctx), req.AnswerId, req.Index, req.Body.Said)
+	a, names, err := h.svc.MarkDone(ctx, authz.MustFromContext(ctx), req.AnswerId, req.Index, req.Body.Said, req.Body.FolderId)
 	if err != nil {
 		return nil, err
 	}

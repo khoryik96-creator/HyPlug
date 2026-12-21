@@ -38,7 +38,11 @@ func earlierTurns(rows []store.AssistantAnswer, d Desk, labels Labels, person re
 		case r.Answer == nil:
 			t.Question = "" // failed: left out
 		default:
-			t.Answer = redact.WithoutMoney(redact.ScrubWith(relabel(*r.Answer, r.People, labels), person, "the person"))
+			answer := *r.Answer
+			if notes := doneNotes(r.Actions); notes != "" { // "Saved 10 to …": that folder (1.250.0)
+				answer += "\n" + notes
+			}
+			t.Answer = redact.WithoutMoney(redact.ScrubWith(relabel(answer, r.People, labels), person, "the person"))
 		}
 		out = append(out, t)
 	}
