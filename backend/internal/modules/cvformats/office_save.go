@@ -46,6 +46,9 @@ const (
 	// among their own when its edit takes its place, and does not fit there.
 	officeTheirsNoRoom = "This CV is one the candidate sent, tagged formatted: it goes back among their own CVs when your edit takes its place, and they have no room there. " +
 		"Move one of their CVs or files to the Bin, then open this CV again and close it to save (your edit is kept)."
+	// officeBackTheirs: a CV the candidate sent went back among their own
+	// (another edit took its place) before this edit's answer came.
+	officeBackTheirs = "Another edit was saved in place of this CV, which went back among the candidate's own CVs, so this edit was not saved (it is kept): tag that CV formatted again and open it to save it."
 )
 
 // saveOfficeEdit saves (or, keepOnly, keeps to check) the file the editor
@@ -160,6 +163,9 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if isGone(err) {
 		return notSaved(string(api.OfficeEditStateFailed), officeGone, "gone")
 	}
+	if replacedSince(err) { // back among the candidate's own CVs: no longer formatted
+		return notSaved(string(api.OfficeEditStateFailed), officeBackTheirs, "not formatted")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -195,6 +201,9 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if e, ok := apperr.As(err); ok && (e.Code == api.ErrorCodeDOCUMENTLIMIT || e.Code == api.ErrorCodeFILELIMIT) {
 		return notSaved(string(api.OfficeEditStateFailed), officeTheirsNoRoom, "no room") // nothing changed
 	}
+	if isGone(err) { // binned or deleted by another save meanwhile: nothing changed
+		return notSaved(string(api.OfficeEditStateFailed), officeGone, "gone")
+	}
 	if err != nil {
 		return undo, err
 	}
@@ -225,8 +234,9 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 
 // replaceInPlace saves data in place of the formatted CV target, in a
 // savepoint of tx: when it does not fit (a CV the candidate sent, going back
-// among their own: DOCUMENT_LIMIT or FILE_LIMIT), nothing is changed, and
-// the transaction goes on to keep the edit.
+// among their own: DOCUMENT_LIMIT or FILE_LIMIT), or another save binned it
+// meanwhile (NOT_FOUND), nothing is changed, and the transaction goes on to
+// keep the edit.
 func (s *Service) replaceInPlace(ctx context.Context, tx pgx.Tx, tenantID, editor string, f officeFile, target string, data []byte) (string, func(), error) {
 	sp, err := tx.Begin(ctx)
 	if err != nil {
@@ -242,7 +252,7 @@ func (s *Service) replaceInPlace(ctx context.Context, tx pgx.Tx, tenantID, edito
 	if err == nil {
 		return docID, undo, sp.Commit(ctx)
 	}
-	if e, ok := apperr.As(err); ok && (e.Code == api.ErrorCodeDOCUMENTLIMIT || e.Code == api.ErrorCodeFILELIMIT) {
+	if e, ok := apperr.As(err); isGone(err) || (ok && (e.Code == api.ErrorCodeDOCUMENTLIMIT || e.Code == api.ErrorCodeFILELIMIT)) {
 		if undo != nil {
 			undo()
 		}

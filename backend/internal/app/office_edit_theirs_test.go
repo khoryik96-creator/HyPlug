@@ -130,3 +130,47 @@ func TestTheMainCVStaysTheMainCVWhenItsEditIsSaved(t *testing.T) {
 		assert.True(t, a.getDocument(token, done.SavedDocumentId.MustGet()).Main, "%s: still the main CV", name)
 	}
 }
+
+func TestAJoinedEditOfACVTheCandidateSentIsToldWhyItWasNotSavedOnceTheCVIsTheirsAgain(t *testing.T) {
+	t.Parallel()
+	office := newFakeOffice(t)
+	a := newTestApp(t, office.env())
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
+	recruiter, admin := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleAdmin].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Farah", "lastName": "Aziz"})
+	sent := a.uploadTheirs(recruiter, c.Id, "Farah Aziz profile.docx", agencyCV(t))
+	require.Equal(t, http.StatusOK, a.request(http.MethodPatch, "/v1/documents/"+sent.Id, recruiter, map[string]any{"source": "formatted"}).Status)
+
+	// A kept edit, opened again and joined by a colleague, closed as it was:
+	// saved in its place, and the CV they sent goes back among their own.
+	_, editor := a.openOffice(recruiter, sent.Id)
+	office.serve(simpleDocx(t, "Farah Aziz | kept edit"), http.StatusOK)
+	_, said := a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 3, "url": output(keyOf(editor))}))
+	assert.JSONEq(t, `{"error":0}`, said)
+	_, first := a.openOffice(recruiter, sent.Id)
+	_, joined := a.openOffice(admin, sent.Id)
+	key := keyOf(first)
+	_, said = a.callBack(first, signed(t, officeSecret, map[string]any{"key": key, "status": 4}))
+	assert.JSONEq(t, `{"error":0}`, said)
+	keptSaved := a.officeEditByKey(recruiter, sent.Id, key).SavedDocumentId.MustGet()
+	require.Equal(t, api.DocumentSourceOriginal, a.getDocument(recruiter, sent.Id).Source)
+
+	// That saved CV is edited and saved in turn.
+	done := a.saveOfficeEdit(office, recruiter, keptSaved, simpleDocx(t, "Farah Aziz | another edit"))
+	require.Equal(t, api.OfficeEditStateSaved, done.State, "%v", done.Message)
+
+	// The colleague's changes come late: kept, and told why, not as a
+	// problem on the server.
+	theirs := simpleDocx(t, "Farah Aziz | the colleague's edit")
+	office.serve(theirs, http.StatusOK)
+	_, said = a.callBack(joined, signed(t, officeSecret, ready(key, output(key))))
+	assert.JSONEq(t, `{"error":0}`, said)
+	got := a.officeEditByKey(admin, sent.Id, key)
+	assert.Equal(t, api.OfficeEditStateFailed, got.State)
+	assert.Contains(t, got.Message.MustGet(), "back among the candidate's own CVs")
+	assert.NotContains(t, got.Message.MustGet(), "problem on the server")
+	var held []byte
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT kept_docx FROM office_edit WHERE document_id = $1`, sent.Id).Scan(&held))
+	assert.Equal(t, theirs, held, "kept, never lost")
+}
