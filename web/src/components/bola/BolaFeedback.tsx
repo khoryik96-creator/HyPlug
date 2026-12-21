@@ -17,7 +17,7 @@ export const MAX_CORRECTION = 300;
 export const LEARN_NOTE = "Bola uses this for your own questions at once, and for everyone at your agency (never another) once your agency owner approves it in Settings › Bola. Names, contact details and numbers are taken out first; the answer itself is not kept.";
 
 /**
- * Bola learns (1.243.0): a thumbs up or down under each of Bola's answers,
+ * Bola learns (1.244.0): a thumbs up or down under each of Bola's answers,
  * and after a thumbs down a short correction ("No, the notice period is in
  * the CV", "Say it shorter"). Pressing the thumb pressed takes it back. Kept
  * cleaned by HyPlug, which shows what it kept: used for the giver's own

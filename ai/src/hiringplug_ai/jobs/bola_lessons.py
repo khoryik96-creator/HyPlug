@@ -1,4 +1,4 @@
-"""Bola learns (1.243.0): the agency's earlier short corrections, picked by
+"""Bola learns (1.244.0): the agency's earlier short corrections, picked by
 meaning for one chat question.
 
 Go sends the corrections the question may use with each chat question: the

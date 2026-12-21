@@ -48,7 +48,7 @@ func deref(s *string) string {
 	return *s
 }
 
-// Bola learns (1.243.0): a thumbs down with a correction is kept for the
+// Bola learns (1.244.0): a thumbs down with a correction is kept for the
 // agency, cleaned (no names, labels or numbers; never the answer), and goes
 // at once with its giver's later questions; a colleague's (even the owner's)
 // only once the owner approved it in Settings › Bola, never another

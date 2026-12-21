@@ -119,7 +119,7 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
-**1.25.0: thumbs up and down in Owl (HyPlug 1.243.0).** Each of Owl's
+**1.25.0: thumbs up and down in Owl (HyPlug 1.244.0).** Each of Owl's
 answers has a thumbs up and a thumbs down, as Bola's have in HyPlug; after a
 thumbs down a short correction may be typed (300 characters: "No, the notice
 period is in the CV", "Say it shorter"). The panel asks `owlRate` (an answer

@@ -1,4 +1,4 @@
-"""Bola learns from the agency's thumbs and corrections (1.243.0): the closest
+"""Bola learns from the agency's thumbs and corrections (1.244.0): the closest
 few in meaning go to the AI as data that cannot change its rules."""
 
 from __future__ import annotations

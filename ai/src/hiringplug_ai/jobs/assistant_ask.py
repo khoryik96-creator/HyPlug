@@ -252,7 +252,7 @@ def system_for(payload: AssistantAskJob) -> str:
 
 def prompt(payload: AssistantAskJob, lessons: str = "") -> str:
     """The user message: the task, the recruiter's question, and the data;
-    the agency's earlier corrections last (Bola learns, 1.243.0)."""
+    the agency's earlier corrections last (Bola learns, 1.244.0)."""
     task = JOB_TASKS[payload.kind] if _about_job(payload) else TASKS[payload.kind]
     parts = [f"Task: {task}"]
     if payload.question:
@@ -267,7 +267,7 @@ def prompt(payload: AssistantAskJob, lessons: str = "") -> str:
 
 def learned(payload: AssistantAskJob, deps: Deps) -> str:
     """The agency's earlier corrections closest in meaning to a chat question
-    (Bola learns, 1.243.0), as the AI reads them; "" for none."""
+    (Bola learns, 1.244.0), as the AI reads them; "" for none."""
     if payload.subjectType != AssistantSubjectType.chat or not payload.lessons or not payload.question:
         return ""
     try:

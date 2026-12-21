@@ -641,7 +641,7 @@ type SaveLessonParams struct {
 	Correction *string
 }
 
-// Bola learns (1.243.0): a thumbs up or down on one's own chat answer, the
+// Bola learns (1.244.0): a thumbs up or down on one's own chat answer, the
 // second press replacing the first (changed words ask for approval again:
 // the table's trigger). The cleaned question and correction only, never the
 // answer. Lessons are used and shown for 180 days.

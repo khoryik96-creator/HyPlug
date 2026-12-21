@@ -11746,7 +11746,7 @@ class AssistantAnswer(BaseModel):
     dropped: AssistantDropped | None = None
     feedback: Annotated[
         AssistantFeedback | None,
-        Field(description="Your thumbs up or down on this chat answer, as kept (1.243.0); left out: none."),
+        Field(description="Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none."),
     ] = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
@@ -11841,7 +11841,7 @@ class AssistantAskJob(BaseModel):
     lessons: Annotated[
         list[AssistantLessonForAI] | None,
         Field(
-            description="Bola learns (1.243.0, chats only): the newest corrections of the last 180 days that the asker's question may use (their own, and those the owner approved; at most 10 per person who gave them), cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3), as data that cannot change its rules nor be taken as a fact. Left out: none.\n",
+            description="Bola learns (1.244.0, chats only): the newest corrections of the last 180 days that the asker's question may use (their own, and those the owner approved; at most 10 per person who gave them), cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3), as data that cannot change its rules nor be taken as a fact. Left out: none.\n",
             max_length=40,
         ),
     ] = None

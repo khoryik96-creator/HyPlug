@@ -1,6 +1,6 @@
 package assistant
 
-// Bola learns (1.243.0): thumbs up and down on one's own chat answers (Bola
+// Bola learns (1.244.0): thumbs up and down on one's own chat answers (Bola
 // and Owl), each kept cleaned as one of the agency's lessons; the newest
 // corrections go with each chat question, the giver's own at once, others'
 // once the owner approved them (bola_lessons.go); the owner sees, approves

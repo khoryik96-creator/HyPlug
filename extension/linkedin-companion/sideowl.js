@@ -21,7 +21,7 @@
  *   to the front). Up to 20 MB.
  * - owlListen (1.19.0): a question asked aloud, its recording read into words
  *   by HyPlug's speech reader (Whisper), as dictation is. Up to 10 MB.
- * - owlRate (1.25.0, HyPlug 1.243.0): a thumbs up or down on one of the
+ * - owlRate (1.25.0, HyPlug 1.244.0): a thumbs up or down on one of the
  *   answers, with an optional short correction (300 characters), or none to
  *   take it back. HyPlug keeps it for the agency, cleaned, and Bola learns
  *   from it.

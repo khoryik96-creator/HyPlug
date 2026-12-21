@@ -1,6 +1,6 @@
 package assistant
 
-// Bola learns (1.243.0): a recruiter's thumbs up or down on one of their own
+// Bola learns (1.244.0): a recruiter's thumbs up or down on one of their own
 // chat answers, with an optional short correction, is kept for the agency as
 // a lesson: the cleaned question and correction only (bola_lesson_text.go),
 // never the answer. A correction is given to the AI with later questions

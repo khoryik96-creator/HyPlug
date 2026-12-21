@@ -16,7 +16,7 @@ import (
 
 var lessonDigit = regexp.MustCompile(`\p{Nd}`)
 
-// Bola learns (1.243.0): a correction reaches colleagues who may not see what
+// Bola learns (1.244.0): a correction reaches colleagues who may not see what
 // its giver sees, so it keeps no name the giver may see (a client's short
 // form too), nothing written like a name, and no number however written.
 func TestALessonKeepsNoNameOrNumberItsGiverMaySee(t *testing.T) {

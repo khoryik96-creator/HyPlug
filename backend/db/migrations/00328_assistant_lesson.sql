@@ -1,4 +1,4 @@
--- assistant_lesson: Bola learns (1.243.0). A recruiter's thumbs up or down on
+-- assistant_lesson: Bola learns (1.244.0). A recruiter's thumbs up or down on
 -- one of their own chat answers (Bola and Owl), with an optional short
 -- correction. A correction is given to the AI with later questions close in
 -- meaning, as data that cannot change its rules nor be taken as a fact: at

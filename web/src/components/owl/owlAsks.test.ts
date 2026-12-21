@@ -106,7 +106,7 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     expect(JSON.stringify(await owlListen({ audio: { type: "audio/webm", data: btoa("x") } }, { upload: refused, text }))).toMatch(/"error":"The speech reader/);
   });
 
-  it("keeps a thumbs up or down with its correction, or takes it back (Bola learns, 1.243.0)", async () => {
+  it("keeps a thumbs up or down with its correction, or takes it back (Bola learns, 1.244.0)", async () => {
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ rating: "down", correction: "Say it shorter." }));
     const del = vi.spyOn(api, "DELETE").mockResolvedValue({ response: new Response(null, { status: 204 }) });
     expect(await owlRate({ answerId: "ask_1", rating: "down", correction: "  Say it shorter.  " })).toEqual({ feedback: { rating: "down", correction: "Say it shorter." } });

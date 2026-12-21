@@ -43,7 +43,7 @@ button.link.owl-hit:focus-visible { outline: 2px solid var(--brand); outline-off
 @media (prefers-reduced-motion: reduce) { .owl-mic[aria-pressed="true"] { animation: none; } }
 .micallow main { max-width: 520px; margin: 48px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
 .owl-tool { height: 36px; }
-/* 1.25.0 (HyPlug 1.243.0): a thumbs up or down under each answer, and a short correction. */
+/* 1.25.0 (HyPlug 1.244.0): a thumbs up or down under each answer, and a short correction. */
 .owl-rate { display: flex; align-items: center; gap: 2px; margin-top: 2px; }
 .owl-thumb { width: 26px; height: 26px; min-height: 26px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
 .owl-thumb svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

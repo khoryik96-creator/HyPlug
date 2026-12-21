@@ -10,7 +10,7 @@
 // - owlListen: a question asked aloud (1.177.0), read into words by HyPlug's
 //   speech reader (Whisper) as dictation is, in the language last chosen;
 // - owlRate: a thumbs up or down on an answer, with an optional correction, or
-//   taken back (Bola learns, 1.243.0), as under Bola's answers.
+//   taken back (Bola learns, 1.244.0), as under Bola's answers.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
@@ -22,7 +22,7 @@ import { link } from "../whatsapp/whatsappImports";
 import { asksHowTo } from "../../help/howToAsks";
 
 export type OwlMessage = { id: string; question: string; status: Schemas["AssistantAnswerStatus"]; answer: string | null; error: string | null; at: string;
-  /** 1.243.0: the recruiter's thumbs on it, as kept (left out: none). */
+  /** 1.244.0: the recruiter's thumbs on it, as kept (left out: none). */
   feedback?: Schemas["AssistantFeedback"] };
 export type OwlFound = { label: string; hits: { name: string; detail: string; url: string; alike: boolean }[] };
 
@@ -61,7 +61,7 @@ export async function owlAsk(ask: { question: string; page?: Schemas["AssistantP
   } catch (e) { return why(e, "HyPlug could not ask the AI."); }
 }
 
-/** A thumbs up or down on one's own answer (with a correction), or none: taken back (1.243.0). */
+/** A thumbs up or down on one's own answer (with a correction), or none: taken back (1.244.0). */
 export async function owlRate(ask: { answerId: string; rating: "up" | "down" | "none"; correction?: string }): Promise<object> {
   try {
     const path = { answerId: ask.answerId };

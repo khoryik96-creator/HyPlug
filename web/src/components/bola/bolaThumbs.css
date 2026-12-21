@@ -1,4 +1,4 @@
-/* 1.243.0: Bola learns. A thumbs up or down under each answer, and a short correction. */
+/* 1.244.0: Bola learns. A thumbs up or down under each answer, and a short correction. */
 .bola-feedback { margin-top: 0.4rem; }
 .bola-feedback-row { display: flex; align-items: center; gap: 0.15rem; flex-wrap: wrap; }
 .bola-thumb { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; position: relative; }

@@ -48,7 +48,7 @@ func (s *Service) Status(ctx context.Context, p authz.Principal) (Status, error)
 
 // List returns the user's own latest answers about one subject.
 // names are the names behind a chat's labels (Bola, 1.215.0), as they may see them.
-// feedback is the user's thumbs on their chat answers (1.243.0), by answer id.
+// feedback is the user's thumbs on their chat answers (1.244.0), by answer id.
 func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subjectID string) (out []store.AssistantAnswer, names map[string]string, feedback map[string]Feedback, err error) {
 	if subjectType == SubjectChat {
 		subjectID = p.UserID // Owl: always one's own chat

@@ -1,6 +1,6 @@
 package assistant
 
-// Bola learns (1.243.0): how a lesson's words are cleaned before they are
+// Bola learns (1.244.0): how a lesson's words are cleaned before they are
 // kept. A lesson may reach colleagues who may not see what the giver sees, so
 // it keeps no one's name, no company, no contact detail and no number at all
 // (a lesson about where to look or how to answer never needs a figure). Names

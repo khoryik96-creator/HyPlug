@@ -205,7 +205,7 @@ const isOwl = (a: unknown): a is OwlAsk => {
     audio?: { type?: unknown; data?: unknown } | null; answerId?: unknown; rating?: unknown; correction?: unknown } | null;
   if (typeof m !== "object" || m === null) return false;
   if (m.step === "owlChat") return true;
-  if (m.step === "owlRate") { // 1.243.0: a thumbs up or down on one of Owl's answers
+  if (m.step === "owlRate") { // 1.244.0: a thumbs up or down on one of Owl's answers
     return typeof m.answerId === "string" && /^ask_[0-9a-z]{26}$/.test(m.answerId) && (m.rating === "up" || m.rating === "down" || m.rating === "none")
       && (m.correction === undefined || typeof m.correction === "string");
   }

@@ -32,7 +32,7 @@ type bolaTurn struct {
 	sections []api.AssistantSection
 	all      string                     // every section's title and text
 	question string                     // the question as the AI saw it
-	lessons  []api.AssistantLessonForAI // the agency's lessons sent with it (Bola learns, 1.243.0)
+	lessons  []api.AssistantLessonForAI // the agency's lessons sent with it (Bola learns, 1.244.0)
 }
 
 func (s bolaTurn) label(id string) string {

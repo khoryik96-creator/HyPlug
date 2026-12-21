@@ -32,7 +32,7 @@ type chat struct {
 	dropped    *string
 	questionAI *string
 	records    []RecordName // the jobs and companies its sections name (Bola never exports, 1.241.0)
-	lessons    []Lesson     // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.243.0)
+	lessons    []Lesson     // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.244.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then

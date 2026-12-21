@@ -16,7 +16,7 @@ x-module:
     assistant.lessons:manage:
       description: >
         See, approve and delete what Bola learned from the agency's thumbs up
-        and down and corrections (Settings › Bola, 1.243.0): a correction
+        and down and corrections (Settings › Bola, 1.244.0): a correction
         reaches colleagues' questions only once approved.
       roles: [owner]
   errorCodes:
@@ -230,7 +230,7 @@ paths:
     put:
       operationId: rateAssistantAnswer
       tags: [assistant]
-      summary: Thumbs up or down on one of Bola's answers, with an optional short correction (1.243.0)
+      summary: Thumbs up or down on one of Bola's answers, with an optional short correction (1.244.0)
       description: >
         Only on your own chat answers (Bola and Owl) that were answered; a
         second press replaces the first. A correction is used at once for
@@ -267,7 +267,7 @@ paths:
     delete:
       operationId: unrateAssistantAnswer
       tags: [assistant]
-      summary: Take back your thumbs up or down (and correction) on one of your answers (1.243.0)
+      summary: Take back your thumbs up or down (and correction) on one of your answers (1.244.0)
       x-permission: assistant:use
       parameters:
         - { name: answerId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantAnswerId' } }
@@ -281,7 +281,7 @@ paths:
     get:
       operationId: listAssistantLessons
       tags: [assistant]
-      summary: What Bola learned from the agency's thumbs and corrections, newest first (1.243.0)
+      summary: What Bola learned from the agency's thumbs and corrections, newest first (1.244.0)
       description: >
         Exactly as kept (cleaned), with whether each correction is approved
         for everyone; at most 200, none older than 180 days. Only for the
@@ -300,7 +300,7 @@ paths:
     post:
       operationId: approveAssistantLesson
       tags: [assistant]
-      summary: Approve a correction so Bola uses it for everyone at the agency (1.243.0)
+      summary: Approve a correction so Bola uses it for everyone at the agency (1.244.0)
       description: Only a lesson with a correction; until then only its giver's own questions use it.
       x-permission: assistant.lessons:manage
       parameters:
@@ -315,7 +315,7 @@ paths:
     delete:
       operationId: deleteAssistantLesson
       tags: [assistant]
-      summary: Delete one thing Bola learned, so it is never used again (1.243.0)
+      summary: Delete one thing Bola learned, so it is never used again (1.244.0)
       x-permission: assistant.lessons:manage
       parameters:
         - { name: lessonId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantLessonId' } }
@@ -514,7 +514,7 @@ components:
         dropped: { $ref: '#/components/schemas/AssistantDropped' }
         feedback:
           allOf: [{ $ref: '#/components/schemas/AssistantFeedback' }]
-          description: "Your thumbs up or down on this chat answer, as kept (1.243.0); left out: none."
+          description: "Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none."
         createdAt: { type: string, format: date-time }
         answeredAt: { type: string, format: date-time, nullable: true }
     AssistantRating:
@@ -777,7 +777,7 @@ components:
           type: array
           maxItems: 40
           description: >
-            Bola learns (1.243.0, chats only): the newest corrections of the
+            Bola learns (1.244.0, chats only): the newest corrections of the
             last 180 days that the asker's question may use (their own, and
             those the owner approved; at most 10 per person who gave them),
             cleaned. The AI worker gives the AI the few closest in meaning to
