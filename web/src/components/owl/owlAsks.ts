@@ -8,7 +8,9 @@
 //   jobs, companies and contacts, names alike for typos), no AI: only the
 //   kinds the person may read, a few each, with links into this HyPlug;
 // - owlListen: a question asked aloud (1.177.0), read into words by HyPlug's
-//   speech reader (Whisper) as dictation is, in the language last chosen.
+//   speech reader (Whisper) as dictation is, in the language last chosen;
+// - owlRate: a thumbs up or down on an answer, with an optional correction, or
+//   taken back (Bola learns, 1.243.0), as under Bola's answers.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
@@ -19,7 +21,9 @@ import { BOXES } from "../searchSources";
 import { link } from "../whatsapp/whatsappImports";
 import { asksHowTo } from "../../help/howToAsks";
 
-export type OwlMessage = { id: string; question: string; status: Schemas["AssistantAnswerStatus"]; answer: string | null; error: string | null; at: string };
+export type OwlMessage = { id: string; question: string; status: Schemas["AssistantAnswerStatus"]; answer: string | null; error: string | null; at: string;
+  /** 1.243.0: the recruiter's thumbs on it, as kept (left out: none). */
+  feedback?: Schemas["AssistantFeedback"] };
 export type OwlFound = { label: string; hits: { name: string; detail: string; url: string; alike: boolean }[] };
 
 const NOT_ALLOWED = "Your role cannot use the AI assistant in HyPlug.";
@@ -30,7 +34,8 @@ const offers = (a: Schemas["AssistantAnswer"]) => a.actions.length === 0 ? ""
   : `\n\nPress in HyPlug's Bola chat to:\n${a.actions.map((x) => `- ${offerWords(x, a.people)}`).join("\n")}`;
 
 const message = (a: Schemas["AssistantAnswer"]): OwlMessage =>
-  ({ id: a.id, question: a.question ?? "", status: a.status, answer: a.answer === null ? null : withNames(a.answer, a.people) + offers(a), error: a.error, at: a.createdAt });
+  ({ id: a.id, question: a.question ?? "", status: a.status, answer: a.answer === null ? null : withNames(a.answer, a.people) + offers(a), error: a.error, at: a.createdAt,
+    ...(a.feedback ? { feedback: a.feedback } : {}) });
 
 /** The chat as it is now, and whether the AI is on. */
 export async function owlChat(): Promise<object> {
@@ -54,6 +59,22 @@ export async function owlAsk(ask: { question: string; page?: Schemas["AssistantP
     } }));
     return { message: message(asked) };
   } catch (e) { return why(e, "HyPlug could not ask the AI."); }
+}
+
+/** A thumbs up or down on one's own answer (with a correction), or none: taken back (1.243.0). */
+export async function owlRate(ask: { answerId: string; rating: "up" | "down" | "none"; correction?: string }): Promise<object> {
+  try {
+    const path = { answerId: ask.answerId };
+    if (ask.rating === "none") {
+      unwrap(await api.DELETE("/v1/assistant/answers/{answerId}/feedback", { params: { path } }));
+      return { feedback: null };
+    }
+    const correction = ask.correction?.trim().slice(0, 300);
+    const feedback = unwrap(await api.PUT("/v1/assistant/answers/{answerId}/feedback", {
+      params: { path }, body: { rating: ask.rating, ...(correction ? { correction } : {}) },
+    }));
+    return { feedback };
+  } catch (e) { return why(e, "HyPlug could not keep that."); }
 }
 
 /** /find: HyPlug's own search, the kinds this person may read, a few each. */

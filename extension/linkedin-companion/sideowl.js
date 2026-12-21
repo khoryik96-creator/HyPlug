@@ -21,6 +21,10 @@
  *   to the front). Up to 20 MB.
  * - owlListen (1.19.0): a question asked aloud, its recording read into words
  *   by HyPlug's speech reader (Whisper), as dictation is. Up to 10 MB.
+ * - owlRate (1.25.0, HyPlug 1.243.0): a thumbs up or down on one of the
+ *   answers, with an optional short correction (300 characters), or none to
+ *   take it back. HyPlug keeps it for the agency, cleaned, and Bola learns
+ *   from it.
  */
 (() => {
   const PAGE_TEXT = 12000;
@@ -102,6 +106,12 @@
     if (action === 'owlChat') return answered(await askPage(page.id, {step: 'owlChat'}));
     if (action === 'owlFile') return file(page, args);
     if (action === 'owlListen') return listen(page, args);
+    if (action === 'owlRate') {
+      const answerId = typeof args.answerId === 'string' && /^ask_[0-9a-z]{26}$/.test(args.answerId) ? args.answerId : '';
+      if (!answerId || !['up', 'down', 'none'].includes(args.rating)) throw safeError('That answer cannot be rated.');
+      const correction = typeof args.correction === 'string' ? args.correction.trim().slice(0, 300) : '';
+      return answered(await askPage(page.id, {step: 'owlRate', answerId, rating: args.rating, ...(correction ? {correction} : {})}));
+    }
     if (action === 'owlFind') {
       let q = text(args.q, 300);
       if (!q) {
@@ -121,5 +131,5 @@
       ...(read.why ? {pageNote: read.why} : {}), ...(sent ? {pageRead: true} : {})};
   }
 
-  globalThis.hyplugOwl = {handle, actions: ['owlChat', 'owlAsk', 'owlFind', 'owlFile', 'owlListen'], readPageInPage};
+  globalThis.hyplugOwl = {handle, actions: ['owlChat', 'owlAsk', 'owlFind', 'owlFile', 'owlListen', 'owlRate'], readPageInPage};
 })();

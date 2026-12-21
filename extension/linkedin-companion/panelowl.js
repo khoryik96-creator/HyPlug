@@ -10,13 +10,19 @@
 //   follows new answers unless scrolled up to read.
 // - A CV or job description dropped on it, and a question asked aloud
 //   (1.19.0): panelowlfiles.js.
+// - A thumbs up or down under each answer, and after a thumbs down a short
+//   correction (1.25.0, HyPlug 1.243.0): HyPlug keeps it for the agency,
+//   cleaned, and Bola learns from it. The thumb pressed again takes it back.
 // Answers are text only: drawn as paragraphs and points, never as HTML.
 (() => {
   const $ = id => document.getElementById(id);
   const ask = (action, args) => globalThis.hyplugPanel.ask(action, args);
   const READ_KEY = 'hyplugOwlReadPage';
   const POLL_MS = 2500;
-  const view = {messages: [], finds: [], readPage: true, busy: false, enabled: null, note: '', error: '', timer: 0, follow: true, signedIn: null};
+  const view = {messages: [], finds: [], readPage: true, busy: false, enabled: null, note: '', error: '', timer: 0, follow: true, signedIn: null,
+    fixing: '', fixText: '', rating: ''};
+  const LEARN_NOTE = 'Bola learns from this for everyone at your agency, never another. Names, contact details and amounts are taken out; your agency owner can see and delete it in Settings › Bola.';
+  const SVG = 'http://www.w3.org/2000/svg';
 
   const add = (parent, tag, cls, text) => {
     const el = document.createElement(tag);
@@ -68,6 +74,71 @@
     }
   }
 
+  /** A thumb, up or (turned over) down. */
+  function thumb(down) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    if (down) svg.style.transform = 'scale(1, -1)';
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', 'M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 18.4 21H7V10l4-8a3 3 0 0 1 4 3.9z');
+    svg.append(path);
+    return svg;
+  }
+
+  /** Keeps a thumbs up or down (none: taken back), with a correction, in HyPlug. */
+  async function rate(m, rating, correction) {
+    if (view.rating) return;
+    view.rating = m.id; view.error = '';
+    render();
+    try {
+      const r = await ask('owlRate', {answerId: m.id, rating, ...(correction ? {correction} : {})});
+      if (r.feedback) m.feedback = r.feedback; else delete m.feedback;
+      if (rating === 'down' && !correction && !m.feedback?.correction) { view.fixing = m.id; view.fixText = ''; }
+      else if (correction !== undefined || rating === 'none') view.fixing = '';
+    } catch (e) { view.error = e.message; } finally { view.rating = ''; render(); }
+  }
+
+  /** Under an answer: the thumbs, what HyPlug kept, and the correction box when open. */
+  function drawRate(parent, m) {
+    const fb = m.feedback;
+    const row = add(parent, 'div', 'owl-rate');
+    for (const [rating, label, down] of [['up', 'Good answer', false], ['down', 'Not helpful', true]]) {
+      const b = add(row, 'button', 'owl-thumb');
+      b.type = 'button';
+      b.title = fb?.rating === rating ? label + ' (click to take back)' : label;
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', String(fb?.rating === rating));
+      b.disabled = view.rating === m.id;
+      b.append(thumb(down));
+      b.addEventListener('click', () => { void rate(m, fb?.rating === rating ? 'none' : rating, fb?.correction || undefined); });
+    }
+    if (fb && view.fixing !== m.id) {
+      const fix = add(row, 'button', 'link owl-fix', fb.correction ? 'Edit correction' : 'Correct Bola');
+      fix.type = 'button';
+      fix.addEventListener('click', () => { view.fixing = m.id; view.fixText = fb.correction || ''; render(); });
+    }
+    if (fb?.correction && view.fixing !== m.id) add(parent, 'p', 'muted small owl-kept', `Bola will remember: “${fb.correction}”`);
+    if (view.fixing !== m.id) return;
+    const form = add(parent, 'div', 'owl-fixbox');
+    const id = 'owl-fix-' + m.id;
+    const label = add(form, 'label', 'small', 'What should Bola have said? (optional)');
+    label.htmlFor = id;
+    const box = add(form, 'textarea');
+    box.id = id; box.rows = 2; box.maxLength = 300; box.value = view.fixText;
+    box.placeholder = 'No, the notice period is in the CV. Or: say it shorter.';
+    box.addEventListener('input', () => { view.fixText = box.value; save.disabled = !box.value.trim(); });
+    add(form, 'p', 'muted small', LEARN_NOTE);
+    const acts = add(form, 'div', 'owl-fixacts');
+    const save = add(acts, 'button', 'small', 'Save correction');
+    save.type = 'button';
+    save.disabled = !view.fixText.trim();
+    save.addEventListener('click', () => { void rate(m, fb?.rating || 'down', view.fixText.trim()); });
+    const later = add(acts, 'button', 'link small', 'Not now');
+    later.type = 'button';
+    later.addEventListener('click', () => { view.fixing = ''; render(); });
+  }
+
   function render() {
     const log = $('owl-log');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
@@ -83,6 +154,7 @@
       if (m.status === 'queued') { add(a, 'p', 'muted owl-thinking', 'Thinking…'); continue; }
       if (m.status === 'failed') { add(a, 'p', 'warn', 'No answer: ' + (m.error || 'the AI could not answer.')); continue; }
       drawText(a, m.answer);
+      drawRate(a, m);
     }
     if (atBottom || view.follow) { log.scrollTop = log.scrollHeight; view.follow = false; }
     $('owl-read').checked = view.readPage;
