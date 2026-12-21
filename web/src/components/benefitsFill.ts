@@ -23,6 +23,22 @@ export function valueWords(b: Pick<Benefit, "value" | "byGrade">): string | null
   return b.value ?? null;
 }
 
+/**
+ * The values per grade with what Bola read laid over what was saved: a
+ * grade the text does not name keeps its saved value (or the saved flat
+ * value, which was every grade's), in the grades' order.
+ */
+function overGrades(saved: Pick<Benefit, "value" | "byGrade">, read: { grade: string; value: string }[], grades: string[],
+  spelt: (g: string) => string): { grade: string; value: string }[] {
+  const values = new Map<string, { grade: string; value: string }>();
+  const savedByGrade = saved.byGrade ?? [];
+  if (savedByGrade.length > 0) for (const g of savedByGrade) values.set(lower(g.grade), { grade: g.grade, value: g.value });
+  else if (saved.value?.trim()) for (const g of grades) values.set(lower(g), { grade: g, value: saved.value });
+  for (const g of read) values.set(lower(g.grade), { grade: spelt(g.grade), value: g.value });
+  const order = grades.map(lower);
+  return [...values.entries()].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).map(([, v]) => v);
+}
+
 export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<Benefit>[], steps: Row<Step>[]):
   { grades: string[]; benefits: Row<Benefit>[]; steps: Row<Step>[]; marks: Marks } {
   const grades = [...savedGrades];
@@ -36,7 +52,7 @@ export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<
     const f = found.get(row.item.key);
     if (!f) return row;
     const item: Benefit = { ...row.item };
-    const byGrade = (f.byGrade ?? []).map((g) => ({ grade: spelt(g.grade), value: g.value }));
+    const byGrade = (f.byGrade ?? []).length > 0 ? overGrades(row.item, f.byGrade ?? [], grades, spelt) : [];
     if (byGrade.length > 0 || f.value != null) {
       const next = byGrade.length > 0 ? { value: null, byGrade } : { value: f.value ?? null, byGrade: [] };
       const was = valueWords(row.item);

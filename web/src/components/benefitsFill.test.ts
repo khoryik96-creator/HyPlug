@@ -39,4 +39,21 @@ describe("Bola's reading over the Benefits form", () => {
       "p:reference_check:remarks": { was: null },
     });
   });
+
+  it("keeps the values of grades the text does not name", () => {
+    const read = { ...reading, grades: ["Executive", "Manager"],
+      benefits: [{ key: "annual_leave", byGrade: [{ grade: "Executive", value: "18 days" }, { grade: "Manager", value: "21 days" }] },
+        { key: "medical", byGrade: [{ grade: "Manager", value: "RM 3,000" }] }] };
+    const benefits: Row<Benefit>[] = [
+      row({ key: "annual_leave", label: "Annual leave", value: null, remarks: null,
+        byGrade: [{ grade: "Executive", value: "14 days" }, { grade: "Manager", value: "16 days" }, { grade: "Director", value: "20 days" }] }),
+      row({ key: "medical", label: "Medical", value: "RM 1,500", remarks: null }),
+    ];
+    const got = fillFrom(read, ["Executive", "Manager", "Director"], benefits, []);
+    expect(got.grades).toEqual(["Executive", "Manager", "Director"]);
+    expect(got.benefits[0]?.item.byGrade, "Director kept").toEqual([
+      { grade: "Executive", value: "18 days" }, { grade: "Manager", value: "21 days" }, { grade: "Director", value: "20 days" }]);
+    expect(got.benefits[1]?.item.byGrade, "the flat value stays every other grade's").toEqual([
+      { grade: "Executive", value: "RM 1,500" }, { grade: "Manager", value: "RM 3,000" }, { grade: "Director", value: "RM 1,500" }]);
+  });
 });
