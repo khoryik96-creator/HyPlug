@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Add a row below in an email's table (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/email-table-row
+- Touches: web/src/components/clientEmail (RichEditor toolbar, table tools)
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: a Row below button when the caret is in a table cell, Tab in the last cell adds a row. Tests, screenshot, review, PR, merge when green.
+
 ### Bola learns from corrections and thumbs up/down (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-learn
