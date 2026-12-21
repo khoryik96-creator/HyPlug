@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { pickVoice, saveVoiceOn, savedVoiceOn, spoken } from "./bolaVoice";
+import { pickVoice, saveVoiceOn, savedVoiceOn, sentences, spoken } from "./bolaVoice";
 
 const v = (lang: string, localService: boolean, isDefault = false) => ({ lang, localService, default: isDefault, name: `${lang}${localService ? "" : " online"}` });
 
@@ -21,6 +21,12 @@ describe("Bola's voice", () => {
     expect(spoken("See [Mei Tan](#/candidates/cand_1) for the role.")).toBe("See Mei Tan for the role.");
     expect(spoken("# Next\nAll done!")).toBe("Next. All done!");
     expect(spoken("  \n ")).toBe("");
+  });
+
+  it("reads an answer a sentence at a time, so the first starts as soon as it is there (1.243.0)", () => {
+    expect(sentences("Dana Lim first: her interview is on Friday at 10.30am. Arif Rahman waits! Is Mei Tan next? \"Yes.\" Call her."))
+      .toEqual(["Dana Lim first: her interview is on Friday at 10.30am.", "Arif Rahman waits!", "Is Mei Tan next?", "\"Yes.\"", "Call her."]);
+    expect(sentences("")).toEqual([]);
   });
 
   it("is off until it is turned on, and remembered in this browser", () => {

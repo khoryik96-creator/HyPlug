@@ -61,7 +61,9 @@ def process(
         try:
             handler = HANDLERS[JobKind(job.kind)]
             payload = handler.payload_model.model_validate(job.payload)
-            deps = dataclasses.replace(deps, log=calls)
+            deps = dataclasses.replace(
+                deps, log=calls, tell=lambda f: _tell(queue, job, f, "part of an answer")
+            )
             feature = FEATURE_OF_KIND.get(job.kind)
             if feature is not None:
                 of = deps.allowance_of

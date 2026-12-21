@@ -10,7 +10,7 @@ vi.mock("../dictation/Dictate", () => ({ DictateButton: () => <button type="butt
 const ALLOWED: Permission[] = ["assistant:use", "dictations:create"];
 const at = "2026-12-18T03:30:00Z";
 type Person = { label: string; candidateId: string; name: string | null };
-const answer = (id: string, status: "queued" | "done", text: string | null = null, people: Person[] = []) =>
+const answer = (id: string, status: "queued" | "done" | "failed", text: string | null = null, people: Person[] = []) =>
   ({ id, subjectType: "chat", subjectId: "me", kind: "question", question: "Who first?", status, answer: text, error: null, people, actions: [], createdAt: at });
 
 let items: unknown[] = [];
@@ -138,5 +138,73 @@ describe("Bola reads its answers aloud", () => {
     expect(sw.getAttribute("aria-pressed")).toBe("true");
     items = [answer("asa_7", "done", "Read once the voices came.")];
     await waitFor(() => { expect(said).toEqual(["Read once the voices came."]); }, { timeout: 4000 });
+  });
+
+  // 1.243.0: Bola replies faster by voice.
+  it("reads the first sentence while the rest is still being written, then each one after it, without starting over", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    const dana = [{ label: "Candidate 1", candidateId: "cand_1", name: "Dana Lim" }];
+    items = [answer("asa_8", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    items = [answer("asa_8", "queued", "Candidate 1 is furthest along: her second interview is on Friday.", dana)];
+    await waitFor(() => { expect(said).toEqual(["Dana Lim is furthest along: her second interview is on Friday."]); }, { timeout: 2000 });
+    expect(within(chat).getByText(/her second interview is on Friday/), "on screen as it is read").toBeTruthy();
+    expect(within(chat).getByRole("status").textContent, "the rest is still coming").toContain("Still writing");
+    expect(within(chat).getByText("Writing…"), "and the header says so").toBeTruthy();
+    const started = cancels;
+    items = [answer("asa_8", "done", "Candidate 1 is furthest along: her second interview is on Friday. Arif Rahman waits for feedback.\n- Chase it on Thursday", dana)];
+    await waitFor(() => { expect(said).toEqual(["Dana Lim is furthest along: her second interview is on Friday.", "Arif Rahman waits for feedback.", "Chase it on Thursday."]); }, { timeout: 2000 });
+    expect(cancels, "the rest follows on, never cutting the first sentence off").toBe(started);
+  });
+
+  it("reads the words that followed a line it read already, as a list after a colon", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    items = [answer("asa_12", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    items = [answer("asa_12", "queued", "Two people fit:")];
+    await waitFor(() => { expect(said).toEqual(["Two people fit:"]); }, { timeout: 2000 });
+    items = [answer("asa_12", "done", "Two people fit:\n- Arif Rahman, five years\n- Mei Tan, three years")];
+    await waitFor(() => { expect(said).toEqual(["Two people fit:", "Arif Rahman, five years.", "Mei Tan, three years."]); }, { timeout: 2000 });
+  });
+
+  it("a new question stops the rest of an answer being read", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    items = [answer("asa_10", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    items = [answer("asa_10", "queued", "Mei Tan was sent on Monday.")];
+    await waitFor(() => { expect(said).toEqual(["Mei Tan was sent on Monday."]); }, { timeout: 2000 });
+    fireEvent.change(within(chat).getByLabelText("Ask Bola"), { target: { value: "/find Arif Rahman" } });
+    fireEvent.keyDown(within(chat).getByLabelText("Ask Bola"), { key: "Enter" });
+    items = [answer("asa_10", "done", "Mei Tan was sent on Monday. Not read after the new question.")];
+    await within(chat).findByText(/Not read after the new question/, undefined, { timeout: 2000 });
+    expect(said).toEqual(["Mei Tan was sent on Monday."]);
+
+  });
+
+  it("an answer whose first sentence comes during a recording stays silent to its end", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    items = [answer("asa_11", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    const bar = document.body.appendChild(Object.assign(document.createElement("div"), { className: "recording-bar" }));
+    try {
+      items = [answer("asa_11", "queued", "Not read over the call.")];
+      await within(chat).findByText("Not read over the call.", undefined, { timeout: 2000 });
+    } finally { bar.remove(); }
+    items = [answer("asa_11", "done", "Not read over the call. Nor the rest of it.")];
+    await within(chat).findByText(/Nor the rest of it/, undefined, { timeout: 2000 });
+    expect(said).toEqual([]);
+  });
+
+  it("shows an answer's first sentences within half a second of the server having them (it asked every 2 seconds)", async () => {
+    items = [answer("asa_9", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    items = [answer("asa_9", "queued", "Dana Lim is furthest along.")];
+    await within(chat).findByText("Dana Lim is furthest along.", undefined, { timeout: 900 });
   });
 });

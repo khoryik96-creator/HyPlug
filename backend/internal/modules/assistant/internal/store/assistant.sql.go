@@ -393,6 +393,29 @@ func (q *Queries) SaveAnswer(ctx context.Context, arg SaveAnswerParams) (string,
 	return user_id, err
 }
 
+const saveAnswerPart = `-- name: SaveAnswerPart :execrows
+UPDATE assistant_answer SET answer = $1::text
+WHERE id = $2 AND status = 'queued' AND subject_type = 'chat'
+  AND NOT starts_with(coalesce(answer, ''), $1::text)
+`
+
+type SaveAnswerPartParams struct {
+	Answer string
+	ID     string
+}
+
+// A Bola chat answer's first sentences while the AI writes the rest
+// (1.243.0), never once the whole answer is in. A part the saved one starts
+// with is an earlier one saved late (parts can be saved out of order): left.
+// Any other replaces it, a retry's too (it writes the answer anew).
+func (q *Queries) SaveAnswerPart(ctx context.Context, arg SaveAnswerPartParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveAnswerPart, arg.Answer, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveEmail = `-- name: SaveEmail :one
 UPDATE assistant_email
 SET status = $1, subject = $2, body = $3, error = $4, model = $5,

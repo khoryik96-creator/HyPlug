@@ -54,18 +54,40 @@ export function spoken(text: string): string {
 }
 
 /**
+ * The sentences of a spoken answer (1.243.0), each read as soon as it is
+ * there: an answer comes a sentence or a few at a time while the AI writes,
+ * and a short sentence starts sooner than a long answer would. A colon or a
+ * semicolon goes on in the same breath.
+ */
+export function sentences(words: string): string[] {
+  return words.split(/(?<=[.!?…]["')\]]*)\s+/).map((w) => w.trim()).filter((w) => w !== "");
+}
+
+type Answer = { id: string; status: string; answer?: string | null };
+/** The answer being read: what of it was said so far (null: silenced, the rest not read). */
+type Reading = { current: { id: string; said: string | null } | null };
+
+/** Stops at once, and the rest of the answer being read is not read. */
+function silence(reading: Reading) {
+  synth()?.cancel();
+  if (reading.current) reading.current.said = null;
+}
+
+/**
  * Reading aloud for Bola's chat: `on` and `turn` for the switch, `missing`
  * while it is switched on where the computer has no voice of its own (it reads
  * once one comes), `shown` whether the browser can speak, and `hush` to stop
- * at once (a new question). An answer the chat waits for is read once it is
- * done, unless a recording is running; answers already there when the chat
- * opens are not.
+ * at once (a new question). An answer the chat waits for is read as it comes
+ * (1.243.0: its first sentence while the AI still writes the rest, then each
+ * one after it), unless a recording is running; answers already there when
+ * the chat opens are not.
  */
-export function useBolaVoice(answers: readonly { id: string; status: string }[] | undefined, textOf: (id: string) => string) {
+export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id: string) => string) {
   const [on, setOn] = useState(savedVoiceOn);
   const [missing, setMissing] = useState(false); // switched on where the computer has no voice of its own
   const [voices, setVoices] = useState(() => synth()?.getVoices() ?? []);
-  const waiting = useRef(new Set<string>()); // answers seen waiting for the AI, read when they are done
+  const waiting = useRef(new Set<string>()); // answers seen waiting for the AI, read as they come
+  const reading = useRef<{ id: string; said: string | null } | null>(null); // the answer being read, and what of it was said
   const text = useRef(textOf);
   useEffect(() => { text.current = textOf; });
   useEffect(() => { // voices load after the page in some browsers
@@ -76,32 +98,49 @@ export function useBolaVoice(answers: readonly { id: string; status: string }[] 
     return () => { s.removeEventListener("voiceschanged", load); };
   }, []);
   const voice = pickVoice(voices);
-  const hush = () => { synth()?.cancel(); };
+  const quiet = () => { silence(reading); };
   useEffect(() => () => { synth()?.cancel(); }, []); // the chat closed: it stops
   useEffect(() => { // a recording starting anywhere (Bola's mic too, by mouse or keyboard): it stops
-    const starts = (e: Event) => { if (e.target instanceof Element && e.target.closest(STARTS_RECORDING)) synth()?.cancel(); };
+    const starts = (e: Event) => { if (e.target instanceof Element && e.target.closest(STARTS_RECORDING)) silence(reading); };
     document.addEventListener("click", starts, true);
     return () => { document.removeEventListener("click", starts, true); };
   }, []);
   useEffect(() => {
-    let newest: string | null = null; // answers come newest first: only the newest one done now is read
+    let newest: Answer | null = null; // answers come newest first: only the newest with words is read
     for (const a of answers ?? []) {
-      if (a.status === "queued") { waiting.current.add(a.id); continue; }
-      if (waiting.current.delete(a.id) && a.status === "done") newest ??= a.id;
+      if (a.status === "queued") waiting.current.add(a.id);
+      if (!waiting.current.has(a.id)) continue;
+      const words = a.status === "done" || (a.status === "queued" && a.answer);
+      if (words && !newest) newest = a;
+      else if (a.status !== "queued") waiting.current.delete(a.id); // an older one done meanwhile, or failed: not read
     }
+    if (!newest) return;
+    if (newest.status === "done") waiting.current.delete(newest.id);
     const s = synth();
-    if (!newest || !on || !voice || !s || recording()) return;
-    const words = spoken(text.current(newest));
-    if (!words) return;
-    const u = new SpeechSynthesisUtterance(words);
-    u.voice = voice;
-    u.lang = voice.lang;
-    s.cancel(); // the newest answer, not one behind another
-    s.speak(u);
+    if (!on || !voice || !s) return;
+    const fresh = reading.current?.id !== newest.id;
+    if (fresh) reading.current = { id: newest.id, said: "" };
+    const r = reading.current;
+    if (!r) return;
+    if (r.said === null) return;
+    if (recording()) { r.said = null; return; } // silent for this answer
+    const words = spoken(text.current(newest.id));
+    // What follows what was said ("Three fit:" said, "Three fit: Dana Lim." now: "Dana Lim."); an
+    // answer written anew (the AI asked again) goes on after as many sentences as were said.
+    const next = words.startsWith(r.said) ? sentences(words.slice(r.said.length)) : sentences(words).slice(sentences(r.said).length);
+    if (next.length === 0) return;
+    if (fresh) s.cancel(); // the newest answer, not one behind another
+    r.said = words;
+    for (const words of next) { // queued by the browser: each follows the one before
+      const u = new SpeechSynthesisUtterance(words);
+      u.voice = voice;
+      u.lang = voice.lang;
+      s.speak(u);
+    }
   }, [answers, on, voice]);
   const turn = (next: boolean) => {
     // Pressed before the browser has its voices: it stays on, and reads once they come.
-    setMissing(next && !voice); setOn(next); saveVoiceOn(next); if (!next) hush();
+    setMissing(next && !voice); setOn(next); saveVoiceOn(next); if (!next) quiet();
   };
-  return { on: on && voice !== null, turn, missing: missing && voice === null, shown: synth() !== null, hush };
+  return { on: on && voice !== null, turn, missing: missing && voice === null, shown: synth() !== null, hush: quiet };
 }
