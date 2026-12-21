@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
 import {
-  AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, RowBelowIcon, StepsIcon,
+  AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, DeleteRowIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, RowAboveIcon, RowBelowIcon, StepsIcon,
   StrikeIcon,
 } from "../ActionIcons";
 import { pastedHtml, pasteInto } from "./pasteHtml";
@@ -14,7 +14,7 @@ import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRan
 import { useEditorHistory } from "./editorHistory";
 import { useTableResize } from "./tableResize";
 import { updateCandidates } from "./candidateRows";
-import { addRowBelow, caretInto, cellAt, nextCell } from "./tableRows";
+import { addRow, caretInto, cellAt, deleteRow, nextCell, tableSpot } from "./tableRows";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
@@ -73,7 +73,7 @@ type Props = {
 
 export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, cleanPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [expanded, setExpanded] = useState(false);
-  const [inTable, setInTable] = useState(false); // the caret in a table's cell: Row below shows
+  const [inTable, setInTable] = useState<"header" | "body" | null>(null); // where the caret is in a table: its row tools show
   const extras = !compact || expanded;
   const vals = values ?? NONE;
   const fields = fieldOptions ?? NO_FIELDS;
@@ -115,7 +115,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   // Wherever the cursor goes in the message (a click, the keyboard, a field
   // just put in), it is remembered, so the next field goes exactly there.
   useEffect(() => {
-    const track = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(cellAt(box.current, cursor.current) !== null); } };
+    const track = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(tableSpot(box.current, cursor.current)); } };
     document.addEventListener("selectionchange", track);
     return () => { document.removeEventListener("selectionchange", track); };
   }, []);
@@ -129,7 +129,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey, vals, fields]);
 
-  const remember = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(cellAt(box.current, cursor.current) !== null); } };
+  const remember = () => { if (box.current) { cursor.current = saveRange(box.current) ?? cursor.current; setInTable(tableSpot(box.current, cursor.current)); } };
   const changed = (typing?: unknown) => {
     remember();
     if (!box.current) return;
@@ -166,13 +166,17 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     showBanners(box.current, bannerUrls);
     changed();
   };
-  // A new row below the caret's (or cell's) row, the caret in its first cell: one step to undo (1.244.0).
-  const addRow = (at?: HTMLTableCellElement) => {
+  // A row added below or above the caret's (or cell's), the caret in its first cell, or the caret's row taken out: one step to undo (1.244.0).
+  const editRow = (change: "below" | "above" | "delete", at?: HTMLTableCellElement) => {
     if (!box.current) return;
     if (!at) back();
     const cell = at ?? cellAt(box.current, cursor.current);
     if (!cell) return;
-    history.hold(() => { const first = addRowBelow(cell); if (first) caretInto(first); });
+    history.hold(() => {
+      if (change === "delete") { deleteRow(cell); return; }
+      const first = addRow(cell, change);
+      if (first) caretInto(first);
+    });
     changed();
   };
   // Tab in a table goes to the next cell (Shift+Tab the one before), and adds a row after the last, as in Word and Outlook.
@@ -182,8 +186,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     if (!cell) { history.onKeyDown(e); return; }
     e.preventDefault();
     const to = nextCell(cell, e.shiftKey);
-    if (to) { cursor.current = caretInto(to); setInTable(true); }
-    else if (!e.shiftKey) addRow(cell);
+    if (to) { cursor.current = caretInto(to); setInTable(tableSpot(box.current, cursor.current)); }
+    else if (!e.shiftKey) editRow("below", cell);
   };
   useEffect(() => {
     if (!inserting || !box.current) return;
@@ -214,6 +218,11 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   // Toolbar buttons keep the cursor where it is in the message.
   const keep = (e: React.MouseEvent) => { e.preventDefault(); };
   const toolClass = iconTools ? "tool icon-action format-tool" : "tool";
+  // A table's row tools are their icons whatever the toolbar, as Bullets and Link are.
+  const rowTool = (label: string, change: "below" | "above" | "delete", icon: ReactNode) => (
+    <button type="button" className={`${toolClass} format-tool icon-tool`} aria-label={label} data-tip={label}
+      onMouseDown={keep} onClick={() => { editRow(change); }}>{icon}</button>
+  );
   const button = (label: string, command: string, text: ReactNode = label) => (
     <button type="button" className={toolClass} aria-label={label} data-tip={iconTools ? label : undefined}
       onMouseDown={keep} onClick={() => { run(command); }}>{text}</button>
@@ -288,9 +297,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           {iconTools ? <MoreIcon /> : expanded ? "Less formatting" : "More formatting"}
         </button>}
         {toolsEnd}
-        {/* Last, so the tools before it stay put as it comes and goes. */}
-        {inTable && !readOnly && <button type="button" className={iconTools ? `${toolClass} icon-tool` : toolClass} aria-label="Row below" data-tip={iconTools ? "Row below" : undefined}
-          onMouseDown={keep} onClick={() => { addRow(); }}>{iconTools ? <RowBelowIcon /> : "Row below"}</button>}
+        {/* Last, so the tools before them stay put as they come and go. No row above or taking out the headings. */}
+        {inTable && !readOnly && <span className="table-tools" role="group" aria-label="Table rows">
+          {inTable === "body" && rowTool("Row above", "above", <RowAboveIcon />)}
+          {rowTool("Row below", "below", <RowBelowIcon />)}
+          {inTable === "body" && rowTool("Delete row", "delete", <DeleteRowIcon />)}
+        </span>}
       </div>
       {toolsPanel}
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>

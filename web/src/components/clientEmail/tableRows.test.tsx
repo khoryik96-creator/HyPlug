@@ -2,36 +2,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RichEditor } from "./RichEditor";
-import { DETAILS, type Person, tableHtml } from "./shortlistHtml";
+import { caretCell, caretIn, people, rowTexts, TABLE } from "./tableRowsTestKit";
 
 afterEach(() => { cleanup(); });
-
-const details = DETAILS.filter((d) => ["noticePeriod", "remark"].includes(d.id));
-const people: Person[] = [
-  { id: "cand_01hz0000000000000000000001", name: "Dana Lim", values: { "[Notice period]": "1 month" } },
-  { id: "cand_01hz0000000000000000000002", name: "Arif Rahman", values: {} },
-];
-// The candidates table as the client email puts it in, a column resized (1.141.0).
-const TABLE = `<p>Hi Mei,</p><div data-candidate-summary="true">${tableHtml(people, details)}</div>`
-  .replace('<td style="border:1px solid #c8c8d0;padding:6px 8px;text-align:left;vertical-align:top">Dana Lim</td>',
-    '<td style="border:1px solid #c8c8d0;padding:6px 8px;text-align:left;vertical-align:top;width:150px" width="150">Dana Lim</td>');
-
-/** The caret put in the text, as a click leaves it. */
-function caretIn(box: HTMLElement, text: string, offset = 0) {
-  const node = [...box.querySelectorAll("*")].flatMap((n) => [...n.childNodes]).find((n) => n.nodeType === Node.TEXT_NODE && n.textContent === text);
-  if (!node) throw new Error(`no "${text}" in the message`);
-  const range = document.createRange();
-  range.setStart(node, offset);
-  range.collapse(true);
-  window.getSelection()?.removeAllRanges();
-  window.getSelection()?.addRange(range);
-  fireEvent.mouseUp(box);
-}
-const caretCell = () => {
-  const node = window.getSelection()?.getRangeAt(0).startContainer;
-  return (node instanceof Element ? node : node?.parentElement)?.closest("td, th");
-};
-const rowTexts = (box: HTMLElement) => [...box.querySelectorAll("tbody tr")].map((r) => r.querySelector("td")?.textContent);
 
 describe("adding a row below in a table in the message (1.244.0)", () => {
   it("shows Row below only while the caret is in a table's cell, as an icon with a tip when asked for icons", () => {
@@ -47,10 +20,15 @@ describe("adding a row below in a table in the message (1.244.0)", () => {
     expect(screen.queryByRole("button", { name: "Row below" })).toBeNull();
   });
 
-  it("is a word on a toolbar of words, and not there in a message that cannot be changed", () => {
+  it("shows Row above, Row below and Delete row together as icons with tips on a toolbar of words too, none in a message that cannot be changed", () => {
     const { unmount } = render(<RichEditor html={TABLE} resetKey={0} onChange={vi.fn()} />);
     caretIn(screen.getByRole("textbox", { name: "Message" }), "Dana Lim");
-    expect(screen.getByRole("button", { name: "Row below" }).textContent).toBe("Row below");
+    const tools = screen.getByRole("group", { name: "Table rows" }).querySelectorAll("button");
+    expect([...tools].map((b) => b.getAttribute("aria-label"))).toEqual(["Row above", "Row below", "Delete row"]);
+    for (const tool of tools) {
+      expect(tool.getAttribute("data-tip")).toBe(tool.getAttribute("aria-label"));
+      expect(tool.querySelector("svg")).toBeTruthy();
+    }
     unmount();
     render(<RichEditor readOnly html={TABLE} resetKey={0} onChange={vi.fn()} />);
     caretIn(screen.getByRole("textbox", { name: "Message" }), "Dana Lim");

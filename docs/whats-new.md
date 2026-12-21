@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.244.0
 
-- Add a row to a table in an email: click in a row of the candidates table (or any table you pasted) and press Row below on the toolbar for an empty row under it, shaped like the rows above. Tab in the last cell adds one too, Tab moves from cell to cell, and Ctrl+Z takes a row back.
+- Change the rows of a table in an email: click in a row of the candidates table (or a pasted one) and use Row above, Row below or Delete row at the end of the toolbar. New rows are empty and look like the others. Tab in the last cell adds a row, Tab moves from cell to cell, and Ctrl+Z undoes.
 
 ## 1.243.0
 

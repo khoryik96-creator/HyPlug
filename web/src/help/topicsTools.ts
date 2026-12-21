@@ -44,7 +44,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "emails",
     title: "Emails and templates",
     summary: "Connect your mailbox, write emails from any record, and use templates with fields.",
-    words: "email mail outlook gmail microsoft google smtp connect mailbox send template templates fields signature bulk mass mailshot client ai write reply forward table row",
+    words: "email mail outlook gmail microsoft google smtp connect mailbox send template templates fields signature bulk mass mailshot client ai write reply forward table row add delete",
     needs: ["emails:send"],
     links: [
       { label: "Email connection", href: "#/email-connection" },
@@ -65,7 +65,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "\"Email candidate\" on a candidate's page, \"Write email\" on a contact's page, or tick several on a list and choose Email each separately: each person gets their own copy.",
           "\"Email client\" sends a client one or more candidates with the details you choose and their CVs attached.",
           "Insert field puts a field such as [First name] where the cursor is; it is filled in for each person.",
-          "In a table in the email (the candidates table, or one you pasted), click in a row and press Row below on the toolbar for an empty row under it; Tab in the last cell adds one too, and Tab moves from cell to cell.",
+          "In a table in the email (the candidates table, or one you pasted), click in a row: the toolbar's Row above, Row below and Delete row add an empty row or take that row out. Tab in the last cell adds a row too, and Tab moves from cell to cell.",
           "With the AI set up, ✦ AI writes a draft, improves yours or answers their email.",
         ],
       },

@@ -1,6 +1,6 @@
 // The candidates in the message kept in step with who is chosen: a candidate
 // taken off loses their row (or block), and the rest follow the new order.
-// A row the writer added to the table themselves (Row below, 1.244.0) is
+// A row the writer added to the table themselves (Row above or below, 1.244.0) is
 // no candidate's: it stays where it is, between the same places, and its
 // writing keeps the table even once every candidate in it is taken off.
 
