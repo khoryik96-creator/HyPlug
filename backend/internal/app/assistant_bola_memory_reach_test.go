@@ -41,7 +41,7 @@ func TestBolaKeepsTheDropThroughALongChat(t *testing.T) {
 	danaLabel := fit.label(dana.Id)
 	require.NotEmpty(t, danaLabel)
 	assert.Contains(t, fit.all, "Current title: Senior Accountant", "still the one dropped after six questions")
-	assert.Contains(t, fit.all, meantLine(danaLabel, whyDropped))
+	assert.Contains(t, fit.all, droppedLine(danaLabel))
 
 	for _, name := range []string{"Arif Rahman", "Cara Tan", "Mei Tan"} {
 		c.ask(map[string]any{"question": "Tell me about " + name}, "Fine.")
@@ -50,7 +50,8 @@ func TestBolaKeepsTheDropThroughALongChat(t *testing.T) {
 	assert.NotContains(t, her.all, "Senior Accountant", "three others since: a bare \"her\" is not her")
 	still := c.ask(map[string]any{"question": "And the one I dropped, what's her current title?"}, "Senior Accountant.")
 	assert.Contains(t, still.all, "Current title: Senior Accountant", "the drop is remembered on its own")
-	assert.Contains(t, still.all, meantLine(still.label(dana.Id), whyDropped))
+	assert.Contains(t, still.all, droppedLine(still.label(dana.Id)))
+	assert.NotContains(t, still.all, "Current title: Mei Officer", "\"her\" points back at the one dropped: the newest other one is not read")
 
 	// Fill the chat's labels to the limit, as a long chat would: the next new candidate starts them again.
 	last := c.ask(map[string]any{"question": "Is the one I dropped ready for an interview?"}, still.label(dana.Id)+" fits the Senior Auditor job.")

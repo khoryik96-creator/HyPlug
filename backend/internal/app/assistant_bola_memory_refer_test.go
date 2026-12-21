@@ -27,7 +27,7 @@ func TestBolaKeepsEachReferentApart(t *testing.T) {
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	c := &bolaChat{t: t, a: a, aiConn: aiConnFor(t), token: tenant.Users[api.RoleRecruiter].Token}
 	client := a.createCompany(c.token, map[string]any{"name": "Northwind Trading Sdn Bhd"})
-	a.createJob(c.token, map[string]any{"companyId": client.Id, "title": "Senior Auditor", "description": "Statutory audits under MFRS."})
+	job := a.createJob(c.token, map[string]any{"companyId": client.Id, "title": "Senior Auditor", "description": "Statutory audits under MFRS."})
 	dana := a.createCandidate(c.token, map[string]any{"firstName": "Dana", "lastName": "Lim", "currentTitle": "Senior Accountant"})
 	arif := a.createCandidate(c.token, map[string]any{"firstName": "Arif", "lastName": "Rahman", "currentTitle": "Finance Executive"})
 
@@ -50,6 +50,14 @@ func TestBolaKeepsEachReferentApart(t *testing.T) {
 	her := c.ask(map[string]any{"question": "Is the one I dropped a better fit than her?", "candidateId": arif.Id}, "About the same.")
 	assert.Contains(t, her.all, droppedLine(danaLabel))
 	assert.Contains(t, her.all, onScreenLine(arifLabel), "\"her\" is the one open")
+	c.ask(map[string]any{"question": "Tell me about Arif Rahman"}, "Fine.")
+	noPage := c.ask(map[string]any{"question": "Is the one I dropped better than her?"}, "About the same.")
+	assert.Contains(t, noPage.all, droppedLine(danaLabel), "%s", noPage.all)
+	assert.Contains(t, noPage.all, meantLine(arifLabel, whyChat), "no page: her is the chat's other candidate")
+	assert.NotContains(t, noPage.all, meantLine(danaLabel, whyDropped))
+	ownPage := c.ask(map[string]any{"question": "Is the one I dropped better than her?", "candidateId": dana.Id}, "About the same.")
+	assert.Contains(t, ownPage.all, droppedLine(danaLabel), "%s", ownPage.all)
+	assert.Contains(t, ownPage.all, meantLine(arifLabel, whyChat), "on the dropped one's own page: her is still the other one")
 
 	// A contact dropped, then "her": the contact, never Dana's calls.
 	mei := a.createContact(c.token, map[string]any{"companyId": client.Id, "firstName": "Mei", "lastName": "Tan"})
@@ -62,6 +70,23 @@ func TestBolaKeepsEachReferentApart(t *testing.T) {
 	again := c.ask(map[string]any{"question": "What's her email?"}, "Not recorded.")
 	assert.Contains(t, again.all, assistant.RememberedTitle, "and stays who \"her\" is")
 	assert.NotContains(t, again.all, readHeading)
+	named := c.ask(map[string]any{"question": "What is Arif Rahman's notice period and when can he start?"}, "Two months.")
+	assert.Contains(t, named.all, arifLabel+": Candidate profile", "he is Arif, who is named")
+	assert.NotContains(t, named.all, assistant.RememberedTitle, "not the contact dropped")
+	his := c.ask(map[string]any{"question": "and his salary expectations?"}, "Not said.")
+	assert.Contains(t, his.all, meantLine(arifLabel, whyChat), "his is still Arif: %s", his.all)
+	assert.NotContains(t, his.all, assistant.RememberedTitle)
+
+	c.ask(map[string]any{"question": "Tell me about Dana Lim"}, "Fine.")
+	c.ask(map[string]any{"question": "What roles is this contact hiring for?", "onScreen": map[string]any{"type": "contact", "id": mei.Id}, "dropped": true}, "The Senior Auditor.")
+	onJob := c.ask(map[string]any{"question": "Is she a fit for this job?", "onScreen": map[string]any{"type": "job", "id": job.Id}}, "Yes.")
+	assert.Contains(t, onJob.all, meantLine(danaLabel, whyChat), "a job open: she is the chat's candidate, not the contact dropped")
+
+	c.ask(map[string]any{"question": "Tell me about Dana Lim"}, "Fine.")
+	c.ask(map[string]any{"question": "Who works at this company?", "onScreen": map[string]any{"type": "company", "id": client.Id}, "dropped": true}, "Nobody yet.")
+	company := c.ask(map[string]any{"question": "Would she suit this company?"}, "Yes.")
+	assert.Contains(t, company.all, meantLine(danaLabel, whyChat), "a company is never she: Dana is read")
+
 	back := c.ask(map[string]any{"question": "What is Dana Lim's current title?"}, "Senior Accountant.")
 	assert.Contains(t, back.all, "Current title: Senior Accountant")
 	title := c.ask(map[string]any{"question": "When did we last call her?"}, "Not recorded.")

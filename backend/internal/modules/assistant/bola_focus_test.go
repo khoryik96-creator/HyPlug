@@ -161,4 +161,14 @@ func TestNextFocusMarksAContactDroppedForHer(t *testing.T) {
 	job := &Screen{Type: ScreenJob, ID: "jo_1"}
 	assert.Empty(t, NextFocus(Focus{Candidates: []string{dana}}, true, Question{Screen: job, Dropped: true}, readOf(), job, &OnScreen{Type: ScreenJob}, Refer{}, false).By,
 		"a job dropped: \"is she a fit for it?\" is still the chat's candidate")
+	company := &Screen{Type: ScreenCompany, ID: "comp_1"}
+	assert.Empty(t, NextFocus(Focus{Candidates: []string{dana}}, true, Question{Screen: company, Dropped: true}, readOf(), company, &OnScreen{Type: ScreenCompany}, Refer{}, false).By,
+		"a company dropped: a company is never \"she\"")
+	assert.Empty(t, Focus{Candidates: []string{dana}, By: focusRecord, Dropped: &FocusRecord{Kind: ScreenCompany, ID: "comp_1"}}.valid().By, "nor kept as one")
+}
+
+func TestNextFocusPutsTheOneDroppedFirstWhenNoOneElseIsMeant(t *testing.T) {
+	ref := Resolve("is the one I dropped a fit?", Focus{Candidates: []string{arif}, Dropped: &FocusRecord{Kind: "candidate", ID: dana}}, true, Question{}, false)
+	f := NextFocus(Focus{Candidates: []string{arif}}, true, Question{}, readOf(arif, dana), nil, nil, ref, false)
+	assert.Equal(t, []string{dana, arif}, f.Candidates, "the next \"her\" is the one dropped")
 }

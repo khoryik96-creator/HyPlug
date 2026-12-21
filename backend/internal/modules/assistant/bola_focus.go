@@ -27,7 +27,7 @@ type FocusRecord struct {
 // Focus is what a chat is about after one of its questions.
 type Focus struct {
 	Candidates []string     `json:"c,omitempty"`  // the last ones read, newest first (at most focusPeople)
-	By         string       `json:"by,omitempty"` // "drop": Candidates[0] was dropped, and nothing asked since; "rec": Dropped (a contact or company) was, or "her" since meant it
+	By         string       `json:"by,omitempty"` // "drop": Candidates[0] was dropped, and nothing asked since; "rec": Dropped (a contact) was, or "her" since meant it
 	Page       string       `json:"p,omitempty"`  // the candidate page open when Candidates[0] was set
 	Document   string       `json:"d,omitempty"`  // a CV dropped, read for DocumentOf in place of their newest
 	DocumentOf string       `json:"do,omitempty"` // whose CV Document is (kept only while they are in Candidates)
@@ -98,7 +98,7 @@ func (f Focus) valid() Focus {
 	if f.Dropped == nil || f.DroppedAt < 0 {
 		f.DroppedAt = 0
 	}
-	if f.By == focusRecord && (f.Dropped == nil || f.Dropped.Kind != ScreenContact && f.Dropped.Kind != ScreenCompany) {
+	if f.By == focusRecord && (f.Dropped == nil || f.Dropped.Kind != ScreenContact) {
 		f.By = ""
 	}
 	return f
@@ -139,8 +139,12 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 	}
 	next := prev
 	ids := readIDs(read)
-	if slices.Contains(ids, ref.Primary) && (!ref.Weak || read == nil || !read.Named) { // someone named stays first
-		ids = append([]string{ref.Primary}, slices.DeleteFunc(ids, func(id string) bool { return id == ref.Primary })...)
+	first := ref.Primary
+	if first == "" {
+		first = ref.Dropped // "is the one I dropped a fit?": the one dropped
+	}
+	if slices.Contains(ids, first) && (!ref.Weak || read == nil || !read.Named) { // someone named stays first
+		ids = append([]string{first}, slices.DeleteFunc(ids, func(id string) bool { return id == first })...)
 	}
 	next.Candidates = nil
 	for _, id := range slices.Concat(ids, prev.Candidates) {
@@ -155,7 +159,7 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 		return f.Candidates[0]
 	}
 	switch {
-	case q.Dropped && q.OnPage == "" && q.Screen != nil && q.Screen.Type != ScreenJob: // a contact or company dropped: "her" next is that record
+	case q.Dropped && q.OnPage == "" && q.Screen != nil && q.Screen.Type == ScreenContact: // a contact dropped: "her" next is that contact
 		next.By = focusRecord
 	case ref.record: // "her" meant the record dropped: so may the next "her"
 		next.By = focusRecord

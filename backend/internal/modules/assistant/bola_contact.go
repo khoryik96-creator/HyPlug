@@ -32,10 +32,7 @@ func (s *Service) contactFor(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	if s.deps.History == nil || r == nil || !AsksContact(question) {
 		return []Section{}, nil
 	}
-	id := r.Meant
-	if id == "" && len(r.People) == 1 {
-		id = r.People[0].Candidate.ID
-	}
+	id := jobsCandidate(r) // the one meant, else the one dropped, else the only one read
 	if id == "" {
 		return []Section{}, nil
 	}

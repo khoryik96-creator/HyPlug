@@ -21,7 +21,11 @@ var (
 	pronounRef       = regexp.MustCompile(`(?i)\b(he|she|him|her|his|hers|dia|beliau)\b`)
 	thisCandidateRef = regexp.MustCompile(`(?i)\b(this|that) (candidate|person|profile|cv|resume|guy|lady)\b|\bthe one (open )?on my screen\b|\bcalon ini\b`)
 	themRef          = regexp.MustCompile(`(?i)\bthem\b`)
-	screenAsked      = regexp.MustCompile(`(?i)\b(this|that|the) (job|role|position|vacancy|opening|client|company|contact)\b|\bfind more\b|\bmore candidates\b`)
+	// besideRef is a "her" set against another ("better than her", "her or
+	// the one I dropped"), not one pointing back at the one dropped ("the one
+	// I dropped, what's her current title?").
+	besideRef   = regexp.MustCompile(`(?i)\b(than|versus|vs|against|with|or|and|over)\s+(her|him)\b|\b(her|him|she|he)\s+(or|and|versus|vs)\b`)
+	screenAsked = regexp.MustCompile(`(?i)\b(this|that|the) (job|role|position|vacancy|opening|client|company|contact)\b|\bfind more\b|\bmore candidates\b`)
 )
 
 // ScreenAsked reports a question about a job, client or contact it does not
@@ -50,7 +54,7 @@ type Refer struct {
 	Screen        *Screen // the job, company or contact to read when none is open
 	Dropped       string  // who "the one I dropped" means, read
 	droppedRecord bool
-	record        bool // "her" means the contact (or company) just dropped
+	record        bool // "her" means the contact just dropped
 }
 
 // dropped reads the candidate "the one I dropped" means (rule 2).
@@ -131,44 +135,63 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 	if plural && pronounRef.MatchString(rest) && !plainPlural.MatchString(rest) { // "compare her with Arif": singular
 		plural = false
 	}
-	other := q.OnPage != "" && q.OnPage != r.Dropped // a candidate open who is not the one dropped
+	// beside is who "her" or "this candidate" means in a question that also
+	// says "the one I dropped": the one open, unless that is the one dropped,
+	// else the chat's newest other one; never the one dropped.
+	beside := func() (string, string, bool) {
+		if q.OnPage != "" && q.OnPage != r.Dropped {
+			return q.OnPage, whyScreen, true
+		}
+		for _, id := range prev.Candidates {
+			if fresh && id != r.Dropped {
+				return id, whyChat, false
+			}
+		}
+		return "", "", false
+	}
 	switch {
 	case plural && fresh && len(prev.Candidates) > 0: // rule 3
 		n := focusPeople
 		if bothRef.MatchString(rest) {
 			n = 2
 		}
+		remembered := 0
 		add := func(id string) {
-			if id == "" || len(r.Plural) >= n || slices.Contains(r.Plural, id) {
+			if id == "" || remembered >= n || slices.Contains(r.Plural, id) {
 				return
 			}
 			r.Plural = append(r.Plural, id)
+			remembered++
 			if id == q.OnPage {
 				r.OnPage = true
 			} else if !slices.Contains(r.IDs, id) {
 				r.IDs = append(r.IDs, id)
 			}
 		}
-		if q.OnPage != "" && pronounRef.MatchString(rest) { // "compare her with them": "her" is the one open
+		if q.OnPage != "" && pronounRef.MatchString(rest) { // "compare her with both of them": her, the one open, and two more
 			r.mean(q.OnPage, whyScreen, true)
-			add(q.OnPage)
+			r.Plural = append(r.Plural, q.OnPage)
 		}
 		for _, id := range prev.Candidates {
 			add(id)
 		}
 		add(q.OnPage)
+	case r.Dropped != "" && (thisCandidateRef.MatchString(rest) || besideRef.MatchString(rest)):
+		// "is the one I dropped better than her?": her is someone else, or nobody if no one else is known
+		if id, why, on := beside(); id != "" {
+			r.mean(id, why, on)
+		}
+	case r.Dropped != "" && pronounRef.MatchString(rest):
+		// "the one I dropped, what's her title?": her is the one dropped, said as that only
 	case thisCandidateRef.MatchString(rest): // rule 4
 		if q.OnPage != "" {
 			r.mean(q.OnPage, whyScreen, true)
-		} else if top != r.Dropped {
+		} else {
 			r.mean(top, by, false)
 		}
-	case r.Dropped != "" && pronounRef.MatchString(rest): // "is the one I dropped better than her?": her is the one open
-		if other {
-			r.mean(q.OnPage, whyScreen, true)
-		}
-	case fresh && prev.By == focusRecord && q.OnPage == "" && prev.Dropped != nil && pronounRef.MatchString(rest):
-		// "her" right after dropping a contact (or a company), no candidate open: that record, not the chat's candidate
+	case fresh && prev.By == focusRecord && q.OnPage == "" && prev.Dropped != nil && prev.Dropped.Kind == ScreenContact &&
+		(q.Screen == nil || q.Screen.Type == ScreenContact && q.Screen.ID == prev.Dropped.ID) && pronounRef.MatchString(rest):
+		// "her" right after dropping a contact, with no candidate or other record open: that contact, not the chat's candidate
 		r.record = true
 		if q.Screen == nil {
 			r.Screen = &Screen{Type: prev.Dropped.Kind, ID: prev.Dropped.ID}
@@ -176,9 +199,6 @@ func Resolve(question string, prev Focus, fresh bool, q Question, page bool) Ref
 	case pronounRef.MatchString(rest), !r.droppedRecord && OnPageAsked(rest): // rule 5
 		r.Weak = !pronounRef.MatchString(rest)
 		r.singular(top, by, prev, q)
-	}
-	if r.Primary == "" && r.Dropped != "" { // only the one dropped: who the question is about
-		r.mean(r.Dropped, whyDropped, r.Dropped == q.OnPage)
 	}
 	if fresh && r.Document == "" && prev.Document != "" && (slices.Contains(r.IDs, prev.DocumentOf) || r.OnPage && q.OnPage == prev.DocumentOf) {
 		r.Document, r.DocumentOf = prev.Document, prev.DocumentOf // her CV: the one dropped

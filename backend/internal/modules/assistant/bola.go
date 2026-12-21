@@ -220,6 +220,12 @@ func (s *Service) readFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 	if err != nil || len(r.People) == 0 {
 		return ref, err
 	}
+	if ref.record && r.Named { // "what is Arif Rahman's notice period and when can he start?": he is Arif, not the contact
+		ref.record = false
+		if q.Screen == nil {
+			ref.Screen = nil
+		}
+	}
 	withRefs(&r, ref)
 	desk.Read = &r
 	if desk.Names == nil {
@@ -253,13 +259,16 @@ func (s *Service) jobsFor(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 }
 
 // jobsCandidate is who "which of my jobs suit him?" is about: the one meant
-// ("him", with a remembered one read too), else the only one read.
+// ("him", with a remembered one read too), else the one dropped, else the
+// only one read.
 func jobsCandidate(r *Read) string {
 	switch {
 	case r == nil:
 		return ""
 	case r.Meant != "":
 		return r.Meant
+	case r.Dropped != "":
+		return r.Dropped
 	case len(r.People) == 1:
 		return r.People[0].Candidate.ID
 	}
