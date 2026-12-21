@@ -36,8 +36,16 @@ export function addRowBelow(cell: HTMLTableCellElement): HTMLTableCellElement | 
     let body = table.tBodies[0];
     if (!body) { body = document.createElement("tbody"); section.after(body); }
     body.prepend(added);
-  } else row.after(added);
+  } else lastSpanned(row).after(added);
   return added.cells[0] ?? null;
+}
+
+/** The last row row's cells reach down to (a cell across rows, as a pasted table can have): the new row goes after it. */
+function lastSpanned(row: HTMLTableRowElement): HTMLTableRowElement {
+  const span = Math.max(1, ...[...row.cells].map((c) => c.rowSpan));
+  let last = row;
+  for (let i = 1; i < span && last.nextElementSibling instanceof HTMLTableRowElement; i++) last = last.nextElementSibling;
+  return last;
 }
 
 /** An empty body cell shaped like above: a <br> to put the caret in. A header's shading stays in the header. */

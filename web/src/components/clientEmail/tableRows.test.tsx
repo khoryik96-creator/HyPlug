@@ -208,3 +208,15 @@ describe("candidates written as blocks when the chosen candidates change", () =>
     expect([...box.querySelectorAll("[data-candidate-summary] > p")].map((p) => p.textContent)).toEqual(["1. Arif Rahman", "2. Dana Lim", ""]);
   });
 });
+
+describe("adding a row in a pasted table with a cell across rows", () => {
+  it("goes below the rows that cell reaches, not inside it", () => {
+    const html = `<table><tbody><tr><td rowspan="2">Dana Lim</td><td>Audit</td></tr><tr><td>Tax</td></tr><tr><td>Arif Rahman</td><td>Audit</td></tr></tbody></table>`;
+    render(<RichEditor html={html} resetKey={0} onChange={vi.fn()} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    caretIn(box, "Dana Lim");
+    fireEvent.click(screen.getByRole("button", { name: "Row below" }));
+    expect([...box.querySelectorAll("tr")].map((r) => r.textContent)).toEqual(["Dana LimAudit", "Tax", "", "Arif RahmanAudit"]);
+    expect(box.querySelectorAll("tr")[2]?.querySelector("[rowspan]"), "the new cells across one row each").toBeNull();
+  });
+});
