@@ -167,7 +167,7 @@ x-error-codes:
   COMPANY_BENEFITS_AI_OFF:
     module: companies
     status: 409
-    description: Bola reads a client's benefits with the AI, and no AI provider is set up (1.248.0).
+    description: Bola reads a client's benefits with the AI, and no AI provider is set up (1.249.0).
   COMPANY_BENEFITS_UNREADABLE:
     module: companies
     status: 422
@@ -412,7 +412,7 @@ x-error-codes:
   OFFICE_NOT_EDITABLE:
     module: cvformats
     status: 409
-    description: Only a formatted CV that is a Word (.docx) file is edited in the Word-like editor (one HyPlug made or one the agency uploaded); the message says why this one is not (a PDF, an old .doc, not a formatted CV, or no room beside an uploaded one for its edit) and what to do instead.
+    description: Only a formatted CV that is a Word (.docx) file is edited in the Word-like editor (one HyPlug made or one the agency uploaded); the message says why this one is not (a PDF, an old .doc, or not a formatted CV) and what to do instead.
   OFFICE_OFF:
     module: cvformats
     status: 409
@@ -433,10 +433,26 @@ x-error-codes:
     module: emails
     status: 409
     description: The reviewed Outlook draft changed or was already sent.
+  OUTLOOK_MEETING_CANCELLED:
+    module: emails
+    status: 409
+    description: The organiser cancelled the meeting, so the invitation can no longer be answered.
+  OUTLOOK_MEETING_GONE:
+    module: emails
+    status: 410
+    description: The meeting in this invitation is no longer in the Outlook calendar (the organiser removed it, or it was declined).
+  OUTLOOK_MEETING_REFUSED:
+    module: emails
+    status: 409
+    description: Microsoft refused the answer to the invitation (for example, the person organises the meeting).
   OUTLOOK_NOT_CONNECTED:
     module: emails
     status: 409
     description: Connect a personal Microsoft mailbox and enable inbox sync.
+  OUTLOOK_NO_CALENDAR:
+    module: emails
+    status: 409
+    description: 'Answering a meeting invitation uses the person''s Outlook calendar connection: connect Outlook in Calendar with the same Microsoft account as the mailbox.'
   OUTLOOK_RULES_ACCESS:
     module: emails
     status: 403
@@ -3197,7 +3213,7 @@ paths:
       tags: [companies]
       summary: Bola reads a client's benefits from pasted text or a file, to fill its Benefits form
       description: >
-        Send either `text` (pasted) or `file` (a PDF, a Word file, a picture or a screenshot, or text). The AI reads it into the agency's benefits template in the background: read the reading again until it is done. Nothing is saved to the client's benefits: the recruiter reviews what was read in the Benefits form and saves it there (1.248.0). Seen only by the person who asked.
+        Send either `text` (pasted) or `file` (a PDF, a Word file, a picture or a screenshot, or text). The AI reads it into the agency's benefits template in the background: read the reading again until it is done. Nothing is saved to the client's benefits: the recruiter reviews what was read in the Benefits form and saves it there (1.249.0). Seen only by the person who asked.
 
       x-permission: companies:read
       requestBody:
@@ -4395,7 +4411,7 @@ paths:
       tags: [cvformats]
       summary: Open a formatted CV in the Word-like editor (ONLYOFFICE)
       description: >-
-        Returns what the browser gives the editor: its script and a signed configuration (the file and where to save it, for the editor on this server only). When the last person editing closes it, the editor sends the file back; it is saved in place of this one, the old one to the Bin (a blind CV only when it does not show the candidate's name, email or phone). A formatted CV the agency uploaded (uploaded) stays as it was: the edit is saved beside it as a new formatted CV, so it opens only when the candidate has room for one more. Ask for the edit (GET) until it is saved, unchanged or refused.
+        Returns what the browser gives the editor: its script and a signed configuration (the file and where to save it, for the editor on this server only). When the last person editing closes it, the editor sends the file back; it is saved in place of this one, the old one to the Bin (a blind CV only when it does not show the candidate's name, email or phone). A formatted CV the agency uploaded is saved in its place in the same way, under its own name. Ask for the edit (GET) until it is saved, unchanged or refused.
       x-permission: cvformats:create
       responses:
         '200':
@@ -4412,7 +4428,7 @@ paths:
       tags: [cvformats]
       summary: How the last edit of a formatted CV in the Word-like editor went
       description: >-
-        With key (the edit's key its POST gave), how that edit went, even when the CV was opened again since (an uploaded CV stays in place, so it can be at once): the answer's key says which edit it is about.
+        With key (the edit's key its POST gave), how that edit went, even when the CV was opened again since (after an edit closed unchanged, say): the answer's key says which edit it is about.
       x-permission: cvformats:create
       parameters:
         - name: key
@@ -5734,6 +5750,44 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/outlook/messages/{messageId}/invitation:
+    parameters:
+      - name: messageId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^omg_[0-9a-z]{26}$'}
+    post:
+      operationId: answerOutlookInvitation
+      tags: [emails]
+      summary: >-
+        Accept, tentatively accept or decline the meeting invitation in an Outlook message; the organiser gets the answer. Uses the person's Outlook calendar connection, whose calendar then refreshes.
+      x-permission: emails:send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutlookInvitationAnswer'}
+      responses:
+        '200':
+          description: The meeting as it is now, with the person's answer
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutlookMeeting'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '410':
+          description: The meeting is no longer in the calendar (OUTLOOK_MEETING_GONE)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Outlook is unavailable or the outcome of a write is uncertain
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/outlook/messages/{messageId}/reply:
     post:
       operationId: replyOutlookMessage
@@ -12870,7 +12924,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     OfficeEditNotPossible:
-      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV that is a Word (.docx) file, or an uploaded one with no room for its edit beside it (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
+      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV that is a Word (.docx) file (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -13259,7 +13313,11 @@ components:
         - OUTLOOK_ATTACHMENT_TOO_LARGE
         - OUTLOOK_DOWNLOADS_BUSY
         - OUTLOOK_DRAFT_CHANGED
+        - OUTLOOK_MEETING_CANCELLED
+        - OUTLOOK_MEETING_GONE
+        - OUTLOOK_MEETING_REFUSED
         - OUTLOOK_NOT_CONNECTED
+        - OUTLOOK_NO_CALENDAR
         - OUTLOOK_RULES_ACCESS
         - OUTLOOK_SEND_IN_PROGRESS
         - OUTLOOK_UNAVAILABLE
@@ -17763,7 +17821,7 @@ components:
     OfficeEdit:
       type: object
       additionalProperties: false
-      required: [documentId, key, blind, uploaded, kept, keptBy, keptByYou, state, savedDocumentId, message, updatedAt, editor]
+      required: [documentId, key, blind, kept, keptBy, keptByYou, state, savedDocumentId, message, updatedAt, editor]
       properties:
         documentId: {$ref: '#/components/schemas/DocumentId'}
         key:
@@ -17773,10 +17831,6 @@ components:
         blind:
           type: boolean
           description: A blind CV (checked for the candidate's name, email and phone before it is saved).
-        uploaded:
-          type: boolean
-          description: >-
-            A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)".
         kept:
           type: boolean
           description: >-
@@ -19416,6 +19470,57 @@ components:
           type: string
           nullable: true
           description: "The email's Message-ID, the same in every copy of it: its reactions are found by it (1.182.0). Null when Outlook gives none."
+        meeting:
+          allOf: [{$ref: '#/components/schemas/OutlookMeeting'}]
+          nullable: true
+          description: "The meeting, when the message is a meeting invitation or its cancellation (null for any other message, and for an answer to an invitation)."
+        meetingUnread:
+          type: boolean
+          description: "The message is a meeting invitation or cancellation whose meeting Outlook did not give this time (busy, or a timeout): meeting is null, and the message is read again next time, never kept in the browser's copy."
+    OutlookMeeting:
+      type: object
+      description: A meeting an Outlook message invites to (or cancels), as the person's calendar holds it.
+      required: [kind, title, start, end, allDay, timeZone, location, organizer, responseRequested, response, cancelled, inCalendar]
+      properties:
+        kind:
+          type: string
+          enum: [request, cancellation]
+        title: {type: string}
+        start: {type: string, format: date-time}
+        end: {type: string, format: date-time}
+        allDay:
+          type: boolean
+          description: "An all-day meeting: start and end are midnight UTC of its first day and of the day after its last, to show as dates."
+        timeZone:
+          type: string
+          description: The time zone the organiser set it in, as Outlook names it (shown in the reader's own zone).
+        location: {type: string}
+        organizer:
+          allOf: [{$ref: '#/components/schemas/OutlookPerson'}]
+          nullable: true
+        responseRequested: {type: boolean}
+        response:
+          type: string
+          enum: [none, accepted, tentative, declined, organizer]
+          description: The person's answer so far (organizer when it is their own meeting).
+        cancelled:
+          type: boolean
+          description: The organiser cancelled it.
+        inCalendar:
+          type: boolean
+          description: "False when the meeting is no longer in the person's calendar (removed, or declined): it cannot be answered here."
+    OutlookInvitationAnswer:
+      type: object
+      required: [answer]
+      additionalProperties: false
+      properties:
+        answer:
+          type: string
+          enum: [accept, tentative, decline]
+        comment:
+          type: string
+          maxLength: 1000
+          description: A short note sent to the organiser with the answer (never kept or logged).
     OutlookPerson:
       type: object
       required: [name, address]
@@ -27709,7 +27814,7 @@ x-jobs:
     queue: ai
     payload: CompanyReadBenefitsJob
     priority: high
-    description: 'Read a client''s benefits, pasted or in a file dropped on Bola, into the agency''s benefits template with the AI (Python AI worker, 1.248.0). High: the recruiter waits in Bola''s chat.'
+    description: 'Read a client''s benefits, pasted or in a file dropped on Bola, into the agency''s benefits template with the AI (Python AI worker, 1.249.0). High: the recruiter waits in Bola''s chat.'
   contact.apollo_lookup:
     module: contacts
     queue: core

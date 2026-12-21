@@ -10,7 +10,7 @@ import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
 
-// Bola reads a client's benefits (1.248.0): the client's own benefits text,
+// Bola reads a client's benefits (1.249.0): the client's own benefits text,
 // pasted into the chat, or a file dropped on Bola on a company's page, read
 // by the AI into the agency's benefits template. Bola offers, the recruiter
 // confirms: "Review and save" opens the company's Benefits form filled in,

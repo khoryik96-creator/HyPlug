@@ -1,6 +1,6 @@
 package companies
 
-// Bola reads a client's benefits (1.248.0): a recruiter pastes them into
+// Bola reads a client's benefits (1.249.0): a recruiter pastes them into
 // Bola's chat or drops a file on it, the AI reads them into the agency's
 // benefits template in the background, and the result waits for that
 // recruiter alone (the database shows it to no one else). Nothing is saved

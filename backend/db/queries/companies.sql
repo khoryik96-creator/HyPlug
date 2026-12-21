@@ -380,7 +380,7 @@ WHERE binned_at IS NULL
   AND split_part(name_core, ' ', 1) = ANY (SELECT app_normalize_text(w) FROM unnest(@words::text[]) AS w)
 ORDER BY updated_at DESC, id LIMIT @max_rows;
 
--- Bola reads a client's benefits (1.248.0): each reading is its asker's own
+-- Bola reads a client's benefits (1.249.0): each reading is its asker's own
 -- (the database shows it to no one else).
 -- name: InsertBenefitReading :one
 INSERT INTO company_benefit_reading (tenant_id, company_id, source, file_name, storage_key, items)

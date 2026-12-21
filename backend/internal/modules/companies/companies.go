@@ -10,7 +10,7 @@
 //	autofill_service.go  suggestions: reading in the background, accepting, dismissing
 //	http.go              HTTP handlers: contract types <-> service calls; no business rules
 //	autofill_http.go     HTTP handlers for suggestions
-//	benefits_read*.go    Bola reading a client's benefits from pasted text or a file (1.248.0)
+//	benefits_read*.go    Bola reading a client's benefits from pasted text or a file (1.249.0)
 //	internal/store       generated SQL (db/queries/companies.sql); private to this module
 package companies
 

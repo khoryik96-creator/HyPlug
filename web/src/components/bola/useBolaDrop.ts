@@ -6,7 +6,7 @@ import { onScreenPage } from "./bolaScreen";
 
 /**
  * What a drop target takes: a record to ask about, or a note on why it was
- * refused; onFile (1.248.0): a file dropped on a company's page, read as its
+ * refused; onFile (1.249.0): a file dropped on a company's page, read as its
  * benefits (anywhere else a file is left alone, as before).
  */
 export type DropTake = { onRecord: (rec: Dropped) => void; onRefused: (note: string) => void; onFile?: (file: File) => void };
@@ -27,7 +27,7 @@ export type DropProps = {
  * across its child elements). A drop that may be a record is always taken, so
  * a link dropped on the chat's box is never typed in as an address; plain
  * text (or a file) is left alone, so text dragged into the box still lands there.
- * A file is taken on a company's page only (1.248.0), as its benefits to read.
+ * A file is taken on a company's page only (1.249.0), as its benefits to read.
  */
 export function useBolaDrop({ onRecord, onRefused, onFile }: DropTake): { over: boolean; props: DropProps } {
   const [over, setOver] = useState(false);

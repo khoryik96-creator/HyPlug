@@ -38,7 +38,7 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
   const [editing, setEditing] = useState(false);
   // The bell's "mentioned you": there to see it; else the section last open on it (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
-  // Bola's "Review and save" (1.248.0): the benefits it read open in the Terms & benefits section.
+  // Bola's "Review and save" (1.249.0): the benefits it read open in the Terms & benefits section.
   const bolaFill = useBenefitsFill(id);
   useEffect(() => { if (bolaFill) setActive("terms"); }, [bolaFill, setActive]);
   const company = useQuery({

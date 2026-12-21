@@ -802,7 +802,7 @@ type InsertBenefitReadingParams struct {
 	Items      int32
 }
 
-// Bola reads a client's benefits (1.248.0): each reading is its asker's own
+// Bola reads a client's benefits (1.249.0): each reading is its asker's own
 // (the database shows it to no one else).
 func (q *Queries) InsertBenefitReading(ctx context.Context, arg InsertBenefitReadingParams) (CompanyBenefitReading, error) {
 	row := q.db.QueryRow(ctx, insertBenefitReading,

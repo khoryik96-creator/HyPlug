@@ -1,4 +1,4 @@
-// Bola reads a client's benefits (1.248.0): what was pasted or dropped, and
+// Bola reads a client's benefits (1.249.0): what was pasted or dropped, and
 // whether the recruiter means it for a client's Benefits section. Pure: unit
 // tested.
 import type { Schemas } from "../../api/client";

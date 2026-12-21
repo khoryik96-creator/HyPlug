@@ -81,8 +81,8 @@ func (s *Service) OfficeEditing() api.OfficeEditing {
 type officeFile struct {
 	FormattedFile
 	made store.FormattedCv
-	// uploaded: one the agency uploaded, of which HyPlug has no record: it
-	// stays as it was, and its edit is saved beside it (office_upload.go).
+	// uploaded: one the agency uploaded, of which HyPlug has no record: its
+	// edit is saved in its place too, recorded as an uploaded CV's (office_upload.go).
 	uploaded bool
 }
 
@@ -143,13 +143,6 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		if err != nil && !database.IsNoRows(err) {
 			return err
 		}
-		// Its edit is saved beside it: only with room for one more. Asked
-		// after the edit's lock, as a save asks it (the same order of locks).
-		if f.uploaded {
-			if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoom); err != nil {
-				return err
-			}
-		}
 		opened, err := q.OpenOfficeEdit(ctx, store.OpenOfficeEditParams{
 			DocumentID: documentID, CandidateID: f.CandidateID, DocKey: newOfficeKey(documentID), IncludeSalary: f.made.IncludeSalary,
 			StaleMessage: officeSaveStale,
@@ -162,7 +155,7 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		if err != nil {
 			return err
 		}
-		if out, err = officeEditOf(row, f.made.Blind, f.uploaded); err != nil {
+		if out, err = officeEditOf(row, f.made.Blind); err != nil {
 			return err
 		}
 		if err := s.keptIn(ctx, tx, p, row, &out); err != nil {
@@ -190,11 +183,11 @@ func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, document
 		if err != nil {
 			return err
 		}
-		blind, uploaded, err := s.howMade(ctx, tx, documentID)
+		blind, err := s.isBlind(ctx, tx, documentID)
 		if err != nil {
 			return err
 		}
-		if out, err = officeEditOf(asked(row, key), blind, uploaded); err != nil {
+		if out, err = officeEditOf(asked(row, key), blind); err != nil {
 			return err
 		}
 		return s.keptIn(ctx, tx, p, row, &out)
@@ -245,7 +238,7 @@ func asked(row store.GetOfficeEditRow, key *string) store.GetOfficeEditRow {
 // (the browser waits on); a new edit waits for it (OFFICE_SAVING).
 const officeStateSaving = "saving"
 
-func officeEditOf(row store.GetOfficeEditRow, blind, uploaded bool) (api.OfficeEdit, error) {
+func officeEditOf(row store.GetOfficeEditRow, blind bool) (api.OfficeEdit, error) {
 	state := api.OfficeEditState(row.State)
 	if row.State == officeStateSaving {
 		state = api.OfficeEditStateOpen
@@ -253,7 +246,7 @@ func officeEditOf(row store.GetOfficeEditRow, blind, uploaded bool) (api.OfficeE
 	if !state.Valid() {
 		return api.OfficeEdit{}, apperr.New(api.ErrorCodeINTERNAL, "unknown edit state "+row.State)
 	}
-	out := api.OfficeEdit{DocumentId: row.DocumentID, Key: row.DocKey, Blind: blind, Uploaded: uploaded, State: state, UpdatedAt: row.UpdatedAt}
+	out := api.OfficeEdit{DocumentId: row.DocumentID, Key: row.DocKey, Blind: blind, State: state, UpdatedAt: row.UpdatedAt}
 	out.Editor.SetNull()
 	out.KeptBy.SetNull()
 	out.SavedDocumentId.SetNull()

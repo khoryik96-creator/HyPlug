@@ -1,6 +1,6 @@
 package companies
 
-// What Bola read of a client's benefits (1.248.0), cleaned before it is kept:
+// What Bola read of a client's benefits (1.249.0), cleaned before it is kept:
 // only the agency's template items, each once, within the form's limits, and
 // a value per grade only for the grades read. Pure: unit tested.
 

@@ -58,7 +58,7 @@ export function useBolaChat(enabled: boolean) {
 export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
-  /** 1.248.0: a file dropped on Bola on a company's page, read as its benefits. */
+  /** 1.249.0: a file dropped on Bola on a company's page, read as its benefits. */
   droppedFile?: { nonce: number; file: File } | null;
   /** 1.241.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
   dropNote?: string | null; onDropDone?: () => void;
@@ -114,7 +114,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     },
   });
   const enabled = status.data?.enabled ?? false;
-  // 1.248.0: a client's benefits pasted (held beside the box) or dropped as a file, read into its Benefits form.
+  // 1.249.0: a client's benefits pasted (held beside the box) or dropped as a file, read into its Benefits form.
   const canRead = permissions.includes("companies:read");
   const benefits = useBolaBenefits(enabled);
   const [pasted, setPasted] = useState<string | null>(null);

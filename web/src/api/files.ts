@@ -184,7 +184,7 @@ export async function recordReferenceFile(candidateId: string, file: File, field
   return await res.json() as Schemas["Note"];
 }
 
-/** Bola reads a client's benefits (1.248.0): pasted text or a dropped file; ask for the reading until done or failed. */
+/** Bola reads a client's benefits (1.249.0): pasted text or a dropped file; ask for the reading until done or failed. */
 export async function readCompanyBenefits(companyId: string, what: { text: string } | { file: File }): Promise<Schemas["CompanyBenefitsReading"]> {
   const body = new FormData();
   if ("text" in what) body.append("text", what.text);

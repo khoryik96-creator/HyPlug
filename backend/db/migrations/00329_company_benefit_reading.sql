@@ -1,4 +1,4 @@
--- company_benefit_reading: Bola reads a client's benefits (1.248.0). A
+-- company_benefit_reading: Bola reads a client's benefits (1.249.0). A
 -- recruiter pastes the client's benefits into Bola's chat or drops a file on
 -- it; the AI reads them into the agency's benefits template and the result
 -- waits here for the recruiter, who reviews it in the Benefits form and saves

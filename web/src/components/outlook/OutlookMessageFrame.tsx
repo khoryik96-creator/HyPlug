@@ -3,6 +3,9 @@
 // has already removed anything that runs; the frame allows no scripts
 // either. Pictures from the web load as in Outlook, except in Junk Email,
 // where they wait until the person asks (a sender cannot tell it was opened).
+// Keys pressed in the message stay in its frame; Escape is handed on to the
+// page, so that it closes an attachment previewed beside the message from
+// there too.
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const FRAME_STYLE = `
@@ -56,7 +59,25 @@ export function OutlookMessageFrame({ html, blockedImages, title, holdPictures =
     };
     el.addEventListener("load", fit);
     fit();
-    return () => { el.removeEventListener("load", fit); observer?.disconnect(); };
+    // The page hears Escape as if it were pressed on the frame (the listener is the page's: nothing in the frame runs).
+    let keys: Document | null = null;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (!el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: event.code, bubbles: true, cancelable: true }))) event.preventDefault();
+    };
+    const listen = () => {
+      const inside = el.contentDocument;
+      if (!inside || inside === keys) return;
+      keys?.removeEventListener("keydown", escape);
+      inside.addEventListener("keydown", escape);
+      keys = inside;
+    };
+    el.addEventListener("load", listen);
+    listen();
+    return () => {
+      el.removeEventListener("load", fit); el.removeEventListener("load", listen);
+      keys?.removeEventListener("keydown", escape); observer?.disconnect();
+    };
   }, [doc]);
 
   return (

@@ -58,7 +58,7 @@ describe("company pages", () => {
     expect(selected(), "another company: its own").toBe("Details");
   });
 
-  it("opens Terms & benefits when Bola hands over the benefits it read (1.248.0)", async () => {
+  it("opens Terms & benefits when Bola hands over the benefits it read (1.249.0)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
     renderWithClient(<CompanyDetail id={company.id} permissions={[...RECRUITER, "companies:update"]} />);
     await screen.findByRole("tab", { name: "Details", selected: true });

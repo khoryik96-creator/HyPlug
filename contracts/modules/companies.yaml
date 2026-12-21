@@ -31,7 +31,7 @@ x-module:
       description: Another company already has this name (ignoring case and accents). `details.existingCompanyId` points to it.
     COMPANY_BENEFITS_AI_OFF:
       status: 409
-      description: "Bola reads a client's benefits with the AI, and no AI provider is set up (1.248.0)."
+      description: "Bola reads a client's benefits with the AI, and no AI provider is set up (1.249.0)."
     COMPANY_BENEFITS_AI_LIMIT:
       status: 429
       description: "The AI allowance (this month's, today's or Bola's own) is used up or held by work in progress, so Bola cannot read benefits now."
@@ -63,7 +63,7 @@ x-module:
       queue: ai
       payload: CompanyReadBenefitsJob
       priority: high
-      description: "Read a client's benefits, pasted or in a file dropped on Bola, into the agency's benefits template with the AI (Python AI worker, 1.248.0). High: the recruiter waits in Bola's chat."
+      description: "Read a client's benefits, pasted or in a file dropped on Bola, into the agency's benefits template with the AI (Python AI worker, 1.249.0). High: the recruiter waits in Bola's chat."
     company.benefits_read:
       queue: core
       payload: CompanyBenefitsReadJob
@@ -523,7 +523,7 @@ paths:
         a screenshot, or text). The AI reads it into the agency's benefits
         template in the background: read the reading again until it is done.
         Nothing is saved to the client's benefits: the recruiter reviews what
-        was read in the Benefits form and saves it there (1.248.0). Seen only
+        was read in the Benefits form and saves it there (1.249.0). Seen only
         by the person who asked.
       x-permission: companies:read
       requestBody:

@@ -187,7 +187,7 @@
   font-size: 0.72rem; font-weight: 600; background: rgba(255, 255, 255, 0.22);
 }
 
-/* Pasted text held above the box (1.248.0): its chip, a hint and × on one line, light on the dark bar. */
+/* Pasted text held above the box (1.249.0): its chip, a hint and × on one line, light on the dark bar. */
 .bola-pasted { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0.2rem 0.5rem; margin: 0 0 0.45rem; font-size: 0.78rem; color: rgba(255, 255, 255, 0.82); }
 .bola-pasted .bola-chip { margin: 0; color: #fff; }
 .bola-pasted .muted { color: rgba(255, 255, 255, 0.78); }

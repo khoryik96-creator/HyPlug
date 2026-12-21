@@ -237,6 +237,26 @@ when requested. HyPlug indexes subject, the sender's name, participants,
 dates, flag and folder/read state locally and does not store bodies or
 attachment contents in the inbox index.
 
+**Meeting invitations (1.247.0).** A message Microsoft types as a meeting
+invitation (`eventMessageRequest`) or a cancellation is read a second time with
+`$expand=microsoft.graph.eventMessage/event`, and the reading pane shows the
+meeting above it: title, time (in the reader's zone), place, organiser, and the
+answer so far. Answers to an invitation show as plain messages. **Accept**,
+**Tentative** and **Decline** (with an optional note) post to
+`/v1/outlook/messages/{id}/invitation`: the server reads the meeting again
+from the message (so only that message's meeting can be answered) and answers
+it with Graph `POST /me/events/{id}/accept|tentativelyAccept|decline`
+(`sendResponse` true when the organiser asked for answers; a town hall that
+asked for none only changes the calendar, as Microsoft refuses an answer
+sent to it). A meeting whose read failed is marked `meetingUnread`, and the
+message is read again next time. After a decline, which takes the meeting out
+of the calendar, the card offers no Change response. The mailbox's connection may only read and send mail,
+so the answer goes through the user's Outlook calendar connection
+(Calendars.ReadWrite, the `calendars` module), which must be the same
+Microsoft account; the calendar then refreshes. The audit keeps the answer
+alone (no note, subject or names). Invitations are never kept in the browser's
+copy of mail, as their answer changes.
+
 **Search (1.208.0).** A search is asked of Microsoft itself (Graph `$search`
 on `/me/messages`, or on the chosen folder's messages): it finds words in the
 text, the subject, the names and addresses of who sent it and who it went to,

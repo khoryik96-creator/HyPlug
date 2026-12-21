@@ -1,6 +1,6 @@
 package app_test
 
-// Bola reads a client's benefits (1.248.0): pasted text or a dropped file is
+// Bola reads a client's benefits (1.249.0): pasted text or a dropped file is
 // queued for the AI with the agency's template; what it read is kept for the
 // recruiter who asked (the database shows it to no one else) and is never
 // saved to the benefits by itself.

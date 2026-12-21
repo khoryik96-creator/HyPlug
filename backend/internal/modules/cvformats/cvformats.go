@@ -51,7 +51,9 @@ type Deps struct {
 	Documents interface {
 		CheckFormattedCapacity(ctx context.Context, tx pgx.Tx, candidateID string, replace []string) error
 		AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte, replace []string) (string, func(), error)
-		// ReplaceFormatted saves an edited one in place of the one it was made from (that one to the Bin).
+		// ReplaceFormatted saves an edited one in place of the one it was made from (that one to the
+		// Bin; a CV the candidate sent, tagged formatted, back among their own: DOCUMENT_LIMIT or
+		// FILE_LIMIT when it does not fit, nothing changed).
 		ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (string, func(), error)
 		// FormattedName is a formatted CV's file name.
 		FormattedName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)

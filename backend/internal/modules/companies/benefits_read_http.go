@@ -1,6 +1,6 @@
 package companies
 
-// HTTP handlers for Bola reading a client's benefits (1.248.0).
+// HTTP handlers for Bola reading a client's benefits (1.249.0).
 
 import (
 	"context"
