@@ -1,4 +1,4 @@
-/* Settings › JobAdder import (1.249.0): MigratorX's Send to HyPlug. */
+/* Settings › JobAdder import (1.250.0): MigratorX's Send to HyPlug. */
 .jobadder-import .panel { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
 .jobadder-import .panel table, .jobadder-import .panel .table-scroll { width: 100%; }
 .jobadder-import-steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.2rem; }

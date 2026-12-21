@@ -24,9 +24,12 @@ import (
 
 // AI is the company's AI provider, if it has one and allowance left this
 // month, and the company's AI use, where each run's tokens are recorded
-// (aiusage).
+// (aiusage). Access and Remaining tell an AI that is off from an allowance
+// used up (Bola reading benefits says which).
 type AI interface {
 	Allowed(ctx context.Context, tx pgx.Tx, tenantID, feature string) (*api.AiAccess, bool, error)
+	Access(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, error)
+	Remaining(ctx context.Context, tx pgx.Tx, tenantID, feature string) (int64, error)
 	RecordAI(ctx context.Context, tx pgx.Tx, tenantID, feature, sourceID, runKey string, userID *string, input, output int64) error
 }
 
@@ -34,7 +37,7 @@ type AI interface {
 // its words ("Financial Services > Banking"), with its industry's words.
 type IndustryChoice struct{ ID, Label, Root string }
 
-// UseAI wires the AI allowance (the industry pick).
+// UseAI wires the AI allowance (the industry pick, Bola reading benefits).
 func (m *Module) UseAI(ai AI) { m.service.ai = ai }
 
 // queueIndustryAsk queues the ask for a company just added without an

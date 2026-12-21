@@ -1,6 +1,6 @@
 import { SimilarCompanies } from "../components/SimilarRecords";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EditIcon, IconActions, IconButton, IconSeparator, TrashIcon } from "../components/ActionIcons";
 import { DeleteRecord } from "../components/DeleteRecord";
 import { FindHR } from "../components/FindHR";
@@ -23,6 +23,7 @@ import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { Timeline } from "../components/Timeline";
 import { hashParam } from "../hashQuery";
+import { useBenefitsFill } from "../components/bola/bolaFill";
 import { useRememberedSection } from "../components/rememberedSection";
 
 type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
@@ -37,6 +38,9 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
   const [editing, setEditing] = useState(false);
   // The bell's "mentioned you": there to see it; else the section last open on it (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`company:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
+  // Bola's "Review and save" (1.249.0): the benefits it read open in the Terms & benefits section.
+  const bolaFill = useBenefitsFill(id);
+  useEffect(() => { if (bolaFill) setActive("terms"); }, [bolaFill, setActive]);
   const company = useQuery({
     queryKey: companyKey(id),
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),

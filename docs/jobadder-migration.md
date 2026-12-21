@@ -420,7 +420,7 @@ with the email; an email at the country domain of the website's name (or
 the other way round: maju.com.my and maju.com) is the company's own. Nothing is deleted:
 dead contacts stay in the archive.
 
-## Implemented: Send to HyPlug (1.249.0)
+## Implemented: Send to HyPlug (1.250.0)
 
 The owner: "i tot its supposed to automate things, like download whatever
 from jobadder then upload to ats". MigratorX's **Send to HyPlug** uploads the

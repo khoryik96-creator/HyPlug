@@ -20,7 +20,7 @@
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
 //	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
-//	transfer*.go    Send to HyPlug (1.249.0): MigratorX's export uploaded, then imported, sorted and released on the job queue
+//	transfer*.go    Send to HyPlug (1.250.0): MigratorX's export uploaded, then imported, sorted and released on the job queue
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/jobadder.sql); private to this module
 package jobadder
@@ -219,7 +219,7 @@ type Deps struct {
 	// MaxCVBytes is the largest résumé the CV check reads (HP_MAX_UPLOAD_BYTES, as a CV uploaded).
 	MaxCVBytes int64
 	// TransferDir is where exports sent from MigratorX are kept
-	// (HP_JOBADDER_TRANSFER_DIR, 1.249.0; "": Send to HyPlug is off). Not
+	// (HP_JOBADDER_TRANSFER_DIR, 1.250.0; "": Send to HyPlug is off). Not
 	// the file store: it is not backed up.
 	TransferDir string
 	// MaxUploadBytes is HP_MAX_UPLOAD_BYTES: a piece of a file sent is within it.

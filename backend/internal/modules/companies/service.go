@@ -28,7 +28,8 @@ type Service struct {
 	labels       Labeler        // the words for the company's lists (exports)
 	zone         *time.Location // the agency's time zone: dates in exports (UseTimeZone)
 	industries   IndustryCatalogue
-	ai           AI // the industry pick (UseAI)
+	ai           AI               // the industry pick and Bola reading benefits (UseAI)
+	template     BenefitsTemplate // the agency's benefits template (UseBenefitsTemplate)
 	pool         *pgxpool.Pool
 	allowPrivate bool        // company websites on private networks (local testing only)
 	files        *blob.Store // documents kept with terms and benefits

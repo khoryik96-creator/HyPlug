@@ -1,6 +1,6 @@
 package jobadder
 
-// Send to HyPlug's runs on the job queue (1.249.0): the import of an
+// Send to HyPlug's runs on the job queue (1.250.0): the import of an
 // export sent, the contacts' sorting, or a release, each as hp
 // jobadder-import, hp jobadder-contacts and hp jobadder-release run them,
 // their progress kept on the run for Settings › JobAdder import, their

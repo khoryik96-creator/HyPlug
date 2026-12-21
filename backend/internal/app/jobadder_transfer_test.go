@@ -1,6 +1,6 @@
 package app_test
 
-// Send to HyPlug (1.249.0): MigratorX sends its export with a code made in
+// Send to HyPlug (1.250.0): MigratorX sends its export with a code made in
 // Settings › JobAdder import, in pieces that go on where a send stopped;
 // HyPlug checks each file once whole, imports the export on the job queue
 // (held in the archive), and a later export sends only what HyPlug lacks.

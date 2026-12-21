@@ -1,4 +1,4 @@
-// Settings › JobAdder import (1.249.0): MigratorX's Send to HyPlug. An owner
+// Settings › JobAdder import (1.250.0): MigratorX's Send to HyPlug. An owner
 // or admin makes a code here and pastes it into MigratorX with the address;
 // MigratorX sends only the files HyPlug does not hold yet, and HyPlug
 // imports them by itself (into the JobAdder archive, held until made live).

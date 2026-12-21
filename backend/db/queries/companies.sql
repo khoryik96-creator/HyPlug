@@ -379,3 +379,28 @@ SELECT name FROM company
 WHERE binned_at IS NULL
   AND split_part(name_core, ' ', 1) = ANY (SELECT app_normalize_text(w) FROM unnest(@words::text[]) AS w)
 ORDER BY updated_at DESC, id LIMIT @max_rows;
+
+-- Bola reads a client's benefits (1.249.0): each reading is its asker's own
+-- (the database shows it to no one else).
+-- name: InsertBenefitReading :one
+INSERT INTO company_benefit_reading (tenant_id, company_id, source, file_name, storage_key, items)
+VALUES (app_current_tenant(), @company_id, @source, sqlc.narg(file_name), sqlc.narg(storage_key), @items)
+RETURNING *;
+
+-- name: GetBenefitReading :one
+SELECT * FROM company_benefit_reading WHERE id = @id AND company_id = @company_id;
+
+-- The AI's reading, once (a repeated delivery changes nothing); the file it read goes.
+-- name: SaveBenefitReading :one
+WITH old AS (SELECT r.id, coalesce(r.storage_key, '') AS read_key FROM company_benefit_reading r
+             WHERE r.id = @id AND r.status = 'reading' FOR UPDATE)
+UPDATE company_benefit_reading b
+SET status = @status, result = sqlc.narg(result), error = sqlc.narg(error), model = sqlc.narg(model),
+    input_tokens = @input_tokens, output_tokens = @output_tokens, read_at = now(), storage_key = NULL
+FROM old WHERE b.id = old.id
+RETURNING b.asked_by, old.read_key::text AS read_key;
+
+-- The asker's readings older than a week go (with their files, if never read).
+-- name: ForgetOldBenefitReadings :many
+DELETE FROM company_benefit_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
+RETURNING coalesce(storage_key, '')::text AS storage_key;

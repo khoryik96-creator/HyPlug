@@ -1,6 +1,6 @@
 package jobadder
 
-// Send to HyPlug's rules (1.249.0), as pure functions: what a code looks
+// Send to HyPlug's rules (1.250.0), as pure functions: what a code looks
 // like, how big a piece of a file is, where a file is kept, and what a run
 // shows of its progress.
 

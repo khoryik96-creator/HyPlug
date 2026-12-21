@@ -1,6 +1,6 @@
 package jobadder
 
-// Send to HyPlug (1.249.0): MigratorX sends its export here with a code
+// Send to HyPlug (1.250.0): MigratorX sends its export here with a code
 // made in Settings › JobAdder import, and the import, the contacts'
 // sorting and the release run on the job queue (transfer_run.go), with
 // their progress on that page. This file: the codes, the page's status,

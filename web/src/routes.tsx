@@ -216,7 +216,7 @@ export const ROUTES: Route[] = [
     render: (c) => <AuditLog canSeeSalaryViews={can(c, "auditlog.salary_views:read")} /> },
   { section: "integrations", path: /^#\/integrations/, permission: "integrations:manage", menu: { in: "settings", label: "Integrations", href: "#/integrations" },
     render: () => <Integrations /> },
-  // Settings › JobAdder import (1.249.0): MigratorX's Send to HyPlug, and the import, sorting and release it starts.
+  // Settings › JobAdder import (1.250.0): MigratorX's Send to HyPlug, and the import, sorting and release it starts.
   { section: "jobadder-import", path: /^#\/settings\/jobadder-import/, permission: "jobadder.transfer:manage",
     menu: { in: "settings", label: "JobAdder import", href: "#/settings/jobadder-import" }, render: () => <JobAdderImport /> },
   { section: "cv-templates", path: /^#\/cv-templates/, permission: "cvformats:create", menu: { in: "settings", label: "CV templates", href: "#/cv-templates" },

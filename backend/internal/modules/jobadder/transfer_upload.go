@@ -1,6 +1,6 @@
 package jobadder
 
-// Send to HyPlug's files arriving (1.249.0): each part and manifest in
+// Send to HyPlug's files arriving (1.250.0): each part and manifest in
 // pieces, from where HyPlug's copy ends, so a send cut short goes on; a
 // file checked once whole and kept, or refused and dropped. A file held
 // whole already is never sent again (the session lists what is here).

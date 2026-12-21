@@ -63,7 +63,7 @@ x-module:
       queue: core
       payload: JobadderTransferRunJob
       priority: low
-      description: "Run what was asked in Settings › JobAdder import or by MigratorX (1.249.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept)."
+      description: "Run what was asked in Settings › JobAdder import or by MigratorX (1.250.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept)."
     jobadder.bring_batch:
       queue: core
       payload: JobadderBringBatchJob
