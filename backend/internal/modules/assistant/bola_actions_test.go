@@ -49,12 +49,12 @@ func TestActionsForDropsUnknownKinds(t *testing.T) {
 	assert.Equal(t, api.AssistantActionKindNote, got[0].Kind)
 
 	job := api.AssistantAnsweredJob{Actions: &proposals}
-	raw, err := proposed(job, []string{"cand_a"}, false)
+	raw, err := proposed(job, []string{"cand_a"}, false, false)
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"kind":"note","label":"Candidate 1","candidateId":"cand_a","text":"Called"}]`, string(raw))
-	raw, err = proposed(job, []string{"cand_a"}, true)
+	raw, err = proposed(job, []string{"cand_a"}, true, false)
 	require.NoError(t, err)
 	assert.Equal(t, "[]", string(raw), "already answered, or forgotten")
-	raw, _ = proposed(api.AssistantAnsweredJob{}, []string{"cand_a"}, false)
+	raw, _ = proposed(api.AssistantAnsweredJob{}, []string{"cand_a"}, false, false)
 	assert.Equal(t, "[]", string(raw))
 }

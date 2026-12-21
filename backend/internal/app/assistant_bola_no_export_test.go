@@ -212,5 +212,6 @@ func TestAssistantServesNoFiles(t *testing.T) {
 	assert.Positive(t, seen)
 	kind := spec.Components.Schemas["AssistantActionKind"]
 	require.NotNil(t, kind)
-	assert.ElementsMatch(t, []any{"note", "remind", "move", "remind_me"}, kind.Value.Enum)
+	// A search runs in HyPlug as the recruiter and a folder stays inside it (1.250.0).
+	assert.ElementsMatch(t, []any{"note", "remind", "move", "remind_me", "search", "folder"}, kind.Value.Enum)
 }

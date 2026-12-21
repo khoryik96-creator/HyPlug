@@ -13,6 +13,7 @@ import datetime as dt
 import re
 
 from ..contracts import AssistantActionKind, AssistantProposal, AssistantSection
+from . import bola_search
 
 MAX_OFFERS = 3
 # The first section of HyPlug's own chat (Go's assistant.DeskTitle): it gives
@@ -20,7 +21,9 @@ MAX_OFFERS = 3
 # page in the companion comes without it, so Bola offers nothing there.
 DESK_TITLE = "The recruiter's HyPlug: their Today list"
 LABEL = re.compile(r"^Candidate \d{1,3}$")
-LINE = re.compile(r"^\s*[-*]?\s*DO\s+(note|remind[\s_]+me|remind|move)\s*\|(.*)$", re.IGNORECASE)
+LINE = re.compile(
+    r"^\s*[-*]?\s*DO\s+(note|remind[\s_]+me|remind|move|search|folder)\s*\|(.*)$", re.IGNORECASE
+)
 # An offer line of any other kind ("DO export | all | csv"): never shown, never offered (1.241.0).
 UNKNOWN = re.compile(r"^\s*[-*]?\s*DO\s+[a-z][a-z_ ]*\|", re.IGNORECASE)
 CLOCK = re.compile(r"^([01]?[0-9]|2[0-3])[:.h]([0-5][0-9])h?$", re.IGNORECASE)
@@ -28,7 +31,8 @@ TWELVE = re.compile(r"^(1[0-2]|0?[1-9])(?:[:.]([0-5][0-9]))?\s*([ap])\.?\s*m\.?$
 # What a time of day looks like, read or not ("3pm", "15:00", "25:00"): never the reminder's words.
 TIMEISH = re.compile(r"^\d{1,2}(?:[:.h]\d{1,2})?\s*(?:h|[ap]\.?\s*m\.?)?$", re.IGNORECASE)
 
-OFFERS = """When the recruiter asks you to note something about a candidate, to remind them about one, or to
+OFFERS = (
+    """When the recruiter asks you to note something about a candidate, to remind them about one, or to
 move one to a stage (or that is plainly the next step they want), you may offer to do it. After your
 answer, write one line per offer, at most 3, exactly like these:
 DO note | Candidate 2 | the note, as it would read in their record
@@ -46,7 +50,10 @@ move to Offer or Placed, which take the offer's terms or the placement report on
 shows each offer as a button and does nothing until the recruiter presses it: so never say it is
 done, say you can do it. Offer a note, a candidate's reminder or a move only for candidates you call
 by their label (a remind me line names no one), and only what the recruiter asked for. There is no
-export, download or file offer: never write one."""
+export, download or file offer: never write one.
+"""
+    + bola_search.OFFERS
+)  # 1.250.0: a search of their candidates, and a folder
 
 
 def offered(sections: list[AssistantSection]) -> bool:
@@ -76,6 +83,10 @@ def split(answer: str) -> tuple[str, list[AssistantProposal]]:
 
 
 def _offer(kind: str, parts: list[str]) -> AssistantProposal | None:
+    if kind == "search":
+        return bola_search.search_offer(parts)
+    if kind == "folder":
+        return bola_search.folder_offer(parts)
     if kind.startswith("remind") and kind != "remind":
         return _remind_me(parts)
     if kind == "remind" and parts and not LABEL.match(parts[0]) and _day(parts[0]) is not None:

@@ -24,6 +24,11 @@ number is not the top one here.
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
 - Check a job's Possible candidates: the AI's score and its line on level and function come first, and those under 40 fold under Not a fit. Owners can switch it off or set the most checks a day in Settings › AI provider (on, 200 a day).
 
+## 1.251.0
+
+- Ask Bola to find people, like "find data engineers with Snowflake" or "search for SAP FICO consultants in Penang": it searches your candidates and lists the top 10 with why, with Open in search to refine it on the Candidates page.
+- Save to folder puts the top 10, 20 or all found (up to 50) in a new folder or one of yours, only when you press Save. Then "add Arif Rahman to that folder too" works. Without the AI, type "search" and the words.
+
 ## 1.250.0
 
 - Send to HyPlug: make a code in Settings › JobAdder import and paste it into MigratorX, which sends only what HyPlug does not have yet. HyPlug imports it by itself and shows the progress there.

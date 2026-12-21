@@ -8,6 +8,8 @@ import { todayKey } from "../today/todayModel";
 import { pickApplication, pickStage, withForm } from "./bolaOffers";
 import { remindMe } from "./bolaRemindMe";
 import { withNames } from "./bolaNames";
+import { BolaSearch } from "./BolaSearch";
+import { BolaFolderAdd, useMarkDone } from "./BolaSaveFolder";
 
 type Answer = Schemas["AssistantAnswer"];
 type Action = Schemas["AssistantAction"];
@@ -17,14 +19,14 @@ const chatKey = assistantAnswersKey("chat", "me");
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 /** Each card's one button, by what it does (an action's label is who it is for: "Candidate 2"). */
-const BUTTON: Record<Action["kind"], string> = { note: "Add note", remind: "Set reminder", move: "Move", remind_me: "Set reminder" };
+const BUTTON: Record<Action["kind"], string> = { note: "Add note", remind: "Set reminder", move: "Move", remind_me: "Set reminder", search: "Save to folder", folder: "Add to folder" };
 
 /** Whether the role may do it: a reminder is a task too, which a role without tasks cannot be given. */
 const mayDo = (kind: Action["kind"], permissions: Permission[]) =>
   kind === "move" ? permissions.includes("pipeline:update") && permissions.includes("pipeline:read")
     : kind === "remind_me" ? permissions.includes("automations.tasks:update")
       : permissions.includes("notes:create") && (kind !== "remind" || permissions.includes("automations.tasks:read"));
-const CANNOT: Record<Action["kind"], string> = { note: "add notes", remind: "set reminders", move: "move candidates", remind_me: "set reminders" };
+const CANNOT: Record<Action["kind"], string> = { note: "add notes", remind: "set reminders", move: "move candidates", remind_me: "set reminders", search: "use folders", folder: "use folders" };
 
 /**
  * What Bola offers to do (1.232.0): a note, a reminder or a stage move for a
@@ -38,7 +40,16 @@ export function BolaActions({ answer, permissions }: { answer: Answer; permissio
   if (answer.actions.length === 0) return null;
   return (
     <ul className="bola-actions" aria-label="Bola can do">
-      {answer.actions.map((a, i) => <BolaAction key={`${answer.id}-${String(i)}`} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />)}
+      {answer.actions.map((a, i) => {
+        const key = `${answer.id}-${String(i)}`;
+        // 1.250.0: a search Bola wrote, run as the recruiter, and a candidate to put in a folder.
+        if (a.kind === "search") return <BolaSearchOffer key={key} a={a} answerId={answer.id} index={i} permissions={permissions} />;
+        if (a.kind === "folder") {
+          return <BolaFolderAdd key={key} a={a} answerId={answer.id} index={i} mayUse={permissions.includes("folders:use")}
+            name={answer.people.find((p) => p.candidateId === a.candidateId)?.name ?? "this candidate"} />;
+        }
+        return <BolaAction key={key} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />;
+      })}
     </ul>
   );
 }
@@ -124,4 +135,15 @@ function BolaAction({ a, answerId, index, people, permissions }: { a: Action; an
     void client.invalidateQueries({ queryKey: placementsKey });
     return `Moved to ${to.label} on ${app.jobTitle}`;
   }
+}
+
+/** Bola's search (1.250.0): who it found, and Save to folder, marked done with the folder. */
+function BolaSearchOffer({ a, answerId, index, permissions }: { a: Action; answerId: string; index: number; permissions: Permission[] }) {
+  const mark = useMarkDone(answerId, index);
+  if (!a.search) return null;
+  return (
+    <li className="bola-action bola-action-search">
+      <BolaSearch spec={a.search} name={a.text} named={a.folder} done={a.done} folderId={a.folderId} permissions={permissions} onSaved={mark} />
+    </li>
+  );
 }

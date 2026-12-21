@@ -171,8 +171,10 @@ func foundSection(f *Found, labels Labels, text catchUpText, day func(time.Time)
 		b.WriteString("(not read: the recruiter may not read CVs or the pipeline, so no candidates were looked for)")
 	case f.JobID == "":
 		// Words such as "suggest", "fit" or "recommend" are asked about the day too: only a request to find candidates gets "which job?".
-		b.WriteString("None looked for: the question names none of the open jobs by its title. Only if it asks to find candidates, " +
-			"ask which job (its title) or suggest opening the job's Possible candidates; otherwise answer it and leave this out.")
+		// 1.250.0: people asked for by what they are ("data engineers with Snowflake") get a search of HyPlug's candidates.
+		b.WriteString("None looked for: the question names none of the open jobs by its title. If it asks for people by what they are " +
+			"(a title, skills, tools, a place), offer a search of HyPlug's candidates (a DO search line) instead. Only if it asks to find candidates " +
+			"for a job without naming it, ask which job (its title) or suggest opening the job's Possible candidates; otherwise answer it and leave this out.")
 	case f.NeedsText:
 		fmt.Fprintf(&b, "None looked for: %s has no description to match on. Suggest adding one.", f.job())
 	case len(f.Candidates) == 0 && f.MeaningReading:

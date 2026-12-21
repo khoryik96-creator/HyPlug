@@ -66,7 +66,10 @@ export function withForm(app: Pick<Application, "stage">, to: OpenStage): string
  */
 export function offerWords(a: Schemas["AssistantAction"], people: Schemas["AssistantPerson"][]): string {
   if (a.kind === "remind_me") return `Remind you on ${a.due ?? ""}${a.at ? ` at ${a.at}` : ""}: ${withNames(a.text, people)}`;
+  // 1.250.0: who a search found shows in Bola in HyPlug, where it runs as the recruiter.
+  if (a.kind === "search") return `Search HyPlug for ${[a.search?.boolean, a.search?.location ? `in ${a.search.location}` : ""].filter(Boolean).join(" ")} (open Bola in HyPlug to see who and save them to a folder)`;
   const name = people.find((p) => p.candidateId === a.candidateId)?.name ?? "a candidate";
+  if (a.kind === "folder") return `Add ${name} to ${a.folder ?? "that folder"}`;
   if (a.kind === "move") return `Move ${name} to ${a.stage ?? ""}${a.job ? ` on ${a.job}` : ""}`;
   const text = withNames(a.text, people);
   return a.kind === "remind" ? `Remind you on ${a.due ?? ""} about ${name}: ${text}` : `Add a note to ${name}: ${text}`;

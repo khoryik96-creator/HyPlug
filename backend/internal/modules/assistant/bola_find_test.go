@@ -67,7 +67,7 @@ func TestBolaWritesOutTheCandidatesFoundAsLabelsWithWhy(t *testing.T) {
 	assert.NotContains(t, text, "Farah")
 
 	for f, want := range map[*Found]string{
-		{Asked: true}:                "None looked for: the question names none of the open jobs by its title. Only if it asks to find candidates",
+		{Asked: true}:                "None looked for: the question names none of the open jobs by its title. If it asks for people by what they are (a title, skills, tools, a place), offer a search of HyPlug's candidates (a DO search line) instead. Only if it asks to find candidates",
 		{Asked: true, NotRead: true}: "(not read: the recruiter may not read CVs or the pipeline",
 		{Asked: true, JobID: "jo", JobTitle: "Driver", NeedsText: true}:                                                                  "None looked for: Driver has no description to match on.",
 		{Asked: true, JobID: "jo", JobTitle: "Driver"}:                                                                                   "For Driver: nobody in the database matches it",

@@ -33,6 +33,7 @@ import { useOwners, useOwnersChip } from "../components/OwnerFilter";
 import { type FilterChip, FilterChips, FiltersPill } from "../components/search/ListFilters";
 import { DictateButton } from "../components/dictation/Dictate";
 import { useCan } from "../components/useCan";
+import { searchFromHash, useBolaAddress } from "../components/bola/bolaFound";
 import { SortHeader } from "../components/SortHeader";
 
 /** Search and add candidates. */
@@ -50,7 +51,10 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const canMerge = useCan("candidates:merge"); // Possible duplicates (1.192.0)
   const said = useCallback((text: string) => { setQ((cur) => (cur.trim() ? `${cur.trim()} ${text}` : text)); }, []);
   const [owners, setOwners] = useOwners(); // whose: kept in the address
-  const [adv, setAdv] = useState<SearchState>(loadSearch);
+  // Bola's Open in search (1.250.0) gives its search in the address; a folder opened from Bola shows everyone in it.
+  const [fromBola] = useState(() => searchFromHash(EMPTY));
+  const [adv, setAdv] = useState<SearchState>(() => fromBola ?? (hashParam("folder") ? EMPTY : loadSearch()));
+  useBolaAddress(setAdv);
   const [panel, setPanel] = useState(false);
   const [dropped, setDropped] = useState<{ files: File[]; at: number } | null>(null); // CVs dropped on the page
   // While an import is open, CVs dropped anywhere on the page join it (never
@@ -76,7 +80,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const typed = useDebounced(q, 350);
   // Search by meaning: the typed words are a role or the work, ranked by meaning (with the filters).
   // A search given in the address (a name, email or phone from the dashboard) is by words, this visit.
-  const [byMeaning, setByMeaning] = useMeaningMode(hashParam("q") !== "");
+  const [byMeaning, setByMeaning] = useMeaningMode(hashParam("q") !== "" || fromBola !== null);
   const meaningText = byMeaning ? typed.trim() : "";
   const boolQ = !byMeaning && looksBoolean(typed);
   const rulesTyped = byMeaning && looksBoolean(q); // AND, OR, NOT or quotes, which a search by meaning does not read

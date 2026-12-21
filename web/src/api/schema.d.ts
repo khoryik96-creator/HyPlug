@@ -9088,17 +9088,24 @@ export interface components {
             id: string;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
          * @enum {string}
          */
-        AssistantActionKind: "note" | "remind" | "move" | "remind_me";
+        AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder";
+        /** @description Bola's search (1.250.0): the advanced search's boolean and place, as the Candidates page takes them. Run as the recruiter, so only those they may see are found; never kept with the audit or in logs. */
+        AssistantSearch: {
+            /** @description AND, OR, NOT, ( ), "phrases", word*: the titles, skills and tools asked for. */
+            boolean?: string;
+            /** @description Part of where they are, when a place was asked for. */
+            location?: string;
+        };
         AssistantAction: {
             kind: components["schemas"]["AssistantActionKind"];
-            /** @description "Candidate 2": who it is for, as in the answer's people (empty for remind_me). */
+            /** @description "Candidate 2": who it is for, as in the answer's people (empty for remind_me and search). */
             label: string;
-            /** @description Empty for remind_me. */
+            /** @description Empty for remind_me and search. */
             candidateId: string;
-            /** @description The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty). */
+            /** @description The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake"). */
             text: string;
             /**
              * Format: date
@@ -9111,12 +9118,19 @@ export interface components {
             stage?: string;
             /** @description move: the job's title, as Bola wrote it; left out when they are on one open job. */
             job?: string;
+            search?: components["schemas"]["AssistantSearch"];
+            /** @description search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named. */
+            folder?: string;
             /** @description Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager"). */
             done?: string;
+            /** @description search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat. */
+            folderId?: string;
         };
         AssistantActionDone: {
             /** @description What was done, as the card says it. */
             said: string;
+            /** @description A search or folder offer: the folder saved to (1.250.0); ignored for other offers. */
+            folderId?: string;
         };
         AssistantProposal: {
             kind: components["schemas"]["AssistantActionKind"];
@@ -9127,6 +9141,8 @@ export interface components {
             at?: string;
             stage?: string;
             job?: string;
+            search?: components["schemas"]["AssistantSearch"];
+            folder?: string;
         };
         AssistantPerson: {
             /** @description "Candidate 2" */
