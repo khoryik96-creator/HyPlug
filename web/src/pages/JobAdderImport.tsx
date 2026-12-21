@@ -13,7 +13,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
-import "./jobadderImport.css";
+import "./jobadder-import.css";
 
 type Run = Schemas["JobadderTransferRun"];
 type Bucket = Schemas["JobadderContactBucket"];
