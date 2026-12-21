@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EMPTY } from "../search/candidateSearch";
 import { offerWords } from "./bolaOffers";
-import { foundSummary, lastFolder, nameOf, pickFolder, plainSearch, searchBody, searchFromHash, searchHref, whyLine } from "./bolaFound";
+import { foundSummary, lastFolder, namedFolder, nameOf, pickFolder, plainSearch, searchBody, searchFromHash, searchHref, whyLine } from "./bolaFound";
 
 const folder = (id: string, name: string) => ({ id, kind: "candidate" as const, name, ownerId: "usr_1", mine: true, sharedWith: [], itemCount: 0, version: 1, createdAt: "", updatedAt: "" });
 
@@ -59,5 +59,12 @@ describe("Bola's search, as the app runs it", () => {
       .toBe("Search HyPlug for snowflake in Penang (open Bola in HyPlug to see who and save them to a folder)");
     expect(offerWords({ kind: "folder", label: "Candidate 1", candidateId: "c1", text: "", folder: "Q1 Finance" }, [{ label: "Candidate 1", candidateId: "c1", name: "Arif Rahman" }]))
       .toBe("Add Arif Rahman to Q1 Finance");
+  });
+
+  it("takes \"that folder\" as no name: the chat's last", () => {
+    expect(namedFolder("that folder")).toBeNull();
+    expect(namedFolder(" The same folder ")).toBeNull();
+    expect(namedFolder(undefined)).toBeNull();
+    expect(namedFolder("Q1 Finance")).toBe("Q1 Finance");
   });
 });

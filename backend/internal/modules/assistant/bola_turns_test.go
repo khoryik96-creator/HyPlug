@@ -44,3 +44,15 @@ func TestEarlierTurnsAsTheAISeesThemNow(t *testing.T) {
 	assert.NotContains(t, got[3].Answer, "8,500", "an earlier answer's money never goes back")
 	assert.Len(t, RecentTurns(got), 3)
 }
+
+// What was done with an earlier answer goes back to the AI with the desk's
+// names as labels: a folder add said in an older wording never names them.
+func TestEarlierDoneNotesNeverNameACandidate(t *testing.T) {
+	str := func(s string) *string { return &s }
+	desk := Desk{Names: map[string]string{dana: "Dana Lim", arif: "Arif Rahman"}}
+	acts := []byte(`[{"kind":"folder","label":"Add","candidateId":"` + arif + `","done":"Added Arif Rahman to Data engineers"}]`)
+	rows := []store.AssistantAnswer{{Question: str("Add Arif too"), Answer: str("Offered."), Status: "done", Actions: acts}}
+	got := earlierTurns(rows, desk, Labels{dana, arif}, redact.Identity{})
+	assert.Contains(t, got[0].Answer, "(Done from this answer: Added Candidate 2 to Data engineers)")
+	assert.NotContains(t, got[0].Answer, "Arif")
+}

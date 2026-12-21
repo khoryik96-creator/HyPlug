@@ -90,6 +90,12 @@ export function pickFolder(folders: Folder[], named?: string | null, last?: stri
   return (named ? folders.find((f) => same(f.name, named)) : undefined) ?? folders.find((f) => f.id === last);
 }
 
+/** The folder an offer names; null for none or "that folder" (the chat's last). */
+export function namedFolder(folder?: string | null): string | null {
+  const f = (folder ?? "").trim();
+  return f === "" || /^(that|the|this|same|my|our)( same)? folder$/i.test(f) ? null : f;
+}
+
 // Words a plain "search …" carries that are no part of what is searched for.
 const FILLER = new Set(["a", "an", "the", "for", "of", "in", "at", "with", "and", "who", "that", "has", "have", "having", "know", "knows",
   "knowing", "some", "any", "all", "me", "my", "our", "please", "candidates", "candidate", "people", "person", "someone", "anyone",

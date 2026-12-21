@@ -9,7 +9,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey, foldersKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { useFolderList } from "../folders/useFolders";
-import { folderHref, lastFolder, pickFolder, SAVE_MOST, SHOWN } from "./bolaFound";
+import { folderHref, lastFolder, namedFolder, pickFolder, SAVE_MOST, SHOWN } from "./bolaFound";
 
 type Answer = Schemas["AssistantAnswer"];
 const chatKey = assistantAnswersKey("chat", "me");
@@ -123,14 +123,16 @@ export function SaveToFolder({ ids, name, named, onSaved }: { ids: string[]; nam
 }
 
 /**
- * "Add Arif Rahman to that folder too": the folder named, else the one this
- * chat saved to last, else one they choose. Added only when pressed.
+ * "Add Arif Rahman to that folder too": the folder named, or for "that
+ * folder" the one this chat saved to last, else one they choose. Added only when pressed.
  */
 export function BolaFolderAdd({ a, answerId, index, name, mayUse }: { a: Schemas["AssistantAction"]; answerId: string; index: number; name: string; mayUse: boolean }) {
   const client = useQueryClient();
   const folders = useFolderList("candidate", mayUse && !a.done);
   const mine = folders.data ?? [];
-  const meant = pickFolder(mine, a.folder, lastFolder(client.getQueryData<Answer[]>(chatKey)));
+  const named = namedFolder(a.folder);
+  // A folder named that they have not: none meant, so never the wrong one.
+  const meant = named ? pickFolder(mine, named) : pickFolder(mine, null, lastFolder(client.getQueryData<Answer[]>(chatKey)));
   const [chosen, setChosen] = useState("");
   const folderId = chosen || meant?.id || mine[0]?.id || "";
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -140,7 +142,8 @@ export function BolaFolderAdd({ a, answerId, index, name, mayUse }: { a: Schemas
       const f = mine.find((x) => x.id === folderId);
       if (!f) throw new Error("Choose one of your folders.");
       const s = await putIn(f, [a.candidateId], false);
-      return s.said.startsWith("All ") ? { ...s, said: `${name} is already in ${f.name}`.slice(0, 120) } : { ...s, said: `Added ${name} to ${f.name}`.slice(0, 120) };
+      // Said without their name: what was done is told to the AI in later questions ("that folder").
+      return { ...s, said: (s.said.startsWith("All ") ? `Already in ${f.name}` : `Added to ${f.name}`).slice(0, 120) };
     },
     onSuccess: async (s) => { setSaved(s); await mark(s); },
   });
@@ -148,7 +151,8 @@ export function BolaFolderAdd({ a, answerId, index, name, mayUse }: { a: Schemas
   const who = <a href={`#/candidates/${a.candidateId}`}>{name}</a>;
   return (
     <li className="bola-action">
-      <p className="bola-action-what">Add {who} to {meant ? <strong>{meant.name}</strong> : a.folder ? <strong>{a.folder}</strong> : "a folder"}</p>
+      <p className="bola-action-what">Add {who} to {meant ? <strong>{meant.name}</strong> : "a folder"}</p>
+      {!done && named && !meant && mine.length > 0 && <p className="muted small">You have no folder called “{named}”: choose one.</p>}
       {done ? <SavedLine said={done} folderId={a.folderId ?? saved?.folderId} />
         : !mayUse ? <p className="muted small">Your role cannot use folders.</p>
           : folders.data && mine.length === 0 ? <p className="muted small">You have no folders yet: ask me to search and save some first.</p>

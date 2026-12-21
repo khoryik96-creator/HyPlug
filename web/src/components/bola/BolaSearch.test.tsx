@@ -143,9 +143,26 @@ describe("Bola searches and shortlists into a folder", () => {
     await within(offer).findByText("Data engineers – Snowflake", { selector: "strong" });
     expect(within(offer).getByRole("link", { name: "Arif Rahman" })).toBeTruthy();
     fireEvent.click(within(offer).getByRole("button", { name: "Add to folder" }));
-    expect(await within(offer).findByText(/Added Arif Rahman to Data engineers – Snowflake/)).toBeTruthy();
+    expect(await within(offer).findByText(/Added to Data engineers – Snowflake/)).toBeTruthy();
     expect(callsTo(post, "/v1/folders/{folderId}/items")).toEqual([{ itemIds: ["cand_arif"] }]);
-    await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added Arif Rahman to Data engineers – Snowflake", folderId: FOLDER }]); });
+    await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added to Data engineers – Snowflake", folderId: FOLDER }]); });
+  });
+
+  it("never adds to another folder than the one named: they choose when they have none by that name", async () => {
+    folders = [folder(Q1, "Q1 Finance"), folder(FOLDER, "Data engineers – Snowflake")];
+    const people = [{ label: "Candidate 1", candidateId: "cand_arif", name: "Arif Rahman" }];
+    items = [
+      answer("asa_2", [{ kind: "folder", label: "Candidate 1", candidateId: "cand_arif", text: "", folder: "Q2 Tech" }], people),
+      answer("asa_1", [search({ done: "Saved 10 to Data engineers – Snowflake", folderId: FOLDER })]),
+    ];
+    const post = posts();
+    const chat = await openChat(RECRUITER);
+    const offer = (await within(chat).findByText(/^Add/, { selector: ".bola-action-what" })).closest("li") as HTMLElement;
+    expect(await within(offer).findByText("You have no folder called “Q2 Tech”: choose one.")).toBeTruthy();
+    expect(within(offer).queryByText("Data engineers – Snowflake", { selector: "strong" })).toBeNull();
+    fireEvent.change(within(offer).getByLabelText("Your folder"), { target: { value: Q1 } });
+    fireEvent.click(within(offer).getByRole("button", { name: "Add to folder" }));
+    await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added to Q1 Finance", folderId: Q1 }]); });
   });
 
   it("without the AI, runs a plain search of the words typed", async () => {

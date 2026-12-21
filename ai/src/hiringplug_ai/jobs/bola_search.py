@@ -50,7 +50,8 @@ def clean_boolean(text: str) -> str:
     s = " ".join(FENCE.sub("", text).split())
     if not balanced(s):
         s = " ".join(re.sub(r'[()"]', " ", s).split())
-    return s[:MAX_BOOLEAN].strip() if balanced(s[:MAX_BOOLEAN]) else ""
+    s = s[:MAX_BOOLEAN].strip()
+    return s if balanced(s) else " ".join(re.sub(r'[()"]', " ", s).split())
 
 
 def balanced(s: str) -> bool:

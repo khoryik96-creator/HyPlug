@@ -49,6 +49,8 @@ def test_a_boolean_the_search_would_refuse_becomes_its_words() -> None:
     )
     assert bola_search.clean_boolean("a) AND (b") == "a AND b"
     assert len(bola_search.clean_boolean("x " * 900)) <= bola_search.MAX_BOOLEAN
+    cut = "a " * 497 + '"data engineer"'  # the limit cuts inside the quotes
+    assert bola_search.clean_boolean(cut).endswith("a a data"), "its words, not nothing"
 
 
 def test_a_search_with_nothing_to_search_by_is_left_out() -> None:
