@@ -42,3 +42,5 @@ CODESPACE-SIGN-IN.txt
 deploy/caddy-sites/*.caddy
 !deploy/caddy-sites/00-none.caddy
 
+# When deploy/update-server.sh last fetched the base images afresh (weekly).
+deploy/.images-refreshed

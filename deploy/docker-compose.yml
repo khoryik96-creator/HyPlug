@@ -99,7 +99,12 @@ services:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["/app/hp", "bootstrap"]
     mem_limit: ${HP_MEM_BOOTSTRAP:-1g}
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      # The version deployed, left for the AI worker (it is not restarted by
+      # an update that leaves its code as it was, and reports this one).
+      HP_VERSION_DIR: /version
+    volumes: [version:/version]
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -123,6 +128,8 @@ services:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["/app/worker"]
     restart: unless-stopped
+    # Stopped (an update), it finishes the job it runs before it goes.
+    stop_grace_period: 3m
     mem_limit: ${HP_MEM_WORKER:-2g}
     environment: *backend-env
     volumes: [files:/data/files]
@@ -136,6 +143,13 @@ services:
       # Dictation's speech model, built into the image (turbo: about 2 GB of memory while in use).
       args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }
     restart: unless-stopped
+    # Stopped (an update that changed it), it takes no new job and finishes
+    # the one it runs, a piece of a recorded call being read included.
+    stop_grace_period: 3m
+    # Ahead of the other containers (and of an update's build) for the
+    # processor when it is busy: someone waits for their words. Inside it,
+    # its other work runs below dictation's (worker.py: NICE_*).
+    cpu_shares: 4096
     # The speech model, the meaning model, LibreOffice and CV Studio's renderer:
     # about 3.5 GB in use; 7 GB at peak with two people speaking at once in full
     # precision (a processor whose 8-bit maths goes wrong, as on an AMD server).
@@ -155,6 +169,9 @@ services:
       # The allowance is asked again before each paid call, counted as the API counts it.
       HP_AI_MONTHLY_TOKENS: ${HP_AI_MONTHLY_TOKENS:-2000000}
       HP_TIME_ZONE: ${HP_TIME_ZONE:-Asia/Kuala_Lumpur}
+    # The version deployed (written by bootstrap; its image has none), and
+    # what it learnt that is kept across restarts (the speech check's choice).
+    volumes: [version:/app/version:ro, ai-state:/var/lib/hyplug-ai]
     depends_on:
       bootstrap: { condition: service_completed_successfully }
 
@@ -256,6 +273,8 @@ services:
 volumes:
   pgdata:
   files:
+  version:
+  ai-state:
   office-db:
   office-files:
   clamav-db:

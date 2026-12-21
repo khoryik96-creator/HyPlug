@@ -209,7 +209,7 @@ def main() -> None:
         queues.append(q)
         slots.append(slot)
     # Says every half minute that it runs, and which version (Settings > System).
-    beat = Heartbeat(config.database_url, heartbeat_version())
+    beat = Heartbeat(config.database_url, heartbeat_version)  # read at every beat
     threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
     for t in slots:
         t.start()

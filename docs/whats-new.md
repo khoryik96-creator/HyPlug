@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.248.1
+
+- A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
+- If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.
+
 ## 1.245.0
 
 - While you edit a formatted CV, Call notes beside it now shows the AI summary of each recorded call (situation, what they want, notice, concerns, next steps), with the other calls or on its own under Call summary. The summary leaves salary out; the whole recorded call is not shown there.

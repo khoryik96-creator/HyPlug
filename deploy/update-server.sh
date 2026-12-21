@@ -1,6 +1,5 @@
 #!/bin/sh
-# On the server: get the latest version and restart HyPlug with it, built on
-# the newest base images (their security fixes come with every update).
+# On the server: get the latest version and restart what changed in it.
 #   sh deploy/update-server.sh
 # Your data is kept (the database, files and backups live in Docker volumes and
 # the backups folder). Settings come from deploy/.env (see
@@ -11,6 +10,14 @@
 # server is on main: a server set back to an earlier version on purpose stays
 # there.
 #   sh deploy/update-server.sh <commit>
+#
+# The base images, and the images used as they are (the database, the HTTPS
+# front), are fetched afresh once a week (the first update after a week since
+# the last time) or when asked, so their security fixes come in:
+#   sh deploy/update-server.sh --fresh-images [<commit>]
+# Other updates build on the images already here, so one that leaves a part
+# as it was (the AI worker, usually) leaves it running: a recorded call goes on
+# being read through the update.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -19,7 +26,19 @@ if [ ! -f deploy/.env ]; then
   exit 1
 fi
 
-target=${1:-}
+target=""
+fresh=no
+for arg in "$@"; do
+  case $arg in
+    --fresh-images) fresh=yes ;;
+    *) target=$arg ;;
+  esac
+done
+# When the images were last fetched afresh (not in git).
+refreshed=deploy/.images-refreshed
+if [ "$fresh" = no ] && [ -z "$(find "$refreshed" -mtime -7 2>/dev/null || true)" ]; then
+  fresh=yes
+fi
 if [ -z "$target" ]; then
   echo "Getting the latest version..."
   git pull --ff-only
@@ -40,16 +59,26 @@ fi
 compose() {
   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "$@"
 }
-# Built on the newest base images (--pull), and the newest build of the images
-# used as they are (the database, the HTTPS front; same versions): their
-# security fixes come with every update. A failed build or download stops
-# here, before anything restarts: the version running now keeps running.
-echo "Building (a few minutes)..."
-compose build --pull
-echo "Getting the newest database and HTTPS front images..."
-compose pull --ignore-buildable
-echo "Restarting..."
+# Weekly or when asked: built on the newest base images (--pull), with the
+# newest build of the images used as they are (same versions). Otherwise
+# built on the images here: Docker reuses what did not change, and compose
+# restarts only the containers whose image or settings changed. A failed build
+# or download stops here, before anything restarts: the version running now
+# keeps running.
+if [ "$fresh" = yes ]; then
+  echo "Building on the newest base images (once a week, or when asked: a few minutes)..."
+  compose build --pull
+  echo "Getting the newest database and HTTPS front images..."
+  compose pull --ignore-buildable
+else
+  echo "Building what changed (base images as they are; fetched afresh weekly)..."
+  compose build
+fi
+echo "Restarting what changed..."
 compose up -d --remove-orphans
+if [ "$fresh" = yes ]; then
+  touch "$refreshed"
+fi
 # The images this update replaced (no longer named or used) would otherwise
 # fill the disk, one full set per update. Volumes (the data) are never touched.
 echo "Removing the images no longer used..."

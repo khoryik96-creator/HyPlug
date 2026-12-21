@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -28,8 +29,12 @@ case " $* " in *" $DOCKER_FAILS "*) echo "$DOCKER_FAILS failed" >&2; exit 17 ;; 
 """
 FAKE_CURL = '#!/bin/sh\nexit 0\n'
 COMPOSE = "docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "
-# Fresh base images and third-party images first, then the restart.
+# Fresh base images and third-party images first, then the restart (the
+# first update, then weekly or when asked).
 UPDATE_STEPS = ["build --pull", "pull --ignore-buildable", "up -d --remove-orphans"]
+# Other updates: built on the images here, so what did not change is not
+# rebuilt or restarted (the AI worker, reading a recorded call).
+ROUTINE_STEPS = ["build", "up -d --remove-orphans"]
 # After a restart, the images it replaced are removed (only those no longer named or used).
 PRUNE = "docker image prune -f"
 
@@ -144,6 +149,42 @@ class UpdateToACommit(Server):
         self.assertLess(out.index("Getting the newest database"), out.index("Restarting"))
         # The images it replaced are removed once it restarted, so updates do not fill the disk.
         self.assertEqual(self.docker_calls().splitlines()[-1], PRUNE)
+
+    def update(self, *args: str) -> list[str]:
+        """Runs an update by hand; the compose steps it took."""
+        self.calls.unlink(missing_ok=True)
+        done = subprocess.run(["sh", "deploy/update-server.sh", *args], cwd=self.server, env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return self.compose_steps()
+
+    def test_base_images_are_fetched_afresh_weekly_or_when_asked_not_at_every_update(self):
+        # Fetching them at every update rebuilt and restarted the AI worker
+        # every time, mid-call; weekly, their security fixes still come in.
+        self.assertEqual(self.update(), UPDATE_STEPS, "the first update fetches them")
+        self.assertEqual(self.update(), ROUTINE_STEPS, "the next, the same week, builds on them")
+        self.assertEqual(self.update("--fresh-images"), UPDATE_STEPS, "unless asked")
+        stamp = self.server / "deploy" / ".images-refreshed"
+        week_ago = time.time() - 8 * 24 * 3600
+        os.utime(stamp, (week_ago, week_ago))
+        self.assertEqual(self.update(), UPDATE_STEPS, "a week on, afresh again")
+        self.assertEqual(self.update(), ROUTINE_STEPS)
+        self.assertIn("\ndeploy/.images-refreshed\n", (ROOT / ".gitignore").read_text(encoding="utf-8"), "the stamp is not git's")
+        git(self.server, "reset", "-q", "--hard", self.commits[1])
+        self.calls.unlink()
+        done = self.button(f"update {self.commits[3]}")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.compose_steps(), ROUTINE_STEPS, "the button too")
+
+    def test_a_failed_routine_build_restarts_nothing_and_fetches_next_time_too(self):
+        self.update()
+        self.calls.unlink()
+        done = self.button(f"update {self.commits[3]}", DOCKER_FAILS="build")
+        self.assertEqual(done.returncode, 17)
+        self.assertEqual(self.compose_steps(), ["build"])
+        stamp = self.server / "deploy" / ".images-refreshed"
+        os.utime(stamp, (time.time() - 8 * 24 * 3600,) * 2)
+        self.assertEqual(self.update("--fresh-images", self.commits[3]), UPDATE_STEPS, "a flag and a commit together")
+        self.assertEqual(self.head(), self.commits[3])
 
     def test_a_failed_build_or_download_says_so_and_restarts_nothing(self):
         # The version running keeps running: nothing is started again.

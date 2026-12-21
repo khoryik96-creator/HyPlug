@@ -338,6 +338,41 @@ class ImagesGetSecurityFixes(unittest.TestCase):
         self.assertRegex(backup, r" go get golang\.org/x/net@v\d+\.\d+\.\d+ ", "with an exact golang.org/x/net")
 
 
+class UpdatesLeaveTheAIWorkerRunning(unittest.TestCase):
+    """An update that leaves the AI worker's code as it was must not rebuild
+    or restart it (a recorded call's parts are being read): its image carries
+    nothing that changes with every version, and it learns the version from
+    bootstrap. Stopped, it gets time to finish what it reads."""
+
+    def service(self, name):
+        return re.search(rf"^  {name}:\n((?:    .*\n|\n)+?)(?=^  \S|^\S)", COMPOSE, re.M).group(1)
+
+    def test_its_image_carries_no_version(self):
+        ai = (ROOT / "deploy" / "ai.Dockerfile").read_text(encoding="utf-8")
+        self.assertNotRegex(ai, r"\nCOPY [^\n]*\bVERSION\b", "a new version would make a new image, and restart it")
+        self.assertIn("ENV HP_AI_VERSION_FILE=/app/version/VERSION", ai)
+
+    def test_bootstrap_shares_the_version_it_deployed(self):
+        bootstrap = self.service("bootstrap")
+        self.assertIn("HP_VERSION_DIR: /version", bootstrap)
+        self.assertIn("volumes: [version:/version]", bootstrap)
+        self.assertIn("version:/app/version:ro", self.service("ai-worker"), "read only by the AI worker")
+        backend = (ROOT / "deploy" / "backend.Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY --from=build --chown=65532:65532 /version /version", backend, "a fresh volume bootstrap can write")
+
+    def test_its_speech_check_is_kept_across_restarts(self):
+        self.assertIn("ai-state:/var/lib/hyplug-ai", self.service("ai-worker"))
+        self.assertIn("HP_AI_STATE_DIR=/var/lib/hyplug-ai", (ROOT / "deploy" / "ai.Dockerfile").read_text(encoding="utf-8"))
+
+    def test_workers_stopped_by_an_update_finish_what_they_run(self):
+        for name in ("ai-worker", "worker"):
+            with self.subTest(service=name):
+                self.assertIn("stop_grace_period: 3m", self.service(name), "Docker's 10 seconds cut a reading short")
+
+    def test_the_speech_reader_comes_first_for_the_processor(self):
+        self.assertRegex(self.service("ai-worker"), r"\n    cpu_shares: \d{4,}\n")
+
+
 class EnvValues(unittest.TestCase):
     """deploy/env-value.sh reads deploy/.env the way Docker Compose does, so the
     update script asks the right address whatever editor wrote the file."""
