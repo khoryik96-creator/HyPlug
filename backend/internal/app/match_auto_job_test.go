@@ -132,3 +132,53 @@ func TestANewJobsTopPossibleCandidatesAreCheckedByTheAIAndStrongFitsAreAlerts(t 
 	assert.NotContains(t, asked.Requirements, "9,000", "no salary")
 	assert.Contains(t, asked.Requirements, "S/4HANA migration")
 }
+
+// A job opened while the automatic check was off is checked once it is on
+// again (not only at its first hourly check); a job open before 1.249.0 is
+// only noted, until its text changes.
+func TestAJobOpenedWhileTheAutoCheckWasOffIsCheckedOnceItIsOn(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t, bigAllowance)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	rec, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	off := a.request(http.MethodPut, "/v1/matches/auto-check", owner, map[string]any{"enabled": false, "dailyPairs": 200, "version": 0})
+	require.Equal(t, http.StatusOK, off.Status, "%s", off.Body)
+	company := a.createCompany(rec, map[string]any{"name": "Northwind Trading Sdn Bhd"})
+	mei := a.createCandidate(rec, map[string]any{"firstName": "Mei", "lastName": "Tan", "currentTitle": "SAP FICO Analyst"})
+	withCV(t, a, aiConn, rec, mei.Id, meiCV)
+	a.request(http.MethodGet, "/v1/meaning/status", rec, nil)
+	readByMeaning(t, a, aiConn, tenant.ID)
+	job := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "SAP FICO Business Analyst", "description": sapJobText})
+	older := a.createJob(rec, map[string]any{"companyId": company.Id, "title": "SAP FICO Consultant", "description": sapJobText + " Consultant."})
+	_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO match_auto_job (tenant_id, job_id, job_hash) VALUES ($1, $2, 'before-1.249.0')`, tenant.ID, older.Id)
+	require.NoError(t, err)
+	watch := func() {
+		t.Helper()
+		_, err := testutil.Current.Admin.Exec(ctx, `UPDATE match_watch SET checked_at = now() - interval '2 hours' WHERE tenant_id = $1`, tenant.ID)
+		require.NoError(t, err)
+		_, err = a.modules.Matching.ScheduleWatch(ctx, tenant.ID)
+		require.NoError(t, err)
+		runCoreJobsUntilIdle(t, a, tenant.ID)
+	}
+	watch()
+	for range 2 {
+		if _, ok := readSearch(t, a, aiConn, tenant.ID, api.MeaningUnderstood{Role: str("sap fico business analyst"), Family: str("finance")}); !ok {
+			break
+		}
+	}
+	watch() // their first full check, while it is off
+	assert.Empty(t, autoSearches(t, tenant.ID), "off: nothing is sent")
+
+	on := autoCheck(t, a, owner)
+	res := a.request(http.MethodPut, "/v1/matches/auto-check", owner, map[string]any{"enabled": true, "dailyPairs": 200, "version": on.Version})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	watch()
+	searches := autoSearches(t, tenant.ID)
+	assert.Equal(t, [][]string{{mei.Id}}, searches[job.Id], "checked once it is on")
+	assert.NotContains(t, searches, older.Id, "open before 1.249.0: noted, not checked")
+	var noted string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT job_hash FROM match_auto_job WHERE job_id = $1`, older.Id).Scan(&noted))
+	assert.NotEqual(t, "before-1.249.0", noted, "its text's version is noted: checked when it changes")
+}

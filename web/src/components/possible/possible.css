@@ -61,5 +61,8 @@
 /* The AI's line on level and function, the guard's note, and "Not a fit (N)" (1.249.0). */
 .pc-points .pc-line { list-style: none; margin-left: -1.1rem; font-weight: 600; }
 .pc-mismatch { margin: 0; font-size: 0.82rem; color: #7a4a00; }
-.pc-unfit > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 0.35rem 0; min-height: 36px; display: flex; align-items: center; }
+.pc-unfit > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 0.35rem 0; min-height: 36px; display: flex; align-items: center; gap: 0.4rem; list-style: none; }
+.pc-unfit > summary::-webkit-details-marker { display: none; }
+.pc-unfit > summary::before { content: "▸"; font-size: 0.75rem; }
+.pc-unfit[open] > summary::before { content: "▾"; }
 .pc-unfit > .pc-list { max-height: none; }

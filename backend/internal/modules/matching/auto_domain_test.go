@@ -44,14 +44,14 @@ func TestAPairIsCheckedOncePerVersionOfItsTexts(t *testing.T) {
 }
 
 func TestWhenANewJobsTopPossibleCandidatesAreDue(t *testing.T) {
-	check, note := AutoJobDue("", "h1", true)
-	assert.True(t, check, "just opened: its first full check")
+	check, note := AutoJobDue("", "h1")
+	assert.True(t, check, "opened since 1.249.0 (or not checked yet: it was off, or over the cap)")
 	assert.False(t, note)
-	check, note = AutoJobDue("", "h1", false)
+	check, note = AutoJobDue(openBefore, "h1")
 	assert.False(t, check, "open before the automatic check: noted, not checked")
 	assert.True(t, note)
-	check, note = AutoJobDue("h1", "h1", false)
+	check, note = AutoJobDue("h1", "h1")
 	assert.False(t, check || note, "the same text")
-	check, _ = AutoJobDue("h1", "h2", false)
+	check, _ = AutoJobDue("h1", "h2")
 	assert.True(t, check, "its description changed")
 }

@@ -23,12 +23,12 @@ import (
 // AutoCheck is the company's choice for the AI's automatic check, and how
 // much of today's cap it used.
 type AutoCheck struct {
-	Enabled          bool
-	DailyPairs       int
-	CheckedToday     int
-	AIOn             bool
-	Version          int
-	UpdatedAt        *time.Time
+	Enabled      bool
+	DailyPairs   int
+	CheckedToday int
+	AIOn         bool
+	Version      int
+	UpdatedAt    *time.Time
 }
 
 func (s *Service) autoSetting(ctx context.Context, tx pgx.Tx) (AutoCheck, error) {

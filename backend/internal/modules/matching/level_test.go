@@ -22,6 +22,7 @@ func TestTitleLevelReadsEnglishAndMalayTitles(t *testing.T) {
 		"Pengurus Kewangan":                  LevelManager,
 		"Senior Manager, Tax":                LevelSeniorManager,
 		"Pengurus Kanan":                     LevelSeniorManager,
+		"Group Financial Controller":         LevelSeniorManager,
 		"Head of Finance":                    LevelDirector,
 		"Finance Director":                   LevelDirector,
 		"Pengarah Kewangan":                  LevelDirector,

@@ -21,7 +21,7 @@ const (
 	LevelExecutive     = 1 // executive, associate, analyst, officer, junior, assistant
 	LevelSenior        = 2 // senior
 	LevelLead          = 3 // lead, supervisor, principal, assistant manager
-	LevelManager       = 4 // manager, controller
+	LevelManager       = 4 // manager, controller (a financial controller is a senior manager)
 	LevelSeniorManager = 5 // senior manager, associate director
 	LevelDirector      = 6 // head, director, general manager
 	LevelTop           = 7 // vice president, C-level, managing director, CEO
@@ -40,8 +40,8 @@ var levelWords = map[int]string{
 	LevelSenior: "senior|sr|kanan|senior executive|senior analyst|senior engineer|senior consultant|senior accountant|eksekutif kanan|pegawai kanan",
 	LevelLead: "lead|team lead|tech lead|principal|supervisor|team leader|section head|assistant manager|asst manager|deputy manager|" +
 		"assistant vice president|avp|chief accountant|chief engineer|penyelia|penolong pengurus|timbalan pengurus|ketua unit",
-	LevelManager:       "manager|mgr|controller|financial controller|pengurus|ketua bahagian",
-	LevelSeniorManager: "senior manager|associate director|senior controller|regional manager|pengurus kanan",
+	LevelManager:       "manager|mgr|controller|pengurus|ketua bahagian",
+	LevelSeniorManager: "senior manager|associate director|senior controller|financial controller|finance controller|group controller|regional manager|pengurus kanan",
 	LevelDirector: "head|head of|director|general manager|gm|country manager|senior director|pengarah|ketua jabatan|pengurus besar|" +
 		"timbalan pengarah",
 	LevelTop: "vice president|vp|svp|evp|senior vice president|executive vice president|chief|managing director|md|" +
@@ -87,10 +87,10 @@ var familyWords = map[string]string{
 		"cmo|jualan|pemasaran|pembangunan perniagaan",
 	famEngineer: "engineer|engineering|mechanical|electrical|civil|chemical|process engineer|production|manufacturing|maintenance|" +
 		"structural|jurutera|kejuruteraan|mekanikal|elektrik",
-	famOps: "operations|supply chain|procurement|purchasing|logistics|warehouse|buyer|planner|operasi|perolehan|pembelian|logistik|gudang",
-	famLegal: "legal|lawyer|counsel|advocate|solicitor|undang undang|peguam",
-	famAdmin: "admin|administrative|administration|secretary|receptionist|clerk|pentadbiran|setiausaha|kerani",
-	famHealth: "nurse|doctor|pharmacist|medical|clinic|clinical|jururawat|doktor|farmasi",
+	famOps:       "operations|supply chain|procurement|purchasing|logistics|warehouse|buyer|planner|operasi|perolehan|pembelian|logistik|gudang",
+	famLegal:     "legal|lawyer|counsel|advocate|solicitor|undang undang|peguam",
+	famAdmin:     "admin|administrative|administration|secretary|receptionist|clerk|pentadbiran|setiausaha|kerani",
+	famHealth:    "nurse|doctor|pharmacist|medical|clinic|clinical|jururawat|doktor|farmasi",
 	famEducation: "teacher|lecturer|tutor|guru|pensyarah",
 }
 

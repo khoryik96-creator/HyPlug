@@ -4,8 +4,9 @@ package matching
 // possible candidates checked by the AI by itself (1.249.0): the same as
 // the scope check, 20 of them in one answer, during the hourly check as the
 // job's owner (who it finds is who they may see), once per version of the
-// job's text. A job open before 1.249.0 is noted, not checked, until its
-// text changes.
+// job's text, as soon as there is room (on, under the day's cap and the
+// month's AI limit). A job open before 1.249.0 is noted, not checked, until
+// its text changes.
 
 import (
 	"context"
@@ -16,16 +17,19 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 )
 
+// openBefore is what the migration noted for each job open before 1.249.0.
+const openBefore = "before-1.249.0"
+
 // AutoJobDue says whether a job's top possible candidates are due the AI's
-// check: noted is the text version last checked (or noted) for it, "" for
-// none; firstCheck is the job's first full hourly check (a job just opened).
-// note is true when the version is to be noted without a check (a job open
-// before the automatic check existed).
-func AutoJobDue(noted, current string, firstCheck bool) (check, note bool) {
-	switch {
-	case noted == current:
+// check: noted is the text version last checked for it ("" for none: a job
+// opened since, checked once there is room). note is true when the version
+// is to be noted without a check (a job open before the automatic check
+// existed, until its text changes).
+func AutoJobDue(noted, current string) (check, note bool) {
+	switch noted {
+	case current:
 		return false, false
-	case noted == "" && !firstCheck:
+	case openBefore:
 		return false, true
 	default:
 		return true, false
@@ -54,7 +58,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	if len(noted) > 0 {
 		last = noted[0]
 	}
-	check, note := AutoJobDue(last, hash, d.since == nil)
+	check, note := AutoJobDue(last, hash)
 	if note {
 		return q.SetAutoJobHash(ctx, store.SetAutoJobHashParams{JobID: d.id, JobHash: hash})
 	}

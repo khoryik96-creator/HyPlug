@@ -71,14 +71,14 @@ Reply with this JSON object:
 {{
 {notes}  "results": [
     {{"ref": "C1", "fit": 0, "verdict": "strong|possible|weak",
-      "line": "one line on level and function, e.g. Right level and function: finance controller for a finance controller role, or Too senior: managing director for a business analyst role",
+      "line": "one line on level and function, e.g. Too senior: managing director for an analyst role",
       "reasons": ["at most 4 short reasons, each pointing to what the CV shows"],
       "gaps": ["at most 4 short gaps or things to ask about"]}}
   ]
 }}
 Include every candidate exactly once."""
 
-NOTES = """  "summary": "sourcing notes in at most 80 words: how the shortlist looks, what is rare, what to probe",
+NOTES = """  "summary": "sourcing notes in at most 80 words: the shortlist, what is rare, what to probe",
   "mustHaves": ["at most 10 must-haves, a few words each"],
   "niceToHaves": ["at most 10 nice-to-haves, a few words each"],
   "suggestedBoolean": "a boolean search for this job, e.g. SAP AND (BW OR BPC) NOT internship",

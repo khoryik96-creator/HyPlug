@@ -118,7 +118,8 @@ def test_an_automatic_check_asks_only_for_the_ratings() -> None:
     job = payload()
     job.lean = True
     text = talent_rank.prompt(job)
-    assert '"line"' in text and '"results"' in text
+    assert '"line"' in text
+    assert '"results"' in text
     for notes in ('"summary"', '"mustHaves"', '"suggestedBoolean"'):
         assert notes not in text
 
@@ -127,7 +128,10 @@ def test_no_salary_reaches_the_prompt() -> None:
     job = TalentRankJob.model_validate(
         {
             "searchId": SEARCH,
-            "requirements": "SAP FICO Business Analyst\nRequirements: SAP FI and CO.\nSalary: RM 9,000 - RM 12,000 a month",
+            "requirements": (
+                "SAP FICO Business Analyst\nRequirements: SAP FI and CO.\n"
+                "Salary: RM 9,000 - RM 12,000 a month"
+            ),
             "strict": False,
             "candidates": [
                 {
@@ -139,7 +143,8 @@ def test_no_salary_reaches_the_prompt() -> None:
         }
     )
     text = talent_rank.prompt(job)
-    assert "SAP FI and CO" in text and "month-end close" in text
+    assert "SAP FI and CO" in text
+    assert "month-end close" in text
     for amount in ("9,000", "12,000", "11,500", "9,800"):
         assert amount not in text
 

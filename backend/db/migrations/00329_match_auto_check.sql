@@ -70,6 +70,13 @@ ALTER TABLE match_auto_job ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON match_auto_job
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
 
+-- The jobs open now are noted, not checked, until their text changes (the
+-- hourly check notes their text's version the first time it sees them). A
+-- job opened later is checked as soon as there is room (on, under the day's
+-- cap and the month's AI limit).
+INSERT INTO match_auto_job (tenant_id, job_id, job_hash)
+SELECT tenant_id, id, 'before-1.249.0' FROM job_order WHERE status IN ('open', 'on_hold');
+
 -- +goose Down
 DROP TABLE IF EXISTS match_auto_job;
 DROP TABLE IF EXISTS match_auto_profile;
