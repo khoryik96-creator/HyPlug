@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { EMPTY } from "../search/candidateSearch";
 import { offerWords } from "./bolaOffers";
-import { foundSummary, lastFolder, namedFolder, nameOf, pickFolder, plainSearch, searchBody, searchFromHash, searchHref, whyLine } from "./bolaFound";
+import { foundSummary, giveAgain, lastFolder, namedFolder, nameOf, pickFolder, plainSearch, searchBody, searchFromHash, searchHref, whyLine } from "./bolaFound";
 
 const folder = (id: string, name: string) => ({ id, kind: "candidate" as const, name, ownerId: "usr_1", mine: true, sharedWith: [], itemCount: 0, version: 1, createdAt: "", updatedAt: "" });
 
@@ -43,6 +43,26 @@ describe("Bola's search, as the app runs it", () => {
     expect(pickFolder(folders, null, undefined)).toBeUndefined();
   });
 
+  it("takes that folder only from answers older than the offer's, never one saved after it", () => {
+    const answers = [{ id: "a3", actions: [{ folderId: "fld_later" }] }, { id: "a2", actions: [] }, { id: "a1", actions: [{ folderId: "fld_before" }] }] as never;
+    expect(lastFolder(answers, "a2")).toBe("fld_before");
+    expect(lastFolder(answers, "a1")).toBeUndefined();
+    expect(lastFolder(answers, "gone")).toBeUndefined();
+  });
+
+  it("knows a folder however the AI writes its dashes and spaces", () => {
+    const folders = [folder("fld_a", "Q1 Finance"), folder("fld_b", "Data engineers – Snowflake")];
+    expect(pickFolder(folders, "Data engineers - Snowflake")?.id).toBe("fld_b");
+    expect(pickFolder(folders, "data  engineers—snowflake")?.id).toBe("fld_b");
+    expect(pickFolder(folders, "Data engineers Snowflake", "fld_a")?.id).toBe("fld_a");
+  });
+
+  it("takes their own folder before a colleague's shared one of the same name", () => {
+    const shared = { ...folder("fld_s", "Q1 Finance"), mine: false };
+    expect(pickFolder([shared, folder("fld_m", "Q1 Finance")], "Q1 Finance")?.id).toBe("fld_m");
+    expect(pickFolder([shared], "Q1 Finance")?.id).toBe("fld_s");
+  });
+
   it("without the AI, reads a plain search phrase as its words", () => {
     expect(plainSearch("search data engineer snowflake")).toEqual({ boolean: "data engineer snowflake" });
     expect(plainSearch("Find data engineers with Snowflake.")).toEqual({ boolean: "data engineer* snowflake" });
@@ -66,5 +86,15 @@ describe("Bola's search, as the app runs it", () => {
     expect(namedFolder(" The same folder ")).toBeNull();
     expect(namedFolder(undefined)).toBeNull();
     expect(namedFolder("Q1 Finance")).toBe("Q1 Finance");
+  });
+
+  it("gives the address again when a link to where the page already is is pressed", () => {
+    const heard = vi.fn();
+    window.addEventListener("hashchange", heard);
+    window.history.replaceState(null, "", "#/candidates?folder=fld_a");
+    giveAgain("#/candidates?folder=fld_a");
+    giveAgain("#/candidates?folder=fld_b");
+    window.removeEventListener("hashchange", heard);
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });

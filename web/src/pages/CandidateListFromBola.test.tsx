@@ -48,4 +48,31 @@ describe("the candidates page opened from Bola (1.250.0)", () => {
     expect(post).not.toHaveBeenCalledWith("/v1/candidates/search", expect.anything());
     expect(await screen.findAllByText("Data engineers – Snowflake")).not.toHaveLength(0);
   });
+
+  it("already on the page, Open in search runs Bola's search and Open folder opens the folder", async () => {
+    window.location.hash = "#/candidates";
+    const get = vi.spyOn(api, "GET").mockImplementation(answer());
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
+    renderWithClient(<CandidateList canFolders meId="usr_1" />);
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", expect.anything()); });
+    window.location.hash = "#/candidates?boolean=snowflake";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/candidates/search", expect.anything()); });
+    expect(sentBody(post)).toMatchObject({ boolean: "snowflake" });
+    window.location.hash = `#/candidates?folder=${FOLDER}`;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { folder: FOLDER } } }); });
+  });
+
+  it("Open in search looks through everyone, not the folder opened last on this device", async () => {
+    localStorage.setItem("hiringplug.folder.candidate", FOLDER);
+    window.location.hash = "#/candidates?boolean=snowflake";
+    vi.spyOn(api, "GET").mockImplementation(answer());
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
+    renderWithClient(<CandidateList canFolders meId="usr_1" />);
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/candidates/search", expect.anything()); });
+    expect(await screen.findAllByText("Data engineers – Snowflake")).not.toHaveLength(0); // the folders are known
+    await waitFor(() => { expect(sentBody(post, post.mock.calls.length - 1)).toMatchObject({ boolean: "snowflake" }); });
+    for (let i = 0; i < post.mock.calls.length; i++) expect(sentBody(post, i)).not.toHaveProperty("folderId");
+  });
 });

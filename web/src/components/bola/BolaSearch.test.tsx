@@ -60,6 +60,8 @@ async function openChat(permissions: Permission[]) {
 }
 
 const RECRUITER: Permission[] = ["assistant:use", "candidates:read", "folders:use"];
+const ARIF = [{ label: "Candidate 1", candidateId: "cand_arif", name: "Arif Rahman" }];
+const folderOffer = async (chat: HTMLElement) => (await within(chat).findByText(/^Add/, { selector: ".bola-action-what" })).closest("li") as HTMLElement;
 const callsTo = (post: ReturnType<typeof posts>, path: string) => post.mock.calls.filter((c) => c[0] === path).map((c) => (c[1] as { body?: unknown }).body);
 
 describe("Bola searches and shortlists into a folder", () => {
@@ -148,19 +150,68 @@ describe("Bola searches and shortlists into a folder", () => {
     await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added to Data engineers – Snowflake", folderId: FOLDER }]); });
   });
 
-  it("never adds to another folder than the one named: they choose when they have none by that name", async () => {
+  it("a folder named that they have not: the one this chat saved to last, and says so", async () => {
     folders = [folder(Q1, "Q1 Finance"), folder(FOLDER, "Data engineers – Snowflake")];
     const people = [{ label: "Candidate 1", candidateId: "cand_arif", name: "Arif Rahman" }];
     items = [
       answer("asa_2", [{ kind: "folder", label: "Candidate 1", candidateId: "cand_arif", text: "", folder: "Q2 Tech" }], people),
       answer("asa_1", [search({ done: "Saved 10 to Data engineers – Snowflake", folderId: FOLDER })]),
     ];
+    posts();
+    const chat = await openChat(RECRUITER);
+    const offer = await folderOffer(chat);
+    expect(await within(offer).findByText("You have no folder called “Q2 Tech”: this is the one this chat saved to last.")).toBeTruthy();
+    expect(within(offer).getByText("Data engineers – Snowflake", { selector: "strong" })).toBeTruthy();
+  });
+
+  it("knows the folder named with a hyphen for the en dash its name has", async () => {
+    folders = [folder(Q1, "Q1 Finance"), folder(FOLDER, "Data engineers – Snowflake")];
+    items = [answer("asa_2", [{ kind: "folder", label: "Candidate 1", candidateId: "cand_arif", text: "", folder: "Data engineers - Snowflake" }], ARIF)];
     const post = posts();
     const chat = await openChat(RECRUITER);
-    const offer = (await within(chat).findByText(/^Add/, { selector: ".bola-action-what" })).closest("li") as HTMLElement;
+    const offer = await folderOffer(chat);
+    await within(offer).findByText("Data engineers – Snowflake", { selector: "strong" });
+    fireEvent.click(within(offer).getByRole("button", { name: "Add to folder" }));
+    await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added to Data engineers – Snowflake", folderId: FOLDER }]); });
+  });
+
+  it("with no folder meant, picks none for them: Add to folder waits for their choice", async () => {
+    folders = [folder(Q1, "Q1 Finance"), folder(FOLDER, "Data engineers – Snowflake")];
+    items = [answer("asa_2", [{ kind: "folder", label: "Candidate 1", candidateId: "cand_arif", text: "", folder: "Q2 Tech" }], ARIF)];
+    const post = posts();
+    const chat = await openChat(RECRUITER);
+    const offer = await folderOffer(chat);
     expect(await within(offer).findByText("You have no folder called “Q2 Tech”: choose one.")).toBeTruthy();
-    expect(within(offer).queryByText("Data engineers – Snowflake", { selector: "strong" })).toBeNull();
+    expect(within(offer).getByLabelText<HTMLSelectElement>("Your folder").value).toBe("");
+    expect(within(offer).getByRole<HTMLButtonElement>("button", { name: "Add to folder" }).disabled).toBe(true);
     fireEvent.change(within(offer).getByLabelText("Your folder"), { target: { value: Q1 } });
+    fireEvent.click(within(offer).getByRole("button", { name: "Add to folder" }));
+    await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added to Q1 Finance", folderId: Q1 }]); });
+  });
+
+  it("that folder on an older offer is the one saved before it, never one saved later", async () => {
+    folders = [folder(Q1, "Q1 Finance"), folder(FOLDER, "Data engineers – Snowflake")];
+    items = [
+      answer("asa_3", [search({ done: "Saved 10 to Data engineers – Snowflake", folderId: FOLDER })]),
+      answer("asa_2", [{ kind: "folder", label: "Candidate 1", candidateId: "cand_arif", text: "" }], ARIF),
+      answer("asa_1", [search({ done: "Saved 5 to Q1 Finance", folderId: Q1 })]),
+    ];
+    posts();
+    const chat = await openChat(RECRUITER);
+    const offer = await folderOffer(chat);
+    expect(await within(offer).findByText("Q1 Finance", { selector: "strong" })).toBeTruthy();
+  });
+
+  it("takes their own folder before a colleague's of the same name, and says when one is shared", async () => {
+    const SHARED = "fld_01jbz6w0m0k8q9x2r3s4t5v6w9";
+    folders = [folder(SHARED, "Q1 Finance", false), folder(Q1, "Q1 Finance")];
+    items = [answer("asa_2", [{ kind: "folder", label: "Candidate 1", candidateId: "cand_arif", text: "", folder: "Q1 Finance" }], ARIF)];
+    const post = posts();
+    const chat = await openChat(RECRUITER);
+    const offer = await folderOffer(chat);
+    await within(offer).findByText("Q1 Finance", { selector: "strong" });
+    expect(within(offer).getByRole("option", { name: "Q1 Finance (shared with you)" })).toBeTruthy();
+    expect(within(offer).queryByText(/\(shared with you\)/, { selector: ".bola-action-what" })).toBeNull();
     fireEvent.click(within(offer).getByRole("button", { name: "Add to folder" }));
     await waitFor(() => { expect(callsTo(post, "/v1/assistant/answers/{answerId}/actions/{index}/done")).toEqual([{ said: "Added to Q1 Finance", folderId: Q1 }]); });
   });

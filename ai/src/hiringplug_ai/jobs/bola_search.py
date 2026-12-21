@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 
 from ..contracts import AssistantActionKind, AssistantProposal, AssistantSearch
+from . import bola_boolean
 
 MAX_BOOLEAN = 1000  # the advanced search's limits
 MAX_PLACE = 100
@@ -40,33 +41,11 @@ was saved to (empty when you cannot tell):
 DO folder | Candidate 3 | Data engineers - Snowflake"""
 
 LABEL = re.compile(r"^Candidate \d{1,3}$")
-FENCE = re.compile(r"[`]+")
 
 
 def clean_boolean(text: str) -> str:
-    """The boolean as the advanced search takes it: on one line, without code
-    marks; with unbalanced parentheses or quotes (which the search refuses),
-    its words alone (each must then appear)."""
-    s = " ".join(FENCE.sub("", text).split())
-    if not balanced(s):
-        s = " ".join(re.sub(r'[()"]', " ", s).split())
-    s = s[:MAX_BOOLEAN].strip()
-    return s if balanced(s) else " ".join(re.sub(r'[()"]', " ", s).split())
-
-
-def balanced(s: str) -> bool:
-    """Whether every parenthesis closes (outside quotes) and every quote does."""
-    depth, quoted = 0, False
-    for c in s:
-        if c == '"':
-            quoted = not quoted
-        elif not quoted and c == "(":
-            depth += 1
-        elif not quoted and c == ")":
-            depth -= 1
-            if depth < 0:
-                return False
-    return depth == 0 and not quoted
+    """The boolean as the advanced search takes it (bola_boolean): never one it refuses."""
+    return bola_boolean.clean(text)
 
 
 def search_offer(parts: list[str]) -> AssistantProposal | None:

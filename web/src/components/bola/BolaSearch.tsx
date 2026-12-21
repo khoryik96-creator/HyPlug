@@ -9,7 +9,7 @@ import { api, type Permission, unwrap } from "../../api/client";
 import { candidatesKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { type Saved, SavedLine, SaveToFolder } from "./BolaSaveFolder";
-import { type BolaSearchSpec, foundSummary, searchBody, searchHref, SHOWN, titleLine, whyLine } from "./bolaFound";
+import { type BolaSearchSpec, foundSummary, giveAgain, searchBody, searchHref, SHOWN, titleLine, whyLine } from "./bolaFound";
 import "./bolaShortlist.css";
 
 export function BolaSearch({ spec, name, named, done, folderId, permissions, onSaved }: {
@@ -37,7 +37,7 @@ export function BolaSearch({ spec, name, named, done, folderId, permissions, onS
     <div className="bola-search" aria-label="Who Bola found">
       <p className="bola-search-head">
         {found.isPending ? <span role="status">Searching HyPlug…</span> : <strong>{foundSummary(hits.length)}</strong>}
-        <a href={searchHref(spec)} title={`Opens the Candidates page searching ${what}`}>Open in search</a>
+        <a href={searchHref(spec)} onClick={() => { giveAgain(searchHref(spec)); }} title={`Opens the Candidates page searching ${what}`}>Open in search</a>
       </p>
       {hits.length > 0 && (
         <ol className="bola-search-hits">

@@ -3,8 +3,11 @@
 // the Candidates page's own search, so only those they may see are found; the
 // top ones show under the answer, with Open in search and Save to folder.
 // Nothing leaves HyPlug: no export, download or file.
+import { useEffect } from "react";
+
 import type { Schemas } from "../../api/client";
-import type { SearchState } from "../search/candidateSearch";
+import { hashParam } from "../../hashQuery";
+import { EMPTY, type SearchState } from "../search/candidateSearch";
 
 export type BolaSearchSpec = Schemas["AssistantSearch"];
 type Hit = Schemas["CandidateSearchHit"];
@@ -52,6 +55,28 @@ export function searchFromHash(empty: SearchState, hash = window.location.hash):
   return boolean || location ? { ...empty, boolean, location } : null;
 }
 
+/**
+ * The Candidates page already open when Bola's Open in search or Open folder
+ * is pressed (the route stays): its search becomes the one given, and a folder
+ * given shows everyone in it, with no search left over.
+ */
+export function useBolaAddress(apply: (s: SearchState) => void) {
+  useEffect(() => {
+    const given = () => {
+      const s = searchFromHash(EMPTY);
+      if (s) apply(s);
+      else if (hashParam("folder")) apply(EMPTY);
+    };
+    window.addEventListener("hashchange", given);
+    return () => { window.removeEventListener("hashchange", given); };
+  }, [apply]);
+}
+
+/** A link to where the page already is moves nothing: pressing it gives that address again. */
+export function giveAgain(href: string) {
+  if (window.location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
 /** "Data Engineer at Synthetic Data Co", the title or company alone, or "". */
 export function titleLine(c: Hit["candidate"]): string {
   const title = c.currentTitle?.trim() ?? "", company = c.currentCompany?.trim() ?? "";
@@ -74,20 +99,32 @@ export function whyLine(h: Hit, most = 110): string {
   return h.matchedIn.includes("profile") ? "Their profile matches the search" : "";
 }
 
-/** The folder saved to last in this chat (answers newest first): "that folder". */
-export function lastFolder(answers: Answer[] | undefined): string | undefined {
-  for (const a of answers ?? []) {
+/**
+ * "That folder": the one saved to last in this chat before the answer
+ * `before` (answers newest first), never one saved after it; with no
+ * `before`, in the whole chat.
+ */
+export function lastFolder(answers: Answer[] | undefined, before?: string): string | undefined {
+  const list = answers ?? [];
+  const at = before === undefined ? -1 : list.findIndex((a) => a.id === before);
+  if (before !== undefined && at < 0) return undefined; // not in this chat
+  for (const a of list.slice(at + 1)) {
     const id = [...a.actions].reverse().find((x) => x.folderId)?.folderId;
     if (id) return id;
   }
   return undefined;
 }
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A name as compared: any dash a hyphen, spaces as one, any case ("Data engineers – Snowflake" is "data engineers - snowflake"). */
+const sameName = (s: string) => s.replace(/\s*[-\u2010-\u2015\u2212]\s*/g, " - ").replace(/\s+/g, " ").trim().toLowerCase();
 
-/** The folder an offer means: the one named (by its name), else the chat's last, else none. */
+/**
+ * The folder an offer means: the one named (by its name, their own before a
+ * colleague's shared with them), else the chat's last, else none.
+ */
 export function pickFolder(folders: Folder[], named?: string | null, last?: string): Folder | undefined {
-  return (named ? folders.find((f) => same(f.name, named)) : undefined) ?? folders.find((f) => f.id === last);
+  const called = named ? folders.filter((f) => sameName(f.name) === sameName(named)) : [];
+  return called.find((f) => f.mine) ?? called[0] ?? folders.find((f) => f.id === last);
 }
 
 /** The folder an offer names; null for none or "that folder" (the chat's last). */

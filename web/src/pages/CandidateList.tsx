@@ -33,7 +33,7 @@ import { useOwners, useOwnersChip } from "../components/OwnerFilter";
 import { type FilterChip, FilterChips, FiltersPill } from "../components/search/ListFilters";
 import { DictateButton } from "../components/dictation/Dictate";
 import { useCan } from "../components/useCan";
-import { searchFromHash } from "../components/bola/bolaFound";
+import { searchFromHash, useBolaAddress } from "../components/bola/bolaFound";
 import { SortHeader } from "../components/SortHeader";
 
 /** Search and add candidates. */
@@ -54,6 +54,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   // Bola's Open in search (1.250.0) gives its search in the address; a folder opened from Bola shows everyone in it.
   const [fromBola] = useState(() => searchFromHash(EMPTY));
   const [adv, setAdv] = useState<SearchState>(() => fromBola ?? (hashParam("folder") ? EMPTY : loadSearch()));
+  useBolaAddress(setAdv);
   const [panel, setPanel] = useState(false);
   const [dropped, setDropped] = useState<{ files: File[]; at: number } | null>(null); // CVs dropped on the page
   // While an import is open, CVs dropped anywhere on the page join it (never

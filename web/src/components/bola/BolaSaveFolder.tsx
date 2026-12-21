@@ -9,9 +9,10 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey, foldersKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { useFolderList } from "../folders/useFolders";
-import { folderHref, lastFolder, namedFolder, pickFolder, SAVE_MOST, SHOWN } from "./bolaFound";
+import { folderHref, giveAgain, lastFolder, namedFolder, pickFolder, SAVE_MOST, SHOWN } from "./bolaFound";
 
 type Answer = Schemas["AssistantAnswer"];
+type Folder = Schemas["Folder"];
 const chatKey = assistantAnswersKey("chat", "me");
 
 export type Saved = { said: string; folderId: string };
@@ -51,7 +52,7 @@ export function useMarkDone(answerId: string | undefined, index: number) {
 
 /** What was saved, with the folder to open. */
 export function SavedLine({ said, folderId }: { said: string; folderId?: string | null }) {
-  return <p className="bola-action-done" role="status">✓ {said}{folderId && <> · <a href={folderHref(folderId)}>Open folder</a></>}</p>;
+  return <p className="bola-action-done" role="status">✓ {said}{folderId && <> · <a href={folderHref(folderId)} onClick={() => { giveAgain(folderHref(folderId)); }}>Open folder</a></>}</p>;
 }
 
 /**
@@ -68,7 +69,7 @@ export function SaveToFolder({ ids, name, named, onSaved }: { ids: string[]; nam
   const where = into ?? (known ? "existing" : "new");
   const [title, setTitle] = useState(named && !known ? named : name);
   const [chosen, setChosen] = useState("");
-  const folderId = chosen || known?.id || mine[0]?.id || "";
+  const folderId = chosen || known?.id || "";
   const total = Math.min(ids.length, SAVE_MOST); // "all found, up to 50"
   const counts = [...[SHOWN, 20].filter((n) => n < total), total];
   const countLabel = (n: number) => (n < total ? `Top ${String(n)}` : ids.length > SAVE_MOST ? `Top ${String(n)}` : `All ${String(n)}`);
@@ -103,9 +104,7 @@ export function SaveToFolder({ ids, name, named, onSaved }: { ids: string[]; nam
           {mine.length === 0 && folders.data ? " One of mine (you have none yet)" : " One of my folders"}
         </label>
         {where === "existing" && mine.length > 0 && (
-          <select aria-label="Your folder" value={folderId} onChange={(e) => { setChosen(e.target.value); }}>
-            {mine.map((f) => <option key={f.id} value={f.id}>{f.name}{f.mine ? "" : " (shared with you)"}</option>)}
-          </select>
+          <FolderSelect folders={mine} value={folderId} onChange={setChosen} />
         )}
       </fieldset>
       <label className="bola-save-count">How many
@@ -114,7 +113,7 @@ export function SaveToFolder({ ids, name, named, onSaved }: { ids: string[]; nam
         </select>
       </label>
       <div className="bola-save-buttons">
-        <button type="submit" className="small" disabled={save.isPending}>{save.isPending ? "Saving…" : `Save ${String(count)}`}</button>
+        <button type="submit" className="small" disabled={save.isPending || (where === "existing" && !folderId)}>{save.isPending ? "Saving…" : `Save ${String(count)}`}</button>
         <button type="button" className="secondary small" disabled={save.isPending} onClick={() => { setOpen(false); }}>Cancel</button>
       </div>
       <ErrorMessage error={folders.error ?? save.error} />
@@ -131,10 +130,10 @@ export function BolaFolderAdd({ a, answerId, index, name, mayUse }: { a: Schemas
   const folders = useFolderList("candidate", mayUse && !a.done);
   const mine = folders.data ?? [];
   const named = namedFolder(a.folder);
-  // A folder named that they have not: none meant, so never the wrong one.
-  const meant = named ? pickFolder(mine, named) : pickFolder(mine, null, lastFolder(client.getQueryData<Answer[]>(chatKey)));
+  // The folder named, else the one this chat saved to before this answer; else none until they choose.
+  const meant = pickFolder(mine, named, lastFolder(client.getQueryData<Answer[]>(chatKey), answerId));
   const [chosen, setChosen] = useState("");
-  const folderId = chosen || meant?.id || mine[0]?.id || "";
+  const folderId = chosen || meant?.id || "";
   const [saved, setSaved] = useState<Saved | null>(null);
   const mark = useMarkDone(answerId, index);
   const add = useMutation({
@@ -151,17 +150,17 @@ export function BolaFolderAdd({ a, answerId, index, name, mayUse }: { a: Schemas
   const who = <a href={`#/candidates/${a.candidateId}`}>{name}</a>;
   return (
     <li className="bola-action">
-      <p className="bola-action-what">Add {who} to {meant ? <strong>{meant.name}</strong> : "a folder"}</p>
-      {!done && named && !meant && mine.length > 0 && <p className="muted small">You have no folder called “{named}”: choose one.</p>}
+      <p className="bola-action-what">Add {who} to {meant ? <><strong>{meant.name}</strong>{shared(meant)}</> : "a folder"}</p>
+      {!done && named && mine.length > 0 && !pickFolder(mine, named) && (
+        <p className="muted small">You have no folder called “{named}”: {meant ? "this is the one this chat saved to last" : "choose one"}.</p>
+      )}
       {done ? <SavedLine said={done} folderId={a.folderId ?? saved?.folderId} />
         : !mayUse ? <p className="muted small">Your role cannot use folders.</p>
           : folders.data && mine.length === 0 ? <p className="muted small">You have no folders yet: ask me to search and save some first.</p>
             : (
               <div className="bola-save-buttons">
                 {(!meant || mine.length > 1) && (
-                  <select aria-label="Your folder" value={folderId} onChange={(e) => { setChosen(e.target.value); }}>
-                    {mine.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                  </select>
+                  <FolderSelect folders={mine} value={folderId} onChange={setChosen} />
                 )}
                 <button type="button" className="secondary small" disabled={add.isPending || !folderId} onClick={() => { add.mutate(); }}>
                   {add.isPending ? "Working…" : "Add to folder"}
@@ -170,5 +169,17 @@ export function BolaFolderAdd({ a, answerId, index, name, mayUse }: { a: Schemas
             )}
       <ErrorMessage error={folders.error ?? add.error} />
     </li>
+  );
+}
+
+const shared = (f: Folder) => (f.mine ? "" : " (shared with you)");
+
+/** Their folders to choose from: none chosen at first, never one picked for them. */
+function FolderSelect({ folders, value, onChange }: { folders: Folder[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <select aria-label="Your folder" value={value} onChange={(e) => { onChange(e.target.value); }}>
+      {value === "" && <option value="" disabled>Choose a folder</option>}
+      {folders.map((f) => <option key={f.id} value={f.id}>{f.name}{shared(f)}</option>)}
+    </select>
   );
 }
