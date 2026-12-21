@@ -23,6 +23,8 @@
 .office-frame > div, .office-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .office-editor > .error { margin: 0.6rem 1rem 0; } /* why it did not open: off the window's edge */
 .edit-hint.office-not-saved { border-color: #f0c36d; background: #fff8e6; }
+/* Changes kept from an earlier edit, opened in place of the CV (1.240.1): told before anything is changed. */
+.office-kept-note { border: 1px solid #f0c36d; background: #fff8e6; border-radius: 8px; padding: 0.4rem 0.7rem; }
 
 /* A formatted CV made before editing came in. */
 .edit-hint { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; background: var(--accent-soft); border: 1px solid #d8cdf7; border-radius: 10px; padding: 0.45rem 0.6rem 0.45rem 0.85rem; margin: 0.5rem 0; font-size: 0.9rem; }

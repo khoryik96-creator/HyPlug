@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const deleteTargets = `-- name: DeleteTargets :exec
@@ -141,7 +142,7 @@ func (q *Queries) ListTargets(ctx context.Context) ([]ActivityTarget, error) {
 }
 
 const listTypedForecasts = `-- name: ListTypedForecasts :many
-SELECT application_id, stage, version, amount::text AS amount, currency FROM forecast_typed
+SELECT application_id, stage, version, amount::text AS amount, currency, typed_at FROM forecast_typed
 `
 
 type ListTypedForecastsRow struct {
@@ -150,6 +151,7 @@ type ListTypedForecastsRow struct {
 	Version       int32
 	Amount        string
 	Currency      string
+	TypedAt       time.Time
 }
 
 // Forecasts typed over the worked-out ones (none without placements.fees:read).
@@ -168,6 +170,7 @@ func (q *Queries) ListTypedForecasts(ctx context.Context) ([]ListTypedForecastsR
 			&i.Version,
 			&i.Amount,
 			&i.Currency,
+			&i.TypedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -111,7 +111,8 @@ type Line struct {
 	Worked                                      *big.Rat // Fee at the stage's weight; nil with no fee
 	Expected                                    *big.Rat // what counts: Typed's amount, else Worked
 	Percent                                     int
-	FromPlacement                               bool // else from the client's terms
+	FromPlacement                               bool      // else from the client's terms
+	FeeSetAt                                    time.Time // when the placement's fee was last set (FromPlacement)
 	Typed                                       bool
 	Gap                                         string // why no fee could be worked out ("" when one was)
 }
@@ -122,15 +123,22 @@ type Typed struct {
 	ApplicationID, Stage, Currency string
 	Version                        int
 	Amount                         *big.Rat
+	TypedAt                        time.Time
 }
 
 // ApplyTyped counts t instead of l's worked-out forecast, until the
 // candidate is moved (moved away and back, or a client's answer taken back,
 // it is worked out again: every move raises the version) and
 // while, when a fee was worked out, it is in the fee's currency. It reports
-// whether it applied.
+// whether it applied. One typed before the fee the line counts was set on
+// its placement (the placement recorded, or its fee set or changed since) no
+// longer applies: neither moves the candidate, and the fee agreed is what
+// counts.
 func ApplyTyped(l *Line, t Typed) bool {
 	if t.Amount == nil || t.Stage != l.Stage || t.Version != l.Version || (l.Fee != nil && t.Currency != l.Currency) {
+		return false
+	}
+	if l.FromPlacement && t.TypedAt.Before(l.FeeSetAt) {
 		return false
 	}
 	l.Expected, l.Currency, l.Typed = new(big.Rat).Set(t.Amount), t.Currency, true

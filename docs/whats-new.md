@@ -24,6 +24,11 @@ number is not the top one here.
 - Bola remembers who you are talking about: after a drop or a question about someone, "her", "them", "which one" and "the one I dropped" follow on, also after a reload, on another page or in Owl. Try: drop a candidate, open another candidate, ask "her notice period?".
 - Bola never exports: no CSV, spreadsheet, table or file, and at most 10 records in an answer; for more it points to Export on the list, if your role may. It also keeps more of the chat, asks two quick drops in turn and can say when you last called a candidate.
 
+## 1.240.1
+
+- Opening a CV in the Word editor that holds someone's unsaved changes now says whose they are, and closing it without a change no longer saves them in your name. A late save from an earlier edit no longer upsets the edit open now.
+- A forecast typed before the placement's fee was recorded gives way to that fee. A second Update from LinkedIn after correcting the page no longer leaves the wrong page's country.
+
 ## 1.240.0
 
 - Find HR people searches LinkedIn by the company's saved LinkedIn page, so a company LinkedIn names differently no longer stops it. After you press Find HR people the page always ends with results or a clear message. Update the LinkedIn companion to 1.24.0.

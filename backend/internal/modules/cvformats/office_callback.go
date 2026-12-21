@@ -163,9 +163,11 @@ const officeStateOpen = "open"
 
 // closedAsWas records the current edit closed with no change. When what was
 // open is an edit kept from before (not saved: no room beside an uploaded CV,
-// the editor's or the server's trouble, a blind CV showing the candidate), it
-// is saved now, checked again as any edit is: closing it is how its message
-// says to save it.
+// the editor's or the server's trouble, a blind CV showing the candidate),
+// and the person whose changes they are opened this edit, it is saved now,
+// checked again as any edit is: closing it is how its message tells them to
+// save it. Opened by others only (to read the CV, say), it stays kept: no
+// one saves, nor is named as the editor of, changes they did not make.
 func (s *Service) closedAsWas(ctx context.Context, c officeClaims, cb officeCallback) error {
 	var kept []byte
 	err := database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
@@ -177,32 +179,30 @@ func (s *Service) closedAsWas(ctx context.Context, c officeClaims, cb officeCall
 		if err != nil {
 			return err
 		}
-		if edit.DocKey != c.Key || edit.State != officeStateOpen || !edit.Kept {
-			return nil // an earlier edit, one ended or being saved, or nothing kept
+		if edit.DocKey != c.Key || edit.State != officeStateOpen {
+			return nil // an earlier edit, or one ended or being saved
 		}
-		kept, err = q.KeptOfficeEdit(ctx, c.Document)
-		if database.IsNoRows(err) {
+		if edit.Kept && edit.KeptByOpened {
+			kept, err = q.KeptOfficeEdit(ctx, c.Document)
+			if err == nil {
+				// Being saved from now, under the same lock: no one opening it
+				// meanwhile joins this edit (they wait for the save, OFFICE_SAVING).
+				return setOfficeEdit(ctx, q, c.Document, officeStateSaving, nil, "")
+			}
+			if !database.IsNoRows(err) {
+				return err
+			}
 			kept = nil
-			return nil
 		}
-		if err != nil {
-			return err
-		}
-		// Being saved from now, under the same lock: no one opening it
-		// meanwhile joins this edit (they wait for the save, OFFICE_SAVING).
-		return setOfficeEdit(ctx, q, c.Document, officeStateSaving, nil, "")
+		return setOfficeEdit(ctx, q, c.Document, string(api.OfficeEditStateUnchanged), nil, "")
 	})
-	if err != nil {
+	if err != nil || kept == nil {
 		return err
-	}
-	if kept == nil {
-		return s.endOfficeEdit(ctx, c, string(api.OfficeEditStateUnchanged), "")
 	}
 	return s.saveOfficeData(ctx, c, cb, kept, false, true)
 }
 
-// endOfficeEdit records the current edit's end without a file: unchanged
-// (still not saved, when an edit is kept from before), or failed.
+// endOfficeEdit records the current edit's end without a file (failed).
 func (s *Service) endOfficeEdit(ctx context.Context, c officeClaims, state, message string) error {
 	return database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -215,9 +215,6 @@ func (s *Service) endOfficeEdit(ctx context.Context, c officeClaims, state, mess
 		}
 		if edit.DocKey != c.Key || (edit.State != officeStateOpen && edit.State != officeStateSaving) {
 			return nil // an earlier edit, or one already ended
-		}
-		if state == string(api.OfficeEditStateUnchanged) && edit.Kept {
-			state, message = string(api.OfficeEditStateRefused), officeStillKept
 		}
 		return setOfficeEdit(ctx, q, c.Document, state, nil, message)
 	})

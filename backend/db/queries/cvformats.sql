@@ -116,18 +116,21 @@ ON CONFLICT (tenant_id, document_id) DO UPDATE
       last_saved_document_id = CASE WHEN office_edit.state = 'open' THEN office_edit.last_saved_document_id ELSE office_edit.saved_document_id END,
       last_message = CASE WHEN office_edit.state = 'open' THEN office_edit.last_message
                           WHEN office_edit.state = 'saving' THEN @stale_message::text ELSE office_edit.message END,
+      -- Whether the person whose changes are kept opened this edit (joined, or opened it anew).
+      kept_by_opened = coalesce(office_edit.kept_by = app_current_user(), false)
+                       OR (office_edit.state = 'open' AND office_edit.kept_by_opened),
       state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
 RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message;
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message, kept_by;
 
 -- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message, kept_by
 FROM office_edit WHERE document_id = @document_id;
 
 -- name: LockOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key, kept_by, kept_by_opened, last_saved_key
 FROM office_edit WHERE document_id = @document_id FOR UPDATE;
 
 -- name: SetOfficeEdit :exec
@@ -138,12 +141,24 @@ WHERE document_id = @document_id;
 -- saved once); NULL: a kept edit saved, which no answer of the editor's is.
 -- name: OfficeEditSaved :exec
 UPDATE office_edit SET state = 'saved', saved_document_id = @saved_document_id, saved_key = @doc_key, message = NULL,
-  kept_docx = NULL, updated_at = now()
+  kept_docx = NULL, kept_by = NULL, kept_by_opened = false, updated_at = now()
 WHERE document_id = @document_id;
 
--- An edit not saved, kept to open again in its place (NULL: none kept).
+-- A late answer for an edit that has ended, saved: its key (the same answer
+-- again is saved once), and, for the edit before the current one (last_key),
+-- how that edit went, never the current one's outcome.
+-- name: OfficeLateEditSaved :exec
+UPDATE office_edit SET last_saved_key = @doc_key,
+  last_state = CASE WHEN last_key = @doc_key THEN 'saved' ELSE last_state END,
+  last_saved_document_id = CASE WHEN last_key = @doc_key THEN @saved_document_id ELSE last_saved_document_id END,
+  last_message = CASE WHEN last_key = @doc_key THEN NULL ELSE last_message END
+WHERE document_id = @document_id;
+
+-- An edit not saved, kept to open again in its place, with whose changes they
+-- are (kept_by); not yet opened by them (the edit open now, if any, opened
+-- what was kept before).
 -- name: KeepOfficeEdit :exec
-UPDATE office_edit SET kept_docx = sqlc.narg(kept_docx) WHERE document_id = @document_id;
+UPDATE office_edit SET kept_docx = @kept_docx, kept_by = sqlc.narg(kept_by), kept_by_opened = false WHERE document_id = @document_id;
 
 -- name: KeptOfficeEdit :one
 SELECT kept_docx FROM office_edit WHERE document_id = @document_id AND kept_docx IS NOT NULL;

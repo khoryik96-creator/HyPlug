@@ -2419,6 +2419,9 @@ type OfficeEdit struct {
 	LastState           *string
 	LastSavedDocumentID *string
 	LastMessage         *string
+	KeptBy              *string
+	KeptByOpened        bool
+	LastSavedKey        *string
 }
 
 type OutlookAvailability struct {
