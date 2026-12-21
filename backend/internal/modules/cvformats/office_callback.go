@@ -162,9 +162,9 @@ func (s *Service) officeDone(ctx context.Context, c officeClaims, cb officeCallb
 const officeStateOpen = "open"
 
 // closedAsWas records the current edit closed with no change. When what was
-// open is an edit kept from before (not saved: no room beside an uploaded CV,
-// the editor's or the server's trouble, a blind CV showing the candidate),
-// and the person whose changes they are opened this edit, it is saved now,
+// open is an edit kept from before (not saved: the editor's or the server's
+// trouble, a blind CV showing the candidate), and the person whose changes
+// they are opened this edit, it is saved now,
 // checked again as any edit is: closing it is how its message tells them to
 // save it. Opened by others only (to read the CV, say), it stays kept: no
 // one saves, nor is named as the editor of, changes they did not make.

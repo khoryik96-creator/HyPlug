@@ -9,7 +9,7 @@ import { useEditCv } from "./useEditCv";
 
 const doc = { id: "doc_1", fileName: "Hyppies CV - Siti Aisyah.docx", source: "formatted" } as Schemas["Document"];
 const edit = (over: Partial<Schemas["OfficeEdit"]> = {}): Schemas["OfficeEdit"] => ({
-  documentId: "doc_1", key: "doc_1-a1", blind: false, uploaded: false, kept: false, keptBy: null, keptByYou: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
+  documentId: "doc_1", key: "doc_1-a1", blind: false, kept: false, keptBy: null, keptByYou: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
 });
 const editor: Schemas["OfficeEditor"] = {
   scriptUrl: "/office/web-apps/apps/api/documents/api.js",
@@ -116,16 +116,12 @@ describe("a formatted CV in the Word-like editor", () => {
     expect(screen.getByText(/checked for the candidate's name, email and phone/)).toBeTruthy();
   });
 
-  it("says an uploaded CV stays as it was, its edit saved beside it", async () => {
-    serve(edit({ editor, uploaded: true }));
-    await openIt();
-    expect(screen.getByText(/An uploaded CV: it stays as it was, and your changes are saved beside it as a new formatted CV/)).toBeTruthy();
-  });
-
-  it("says nothing of uploads for a CV HyPlug made", async () => {
+  it("says nothing of copies or uploads: an uploaded CV's edit is saved in its place, as any formatted CV's", async () => {
     serve(edit({ editor }));
     await openIt();
-    expect(screen.queryByText(/An uploaded CV/)).toBeNull();
+    expect(screen.queryByText(/uploaded CV/i)).toBeNull();
+    expect(screen.queryByText(/beside it|\(edited\)|new formatted CV/i)).toBeNull();
+    expect(document.querySelectorAll(".cv-editor-note")).toHaveLength(0);
   });
 
   it("says plainly why a formatted CV does not open", async () => {
