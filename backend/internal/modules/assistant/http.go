@@ -61,6 +61,7 @@ func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObje
 			q.WhatsNew = append(q.WhatsNew, WhatsNewEntry{Version: e.Version, Lines: e.Lines})
 		}
 	}
+	q.HowTo = howToFrom(b.HowTo)
 	a, names, err := h.svc.Ask(ctx, authz.MustFromContext(ctx), q)
 	if err != nil {
 		return nil, err

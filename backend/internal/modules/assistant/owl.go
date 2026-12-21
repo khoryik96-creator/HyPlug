@@ -133,6 +133,9 @@ func checkChat(q Question, errs *apperr.FieldErrors) {
 	if q.SubjectType != SubjectChat && q.OnPage != "" {
 		errs.Add("candidateId", "only for a chat (subjectType chat)")
 	}
+	if q.SubjectType != SubjectChat && len(q.HowTo) > 0 {
+		errs.Add("howTo", "only for a chat (subjectType chat)")
+	}
 	if q.SubjectType != SubjectChat && q.Screen != nil {
 		errs.Add("onScreen", "only for a chat (subjectType chat)")
 	}

@@ -68,7 +68,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
 			_, outright := AsksToFind(deref(q.Question))
 			about := aboutThem(desk.Read, deref(q.Question)) || AsksJobsFor(deref(q.Question))
-			if s.deps.Finder != nil && (!about || outright) {
+			if s.deps.Finder != nil && len(q.HowTo) == 0 && (!about || outright) { // "how do I find candidates…" is explained, not run (1.242.0)
 				found, err := s.deps.Finder.Find(ctx, tx, p, deref(q.Question), ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
@@ -119,6 +119,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	if q.Page == nil { // HyPlug's own chat: its What's new, when the question asks (1.235.0)
 		out.sections = append(out.sections, WhatsNewSections(q.WhatsNew)...)
 	}
+	out.sections = append(out.sections, HowToSections(q.HowTo, roleOf(p))...) // Bola and Owl, beside a page too (1.242.0)
 	out.names = desk.Names
 	// The earlier turns as the question is: the page's person and the candidates out of them (they were kept as typed).
 	person := PageIdentity(q.Page)
