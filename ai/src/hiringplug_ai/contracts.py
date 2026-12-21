@@ -275,6 +275,7 @@ class JobKind(StrEnum):
     aiprovider_check = "aiprovider.check"
     aiprovider_checked = "aiprovider.checked"
     aiprovider_reported = "aiprovider.reported"
+    assistant_answer_part = "assistant.answer_part"
     assistant_answered = "assistant.answered"
     assistant_ask = "assistant.ask"
     assistant_chat_expire = "assistant.chat_expire"
@@ -1309,6 +1310,21 @@ class AssistantAnsweredJob(BaseModel):
             max_length=5,
         ),
     ] = None
+    records: Annotated[
+        list[AssistantRecordName] | None,
+        Field(
+            description="The ask job's records, handed back unchanged (Bola never exports, 1.241.0).",
+            max_length=500,
+        ),
+    ] = None
+
+
+class AssistantAnswerPartJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answerId: AssistantAnswerId
+    answer: Annotated[str, Field(max_length=20000, min_length=1)]
     records: Annotated[
         list[AssistantRecordName] | None,
         Field(
@@ -11699,7 +11715,12 @@ class AssistantAnswer(BaseModel):
     kind: AssistantKind
     question: Annotated[str | None, Field(...)]
     status: AssistantAnswerStatus
-    answer: Annotated[str | None, Field(...)]
+    answer: Annotated[
+        str | None,
+        Field(
+            description="The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done."
+        ),
+    ]
     error: Annotated[str | None, Field(...)]
     model: Annotated[str | None, Field(description="The AI model that answered.")]
     read: Annotated[

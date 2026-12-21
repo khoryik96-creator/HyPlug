@@ -24,6 +24,11 @@ number is not the top one here.
 - Bola learns from you: give any Bola or Owl answer a thumbs up or down, and after a thumbs down say what it should have said, such as "the notice period is in the CV" or "say it shorter". Your later questions like it are answered with that in mind.
 - Agency owners see what Bola learned in Settings › Bola: Approve a correction to use it for everyone at your agency, or Delete it. Names and numbers are taken out first, and a correction can never make Bola export records or show what your role may not see.
 
+## 1.243.0
+
+- Bola replies faster when you ask by voice: it starts reading its answer aloud as soon as the first sentence is written, instead of waiting for the whole answer. You hear it about 3 seconds sooner, about half the wait before.
+- Typed questions get the same: the answer appears sentence by sentence while Bola is still writing.
+
 ## 1.242.0
 
 - Ask Bola how to do something in HyPlug, or what something on the screen is, such as "how do I add my email signature?" or "what is the Bola icon beside the name?". It answers in a few steps from HyPlug's Help, and tells you when your role can't do it. Owl answers these too.

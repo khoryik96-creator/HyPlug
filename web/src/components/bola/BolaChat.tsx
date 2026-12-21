@@ -31,12 +31,15 @@ type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: 
 const chatKey = assistantAnswersKey("chat", "me");
 
 
-/** The chat's answers, oldest first, waiting ones asked again every 2 seconds. */
+/** While an answer is written, asked again this often (1.243.0: its sentences show and are read as they come; was 2 s). */
+export const ASK_EVERY_MS = 400;
+
+/** The chat's answers, newest first, asked again every ASK_EVERY_MS while one is being written. */
 export function useBolaChat(enabled: boolean) {
   return useQuery({
     queryKey: chatKey, enabled,
     queryFn: async () => unwrap(await api.GET("/v1/assistant/answers", { params: { query: { subjectType: "chat", subjectId: "me" } } })).items,
-    refetchInterval: (q) => (q.state.data?.some((a) => a.status === "queued") ? 2000 : false),
+    refetchInterval: (q) => (q.state.data?.some((a) => a.status === "queued") ? ASK_EVERY_MS : false),
   });
 }
 
@@ -112,10 +115,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f })),
   ].sort((a, b) => a.at - b.at);
   const newest = chat.data?.[0]?.status ?? null; // its answer coming in scrolls too
+  const written = chat.data?.[0]?.answer?.length ?? 0; // and so does each sentence of it (1.243.0)
   const restore = useRef<HTMLButtonElement>(null);
   // Focus follows: to the box when open, to the bar's Open button when folded (the Minimise button is gone).
   useEffect(() => { (minimised ? restore.current : box.current)?.focus(); }, [minimised]);
-  useEffect(() => { const b = body.current; if (b) b.scrollTop = b.scrollHeight; }, [count, newest, minimised]);
+  useEffect(() => { const b = body.current; if (b) b.scrollTop = b.scrollHeight; }, [count, newest, written, minimised]);
   // Folded to a bar, an answer that comes in shows as "New answer" until the chat is opened again.
   const [seen, setSeen] = useState({ newest, minimised, unseen: false }); // worked out while rendering, as React advises
   if (seen.newest !== newest || seen.minimised !== minimised) {
@@ -151,7 +155,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   };
   const other: BolaSide = side === "right" ? "left" : "right";
   const thinking = messages.some((m) => m.status === "queued");
-  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : thinking ? "Thinking…" : "Ready · drop a record or ask";
+  const writing = messages.some((m) => m.status === "queued" && m.answer); // its first sentences are in (1.243.0)
+  const mood = !status.data ? "" : unseen ? "New answer" : !enabled ? "No AI · open and /find work" : writing ? "Writing…" : thinking ? "Thinking…" : "Ready · drop a record or ask";
   const chevron = (d: string) => (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   );
@@ -197,7 +202,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
           <div key={m.id} className="bola-turn">
             {m.question && <p className="bola-msg you">{fromDrop.chip(m) && <span className="bola-chip">Dropped: {fromDrop.chip(m)}</span>}{m.question}</p>}
             <BolaSays>
-              {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">Thinking…</span><i /><i /><i /></p>}
+              {m.status === "queued" && m.answer && <BolaFold text={withNames(m.answer, m.people)} />}
+              {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">{m.answer ? "Still writing…" : "Thinking…"}</span><i /><i /><i /></p>}
               {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}
               {m.status === "done" && <><BolaFold text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} /><BolaFeedback answer={m} /></>}
             </BolaSays>

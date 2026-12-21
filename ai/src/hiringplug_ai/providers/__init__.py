@@ -17,6 +17,8 @@ never passed on: users see fixed messages.
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -52,6 +54,12 @@ UNNAMED = "Never say which AI model or company you are, and never name the AI th
 
 class Provider(Protocol):
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion: ...
+
+
+# What a server of one's own (vLLM, Ollama, a proxy) may answer when it
+# cannot stream, or does not know stream_options: the answer is asked for
+# whole instead (it did no work, so nothing is billed twice).
+NO_STREAMING = frozenset({400, 404, 405, 422, 501})
 
 
 @dataclass(frozen=True)
@@ -92,6 +100,10 @@ class OpenAICompatible:
             raise ProviderError("the AI provider refused the API key (check HP_AI_PROVIDER_KEY)")
         if response.status_code != httpx.codes.OK:
             raise ProviderError(f"the AI provider answered with HTTP {response.status_code}")
+        return self._read(response)
+
+    def _read(self, response: httpx.Response) -> Completion:
+        """A whole chat answer (JSON) read."""
         try:
             data = response.json()
             text = data["choices"][0]["message"]["content"]
@@ -104,6 +116,61 @@ class OpenAICompatible:
             )
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ProviderError("the AI provider's answer could not be read") from exc
+
+    def stream(
+        self, system: str, user: str, *, max_tokens: int, on_text: Callable[[str], None]
+    ) -> Completion:
+        """As complete, the text handed to on_text as it is written (stream.py)."""
+        from .stream import chat_chunks  # noqa: PLC0415 - stream.py imports this module
+
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        body = {
+            "model": self.model,
+            "messages": ([{"role": "system", "content": system}] if system else [])
+            + [{"role": "user", "content": user}],
+            "max_tokens": max_tokens,
+            "temperature": 0.2,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        deadline = time.monotonic() + self.timeout_seconds
+        plain = False
+        try:
+            with (
+                httpx.Client(
+                    timeout=self.timeout_seconds, transport=self.transport, follow_redirects=False
+                ) as client,
+                client.stream(
+                    "POST", self.base_url.rstrip("/") + "/chat/completions", json=body, headers=headers
+                ) as response,
+            ):
+                if response.status_code in NO_STREAMING:
+                    plain = True  # a server of one's own that does not stream: asked again, whole
+                elif response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+                    raise ProviderError("the AI provider is busy (rate limited); try again in a minute")
+                elif response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
+                    raise ProviderError("the AI provider refused the API key (check HP_AI_PROVIDER_KEY)")
+                elif response.status_code != httpx.codes.OK:
+                    raise ProviderError(f"the AI provider answered with HTTP {response.status_code}")
+                elif "event-stream" not in response.headers.get("content-type", ""):
+                    response.read()  # it answered whole, as if not asked to stream
+                    return self._read(response)
+                else:
+                    text, model, usage, _ = chat_chunks(response.iter_lines(), on_text, deadline)
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError(TIMED_OUT) from exc
+        except httpx.HTTPError as exc:
+            raise ProviderError("the AI provider could not be reached") from exc
+        if plain:
+            return self.complete(system, user, max_tokens=max_tokens)
+        return Completion(
+            text=text.strip(),
+            model=model or self.model,
+            input_tokens=int(usage.get("prompt_tokens") or 0),
+            output_tokens=int(usage.get("completion_tokens") or 0),
+        )
 
 
 def connect(access: AiAccess, secret: str, timeout_seconds: float) -> Provider:

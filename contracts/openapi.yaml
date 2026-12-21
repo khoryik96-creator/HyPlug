@@ -13215,6 +13215,7 @@ components:
         - aiprovider.check
         - aiprovider.checked
         - aiprovider.reported
+        - assistant.answer_part
         - assistant.answered
         - assistant.ask
         - assistant.chat_expire
@@ -13800,7 +13801,7 @@ components:
         kind: {$ref: '#/components/schemas/AssistantKind'}
         question: {type: string, nullable: true}
         status: {$ref: '#/components/schemas/AssistantAnswerStatus'}
-        answer: {type: string, nullable: true}
+        answer: {type: string, nullable: true, description: "The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done."}
         error: {type: string, nullable: true}
         model: {type: string, nullable: true, description: The AI model that answered.}
         read: {type: string, nullable: true, description: "What Catch me up read, in words (\"6 notes, 2 calls, 1 interview, 4 stage moves\"); null for other kinds."}
@@ -14181,6 +14182,21 @@ components:
           maxItems: 5
           description: "What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people."
           items: {$ref: '#/components/schemas/AssistantProposal'}
+        records:
+          type: array
+          maxItems: 500
+          description: The ask job's records, handed back unchanged (Bola never exports, 1.241.0).
+          items: {$ref: '#/components/schemas/AssistantRecordName'}
+    AssistantAnswerPartJob:
+      type: object
+      additionalProperties: false
+      required: [answerId, answer]
+      description: >
+        The answer so far, in whole sentences, without Bola's offer lines (1.243.0). Sent while the AI writes; dropped once the answer is done.
+
+      properties:
+        answerId: {$ref: '#/components/schemas/AssistantAnswerId'}
+        answer: {type: string, minLength: 1, maxLength: 20000}
         records:
           type: array
           maxItems: 500
@@ -27302,6 +27318,13 @@ x-jobs:
     payload: AiProviderReportedJob
     priority: high
     description: Save whether the provider answered an AI job's last call, for the notice shown when it is down (Go worker).
+  assistant.answer_part:
+    module: assistant
+    queue: core
+    payload: AssistantAnswerPartJob
+    priority: high
+    description: |
+      Show the first sentences of a Bola chat answer while the AI is still writing the rest (1.243.0), so they are on screen and read aloud sooner. Go worker; the whole answer follows with assistant.answered.
   assistant.answered:
     module: assistant
     queue: core

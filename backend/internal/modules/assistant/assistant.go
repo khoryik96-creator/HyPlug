@@ -163,7 +163,7 @@ func (m *Module) Forget(ctx context.Context, tx pgx.Tx, subjectType string, ids 
 
 // JobHandlers returns the handlers for the module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindAssistantAnswered: m.service.answered, api.JobKindAssistantEmailed: m.service.emailed,
+	return jobqueue.Handlers{api.JobKindAssistantAnswered: m.service.answered, api.JobKindAssistantAnswerPart: m.service.answerPart, api.JobKindAssistantEmailed: m.service.emailed,
 		api.JobKindAssistantChatExpire: m.service.chatExpired}
 }
 
