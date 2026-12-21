@@ -12,12 +12,15 @@ from __future__ import annotations
 # Go names the section with these exact words (assistant.HowToTitle).
 HOW_TO_TITLE = "HyPlug's Help (how to use HyPlug, in its own words)"
 
+# The sign HyPlug's Help joins places with, as its menus do (Settings, then Your account).
+ARROW = "\u203a"
+
 HOW_TO = f"""When they ask how to do something in HyPlug or Bola, where something is, whether they can, or
 what something on their screen is or does (an icon, a badge, a band, a link), answer from
 "{HOW_TO_TITLE}" only. For how to do something: start with where to go, then at most five short
 numbered steps, one action each, each on its own line. For what something is: say what it is and
 what it does in one or two sentences. Name each page, menu, button, icon and setting exactly as
-written there, with places joined by › (for example Settings › Your account). Never name a page,
+written there, with places joined by {ARROW} (for example Settings {ARROW} Your account). Never name a page,
 menu, button, setting, shortcut or feature that is not written there, and never guess one from
 other apps. When a part says their role may not use it, say so first in one sentence, give no
 steps, and say who can change it as written there. When it does not cover what they ask, or does
