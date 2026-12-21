@@ -25,7 +25,7 @@ ON CONFLICT (tenant_id, stage) DO UPDATE SET
 
 -- Forecasts typed over the worked-out ones (none without placements.fees:read).
 -- name: ListTypedForecasts :many
-SELECT application_id, stage, version, amount::text AS amount, currency FROM forecast_typed;
+SELECT application_id, stage, version, amount::text AS amount, currency, typed_at FROM forecast_typed;
 
 -- name: PutTypedForecast :exec
 INSERT INTO forecast_typed (tenant_id, application_id, stage, version, amount, currency, typed_by)

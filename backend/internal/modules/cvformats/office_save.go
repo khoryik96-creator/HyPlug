@@ -89,7 +89,7 @@ func (s *Service) saveOfficeData(ctx context.Context, c officeClaims, cb officeC
 	logx.From(ctx).Error("office edit not saved", "document_id", c.Document, "error", err)
 	octx, done := outcomeCtx(ctx)
 	defer done()
-	return s.keepOfficeFile(octx, c, data, string(api.OfficeEditStateFailed), officeServerErr, "error")
+	return s.keepOfficeFile(octx, c, cb, data, again, string(api.OfficeEditStateFailed), officeServerErr, "error")
 }
 
 // officeOutcomeTimeout is the time given to record how a save ended (kept,
@@ -115,7 +115,7 @@ func (s *Service) startSaving(ctx context.Context, c officeClaims) (dup bool, er
 		if err != nil {
 			return err
 		}
-		if edit.SavedKey != nil && *edit.SavedKey == c.Key {
+		if savedAlready(edit, c.Key) {
 			dup = true // said again: saved already
 			return nil
 		}
@@ -139,11 +139,15 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if err != nil {
 		return nil, err
 	}
-	if edit.SavedKey != nil && *edit.SavedKey == c.Key {
+	if savedAlready(edit, c.Key) {
 		return func() {}, nil // said again: saved already (nothing to undo)
 	}
+	editor, err := s.changedBy(ctx, tx, cb, edit, again)
+	if err != nil {
+		return nil, err
+	}
 	notSaved := func(state, message, why string) (func(), error) {
-		return nil, keepOfficeIn(ctx, tx, q, c, edit, data, state, message, why)
+		return nil, keepOfficeIn(ctx, tx, q, c, edit, data, editor, state, message, why)
 	}
 	if keepOnly {
 		return notSaved(string(api.OfficeEditStateFailed), officeEditorErr, "editor")
@@ -176,10 +180,6 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 			return notSaved(string(api.OfficeEditStateRefused), why, "identity")
 		}
 	}
-	editor, err := s.officeEditor(ctx, tx, cb, edit.OpenedBy)
-	if err != nil {
-		return nil, err
-	}
 	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor}
 	var docID string
 	var undo func()
@@ -211,16 +211,39 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	}); err != nil {
 		return undo, err
 	}
-	savedKey := &c.Key // the editor's same answer again is saved once
-	if again {
-		savedKey = nil // a kept edit, closed unchanged: a later answer for this key (someone who joined it) is still saved
-	}
-	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: savedKey}); err != nil {
+	if edit.DocKey == c.Key {
+		savedKey := &c.Key // the editor's same answer again is saved once
+		if again {
+			savedKey = nil // a kept edit, closed unchanged: a later answer for this key (someone who joined it) is still saved
+		}
+		if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: savedKey}); err != nil {
+			return undo, err
+		}
+	} else if err := q.OfficeLateEditSaved(ctx, store.OfficeLateEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
+		// A late answer for an edit that has ended (the CV opened again since):
+		// saved once (its key kept: the editor says it again when unsure it was
+		// heard), and told as that edit's outcome when it is the one before the
+		// current (last_*), never as the current edit's, which goes on as it is.
 		return undo, err
 	}
 	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", c.Document, "uploaded", f.uploaded)
 	changes["documentId"] = docID
 	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: changes})
+}
+
+// savedAlready tells an answer for key that was saved already: the current
+// edit's (saved_key), or a late one for an edit that had ended (last_saved_key).
+func savedAlready(edit store.LockOfficeEditRow, key string) bool {
+	return (edit.SavedKey != nil && *edit.SavedKey == key) || (edit.LastSavedKey != nil && *edit.LastSavedKey == key)
+}
+
+// changedBy is who made the changes in data: for an edit kept from before
+// (again), the person whose changes were kept; else officeEditor.
+func (s *Service) changedBy(ctx context.Context, tx pgx.Tx, cb officeCallback, edit store.LockOfficeEditRow, again bool) (string, error) {
+	if again && edit.KeptBy != nil {
+		return *edit.KeptBy, nil
+	}
+	return s.officeEditor(ctx, tx, cb, edit.OpenedBy)
 }
 
 // officeEditor is who edited it: the last person to change it, as the
@@ -239,13 +262,15 @@ func (s *Service) officeEditor(ctx context.Context, tx pgx.Tx, cb officeCallback
 	return openedBy, nil
 }
 
-// keepOfficeIn keeps an edit not saved, with why (why: a word for the audit
-// log). It is shown as the outcome of the current edit only.
-func keepOfficeIn(ctx context.Context, tx pgx.Tx, q *store.Queries, c officeClaims, edit store.LockOfficeEditRow, data []byte, state, message, why string) error {
-	if err := q.KeepOfficeEdit(ctx, store.KeepOfficeEditParams{DocumentID: c.Document, KeptDocx: data}); err != nil {
+// keepOfficeIn keeps an edit not saved, made by editor, with why (why: a
+// word for the audit log). It is shown as the outcome of the current edit
+// only, while that has not ended: a late answer never turns an edit saved
+// into one that failed.
+func keepOfficeIn(ctx context.Context, tx pgx.Tx, q *store.Queries, c officeClaims, edit store.LockOfficeEditRow, data []byte, editor, state, message, why string) error {
+	if err := q.KeepOfficeEdit(ctx, store.KeepOfficeEditParams{DocumentID: c.Document, KeptDocx: data, KeptBy: &editor}); err != nil {
 		return err
 	}
-	if edit.DocKey == c.Key {
+	if edit.DocKey == c.Key && (edit.State == officeStateOpen || edit.State == officeStateSaving) {
 		if err := setOfficeEdit(ctx, q, c.Document, state, nil, message); err != nil {
 			return err
 		}
@@ -256,7 +281,7 @@ func keepOfficeIn(ctx context.Context, tx pgx.Tx, q *store.Queries, c officeClai
 }
 
 // keepOfficeFile keeps an edit whose save failed, in a transaction of its own.
-func (s *Service) keepOfficeFile(ctx context.Context, c officeClaims, data []byte, state, message, why string) error {
+func (s *Service) keepOfficeFile(ctx context.Context, c officeClaims, cb officeCallback, data []byte, again bool, state, message, why string) error {
 	err := database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
 		q := store.New(tx)
 		edit, err := q.LockOfficeEdit(ctx, c.Document)
@@ -266,7 +291,11 @@ func (s *Service) keepOfficeFile(ctx context.Context, c officeClaims, data []byt
 		if err != nil {
 			return err
 		}
-		return keepOfficeIn(ctx, tx, q, c, edit, data, state, message, why)
+		editor, err := s.changedBy(ctx, tx, cb, edit, again)
+		if err != nil {
+			return err
+		}
+		return keepOfficeIn(ctx, tx, q, c, edit, data, editor, state, message, why)
 	})
 	if err != nil && !errors.Is(err, errOfficeKeep) {
 		logx.From(ctx).Error("office edit not kept", "document_id", c.Document, "error", err)

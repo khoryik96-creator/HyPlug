@@ -33,18 +33,22 @@ func TestAnEditNeverTakesAnotherForItselfNorLosesIt(t *testing.T) {
 	_, second := a.openOffice(token, made.DocumentId)
 	require.NotEqual(t, keyOf(first), keyOf(second), "the first edit ended: a new one")
 
-	// The first edit's file comes late (its tab was left open): saved, as it is.
+	// The first edit's file comes late (its tab was left open): saved, as it
+	// is, as the first edit's outcome; the second edit goes on as it is.
 	byFirst := simpleDocx(t, "edited in the first tab")
 	office.serve(byFirst, http.StatusOK)
 	_, said = a.callBack(first, signed(t, officeSecret, ready(keyOf(first), output(keyOf(first)))))
 	assert.JSONEq(t, `{"error":0}`, said)
-	saved := a.officeEdit(token, made.DocumentId).SavedDocumentId.MustGet()
+	firstDone := a.officeEditByKey(token, made.DocumentId, keyOf(first))
+	require.Equal(t, api.OfficeEditStateSaved, firstDone.State, "%v", firstDone.Message)
+	saved := firstDone.SavedDocumentId.MustGet()
 	assert.Equal(t, byFirst, a.fileOf(token, saved).Body)
+	assert.Equal(t, api.OfficeEditStateOpen, a.officeEdit(token, made.DocumentId).State, "the second edit is still open")
 
 	// The first edit's "closed unchanged" said again: the outcome stays.
 	_, said = a.callBack(first, signed(t, officeSecret, map[string]any{"key": keyOf(first), "status": 4}))
 	assert.JSONEq(t, `{"error":0}`, said)
-	assert.Equal(t, api.OfficeEditStateSaved, a.officeEdit(token, made.DocumentId).State)
+	assert.Equal(t, api.OfficeEditStateSaved, a.officeEditByKey(token, made.DocumentId, keyOf(first)).State)
 
 	// The second edit's file: not taken for the first (already saved), and not
 	// lost: kept, since the CV it was opened from was replaced meanwhile.

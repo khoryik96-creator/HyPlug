@@ -161,7 +161,7 @@ func (s *Service) forecastLines(ctx context.Context, tx pgx.Tx, today time.Time)
 		}
 		line.Month = ForecastMonth(today, start, w.MonthsAhead)
 		if placed && u.FeeAmount != nil && u.FeeCurrency != nil {
-			line.Fee, line.Currency, line.FromPlacement = rat(u.FeeAmount), *u.FeeCurrency, true
+			line.Fee, line.Currency, line.FromPlacement, line.FeeSetAt = rat(u.FeeAmount), *u.FeeCurrency, true, u.FeeSetAt
 		}
 		if line.Fee == nil {
 			t, ok := terms[job.CompanyID]
@@ -195,7 +195,8 @@ func listTyped(ctx context.Context, tx pgx.Tx) (map[string]Typed, error) {
 	out := make(map[string]Typed, len(rows))
 	for _, r := range rows {
 		amount := r.Amount
-		out[r.ApplicationID] = Typed{ApplicationID: r.ApplicationID, Stage: r.Stage, Version: int(r.Version), Currency: r.Currency, Amount: rat(&amount)}
+		out[r.ApplicationID] = Typed{ApplicationID: r.ApplicationID, Stage: r.Stage, Version: int(r.Version), Currency: r.Currency, Amount: rat(&amount),
+			TypedAt: r.TypedAt}
 	}
 	return out, nil
 }

@@ -9,7 +9,7 @@ import { useEditCv } from "./useEditCv";
 
 const doc = { id: "doc_1", fileName: "Hyppies CV - Siti Aisyah.docx", source: "formatted" } as Schemas["Document"];
 const edit = (over: Partial<Schemas["OfficeEdit"]> = {}): Schemas["OfficeEdit"] => ({
-  documentId: "doc_1", key: "doc_1-a1", blind: false, uploaded: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
+  documentId: "doc_1", key: "doc_1-a1", blind: false, uploaded: false, kept: false, keptBy: null, keptByYou: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
 });
 const editor: Schemas["OfficeEditor"] = {
   scriptUrl: "/office/web-apps/apps/api/documents/api.js",
@@ -68,6 +68,32 @@ describe("a formatted CV in the Word-like editor", () => {
     expect(made[0]?.config).toMatchObject({ ...editor.config, width: "100%", height: "100%" });
     expect(screen.queryByText("Blind")).toBeNull();
     expect(screen.queryByRole("status", { name: /Opening/ })).toBeNull();
+  });
+
+  it("tells the person opening it that the file holds someone's unsaved changes kept from an earlier edit, and whose", async () => {
+    serve(edit({ editor, kept: true, keptBy: "Arif Rahman" }));
+    await openIt();
+    const note = screen.getByRole("note");
+    expect(note.textContent).toContain("This file holds Arif Rahman’s changes from an earlier edit, which were not saved yet.");
+    expect(note.textContent).toContain("Closing it without a change leaves them unsaved");
+    cleanup();
+    made.length = 0;
+    vi.restoreAllMocks();
+    serve(edit({ editor, kept: true, keptBy: "Dana Lim", keptByYou: true }));
+    await openIt();
+    expect(screen.getByRole("note").textContent).toBe("This file holds your changes from an earlier edit, which were not saved: check them and close it to save them.");
+  });
+
+  it("says nothing of kept changes when there are none, and says changes are kept when whose is not known", async () => {
+    serve(edit({ editor }));
+    await openIt();
+    expect(screen.queryByRole("note")).toBeNull();
+    cleanup();
+    made.length = 0;
+    vi.restoreAllMocks();
+    serve(edit({ editor, kept: true }));
+    await openIt();
+    expect(screen.getByRole("note").textContent).toContain("This file holds changes from an earlier edit, which were not saved yet.");
   });
 
   it("counts typing in the editor's frame as working, so the tab is not signed out as idle", async () => {

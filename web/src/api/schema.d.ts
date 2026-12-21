@@ -11365,6 +11365,12 @@ export interface components {
             blind: boolean;
             /** @description A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)". */
             uploaded: boolean;
+            /** @description The file holds changes kept from an earlier edit that were not saved (1.240.1): they open in the editor in place of the CV. Closed unchanged, they are saved only when the person who made them opened this edit; any change made in it saves them with it. */
+            kept: boolean;
+            /** @description The name of the person whose changes are kept (null when none are kept, or when it is not known). */
+            keptBy: string | null;
+            /** @description The changes kept are the signed-in user's own. */
+            keptByYou: boolean;
             state: components["schemas"]["OfficeEditState"];
             savedDocumentId: components["schemas"]["DocumentId"] | null;
             message: string | null;

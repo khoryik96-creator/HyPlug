@@ -278,6 +278,27 @@ describe("Fill in from LinkedIn, by CV Studio's companion rules", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Website").value).toBe("https://maju.example.my");
     expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Shah Alam");
   });
+
+  it("Update from LinkedIn again after the page is corrected: the wrong page's country goes with its city, never Lyon, Malaysia", async () => {
+    const pages: Record<string, string> = { "northwind-wrong": "Shah Alam, Selangor", "northwind-trading": "Lyon" };
+    const fake = fakeCompanion((_action, args) => {
+      const page = Object.keys(pages).find((p) => String(args.company_url).includes(p)) ?? "";
+      return { result: { company_url: args.company_url, name: "Northwind Trading", industry: "Wholesale", size: "51-200 employees",
+        website: "https://northwind.example.com", headquarters: pages[page], about: "Trading." } };
+    });
+    stopCompanion = fake.stop;
+    withPages();
+    renderWithClient(<CompanyForm company={{ ...company, name: "Northwind Trading Sdn Bhd", linkedinUrl: "https://www.linkedin.com/company/northwind-wrong/",
+      city: null, country: null }} onDone={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Update from LinkedIn" }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Shah Alam"); });
+    expect(screen.getByLabelText<HTMLSelectElement>("Country").value).toBe("MY");
+
+    change("LinkedIn page", "https://www.linkedin.com/company/northwind-trading/");
+    fireEvent.click(await screen.findByRole("button", { name: "Update from LinkedIn" }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("City").value).toBe("Lyon"); });
+    expect(screen.getByLabelText<HTMLSelectElement>("Country").value, "not Lyon, Malaysia").toBe("");
+  });
 });
 
 describe("LinkedIn company sizes", () => {

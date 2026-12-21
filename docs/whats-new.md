@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.240.1
+
+- Opening a CV in the Word editor that holds someone's unsaved changes now says whose they are, and closing it without a change no longer saves them in your name. A late save from an earlier edit no longer upsets the edit open now.
+- A forecast typed before the placement's fee was recorded gives way to that fee. A second Update from LinkedIn after correcting the page no longer leaves the wrong page's country.
+
 ## 1.240.0
 
 - Find HR people searches LinkedIn by the company's saved LinkedIn page, so a company LinkedIn names differently no longer stops it. After you press Find HR people the page always ends with results or a clear message. Update the LinkedIn companion to 1.24.0.
