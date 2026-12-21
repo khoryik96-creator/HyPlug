@@ -115,6 +115,33 @@ it("closes the preview with Escape after a click into the PDF: the keys come bac
   expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
 });
 
+// Taking the keys back on every blur trapped keyboard users: Tab from Close into the PDF jumped back to the
+// preview, and the next Tab went round to Download again, never on to the message or its reply buttons.
+it("leaves the keys in the PDF when Tab or Shift+Tab put them there", async () => {
+  mail();
+  renderWithClient(<WithPreviewBeside enabled>{message}</WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  const preview = await screen.findByRole("region", { name: "Preview of Pre-employment Medical Check.pdf" });
+  await waitFor(() => { expect(preview.querySelector("iframe[src]")).toBeTruthy(); });
+  const pdf = preview.querySelector("iframe") as HTMLIFrameElement;
+  const close = within(preview).getByRole("button", { name: "Close the preview" });
+
+  fireEvent.keyDown(close, { key: "Tab" });
+  pdf.focus();
+  fireEvent.blur(window);
+  await new Promise((done) => setTimeout(done, 10));
+  expect(document.activeElement).toBe(pdf);
+
+  const back = within(screen.getByRole("article", { name: "The message" })).getByRole("button", { name: "Download Pre-employment Medical Check.pdf" });
+  back.focus();
+  fireEvent.keyDown(back, { key: "Tab", shiftKey: true }); // from the message side, backwards
+  pdf.focus();
+  fireEvent.blur(window);
+  await new Promise((done) => setTimeout(done, 10));
+  expect(document.activeElement).toBe(pdf);
+  expect(screen.getByRole("region", { name: /Preview of/ })).toBeTruthy();
+});
+
 it("leaves the keys where they are when the window loses them to something else", async () => {
   mail();
   renderWithClient(<WithPreviewBeside enabled>{message}<textarea aria-label="Reply" /></WithPreviewBeside>);
@@ -124,7 +151,7 @@ it("leaves the keys where they are when the window loses them to something else"
   reply.focus();
   fireEvent.blur(window); // another window or tab
   await new Promise((done) => setTimeout(done, 10));
-  expect(document.activeElement).toBe(reply);
+  expect(document.activeElement).toBe(reply); // not a frame of the preview's: left alone
 });
 
 it("closes the preview with Escape pressed in the message's own frame", async () => {
@@ -145,4 +172,21 @@ it("closes the preview with Escape pressed in the message's own frame", async ()
   act(() => { inside.body.dispatchEvent(escape); });
   expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
   expect(escape.defaultPrevented).toBe(true);
+});
+
+it("still hands Escape on from the message after its frame is drawn afresh (Show pictures)", async () => {
+  mail();
+  renderWithClient(<WithPreviewBeside enabled>
+    <OutlookMessageFrame html={`<p>Hello</p><img data-hp-src="https://pictures.test/logo.png">`} blockedImages={1} holdPictures
+      title="Message: Medical check" />
+    <OutlookAttachments messageId="omg_1" />
+  </WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Show pictures" }));
+  const frame = screen.getByTitle<HTMLIFrameElement>("Message: Medical check");
+  expect(frame.getAttribute("srcdoc")).toContain(`src="https://pictures.test/logo.png"`);
+  fireEvent.load(frame);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  await screen.findByRole("region", { name: /Preview of/ });
+  act(() => { (frame.contentDocument as Document).body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+  expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
 });

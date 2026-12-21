@@ -81,19 +81,34 @@ function AttachmentPreview({ file, onClose }: { file: PreviewedFile; onClose: ()
   );
 }
 
+/** A key pressed in the page this recently (ms) before the keys went into the frame moved them there (Tab, or
+ * Shift+Tab from the message): they stay where it put them. A click presses no key in the page. */
+const KEYED_MS = 300;
+
 /** After a click into a frame inside the preview (the PDF), the keys come back to the preview, so that Escape
  * still closes it. The window loses its focus when the click lands in the frame; the click itself, and any
- * drag that selects text, carry on in the frame. */
+ * drag that selects text, carry on in the frame. Only after a click: Tab into the frame, or through it on to
+ * the message beside, leaves the keys where Tab put them. (The page cannot follow the pointer into the
+ * frame: going from the message's frame straight into the PDF's, it hears nothing.) */
 function useKeysBackFromFrames(preview: RefObject<HTMLElement | null>) {
   useEffect(() => {
+    let keyedAt = Number.NEGATIVE_INFINITY;
     let later: ReturnType<typeof setTimeout> | undefined;
+    const key = () => { keyedAt = performance.now(); };
     const intoFrame = () => {
-      const into = document.activeElement;
-      if (!(into instanceof HTMLIFrameElement) || !preview.current?.contains(into)) return; // another window, or nothing
+      if (performance.now() - keyedAt < KEYED_MS) return; // Tab moved the keys, not a click
       clearTimeout(later);
-      later = setTimeout(() => { if (document.activeElement === into) preview.current?.focus({ preventScroll: true }); }, 0);
+      later = setTimeout(() => { // read once the keys have moved (Firefox moves them after the blur)
+        const into = document.activeElement;
+        if (into instanceof HTMLIFrameElement && preview.current?.contains(into)) preview.current.focus({ preventScroll: true });
+      }, 0);
     };
+    document.addEventListener("keydown", key, true);
     window.addEventListener("blur", intoFrame);
-    return () => { window.removeEventListener("blur", intoFrame); clearTimeout(later); };
+    return () => {
+      document.removeEventListener("keydown", key, true);
+      window.removeEventListener("blur", intoFrame);
+      clearTimeout(later);
+    };
   }, [preview]);
 }
