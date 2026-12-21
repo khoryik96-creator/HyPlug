@@ -44,14 +44,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.
 
-### AI call summaries beside a formatted CV being edited (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-editor-call-summary
-- Touches: web/src/components/cvEditor (CallNotesAside), web/src/components/CallSummary
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: the CV editor's Call notes panel also shows recorded calls' AI summaries. Tests, screenshot, review, PR, merge when green.
-
 ### Add a row below in an email's table (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/email-table-row
