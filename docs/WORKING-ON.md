@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/ai-match-new-profiles
+- Touches: matching module (possible candidates, scope checks), ai/ (talent ranking, scope check), a job queued when a profile is made, Settings › AI, job page Possible candidates
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: shortlist open jobs by meaning, the AI judges level and function with a reason; a seniority and function guard in the meaning ranking. Tests, screenshot, review, PR, merge when green.
+
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-survive-updates
