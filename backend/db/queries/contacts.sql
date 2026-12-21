@@ -457,3 +457,12 @@ VALUES (app_current_tenant(), @company_id, @first_name, @last_name, sqlc.narg(ti
   @email_check_reasons, CASE WHEN sqlc.narg(email)::text IS NULL THEN NULL ELSE now() END, sqlc.narg(phone),
   sqlc.narg(mobile), 'active', 'jobadder', app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING id;
+
+-- Bola learns (1.244.0): the contacts the user may see with a name word
+-- among the words given (lowercase, unaccented, at least 3 letters), to take
+-- their names out of a lesson. Whole words, any case.
+-- name: ContactNamesWithWords :many
+SELECT first_name, last_name FROM contact
+WHERE binned_at IS NULL
+  AND name_text ~ ('\m(' || (SELECT string_agg(regexp_replace(app_normalize_text(w), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|') FROM unnest(@words::text[]) AS w) || ')\M')
+ORDER BY updated_at DESC, id LIMIT @max_rows;

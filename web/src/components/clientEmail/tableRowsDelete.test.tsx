@@ -6,7 +6,7 @@ import { caretCell, caretIn, people, rowTexts, TABLE } from "./tableRowsTestKit"
 
 afterEach(() => { cleanup(); });
 
-describe("a row above, and taking a row out, in a table in the message (1.244.0)", () => {
+describe("a row above, and taking a row out, in a table in the message (1.246.0)", () => {
   it("puts an empty row just above the caret's, shaped like it, the caret in its first cell, one step to undo", () => {
     const onChange = vi.fn();
     render(<RichEditor html={TABLE} resetKey={0} onChange={onChange} />);

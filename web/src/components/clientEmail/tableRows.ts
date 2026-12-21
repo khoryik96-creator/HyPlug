@@ -1,4 +1,4 @@
-// Rows of a table in the message, as in Word and Outlook (1.244.0): Row
+// Rows of a table in the message, as in Word and Outlook (1.246.0): Row
 // above, Row below and Delete row on the toolbar while the caret is in a
 // cell, or Tab in a table's last cell for a row below. A new row is empty,
 // its cells shaped like the ones of the caret's row

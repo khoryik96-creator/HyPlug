@@ -197,13 +197,18 @@ export function answerJobAds(answer: (ask: JobAdAsk) => Promise<object>): () => 
 
 /** Owl (companion 1.18.0): the side panel's chat, its questions, its /find, and a question asked aloud (1.177.0). */
 export type OwlAsk = { step: "owlChat" } | { step: "owlAsk"; question: string; page?: { url: string; title?: string; text: string; person?: string } }
-  | { step: "owlFind"; q: string } | { step: "owlListen"; audio: { type: string; data: string } };
+  | { step: "owlFind"; q: string } | { step: "owlListen"; audio: { type: string; data: string } }
+  | { step: "owlRate"; answerId: string; rating: "up" | "down" | "none"; correction?: string; person?: string };
 
 const isOwl = (a: unknown): a is OwlAsk => {
   const m = a as { step?: unknown; question?: unknown; q?: unknown; page?: { url?: unknown; text?: unknown } | null;
-    audio?: { type?: unknown; data?: unknown } | null } | null;
+    audio?: { type?: unknown; data?: unknown } | null; answerId?: unknown; rating?: unknown; correction?: unknown; person?: unknown } | null;
   if (typeof m !== "object" || m === null) return false;
   if (m.step === "owlChat") return true;
+  if (m.step === "owlRate") { // 1.244.0: a thumbs up or down on one of Owl's answers
+    return typeof m.answerId === "string" && /^ask_[0-9a-z]{26}$/.test(m.answerId) && (m.rating === "up" || m.rating === "down" || m.rating === "none")
+      && (m.correction === undefined || typeof m.correction === "string") && (m.person === undefined || typeof m.person === "string");
+  }
   if (m.step === "owlFind") return typeof m.q === "string";
   if (m.step === "owlListen") return typeof m.audio === "object" && m.audio !== null && typeof m.audio.type === "string" && typeof m.audio.data === "string";
   return m.step === "owlAsk" && typeof m.question === "string"

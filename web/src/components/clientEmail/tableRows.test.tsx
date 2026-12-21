@@ -6,7 +6,7 @@ import { caretCell, caretIn, people, rowTexts, TABLE } from "./tableRowsTestKit"
 
 afterEach(() => { cleanup(); });
 
-describe("adding a row below in a table in the message (1.244.0)", () => {
+describe("adding a row below in a table in the message (1.246.0)", () => {
   it("shows Row below only while the caret is in a table's cell, as an icon with a tip when asked for icons", () => {
     render(<RichEditor compact iconTools html={TABLE} resetKey={0} onChange={vi.fn()} />);
     const box = screen.getByRole("textbox", { name: "Message" });
@@ -88,7 +88,7 @@ describe("adding a row below in a table in the message (1.244.0)", () => {
   });
 });
 
-describe("Tab in a table in the message (1.244.0)", () => {
+describe("Tab in a table in the message (1.246.0)", () => {
   it("goes to the next cell, Shift+Tab to the one before, and stays in the first", () => {
     render(<RichEditor html={TABLE} resetKey={0} onChange={vi.fn()} />);
     const box = screen.getByRole("textbox", { name: "Message" });
@@ -137,7 +137,7 @@ describe("Tab in a table in the message (1.244.0)", () => {
   });
 });
 
-describe("a row added in the candidates table when the chosen candidates change (1.244.0)", () => {
+describe("a row added in the candidates table when the chosen candidates change (1.246.0)", () => {
   const props = { html: TABLE, resetKey: 0, onChange: vi.fn() };
   const added = (box: HTMLElement, text: string) => {
     caretIn(box, "Dana Lim");

@@ -20,6 +20,30 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Editing an uploaded formatted CV saves over it, no "(edited)" copy (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/cv-edit-in-place
+- Touches: cvformats module (office_upload.go, Word-like editor save), web/src/components/cvEditor/OfficeEditor.tsx
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: save an uploaded formatted CV's edit in place under its own name; drop the "(edited)" copy, its no-room check and the note. Tests, screenshot, review, PR, merge when green.
+
+### Accept, Tentative and Decline on Outlook meeting invites (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/outlook-meeting-invites
+- Touches: Outlook mail reading (web/src/components/outlook/OutlookReadingPane and its module's contract/handlers), Microsoft Graph events
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: a meeting request shows its time, place and Accept / Tentative / Decline. Tests, screenshot, review, PR, merge when green.
+
+### Escape closes Outlook's attachment preview from inside the PDF (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/outlook-preview-escape
+- Touches: web/src/components/outlook (AttachmentPreview, OutlookMessageFrame), web/src/components/PdfFrame
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.
+
 ### Add a row below in an email's table (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/email-table-row
@@ -27,11 +51,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: a Row below button when the caret is in a table cell, Tab in the last cell adds a row. Tests, screenshot, review, PR, merge when green.
-
-### Bola learns from corrections and thumbs up/down (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-learn
-- Touches: assistant module (feedback table, answer prompt), ai/ assistant_ask, web/src/components/bola (answer bubbles: thumbs and correct)
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: store thumbs and corrections per agency, feed close past corrections back into answers. Tests, review, PR, merge when green.

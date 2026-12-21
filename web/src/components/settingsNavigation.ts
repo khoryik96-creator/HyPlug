@@ -9,7 +9,7 @@ export const settingsGroups = [
   { label: "Email & scheduling", sections: ["email-connection", "email-templates", "whatsapp-templates", "booking-calendars", "automations"] },
   { label: "Team & agency", sections: ["settings", "team", "access", "privacy", "audit-log"] },
   { label: "Finance", sections: ["invoicing", "settings-targets", "settings-claims-storage"] },
-  { label: "System & integrations", sections: ["integrations", "ai-provider", "ai-usage", "companion", "system", "problems", "backups", "merged-candidates", "bin"] },
+  { label: "System & integrations", sections: ["integrations", "ai-provider", "ai-usage", "settings-bola", "companion", "system", "problems", "backups", "merged-candidates", "bin"] },
 ];
 
 const aliases: Record<string, string> = {
@@ -35,6 +35,7 @@ const aliases: Record<string, string> = {
   "settings-claims-storage": "receipt files scans expenses claim uploads OneDrive Google Drive Dropbox",
   integrations: "connections API service webhooks third party",
   "ai-provider": "AI assistant model API key OpenAI Claude DeepSeek",
+  "settings-bola": "Bola assistant learned learns corrections thumbs up down feedback ratings teach",
   "ai-usage": "AI cost costs tokens limit monthly usage spend budget prices billing allowance",
   companion: "browser extension LinkedIn CV profile import",
   system: "configuration uptime application status background jobs retries",

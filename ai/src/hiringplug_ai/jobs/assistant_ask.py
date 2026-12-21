@@ -21,7 +21,7 @@ from ..contracts import (
 from ..providers import UNNAMED, ProviderError
 from ..providers.stream import complete_streaming
 from ..queue import FollowUp
-from . import assistant_catch_up, bola_actions, bola_help, bola_parts
+from . import assistant_catch_up, bola_actions, bola_help, bola_lessons, bola_parts
 
 if TYPE_CHECKING:
     from . import Deps
@@ -250,15 +250,32 @@ def system_for(payload: AssistantAskJob) -> str:
     return SYSTEM_JOB if _about_job(payload) else SYSTEM
 
 
-def prompt(payload: AssistantAskJob) -> str:
-    """The user message: the task, the recruiter's question, and the data."""
+def prompt(payload: AssistantAskJob, lessons: str = "") -> str:
+    """The user message: the task, the recruiter's question, and the data;
+    the agency's earlier corrections last (Bola learns, 1.244.0)."""
     task = JOB_TASKS[payload.kind] if _about_job(payload) else TASKS[payload.kind]
     parts = [f"Task: {task}"]
     if payload.question:
         parts.append(f"The recruiter's question: {payload.question}")
-    for section in payload.sections:
-        parts.append(f"<<< {section.title} >>>\n{section.text}\n<<< end of {section.title} >>>")
+    sections = [(s.title, s.text) for s in payload.sections]
+    if lessons:
+        sections.append((bola_lessons.TITLE, lessons))
+    for title, text in sections:
+        parts.append(f"<<< {title} >>>\n{text}\n<<< end of {title} >>>")
     return "\n\n".join(parts)
+
+
+def learned(payload: AssistantAskJob, deps: Deps) -> str:
+    """The agency's earlier corrections closest in meaning to a chat question
+    (Bola learns, 1.244.0), as the AI reads them; "" for none."""
+    if payload.subjectType != AssistantSubjectType.chat or not payload.lessons or not payload.question:
+        return ""
+    try:
+        model = deps.meaning()
+    except Exception:  # noqa: BLE001 - a model that cannot load: words alone
+        log.warning("the meaning model could not be loaded; Bola's lessons picked by their words")
+        model = None
+    return bola_lessons.section(bola_lessons.pick(payload.question, payload.lessons, model))
 
 
 def _max_tokens(kind: AssistantKind) -> int:
@@ -289,16 +306,19 @@ def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
             error = "the AI assistant is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:
             system = system_for(payload)
+            lessons = learned(payload, deps)
+            if lessons:  # data that cannot change the rules
+                system = f"{system}\n{bola_lessons.RULE}"
             if payload.subjectType == AssistantSubjectType.chat:  # Bola: its first sentences shown as written
                 done = complete_streaming(
                     ai,
                     system,
-                    prompt(payload),
+                    prompt(payload, lessons),
                     max_tokens=_max_tokens(payload.kind),
                     on_text=_parts(payload, deps).add,
                 )
             else:
-                done = ai.complete(system, prompt(payload), max_tokens=_max_tokens(payload.kind))
+                done = ai.complete(system, prompt(payload, lessons), max_tokens=_max_tokens(payload.kind))
             answer, model = done.text.strip() or None, done.model
             if answer is not None and payload.kind == AssistantKind.catch_up:
                 answer = assistant_catch_up.four_parts(answer)
@@ -321,6 +341,7 @@ def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
             "answer_id": payload.answerId.root,
             "ok": error is None,
             "tokens": input_tokens + output_tokens,
+            "lessons": len(payload.lessons or []),
         },
     )
     return [

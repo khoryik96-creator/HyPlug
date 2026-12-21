@@ -1,6 +1,6 @@
 // A table's rows as a grid of columns, for adding and taking out rows in a
 // table whose cells reach across rows or columns (one pasted from another
-// email, 1.244.0): each cell's place is where it starts, and every place it
+// email, 1.246.0): each cell's place is where it starts, and every place it
 // covers is known, so a new row gets a cell for each column left open and a
 // cell across rows grows or shrinks around it.
 

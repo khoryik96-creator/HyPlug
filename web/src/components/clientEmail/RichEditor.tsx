@@ -166,7 +166,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     showBanners(box.current, bannerUrls);
     changed();
   };
-  // A row added below or above the caret's (or cell's), the caret in its first cell, or the caret's row taken out: one step to undo (1.244.0).
+  // A row added below or above the caret's (or cell's), the caret in its first cell, or the caret's row taken out: one step to undo (1.246.0).
   const editRow = (change: "below" | "above" | "delete", at?: HTMLTableCellElement) => {
     if (!box.current) return;
     if (!at) back();

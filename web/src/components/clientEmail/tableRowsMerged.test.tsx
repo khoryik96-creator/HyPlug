@@ -26,7 +26,7 @@ const widths = (box: HTMLElement) => {
   return grid.rows.map((_, r) => (grid.at[r] ?? []).filter(Boolean).length);
 };
 
-describe("rows added beside cells across rows (1.244.0)", () => {
+describe("rows added beside cells across rows (1.246.0)", () => {
   it("Row below in a row covered from above: a cell for every column, the table not ragged", () => {
     const box = editor(COVERED);
     caretIn(box, "Tax");
@@ -80,7 +80,7 @@ describe("rows added beside cells across rows (1.244.0)", () => {
   });
 });
 
-describe("taking out a row where cells across rows overlap (1.244.0)", () => {
+describe("taking out a row where cells across rows overlap (1.246.0)", () => {
   it("moves a cell across rows starting in it down to its own column of the row below", () => {
     const box = editor("<table><tbody><tr><td rowspan=\"2\">Y</td><td>x</td><td>z</td></tr><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>");
     caretIn(box, "B");
