@@ -10,21 +10,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 )
 
-func TestAnUploadedCVsEditIsNamedAsItIsWithEdited(t *testing.T) {
-	for name, want := range map[string]string{
-		"Dana Lim - Northwind profile.docx": "Dana Lim - Northwind profile (edited).docx",
-		"Dana Lim (edited).docx":            "Dana Lim (edited).docx",
-		"Dana Lim (Edited).DOCX":            "Dana Lim (Edited).DOCX",
-		"Dana Lim.v2.docx":                  "Dana Lim.v2 (edited).docx",
-		"Dana Lim profile":                  "Dana Lim profile (edited).docx",
-		"Dana Lim profile.doc":              "Dana Lim profile (edited).docx",
-		"Dana Lim.v2":                       "Dana Lim.v2 (edited).docx",
-		"":                                  "CV (edited).docx",
-	} {
-		assert.Equal(t, want, editedName(name), name)
-	}
-}
-
 func TestOnlyAFormattedWordFileOpensInTheWordEditorAndOthersSayWhy(t *testing.T) {
 	word := docx(t, `<w:p><w:r><w:t>Dana Lim</w:t></w:r></w:p>`)
 	require.NoError(t, officeOpens(FormattedFile{Source: "formatted", FileName: "Dana Lim.docx", Data: word}))

@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.248.1
+## 1.249.0
 
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
 - If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.
+
+## 1.248.0
+
+- Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy.
+- It opens even when the candidate already has the most formatted CVs. The version before your edit goes to the Bin, as for CVs HyPlug made; a CV the candidate sent you goes back among their own CVs, and the main CV stays the main CV.
 
 ## 1.247.1
 
