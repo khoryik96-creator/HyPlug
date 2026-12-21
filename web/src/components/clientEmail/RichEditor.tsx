@@ -244,8 +244,6 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           const url = window.prompt("Link to (https://…)");
           if (url && /^(https?:\/\/|mailto:)/i.test(url)) run("createLink", url);
         }}><LinkIcon /></button>
-        {inTable && !readOnly && <button type="button" className={iconTools ? `${toolClass} icon-tool` : toolClass} aria-label="Row below" data-tip={iconTools ? "Row below" : undefined}
-          onMouseDown={keep} onClick={() => { addRow(); }}>{iconTools ? <RowBelowIcon /> : "Row below"}</button>}
         <span className="extra-formatting" hidden={!extras}>{button("Clear format", "removeFormat", iconTools ? <ClearFormatIcon /> : "Clear format")}
         <select aria-label="Font" defaultValue="Calibri" onChange={(e) => { run("fontName", e.target.value); }}>
           {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -290,6 +288,9 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           {iconTools ? <MoreIcon /> : expanded ? "Less formatting" : "More formatting"}
         </button>}
         {toolsEnd}
+        {/* Last, so the tools before it stay put as it comes and goes. */}
+        {inTable && !readOnly && <button type="button" className={iconTools ? `${toolClass} icon-tool` : toolClass} aria-label="Row below" data-tip={iconTools ? "Row below" : undefined}
+          onMouseDown={keep} onClick={() => { addRow(); }}>{iconTools ? <RowBelowIcon /> : "Row below"}</button>}
       </div>
       {toolsPanel}
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>
