@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.247.0
+
+- A meeting invitation in Outlook Mail now shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline, and Add a note for the organiser. After answering it says "You accepted", with Change response.
+- Answering uses your Outlook calendar (connect it in Calendar with the same Microsoft account), and the meeting shows in HyPlug's calendar after it refreshes.
+
 ## 1.246.0
 
 - Change the rows of a table in an email: click in a row of the candidates table (or a pasted one) and use Row above, Row below or Delete row at the end of the toolbar. New rows are empty and look like the others. Tab in the last cell adds a row, Tab moves from cell to cell, and Ctrl+Z undoes.

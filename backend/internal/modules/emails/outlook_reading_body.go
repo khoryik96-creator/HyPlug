@@ -28,7 +28,7 @@ const outlookReadingFields = "?$select=body,from,sender,toRecipients,ccRecipient
 func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string) (api.OutlookMessageBody, error) {
 	out := api.OutlookMessageBody{To: []api.OutlookPerson{}, Cc: []api.OutlookPerson{}, Importance: api.OutlookMessageBodyImportanceNormal,
 		Html: apiconv.OrNull[string](nil), From: apiconv.OrNull[api.OutlookPerson](nil), SentAt: apiconv.OrNull[time.Time](nil),
-		MessageKey: apiconv.OrNull[string](nil)}
+		MessageKey: apiconv.OrNull[string](nil), Meeting: apiconv.OrNull[api.OutlookMeeting](nil)}
 	var path, token, rowID string
 	// Reading only: never the mailbox's lock, which a sync holds while it
 	// fetches from Microsoft (up to 45 s); the message opens at once instead.
@@ -48,7 +48,10 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	if err != nil {
 		return out, err
 	}
-	var remote outlookRemoteMessage
+	var remote struct {
+		outlookRemoteMessage
+		Type string `json:"@odata.type"` // a meeting invitation's own (1.247.0)
+	}
 	if err := s.outlookRequest(ctx, token, http.MethodGet, path+outlookReadingFields, nil, &remote); err != nil {
 		return out, outlookFailure(err, false)
 	}
@@ -79,6 +82,11 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 		} else {
 			out.MessageKey = apiconv.OrNull(&key)
 		}
+	}
+	// A meeting invitation shows its meeting above it, to answer (1.247.0).
+	var unread bool
+	if out.Meeting, unread = s.readingMeeting(ctx, token, path, remote.Type); unread {
+		out.MeetingUnread = &unread
 	}
 	switch strings.ToLower(remote.Importance) {
 	case "high":

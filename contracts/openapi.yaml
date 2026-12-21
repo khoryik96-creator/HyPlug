@@ -421,10 +421,26 @@ x-error-codes:
     module: emails
     status: 409
     description: The reviewed Outlook draft changed or was already sent.
+  OUTLOOK_MEETING_CANCELLED:
+    module: emails
+    status: 409
+    description: The organiser cancelled the meeting, so the invitation can no longer be answered.
+  OUTLOOK_MEETING_GONE:
+    module: emails
+    status: 410
+    description: The meeting in this invitation is no longer in the Outlook calendar (the organiser removed it, or it was declined).
+  OUTLOOK_MEETING_REFUSED:
+    module: emails
+    status: 409
+    description: Microsoft refused the answer to the invitation (for example, the person organises the meeting).
   OUTLOOK_NOT_CONNECTED:
     module: emails
     status: 409
     description: Connect a personal Microsoft mailbox and enable inbox sync.
+  OUTLOOK_NO_CALENDAR:
+    module: emails
+    status: 409
+    description: 'Answering a meeting invitation uses the person''s Outlook calendar connection: connect Outlook in Calendar with the same Microsoft account as the mailbox.'
   OUTLOOK_RULES_ACCESS:
     module: emails
     status: 403
@@ -5658,6 +5674,44 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/outlook/messages/{messageId}/invitation:
+    parameters:
+      - name: messageId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^omg_[0-9a-z]{26}$'}
+    post:
+      operationId: answerOutlookInvitation
+      tags: [emails]
+      summary: >-
+        Accept, tentatively accept or decline the meeting invitation in an Outlook message; the organiser gets the answer. Uses the person's Outlook calendar connection, whose calendar then refreshes.
+      x-permission: emails:send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutlookInvitationAnswer'}
+      responses:
+        '200':
+          description: The meeting as it is now, with the person's answer
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutlookMeeting'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '410':
+          description: The meeting is no longer in the calendar (OUTLOOK_MEETING_GONE)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Outlook is unavailable or the outcome of a write is uncertain
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/outlook/messages/{messageId}/reply:
     post:
       operationId: replyOutlookMessage
@@ -13180,7 +13234,11 @@ components:
         - OUTLOOK_ATTACHMENT_TOO_LARGE
         - OUTLOOK_DOWNLOADS_BUSY
         - OUTLOOK_DRAFT_CHANGED
+        - OUTLOOK_MEETING_CANCELLED
+        - OUTLOOK_MEETING_GONE
+        - OUTLOOK_MEETING_REFUSED
         - OUTLOOK_NOT_CONNECTED
+        - OUTLOOK_NO_CALENDAR
         - OUTLOOK_RULES_ACCESS
         - OUTLOOK_SEND_IN_PROGRESS
         - OUTLOOK_UNAVAILABLE
@@ -19251,6 +19309,57 @@ components:
           type: string
           nullable: true
           description: "The email's Message-ID, the same in every copy of it: its reactions are found by it (1.182.0). Null when Outlook gives none."
+        meeting:
+          allOf: [{$ref: '#/components/schemas/OutlookMeeting'}]
+          nullable: true
+          description: "The meeting, when the message is a meeting invitation or its cancellation (null for any other message, and for an answer to an invitation)."
+        meetingUnread:
+          type: boolean
+          description: "The message is a meeting invitation or cancellation whose meeting Outlook did not give this time (busy, or a timeout): meeting is null, and the message is read again next time, never kept in the browser's copy."
+    OutlookMeeting:
+      type: object
+      description: A meeting an Outlook message invites to (or cancels), as the person's calendar holds it.
+      required: [kind, title, start, end, allDay, timeZone, location, organizer, responseRequested, response, cancelled, inCalendar]
+      properties:
+        kind:
+          type: string
+          enum: [request, cancellation]
+        title: {type: string}
+        start: {type: string, format: date-time}
+        end: {type: string, format: date-time}
+        allDay:
+          type: boolean
+          description: "An all-day meeting: start and end are midnight UTC of its first day and of the day after its last, to show as dates."
+        timeZone:
+          type: string
+          description: The time zone the organiser set it in, as Outlook names it (shown in the reader's own zone).
+        location: {type: string}
+        organizer:
+          allOf: [{$ref: '#/components/schemas/OutlookPerson'}]
+          nullable: true
+        responseRequested: {type: boolean}
+        response:
+          type: string
+          enum: [none, accepted, tentative, declined, organizer]
+          description: The person's answer so far (organizer when it is their own meeting).
+        cancelled:
+          type: boolean
+          description: The organiser cancelled it.
+        inCalendar:
+          type: boolean
+          description: "False when the meeting is no longer in the person's calendar (removed, or declined): it cannot be answered here."
+    OutlookInvitationAnswer:
+      type: object
+      required: [answer]
+      additionalProperties: false
+      properties:
+        answer:
+          type: string
+          enum: [accept, tentative, decline]
+        comment:
+          type: string
+          maxLength: 1000
+          description: A short note sent to the organiser with the answer (never kept or logged).
     OutlookPerson:
       type: object
       required: [name, address]
