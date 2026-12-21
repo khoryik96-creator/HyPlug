@@ -225,16 +225,18 @@ func DueForWatch(jobs []WatchedJob, checked map[string]time.Time, now time.Time,
 }
 
 // StrongFit is the AI's score from which a checked candidate is worth an
-// alert (1.249.0); under NotAFit the AI judged them not a fit.
-const (
-	StrongFit = 70
-	NotAFit   = 40
-)
+// alert (1.249.0).
+const StrongFit = 70
+
+// farOff: the level and function guard pushed them well down (three or
+// more levels from the job, or another job function), not just a step or two.
+func farOff(it Suggestion) bool { return it.Mismatch != nil && it.pushed < levelTwoAway }
 
 // Alertable is who of a job's possible candidates is worth telling the
 // owner about: checked by the AI as a strong fit (70 or more), or, not
 // checked, found by meaning as a strong or good match at the job's level and
-// function; not anyone the client turned down before. The AI's reading
+// function (not three or more levels away, nor another function); not
+// anyone the client turned down before. The AI's reading
 // stands over meaning's: someone it judged under 70 is not alerted.
 func Alertable(items []Suggestion) []string {
 	out := []string{}
@@ -242,7 +244,7 @@ func Alertable(items []Suggestion) []string {
 		if it.TurnedDown != nil {
 			continue
 		}
-		byMeaning := it.Scope == nil && it.Mismatch == nil && it.Why != nil &&
+		byMeaning := it.Scope == nil && !farOff(it) && it.Why != nil &&
 			(it.Why.Strength == api.MeaningWhyStrengthStrong || it.Why.Strength == api.MeaningWhyStrengthGood)
 		byAI := it.Scope != nil && it.Scope.Fit >= StrongFit
 		if byMeaning || byAI {

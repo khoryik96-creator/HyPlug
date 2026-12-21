@@ -275,8 +275,8 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 		}
 		sug := Suggestion{CVHit: hit, ByWords: ok, Name: b.Name, Title: b.Title, UpdatedAt: b.UpdatedAt}
 		if b.Title != nil {
-			if _, why := Guard(j.Title, *b.Title); why != "" {
-				sug.Mismatch = &why
+			if f, why := Guard(j.Title, *b.Title); why != "" {
+				sug.Mismatch, sug.pushed = &why, f
 			}
 		}
 		if m, ok := why[id]; ok {

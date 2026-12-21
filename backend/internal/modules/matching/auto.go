@@ -31,6 +31,7 @@ type Suggestion struct {
 	TurnedDown *ClientRejection // the latest time this job's client turned them down
 	UpdatedAt  time.Time        // their profile's last change
 	Mismatch   *string          // why the level and function guard pushed them down (nil: it did not)
+	pushed     float64          // what the guard left their place counting for (0: not pushed down)
 }
 
 // WhenAdded scores a candidate just put on a job, in the caller's

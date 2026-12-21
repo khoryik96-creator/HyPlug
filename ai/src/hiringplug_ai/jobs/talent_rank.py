@@ -7,7 +7,9 @@ their profile says and their CV's text: names, contact details and salary
 already taken out. The model reads what the job needs the way CV Studio's
 Job Fit does (responsibilities, requirements, tech stack and tools, nice to
 have; not the company, location, benefits or culture), then rates each
-candidate with reasons and gaps, and writes sourcing notes. Go checks every
+candidate with reasons and gaps, weighing their level and job function
+against the job's first, with one line saying how (1.249.0), and writes
+sourcing notes (not for an automatic check: lean). Go checks every
 reference against who it sent.
 """
 
@@ -26,8 +28,10 @@ from ..contracts import (
     TalentVerdict,
 )
 from ..cvstudio import answer_json
+from ..cvstudio import without_pay as cv_without_pay
 from ..providers import ProviderError
 from ..queue import FollowUp
+from .jd_ai import without_pay as jd_without_pay
 
 if TYPE_CHECKING:
     from . import Deps
@@ -54,31 +58,45 @@ Then rate every candidate from 0 to 100 on how well they fit what the job needs,
 and CV: 75 or more is a strong fit, 50 to 74 a possible fit, under 50 a weak fit. Do not reward
 unrelated experience and do not invent skills a CV does not show.{strict}
 
+Weigh seniority level and job function first, before skills and keywords. Read the level of the job
+and of each candidate's current or most recent role (intern; executive or associate; senior; lead;
+manager; senior manager; head or director; vice president, C-level or managing director) and the job
+function (for example general management, finance, IT or ERP, HR, sales, engineering, operations). A
+candidate two or more levels above or below the job, or whose job function clearly differs, is not a
+fit (under 40) however many of the job's words their CV shares: a managing director whose CV
+mentions SAP and finance is not a fit for an SAP FICO business analyst role, and an analyst is not a
+fit for a finance director role.
+
 Reply with this JSON object:
 {{
-  "summary": "sourcing notes in at most 80 words: how the shortlist looks, what is rare, what to probe",
-  "mustHaves": ["at most 10 must-haves, a few words each"],
-  "niceToHaves": ["at most 10 nice-to-haves, a few words each"],
-  "suggestedBoolean": "a boolean search for this job, e.g. SAP AND (BW OR BPC) NOT internship",
-  "results": [
+{notes}  "results": [
     {{"ref": "C1", "fit": 0, "verdict": "strong|possible|weak",
+      "line": "one line on level and function, e.g. Right level and function: finance controller for a finance controller role, or Too senior: managing director for a business analyst role",
       "reasons": ["at most 4 short reasons, each pointing to what the CV shows"],
       "gaps": ["at most 4 short gaps or things to ask about"]}}
   ]
 }}
 Include every candidate exactly once."""
 
+NOTES = """  "summary": "sourcing notes in at most 80 words: how the shortlist looks, what is rare, what to probe",
+  "mustHaves": ["at most 10 must-haves, a few words each"],
+  "niceToHaves": ["at most 10 nice-to-haves, a few words each"],
+  "suggestedBoolean": "a boolean search for this job, e.g. SAP AND (BW OR BPC) NOT internship",
+"""
+
 STRICT = """
 Must-haves are strict: a candidate missing any must-have scores at most 50."""
 
 
 def prompt(payload: TalentRankJob) -> str:
+    """What the model is asked. Go sends no salary; any line still stating pay
+    (the job's budget, a candidate's own salary) is taken out here too."""
     parts = [
-        TASK.format(strict=STRICT if payload.strict else ""),
-        "\nWHAT THE JOB NEEDS:\n---\n" + payload.requirements.strip() + "\n---",
+        TASK.format(strict=STRICT if payload.strict else "", notes="" if payload.lean else NOTES),
+        "\nWHAT THE JOB NEEDS:\n---\n" + jd_without_pay(payload.requirements).strip() + "\n---",
     ]
     for c in payload.candidates:
-        cv = c.cv.strip() or "(no CV text)"
+        cv = cv_without_pay(c.cv)[0].strip() or "(no CV text)"
         parts.append(f"\nCANDIDATE {c.ref}\nProfile: {c.profile.strip() or '(none)'}\nCV:\n{cv}")
     return "\n".join(parts)
 
@@ -139,6 +157,7 @@ def parse(text: str, refs: set[str]) -> dict[str, Any] | None:
                 ref=ref,
                 fit=fit,
                 verdict=_verdict(item.get("verdict"), fit),
+                line=_text(item.get("line"), 300),
                 reasons=[TalentNote(root=t) for t in _texts(item.get("reasons"), 400, MAX_NOTES)],
                 gaps=[TalentNote(root=t) for t in _texts(item.get("gaps"), 400, MAX_NOTES)],
             )

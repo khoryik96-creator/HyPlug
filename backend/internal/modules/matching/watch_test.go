@@ -44,10 +44,11 @@ func TestAlertableIsAStrongOrGoodMatchOrAStrongFitNotOneTheClientTurnedDown(t *t
 		{CVHit: CVHit{CandidateID: "ai-70"}, Scope: scope(70)},
 		{CVHit: CVHit{CandidateID: "ai-weak"}, Why: why(api.MeaningWhyStrengthPossible), Scope: scope(30)},
 		{CVHit: CVHit{CandidateID: "ai-says-no"}, Why: why(api.MeaningWhyStrengthStrong), Scope: scope(25)},
-		{CVHit: CVHit{CandidateID: "other-level"}, Why: why(api.MeaningWhyStrengthStrong), Mismatch: &far},
+		{CVHit: CVHit{CandidateID: "other-level"}, Why: why(api.MeaningWhyStrengthStrong), Mismatch: &far, pushed: levelFarAway * otherFunction},
+		{CVHit: CVHit{CandidateID: "a-step-up"}, Why: why(api.MeaningWhyStrengthGood), Mismatch: &far, pushed: levelTwoAway},
 		{CVHit: CVHit{CandidateID: "turned"}, Why: why(api.MeaningWhyStrengthStrong), TurnedDown: &ClientRejection{JobTitle: "Earlier"}},
 	}
-	assert.Equal(t, []string{"strong", "good", "ai", "ai-70"}, Alertable(items),
+	assert.Equal(t, []string{"strong", "good", "ai", "ai-70", "a-step-up"}, Alertable(items),
 		"the AI's reading stands over meaning's; meaning's at another level or function is no alert")
 	assert.Empty(t, Alertable(nil))
 }

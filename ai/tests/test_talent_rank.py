@@ -103,3 +103,63 @@ def test_an_unreadable_answer_or_a_failing_provider_says_why() -> None:
     failing = FakeAI(ProviderError("the AI provider timed out"))
     assert run(failing, payload()).error == "the AI provider timed out"
     assert "switched off" in (run(None, payload()).error or "")
+
+
+def test_the_prompt_weighs_level_and_function_first_and_asks_for_a_line() -> None:
+    text = talent_rank.prompt(payload())
+    assert "Weigh seniority level and job function first" in text
+    assert "two or more levels above or below the job" in text
+    assert "managing director whose CV" in text
+    assert '"line"' in text
+    assert '"summary"' in text, "a search asked for by someone gets its sourcing notes"
+
+
+def test_an_automatic_check_asks_only_for_the_ratings() -> None:
+    job = payload()
+    job.lean = True
+    text = talent_rank.prompt(job)
+    assert '"line"' in text and '"results"' in text
+    for notes in ('"summary"', '"mustHaves"', '"suggestedBoolean"'):
+        assert notes not in text
+
+
+def test_no_salary_reaches_the_prompt() -> None:
+    job = TalentRankJob.model_validate(
+        {
+            "searchId": SEARCH,
+            "requirements": "SAP FICO Business Analyst\nRequirements: SAP FI and CO.\nSalary: RM 9,000 - RM 12,000 a month",
+            "strict": False,
+            "candidates": [
+                {
+                    "ref": "C1",
+                    "profile": "Current title: SAP FICO Analyst",
+                    "cv": "SAP FI/CO month-end close.\nExpected salary: RM 11,500\nCurrent salary: RM 9,800",
+                }
+            ],
+        }
+    )
+    text = talent_rank.prompt(job)
+    assert "SAP FI and CO" in text and "month-end close" in text
+    for amount in ("9,000", "12,000", "11,500", "9,800"):
+        assert amount not in text
+
+
+def test_the_ais_line_on_level_and_function_is_kept() -> None:
+    answer = json.dumps(
+        {
+            "results": [
+                {
+                    "ref": "C1",
+                    "fit": 22,
+                    "verdict": "weak",
+                    "line": "  Too senior:   managing director for a business analyst role ",
+                    "reasons": [],
+                    "gaps": ["Leads a business; not hands-on SAP"],
+                },
+                {"ref": "C2", "fit": 10, "verdict": "weak", "reasons": [], "gaps": []},
+            ]
+        }
+    )
+    out = run(FakeAI(answer), payload())
+    assert out.results[0].line == "Too senior: managing director for a business analyst role"
+    assert out.results[1].line is None
