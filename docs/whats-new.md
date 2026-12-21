@@ -19,9 +19,13 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.245.1
+## 1.246.1
 
 - In Outlook Mail, Escape closes an attachment previewed beside an email even after you click into the PDF or into the message, and you are back at your mail. Scroll, zoom and select text in the PDF with the mouse as before.
+
+## 1.246.0
+
+- Change the rows of a table in an email: click in a row of the candidates table (or a pasted one) and use Row above, Row below or Delete row at the end of the toolbar. New rows are empty and look like the others. Tab in the last cell adds a row, Tab moves from cell to cell, and Ctrl+Z undoes.
 
 ## 1.245.0
 
