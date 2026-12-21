@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.244.0
+
+- In Outlook Mail, Escape closes an attachment previewed beside an email even after you click into the PDF or into the message, and you are back at your mail. Scroll, zoom and select text in the PDF with the mouse as before.
+
 ## 1.243.0
 
 - Bola replies faster when you ask by voice: it starts reading its answer aloud as soon as the first sentence is written, instead of waiting for the whole answer. You hear it about 3 seconds sooner, about half the wait before.

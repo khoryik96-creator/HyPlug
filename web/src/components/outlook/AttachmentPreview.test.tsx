@@ -2,7 +2,7 @@
 // the file on the left, the message still there on the right; Close or Escape
 // gives the message its width back. Without room beside it, the viewer opens
 // over the page as before.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -11,6 +11,7 @@ import * as files from "../../api/files";
 import { ok, renderWithClient } from "../../test-utils";
 import { WithPreviewBeside } from "./AttachmentPreview";
 import { OutlookAttachments } from "./OutlookAttachments";
+import { OutlookMessageFrame } from "./OutlookMessageFrame";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -94,4 +95,54 @@ it("opens a Word file beside the message as the PDF the server makes of it, and 
   expect(screen.queryByRole("button", { name: "Portfolio.zip" })).toBeNull(); // nothing to preview
   expect(screen.queryByRole("button", { name: "Large CV.doc" })).toBeNull(); // too large to fetch: open it in Outlook
   expect(screen.queryByRole("button", { name: "Scanned contract.docx" })).toBeNull(); // more than the AI worker takes: download it
+});
+
+// Escape went nowhere once the recruiter had clicked into the PDF (to scroll it) or into the message:
+// each is a frame of its own, and a key pressed in a frame never reaches the page.
+it("closes the preview with Escape after a click into the PDF: the keys come back to the preview", async () => {
+  mail();
+  renderWithClient(<WithPreviewBeside enabled>{message}</WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  const preview = await screen.findByRole("region", { name: "Preview of Pre-employment Medical Check.pdf" });
+  await waitFor(() => { expect(preview.querySelector("iframe[src]")).toBeTruthy(); });
+  const pdf = preview.querySelector("iframe") as HTMLIFrameElement;
+
+  pdf.focus(); // a click into the browser's PDF viewer: the page loses the keys
+  expect(document.activeElement).toBe(pdf);
+  fireEvent.blur(window);
+  await waitFor(() => { expect(document.activeElement).toBe(preview); });
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+  expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
+});
+
+it("leaves the keys where they are when the window loses them to something else", async () => {
+  mail();
+  renderWithClient(<WithPreviewBeside enabled>{message}<textarea aria-label="Reply" /></WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  await screen.findByRole("region", { name: /Preview of/ });
+  const reply = screen.getByRole("textbox", { name: "Reply" });
+  reply.focus();
+  fireEvent.blur(window); // another window or tab
+  await new Promise((done) => setTimeout(done, 10));
+  expect(document.activeElement).toBe(reply);
+});
+
+it("closes the preview with Escape pressed in the message's own frame", async () => {
+  mail();
+  renderWithClient(<WithPreviewBeside enabled>
+    <OutlookMessageFrame html="<p>Please find the attached.</p>" blockedImages={0} title="Message: Medical check" />
+    <OutlookAttachments messageId="omg_1" />
+  </WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  await screen.findByRole("region", { name: /Preview of/ });
+  const frame = screen.getByTitle<HTMLIFrameElement>("Message: Medical check");
+  fireEvent.load(frame);
+  const inside = frame.contentDocument as Document;
+  const other = new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true });
+  act(() => { inside.body.dispatchEvent(other); });
+  expect(screen.getByRole("region", { name: /Preview of/ })).toBeTruthy(); // other keys stay in the message
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => { inside.body.dispatchEvent(escape); });
+  expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
+  expect(escape.defaultPrevented).toBe(true);
 });
