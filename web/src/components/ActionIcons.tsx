@@ -126,6 +126,10 @@ export const AlignLeftIcon = () => <Svg><path d="M4 6h16M4 10h10M4 14h16M4 18h10
 export const AlignCenterIcon = () => <Svg><path d="M4 6h16M7 10h10M4 14h16M7 18h10" /></Svg>;
 export const AlignRightIcon = () => <Svg><path d="M4 6h16M10 10h10M4 14h16M10 18h10" /></Svg>;
 export const ClearFormatIcon = () => <Svg><path d="M5 5h12M11 5 8.5 17M14 14l6 6m0-6-6 6" /></Svg>;
+/** A table with a plus above it, below it, or a cross: a row added above or below the caret's, or taken out (1.246.0). */
+export const RowAboveIcon = () => <Svg><rect x="3" y="10" width="18" height="11" rx="1.5" /><path d="M3 15.5h18M9 10v11M15 10v11M12 2.5v5M9.5 5h5" /></Svg>;
+export const RowBelowIcon = () => <Svg><rect x="3" y="3" width="18" height="11" rx="1.5" /><path d="M3 8.5h18M9 3v11M15 3v11M12 16.5v5M9.5 19h5" /></Svg>;
+export const DeleteRowIcon = () => <Svg><rect x="3" y="3" width="18" height="11" rx="1.5" /><path d="M3 8.5h18M9 3v11M15 3v11M10 17l4 4m0-4-4 4" /></Svg>;
 export const BriefcaseIcon = () => <Svg><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></Svg>;
 export const FlagIcon = () => <Svg><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></Svg>;
 export const MapPinIcon = () => <Svg><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></Svg>;

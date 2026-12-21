@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.246.0
+
+- Change the rows of a table in an email: click in a row of the candidates table (or a pasted one) and use Row above, Row below or Delete row at the end of the toolbar. New rows are empty and look like the others. Tab in the last cell adds a row, Tab moves from cell to cell, and Ctrl+Z undoes.
+
 ## 1.245.0
 
 - While you edit a formatted CV, Call notes beside it now shows the AI summary of each recorded call (situation, what they want, notice, concerns, next steps), with the other calls or on its own under Call summary. The summary leaves salary out; the whole recorded call is not shown there.
