@@ -127,9 +127,9 @@ func (s *Service) startSaving(ctx context.Context, c officeClaims) (dup bool, er
 	return dup, err
 }
 
-// saveOfficeFile saves data in place of the document (beside it, for one
-// uploaded), or keeps it with why not; undo removes a stored file when the
-// transaction rolls back. again: data is the edit kept from before.
+// saveOfficeFile saves data in place of the document (one HyPlug made or one
+// uploaded alike), or keeps it with why not; undo removes a stored file when
+// the transaction rolls back. again: data is the edit kept from before.
 func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims, cb officeCallback, data []byte, keepOnly, again bool) (func(), error) {
 	q := store.New(tx)
 	edit, err := q.LockOfficeEdit(ctx, c.Document)
@@ -180,29 +180,17 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 			return notSaved(string(api.OfficeEditStateRefused), why, "identity")
 		}
 	}
-	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor}
-	var docID string
-	var undo func()
+	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor, "replaced": c.Document}
 	if f.uploaded {
-		// An uploaded CV stays as it was: the edit is saved beside it (office_upload.go).
-		if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoomSaved); err != nil {
-			if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeOFFICENOTEDITABLE {
-				return notSaved(string(api.OfficeEditStateFailed), officeNoRoomSaved, "no room")
-			}
-			return nil, err
-		}
-		docID, undo, err = s.deps.Documents.AddFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, editedName(f.FileName), data, nil)
-		changes["editedFrom"], changes["uploaded"] = c.Document, true
-	} else {
-		// A CV Studio run of the replaced CV no longer says what the CV does.
-		// Unlinked before the document is replaced: every save and a rename lock
-		// the page editor's copy before the document (edit.go, rename.go).
-		if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
-			return nil, err
-		}
-		docID, undo, err = s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
-		changes["replaced"] = c.Document
+		changes["uploaded"] = true // one the agency uploaded: saved in its place too
 	}
+	// A CV Studio run of the replaced CV no longer says what the CV does.
+	// Unlinked before the document is replaced: every save and a rename lock
+	// the page editor's copy before the document (edit.go, rename.go).
+	if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
+		return nil, err
+	}
+	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
 	if err != nil {
 		return undo, err
 	}

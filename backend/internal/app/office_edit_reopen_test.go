@@ -1,8 +1,8 @@
 package app_test
 
 // A CV opened again in the Word-like editor while, or just after, an edit of
-// it ends (an uploaded CV stays in place, so it can be at once): no one's
-// edit is lost, and each browser is told how its own edit went.
+// it ends: no one's edit is lost, and each browser is told how its own edit
+// went.
 
 import (
 	"context"
@@ -26,7 +26,7 @@ func (a *testApp) officeEditByKey(token, documentID, key string) api.OfficeEdit 
 	return out
 }
 
-func TestSomeoneWhoJoinedAKeptEditStillHasTheirEditSaved(t *testing.T) {
+func TestSomeoneWhoJoinedAKeptEditHasTheirOwnEditKeptNotLost(t *testing.T) {
 	t.Parallel()
 	office := newFakeOffice(t)
 	a := newTestApp(t, office.env())
@@ -56,16 +56,23 @@ func TestSomeoneWhoJoinedAKeptEditStillHasTheirEditSaved(t *testing.T) {
 	keptSaved := done.SavedDocumentId.MustGet()
 	assert.Equal(t, kept, a.fileOf(recruiter, keptSaved).Body)
 
-	// The colleague's own changes, sent for the same key afterwards, are saved too.
+	// The colleague's own changes, sent for the same key afterwards, are not
+	// taken for the kept edit's save: the CV they opened was replaced
+	// meanwhile (in the Bin), so they are kept, to save from there.
 	theirs := simpleDocx(t, "Mei Tan | the colleague's edit")
 	office.serve(theirs, http.StatusOK)
 	_, said = a.callBack(joined, signed(t, officeSecret, ready(key, output(key))))
 	assert.JSONEq(t, `{"error":0}`, said)
 	again := a.officeEditByKey(admin, up.Id, key)
-	require.Equal(t, api.OfficeEditStateSaved, again.State, "%v", again.Message)
-	saved := again.SavedDocumentId.MustGet()
-	assert.NotEqual(t, keptSaved, saved, "not taken for the kept edit's save")
-	assert.Equal(t, theirs, a.fileOf(admin, saved).Body)
+	assert.Equal(t, api.OfficeEditStateSaved, again.State, "the kept edit is still told as saved")
+	assert.Equal(t, keptSaved, again.SavedDocumentId.MustGet())
+	var held []byte
+	var by string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT kept_docx, kept_by FROM office_edit WHERE document_id = $1`, up.Id).Scan(&held, &by))
+	assert.Equal(t, theirs, held, "the colleague's edit is kept, never lost")
+	assert.Equal(t, tenant.Users[api.RoleAdmin].ID, by)
+	assert.Equal(t, kept, a.fileOf(recruiter, keptSaved).Body)
 }
 
 func TestTheBrowserIsToldHowItsOwnEditWentWhenTheCVWasOpenedAgain(t *testing.T) {
@@ -80,18 +87,16 @@ func TestTheBrowserIsToldHowItsOwnEditWentWhenTheCVWasOpenedAgain(t *testing.T) 
 	opened, editor := a.openOffice(recruiter, up.Id)
 	mine := keyOf(editor)
 	assert.Equal(t, mine, opened.Key, "the edit's key, to ask how it went")
-	office.serve(simpleDocx(t, "Bea Lim | edited"), http.StatusOK)
-	_, said := a.callBack(editor, signed(t, officeSecret, ready(mine, output(mine))))
+	_, said := a.callBack(editor, signed(t, officeSecret, map[string]any{"key": mine, "status": 4}))
 	assert.JSONEq(t, `{"error":0}`, said)
-	saved := a.officeEditByKey(recruiter, up.Id, mine).SavedDocumentId.MustGet()
 
-	// A colleague opens the upload again before the first browser asked.
+	// A colleague opens the CV again before the first browser asked.
 	theirs, _ := a.openOffice(admin, up.Id)
 	require.NotEqual(t, mine, theirs.Key)
 	got := a.officeEditByKey(recruiter, up.Id, mine)
 	assert.Equal(t, mine, got.Key)
-	assert.Equal(t, api.OfficeEditStateSaved, got.State, "its own outcome, not the new edit's")
-	assert.Equal(t, saved, got.SavedDocumentId.MustGet())
+	assert.Equal(t, api.OfficeEditStateUnchanged, got.State, "its own outcome, not the new edit's")
+	assert.True(t, got.SavedDocumentId.IsNull())
 	now := a.officeEdit(recruiter, up.Id)
 	assert.Equal(t, theirs.Key, now.Key)
 	assert.Equal(t, api.OfficeEditStateOpen, now.State)

@@ -1,19 +1,17 @@
 package cvformats
 
 // A formatted CV the agency uploaded (a Word file in its own format, not made
-// by HyPlug) opens in the Word-like editor too (1.238.0). The uploaded file
-// stays as it was, never changed nor moved to the Bin: the edit is saved
-// beside it, as a new formatted CV named as it is with "(edited)"
-// (formatted_cv.from_upload: still not taken for one HyPlug made, so never
-// sent to clients as one; its own next edits replace it, as an edit of any
-// formatted CV does). So it opens only when the candidate has room for one
-// more formatted CV. A formatted CV that is not a Word (.docx) file does not
-// open: the recruiter is told why, and what to do instead.
+// by HyPlug) opens in the Word-like editor too (1.238.0). Its edit is saved
+// in its place, under its own name, as an edit of one HyPlug made is
+// (1.247.0; before, it was saved beside it as a copy named "(edited)", which
+// is now edited in its own place as any formatted CV). The edited one is
+// recorded with formatted_cv.from_upload: still not taken for one HyPlug
+// made, so never sent to clients as one. A formatted CV that is not a Word
+// (.docx) file does not open: the recruiter is told why, and what to do
+// instead.
 
 import (
 	"context"
-	"path"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,17 +22,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
 )
 
-const (
-	officeNotFormatted = "Only a formatted CV opens in the Word-like editor: tag this CV as formatted first, or format the candidate's CV with CV Studio."
-	// officeNoRoom: an uploaded CV not opened, as its edit could not be saved.
-	officeNoRoom = "An uploaded CV stays as it was: your edit is saved beside it as a new formatted CV, and this candidate has no room for another. " +
-		"Move one of their formatted CVs (or another of their files) to the Bin, then open this CV again."
-	// officeNoRoomSaved: an edit of an uploaded CV not saved, for the same reason (room was taken while it was edited).
-	officeNoRoomSaved = "This candidate had no room for another formatted CV, so your edit was not saved beside the uploaded CV (it is kept, and the uploaded CV is as it was): " +
-		"move one of their formatted CVs (or another of their files) to the Bin, then open this CV again and close it to save."
-	// editedMark ends the name of the new formatted CV an uploaded one's edit is saved as.
-	editedMark = " (edited)"
-)
+const officeNotFormatted = "Only a formatted CV opens in the Word-like editor: tag this CV as formatted first, or format the candidate's CV with CV Studio."
 
 // officeOpens checks that a document is a formatted CV the editor opens: a
 // Word (.docx) file, as its bytes say (never its name). When it is not, it
@@ -72,50 +60,19 @@ func uploadedMade(documentID string, f FormattedFile) store.FormattedCv {
 	return store.FormattedCv{DocumentID: documentID, CandidateID: f.CandidateID, Blind: blindMarkRe.MatchString(f.FileName)}
 }
 
-// howMade says whether a formatted CV is blind, and whether it is one
-// uploaded (no record of it), in tx.
-func (s *Service) howMade(ctx context.Context, tx pgx.Tx, documentID string) (blind, uploaded bool, err error) {
+// isBlind says whether a formatted CV is blind, in tx: as recorded, or, for
+// one uploaded (no record of it), as its name says.
+func (s *Service) isBlind(ctx context.Context, tx pgx.Tx, documentID string) (bool, error) {
 	made, err := store.New(tx).GetFormattedCv(ctx, documentID)
 	if err == nil {
-		return made.Blind, false, nil
+		return made.Blind, nil
 	}
 	if !database.IsNoRows(err) {
-		return false, false, err
+		return false, err
 	}
 	name, err := s.deps.Documents.FormattedName(ctx, tx, documentID)
 	if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND {
-		return false, true, nil // in the Bin since: its name is not asked
+		return false, nil // in the Bin since: its name is not asked
 	}
-	return err == nil && blindMarkRe.MatchString(name), true, err
-}
-
-// roomBeside checks that a candidate has room for one more formatted CV
-// (an uploaded one's edit, saved beside it); when not, it answers message.
-func (s *Service) roomBeside(ctx context.Context, tx pgx.Tx, candidateID, message string) error {
-	err := s.deps.Documents.CheckFormattedCapacity(ctx, tx, candidateID, nil)
-	if e, ok := apperr.As(err); ok && (e.Code == api.ErrorCodeDOCUMENTLIMIT || e.Code == api.ErrorCodeFILELIMIT) {
-		return apperr.New(api.ErrorCodeOFFICENOTEDITABLE, message)
-	}
-	return err
-}
-
-// editedName is the name an uploaded CV's edit is saved under: its own, with
-// "(edited)" (once).
-func editedName(name string) string {
-	if name == "" {
-		name = "CV.docx"
-	}
-	ext, stem := path.Ext(name), name
-	switch strings.ToLower(ext) {
-	case ".docx", ".doc":
-		stem = strings.TrimSuffix(name, ext)
-	}
-	if !strings.EqualFold(ext, ".docx") {
-		ext = ".docx"
-	}
-	stem = strings.TrimSpace(stem)
-	if strings.HasSuffix(strings.ToLower(stem), strings.ToLower(editedMark)) {
-		return stem + ext
-	}
-	return stem + editedMark + ext
+	return err == nil && blindMarkRe.MatchString(name), err
 }

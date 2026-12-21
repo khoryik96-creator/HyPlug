@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.247.0
+
+- Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy. It opens even when the candidate already has the most formatted CVs; the version before your edit goes to the Bin, as for CVs HyPlug made.
+
 ## 1.244.0
 
 - Bola learns from you: give any Bola or Owl answer a thumbs up or down, and after a thumbs down say what it should have said, such as "the notice period is in the CV" or "say it shorter". Your later questions like it are answered with that in mind.

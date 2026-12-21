@@ -102,24 +102,21 @@ func TestALateAnswerForAnEndedEditNeverChangesTheCurrentOne(t *testing.T) {
 	c := a.createCandidate(dana.Token, map[string]any{"firstName": "Mei", "lastName": "Tan"})
 	up := a.uploadFormatted(dana.Token, c.Id, "Mei Tan profile.docx", agencyCV(t))
 
-	// Dana's edit is kept; she opens it again (K1), Arif joins, and closing it
-	// as it is saves her kept edit beside the upload (C1).
-	kept := simpleDocx(t, "Mei Tan | Dana's kept edit")
-	keepEdit(t, a, office, dana, up.Id, kept)
+	// Dana opens the upload (K1), Arif joins; it closes unchanged.
 	_, first := a.openOffice(dana.Token, up.Id)
 	_, joined := a.openOffice(arif.Token, up.Id)
 	k1 := keyOf(first)
 	require.Equal(t, k1, keyOf(joined))
 	_, said := a.callBack(first, signed(t, officeSecret, map[string]any{"key": k1, "status": 4}))
 	assert.JSONEq(t, `{"error":0}`, said)
-	c1 := a.officeEditByKey(dana.Token, up.Id, k1).SavedDocumentId.MustGet()
+	require.Equal(t, api.OfficeEditStateUnchanged, a.officeEditByKey(dana.Token, up.Id, k1).State)
 
-	// Mei opens the upload: a new edit (K2).
+	// Mei opens it: a new edit (K2).
 	_, meis := a.openOffice(mei.Token, up.Id)
 	k2 := keyOf(meis)
 	require.NotEqual(t, k1, k2)
 
-	// Arif's changes come for K1 while Mei edits: saved as their own copy (C2),
+	// Arif's changes come for K1 while Mei edits: saved in the CV's place,
 	// told as K1's outcome; Mei's edit goes on as it is.
 	arifs := simpleDocx(t, "Mei Tan | Arif's changes")
 	office.serve(arifs, http.StatusOK)
@@ -133,14 +130,7 @@ func TestALateAnswerForAnEndedEditNeverChangesTheCurrentOne(t *testing.T) {
 	assert.True(t, now.SavedDocumentId.IsNull())
 	his := a.officeEditByKey(arif.Token, up.Id, k1)
 	require.Equal(t, api.OfficeEditStateSaved, his.State, "%v", his.Message)
-	c2 := his.SavedDocumentId.MustGet()
-	assert.NotEqual(t, c1, c2, "Arif is shown his own copy, not Dana's")
-	assert.Equal(t, arifs, a.fileOf(arif.Token, c2).Body)
-
-	// Someone opening it now (room made for a third edit beside it) joins Mei's edit, not a third one.
-	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/documents/"+c1, dana.Token, nil).Status)
-	_, joining := a.openOffice(dana.Token, up.Id)
-	assert.Equal(t, k2, keyOf(joining))
+	assert.Equal(t, arifs, a.fileOf(arif.Token, his.SavedDocumentId.MustGet()).Body)
 
 	// Mei closes it unchanged: her edit ends unchanged, nothing of Arif's taken for hers.
 	_, said = a.callBack(meis, signed(t, officeSecret, map[string]any{"key": k2, "status": 4}))
@@ -223,7 +213,7 @@ func TestALateAnswerSaidAgainIsSavedOnce(t *testing.T) {
 			`SELECT count(*) FROM audit_log WHERE entity_id = $1 AND action = 'cv.office_not_saved'`, c.Id).Scan(&notSaved))
 		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 			`SELECT kept_docx IS NOT NULL FROM office_edit WHERE document_id = $1`, documentID).Scan(&kept))
-		assert.Equal(t, map[bool]int{true: 2, false: 1}[uploaded], formatted, "%s: one copy beside the upload, or one in the CV's place", name)
+		assert.Equal(t, 1, formatted, "%s: one, in the CV's place (no copy beside an upload)", name)
 		assert.Zero(t, notSaved, "%s: nothing kept as not saved", name)
 		assert.False(t, kept, name)
 		require.Equal(t, api.OfficeEditStateSaved, a.officeEditByKey(dana.Token, documentID, k1).State, name)
