@@ -20,6 +20,22 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-search-folder
+- Touches: assistant module (a search offer), web/src/components/bola (offers and actions), folders (add items through its public API), candidate search
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: "find data engineers with Snowflake" runs HyPlug's search, shows the top people, and offers to save them to a new or existing folder; the recruiter confirms. Tests, screenshot, review, PR, merge when green.
+
+### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/ai-match-new-profiles
+- Touches: matching module (possible candidates, scope checks), ai/ (talent ranking, scope check), a job queued when a profile is made, Settings › AI, job page Possible candidates
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: shortlist open jobs by meaning, the AI judges level and function with a reason; a seniority and function guard in the meaning ranking. Tests, screenshot, review, PR, merge when green.
+
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-survive-updates
@@ -44,14 +60,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: save an uploaded formatted CV's edit in place under its own name; drop the "(edited)" copy, its no-room check and the note. Tests, screenshot, review, PR, merge when green.
 
-### Accept, Tentative and Decline on Outlook meeting invites (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/outlook-meeting-invites
-- Touches: Outlook mail reading (web/src/components/outlook/OutlookReadingPane and its module's contract/handlers), Microsoft Graph events
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: a meeting request shows its time, place and Accept / Tentative / Decline. Tests, screenshot, review, PR, merge when green.
-
 ### Escape closes Outlook's attachment preview from inside the PDF (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/outlook-preview-escape
@@ -59,11 +67,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.
-
-### Add a row below in an email's table (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/email-table-row
-- Touches: web/src/components/clientEmail (RichEditor toolbar, table tools)
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: a Row below button when the caret is in a table cell, Tab in the last cell adds a row. Tests, screenshot, review, PR, merge when green.

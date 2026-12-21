@@ -247,6 +247,10 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 /* Bullets and Link as icons: as wide as B, I and U, the icon in the middle (1.133.0). */
 .toolbar .icon-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; padding: 0 0.5rem; }
 .toolbar .icon-tool svg { width: 16px; height: 16px; flex: none; }
+/* A table's row tools (1.246.0): their name as a tip on a toolbar of words too, as on the icon toolbars. */
+.toolbar .table-tools [data-tip] { position: relative; }
+.toolbar .table-tools [data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
+.toolbar .table-tools [data-tip]:hover::after, .toolbar .table-tools [data-tip]:focus-visible::after { opacity: 1; }
 /* Cancel, outlined in red so it is seen (1.133.0). */
 .cancel-btn { background: var(--surface, #fff); color: #b91c1c; border: 1.5px solid #ef4444; }
 .cancel-btn:hover:not(:disabled) { background: #fef2f2; }
