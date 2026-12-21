@@ -29,7 +29,7 @@ describe("Bola's search, as the app runs it", () => {
 
   it("says why in one line: the CV's words, else the profile", () => {
     const hit = (cvSnippet: string | null, matchedIn: ("cv" | "profile")[]) => ({ candidate: { id: "c", fullName: "Dana Lim" } as never, matchedIn, cvSnippet });
-    expect(whyLine(hit("led [[Snowflake]] and [[dbt]] work", ["cv"]))).toBe("CV mentions Snowflake, dbt: “led Snowflake and dbt work”");
+    expect(whyLine(hit("[[Data]] [[engineer]] who led [[Snowflake]] and [[data]] work", ["cv"]))).toBe("CV mentions Data, engineer, Snowflake");
     expect(whyLine(hit(null, ["profile"]))).toBe("Their profile matches the search");
     expect(whyLine(hit("x".repeat(200), ["cv"]), 20)).toBe(`CV: “${"x".repeat(19)}…”`);
   });

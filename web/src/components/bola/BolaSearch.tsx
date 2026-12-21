@@ -47,7 +47,7 @@ export function BolaSearch({ spec, name, named, done, folderId, permissions, onS
               <li key={h.candidate.id}>
                 <a href={`#/candidates/${h.candidate.id}`}>{h.candidate.fullName}</a>
                 {line && <span className="muted"> · {line}</span>}
-                {why && <span className="bola-search-why">{why}</span>}
+                {why && <span className="bola-search-why" title={h.cvSnippet?.replace(/\[\[|\]\]/g, "") ?? undefined}>{why}</span>}
               </li>
             );
           })}

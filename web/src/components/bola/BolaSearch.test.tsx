@@ -74,7 +74,7 @@ describe("Bola searches and shortlists into a folder", () => {
     expect(within(found).getByRole("link", { name: "Dana Lim" }).getAttribute("href")).toBe("#/candidates/cand_0");
     expect(within(found).queryByText("Nur Iman")).toBeNull();
     expect(within(found).getAllByText("· Data Engineer at Synthetic Data Co")).toHaveLength(10);
-    expect(within(found).getAllByText(/^CV mentions Snowflake: “… built pipelines on Snowflake and dbt/)).toHaveLength(10);
+    expect(within(found).getAllByText("CV mentions Snowflake")).toHaveLength(10);
     expect(within(found).getByRole("link", { name: "Open in search" }).getAttribute("href"))
       .toBe(`#/candidates?boolean=${encodeURIComponent(boolean).replace(/%20/g, "+")}`);
     expect(within(chat).queryByRole("button", { name: /export|download/i })).toBeNull();

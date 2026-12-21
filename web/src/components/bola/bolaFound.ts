@@ -58,14 +58,18 @@ export function titleLine(c: Hit["candidate"]): string {
   return title && company ? `${title} at ${company}` : title || company;
 }
 
-/** Why they were found, in one short line: where their CV matched, else their profile. */
+/** Why they were found, in one short line: the words their CV matched, else where it did, else their profile. */
 export function whyLine(h: Hit, most = 110): string {
   const snippet = h.cvSnippet?.replace(/\s+/g, " ").trim();
   if (snippet) {
-    const words = [...new Set([...snippet.matchAll(/\[\[(.*?)\]\]/g)].map((m) => m[1] ?? "").filter(Boolean))];
+    const words: string[] = [];
+    for (const m of snippet.matchAll(/\[\[(.*?)\]\]/g)) {
+      const w = m[1]?.trim() ?? "";
+      if (w && !words.some((x) => x.toLowerCase() === w.toLowerCase())) words.push(w);
+    }
+    if (words.length > 0) return `CV mentions ${words.slice(0, 5).join(", ")}`;
     const plain = snippet.replace(/\[\[|\]\]/g, "");
-    const cut = plain.length > most ? `${plain.slice(0, most - 1).trimEnd()}…` : plain;
-    return words.length > 0 ? `CV mentions ${words.slice(0, 4).join(", ")}: “${cut}”` : `CV: “${cut}”`;
+    return `CV: “${plain.length > most ? `${plain.slice(0, most - 1).trimEnd()}…` : plain}”`;
   }
   return h.matchedIn.includes("profile") ? "Their profile matches the search" : "";
 }
