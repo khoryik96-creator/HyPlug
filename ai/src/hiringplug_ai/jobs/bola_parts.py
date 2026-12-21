@@ -23,8 +23,10 @@ PART_EVERY_SECONDS = 1.0
 # Where a sentence ends, the next one begun ("Friday. Arif"): a full stop in
 # "10.30" or the last word still being written is no end yet.
 SENTENCE_END = re.compile(r"[.!?…][\"')\]]*(?=\s)")
-# A line from which nothing more is shown: a fence, a table row, an offer.
-STOP = re.compile(r"^\s*(```|~~~|\|)")
+# A line from which nothing more is shown: a fence, a table row, JSON (an
+# object, or a list of objects, strings, numbers or lists; never a link like
+# "[Dana Lim](…)"), an offer.
+STOP = re.compile(r"^\s*(```|~~~|\||\{|\[\s*(?:[{\[\"\d-]|$))")
 # A point's marker ("- ", "1. "): its dot ends no sentence.
 MARKER = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 # A line being written that may yet turn out to be an offer ("D", "- DO no…").

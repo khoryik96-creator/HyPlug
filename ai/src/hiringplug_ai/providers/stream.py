@@ -48,29 +48,47 @@ def events(lines: Iterable[str]) -> Iterator[str]:
         yield "\n".join(data)
 
 
+DONE = "[DONE]"
+
+
+def _parsed(data: str, deadline: float) -> dict[str, Any] | None:
+    """One event's data as JSON (None if no object); past the deadline the provider is too slow."""
+    if time.monotonic() > deadline:
+        raise ProviderTimeoutError(TIMED_OUT)
+    try:
+        event = json.loads(data)
+    except ValueError as exc:
+        raise ProviderError("the AI provider's answer could not be read") from exc
+    return event if isinstance(event, dict) else None
+
+
 def json_events(lines: Iterable[str], deadline: float) -> Iterator[dict[str, Any]]:
     """Each event's data as JSON, until [DONE]; past the deadline the provider is too slow."""
     for data in events(lines):
-        if time.monotonic() > deadline:
-            raise ProviderTimeoutError(TIMED_OUT)
-        if data.strip() == "[DONE]":
+        if data.strip() == DONE:
             return
-        try:
-            event = json.loads(data)
-        except ValueError as exc:
-            raise ProviderError("the AI provider's answer could not be read") from exc
-        if isinstance(event, dict):
+        event = _parsed(data, deadline)
+        if event is not None:
             yield event
 
 
 def chat_chunks(
     lines: Iterable[str], on_text: OnText, deadline: float
 ) -> tuple[str, str, dict[str, Any], str]:
-    """An OpenAI-style chat stream read: its text, model, usage and why it ended."""
+    """An OpenAI-style chat stream read: its text, model, usage and why it
+    ended. A stream that stops before saying it is done (no finish reason,
+    no [DONE]) broke off: its text is no whole answer."""
     text: list[str] = []
     model = finish = ""
     usage: dict[str, Any] = {}
-    for chunk in json_events(lines, deadline):
+    done = False
+    for data in events(lines):
+        if data.strip() == DONE:
+            done = True
+            break
+        chunk = _parsed(data, deadline)
+        if chunk is None:
+            continue
         if chunk.get("error"):
             raise ProviderError("the AI provider stopped while answering")
         model = str(chunk.get("model") or model)
@@ -81,4 +99,6 @@ def chat_chunks(
                 text.append(str(piece))
                 on_text(str(piece))
             finish = str(choice.get("finish_reason") or finish)
+    if not done and not finish:
+        raise ProviderError("the AI provider stopped while answering")
     return "".join(text), model, usage, finish

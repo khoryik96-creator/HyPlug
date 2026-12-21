@@ -143,6 +143,39 @@ def test_qwen_streams_and_is_tried_again_when_busy() -> None:
     assert json.loads(replies.seen[1].content)["enable_thinking"] is False
 
 
+def broken_off() -> bytes:
+    """A stream that ends cleanly but early: no finish reason, no [DONE]."""
+    return sse(
+        *(
+            {"model": "m", "choices": [{"index": 0, "delta": {"content": w}, "finish_reason": None}]}
+            for w in WORDS[:2]
+        )
+    )
+
+
+def test_a_chat_stream_that_ends_early_is_no_whole_answer() -> None:
+    own = OpenAICompatible(
+        "http://ai.test/v1",
+        KEY,
+        "m",
+        transport=httpx.MockTransport(Replies(httpx.Response(200, content=broken_off(), headers=EVENTS))),
+    )
+    with pytest.raises(ProviderError, match="stopped while answering"):
+        own.stream("s", "u", max_tokens=5, on_text=lambda t: None)
+    qwen = Qwen(
+        KEY, "qwen-plus", transport=httpx.MockTransport(Replies(httpx.Response(200, content=broken_off())))
+    )
+    with pytest.raises(ProviderError, match="stopped while answering"):
+        qwen.stream("s", "u", max_tokens=5, on_text=lambda t: None)
+    ended = sse(
+        {"model": "m", "choices": [{"index": 0, "delta": {"content": "Done."}, "finish_reason": "stop"}]}
+    )
+    qwen = Qwen(KEY, "qwen-plus", transport=httpx.MockTransport(Replies(httpx.Response(200, content=ended))))
+    assert qwen.stream("s", "u", max_tokens=5, on_text=lambda t: None).text == "Done.", (
+        "a finish reason alone is an end"
+    )
+
+
 def test_qwen_cut_short_and_without_credit() -> None:
     cut = Qwen(
         KEY,
@@ -293,6 +326,21 @@ def test_a_claude_stream_that_breaks_off_is_a_provider_failure() -> None:
         Messages("claude", KEY, "claude-haiku-5-5", http_client=client).stream(
             "s", "u", max_tokens=5, on_text=lambda t: None
         )
+
+
+def test_an_error_midway_through_a_claude_stream_says_it_stopped() -> None:
+    events_ = messages_stream().content.split(b"event: content_block_stop")[0]
+    overloaded = sse({"type": "error", "error": {"type": "overloaded_error", "message": KEY}}, named=True)
+    seen, client = recording(
+        httpx2.Response(200, content=events_ + overloaded, headers={"content-type": "text/event-stream"})
+    )
+    with pytest.raises(ProviderError) as exc:
+        Messages("claude", KEY, "claude-haiku-5-5", http_client=client, sleep=lambda s: None).stream(
+            "s", "u", max_tokens=5, on_text=lambda t: None
+        )
+    assert str(exc.value) == "the AI provider stopped while answering", "never 'answered with HTTP 200'"
+    assert len(seen) == 1, "not sent again: it was already answering"
+    assert KEY not in str(exc.value)
 
 
 def test_claude_cut_short_while_streaming() -> None:

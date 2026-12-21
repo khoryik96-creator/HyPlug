@@ -84,6 +84,8 @@ class Messages:
                         on_text(text)
                     return stream.get_final_message()
             except anthropic.APIStatusError as exc:
+                if exc.status_code < 400:  # an error event in a stream already answering (overloaded midway)
+                    raise ProviderError("the AI provider stopped while answering") from exc
                 if exc.status_code in REJECTED_BEFORE_WORK and not _no_credit(exc):
                     raise RejectedError(exc.response.headers.get("retry-after")) from exc
                 raise _status_error(exc, model) from exc

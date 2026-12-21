@@ -88,7 +88,25 @@ func TestBolaShowsTheFirstSentencesWhileTheAIWrites(t *testing.T) {
 	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, long.String(), asked.Records))
 	assert.Equal(t, both, mine().Answer.MustGet(), "a part the no-export guard would cut never shows")
 
-	whole := both + " Mei Tan was sent on Monday."
+	// Rows the guard keeps whole up to 25 (it cuts a longer run to 10): a part
+	// never shows more than 10, as the whole answer may be cut to 10.
+	rows := func(n int) string {
+		var b strings.Builder
+		b.WriteString(both + "\n")
+		for i := 1; i <= n; i++ {
+			fmt.Fprintf(&b, "Contoh Person %d, 012-000 00%02d, person%d@example.test\n", i, i, i)
+		}
+		return strings.TrimSpace(b.String())
+	}
+	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, rows(10), asked.Records))
+	assert.Equal(t, rows(10), mine().Answer.MustGet(), "ten rows show, as the whole answer would keep them")
+	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, rows(15), asked.Records))
+	assert.Equal(t, rows(10), mine().Answer.MustGet(), "never an 11th row while more may come")
+	begun := rows(10) + "\n[\n  {\"name\": \"Contoh Person 11\", \"phone\": \"012-000 0011\"},"
+	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, begun, asked.Records))
+	assert.Equal(t, rows(10), mine().Answer.MustGet(), "JSON begun never shows: the guard reads it whole")
+
+	whole := rows(10) + "\nMei Tan was sent on Monday."
 	answerAIJob(t, a, aiConn, job, api.JobKindAssistantAnswered, api.AssistantAnsweredJob{AnswerId: queued.Id,
 		Answer: aiSays(whole).Answer, Model: aiSays(whole).Model, InputTokens: 10, OutputTokens: 5, Records: asked.Records})
 	got = mine()

@@ -58,6 +58,12 @@ def test_whole_lines_show_up_to_an_offer_a_fence_or_a_table() -> None:
     assert shown(f"{FIRST}\n```csv\nCandidate 1,Accountant\n") == FIRST, "a block shows with the whole answer"
     assert shown(f"{FIRST}\n| Candidate | Stage |\n") == FIRST
     assert shown(f"{FIRST}\nDana's next step is Friday. ") == f"{FIRST}\nDana's next step is Friday."
+    assert shown(f'{FIRST}\n[\n  {{"name": "Contoh 1"}},\n') == FIRST, "JSON shows with the whole answer"
+    assert shown(f'{FIRST}\n{{"name": "Contoh 1",\n') == FIRST
+    assert shown(f'{FIRST}\n["Contoh 1",\n') == FIRST
+    assert shown(f"{FIRST}\n[Dana Lim](#/candidates/cand_1) is next.\n").endswith("is next."), (
+        "a link is no JSON"
+    )
     assert shown(f"{FIRST}\n1. Arif") == FIRST, "a point's number ends no sentence"
     assert shown(f"{FIRST}\n2) Mei Tan was sent. She") == f"{FIRST}\n2) Mei Tan was sent."
 
