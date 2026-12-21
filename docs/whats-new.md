@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.249.0
+## 1.250.0
 
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
 - Check a job's Possible candidates: the AI's score and its line on level and function come first, and those under 40 fold under Not a fit. Owners can switch it off or set the most checks a day in Settings › AI provider (on, 200 a day).
+
+## 1.249.0
+
+- Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.
+- Press Review and save to open the company's Benefits form filled in, with each change marked and what it said before. Check it and press Save: nothing is saved until you do. What fits no item is listed as Not placed.
 
 ## 1.248.0
 

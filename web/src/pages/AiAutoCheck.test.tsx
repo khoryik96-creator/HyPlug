@@ -15,7 +15,7 @@ const auto = (over: Record<string, unknown> = {}) => ({ enabled: true, dailyPair
 const answers = (check: object) => vi.spyOn(api, "GET").mockImplementation(((path: string) =>
   Promise.resolve(ok(path === "/v1/matches/auto-check" ? check : providers))) as never);
 
-describe("Checking new CVs with the AI (1.249.0)", () => {
+describe("Checking new CVs with the AI (1.250.0)", () => {
   it("is on by default with 200 a day, and saves a change with the version loaded", async () => {
     answers(auto());
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(auto({ enabled: false, dailyPairs: 50, version: 1 })));

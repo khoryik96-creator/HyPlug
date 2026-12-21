@@ -272,7 +272,7 @@ type GetAutoSettingRow struct {
 	UpdatedAt  time.Time
 }
 
-// The AI checks new profiles against open jobs by itself (1.249.0).
+// The AI checks new profiles against open jobs by itself (1.250.0).
 func (q *Queries) GetAutoSetting(ctx context.Context) ([]GetAutoSettingRow, error) {
 	rows, err := q.db.Query(ctx, getAutoSetting)
 	if err != nil {

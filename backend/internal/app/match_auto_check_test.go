@@ -15,7 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// Made-up jobs and CVs (1.249.0): a SAP FICO business analyst role, a
+// Made-up jobs and CVs (1.250.0): a SAP FICO business analyst role, a
 // finance director role and a café job; a SAP FICO analyst, and a
 // managing director whose CV mentions SAP, ERP and finance.
 const (

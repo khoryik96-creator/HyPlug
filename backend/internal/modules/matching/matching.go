@@ -80,7 +80,7 @@ type Deps struct {
 	// meaning), the job's words found in CVs counted too. Nil: by words only.
 	Meaning interface {
 		ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string, words []CVHit, limit int) (MeaningFound, error)
-		// ForJobAmong reads only these candidates for a job (a new profile against the open jobs, 1.249.0).
+		// ForJobAmong reads only these candidates for a job (a new profile against the open jobs, 1.250.0).
 		ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (MeaningFound, error)
 	}
 	// AI is the AI provider the company uses (aiproviders).

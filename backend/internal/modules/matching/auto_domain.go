@@ -1,6 +1,6 @@
 package matching
 
-// The AI's automatic check (1.249.0), as pure rules: which open jobs a new
+// The AI's automatic check (1.250.0), as pure rules: which open jobs a new
 // profile is sent to the AI with (the closest by meaning and words, pushed
 // down by the level and function guard, at most autoJobsPerProfile), and
 // which pairs are already checked from the same texts.

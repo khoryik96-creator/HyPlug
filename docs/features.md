@@ -1680,7 +1680,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   client turned down** before, for any of its jobs, has a red tag with that
   job, the month and the client's reason. Each shows when their profile last
   changed.
-  **Level and job function** (1.249.0): the ranking reads the seniority of the
+  **Level and job function** (1.250.0): the ranking reads the seniority of the
   job's title and each candidate's current title (English and Malay: Pengurus,
   Pengarah Urusan, Eksekutif Kanan...) and their job function (finance, IT,
   sales, HR...): someone two or more levels away, or in another function, is
@@ -1691,7 +1691,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   at director level. The AI scope check weighs level and function first and
   adds one line on them; those it scored under 40 fold under **Not a fit (N)**
   with its reason, out of the tabs.
-- **New CVs checked against open jobs** (1.249.0, `match.auto_profiles`): a
+- **New CVs checked against open jobs** (1.250.0, `match.auto_profiles`): a
   profile made from a CV by any route, or a new main CV, is queued; a few
   minutes later (once its text and meaning are read) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
@@ -1699,7 +1699,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   check (no JD notes, job text up to 8,000 characters). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
   possible candidates read the same way, as soon as there is room (a job
-  opened while it was off is checked once it is on); jobs open before 1.249.0
+  opened while it was off is checked once it is on); jobs open before 1.250.0
   are only noted, not checked, until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
   once, manually or by itself (`match_pair_check`; the job's text being its
@@ -1851,6 +1851,35 @@ for each of their jobs, with **Score fit** / **Score again**.
   General (Company benefits template): rename, reorder, hide or add items and
   change their hints; an item taken out keeps what was recorded for it. The
   audit log says which items changed, not what they say.
+  **Filled by Bola ✅ (1.249.0):** paste the client's own benefits text into
+  Bola's chat (it is held beside the box, as "Pasted: N characters") and say
+  "fill these benefits" on the company's page, or name the client ("fill
+  Northwind's benefits with this"); without such words, text that reads like
+  benefits gets one question ("Fill Northwind's benefits with this?"). On a
+  company's page a file dropped on Bola (PDF, Word, text, a picture or a
+  screenshot) is read the same way; elsewhere a file is left alone. The AI
+  reads it into the agency's template in the background (a job on the AI
+  queue, counted as Bola's AI use): each item's value, remarks and values by
+  grade with the grades it names, and the pre-offer steps; an item it does not
+  find stays as it is, and what fits no item is a short "Not placed" list
+  that is shown, never saved. Bola answers "Found 9 of 18 items for
+  Northwind Trading Sdn Bhd" with **Review and save**, which opens the
+  Benefits form filled in, each changed field marked with what it said before;
+  nothing is saved until Save (the usual save, with its version check). For a
+  dropped file, **Also keep the file** keeps it with the benefits documents.
+  Reading needs `companies:read` and Bola (`assistant:use`: it spends Bola's
+  AI allowance); Review and save needs `companies:update` (without it Bola
+  says so). The form starts from the benefits as saved when Review and save
+  was pressed, and keeps a grade's saved value where the text names only some
+  grades. Words typed with a paste that are not a benefits request, a paste
+  away from any client, or No, send the paste to Bola as a question. A
+  reading whose job is given up ends failed (its file deleted); the chat
+  stops waiting after five minutes. Each reading is its asker's own (the database
+  shows it to no one else); the text is never kept, logged or audited (the
+  audit log says that Bola read a benefits document, and the file's name).
+  With the AI off or its allowance used up, Bola says so plainly
+  (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
+  `web/src/components/bola/BolaBenefits.tsx`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who

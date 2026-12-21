@@ -113,7 +113,7 @@ describe("possible candidates", () => {
     expect(screen.queryByRole("complementary", { name: "AI scope check" })).toBeNull();
   });
 
-  it("show the AI's line on level and function first, fold those it scored under 40 as not a fit, and say why the guard pushed someone down (1.249.0)", async () => {
+  it("show the AI's line on level and function first, fold those it scored under 40 as not a fit, and say why the guard pushed someone down (1.250.0)", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({
       items: [
         { candidateId: "cand_1", candidateName: "Mei Tan", currentTitle: "SAP FICO Analyst", rank: 0.6, snippet: "",

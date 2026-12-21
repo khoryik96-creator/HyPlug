@@ -1,11 +1,11 @@
 package matching
 
 // A newly opened job, or one whose description changed, has its top
-// possible candidates checked by the AI by itself (1.249.0): the same as
+// possible candidates checked by the AI by itself (1.250.0): the same as
 // the scope check, 20 of them in one answer, during the hourly check as the
 // job's owner (who it finds is who they may see), once per version of the
 // job's text, as soon as there is room (on, under the day's cap and the
-// month's AI limit). A job open before 1.249.0 is noted, not checked, until
+// month's AI limit). A job open before 1.250.0 is noted, not checked, until
 // its text changes.
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 )
 
-// openBefore is what the migration noted for each job open before 1.249.0.
+// openBefore is what the migration noted for each job open before 1.250.0.
 const openBefore = "before-1.249.0"
 
 // AutoJobDue says whether a job's top possible candidates are due the AI's

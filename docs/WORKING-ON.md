@@ -19,6 +19,14 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Send to HyPlug: MigratorX uploads the JobAdder export and HyPlug imports it by itself (next free version at merge)
+- Who: Claude (account B), session "JobAdder migration tool" (MigratorX)
+- Branch: claude/jobadder-send (HyPlug); MigratorX main
+- Touches: jobadder module (an upload of the export, a queued archive-only import, transfer codes), contracts/modules/jobadder.yaml,
+  a new migration, Settings > JobAdder import (web), internal/app wiring; MigratorX's Send to HyPlug button and a faster extraction
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: build, test, review, merge; then the owner sends the export from MigratorX instead of running hp jobadder-import by hand.
 
 ### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -43,11 +51,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
-
-### Paste or drop a client's benefits on Bola to fill its Benefits section (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-benefits
-- Touches: web/src/components/bola (drop and paste), CompanyBenefits form, companies module (read benefits from a document), ai/ (a benefits-reading job)
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: Bola reads pasted text or a dropped file into the agency's benefits items; the recruiter reviews the filled-in form and saves. Tests, screenshot, review, PR, merge when green.
