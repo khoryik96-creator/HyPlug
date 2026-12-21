@@ -207,6 +207,20 @@ type AssistantEmail struct {
 	WrittenAt    *time.Time
 }
 
+type AssistantLesson struct {
+	ID         string
+	TenantID   string
+	UserID     string
+	AnswerID   string
+	Rating     string
+	Question   string
+	Correction *string
+	ApprovedBy *string
+	ApprovedAt *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type AuditLog struct {
 	ID         string
 	TenantID   string

@@ -118,6 +118,9 @@ export const settingsParts: Record<string, SettingsPart[]> = {
     part("Background jobs", "jobs queue retries failed"),
     part("Failed jobs", "failed background jobs errors", "failed"),
   ],
+  "settings-bola": [
+    part("What Bola learned", "Bola corrections thumbs up down feedback ratings delete teach learns"),
+  ],
   problems: [
     part("New since", "new problems errors crashes since this version update copy for the helper"),
     part("Seen before", "older problems errors earlier versions"),

@@ -18,7 +18,7 @@ const SETTINGS_FILES = [
   "pages/Team.tsx", "pages/Access.tsx", "pages/Privacy.tsx", "pages/Invoicing.tsx", "pages/TargetSettings.tsx",
   "pages/ClaimsStorage.tsx", "pages/Integrations.tsx", "components/ApolloIntegration.tsx", "components/ApiKeys.tsx",
   "components/Webhooks.tsx", "pages/AiProvider.tsx", "pages/aiUsage/LimitForm.tsx", "pages/aiUsage/ExtraLimits.tsx",
-  "pages/Companion.tsx", "pages/System.tsx", "components/PaidAi.tsx", "pages/Problems.tsx",
+  "pages/Companion.tsx", "pages/System.tsx", "components/PaidAi.tsx", "pages/Problems.tsx", "pages/BolaSettings.tsx",
 ];
 
 /** Headings of questions asked on the page, not parts of it. */
@@ -33,7 +33,7 @@ function headingsIn(file: string): string[] {
 const everyone: Permission[] = ["settings:manage", "settings.backups:manage", "emails:send", "emails.apps:manage", "automations:read",
   "identity.team:manage", "identity.roles:manage", "privacy:manage", "auditlog:read", "placements:read", "reports.settings:manage",
   "claims.storage:manage", "integrations:manage", "aiproviders:manage", "aiusage:read", "pipeline.templates:manage",
-  "cvformats:create", "scheduling.team:read", "bin:manage", "notifications:read", "problems:read"];
+  "cvformats:create", "scheduling.team:read", "bin:manage", "notifications:read", "problems:read", "assistant.lessons:manage"];
 const entries = settingsSearchEntries(groupSettings(menu("settings", everyone)), everyone);
 
 describe("Settings search index", () => {
