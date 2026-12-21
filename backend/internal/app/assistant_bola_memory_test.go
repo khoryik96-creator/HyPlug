@@ -30,8 +30,9 @@ type bolaChat struct {
 type bolaTurn struct {
 	answer   api.AssistantAnswer
 	sections []api.AssistantSection
-	all      string // every section's title and text
-	question string // the question as the AI saw it
+	all      string                     // every section's title and text
+	question string                     // the question as the AI saw it
+	lessons  []api.AssistantLessonForAI // the agency's lessons sent with it (Bola learns, 1.243.0)
 }
 
 func (s bolaTurn) label(id string) string {
@@ -75,7 +76,11 @@ func (c *bolaChat) reply(queued api.AssistantAnswer, with api.AssistantAnsweredJ
 	for _, sec := range asked.Sections {
 		all.WriteString(sec.Title + "\n" + sec.Text + "\n")
 	}
-	return bolaTurn{answer: queued, sections: asked.Sections, all: all.String(), question: asked.Question.MustGet()}
+	turn := bolaTurn{answer: queued, sections: asked.Sections, all: all.String(), question: asked.Question.MustGet()}
+	if asked.Lessons != nil {
+		turn.lessons = *asked.Lessons
+	}
+	return turn
 }
 
 func (c *bolaChat) ask(body map[string]any, answer string) bolaTurn {
