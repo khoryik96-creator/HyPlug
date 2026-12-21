@@ -88,21 +88,23 @@ export function JobAdderImport() {
               </div>
             )}
             {t.codes.length > 0 && (
-              <table>
-                <thead><tr><th>Code</th><th>Made by</th><th>Works until</th><th>Last used</th><th /></tr></thead>
-                <tbody>
-                  {t.codes.map((c) => (
-                    <tr key={c.id}>
-                      <td><code>{c.prefix}…</code></td><td>{c.createdByName ?? ""}</td><td>{formatWhen(c.expiresAt)}</td>
-                      <td>{c.lastUsedAt ? formatWhen(c.lastUsedAt) : "Never"}</td>
-                      <td>
-                        <IconButton label={`Revoke ${c.prefix}`} tip="Revoke" icon={<NotForThisIcon />} className="icon-outline" danger disabled={revoke.isPending}
-                          onClick={() => { if (window.confirm("Revoke this code? MigratorX can no longer send with it.")) revoke.mutate(c.id); }} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th>Code</th><th>Made by</th><th>Works until</th><th>Last used</th><th /></tr></thead>
+                  <tbody>
+                    {t.codes.map((c) => (
+                      <tr key={c.id}>
+                        <td><code>{c.prefix}…</code></td><td>{c.createdByName ?? ""}</td><td>{formatWhen(c.expiresAt)}</td>
+                        <td>{c.lastUsedAt ? formatWhen(c.lastUsedAt) : "Never"}</td>
+                        <td>
+                          <IconButton label={`Revoke ${c.prefix}`} tip="Revoke" icon={<NotForThisIcon />} className="icon-outline" danger disabled={revoke.isPending}
+                            onClick={() => { if (window.confirm("Revoke this code? MigratorX can no longer send with it.")) revoke.mutate(c.id); }} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             <button type="button" disabled={makeCode.isPending} onClick={() => { makeCode.mutate(); }}>Make a code</button>
             <ErrorMessage error={makeCode.error ?? revoke.error} />

@@ -336,6 +336,14 @@ exact keys), jobs and placements written by theirs, each in the importer's
 transaction, so every table stays its module's. A dry run is one transaction
 rolled back at the end, so its counts are the run's.
 
+Send to HyPlug (1.249.0) takes the same import off the command line: MigratorX
+uploads the export with a code (`hpjx_…`, recognised in `internal/app`'s
+authentication beside API keys, acting as its maker with
+`jobadder.transfer:send` only) into `HP_JOBADDER_TRANSFER_DIR`, in resumable
+pieces checked when whole, and `jobadder.transfer_run` on the core queue (an
+outside handler, keeping its lease with `jobqueue.KeepLease`) runs the import,
+the contact sorting or the release from the files.
+
 `hp call-outcomes` (1.195.0) says how the call outcome model stands: how many
 calls with an outcome the server counted across its companies, whether it
 suggests outcomes, and its accuracy on the calls held out against always

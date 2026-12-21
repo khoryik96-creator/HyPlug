@@ -1,6 +1,6 @@
 /* Settings › JobAdder import (1.249.0): MigratorX's Send to HyPlug. */
 .jobadder-import .panel { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
-.jobadder-import .panel table { width: 100%; }
+.jobadder-import .panel table, .jobadder-import .panel .table-scroll { width: 100%; }
 .jobadder-import-steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.2rem; }
 .jobadder-import-address { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; overflow-wrap: anywhere; }
 .jobadder-import .secret { overflow-wrap: anywhere; }

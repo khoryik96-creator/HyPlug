@@ -582,6 +582,16 @@ email still receives mail, a personal email, a duplicate), and
 `hp jobadder-release -contacts keep,check` makes only those live; the others
 wait in the archive.
 
+**Send to HyPlug** ✅ (1.249.0; see
+[the JobAdder migration](jobadder-migration.md#implemented-send-to-hyplug-12490)).
+Owners and admins make a code on **Settings › JobAdder import** and paste it,
+with HyPlug's address, into MigratorX's **Send to HyPlug**. MigratorX sends
+only what HyPlug does not have yet (a cut-off send goes on where it stopped)
+and HyPlug imports it by itself. The same page shows what HyPlug holds, the
+runs with their counts, and buttons to **Import again**, **Sort contacts** and
+**Make live** with the contact buckets ticked (keep and check to start with).
+A code can only send the export, lasts 30 days and can be revoked.
+
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
 extracted text and any extraction warnings; files can be downloaded under their
