@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.247.1
+
+- In Outlook Mail, Escape closes an attachment previewed beside an email even after you click into the PDF or into the message, and you are back at your mail. Scroll, zoom and select text in the PDF with the mouse as before.
+
 ## 1.247.0
 
 - A meeting invitation in Outlook Mail now shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline, and Add a note for the organiser. After answering it says "You accepted", with Change response.
