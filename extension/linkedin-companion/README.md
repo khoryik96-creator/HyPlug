@@ -124,17 +124,20 @@ page.** That page can show the company's size as words, not a link, and its
 "N associated members" in a card of its own below the header, so the header's
 one number was in an HTTP-valued connections link nothing corroborated, and
 Find HR stopped with "LinkedIn did not finish loading the company's People
-page" on a page that had loaded. `readHRCompany` now also takes the header's
-connections link (network `["F"]`, LinkedIn's company-page origin; only read,
-never followed) and, below the header, links named "N employees" or "N
-associated members" and connections links, in a part that links to no other
-company; never the side column (affiliated pages, "People also viewed", "People
-also use") or navigation, and every number found must agree. A group of pages
-is still said as a group. A page drawn below its header with no number (or
-numbers that disagree) says so plainly once it has stayed so for 8 reads
-(`no_number`, `conflict`, `SETTLED_READS`), instead of waiting out its reads
-and blaming loading or sign-in; a sign-in wall still says sign in
-(`test/hrcompany.test.mjs`, `test/worker.test.mjs`).
+page" on a page that had loaded. When the header's own evidence names no one
+number, `readHRCompany` now also takes the header's connections link (network
+`["F"]`, LinkedIn's company-page origin; only read, never followed) and, below
+the header, a link that is the page's own count ("477 associated members",
+"See all 1,234 employees") where nothing around it, up to the part holding the
+header, links to another company, showcase page or school; never the side
+column (affiliated pages, "People also viewed", "People also use") or
+navigation, and every number found must agree. A group of pages is still said
+as a group. A page drawn to its members card with no number (`no_number`; with
+numbers that disagree, `conflict` too) says so plainly once it has stayed so
+for 15 seconds (`DEADLINES.noNumber`), instead of waiting out its reads and
+blaming loading or sign-in; People highlights, drawn first, are not enough. A
+sign-in wall still says sign in (`test/hrcompany.test.mjs`,
+`test/worker.test.mjs`).
 
 **1.25.0: thumbs up and down in Owl (HyPlug 1.244.0).** Each of Owl's
 answers has a thumbs up and a thumbs down, as Bola's have in HyPlug; after a

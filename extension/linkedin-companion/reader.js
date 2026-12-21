@@ -661,44 +661,49 @@
     const ids = [...new Set(singles.map(item=>item.ids[0]))];
     return {ids,groups};
   }
-  // Find HR (companion 1.25.1): the company's number on its People page. LinkedIn's newer People page can show the
-  // company's size as words, not a link, and its "N associated members" in a card of its own below the header, so the
-  // header's one number may be in an HTTP-valued connections link that nothing in the header corroborates. Besides
-  // the header's evidence (above) this takes the header's connections link (network ["F"], LinkedIn's company-page
-  // origin; HTTP or HTTPS, only read, never followed) and, in the page's own content below the header, links named
-  // "N employees" or "N associated members", and connections links, in a part that links to no other company. Never a
-  // link in the side column (affiliated pages, "People also viewed", "People also use"), in navigation, or in a part
-  // that links to another company. The caller still requires every number found to agree.
-  const membersLabel = label => /\bemployees?\b|\bassociated members?\b/i.test(label);
-  function companyPeopleEvidence(header, expected) {
-    const own = companyHeaderEvidence(header);
+  // Find HR (companion 1.25.1): the company's number on its People page when the header's own evidence (above) names
+  // none. LinkedIn's newer People page can show the company's size as words, not a link, and its "N associated
+  // members" in a card of its own below the header, so the header's one number may be in an HTTP-valued connections
+  // link that nothing in the header corroborates. Then only two more sources count: the header's connections link
+  // (network ["F"], LinkedIn's company-page origin; HTTP or HTTPS, only read, never followed), and, below the header,
+  // a link that is the page's own count ("477 associated members", "See all 1,234 employees") in a part of the page
+  // that links to no other LinkedIn page (companyOwnPart). Never a link in the side column (affiliated pages,
+  // "People also viewed", "People also use"), in navigation, or near another company's, showcase's or school's page.
+  // The caller requires every number found to agree.
+  const countLabel = label => /^(?:see all )?[0-9][0-9,.]*[KkMm]?\+? (?:associated members?|employees?)$/i.test(compact(label));
+  function companyPeopleEvidence(header, expected, own) {
     const below = peopleSearchLinks(document.querySelector('main')).filter(item=>!header?.contains(item.link) &&
-      (membersLabel(item.label) || connectionsLink(item)) && companyOwnPart(item.link, expected));
+      countLabel(item.label) && companyOwnPart(item.link, header, expected));
     const more = [...peopleSearchLinks(header).filter(connectionsLink), ...below];
     const ids = [...new Set([...own.ids, ...more.filter(item=>item.ids.length === 1).map(item=>item.ids[0])])];
     return {ids, groups:[...own.groups, ...more.filter(item=>item.ids.length > 1)]};
   }
-  // A link in a part of the page that is the company's own: not in a side column or navigation, and no card or list
-  // item around it (up to main) links to another company.
-  function companyOwnPart(link, expected) {
+  // A LinkedIn page other than the company's own (another company, a showcase page, a school).
+  function otherPage(value, expected) {
+    try {
+      const u = new URL(value), match = u.pathname.match(/^\/(company|showcase|school)\/([^/]+)/);
+      return u.hostname.endsWith('linkedin.com') && !!match && u.origin + '/' + match[1] + '/' + match[2] + '/' !== expected;
+    } catch { return false; }
+  }
+  // A link in a part of the page that is the company's own: not in a side column or navigation, and nothing around it,
+  // from its parent up to the part of the page that holds the header, links to another LinkedIn page.
+  function companyOwnPart(link, header, expected) {
     if (link.closest('aside, nav, header, [role="complementary"], [role="navigation"]')) return false;
-    for (let part = link.parentElement; part && part.tagName !== 'MAIN'; part = part.parentElement) {
-      if (part !== link.parentElement && !part.matches('li, [role="listitem"], article, section, .artdeco-card')) continue;
-      if ([...part.querySelectorAll('a[href]')].some(other=>{ const company = companyURL(other.href); return company && company !== expected; })) return false;
+    for (let part = link.parentElement; part && part.tagName !== 'MAIN' && !(header && part.contains(header)); part = part.parentElement) {
+      if ([...part.querySelectorAll('a[href]')].some(other=>otherPage(other.href, expected))) return false;
     }
     return true;
   }
-  // The People page has drawn its own words below the header (outside the side column and navigation).
+  // The People page has drawn its members card ("477 associated members") below the header, outside the side column
+  // and navigation: what it shows then is all it will show. People highlights, drawn before it, are not enough.
   function peoplePageDrawn(header) {
     const main = document.querySelector('main');
     if (!main || !header || !main.contains(header)) return false;
     const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-    let length = 0;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement;
       if (!el || header.contains(el) || el.closest('aside, nav, header, [role="complementary"], [role="navigation"], script, style, template') || !visible(el)) continue;
-      length += compact(node.nodeValue).length;
-      if (length >= 40) return true;
+      if (/\bassociated members?\b/i.test(node.nodeValue)) return true;
     }
     return false;
   }
@@ -793,13 +798,15 @@
     const identity=sourceConfirmed===true || pinned?{company_name:text(heading).slice(0,200)}:{};
     // Scope to the company header, excluding suggested/affiliated companies.
     const scope = heading.closest(css('company.header')) || heading.parentElement?.parentElement;
-    const {ids,groups} = companyPeopleEvidence(scope, expected);
+    const header = companyHeaderEvidence(scope);
+    // The header's own evidence first, as before 1.25.1; the newer layout's sources only when it names no one number.
+    const {ids,groups} = header.ids.length === 1 ? header : companyPeopleEvidence(scope, expected, header);
     if(pinned && (ids.length===1 && ids[0]!==expectedId || !ids.length && groups.length && groups.some(group=>!group.ids.includes(expectedId)))){
       const error=Error('The company link points to a different company.');error.cvstudioHRIdentity=true;throw error;
     }
-    if (ids.length === 1 && groups.every(group=>group.ids.includes(ids[0]))) return {...identity,company_id:ids[0]};
-    // Drawn below its header, the page shows all it will: no number there is said as such (the worker stops once it
-    // stays so), not as a page that did not load (companion 1.25.1).
+    if (ids.length === 1 && (ids === header.ids || groups.every(group=>group.ids.includes(ids[0])))) return {...identity,company_id:ids[0]};
+    // With its members card drawn, the page shows all it will: no number there is said as such (the worker stops once
+    // it stays so), not as a page that did not load (companion 1.25.1).
     const drawn = peoplePageDrawn(scope) ? {no_number:true} : {};
     if (!ids.length && groups.length && groups.every(group=>group.ids.length === groups[0].ids.length && group.ids.every(id=>groups[0].ids.includes(id)))) {
       // Candidates only. The worker must select the exact visible company in

@@ -97,15 +97,42 @@ test("the side column's affiliated, also viewed and also use companies never giv
   assert.deepEqual(read({main: below('477 associated members') + nav, side: ''}), {loading: true, no_number: true});
 });
 
+// Blocks of plain divs below the header (no section, card or list item), and showcase pages, are other pages' too.
+const harbor = '<a href="https://www.linkedin.com/company/harbor-freight-co/">Harbor Freight Co</a>';
+const divBlock = link => `<div><h2>Pages people also viewed</h2><div>${harbor}<div><span>${link}</span></div></div></div>`;
+const divCard = link => `<div><div>${harbor}</div><div><p>${link}</p></div></div>`;
+const showcase = `<section><h2>Affiliated pages</h2><ul><li><a href="https://www.linkedin.com/showcase/northwind-labs/">Northwind Labs</a>
+  ${members('12 employees', ['8008'])}</li></ul></section>`;
+
+test("a block of another company's, built of plain divs, or a showcase page below the header never gives the number (companion 1.25.1)", () => {
+  for (const [name, block] of [['connections in a div block', divBlock(connections('https', ['5005']))], ['employees in a div block', divBlock(members('450 employees', ['5005']))],
+    ['employees in a div card', divCard(members('450 employees', ['5005']))], ['a showcase page', showcase],
+    ['a school', `<div><a href="https://www.linkedin.com/school/riverton-university/">Riverton University</a><div>${members('900 employees', ['9009'])}</div></div>`]]) {
+    assert.deepEqual(read({main: below('477 associated members') + block, side: ''}), {loading: true, no_number: true}, name);
+    assert.deepEqual(read({top: connections('http', ['1001']), main: below('477 associated members') + block, side: ''}),
+      {company_name: 'Northwind Trading', company_id: '1001'}, `${name}: no conflict with the header's number`);
+  }
+  // As LinkedIn drew it before: the header's own "See all 1,234 employees" link, with such a block below.
+  assert.deepEqual(read({top: members('See all 1,234 employees', ['1001']), main: below('477 associated members') + divCard(members('450 employees', ['5005'])), side: ''}),
+    {company_name: 'Northwind Trading', company_id: '1001'});
+});
+
+test('below the header only the page\'s own count counts: not its highlights or a connections link there (companion 1.25.1)', () => {
+  const highlights = `<section><h2>People highlights</h2>${connections('https', ['5005'])}<p>${members('60 employees work in Riverton', ['5005'])}</p></section>`;
+  assert.deepEqual(read({main: highlights + below('477 associated members'), side: ''}), {loading: true, no_number: true});
+});
+
 test('numbers that disagree name no one company (companion 1.25.1)', () => {
   assert.deepEqual(read({top: connections('http', ['1001']), main: below(members('477 associated members', ['2002']))}), {loading: true, conflict: true, no_number: true});
   assert.deepEqual(read({top: connections('http', ['1001']), main: below(members('477 associated members', ['2002', '3003']))}),
     {loading: true, conflict: true, no_number: true}, 'a group without the connections number');
 });
 
-test('a People page drawn below its header with no number says so; one drawn only to its header is still loading (companion 1.25.1)', () => {
+test('a People page drawn to its members card with no number says so; one drawn only to its header or highlights is still loading (companion 1.25.1)', () => {
   assert.deepEqual(read({}), {loading: true, no_number: true});
   assert.deepEqual(read({main: '', side: ''}), {loading: true}, 'only the header so far');
+  assert.deepEqual(read({main: '<section class="artdeco-card org-people-highlights"><h2>People highlights</h2><p>2 connections</p><p>60 employees work in Riverton</p></section>'}),
+    {loading: true}, 'its highlights, drawn before its members card, are not all of it');
   assert.deepEqual(read({main: '<div class="artdeco-card org-people"><div class="skeleton"></div></div>', side: aside}), {loading: true},
     'empty placeholders and the side column are not the page');
 });

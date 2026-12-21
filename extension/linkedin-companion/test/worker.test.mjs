@@ -255,20 +255,40 @@ test("Find HR says when a company's People page links only to several pages' peo
 test("Find HR says plainly when a People page that has loaded shows no number, and stops waiting for it (companion 1.25.1)", async () => {
   let reads = 0;
   const none = browser({page: () => { reads++; return {loading: true, no_number: true}; }, fast: true});
+  none.context.hiringplugCompanion.DEADLINES.noNumber = 0;
   assert.equal((await none.send({action: 'companyId', args: {operation_id: 'a'.repeat(32), company_url: company}})).error,
     "LinkedIn's People page for this company shows no link HyPlug can read the company's number from.");
-  assert.equal(reads, 8, 'it stops once the page has stayed so, not after its 40 reads');
+  assert.equal(reads, 1, 'it stops once the page has stayed so for its time, not after its 40 reads');
   assert.equal(none.tabs.size, 1, 'its tab closed');
-  const disagree = browser({page: () => ({loading: true, conflict: true}), fast: true});
-  assert.match((await disagree.send({action: 'companyId', args: {operation_id: 'b'.repeat(32), company_url: company}})).error,
-    /^LinkedIn's People page for this company shows more than one company number/);
   reads = 0;
-  const late = browser({page: () => (++reads < 6 ? {loading: true, no_number: true} : reads < 9 ? {loading: true} : {company_name: 'Northwind Trading', company_id: '1001'}), fast: true});
-  assert.equal((await late.send({action: 'companyId', args: {operation_id: 'c'.repeat(32), company_url: company}})).result?.company_id, '1001',
-    'a page still drawing its number is waited for');
+  const unsettled = browser({page: () => { reads++; return {loading: true, no_number: true}; }, fast: true});
+  assert.equal((await unsettled.send({action: 'companyId', args: {operation_id: 'b'.repeat(32), company_url: company}})).error,
+    "LinkedIn's People page for this company shows no link HyPlug can read the company's number from.", 'the same words when its reads run out first');
+  assert.equal(reads, 40);
   const blocked = browser({page: () => ({failed: true}), fast: true});
   assert.match((await blocked.send({action: 'companyId', args: {operation_id: 'd'.repeat(32), company_url: company}})).error, /sign in/,
     'a sign-in wall (the reader stops) still says sign in');
+});
+
+test("Find HR waits for a People page's number drawn a while after its first cards (companion 1.25.1)", async () => {
+  let reads = 0;
+  const late = browser({page: () => (++reads <= 12 ? {loading: true, no_number: true} : {company_name: 'Northwind Trading', company_id: '1001'}), fast: true});
+  assert.equal((await late.send({action: 'companyId', args: {operation_id: 'c'.repeat(32), company_url: company}})).result?.company_id, '1001',
+    'not "shows no link" after 8 reads');
+});
+
+test("numbers that disagree are said as such, and stop the wait only on a page drawn to its members card (companion 1.25.1)", async () => {
+  let reads = 0;
+  const disagree = browser({page: () => { reads++; return {loading: true, conflict: true}; }, fast: true});
+  disagree.context.hiringplugCompanion.DEADLINES.noNumber = 0;
+  assert.match((await disagree.send({action: 'companyId', args: {operation_id: 'e'.repeat(32), company_url: company}})).error,
+    /^LinkedIn's People page for this company shows more than one company number/);
+  assert.equal(reads, 40, 'not stopped early while the page is still drawing');
+  reads = 0;
+  const drawn = browser({page: () => { reads++; return {loading: true, conflict: true, no_number: true}; }, fast: true});
+  drawn.context.hiringplugCompanion.DEADLINES.noNumber = 0;
+  assert.match((await drawn.send({action: 'companyId', args: {operation_id: 'f'.repeat(32), company_url: company}})).error, /more than one company number/);
+  assert.equal(reads, 1);
 });
 
 test("reads a new contact's name and current roles from their profile", async () => {

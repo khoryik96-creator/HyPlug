@@ -75,7 +75,8 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // finishes: the read is stopped, its message says so, and the companion is free for the next one. Under HyPlug's own
 // wait for an answer (90 seconds), so the message is the companion's, never a silent page.
 // The time is measured on the clock, looked at every second, so a timer Chrome runs early or late changes nothing.
-const DEADLINES = {companyId: 80000, peoplePage: 80000};
+// noNumber: how long a People page with its members card drawn must go on showing no number before companyId says so.
+const DEADLINES = {companyId: 80000, peoplePage: 80000, noNumber: 15000};
 function withDeadline(op, ms, work) {
   if (!ms) return work;
   const start = Date.now();
@@ -298,18 +299,17 @@ async function currentRoles(tabId, url, leftCompany) {
 
 // LinkedIn's number for a company, from its People page. A page that links only to the people of several pages
 // together (the company's and related ones) names no one number: said as such (companion 1.24.0), not as a page that
-// did not load. So is a page drawn below its header that shows no number, or numbers that disagree (1.25.1): once the
-// reader has said so SETTLED_READS times in a row, the read stops with that, not after its 40 reads.
-const SETTLED_READS = 8;
+// did not load. So is a page with its members card drawn that shows no number, or numbers that disagree (1.25.1):
+// once the reader has said so for DEADLINES.noNumber without a break, the read stops with that, not after its 40 reads.
 async function companyId(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Add the company's LinkedIn page in HyPlug first.");
-  let still = 0;
+  let since = 0;
   const value = await withTab(op, args.company_url + 'people/', async tabId => {
     const read = await inject(tabId, expected => {
       try { return globalThis.SourcerReader.readHRCompany(expected, '', true); } catch { return {failed: true}; }
     }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.');
-    still = read?.loading && (read.no_number || read.conflict) ? still + 1 : 0;
-    return still >= SETTLED_READS ? {...read, settled: true} : read;
+    since = read?.loading && read.no_number ? since || Date.now() : 0;
+    return since && Date.now() - since >= DEADLINES.noNumber ? {...read, settled: true} : read;
   }, undefined,
   last => (Array.isArray(last?.company_ids) && last.company_ids.length > 1
     ? `LinkedIn shows this company's people together with ${String(last.company_ids.length - 1)} related ${last.company_ids.length === 2 ? 'page' : 'pages'}, so it gave no one number for the company. Check that the LinkedIn page saved in HyPlug is the company's own.`
