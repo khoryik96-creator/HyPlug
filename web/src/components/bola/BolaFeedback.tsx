@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantAnswersKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
-import "./bolaFeedback.css";
+import "./bolaThumbs.css";
 
 type Answer = Schemas["AssistantAnswer"];
 type Rating = Schemas["AssistantRating"];

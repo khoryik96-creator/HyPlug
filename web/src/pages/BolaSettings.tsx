@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
-import "./bolaSettings.css";
+import "./bolaLessons.css";
 
 type Lesson = Schemas["AssistantLesson"];
 const lessonsKey = ["assistant", "lessons"] as const;
