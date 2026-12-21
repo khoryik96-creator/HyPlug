@@ -34,8 +34,9 @@ func part(answerID, text string, records *[]api.AssistantRecordName) api.Assista
 
 // Bola replies faster (1.243.0): while the AI still writes, the first
 // sentences of a chat answer show (and are read aloud) as they come, the
-// answer still waiting; parts only ever grow, the whole answer takes their
-// place, and nothing comes after it. A part the no-export guard would cut
+// answer still waiting. An earlier part saved late never takes words away,
+// a retry's parts replace a lost attempt's, the whole answer takes their
+// place and nothing comes after it. A part the no-export guard would cut
 // never shows. Owl's other answers (a candidate's sidebar) get no parts.
 func TestBolaShowsTheFirstSentencesWhileTheAIWrites(t *testing.T) {
 	t.Parallel()
@@ -70,6 +71,14 @@ func TestBolaShowsTheFirstSentencesWhileTheAIWrites(t *testing.T) {
 	assert.Equal(t, both, mine().Answer.MustGet(), "the next sentence follows")
 	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, first, asked.Records))
 	assert.Equal(t, both, mine().Answer.MustGet(), "a part saved late never takes words away")
+
+	// The AI worker stopped and the question is asked again: the new
+	// attempt's words take the place of the lost one's.
+	retried := "Dana Lim and Arif Rahman both fit."
+	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, retried, asked.Records))
+	assert.Equal(t, retried, mine().Answer.MustGet(), "a retry writes the answer anew, shorter or not")
+	aiTells(t, a, aiConn, job, api.JobKindAssistantAnswerPart, part(queued.Id, both, asked.Records))
+	assert.Equal(t, both, mine().Answer.MustGet())
 
 	var long strings.Builder
 	long.WriteString(both + "\n")

@@ -5,6 +5,8 @@ return the whole answer as complete does (text, model, tokens, failures)."""
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -18,6 +20,7 @@ from hiringplug_ai.providers.responses import OPENAI_URL, Responses
 from hiringplug_ai.providers.stream import complete_streaming, events
 
 KEY = "sk-test-0123456789abcdef"
+EVENTS = {"content-type": "text/event-stream; charset=utf-8"}
 WORDS = ["Dana Lim", " is furthest", " along."]
 
 
@@ -58,7 +61,7 @@ def test_server_sent_events_are_read_as_their_data() -> None:
 
 
 def test_the_servers_own_provider_streams() -> None:
-    replies = Replies(httpx.Response(200, content=chat_stream()))
+    replies = Replies(httpx.Response(200, content=chat_stream(), headers=EVENTS))
     got: list[str] = []
     done = OpenAICompatible("http://ai.test/v1", KEY, "m", transport=httpx.MockTransport(replies)).stream(
         "s", "u", max_tokens=50, on_text=got.append
@@ -76,6 +79,52 @@ def test_the_servers_own_provider_says_why_it_failed() -> None:
     )
     with pytest.raises(ProviderError, match="refused the API key"):
         ai.stream("s", "u", max_tokens=5, on_text=lambda t: None)
+
+
+def test_a_server_of_ones_own_that_cannot_stream_is_asked_for_the_whole_answer() -> None:
+    whole = {
+        "model": "m",
+        "choices": [{"message": {"content": "Dana Lim first."}}],
+        "usage": {"prompt_tokens": 5},
+    }
+    refuses = Replies(
+        httpx.Response(400, json={"error": "unknown field stream_options"}), httpx.Response(200, json=whole)
+    )
+    got: list[str] = []
+    ai = OpenAICompatible("http://ai.test/v1", KEY, "m", transport=httpx.MockTransport(refuses))
+    assert ai.stream("s", "u", max_tokens=5, on_text=got.append).text == "Dana Lim first."
+    assert [json.loads(r.content)["stream"] for r in refuses.seen] == [True, False]
+    ignores = Replies(httpx.Response(200, json=whole))  # answers whole, as if not asked to stream
+    ai = OpenAICompatible("http://ai.test/v1", KEY, "m", transport=httpx.MockTransport(ignores))
+    assert ai.stream("s", "u", max_tokens=5, on_text=got.append) == Completion("Dana Lim first.", "m", 5, 0)
+    assert len(ignores.seen) == 1
+
+
+def test_a_retry_after_a_long_wait_has_its_whole_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+
+    def wait(seconds: float) -> None:
+        now[0] += 65  # Retry-After: longer than a try may take, but the wait is no part of it
+
+    busy = httpx.Response(429, json={"error": {"code": "rate_limit"}}, headers={"retry-after": "30"})
+    qwen = Qwen(
+        KEY,
+        "qwen-plus",
+        60,
+        transport=httpx.MockTransport(Replies(busy, httpx.Response(200, content=chat_stream()))),
+        sleep=wait,
+    )
+    assert qwen.stream("s", "u", max_tokens=5, on_text=lambda t: None).text == "Dana Lim is furthest along."
+    done = sse({"type": "response.completed", "response": {"status": "completed"}}, named=True)
+    gpt = Responses(
+        KEY,
+        "gpt-5",
+        60,
+        transport=httpx.MockTransport(Replies(busy, httpx.Response(200, content=done))),
+        sleep=wait,
+    )
+    gpt.stream("s", "u", max_tokens=5, on_text=lambda t: None)
 
 
 def test_qwen_streams_and_is_tried_again_when_busy() -> None:
@@ -229,6 +278,21 @@ def test_deepseek_streams_and_is_tried_again_when_overloaded() -> None:
     assert got == WORDS
     assert done.text == "Dana Lim is furthest along."
     assert json.loads(seen[1].content)["thinking"] == {"type": "disabled"}
+
+
+def test_a_claude_stream_that_breaks_off_is_a_provider_failure() -> None:
+    def broken(request: httpx2.Request) -> httpx2.Response:
+        def body() -> Iterator[bytes]:
+            yield messages_stream().content[:400]
+            raise httpx2.RemoteProtocolError("peer closed connection")
+
+        return httpx2.Response(200, content=body(), headers={"content-type": "text/event-stream"})
+
+    client = httpx2.Client(transport=httpx2.MockTransport(broken))
+    with pytest.raises(ProviderError, match="stopped while answering"):
+        Messages("claude", KEY, "claude-haiku-5-5", http_client=client).stream(
+            "s", "u", max_tokens=5, on_text=lambda t: None
+        )
 
 
 def test_claude_cut_short_while_streaming() -> None:

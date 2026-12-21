@@ -91,6 +91,10 @@ class Messages:
                 raise ProviderTimeoutError(TIMED_OUT) from exc
             except anthropic.APIConnectionError as exc:
                 raise ProviderError("the AI provider could not be reached") from exc
+            except httpx2.TimeoutException as exc:  # while reading a stream: not wrapped by the SDK
+                raise ProviderTimeoutError(TIMED_OUT) from exc
+            except (httpx2.HTTPError, anthropic.APIError) as exc:
+                raise ProviderError("the AI provider stopped while answering") from exc
 
         # One client per request, closed after it: a worker must not keep a
         # connection pool open for every call it ever made.

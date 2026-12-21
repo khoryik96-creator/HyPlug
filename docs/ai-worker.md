@@ -584,7 +584,7 @@ sentence ends, then at most once a second. It is queued on its own
 (`Deps.tell`, the worker's `queue.enqueue`), not with the job's result, so Go
 has it while the job still runs; the whole answer follows on
 `assistant.answered` as before. Go (`assistant/bola_parts.go`) puts a part
-on the queued answer, only ever longer and never once it is done, and drops
+on the queued answer (never an earlier part saved late, never once it is done; a retry's parts replace a lost attempt's), and drops
 a part the no-export guard would cut. The web asks for a waiting chat answer
 every 0.4 s (was 2 s), shows the sentences already there and reads each one
 aloud as it comes (`bolaVoice.ts`). Other answers (the sidebars, Catch me up)

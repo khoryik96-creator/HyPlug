@@ -64,12 +64,13 @@ export function sentences(words: string): string[] {
 }
 
 type Answer = { id: string; status: string; answer?: string | null };
-type Reading = { current: { id: string; said: number } | null };
+/** The answer being read: what of it was said so far (null: silenced, the rest not read). */
+type Reading = { current: { id: string; said: string | null } | null };
 
 /** Stops at once, and the rest of the answer being read is not read. */
 function silence(reading: Reading) {
   synth()?.cancel();
-  if (reading.current) reading.current.said = Infinity;
+  if (reading.current) reading.current.said = null;
 }
 
 /**
@@ -86,7 +87,7 @@ export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id
   const [missing, setMissing] = useState(false); // switched on where the computer has no voice of its own
   const [voices, setVoices] = useState(() => synth()?.getVoices() ?? []);
   const waiting = useRef(new Set<string>()); // answers seen waiting for the AI, read as they come
-  const reading = useRef<{ id: string; said: number } | null>(null); // the answer being read, and how many sentences were said
+  const reading = useRef<{ id: string; said: string | null } | null>(null); // the answer being read, and what of it was said
   const text = useRef(textOf);
   useEffect(() => { text.current = textOf; });
   useEffect(() => { // voices load after the page in some browsers
@@ -118,15 +119,18 @@ export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id
     const s = synth();
     if (!on || !voice || !s) return;
     const fresh = reading.current?.id !== newest.id;
-    if (fresh) reading.current = { id: newest.id, said: 0 };
+    if (fresh) reading.current = { id: newest.id, said: "" };
     const r = reading.current;
     if (!r) return;
-    if (recording()) { r.said = Infinity; return; } // silent for this answer
-    const all = sentences(spoken(text.current(newest.id)));
-    const next = all.slice(r.said);
+    if (r.said === null) return;
+    if (recording()) { r.said = null; return; } // silent for this answer
+    const words = spoken(text.current(newest.id));
+    // What follows what was said ("Three fit:" said, "Three fit: Dana Lim." now: "Dana Lim."); an
+    // answer written anew (the AI asked again) goes on after as many sentences as were said.
+    const next = words.startsWith(r.said) ? sentences(words.slice(r.said.length)) : sentences(words).slice(sentences(r.said).length);
     if (next.length === 0) return;
     if (fresh) s.cancel(); // the newest answer, not one behind another
-    r.said = all.length;
+    r.said = words;
     for (const words of next) { // queued by the browser: each follows the one before
       const u = new SpeechSynthesisUtterance(words);
       u.voice = voice;

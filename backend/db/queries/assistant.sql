@@ -41,12 +41,13 @@ WHERE id = @id AND status = 'queued'
 RETURNING user_id;
 
 -- A Bola chat answer's first sentences while the AI writes the rest
--- (1.243.0). Only ever longer (parts can be saved out of order), and never
--- once the whole answer is in.
+-- (1.243.0), never once the whole answer is in. A part the saved one starts
+-- with is an earlier one saved late (parts can be saved out of order): left.
+-- Any other replaces it, a retry's too (it writes the answer anew).
 -- name: SaveAnswerPart :execrows
 UPDATE assistant_answer SET answer = @answer::text
 WHERE id = @id AND status = 'queued' AND subject_type = 'chat'
-  AND length(coalesce(answer, '')) < length(@answer::text);
+  AND NOT starts_with(coalesce(answer, ''), @answer::text);
 
 -- name: InsertEmail :one
 INSERT INTO assistant_email (tenant_id, user_id, mode)

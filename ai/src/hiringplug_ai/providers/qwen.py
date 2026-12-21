@@ -98,9 +98,9 @@ class Qwen:
             "enable_thinking": False,
         }
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
-        deadline = time.monotonic() + self.timeout_seconds
 
         def send() -> tuple[str, str, dict[str, Any], str]:
+            deadline = time.monotonic() + self.timeout_seconds  # each try its own, after any wait
             try:
                 with (
                     httpx.Client(

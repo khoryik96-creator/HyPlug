@@ -88,9 +88,9 @@ class Responses:
         if system:
             body["instructions"] = system
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
-        deadline = time.monotonic() + self.timeout_seconds
 
         def send() -> tuple[str, dict[str, Any]]:
+            deadline = time.monotonic() + self.timeout_seconds  # each try its own, after any wait
             try:
                 with (
                     httpx.Client(

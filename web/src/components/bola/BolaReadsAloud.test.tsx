@@ -158,6 +158,17 @@ describe("Bola reads its answers aloud", () => {
     expect(cancels, "the rest follows on, never cutting the first sentence off").toBe(started);
   });
 
+  it("reads the words that followed a line it read already, as a list after a colon", async () => {
+    localStorage.setItem("hyplug.bola.voice", "on");
+    items = [answer("asa_12", "queued")];
+    const chat = await openChat();
+    await within(chat).findByRole("status");
+    items = [answer("asa_12", "queued", "Two people fit:")];
+    await waitFor(() => { expect(said).toEqual(["Two people fit:"]); }, { timeout: 2000 });
+    items = [answer("asa_12", "done", "Two people fit:\n- Arif Rahman, five years\n- Mei Tan, three years")];
+    await waitFor(() => { expect(said).toEqual(["Two people fit:", "Arif Rahman, five years.", "Mei Tan, three years."]); }, { timeout: 2000 });
+  });
+
   it("a new question stops the rest of an answer being read", async () => {
     localStorage.setItem("hyplug.bola.voice", "on");
     items = [answer("asa_10", "queued")];

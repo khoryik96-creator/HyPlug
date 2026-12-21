@@ -25,6 +25,8 @@ PART_EVERY_SECONDS = 1.0
 SENTENCE_END = re.compile(r"[.!?…][\"')\]]*(?=\s)")
 # A line from which nothing more is shown: a fence, a table row, an offer.
 STOP = re.compile(r"^\s*(```|~~~|\|)")
+# A point's marker ("- ", "1. "): its dot ends no sentence.
+MARKER = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 # A line being written that may yet turn out to be an offer ("D", "- DO no…").
 MAYBE_OFFER = re.compile(r"^\s*[-*]?\s*(?:d|do|do\s.*)?$", re.IGNORECASE)
 
@@ -41,7 +43,8 @@ def shown(text: str) -> str:
             return "\n".join(kept).strip()
         kept.append(line)
     if not STOP.match(writing) and not MAYBE_OFFER.match(writing):
-        ends = list(SENTENCE_END.finditer(writing))
+        marker = MARKER.match(writing)
+        ends = [m for m in SENTENCE_END.finditer(writing) if not marker or m.start() >= marker.end()]
         if ends:
             kept.append(writing[: ends[-1].end()])
     return "\n".join(kept).strip()

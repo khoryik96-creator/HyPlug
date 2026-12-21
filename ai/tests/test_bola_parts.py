@@ -58,6 +58,8 @@ def test_whole_lines_show_up_to_an_offer_a_fence_or_a_table() -> None:
     assert shown(f"{FIRST}\n```csv\nCandidate 1,Accountant\n") == FIRST, "a block shows with the whole answer"
     assert shown(f"{FIRST}\n| Candidate | Stage |\n") == FIRST
     assert shown(f"{FIRST}\nDana's next step is Friday. ") == f"{FIRST}\nDana's next step is Friday."
+    assert shown(f"{FIRST}\n1. Arif") == FIRST, "a point's number ends no sentence"
+    assert shown(f"{FIRST}\n2) Mei Tan was sent. She") == f"{FIRST}\n2) Mei Tan was sent."
 
 
 def test_the_first_sentence_goes_at_once_then_at_most_one_part_a_second() -> None:
@@ -164,7 +166,11 @@ def test_the_worker_queues_the_parts_at_once_and_the_answer_with_the_result() ->
 
     def handle(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
-        return httpx.Response(200, content=sse("Dana Lim is furthest along.", " Arif Rahman", " waits."))
+        return httpx.Response(
+            200,
+            content=sse("Dana Lim is furthest along.", " Arif Rahman", " waits."),
+            headers={"content-type": "text/event-stream"},
+        )
 
     ai = OpenAICompatible("http://ai.test/v1", "k", "m", transport=httpx.MockTransport(handle))
     queue = Queue()
