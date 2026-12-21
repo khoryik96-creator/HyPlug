@@ -7,6 +7,10 @@
 // behind, and after End only the last piece is left to read. The call's
 // sound can also come from the LinkedIn companion's shortcuts (a call's tab
 // with no share window, or the screen's): see callShortcuts.ts.
+// Each piece's recording is kept in the browser until its words are in: one
+// not read for a passing reason (HyPlug restarting in an update, the speech
+// reader busy) is sent again at End, and counts as lost only when the server
+// says it can never be read, or it still is not after that.
 import { useEffect, useRef, useState } from "react";
 
 import { guardLeaving } from "../../leaveGuard";
@@ -18,7 +22,8 @@ import { CANNOT_MIX, noSoundShared, NOTHING_SHARED, SHARE_CALL, sharedSurface, s
 import { callSoundMissing, openCallSound, savedCallSound } from "./callSound";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
-import { readText, recorderType, savedLanguage, uploadPiece } from "./useDictation";
+import { fresh, type Parts, stopAll } from "./callRecordingParts";
+import { NotReadYet, readPiece, recorderType, savedLanguage } from "./useDictation";
 
 export type CallRecordingState = "idle" | "starting" | "recording" | "finishing";
 
@@ -50,20 +55,6 @@ export function canRecordCall(): boolean {
   return typeof window !== "undefined" && typeof window.MediaRecorder === "function" && typeof window.AudioContext === "function"
     && typeof navigator.mediaDevices === "object" && typeof navigator.mediaDevices.getDisplayMedia === "function";
 }
-
-/** The pieces of a call: how many started, which is next to write in, what each said. */
-interface Parts {
-  next: number; sent: number; texts: Map<number, string>; pending: number; ending: boolean; seconds: number;
-  late: Set<number>; // passed over (LATE_MS): written in when they come
-  behindSince: number | null; // since when a newer piece waits on the next one
-  abandoned: boolean; // Stop waiting: the pieces still being read are given up (this recording's only: the next one starts afresh)
-}
-const fresh = (): Parts => ({ next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0, late: new Set(), behindSince: null,
-  abandoned: false });
-
-const stopAll = (...streams: (MediaStream | null)[]) => {
-  for (const s of streams) for (const t of s?.getTracks() ?? []) t.stop();
-};
 
 /**
  * onText gets each minute's words, in the call's order (true back: the call
@@ -142,20 +133,36 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     stopAll(l.display, l.mic, l.mixed);
     void l.audio.close();
     if (l.shortcut) tellCallEnded();
+    sendAgain(parts.current); // the pieces not read for a passing reason, once more
     flush(); // done now if every part is in already
   };
 
-  const send = async (blob: Blob, index: number, language: ReturnType<typeof savedLanguage>) => {
+  /** Sends again (once) the pieces not read for a passing reason: at End, or as they fail after it. */
+  const sendAgain = (p: Parts) => {
+    for (const [index, { blob, language, kept }] of [...p.again]) {
+      p.again.delete(index);
+      p.pending += 1;
+      if (p === parts.current) setWaiting(p.pending);
+      void send(blob, index, language, { kept });
+    }
+  };
+
+  // again: this is the piece sent again (not kept for another try after it).
+  const send = async (blob: Blob, index: number, language: ReturnType<typeof savedLanguage>, again?: { kept: string | null }) => {
     const p = parts.current; // this recording's: a piece given up (Stop waiting) never counts in the next one
     const givenUp = () => gone.current || p.abandoned;
     const shown = () => !gone.current && p === parts.current && !p.abandoned;
     try {
       if (blob.size === 0) throw new Error("empty");
-      const d = await uploadPiece(blob, language, givenUp, GIVE_UP_MS);
-      p.texts.set(index, (await readText(d.id, givenUp, GIVE_UP_MS)) ?? "");
-    } catch {
-      p.texts.set(index, ""); // the rest of the call still comes in
-      if (shown() && blob.size > 0) setLost((n) => n + 1);
+      p.texts.set(index, (await readPiece(blob, language, givenUp, GIVE_UP_MS, again?.kept ?? null)) ?? "");
+    } catch (e) {
+      if (e instanceof NotReadYet && !again && !givenUp()) {
+        p.again.set(index, { blob, language, kept: e.id }); // its recording kept: sent again at End
+        if (p.ending) sendAgain(p); // End pressed already: at once
+      } else {
+        p.texts.set(index, ""); // the rest of the call still comes in
+        if (shown() && blob.size > 0) setLost((n) => n + 1);
+      }
     } finally {
       p.pending -= 1;
       if (shown()) setWaiting(p.pending);
@@ -169,6 +176,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const p = parts.current;
     if (!p.ending) return;
     p.abandoned = true;
+    p.again.clear(); // not sent again: counted below
     let missed = 0;
     for (const i of [...p.late, ...Array.from({ length: Math.max(0, p.sent - p.next) }, (_, k) => p.next + k)]) {
       if (!p.texts.has(i)) { p.texts.set(i, ""); missed += 1; }
