@@ -466,11 +466,13 @@ time (`409 JOBADDER_TRANSFER_BUSY`). The run reads the parts its manifest
 lists from the folder and imports them as `hp jobadder-import` does, held in
 the archive (archive only) when no import has finished before. **Sort
 contacts** and **Make live** (with the contact buckets ticked) queue the same
-job for `hp jobadder-contacts` and `hp jobadder-release`. The run keeps its
+job for `hp jobadder-contacts` and `hp jobadder-release`. Make live with buckets ticked is refused while none of the contacts waiting is sorted (`422 JOBADDER_CONTACTS_NOT_SORTED`): such a release would make every contact live. The run keeps its
 lease while it works (`jobqueue.KeepLease`), writes its progress at most every
 two seconds, records its counts or its error, and is retried if the server
 stops. After a successful import, the files an older manifest needed and this
-one does not are deleted.
+one does not are deleted (only those whole before the run was asked for: an
+export sent while it ran is kept). A file sent again from the start with
+another size (packed by another MigratorX) starts afresh.
 
 ## Remaining projection, import and reconciliation
 

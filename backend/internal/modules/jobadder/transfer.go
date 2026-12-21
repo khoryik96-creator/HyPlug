@@ -203,6 +203,17 @@ func (s *Service) StartRun(ctx context.Context, p authz.Principal, in RunIn) (st
 		} else if active {
 			return busy()
 		}
+		if in.Action == "release" && len(in.Buckets) > 0 {
+			sc, err := q.CountJobadderContactScores(ctx)
+			if err != nil {
+				return err
+			}
+			if sc.Scored == 0 && sc.NotScored > 0 { // the release would make every contact live, whatever was ticked
+				return apperr.New(api.ErrorCodeJOBADDERCONTACTSNOTSORTED,
+					fmt.Sprintf("The %d contacts waiting are not sorted yet, so the ones ticked cannot be picked. Press Sort contacts first.", sc.NotScored)).
+					WithDetail("notSorted", sc.NotScored)
+			}
+		}
 		var manifest *string
 		if in.Action == "import" {
 			digest, err := s.readyManifest(ctx, q, p.TenantID, in.Manifest)

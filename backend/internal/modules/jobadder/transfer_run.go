@@ -135,7 +135,7 @@ func (s *Service) finishRun(ctx context.Context, sys authz.Principal, run store.
 			return err
 		}
 		if status == "done" && run.Action == "import" {
-			old, err := q.SupersededJobadderTransferFiles(ctx, store.SupersededJobadderTransferFilesParams{KeepParts: keep, KeepManifest: *run.Manifest})
+			old, err := q.SupersededJobadderTransferFiles(ctx, store.SupersededJobadderTransferFilesParams{KeepParts: keep, KeepManifest: *run.Manifest, Before: run.CreatedAt})
 			if err != nil {
 				return err
 			}
@@ -143,7 +143,7 @@ func (s *Service) finishRun(ctx context.Context, sys authz.Principal, run store.
 				if err := q.DeleteJobadderTransferFile(ctx, f.ID); err != nil {
 					return err
 				}
-				drop = append(drop, transferFileName(s.deps.TransferDir, run.TenantID, f.Kind, f.Digest, f.CompletedAt != nil))
+				drop = append(drop, transferFileName(s.deps.TransferDir, run.TenantID, f.Kind, f.Digest, true))
 			}
 		}
 		return s.audit(ctx, tx, "jobadder.transfer_run_finished", "jobadder_transfer_run", run.ID,

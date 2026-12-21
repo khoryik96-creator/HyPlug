@@ -92,7 +92,18 @@ func (s *Service) UploadPiece(ctx context.Context, p authz.Principal, in PieceIn
 			return nil
 		}
 		if row.Size != in.Size || (in.Kind == "part" && (*row.FirstOrdinal != in.First || *row.LastOrdinal != in.Last || *row.Objects != in.Files)) {
-			return badFile("its size or range is not what was said before. Send it again from the start.")
+			if in.Offset != 0 {
+				return badFile("its size or range is not what was said before. Send it again from the start.")
+			}
+			// Sent again from the start, packed otherwise (another MigratorX): what
+			// was kept of it is dropped and it starts afresh.
+			if err := q.DeleteJobadderTransferFile(ctx, row.ID); err != nil {
+				return err
+			}
+			_ = os.Remove(transferFileName(s.deps.TransferDir, p.TenantID, in.Kind, in.Digest, false))
+			if row, err = s.newTransferFile(ctx, q, in); err != nil {
+				return err
+			}
 		}
 		if in.Offset != row.Received {
 			return apperr.New(api.ErrorCodeJOBADDERTRANSFEROFFSET,

@@ -26,13 +26,13 @@ type Export struct {
 	// NoDigests writes the manifest as a MigratorX older than Send to
 	// HyPlug did: its parts without their digest.
 	NoDigests bool
-	tasks    []map[string]any
-	fetches  []map[string]any
-	records  []map[string]any
-	edges    []map[string]any
-	objects  [][]byte
-	ids      []string
-	lists    map[string][]string // a candidate's attachment listing items
+	tasks     []map[string]any
+	fetches   []map[string]any
+	records   []map[string]any
+	edges     []map[string]any
+	objects   [][]byte
+	ids       []string
+	lists     map[string][]string // a candidate's attachment listing items
 }
 
 // New starts an export.

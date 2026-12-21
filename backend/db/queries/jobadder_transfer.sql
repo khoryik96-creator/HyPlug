@@ -50,10 +50,13 @@ SELECT * FROM jobadder_transfer_file WHERE kind = 'manifest' AND completed_at IS
 ORDER BY exported_at DESC NULLS LAST, completed_at DESC LIMIT 1;
 
 -- Files a finished import leaves behind: the parts its manifest no longer
--- lists (the last part of an older export, grown since) and older manifests.
+-- lists (the last part of an older export, grown since) and older
+-- manifests, whole and there before the run was asked for. A file sent
+-- since (a newer export, sent while the import ran) is left alone.
 -- name: SupersededJobadderTransferFiles :many
 SELECT * FROM jobadder_transfer_file
-WHERE (kind = 'part' AND NOT (digest = ANY (@keep_parts::text[]))) OR (kind = 'manifest' AND digest <> @keep_manifest::text);
+WHERE completed_at IS NOT NULL AND created_at < @before::timestamptz
+  AND ((kind = 'part' AND NOT (digest = ANY (@keep_parts::text[]))) OR (kind = 'manifest' AND digest <> @keep_manifest::text));
 
 -- name: DeleteJobadderTransferFiles :exec
 DELETE FROM jobadder_transfer_file;

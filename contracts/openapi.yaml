@@ -272,6 +272,10 @@ x-error-codes:
     module: jobadder
     status: 409
     description: 'This JobAdder person is in HyPlug already (brought in before). details: candidateId.'
+  JOBADDER_CONTACTS_NOT_SORTED:
+    module: jobadder
+    status: 422
+    description: 'A release with contact buckets was asked for, but the contacts it would make live are not sorted: sort the contacts first (or release every contact).'
   JOBADDER_NOTHING_TO_BRING:
     module: jobadder
     status: 422
@@ -8788,7 +8792,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '422':
-          description: No export sent in full yet (JOBADDER_TRANSFER_INCOMPLETE).
+          description: No export sent in full yet (JOBADDER_TRANSFER_INCOMPLETE), or a release with buckets while no contact is sorted (JOBADDER_CONTACTS_NOT_SORTED).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -13412,6 +13416,7 @@ components:
         - INTERVIEW_PREP_NOT_WRITTEN
         - INTERVIEW_PREP_TOO_LITTLE
         - JOBADDER_ALREADY_BROUGHT
+        - JOBADDER_CONTACTS_NOT_SORTED
         - JOBADDER_NOTHING_TO_BRING
         - JOBADDER_TRANSFER_BAD_FILE
         - JOBADDER_TRANSFER_BUSY

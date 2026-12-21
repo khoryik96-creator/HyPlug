@@ -518,18 +518,22 @@ func (q *Queries) StartJobadderTransferRun(ctx context.Context, id string) error
 
 const supersededJobadderTransferFiles = `-- name: SupersededJobadderTransferFiles :many
 SELECT id, tenant_id, kind, digest, size, received, first_ordinal, last_ordinal, objects, exported_at, completed_at, created_at, updated_at FROM jobadder_transfer_file
-WHERE (kind = 'part' AND NOT (digest = ANY ($1::text[]))) OR (kind = 'manifest' AND digest <> $2::text)
+WHERE completed_at IS NOT NULL AND created_at < $1::timestamptz
+  AND ((kind = 'part' AND NOT (digest = ANY ($2::text[]))) OR (kind = 'manifest' AND digest <> $3::text))
 `
 
 type SupersededJobadderTransferFilesParams struct {
+	Before       time.Time
 	KeepParts    []string
 	KeepManifest string
 }
 
 // Files a finished import leaves behind: the parts its manifest no longer
-// lists (the last part of an older export, grown since) and older manifests.
+// lists (the last part of an older export, grown since) and older
+// manifests, whole and there before the run was asked for. A file sent
+// since (a newer export, sent while the import ran) is left alone.
 func (q *Queries) SupersededJobadderTransferFiles(ctx context.Context, arg SupersededJobadderTransferFilesParams) ([]JobadderTransferFile, error) {
-	rows, err := q.db.Query(ctx, supersededJobadderTransferFiles, arg.KeepParts, arg.KeepManifest)
+	rows, err := q.db.Query(ctx, supersededJobadderTransferFiles, arg.Before, arg.KeepParts, arg.KeepManifest)
 	if err != nil {
 		return nil, err
 	}

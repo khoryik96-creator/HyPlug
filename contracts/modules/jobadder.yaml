@@ -55,6 +55,9 @@ x-module:
     JOBADDER_TRANSFER_DISK_FULL:
       status: 507
       description: "The server has too little free space for this file. details: freeBytes."
+    JOBADDER_CONTACTS_NOT_SORTED:
+      status: 422
+      description: "A release with contact buckets was asked for, but the contacts it would make live are not sorted: sort the contacts first (or release every contact)."
   jobs:
     jobadder.transfer_run:
       queue: core
@@ -478,7 +481,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '422':
-          description: No export sent in full yet (JOBADDER_TRANSFER_INCOMPLETE).
+          description: No export sent in full yet (JOBADDER_TRANSFER_INCOMPLETE), or a release with buckets while no contact is sorted (JOBADDER_CONTACTS_NOT_SORTED).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

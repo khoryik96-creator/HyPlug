@@ -226,6 +226,12 @@ func TestSendToHyPlugImportsTheExportAndALaterOneSendsOnlyWhatIsNew(t *testing.T
 	sent := a.sendExport(code, newer)
 	assert.Less(t, sent, len(newer), "only what HyPlug lacks is sent")
 	a.startImport(code, newer[len(newer)-1].digest, http.StatusAccepted)
+	// A catch-up sent while that import waits or runs: kept when it ends.
+	latest := jobAdderAccount()
+	latest.Candidate("31", `{"candidateId":31,"firstName":"Siti","lastName":"Contoh"}`)
+	latest.Candidate("32", `{"candidateId":32,"firstName":"Ah","lastName":"Contoh"}`)
+	newest := exportFiles(t, latest)
+	assert.Positive(t, a.sendExport(code, newest))
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	page = a.transferPage(admin)
 	again := page.Runs[0]
@@ -233,11 +239,20 @@ func TestSendToHyPlugImportsTheExportAndALaterOneSendsOnlyWhatIsNew(t *testing.T
 	people = again.Summary["people"].(map[string]any)
 	assert.EqualValues(t, 1, people["added"], "the new person added")
 	assert.EqualValues(t, 3, people["unchanged"], "the rest left as they were")
-	assert.Equal(t, [2]int{len(newer) - 1, 1}, [2]int{page.Parts, page.Manifests}, "the older manifest and grown part dropped")
+	assert.Equal(t, 0, a.sendExport(code, newest), "the export sent while it ran is all still here")
+	a.startImport(code, newest[len(newest)-1].digest, http.StatusAccepted)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	page = a.transferPage(admin)
+	require.Equal(t, api.JobadderTransferRunStatus("done"), page.Runs[0].Status, "%v", page.Runs[0].Error)
+	assert.Equal(t, [2]int{len(newest) - 1, 1}, [2]int{page.Parts, page.Manifests}, "the older manifests and grown parts dropped")
 	left, err := os.ReadDir(filepath.Join(transferDir, tenant.ID))
 	require.NoError(t, err)
-	assert.Len(t, left, len(newer), "and their files")
+	assert.Len(t, left, len(newest), "and their files")
 	assert.Equal(t, "1", adminText(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id = $1 AND action = 'jobadder.transfer_code_created'`, tenant.ID))
+
+	// Making live with contacts ticked before they are sorted would make every one live.
+	e = a.request(http.MethodPost, "/v1/jobadder/transfer/runs", admin, map[string]any{"action": "release", "buckets": []string{"keep"}}).Error()
+	assert.Equal(t, api.ErrorCodeJOBADDERCONTACTSNOTSORTED, e.Error.Code)
 
 	// Sorting the contacts and the release, from the page.
 	for _, action := range []map[string]any{{"action": "score_contacts"}, {"action": "release", "buckets": []string{"keep", "check"}}} {
@@ -256,7 +271,7 @@ func TestSendToHyPlugImportsTheExportAndALaterOneSendsOnlyWhatIsNew(t *testing.T
 	assert.Empty(t, a.session(code).Files)
 	_, err = os.Stat(filepath.Join(transferDir, tenant.ID))
 	assert.True(t, os.IsNotExist(err))
-	assert.Equal(t, "4", adminText(t, `SELECT count(*)::text FROM jobadder_person WHERE tenant_id = $1`, tenant.ID))
+	assert.Equal(t, "5", adminText(t, `SELECT count(*)::text FROM jobadder_person WHERE tenant_id = $1`, tenant.ID))
 }
 
 func TestASendCutShortGoesOnWhereItStopped(t *testing.T) {
@@ -276,6 +291,13 @@ func TestASendCutShortGoesOnWhereItStopped(t *testing.T) {
 	assert.EqualValues(t, 100, (*e.Error.Details)["received"], "it says where to go on from")
 	e = a.sendPiece(code, f, size, 200, raw[200:300]).Error()
 	assert.Equal(t, api.ErrorCodeJOBADDERTRANSFEROFFSET, e.Error.Code, "nor a gap")
+	assert.EqualValues(t, 100, a.held(code, f).Received)
+	e = a.sendPiece(code, f, size+5, 100, raw[100:110]).Error()
+	assert.Equal(t, api.ErrorCodeJOBADDERTRANSFERBADFILE, e.Error.Code, "going on with another size")
+	// Sent again from the start, packed otherwise (another MigratorX): it starts afresh.
+	require.Equal(t, http.StatusOK, a.sendPiece(code, f, size+5, 0, raw[:50]).Status)
+	assert.EqualValues(t, 50, a.held(code, f).Received)
+	require.Equal(t, http.StatusOK, a.sendPiece(code, f, size, 0, raw[:100]).Status)
 	assert.EqualValues(t, 100, a.held(code, f).Received)
 
 	assert.Equal(t, 1, a.sendFile(code, f, 4096), "the rest in one piece, from byte 100")
