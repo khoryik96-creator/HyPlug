@@ -15,7 +15,7 @@ import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } fro
 import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step } from "./benefitRows";
 import { fillFrom, type Marks } from "./benefitsFill";
 import { clearFill, useBenefitsFill } from "./bola/bolaFill";
-import type { Reading } from "./bola/bolaBenefits";
+import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
 

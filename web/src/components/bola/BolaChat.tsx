@@ -24,7 +24,7 @@ import type { BolaSide } from "./bolaSide";
 import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
-import { isPastedBlock, PASTE_MAX } from "./bolaBenefits";
+import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
 
 const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text. If these are a client's benefits, say so, e.g. “fill these benefits”.";
 

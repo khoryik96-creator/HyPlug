@@ -3,7 +3,7 @@
 // Kept in this tab only, until the form takes it or it is put aside.
 import { useSyncExternalStore } from "react";
 
-import type { Reading } from "./bolaBenefits";
+import type { Reading } from "./benefitsIntent";
 
 const fills = new Map<string, Reading>();
 const listeners = new Set<() => void>();

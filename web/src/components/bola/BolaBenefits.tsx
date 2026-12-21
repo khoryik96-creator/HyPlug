@@ -6,7 +6,7 @@ import { keepCompanyDocument, readCompanyBenefits } from "../../api/files";
 import { companyKey, fieldSettingsKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { companyDocumentsKey } from "../CompanyDocuments";
-import { benefitsIntent, foundWords, namedClient } from "./bolaBenefits";
+import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
 

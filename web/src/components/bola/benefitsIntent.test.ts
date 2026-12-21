@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asksForBenefits, benefitsIntent, foundWords, isPastedBlock, looksLikeBenefits, namedClient } from "./bolaBenefits";
+import { asksForBenefits, benefitsIntent, foundWords, isPastedBlock, looksLikeBenefits, namedClient } from "./benefitsIntent";
 
 const BENEFITS = "Annual leave: 18 days\nMedical: RM 2,000 a year\nDental and optical covered\nCompany laptop";
 
