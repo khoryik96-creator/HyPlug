@@ -209,7 +209,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "ai",
     title: "AI features and the AI provider",
     summary: "The assistant, CV vs job match, AI search and formatted CVs, and how to switch the AI on.",
-    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates new cv auto check not a fit seniority level",
+    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates cv auto check not a fit seniority level",
     links: [{ label: "AI provider", href: "#/ai-provider" }],
     sections: [
       {

@@ -1693,8 +1693,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   and the job's words, level and function guard applied), as a lean scope
   check (no JD notes, job text up to 8,000 characters). Each new or changed
   open job (the hourly match watch notices its text changed) has its top 20
-  possible candidates read the same way; jobs open before 1.249.0 are only
-  noted, not checked. Both share the scope check's storage, so their readings
+  possible candidates read the same way, as soon as there is room (a job
+  opened while it was off is checked once it is on); jobs open before 1.249.0
+  are only noted, not checked, until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
   once, manually or by itself (`match_pair_check`). A fit of 70 or more is a
   match alert like a strong match by meaning; the AI's reading overrides the
