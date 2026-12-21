@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Editing an uploaded formatted CV saves over it, no "(edited)" copy (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/cv-edit-in-place
+- Touches: cvformats module (office_upload.go, Word-like editor save), web/src/components/cvEditor/OfficeEditor.tsx
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: save an uploaded formatted CV's edit in place under its own name; drop the "(edited)" copy, its no-room check and the note. Tests, screenshot, review, PR, merge when green.
+
 ### Accept, Tentative and Decline on Outlook meeting invites (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/outlook-meeting-invites
