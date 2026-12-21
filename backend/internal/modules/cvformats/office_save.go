@@ -42,6 +42,13 @@ const (
 	officeStillKept = "Your earlier edit is still not saved: open the CV again, fix it and close it to save."
 	officeNotRead   = "The edited file could not be read as a Word file, so it was not saved (it is kept): open the CV again to check it."
 	officeServerErr = "The edit could not be saved (a problem on the server), so it is kept: open the CV again and close it to save."
+	// officeTheirsNoRoom: a CV the candidate sent, tagged formatted, goes back
+	// among their own when its edit takes its place, and does not fit there.
+	officeTheirsNoRoom = "This CV is one the candidate sent, tagged formatted: it goes back among their own CVs when your edit takes its place, and they have no room there. " +
+		"Move one of their CVs or files to the Bin, then open this CV again and close it to save (your edit is kept)."
+	// officeBackTheirs: a CV the candidate sent went back among their own
+	// (another edit took its place) before this edit's answer came.
+	officeBackTheirs = "Another edit was saved in place of this CV, which went back among the candidate's own CVs, so this edit was not saved (it is kept): tag that CV formatted again and open it to save it."
 )
 
 // saveOfficeEdit saves (or, keepOnly, keeps to check) the file the editor
@@ -127,9 +134,9 @@ func (s *Service) startSaving(ctx context.Context, c officeClaims) (dup bool, er
 	return dup, err
 }
 
-// saveOfficeFile saves data in place of the document (beside it, for one
-// uploaded), or keeps it with why not; undo removes a stored file when the
-// transaction rolls back. again: data is the edit kept from before.
+// saveOfficeFile saves data in place of the document (one HyPlug made or one
+// uploaded alike), or keeps it with why not; undo removes a stored file when
+// the transaction rolls back. again: data is the edit kept from before.
 func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims, cb officeCallback, data []byte, keepOnly, again bool) (func(), error) {
 	q := store.New(tx)
 	edit, err := q.LockOfficeEdit(ctx, c.Document)
@@ -152,9 +159,12 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if keepOnly {
 		return notSaved(string(api.OfficeEditStateFailed), officeEditorErr, "editor")
 	}
-	f, err := s.officeEditable(ctx, tx, c.Document)
-	if e, ok := apperr.As(err); database.IsNoRows(err) || (ok && e.Code == api.ErrorCodeNOTFOUND) {
+	target, f, err := s.currentOfficeFile(ctx, tx, q, c.Document, c.Key, edit.CandidateID)
+	if isGone(err) {
 		return notSaved(string(api.OfficeEditStateFailed), officeGone, "gone")
+	}
+	if replacedSince(err) { // back among the candidate's own CVs: no longer formatted
+		return notSaved(string(api.OfficeEditStateFailed), officeBackTheirs, "not formatted")
 	}
 	if err != nil {
 		return nil, err
@@ -180,28 +190,19 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 			return notSaved(string(api.OfficeEditStateRefused), why, "identity")
 		}
 	}
-	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor}
-	var docID string
-	var undo func()
+	changes := map[string]any{"blind": f.made.Blind, "in": "office", "editedBy": editor, "replaced": target}
 	if f.uploaded {
-		// An uploaded CV stays as it was: the edit is saved beside it (office_upload.go).
-		if err := s.roomBeside(ctx, tx, f.CandidateID, officeNoRoomSaved); err != nil {
-			if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeOFFICENOTEDITABLE {
-				return notSaved(string(api.OfficeEditStateFailed), officeNoRoomSaved, "no room")
-			}
-			return nil, err
-		}
-		docID, undo, err = s.deps.Documents.AddFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, editedName(f.FileName), data, nil)
-		changes["editedFrom"], changes["uploaded"] = c.Document, true
-	} else {
-		// A CV Studio run of the replaced CV no longer says what the CV does.
-		// Unlinked before the document is replaced: every save and a rename lock
-		// the page editor's copy before the document (edit.go, rename.go).
-		if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
-			return nil, err
-		}
-		docID, undo, err = s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
-		changes["replaced"] = c.Document
+		changes["uploaded"] = true // one the agency uploaded: saved in its place too
+	}
+	if target != c.Document {
+		changes["openedAs"] = c.Document // replaced while this edit was open: saved over what it is now
+	}
+	docID, undo, err := s.replaceInPlace(ctx, tx, c.Tenant, editor, f, target, data)
+	if e, ok := apperr.As(err); ok && (e.Code == api.ErrorCodeDOCUMENTLIMIT || e.Code == api.ErrorCodeFILELIMIT) {
+		return notSaved(string(api.OfficeEditStateFailed), officeTheirsNoRoom, "no room") // nothing changed
+	}
+	if isGone(err) { // binned or deleted by another save meanwhile: nothing changed
+		return notSaved(string(api.OfficeEditStateFailed), officeGone, "gone")
 	}
 	if err != nil {
 		return undo, err
@@ -226,9 +227,83 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 		// current (last_*), never as the current edit's, which goes on as it is.
 		return undo, err
 	}
-	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", c.Document, "uploaded", f.uploaded)
+	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "from", target, "uploaded", f.uploaded)
 	changes["documentId"] = docID
 	return undo, audit.Record(ctx, tx, audit.Entry{Action: "cv.edited", EntityType: "candidate", EntityID: f.CandidateID, Changes: changes})
+}
+
+// replaceInPlace saves data in place of the formatted CV target, in a
+// savepoint of tx: when it does not fit (a CV the candidate sent, going back
+// among their own: DOCUMENT_LIMIT or FILE_LIMIT), or another save binned it
+// meanwhile (NOT_FOUND), nothing is changed, and the transaction goes on to
+// keep the edit.
+func (s *Service) replaceInPlace(ctx context.Context, tx pgx.Tx, tenantID, editor string, f officeFile, target string, data []byte) (string, func(), error) {
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	// A CV Studio run of the replaced CV no longer says what the CV does.
+	// Unlinked before the document is replaced: every save and a rename lock
+	// the page editor's copy before the document (edit.go, rename.go).
+	if err := store.New(sp).UnlinkStudioCv(ctx, &target); err != nil {
+		return "", nil, err
+	}
+	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, sp, tenantID, editor, f.CandidateID, target, f.FileName, data)
+	if err == nil {
+		return docID, undo, sp.Commit(ctx)
+	}
+	if e, ok := apperr.As(err); isGone(err) || (ok && (e.Code == api.ErrorCodeDOCUMENTLIMIT || e.Code == api.ErrorCodeFILELIMIT)) {
+		if undo != nil {
+			undo()
+		}
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
+			return "", nil, rbErr
+		}
+		return "", nil, err
+	}
+	return docID, undo, err
+}
+
+// isGone tells a CV deleted, or in the Bin.
+func isGone(err error) bool {
+	e, ok := apperr.As(err)
+	return database.IsNoRows(err) || (ok && e.Code == api.ErrorCodeNOTFOUND)
+}
+
+// replacedSince tells why a formatted CV no longer opens that its edits may
+// have gone elsewhere: in the Bin (replaced), or no longer formatted (a CV
+// the candidate sent, back among their own once its edit took its place).
+func replacedSince(err error) bool {
+	e, ok := apperr.As(err)
+	return isGone(err) || (ok && e.Code == api.ErrorCodeOFFICENOTEDITABLE)
+}
+
+// currentOfficeFile is the formatted CV an answer for the edit key of
+// documentID is saved in place of: that one, or, when that same edit's
+// earlier answer replaced it (a kept edit saved, then the changes of someone
+// who joined it), what it was saved as, so their changes are never stranded
+// on the one replaced. Replaced by another edit, it is not saved over that
+// one's changes: documentID's own error (the edit is kept).
+func (s *Service) currentOfficeFile(ctx context.Context, tx pgx.Tx, q *store.Queries, documentID, key, candidateID string) (string, officeFile, error) {
+	f, first := s.officeEditable(ctx, tx, documentID)
+	if first == nil || !replacedSince(first) {
+		return documentID, f, first
+	}
+	as, err := q.OfficeEditSavedAs(ctx, store.OfficeEditSavedAsParams{DocumentID: documentID, DocKey: key})
+	if database.IsNoRows(err) || (err == nil && as == "") {
+		return "", officeFile{}, first
+	}
+	if err != nil {
+		return "", officeFile{}, err
+	}
+	g, err := s.officeEditable(ctx, tx, as)
+	switch {
+	case err == nil && g.CandidateID == candidateID:
+		return as, g, nil
+	case err == nil || replacedSince(err):
+		return "", officeFile{}, first // replaced in turn by another edit: kept
+	}
+	return "", officeFile{}, err
 }
 
 // savedAlready tells an answer for key that was saved already: the current
@@ -270,7 +345,9 @@ func keepOfficeIn(ctx context.Context, tx pgx.Tx, q *store.Queries, c officeClai
 	if err := q.KeepOfficeEdit(ctx, store.KeepOfficeEditParams{DocumentID: c.Document, KeptDocx: data, KeptBy: &editor}); err != nil {
 		return err
 	}
-	if edit.DocKey == c.Key && (edit.State == officeStateOpen || edit.State == officeStateSaving) {
+	// The current edit's outcome; also when an earlier answer of it was saved
+	// (someone who joined it): this one was not, and its browser is told so.
+	if edit.DocKey == c.Key && (edit.State == officeStateOpen || edit.State == officeStateSaving || edit.State == string(api.OfficeEditStateSaved)) {
 		if err := setOfficeEdit(ctx, q, c.Document, state, nil, message); err != nil {
 			return err
 		}

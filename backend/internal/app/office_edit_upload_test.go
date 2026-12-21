@@ -2,8 +2,8 @@ package app_test
 
 // A formatted CV the agency uploaded (a Word file in its own format) opens in
 // the Word-like editor too (1.238.0): the file it opens is the upload itself,
-// as it is (header, tables, lists and all), and the uploaded file stays as it
-// was: the edit is saved beside it, as a new formatted CV.
+// as it is (header, tables, lists and all), and its edit is saved in its
+// place, under its own name, as an edit of one HyPlug made is (1.248.0).
 
 import (
 	"bytes"
@@ -47,7 +47,23 @@ func fromUpload(t *testing.T, documentID string) bool {
 	return from
 }
 
-func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedBesideIt(t *testing.T) {
+// formattedFiles is a candidate's formatted CVs in their files list (not those in the Bin).
+func (a *testApp) formattedFiles(token, candidateID string) []api.Document {
+	a.t.Helper()
+	var list api.DocumentList
+	res := a.request(http.MethodGet, "/v1/candidates/"+candidateID+"/documents", token, nil)
+	require.Equal(a.t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&list)
+	var out []api.Document
+	for _, d := range list.Items {
+		if d.Source == api.DocumentSourceFormatted {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedInItsPlace(t *testing.T) {
 	t.Parallel()
 	office := newFakeOffice(t)
 	a := newTestApp(t, office.env())
@@ -56,19 +72,26 @@ func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedBesideIt(t *testin
 	sj := a.shortlistJob(token, tenant.ID, map[string]map[string]any{"Dana": {}})
 	c := sj.candidates["Dana"]
 	original := agencyCV(t)
-	up := a.uploadFormatted(token, c.Id, "Dana Lim - Northwind profile.docx", original)
+	const name = "Dana Lim - Northwind profile.docx"
+	up := a.uploadFormatted(token, c.Id, name, original)
+	before := len(a.formattedFiles(token, c.Id)) // the upload, and the one the shortlist made
+	namesOf := func() map[string]string {
+		names := map[string]string{}
+		for _, d := range a.formattedFiles(token, c.Id) {
+			names[d.Id] = d.FileName
+		}
+		return names
+	}
 
 	edit, editor := a.openOffice(token, up.Id)
-	assert.True(t, edit.Uploaded, "one the agency uploaded")
 	assert.False(t, edit.Blind)
 	assert.Equal(t, api.OfficeEditStateOpen, edit.State)
 	doc := editor.Config["document"].(map[string]any)
 	assert.Equal(t, "docx", doc["fileType"])
-	assert.Equal(t, "Dana Lim - Northwind profile.docx", doc["title"])
+	assert.Equal(t, name, doc["title"])
 	file := a.raw(http.MethodGet, doc["url"].(string), nil)
 	require.Equal(t, http.StatusOK, file.Code, file.Body.String())
 	assert.Equal(t, original, file.Body.Bytes(), "the upload itself, as it is: header, tables and lists kept")
-	assert.True(t, a.officeEdit(token, up.Id).Uploaded)
 
 	edited := simpleDocx(t, "NORTHWIND TRADING SDN BHD | Dana Lim | Regional Logistics Manager, edited")
 	office.serve(edited, http.StatusOK)
@@ -77,24 +100,31 @@ func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedBesideIt(t *testin
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `{"error":0}`, said)
 
+	// Saved in its place, as an edit of a CV HyPlug made is: one file, its own
+	// name, no "(edited)" copy; the upload as it was goes to the Bin.
 	done := a.officeEdit(token, up.Id)
 	require.Equal(t, api.OfficeEditStateSaved, done.State, "%v", done.Message)
 	saved := done.SavedDocumentId.MustGet()
-	assert.NotEqual(t, up.Id, saved)
-	assert.Equal(t, edited, a.fileOf(token, saved).Body, "the edit, as a new formatted CV")
-	copyDoc := a.getDocument(token, saved)
-	assert.Equal(t, api.DocumentSourceFormatted, copyDoc.Source)
-	assert.Equal(t, "Dana Lim - Northwind profile (edited).docx", copyDoc.FileName)
-	still := a.fileOf(token, up.Id)
-	require.Equal(t, http.StatusOK, still.Status, "the uploaded CV is kept, never moved to the Bin")
-	assert.Equal(t, original, still.Body, "and never changed")
-	assert.Equal(t, "Dana Lim - Northwind profile.docx", a.getDocument(token, up.Id).FileName)
+	names := namesOf()
+	assert.Len(t, names, before, "no new file: the edit is in the CV's own place")
+	assert.Equal(t, name, names[saved], "under its own name, nothing added")
+	assert.NotContains(t, names, up.Id)
+	for _, n := range names {
+		assert.NotContains(t, n, "(edited)")
+	}
+	assert.Equal(t, edited, a.fileOf(token, saved).Body, "the edit")
+	assert.Equal(t, http.StatusNotFound, a.fileOf(token, up.Id).Status, "the upload as it was is in the Bin")
+	var binned int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT count(*) FROM document WHERE id = $1 AND binned_at IS NOT NULL`, up.Id).Scan(&binned))
+	assert.Equal(t, 1, binned, "in the Bin, to restore")
 	assert.True(t, fromUpload(t, saved), "recorded as an edit of an uploaded CV")
 	var audited int
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 		`SELECT count(*) FROM audit_log WHERE entity_id = $1 AND action = 'cv.edited' AND changes->>'documentId' = $2
-		   AND changes->>'editedFrom' = $3 AND changes->>'uploaded' = 'true' AND NOT changes ? 'replaced'`, c.Id, saved, up.Id).Scan(&audited))
-	assert.Equal(t, 1, audited)
+		   AND changes->>'replaced' = $3 AND changes->>'uploaded' = 'true' AND NOT changes ? 'editedFrom'
+		   AND changes::text NOT LIKE '%Regional Logistics%'`, c.Id, saved, up.Id).Scan(&audited))
+	assert.Equal(t, 1, audited, "audited, with no CV text")
 
 	// Still not one HyPlug made: it does not go to a client as one.
 	res := a.request(http.MethodPost, "/v1/jobs/"+sj.job.Id+"/client-shortlists", token, map[string]any{"candidates": []any{
@@ -104,65 +134,50 @@ func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedBesideIt(t *testin
 	assert.Equal(t, api.ErrorCodeSHORTLISTCVNOTSHAREABLE, res.Error().Error.Code)
 	assert.Contains(t, res.Error().Error.Message, "not a formatted CV made by HyPlug")
 
-	// The edited one is edited as any formatted CV: in its own place, and still an uploaded CV's edit.
-	again, editor := a.openOffice(token, saved)
-	assert.False(t, again.Uploaded, "HyPlug keeps it: its next edit replaces it")
+	// Edited again: in its place again, under the same name, still an uploaded CV's edit.
+	_, editor = a.openOffice(token, saved)
 	office.serve(simpleDocx(t, "Dana Lim | edited again"), http.StatusOK)
 	_, said = a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), output(keyOf(editor)))))
 	assert.JSONEq(t, `{"error":0}`, said)
 	second := a.officeEdit(token, saved).SavedDocumentId.MustGet()
-	assert.Equal(t, http.StatusNotFound, a.fileOf(token, saved).Status, "the earlier edit is in the Bin")
-	assert.Equal(t, "Dana Lim - Northwind profile (edited).docx", a.getDocument(token, second).FileName)
+	names = namesOf()
+	assert.Len(t, names, before)
+	assert.Equal(t, name, names[second])
 	assert.True(t, fromUpload(t, second))
-	assert.Equal(t, original, a.fileOf(token, up.Id).Body, "the uploaded CV, as it was")
 }
 
-func TestAnUploadedWordCVOpensOnlyWithRoomForItsEditBesideIt(t *testing.T) {
+func TestAnUploadedWordCVOpensAndSavesInItsPlaceWhenTheCandidatesFormattedCVsAreFull(t *testing.T) {
 	t.Parallel()
 	office := newFakeOffice(t)
 	a := newTestApp(t, office.env())
 	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
 	c := a.createCandidate(token, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
-	original := agencyCV(t)
-	up := a.uploadFormatted(token, c.Id, "Arif Rahman profile.docx", original)
-	first, _ := a.formatCv(token, c.Id, map[string]any{}, http.StatusCreated)
-	_, editor := a.openOffice(token, up.Id) // room for one more: opened
-	second, _ := a.formatCv(token, c.Id, map[string]any{"showContact": true}, http.StatusCreated)
+	up := a.uploadFormatted(token, c.Id, "Arif Rahman profile.docx", agencyCV(t))
+	_, _ = a.formatCv(token, c.Id, map[string]any{}, http.StatusCreated)
+	_, _ = a.formatCv(token, c.Id, map[string]any{"showContact": true}, http.StatusCreated)
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "formatted", "Arif Rahman another.docx", docxSaying(t, "Arif Rahman, another"))
+	require.Equal(t, http.StatusConflict, res.Status, "every formatted CV slot is taken: %s", res.Body)
+	assert.Equal(t, api.ErrorCodeDOCUMENTLIMIT, res.Error().Error.Code)
+	before := a.formattedFiles(token, c.Id)
+	require.Len(t, before, 3)
 
-	// Room taken while it was edited: the edit is kept, the upload as it was.
+	_, editor := a.openOffice(token, up.Id) // no room asked: nothing is added beside it
 	edited := simpleDocx(t, "Arif Rahman | edited")
 	office.serve(edited, http.StatusOK)
 	_, said := a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), output(keyOf(editor)))))
-	assert.JSONEq(t, `{"error":0}`, said, "kept by HyPlug")
-	got := a.officeEdit(token, up.Id)
-	assert.Equal(t, api.OfficeEditStateFailed, got.State)
-	assert.Contains(t, got.Message.MustGet(), "no room for another formatted CV")
-	assert.Contains(t, got.Message.MustGet(), "it is kept")
-	assert.Equal(t, original, a.fileOf(token, up.Id).Body)
-
-	// No room: it does not open, and says why and what to do.
-	res := a.request(http.MethodPost, "/v1/formatted-cvs/"+up.Id+"/office-edit", token, nil)
-	require.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
-	assert.Equal(t, api.ErrorCodeOFFICENOTEDITABLE, res.Error().Error.Code)
-	assert.Contains(t, res.Error().Error.Message, "saved beside it as a new formatted CV")
-	assert.Contains(t, res.Error().Error.Message, "Move one of their formatted CVs")
-	_, _ = a.openOffice(token, first.DocumentId) // one HyPlug made still opens: its edit takes its place
-
-	// Room made: it opens with the edit kept; closed as it is, as the message
-	// says, the edit is saved beside it (nothing fetched: HyPlug kept it).
-	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/documents/"+second.DocumentId, token, nil).Status)
-	_, editor = a.openOffice(token, up.Id)
-	kept := a.raw(http.MethodGet, editor.Config["document"].(map[string]any)["url"].(string), nil)
-	assert.Equal(t, edited, kept.Body.Bytes(), "the edit kept, to save")
-	office.serve(nil, http.StatusNotFound)
-	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 4}))
 	assert.JSONEq(t, `{"error":0}`, said)
-	assert.Empty(t, office.links())
 	done := a.officeEdit(token, up.Id)
 	require.Equal(t, api.OfficeEditStateSaved, done.State, "%v", done.Message)
 	saved := done.SavedDocumentId.MustGet()
 	assert.Equal(t, edited, a.fileOf(token, saved).Body)
-	assert.Equal(t, original, a.fileOf(token, up.Id).Body)
+	after := a.formattedFiles(token, c.Id)
+	require.Len(t, after, 3, "still three: the edit took the upload's place")
+	names := map[string]string{}
+	for _, d := range after {
+		names[d.Id] = d.FileName
+	}
+	assert.Equal(t, "Arif Rahman profile.docx", names[saved])
+	assert.NotContains(t, names, up.Id)
 }
 
 func TestAFormattedCVThatIsNotAWordFileSaysWhyItDoesNotOpen(t *testing.T) {
@@ -204,7 +219,6 @@ func TestAnUploadedBlindCVIsCheckedBeforeItsEditIsSaved(t *testing.T) {
 
 	edit, editor := a.openOffice(token, up.Id)
 	assert.True(t, edit.Blind, "named a blind CV: checked as one")
-	assert.True(t, edit.Uploaded)
 	office.serve(simpleDocx(t, "Senior planner. Write to farah.aziz@example.com"), http.StatusOK)
 	_, said := a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), output(keyOf(editor)))))
 	assert.JSONEq(t, `{"error":0}`, said)

@@ -865,15 +865,20 @@ outside service. Without the editor on the server, ✎ opens the page editor
 below. Server set-up: [deploy guide](playbooks/deploy-to-a-server.md#the-word-like-editor-for-formatted-cvs-optional).
 **A formatted CV the agency uploaded ✅ (1.238.0)**: one uploaded as a Word
 file (.docx, in the agency's own format) opens the same way, the file itself as
-it is (header, tables, lists and all). The upload stays as it was, never
-changed nor moved to the Bin: the editor says so, and the edit is saved beside
-it as a new formatted CV, named as the upload is with *(edited)*, which is then
-picked; its own later edits replace it, as any formatted CV's do. So it opens
-only while the candidate has room for one more formatted CV (and file); when
-not, it says so (move one to the Bin first), and an edit that finds no room
-when it is saved is kept, to open again and save. An upload named
-*(Blinded)* is checked as a blind CV. The edited one is still not taken for a
-CV HyPlug made: it does not go to clients on a shortlist link. A formatted CV
+it is (header, tables, lists and all), and its edit is saved in its place,
+under its own name, as any formatted CV's is: the version before it goes to
+the Bin, and no copy is made, so it opens however many formatted CVs the
+candidate has (1.248.0; before, the edit was saved beside the upload as a copy
+named *(edited)*: such a copy is now an ordinary formatted CV, edited in its
+own place). A CV the candidate sent, tagged formatted, is theirs to keep: it
+goes back among their own CVs, never to the Bin, and the edit takes its
+formatted place (with no room among their own CVs, the edit is kept, to save
+once there is). The main CV stays the main CV. Changes of someone who joined an edit
+that arrive after it was saved are saved over the CV as it is now; when
+another edit has replaced it since, they are kept and told as not saved.
+An upload named *(Blinded)* is checked as a blind CV. The edited
+one is still not taken for a CV HyPlug made: it does not go to clients on a
+shortlist link. A formatted CV
 that is not a .docx does not open, and says what it is and what to do: a PDF
 or an old Word .doc (save it as a .docx in Word and upload that), a text,
 RTF or OpenDocument file, or a picture.

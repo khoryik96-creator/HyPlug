@@ -2630,13 +2630,13 @@ export interface paths {
         };
         /**
          * How the last edit of a formatted CV in the Word-like editor went
-         * @description With key (the edit's key its POST gave), how that edit went, even when the CV was opened again since (an uploaded CV stays in place, so it can be at once): the answer's key says which edit it is about.
+         * @description With key (the edit's key its POST gave), how that edit went, even when the CV was opened again since (after an edit closed unchanged, say): the answer's key says which edit it is about.
          */
         get: operations["getOfficeEdit"];
         put?: never;
         /**
          * Open a formatted CV in the Word-like editor (ONLYOFFICE)
-         * @description Returns what the browser gives the editor: its script and a signed configuration (the file and where to save it, for the editor on this server only). When the last person editing closes it, the editor sends the file back; it is saved in place of this one, the old one to the Bin (a blind CV only when it does not show the candidate's name, email or phone). A formatted CV the agency uploaded (uploaded) stays as it was: the edit is saved beside it as a new formatted CV, so it opens only when the candidate has room for one more. Ask for the edit (GET) until it is saved, unchanged or refused.
+         * @description Returns what the browser gives the editor: its script and a signed configuration (the file and where to save it, for the editor on this server only). When the last person editing closes it, the editor sends the file back; it is saved in place of this one, the old one to the Bin (a blind CV only when it does not show the candidate's name, email or phone). A formatted CV the agency uploaded is saved in its place in the same way, under its own name. Ask for the edit (GET) until it is saved, unchanged or refused.
          */
         post: operations["openOfficeEdit"];
         delete?: never;
@@ -11572,8 +11572,6 @@ export interface components {
             key: string;
             /** @description A blind CV (checked for the candidate's name, email and phone before it is saved). */
             blind: boolean;
-            /** @description A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)". */
-            uploaded: boolean;
             /** @description The file holds changes kept from an earlier edit that were not saved (1.240.1): they open in the editor in place of the CV. Closed unchanged, they are saved only when the person who made them opened this edit; any change made in it saves them with it. */
             kept: boolean;
             /** @description The name of the person whose changes are kept (null when none are kept, or when it is not known). */
@@ -18439,7 +18437,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV that is a Word (.docx) file, or an uploaded one with no room for its edit beside it (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING). */
+        /** @description The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV that is a Word (.docx) file (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING). */
         OfficeEditNotPossible: {
             headers: {
                 [name: string]: unknown;
