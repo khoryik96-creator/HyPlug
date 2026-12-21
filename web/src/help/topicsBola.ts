@@ -49,19 +49,19 @@ const BOLA: HelpTopic = {
       ],
     },
     {
-      heading: "Teach Bola: thumbs up and down",
+      heading: "Owl, in the LinkedIn companion",
+      points: [
+        "Owl is the same chat in the LinkedIn companion's side panel: what you ask in one shows in the other. Read page sends the page in front with your question.",
+        "Install the companion from Settings › LinkedIn companion.",
+      ],
+    },
+    { // last, so the parts before keep their numbers
+      heading: "Thumbs up and down, and corrections",
       points: [
         "Under each of Bola's answers (and Owl's) are a thumbs up (Good answer) and a thumbs down (Not helpful). Press the same thumb again to take it back.",
         "After a thumbs down, say what Bola should have said (\"the notice period is in the CV\", \"say it shorter\") and press Save correction. Correct Bola adds one later; Edit correction changes it.",
         "Bola learns from it for everyone at your agency, never another: later questions like it are answered with it in mind. Names, contact details and amounts are taken out first, and a correction never lets Bola export or show what your role may not see.",
         "The agency's owner sees and deletes what Bola learned in Settings › Bola.",
-      ],
-    },
-    {
-      heading: "Owl, in the LinkedIn companion",
-      points: [
-        "Owl is the same chat in the LinkedIn companion's side panel: what you ask in one shows in the other. Read page sends the page in front with your question.",
-        "Install the companion from Settings › LinkedIn companion.",
       ],
     },
   ],
