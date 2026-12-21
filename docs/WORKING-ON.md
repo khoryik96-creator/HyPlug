@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-search-folder
+- Touches: assistant module (a search offer), web/src/components/bola (offers and actions), folders (add items through its public API), candidate search
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: "find data engineers with Snowflake" runs HyPlug's search, shows the top people, and offers to save them to a new or existing folder; the recruiter confirms. Tests, screenshot, review, PR, merge when green.
+
 ### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/ai-match-new-profiles
@@ -43,19 +51,3 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: Bola reads pasted text or a dropped file into the agency's benefits items; the recruiter reviews the filled-in form and saves. Tests, screenshot, review, PR, merge when green.
-
-### Editing an uploaded formatted CV saves over it, no "(edited)" copy (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/cv-edit-in-place
-- Touches: cvformats module (office_upload.go, Word-like editor save), web/src/components/cvEditor/OfficeEditor.tsx
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: save an uploaded formatted CV's edit in place under its own name; drop the "(edited)" copy, its no-room check and the note. Tests, screenshot, review, PR, merge when green.
-
-### Escape closes Outlook's attachment preview from inside the PDF (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/outlook-preview-escape
-- Touches: web/src/components/outlook (AttachmentPreview, OutlookMessageFrame), web/src/components/PdfFrame
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: Escape closes the preview even after clicking into the PDF or the message. Tests, review, PR, merge when green.

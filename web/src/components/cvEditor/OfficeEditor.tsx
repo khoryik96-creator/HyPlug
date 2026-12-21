@@ -4,10 +4,10 @@
 // one's place (a blind CV only when it does not show the candidate) and says
 // how it went; this shows that, and offers to open it again when it was not
 // saved (HyPlug keeps that edit, and it is what opens next). A formatted CV
-// the agency uploaded opens too (1.238.0): it stays as it was, and the edit
-// is saved beside it as a new formatted CV, as the editor says. Changes kept
-// from an earlier edit (not saved) open in its place: the editor says so, and
-// whose they are (1.240.1).
+// the agency uploaded opens too (1.238.0), and its edit is saved in its place
+// in the same way, under its own name (1.248.0). Changes kept from an earlier
+// edit (not saved) open in its place: the editor says so, and whose they are
+// (1.240.1).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -76,7 +76,6 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
   const [problem, setProblem] = useState<unknown>(null);
   const [ready, setReady] = useState(false);
   const [blind, setBlind] = useState(false);
-  const [uploaded, setUploaded] = useState(false);
   const [kept, setKept] = useState<Pick<Schemas["OfficeEdit"], "kept" | "keptBy" | "keptByYou"> | null>(null);
   const [editKey, setEditKey] = useState(""); // which edit this is: its outcome is asked by it
   const [name, setName] = useState(doc.fileName); // renamed here: what it is saved and downloaded as
@@ -91,7 +90,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         if (!given) throw new Error("The editor was not given.");
         // This edit, from now: never how an earlier one went.
         queryClient.setQueryData(officeEditKey(doc.id, opened.key), { ...opened, editor: null });
-        if (!life.gone) { setBlind(opened.blind); setUploaded(opened.uploaded); setEditKey(opened.key); setKept(opened.kept ? opened : null); }
+        if (!life.gone) { setBlind(opened.blind); setEditKey(opened.key); setKept(opened.kept ? opened : null); }
         const docs = await loadOffice(given.scriptUrl);
         if (life.gone || !frame.current) return;
         editor.current = new docs.DocEditor(id, {
@@ -131,7 +130,6 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
         <ErrorMessage error={problem} />
         {blind && <p className="muted small cv-editor-note">A blind CV: it is checked for the candidate's name, email and phone before it is saved.</p>}
         {kept && <p className="small cv-editor-note office-kept-note" role="note">{keptNote(kept)}</p>}
-        {uploaded && <p className="muted small cv-editor-note">An uploaded CV: it stays as it was, and your changes are saved beside it as a new formatted CV, named as it is with “(edited)”.</p>}
         <div className="cv-editor-body">
           <div className="office-frame"><div id={id} ref={frame} /></div>
           {notesShown && <CallNotesAside candidateId={doc.candidateId} />}
@@ -169,7 +167,7 @@ export function OfficeSaving({ documentId, editKey, candidateId, onSaved, onOpen
     return () => { timers.forEach((t) => { window.clearTimeout(t); }); };
   }, []);
   // This edit's own outcome, asked by its key: someone may open the CV again
-  // (an uploaded one stays in place) before this one learns how it went.
+  // (after an edit closed unchanged, say) before this one learns how it went.
   const edit = useQuery({
     queryKey: officeEditKey(documentId, editKey),
     queryFn: async () => unwrap(await api.GET("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId }, query: { key: editKey } } })),

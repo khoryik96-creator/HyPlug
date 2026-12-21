@@ -24,6 +24,15 @@ number is not the top one here.
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
 - Check a job's Possible candidates: the AI's score and its line on level and function come first, and those under 40 fold under Not a fit. Owners can switch it off or set the most checks a day in Settings › AI provider (on, 200 a day).
 
+## 1.248.0
+
+- Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy.
+- It opens even when the candidate already has the most formatted CVs. The version before your edit goes to the Bin, as for CVs HyPlug made; a CV the candidate sent you goes back among their own CVs, and the main CV stays the main CV.
+
+## 1.247.1
+
+- In Outlook Mail, Escape closes an attachment previewed beside an email even after you click into the PDF or into the message, and you are back at your mail. Scroll, zoom and select text in the PDF with the mouse as before.
+
 ## 1.247.0
 
 - A meeting invitation in Outlook Mail now shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline, and Add a note for the organiser. After answering it says "You accepted", with Change response.

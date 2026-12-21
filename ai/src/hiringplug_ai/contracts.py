@@ -13070,12 +13070,6 @@ class OfficeEdit(BaseModel):
             description="A blind CV (checked for the candidate's name, email and phone before it is saved)."
         ),
     ]
-    uploaded: Annotated[
-        bool,
-        Field(
-            description='A formatted CV the agency uploaded (not made by HyPlug, 1.238.0): it stays as it was, and the edit is saved beside it as a new formatted CV, named as it is with "(edited)".'
-        ),
-    ]
     kept: Annotated[
         bool,
         Field(
