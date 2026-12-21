@@ -553,6 +553,65 @@ func (q *Queries) FindCompanyIDByName(ctx context.Context, name string) (string,
 	return id, err
 }
 
+const forgetOldBenefitReadings = `-- name: ForgetOldBenefitReadings :many
+DELETE FROM company_benefit_reading WHERE asked_by = app_current_user() AND created_at < now() - interval '7 days'
+RETURNING coalesce(storage_key, '')::text AS storage_key
+`
+
+// The asker's readings older than a week go (with their files, if never read).
+func (q *Queries) ForgetOldBenefitReadings(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, forgetOldBenefitReadings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getBenefitReading = `-- name: GetBenefitReading :one
+SELECT id, tenant_id, company_id, asked_by, source, file_name, storage_key, items, status, result, error, model, input_tokens, output_tokens, created_at, read_at FROM company_benefit_reading WHERE id = $1 AND company_id = $2
+`
+
+type GetBenefitReadingParams struct {
+	ID        string
+	CompanyID string
+}
+
+func (q *Queries) GetBenefitReading(ctx context.Context, arg GetBenefitReadingParams) (CompanyBenefitReading, error) {
+	row := q.db.QueryRow(ctx, getBenefitReading, arg.ID, arg.CompanyID)
+	var i CompanyBenefitReading
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CompanyID,
+		&i.AskedBy,
+		&i.Source,
+		&i.FileName,
+		&i.StorageKey,
+		&i.Items,
+		&i.Status,
+		&i.Result,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.ReadAt,
+	)
+	return i, err
+}
+
 const getCompany = `-- name: GetCompany :one
 SELECT id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at, owner_id, made_from, imported_from FROM company WHERE id = $1
 `
@@ -727,6 +786,52 @@ func (q *Queries) IndustryEmployerID(ctx context.Context, name string) (string, 
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertBenefitReading = `-- name: InsertBenefitReading :one
+INSERT INTO company_benefit_reading (tenant_id, company_id, source, file_name, storage_key, items)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5)
+RETURNING id, tenant_id, company_id, asked_by, source, file_name, storage_key, items, status, result, error, model, input_tokens, output_tokens, created_at, read_at
+`
+
+type InsertBenefitReadingParams struct {
+	CompanyID  string
+	Source     string
+	FileName   *string
+	StorageKey *string
+	Items      int32
+}
+
+// Bola reads a client's benefits (1.249.0): each reading is its asker's own
+// (the database shows it to no one else).
+func (q *Queries) InsertBenefitReading(ctx context.Context, arg InsertBenefitReadingParams) (CompanyBenefitReading, error) {
+	row := q.db.QueryRow(ctx, insertBenefitReading,
+		arg.CompanyID,
+		arg.Source,
+		arg.FileName,
+		arg.StorageKey,
+		arg.Items,
+	)
+	var i CompanyBenefitReading
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CompanyID,
+		&i.AskedBy,
+		&i.Source,
+		&i.FileName,
+		&i.StorageKey,
+		&i.Items,
+		&i.Status,
+		&i.Result,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.ReadAt,
+	)
+	return i, err
 }
 
 const insertCompany = `-- name: InsertCompany :one
@@ -1314,6 +1419,47 @@ func (q *Queries) RestoreCompany(ctx context.Context, id string) (int64, error) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const saveBenefitReading = `-- name: SaveBenefitReading :one
+WITH old AS (SELECT r.id, coalesce(r.storage_key, '') AS read_key FROM company_benefit_reading r
+             WHERE r.id = $7 AND r.status = 'reading' FOR UPDATE)
+UPDATE company_benefit_reading b
+SET status = $1, result = $2, error = $3, model = $4,
+    input_tokens = $5, output_tokens = $6, read_at = now(), storage_key = NULL
+FROM old WHERE b.id = old.id
+RETURNING b.asked_by, old.read_key::text AS read_key
+`
+
+type SaveBenefitReadingParams struct {
+	Status       string
+	Result       []byte
+	Error        *string
+	Model        *string
+	InputTokens  int32
+	OutputTokens int32
+	ID           string
+}
+
+type SaveBenefitReadingRow struct {
+	AskedBy string
+	ReadKey string
+}
+
+// The AI's reading, once (a repeated delivery changes nothing); the file it read goes.
+func (q *Queries) SaveBenefitReading(ctx context.Context, arg SaveBenefitReadingParams) (SaveBenefitReadingRow, error) {
+	row := q.db.QueryRow(ctx, saveBenefitReading,
+		arg.Status,
+		arg.Result,
+		arg.Error,
+		arg.Model,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.ID,
+	)
+	var i SaveBenefitReadingRow
+	err := row.Scan(&i.AskedBy, &i.ReadKey)
+	return i, err
 }
 
 const saveIndustryPick = `-- name: SaveIndustryPick :one

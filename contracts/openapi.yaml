@@ -160,6 +160,18 @@ x-error-codes:
     module: companion
     status: 404
     description: No page sample is kept for this read and companion version (none sent, or over 30 days old).
+  COMPANY_BENEFITS_AI_LIMIT:
+    module: companies
+    status: 429
+    description: The AI allowance (this month's, today's or Bola's own) is used up or held by work in progress, so Bola cannot read benefits now.
+  COMPANY_BENEFITS_AI_OFF:
+    module: companies
+    status: 409
+    description: Bola reads a client's benefits with the AI, and no AI provider is set up (1.249.0).
+  COMPANY_BENEFITS_UNREADABLE:
+    module: companies
+    status: 422
+    description: 'Nothing for Bola to read: the text is empty or too long, or the file is not a PDF, a Word file, a picture or text. The message says which.'
   COMPANY_DUPLICATE_NAME:
     module: companies
     status: 409
@@ -3190,6 +3202,70 @@ paths:
             application/octet-stream:
               schema: {type: string, format: binary}
         '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/companies/{companyId}/benefits/readings:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+    post:
+      operationId: readCompanyBenefits
+      tags: [companies]
+      summary: Bola reads a client's benefits from pasted text or a file, to fill its Benefits form
+      description: >
+        Send either `text` (pasted) or `file` (a PDF, a Word file, a picture or a screenshot, or text). The AI reads it into the agency's benefits template in the background: read the reading again until it is done. Nothing is saved to the client's benefits: the recruiter reviews what was read in the Benefits form and saves it there (1.249.0). Seen only by the person who asked.
+
+      x-permission: companies:read
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                text: {type: string, maxLength: 20000, description: The benefits as pasted.}
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Reading
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyBenefitsReading'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The AI is off (COMPANY_BENEFITS_AI_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: Nothing to read (COMPANY_BENEFITS_UNREADABLE).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: The AI allowance is used up (COMPANY_BENEFITS_AI_LIMIT).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/companies/{companyId}/benefits/readings/{readingId}:
+    parameters:
+      - $ref: '#/components/parameters/CompanyIdPath'
+      - {name: readingId, in: path, required: true, schema: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}}
+    get:
+      operationId: getCompanyBenefitsReading
+      tags: [companies]
+      summary: What Bola read of a client's benefits (yours only)
+      x-permission: companies:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyBenefitsReading'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -13169,6 +13245,9 @@ components:
         - COMPANION_FIX_AI_OFF
         - COMPANION_FIX_DECIDED
         - COMPANION_NO_SAMPLE
+        - COMPANY_BENEFITS_AI_LIMIT
+        - COMPANY_BENEFITS_AI_OFF
+        - COMPANY_BENEFITS_UNREADABLE
         - COMPANY_DUPLICATE_NAME
         - CONFLICT_STALE_VERSION
         - CONTACT_DUPLICATE_EMAIL
@@ -13310,9 +13389,11 @@ components:
         - companion.fix_suggested
         - companion.suggest_fix
         - company.autofill
+        - company.benefits_read
         - company.industried
         - company.industry
         - company.industry_ask
+        - company.read_benefits
         - contact.apollo_lookup
         - contact.check_mailbox
         - contact.linkedin_read
@@ -16348,6 +16429,90 @@ components:
         salaryCurrency: {type: string, pattern: '^[A-Z]{3}$'}
         signedOn: {type: string, format: date, nullable: true}
         notes: {type: string, maxLength: 2000, nullable: true}
+    CompanyBenefitsReadingId:
+      type: string
+      pattern: '^brd_[0-9a-hjkmnp-tv-z]{26}$'
+      example: brd_01jbz6w0m0k8q9x2r3s4t5v6w7
+    CompanyBenefitsReading:
+      type: object
+      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}
+        companyId: {$ref: '#/components/schemas/CompanyId'}
+        status: {type: string, enum: [reading, done, failed], description: "reading: the AI is at it; done: read; failed: see error."}
+        source: {type: string, enum: [text, file]}
+        fileName: {type: string, nullable: true}
+        error: {type: string, nullable: true, description: Why nothing was read (failed).}
+        items: {type: integer, description: "The template's items to fill (benefits and pre-offer steps) when it was asked."}
+        found: {type: integer, description: The items the AI found something for.}
+        grades: {type: array, items: {type: string}, description: The client's grades the text names (benefits that differ by grade use them).}
+        benefits: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitFound'}}
+        preOffer: {type: array, items: {$ref: '#/components/schemas/CompanyPreOfferFound'}}
+        notPlaced:
+          type: array
+          items: {type: string}
+          description: Things the text says that fit no item of the template, to show the recruiter (never saved).
+        createdAt: {type: string, format: date-time}
+    CompanyBenefitFound:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
+        value: {type: string, nullable: true, maxLength: 1000}
+        remarks: {type: string, nullable: true, maxLength: 2000}
+        byGrade:
+          type: array
+          maxItems: 12
+          items: {$ref: '#/components/schemas/CompanyBenefitGrade'}
+    CompanyPreOfferFound:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 100, description: The step's key in the pre_offer_process list.}
+        applies: {type: boolean, nullable: true}
+        remarks: {type: string, nullable: true, maxLength: 2000}
+    CompanyBenefitsTemplateItem:
+      type: object
+      additionalProperties: false
+      required: [key, label]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        hint: {type: string, description: What to write for it.}
+    CompanyReadBenefitsJob:
+      type: object
+      additionalProperties: false
+      required: [readingId, companyName, downloadUrl, contentType, fileName, sizeBytes, benefits, preOffer, grades]
+      properties:
+        readingId: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}
+        companyName: {type: string}
+        downloadUrl: {type: string, description: "Short-lived signed URL of the text or file to read (pasted text is kept as a text file)."}
+        contentType: {type: string}
+        fileName: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        benefits: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitsTemplateItem'}}
+        preOffer: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitsTemplateItem'}}
+        grades: {type: array, items: {type: string}, description: The client's grades saved so far.}
+        ai:
+          allOf: [{$ref: '#/components/schemas/AiAccess'}]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    CompanyBenefitsReadJob:
+      type: object
+      additionalProperties: false
+      required: [readingId, status, error, grades, benefits, preOffer, notPlaced, model, inputTokens, outputTokens]
+      properties:
+        readingId: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}
+        status: {type: string, enum: [done, failed]}
+        error: {type: string, nullable: true, description: "Why nothing was read, in words for the recruiter (never the text)."}
+        grades: {type: array, items: {type: string}}
+        benefits: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitFound'}}
+        preOffer: {type: array, items: {$ref: '#/components/schemas/CompanyPreOfferFound'}}
+        notPlaced: {type: array, items: {type: string}}
+        model: {type: string, nullable: true}
+        inputTokens: {type: integer, minimum: 0}
+        outputTokens: {type: integer, minimum: 0}
     CompanyBenefitsFormat:
       type: string
       enum: [docx, pdf]
@@ -27620,6 +27785,12 @@ x-jobs:
     payload: CompanyAutofillJob
     priority: high
     description: Read a company's own website for details to suggest (Go worker).
+  company.benefits_read:
+    module: companies
+    queue: core
+    payload: CompanyBenefitsReadJob
+    priority: high
+    description: 'Keep what the AI read for the recruiter who asked (never saved to the benefits: they review it first), and count the tokens used (Go worker).'
   company.industried:
     module: companies
     queue: core
@@ -27638,6 +27809,12 @@ x-jobs:
     payload: CompanyIndustryAskJob
     priority: low
     description: Ask the AI to pick a new company's industry, if it still needs one and the AI is on (Go worker; keeps adding a company free of AI bookkeeping).
+  company.read_benefits:
+    module: companies
+    queue: ai
+    payload: CompanyReadBenefitsJob
+    priority: high
+    description: 'Read a client''s benefits, pasted or in a file dropped on Bola, into the agency''s benefits template with the AI (Python AI worker, 1.249.0). High: the recruiter waits in Bola''s chat.'
   contact.apollo_lookup:
     module: contacts
     queue: core

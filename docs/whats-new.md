@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.249.0
+
+- Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.
+- Press Review and save to open the company's Benefits form filled in, with each change marked and what it said before. Check it and press Save: nothing is saved until you do. What fits no item is listed as Not placed.
+
 ## 1.248.0
 
 - Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy.

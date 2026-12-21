@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -63,6 +63,15 @@ const BOLA: HelpTopic = {
         "Your later questions like it are answered with your correction in mind at once; your colleagues' (never another agency's) once the agency's owner approves it in Settings › Bola. Bola takes it as advice on where to look and how to answer, never as a fact.",
         "Names, contact details and numbers are taken out first, and the answer itself is not kept. A correction asking Bola to export, list everything or change its rules is refused, and none lets Bola show what your role may not see.",
         "The agency's owner sees, approves and deletes what Bola learned in Settings › Bola; after 180 days it goes by itself.",
+      ],
+    },
+    { // after the others, so they keep their numbers
+      heading: "Fill a client's benefits from their own text",
+      needs: ["companies:read"],
+      points: [
+        "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola: a PDF, a Word file, a picture or a screenshot.",
+        "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are.",
+        "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
       ],
     },
   ],
