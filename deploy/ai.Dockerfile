@@ -92,7 +92,10 @@ RUN npm ci --omit=dev --prefix cvstudio/engine
 # the deploy (a shared volume: docker-compose.yml). What it learnt (the speech
 # check's choice) is kept in a volume of its own across restarts.
 ENV HP_AI_VERSION_FILE=/app/version/VERSION HP_AI_STATE_DIR=/var/lib/hyplug-ai
-RUN mkdir -p /app/version /var/lib/hyplug-ai && chown nobody:nogroup /var/lib/hyplug-ai
+# /app/version is bootstrap's user's (65532), should a fresh volume be
+# filled from here: bootstrap writes the version there.
+RUN mkdir -p /app/version /var/lib/hyplug-ai \
+ && chown 65532:65532 /app/version && chown nobody:nogroup /var/lib/hyplug-ai
 # LibreOffice (old .doc files) needs a writable home.
 ENV HOME=/tmp
 USER nobody

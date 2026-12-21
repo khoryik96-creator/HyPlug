@@ -31,10 +31,12 @@ export async function uploadClaimReceipt(file: Blob, fileName: string): Promise<
  * the words; one the server reaches later is not read (nobody waits for it),
  * so a backlog never holds up new recordings.
  */
-export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"], waitSeconds: number): Promise<Schemas["Dictation"]> {
+/** keep: a part of a recorded call, whose recording the server keeps to read again should it not be read in time. */
+export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"], waitSeconds: number, keep = false): Promise<Schemas["Dictation"]> {
   const body = new FormData();
   body.append("language", language);
   body.append("waitSeconds", String(Math.round(waitSeconds)));
+  if (keep) body.append("keep", "true");
   body.append("file", file, file.type.includes("mp4") ? "speech.m4a" : "speech.webm");
   const res = await fetch("/v1/dictations", { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
   if (!res.ok) await throwFor(res);

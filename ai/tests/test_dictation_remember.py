@@ -79,6 +79,20 @@ def test_a_remembered_check_is_ignored_when_its_key_differs(tmp_path: Path) -> N
     assert len(other.made) == 1
 
 
+def test_a_changed_check_is_made_again(tmp_path: Path) -> None:
+    # The check's own code (the words it expects), its clip, or how
+    # whisper.cpp is run changed with an update: its old answer may not hold.
+    model, cpuinfo, _ = setup(tmp_path)
+    assert {p.name for p in remember.CHECKED_BY} == {"check.py", "check.webm", "cpp.py"}
+    assert all(p.is_file() for p in remember.CHECKED_BY)
+    words = tmp_path / "check.py"
+    words.write_text('EXPECTED = "so what made you look"\n', encoding="utf-8")
+    before = remember.key(model, None, cpuinfo, checked_by=(words,))
+    assert remember.key(model, None, cpuinfo, checked_by=(words,)) == before, "the same check: the same key"
+    words.write_text('EXPECTED = "so what brought you here"\n', encoding="utf-8")
+    assert remember.key(model, None, cpuinfo, checked_by=(words,)) != before
+
+
 def test_only_a_settled_choice_is_remembered(tmp_path: Path) -> None:
     model, cpuinfo, memory = setup(tmp_path)
     for unsettled in (

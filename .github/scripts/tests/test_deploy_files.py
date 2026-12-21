@@ -356,18 +356,29 @@ class UpdatesLeaveTheAIWorkerRunning(unittest.TestCase):
         bootstrap = self.service("bootstrap")
         self.assertIn("HP_VERSION_DIR: /version", bootstrap)
         self.assertIn("volumes: [version:/version]", bootstrap)
-        self.assertIn("version:/app/version:ro", self.service("ai-worker"), "read only by the AI worker")
+        self.assertIn("{ type: volume, source: version, target: /app/version, read_only: true, volume: { nocopy: true } }",
+                      self.service("ai-worker"), "read only by the AI worker, and never filled from its image")
         backend = (ROOT / "deploy" / "backend.Dockerfile").read_text(encoding="utf-8")
         self.assertIn("COPY --from=build --chown=65532:65532 /version /version", backend, "a fresh volume bootstrap can write")
+
+    def test_a_fresh_version_volume_is_bootstraps_to_write(self):
+        # Docker fills an empty volume from the first image mounting it: the
+        # AI worker's root-owned folder won, and bootstrap could not write.
+        ai = (ROOT / "deploy" / "ai.Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(ai, r"chown 65532:65532 /app/version\b", "should its image fill it, bootstrap's user owns it")
+        self.assertNotRegex(ai + COMPOSE, r"chmod [0-7]*7[0-7]*7\b", "not open to everyone")
 
     def test_its_speech_check_is_kept_across_restarts(self):
         self.assertIn("ai-state:/var/lib/hyplug-ai", self.service("ai-worker"))
         self.assertIn("HP_AI_STATE_DIR=/var/lib/hyplug-ai", (ROOT / "deploy" / "ai.Dockerfile").read_text(encoding="utf-8"))
 
-    def test_workers_stopped_by_an_update_finish_what_they_run(self):
-        for name in ("ai-worker", "worker"):
-            with self.subTest(service=name):
-                self.assertIn("stop_grace_period: 3m", self.service(name), "Docker's 10 seconds cut a reading short")
+    def test_a_stopped_ai_worker_finishes_the_call_it_reads(self):
+        self.assertIn("stop_grace_period: 3m", self.service("ai-worker"), "Docker's 10 seconds cut a reading short")
+
+    def test_the_core_worker_does_not_hold_up_an_update(self):
+        # Its jobs end with its context at once (rolled back, run again), so
+        # a long grace period would only keep the app down while "up" waits.
+        self.assertNotIn("stop_grace_period", self.service("worker"))
 
     def test_the_speech_reader_comes_first_for_the_processor(self):
         self.assertRegex(self.service("ai-worker"), r"\n    cpu_shares: \d{4,}\n")

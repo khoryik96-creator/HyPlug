@@ -1036,6 +1036,7 @@ type Dictation struct {
 	Seconds    *float64
 	CreatedAt  time.Time
 	FinishedAt *time.Time
+	Keep       bool
 }
 
 type DictationSort struct {

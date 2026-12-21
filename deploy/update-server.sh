@@ -74,6 +74,25 @@ else
   echo "Building what changed (base images as they are; fetched afresh weekly)..."
   compose build
 fi
+# An AI worker whose image this update changed is stopped first, on its own:
+# it finishes the pieces of recorded calls it reads (up to its stop grace
+# period) while the app goes on serving, instead of during "up", which stops
+# every changed container (the app too) before it starts any. One left as it
+# was keeps running. When in doubt (none running, or Docker says nothing),
+# "up" does it as before.
+ai_image_changed() {
+  id=$(compose ps -q ai-worker 2>/dev/null) || return 1
+  [ -n "$id" ] || return 1
+  # The image it runs, and the name it was made from (now the new build's).
+  running=$(docker inspect -f '{{.Image}}' "$id" 2>/dev/null) || return 1
+  name=$(docker inspect -f '{{.Config.Image}}' "$id" 2>/dev/null) || return 1
+  built=$(docker image inspect -f '{{.Id}}' "$name" 2>/dev/null) || return 1
+  [ -n "$running" ] && [ -n "$built" ] && [ "$built" != "$running" ]
+}
+if ai_image_changed; then
+  echo "Letting the AI worker finish reading the calls it has (HyPlug keeps running)..."
+  compose stop ai-worker
+fi
 echo "Restarting what changed..."
 compose up -d --remove-orphans
 if [ "$fresh" = yes ]; then

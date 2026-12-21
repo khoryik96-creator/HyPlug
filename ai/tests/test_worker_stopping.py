@@ -1,6 +1,7 @@
-"""The AI worker stops without losing the job it runs (an update stops it with
-SIGTERM, and compose waits minutes for it), and its other work runs below
-dictation's, so the speech reader keeps its CPUs."""
+"""The AI worker stops without losing the piece of a call it reads (an update
+stops it with SIGTERM), without waiting for its other work (compose stops the
+app too until it has gone), and its other work runs below dictation's, so the
+speech reader keeps its CPUs."""
 
 from __future__ import annotations
 
@@ -68,6 +69,35 @@ def test_sigterm_lets_the_running_job_finish_and_takes_no_other(monkeypatch: pyt
     assert not slot.is_alive(), "the slot stops once its job is done"
     assert q.completed == ["job_1"], "the piece being read is finished, not dropped"
     assert q.claims == 1, "no new job is taken once stopping"
+
+
+def test_a_stopping_worker_waits_for_dictation_only() -> None:
+    stop, release = threading.Event(), threading.Event()
+    reading = threading.Thread(target=time.sleep, args=(0.5,))  # a piece of a call being read
+    formatting = threading.Thread(target=release.wait, args=(30,), daemon=True)  # a CV, for minutes
+    reading.start()
+    formatting.start()
+    try:
+        stop.set()  # SIGTERM
+        began = time.monotonic()
+        worker.wait_for([formatting, reading], [reading], stop)
+        took = time.monotonic() - began
+        assert not reading.is_alive(), "the piece being read is finished"
+        assert formatting.is_alive(), "the CV being formatted is left (taken again after its lease)"
+        assert took < 5, "seconds, not the minutes a CV takes: the app is down until the worker has gone"
+    finally:
+        release.set()
+
+
+def test_only_dictation_slots_keep_a_stopping_worker() -> None:
+    config = load_config({**DB, "HP_AI_CONCURRENCY": "2", "HP_AI_DICTATION_READERS": "2"})
+    stop = threading.Event()
+    queues, general = worker.general_slots(config, None, stop, queue=lambda url, wid: Q())  # type: ignore[arg-type,return-value]
+    dictation = worker.dictation_slots(config, None, stop, queue=lambda url, wid: Q())  # type: ignore[arg-type,return-value]
+    assert len(queues) == len(general) == 3, "two general slots and the meaning one"
+    assert all(t.daemon for t in general), "a stopping worker does not wait for CVs, AI calls or searches"
+    assert dictation
+    assert not any(t.daemon for _, t in dictation), "it waits for the pieces of calls being read"
 
 
 def test_other_work_runs_below_dictations(monkeypatch: pytest.MonkeyPatch) -> None:

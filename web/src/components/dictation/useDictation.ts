@@ -97,11 +97,12 @@ async function throughTrouble<T>(ask: () => Promise<T>, cancelled: () => boolean
  * A piece sent to be read, sent again after a moment's trouble (for
  * passingMs: a server restarting in an update answers again within it;
  * then NotReadYet). giveUpMs: how long its words are waited for (the server
- * does not read it after that).
+ * does not read it after that). keep: a part of a recorded call, kept by the
+ * server to read again should it not be read in time (retryPiece).
  */
 export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS,
-  passingMs = PASSING_MS): Promise<Schemas["Dictation"]> {
-  return throughTrouble(() => uploadDictation(blob, language, giveUpMs / 1000), cancelled, passingMs, null);
+  passingMs = PASSING_MS, keep = false): Promise<Schemas["Dictation"]> {
+  return throughTrouble(() => uploadDictation(blob, language, giveUpMs / 1000, keep), cancelled, passingMs, null);
 }
 
 /** A piece the server kept (not read for a passing reason), asked to be read again. */
@@ -148,7 +149,7 @@ export async function readPiece(blob: Blob, language: DictationLanguage, cancell
       // no longer kept (deleted within the hour, or being read after all): sent afresh
     }
   }
-  id ??= (await uploadPiece(blob, language, cancelled, giveUpMs)).id;
+  id ??= (await uploadPiece(blob, language, cancelled, giveUpMs, PASSING_MS, true)).id; // a call's part: kept to read again
   return readText(id, cancelled, giveUpMs);
 }
 

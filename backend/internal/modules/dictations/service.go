@@ -35,8 +35,10 @@ type Service struct {
 // dictation and its job are committed together. Dictations over an hour old
 // (the company's) are deleted on the way, recordings included. wait is how
 // long the sender waits for the words: one not read by then is not read at
-// all, so a backlog nobody waits for never holds up new recordings.
-func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, language string, wait time.Duration) (api.Dictation, error) {
+// all, so a backlog nobody waits for never holds up new recordings. keep: a
+// part of a recorded call, whose recording is kept should it not be read for
+// a passing reason, to be read again (Retry).
+func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, language string, wait time.Duration, keep bool) (api.Dictation, error) {
 	code, ok := Language(language)
 	lang := api.DictationLanguage(code)
 	if !ok {
@@ -52,7 +54,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, la
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		var err error
-		if old, err = s.forgetOld(ctx, q); err != nil {
+		if old, _, err = s.forgetOld(ctx, q); err != nil {
 			return err
 		}
 		key := p.TenantID + "/dictation_" + strings.ToLower(rand.Text()) // file names are lower case
@@ -60,7 +62,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, la
 			return err
 		}
 		stored = key
-		row, err := q.InsertDictation(ctx, store.InsertDictationParams{Language: string(lang), StorageKey: &key})
+		row, err := q.InsertDictation(ctx, store.InsertDictationParams{Language: string(lang), StorageKey: &key, Keep: keep})
 		if err != nil {
 			return err
 		}
@@ -91,11 +93,12 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, la
 }
 
 // forgetOld deletes the company's dictations over an hour old, returning
-// the recordings still kept for them (to delete once committed).
-func (s *Service) forgetOld(ctx context.Context, q *store.Queries) ([]string, error) {
+// the recordings still kept for them (to delete once committed) and how many
+// went.
+func (s *Service) forgetOld(ctx context.Context, q *store.Queries) ([]string, int, error) {
 	rows, err := q.OldDictations(ctx)
 	if err != nil || len(rows) == 0 {
-		return nil, err
+		return nil, 0, err
 	}
 	ids := make([]string, len(rows))
 	var keys []string
@@ -105,7 +108,7 @@ func (s *Service) forgetOld(ctx context.Context, q *store.Queries) ([]string, er
 			keys = append(keys, *r.StorageKey)
 		}
 	}
-	return keys, q.DeleteDictations(ctx, ids)
+	return keys, len(rows), q.DeleteDictations(ctx, ids)
 }
 
 // Get returns one of the person's own dictations.
@@ -139,7 +142,7 @@ func toAPI(r store.Dictation) api.Dictation {
 		out.Error.Set(*r.Error)
 		out.Silent = r.Status == "failed" && *r.Error == nothingHeard
 	}
-	out.Retryable = r.Status == "failed" && r.StorageKey != nil // failed for a passing reason, its recording kept
+	out.Retryable = r.Status == "failed" && r.Keep && r.StorageKey != nil // failed for a passing reason, its recording kept
 	if r.Seconds != nil {
 		out.Seconds.Set(float32(*r.Seconds))
 	}

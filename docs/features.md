@@ -3672,9 +3672,12 @@ sourcers, hiring managers): speak instead of typing.
   more at End if it still was not read (a part the server kept, not read in
   time, is read again from its copy); *could not be written* counts a part
   only after that, or when the server says it can never be read. The AI
-  worker is restarted by an update only when its own code changed, finishes
-  the part it is reading first, and remembers its speech check, so it reads
-  again at once. Merging a duplicate candidate moves its
+  worker is restarted by an update only when its own code changed: then it is
+  stopped on its own first, while HyPlug goes on serving, finishes the parts
+  it is reading (a CV being formatted is left and taken up again), and
+  remembers its speech check, so it reads again at once. Only a call's parts
+  are kept on the server to read again, and for an hour at most: the
+  worker's hourly upkeep deletes them, also where nobody dictates since. Merging a duplicate candidate moves its
   kept calls too, whoever merges. No sound shared (a Mac desktop app's cannot be; Firefox never
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
@@ -3819,7 +3822,9 @@ sourcers, hiring managers): speak instead of typing.
 - **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
   the AI worker on the company's own server, on its own slot (never behind CV
   formatting). The recording never goes to an AI provider and is deleted as
-  soon as it is read; the text is kept only for its speaker to fetch, an hour.
+  soon as it is read (a recorded call's part not read in time is kept to read
+  again, an hour at most); the text is kept only for its speaker to fetch, an
+  hour.
   English unless **EN / BM / 中** says otherwise (remembered in the browser):
   the language is told to the model, so an accent is not taken for another
   language. About as long as the speech to read (an 11-second clip: 5–7

@@ -63,7 +63,8 @@ func (s *Service) transcribeDead(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 // finish records how a reading ended and deletes the recording (after the
 // row says it is gone, so a failed delete only leaves space used); keep: it
 // failed for a passing reason, and the recording is kept to read again (the
-// hourly clean-up in Create deletes it if nobody does).
+// worker's hourly upkeep deletes it after an hour if nobody does). Only a
+// part of a recorded call (keep) is kept: nothing else is ever read again.
 func (s *Service) finish(ctx context.Context, tx pgx.Tx, id, status string, text, why *string, seconds *float64, keep bool) error {
 	q := store.New(tx)
 	row, err := q.LockDictation(ctx, id)
@@ -76,7 +77,7 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, id, status string, text
 	if row.Status != "reading" {
 		return nil // already answered (a job run twice)
 	}
-	if keep && row.StorageKey != nil {
+	if keep && row.Keep && row.StorageKey != nil {
 		return q.FailDictationKeepingRecording(ctx, store.FailDictationKeepingRecordingParams{ID: id, Error: why})
 	}
 	if err := q.FinishDictation(ctx, store.FinishDictationParams{ID: id, Status: status, Text: text, Error: why, Seconds: seconds}); err != nil {

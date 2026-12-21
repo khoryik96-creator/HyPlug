@@ -4,10 +4,11 @@ the known clip for minutes while a recorded call's parts wait (and, with the
 server busy at start-up, perhaps choosing slower).
 
 The choice is kept in a small file in HP_AI_STATE_DIR (a volume on a
-server), under a key of everything it depends on: the model's files (size and
-time), whisper.cpp's build (its stamp), this processor (its model, flags and
-the CPUs this process may use) and the settings the check tries. Any change
-makes a new check. Only a settled choice is kept (every setting tried
+server), under a key of everything it depends on: the model's files (size
+and time), whisper.cpp's build (its stamp), this processor (its model, flags
+and the CPUs this process may use), the settings the check tries, the check
+itself (its code, clip and expected words: CHECKED_BY, by their contents)
+and how whisper.cpp is run. Any change makes a new check. Only a settled choice is kept (every setting tried
 finished, and one read right): a check that could not finish, or found
 nothing reading right, is made again at the next start. A choice that went
 wrong (the engine checks again without whisper.cpp) is forgotten.
@@ -32,6 +33,9 @@ from .cpp import Cpp, cpus
 log = logging.getLogger(__name__)
 
 FILE = "speech-check.json"
+# What makes the check what it is (its code with the words it expects, its
+# clip) and how whisper.cpp is run: a change to any makes a new check.
+CHECKED_BY = (Path(check.__file__), check.CLIP, Path(__file__).with_name("cpp.py"))
 
 
 def processor(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
@@ -59,9 +63,22 @@ def _file_stamp(path: Path) -> list[Any]:
     return [path.name, st.st_size, st.st_mtime_ns]
 
 
-def key(folder: Path, cpp: Cpp | None, cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
+def _contents(path: Path) -> list[Any]:
+    try:
+        return [path.name, hashlib.sha256(path.read_bytes()).hexdigest()]
+    except OSError:
+        return [path.name, None]
+
+
+def key(
+    folder: Path,
+    cpp: Cpp | None,
+    cpuinfo: Path = Path("/proc/cpuinfo"),
+    checked_by: tuple[Path, ...] = CHECKED_BY,
+) -> str:
     """What the choice depends on, as one digest."""
     parts: dict[str, Any] = {
+        "check": [_contents(p) for p in checked_by],
         "model": _file_stamp(folder / "model.bin"),
         "processor": processor(cpuinfo),
         "cpus": cpus(),

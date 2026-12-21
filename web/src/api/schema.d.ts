@@ -23528,6 +23528,8 @@ export interface operations {
                     language?: components["schemas"]["DictationLanguage"];
                     /** @description How long the sender waits for the words (180 when not given): a recording not read by then is not read at all (nobody waits for it any more), so it never holds up the ones after it. */
                     waitSeconds?: number;
+                    /** @description A part of a recorded call, sent again should it fail: if it is not read for a passing reason (not in time, the speech reader busy or restarting), its recording is kept (an hour at most) to be read again with POST /v1/dictations/{dictationId}/retry. Otherwise (not given, or false) it is deleted once read or given up. */
+                    keep?: boolean;
                 };
             };
         };

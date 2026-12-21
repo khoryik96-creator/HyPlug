@@ -128,8 +128,6 @@ services:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["/app/worker"]
     restart: unless-stopped
-    # Stopped (an update), it finishes the job it runs before it goes.
-    stop_grace_period: 3m
     mem_limit: ${HP_MEM_WORKER:-2g}
     environment: *backend-env
     volumes: [files:/data/files]
@@ -144,7 +142,10 @@ services:
       args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }
     restart: unless-stopped
     # Stopped (an update that changed it), it takes no new job and finishes
-    # the one it runs, a piece of a recorded call being read included.
+    # the pieces of recorded calls it reads; other work (a CV being formatted)
+    # is left and taken again after its lease (worker.py: wait_for). The
+    # update stops it on its own first, while the app goes on serving
+    # (update-server.sh).
     stop_grace_period: 3m
     # Ahead of the other containers (and of an update's build) for the
     # processor when it is busy: someone waits for their words. Inside it,
@@ -171,7 +172,11 @@ services:
       HP_TIME_ZONE: ${HP_TIME_ZONE:-Asia/Kuala_Lumpur}
     # The version deployed (written by bootstrap; its image has none), and
     # what it learnt that is kept across restarts (the speech check's choice).
-    volumes: [version:/app/version:ro, ai-state:/var/lib/hyplug-ai]
+    # nocopy: a fresh volume takes bootstrap's folder (its user may write
+    # there), never this image's.
+    volumes:
+      - { type: volume, source: version, target: /app/version, read_only: true, volume: { nocopy: true } }
+      - ai-state:/var/lib/hyplug-ai
     depends_on:
       bootstrap: { condition: service_completed_successfully }
 

@@ -317,8 +317,10 @@ working: the new version is built while the old one runs, then the switch
 takes a few seconds (a save in those seconds fails and is simply tried
 again). A call being recorded goes on: each part is kept in the browser and
 sent again until it is read, and the AI worker is restarted only when its own
-code changed (then it finishes the part it is reading first, and remembers
-its speech check, so it reads again at once). Tabs left open show "HyPlug …
+code changed. Then the update stops it on its own first, while HyPlug goes on
+serving: it finishes the parts of calls it is reading (up to three minutes;
+a CV being formatted is left and taken up again by the new one), and it
+remembers its speech check, so it reads again at once. Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.
 

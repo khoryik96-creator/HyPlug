@@ -21,9 +21,16 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 
 # docker records how it was called, and fails a step when asked to
 # (DOCKER_FAILS=build fails "docker compose ... build"); curl answers that
-# HyPlug is up.
+# HyPlug is up. An AI worker runs when AI_RUNNING names its image, and the
+# update's build of it is AI_BUILT.
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
+case " $* " in
+  *" ps -q ai-worker "*) [ -z "${AI_RUNNING:-}" ] || echo c0ffee; exit 0 ;;
+  *" inspect -f {{.Image}} c0ffee "*) echo "$AI_RUNNING"; exit 0 ;;
+  *" inspect -f {{.Config.Image}} c0ffee "*) echo deploy-ai-worker; exit 0 ;;
+  *" image inspect -f {{.Id}} deploy-ai-worker "*) echo "${AI_BUILT:-}"; exit 0 ;;
+esac
 [ -n "${DOCKER_FAILS:-}" ] || exit 0
 case " $* " in *" $DOCKER_FAILS "*) echo "$DOCKER_FAILS failed" >&2; exit 17 ;; esac
 """
@@ -37,6 +44,8 @@ UPDATE_STEPS = ["build --pull", "pull --ignore-buildable", "up -d --remove-orpha
 ROUTINE_STEPS = ["build", "up -d --remove-orphans"]
 # After a restart, the images it replaced are removed (only those no longer named or used).
 PRUNE = "docker image prune -f"
+# What the update asks Docker without changing anything (is the AI worker's image new?).
+QUERIES = (COMPOSE + "ps -q ai-worker", "docker inspect ", "docker image inspect ")
 
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
@@ -101,7 +110,7 @@ class Server(unittest.TestCase):
     def compose_steps(self) -> list[str]:
         """What each docker call asked Docker Compose to do, in order (the
         clean-up after a restart, checked on its own, left out)."""
-        calls = [call for call in self.docker_calls().splitlines() if call != PRUNE]
+        calls = [call for call in self.docker_calls().splitlines() if call != PRUNE and not call.startswith(QUERIES)]
         for call in calls:
             self.assertTrue(call.startswith(COMPOSE), f"{call}: the server's two compose files, every time")
         return [call[len(COMPOSE):] for call in calls]
@@ -150,12 +159,27 @@ class UpdateToACommit(Server):
         # The images it replaced are removed once it restarted, so updates do not fill the disk.
         self.assertEqual(self.docker_calls().splitlines()[-1], PRUNE)
 
-    def update(self, *args: str) -> list[str]:
+    def update(self, *args: str, **env: str) -> list[str]:
         """Runs an update by hand; the compose steps it took."""
         self.calls.unlink(missing_ok=True)
-        done = subprocess.run(["sh", "deploy/update-server.sh", *args], cwd=self.server, env=self.env, capture_output=True, text=True)
+        done = subprocess.run(["sh", "deploy/update-server.sh", *args], cwd=self.server, env={**self.env, **env},
+                              capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.out = done.stdout
         return self.compose_steps()
+
+    def test_a_changed_ai_worker_is_stopped_on_its_own_before_the_restart(self):
+        # "up" stops every changed container before it starts any: the AI
+        # worker finishing the call it reads there kept the app down for
+        # minutes. Stopped first, on its own, the app goes on serving.
+        self.update()
+        changed = self.update(AI_RUNNING="sha256:old", AI_BUILT="sha256:new")
+        self.assertEqual(changed, ["build", "stop ai-worker", "up -d --remove-orphans"])
+        self.assertLess(self.out.index("HyPlug keeps running"), self.out.index("Restarting what changed"))
+        self.assertEqual(self.update(AI_RUNNING="sha256:same", AI_BUILT="sha256:same"), ROUTINE_STEPS,
+                         "left as it was, it keeps reading the call")
+        self.assertEqual(self.update(AI_RUNNING="sha256:old"), ROUTINE_STEPS, "Docker says nothing: up as before")
+        self.assertEqual(self.update(), ROUTINE_STEPS, "none running: up starts it")
 
     def test_base_images_are_fetched_afresh_weekly_or_when_asked_not_at_every_update(self):
         # Fetching them at every update rebuilt and restarted the AI worker

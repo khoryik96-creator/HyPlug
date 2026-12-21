@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/app"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
@@ -47,7 +48,7 @@ func TestADictationNotReadInTimeIsKeptAndReadAgain(t *testing.T) {
 	aiConn := aiConnFor(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
-	res := a.dictateWith(token, webmRecording, "waitSeconds", "900")
+	res := a.dictateWith(token, webmRecording, "waitSeconds", "900", "keep", "true") // a part of a recorded call
 	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	var d api.Dictation
 	res.JSON(&d)
@@ -112,14 +113,17 @@ func TestADictationNotReadInTimeIsKeptAndReadAgain(t *testing.T) {
 // A reading that failed for good (the recording itself) deletes it at once,
 // as does a job given up because the recording is gone or too large; one
 // given up after every attempt failed (the reader down) keeps it to retry.
+// Only a part of a recorded call is kept: a dictation or a question to Bola
+// is never read again. A kept recording nobody read again is deleted by the
+// worker's hourly upkeep, also where nobody dictates since.
 func TestADictationFailedForGoodDeletesItsRecording(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	aiConn := aiConnFor(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
-	start := func() (api.Dictation, string) {
-		res := a.dictate(token, webmRecording, "")
+	start := func(keep ...string) (api.Dictation, string) {
+		res := a.dictateWith(token, webmRecording, keep...)
 		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 		var d api.Dictation
 		res.JSON(&d)
@@ -128,7 +132,8 @@ func TestADictationFailedForGoodDeletesItsRecording(t *testing.T) {
 		return d, *key
 	}
 
-	unreadable, key := start()
+	callPart := []string{"keep", "true"}
+	unreadable, key := start(callPart...)
 	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "dictationId", unreadable.Id), api.JobKindDictationTranscribed, api.DictationTranscribedJob{
 		DictationId: unreadable.Id, Text: nullable.NewNullNullable[string](),
 		Error:   nullable.NewNullableWithValue("The recording could not be played: record it again."),
@@ -140,7 +145,7 @@ func TestADictationFailedForGoodDeletesItsRecording(t *testing.T) {
 	assert.False(t, recordingKept(t, key), "failed for good: deleted")
 	assert.Equal(t, http.StatusConflict, a.request(http.MethodPost, "/v1/dictations/"+unreadable.Id+"/retry", token, nil).Status)
 
-	gone, key := start()
+	gone, key := start(callPart...)
 	failAIJob(t, aiConn, claimAIJobWhere(t, aiConn, "dictationId", gone.Id), true, "FileMissingError: not on this server")
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	got = a.dictation(token, gone.Id)
@@ -148,7 +153,7 @@ func TestADictationFailedForGoodDeletesItsRecording(t *testing.T) {
 	assert.False(t, got.Retryable)
 	assert.False(t, recordingKept(t, key))
 
-	down, key := start()
+	down, key := start(callPart...)
 	failAIJob(t, aiConn, claimAIJobWhere(t, aiConn, "dictationId", down.Id), false, "OperationalError: the speech reader stopped")
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	got = a.dictation(token, down.Id)
@@ -156,10 +161,30 @@ func TestADictationFailedForGoodDeletesItsRecording(t *testing.T) {
 	assert.True(t, got.Retryable, "every attempt failed for a passing reason: read again when asked")
 	assert.True(t, recordingKept(t, key))
 
-	// The hourly clean-up still deletes a kept recording nobody read again.
-	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE dictation SET created_at = now() - interval '61 minutes' WHERE id = $1`, down.Id)
+	// Not a call's part: nothing will ever ask to read it again, so nothing is kept.
+	dictated, dictatedKey := start()
+	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "dictationId", dictated.Id), api.JobKindDictationTranscribed, api.DictationTranscribedJob{
+		DictationId: dictated.Id, Text: nullable.NewNullNullable[string](),
+		Error:   nullable.NewNullableWithValue("Not read in time: the speech reader was busy. Speak it again, or type it."),
+		Seconds: nullable.NewNullNullable[float32](), Temporary: new(true),
+	})
+	assert.False(t, a.dictation(token, dictated.Id).Retryable)
+	assert.False(t, recordingKept(t, dictatedKey), "a dictation not read in time is deleted")
+	assert.Equal(t, http.StatusConflict, a.request(http.MethodPost, "/v1/dictations/"+dictated.Id+"/retry", token, nil).Status)
+	asked, askedKey := start()
+	failAIJob(t, aiConn, claimAIJobWhere(t, aiConn, "dictationId", asked.Id), false, "OperationalError: the speech reader stopped")
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.False(t, a.dictation(token, asked.Id).Retryable)
+	assert.False(t, recordingKept(t, askedKey), "nor one given up")
+
+	// The worker's hourly upkeep deletes a kept recording nobody read again,
+	// with no new dictation at that company.
+	ctx := context.Background()
+	app.UpkeepOnce(ctx, a.deps, a.modules)
+	assert.True(t, recordingKept(t, key), "within the hour it stays, to be read again")
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE dictation SET created_at = now() - interval '61 minutes' WHERE id = $1`, down.Id)
 	require.NoError(t, err)
-	start()
+	app.UpkeepOnce(ctx, a.deps, a.modules)
 	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/dictations/"+down.Id, token, nil).Status)
-	assert.False(t, recordingKept(t, key), "kept recordings are deleted within the hour")
+	assert.False(t, recordingKept(t, key), "kept recordings are deleted after the hour, whether or not anyone dictates")
 }

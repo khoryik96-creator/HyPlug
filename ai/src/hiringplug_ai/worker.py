@@ -181,20 +181,42 @@ def main() -> None:
             "concurrency": config.concurrency,
         },
     )
-    queues = [
-        Queue(config.database_url, slot_id(config.worker_id, i, config.concurrency))
-        for i in range(config.concurrency)
-    ]
+    queues, slots = general_slots(config, deps, stop)
+    # And some for dictation: someone waits for their words to appear.
+    waited = []
+    for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
+        queues.append(q)
+        waited.append(slot)
+    # Says every half minute that it runs, and which version (Settings > System).
+    beat = Heartbeat(config.database_url, heartbeat_version)  # read at every beat
+    threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
+    for t in slots + waited:
+        t.start()
+    wait_for(slots + waited, waited, stop)
+    log.info("worker stopped")
+
+
+def general_slots(
+    config: Config, deps: Deps, stop: threading.Event, queue: Callable[[str, str], Queue] = Queue
+) -> tuple[list[Queue], list[threading.Thread]]:
+    """The slots for everything but dictation (HP_AI_CONCURRENCY of them),
+    and one more for search by meaning, which only it reads: a recruiter's
+    search is read at once, even while the other slots format CVs for
+    minutes, and the background read-through never takes every slot.
+    Daemon threads: a stopping worker does not wait for them (wait_for)."""
+    n = config.concurrency
+    queues = [queue(config.database_url, slot_id(config.worker_id, i, n)) for i in range(n)]
     slots = [
         threading.Thread(
-            target=run_slot, args=(q, deps, config, stop), kwargs={"nice": NICE_GENERAL}, name=f"slot-{i + 1}"
+            target=run_slot,
+            args=(q, deps, config, stop),
+            kwargs={"nice": NICE_GENERAL},
+            name=f"slot-{i + 1}",
+            daemon=True,
         )
         for i, q in enumerate(queues)
     ]
-    # One more slot for search by meaning, and only it reads by meaning: a
-    # recruiter's search is read at once, even while the other slots format
-    # CVs for minutes, and the background read-through never takes every slot.
-    meaning_queue = Queue(config.database_url, f"{config.worker_id}/meaning")
+    meaning_queue = queue(config.database_url, f"{config.worker_id}/meaning")
     queues.append(meaning_queue)
     slots.append(
         threading.Thread(
@@ -202,27 +224,32 @@ def main() -> None:
             args=(meaning_queue, deps, config, stop),
             kwargs={"only": MEANING_KINDS, "nice": NICE_MEANING},
             name="slot-meaning",
+            daemon=True,
         )
     )
-    # And some for dictation: someone waits for their words to appear.
-    for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
-        queues.append(q)
-        slots.append(slot)
-    # Says every half minute that it runs, and which version (Settings > System).
-    beat = Heartbeat(config.database_url, heartbeat_version)  # read at every beat
-    threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
-    for t in slots:
-        t.start()
-    while any(t.is_alive() for t in slots):
-        for t in slots:
-            t.join(timeout=0.5)  # wakes for signals
-    log.info("worker stopped")
+    return queues, slots
+
+
+def wait_for(slots: list[threading.Thread], waited: list[threading.Thread], stop: threading.Event) -> None:
+    """Runs until stop is set, then waits for the slots in waited only (each
+    finishes the piece of a call it reads: someone waits for those words),
+    not for the others: a CV being formatted or a long AI call is left, and
+    another worker takes it again once its lease runs out, as when the worker
+    was killed. So an update that restarts the worker waits seconds for it,
+    not minutes (compose stops every changed container before starting any:
+    the app too)."""
+    while not stop.is_set() and any(t.is_alive() for t in slots):
+        stop.wait(0.5)  # wakes for signals
+    for t in waited:
+        while t.is_alive():
+            t.join(timeout=0.5)
 
 
 def stop_on_signals(stop: threading.Event) -> None:
-    """SIGTERM (docker stop, an update) or SIGINT sets stop: each slot takes
-    no new job and finishes the one it runs (a piece of a call being read
-    included), within the stop grace period compose gives (deploy/)."""
+    """SIGTERM (docker stop, an update) or SIGINT sets stop: no slot takes a
+    new job, and the worker stops once each dictation slot has finished the
+    piece of a call it reads (wait_for), within the stop grace period compose
+    gives (deploy/)."""
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
 

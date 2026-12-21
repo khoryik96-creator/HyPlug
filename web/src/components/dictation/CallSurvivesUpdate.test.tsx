@@ -9,7 +9,7 @@ import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { browser, fakeCallBrowser, Screen, server } from "./callFakes";
 import { PART_MS } from "./useCallRecording";
-import { PASSING_MS } from "./useDictation";
+import { PASSING_MS, uploadPiece } from "./useDictation";
 
 fakeCallBrowser();
 
@@ -19,6 +19,9 @@ const reading = (id: string, extra: Record<string, unknown> = {}) =>
   ok({ id, status: "reading", language: "en", text: null, error: null, silent: false, retryable: false, seconds: null, createdAt: "", ...extra });
 const badGateway = () => Promise.resolve(new Response("<html>502 Bad Gateway</html>", { status: 502 }));
 const uploads = () => vi.mocked(globalThis.fetch).mock.calls.filter(([url]) => url === "/v1/dictations").length;
+/** What each upload asked the server about keeping its recording to read again. */
+const keeps = () => vi.mocked(globalThis.fetch).mock.calls.filter(([url]) => url === "/v1/dictations")
+  .map(([, init]) => (init?.body as FormData).get("keep"));
 
 /**
  * Uploads answered by which part they carry ("part N": dic_N, so a part sent
@@ -50,6 +53,7 @@ describe("a recorded call through an update", () => {
     await record();
     await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS + 5000); });
     expect(uploads()).toBeGreaterThan(1); // tried, and tried again
+    expect(new Set(keeps()), "a call's part is kept by the server to read again").toEqual(new Set(["true"]));
     await act(async () => { await vi.advanceTimersByTimeAsync(45_000); });
     await waitFor(() => { expect(box().value).toContain("So what made you look?"); });
     expect(screen.queryByText(/could not be written/)).toBeNull();
@@ -128,4 +132,12 @@ describe("a recorded call through an update", () => {
     await waitFor(() => { expect(kept()).toBe("Part two."); }, { timeout: 8000 });
     expect(uploads()).toBeGreaterThan(tries);
   }, 20000);
+
+  it("asks the server to keep only a call's parts: a dictation or a question to Bola is never read again", async () => {
+    browser();
+    server(["Hello."], false);
+    uploadsByPart(() => null);
+    await uploadPiece(new Blob(["part 1"]), "en", () => false);
+    expect(keeps()).toEqual([null]);
+  });
 });
