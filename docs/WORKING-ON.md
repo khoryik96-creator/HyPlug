@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola remembers the conversation and dropped records (1.241.0)
+### Bola answers how-to and what's-on-screen questions from Help (1.242.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-remembers
-- Touches: assistant module (Bola chat sections), ai/ assistant_ask, web/src/components/bola (BolaChat, the dropped-record context)
-- Started: 20 Dec 2026    Last update: 20 Dec 2026
-- State: starting
-- Next: Bola keeps earlier turns and the records dropped on it within a conversation. Tests, review, PR, merge when green.
+- Branch: claude/bola-howto
+- Touches: assistant module (bola_how_to.go, the howTo field), web/src/help (topics, howTo search), web/src/components/bola, ai/ bola_help
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: fix the review's 5 findings (server-owned Help catalogue, search gate, synonyms, Malay), merge main, verify, PR, merge when green.
 
 ### Bola replies faster by voice (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
