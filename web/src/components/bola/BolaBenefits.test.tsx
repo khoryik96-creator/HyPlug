@@ -32,10 +32,8 @@ function serve({ enabled = true, companies = [NORTHWIND], read = reading() }: { 
 }
 /** The server's answer to POST …/benefits/readings (and to keeping the file), with what was sent. */
 function posting() {
-  const fetch = vi.fn((url: string, init: { body: FormData }) => {
-    void init;
-    return Promise.resolve(new Response(JSON.stringify(url.endsWith("/readings") ? reading({ status: "reading", found: 0 }) : {}), { status: 201 }));
-  });
+  const fetch = vi.fn<(url: string, init: { body: FormData }) => Promise<Response>>((url) =>
+    Promise.resolve(new Response(JSON.stringify(url.endsWith("/readings") ? reading({ status: "reading", found: 0 }) : {}), { status: 201 })));
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
@@ -103,7 +101,8 @@ describe("a client's benefits given to Bola", () => {
     fireEvent.change(box, { target: { value: "fill Northwind's benefits with this" } });
     fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
-    expect(vi.mocked(api.GET).mock.calls.find((c) => (c[0] as string) === "/v1/companies")?.[1]).toEqual({ params: { query: { q: "Northwind", limit: 5 } } });
+    const asked = vi.mocked(api.GET).mock.calls as unknown as [string, unknown][];
+    expect(asked.find(([path]) => path === "/v1/companies")?.[1]).toEqual({ params: { query: { q: "Northwind", limit: 5 } } });
   });
 
   it("reads a file dropped on a company's page, and offers to keep it; elsewhere a file is left alone", async () => {
