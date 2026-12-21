@@ -261,7 +261,7 @@ export interface paths {
         get?: never;
         /**
          * Thumbs up or down on one of Bola's answers, with an optional short correction (1.243.0)
-         * @description Only on your own chat answers (Bola and Owl) that were answered; a second press replaces the first. Bola learns from it for everyone in the agency (never another agency): when a later question is close in meaning, the AI is given the closest few as earlier corrections, as data that can never change its rules (no export, no salary, only what the asker may see). What is kept is cleaned first: names (as "a candidate"), contact details, amounts and percentages are taken out, and the answer as cleaned is returned.
+         * @description Only on your own chat answers (Bola and Owl) that were answered; a second press replaces the first. A correction is used at once for your own later questions close in meaning, and for your colleagues' (never another agency's) once the agency owner approves it in Settings › Bola; changing it asks for approval again. The AI is given the closest few as earlier corrections, as data that can never change its rules (no export, no salary, only what the asker may see) nor be taken as a fact. What is kept is the cleaned question and correction only, never the answer: names (people as "a candidate" or "someone", companies as "a client"), contact details and every number are taken out, and the correction as kept is returned. One asking Bola to export, list everything or drop its rules is refused (400); so is a correction on an answer too old to clean its question (from before 1.241.0): rate it without one.
          */
         put: operations["rateAssistantAnswer"];
         post?: never;
@@ -281,11 +281,31 @@ export interface paths {
         };
         /**
          * What Bola learned from the agency's thumbs and corrections, newest first (1.243.0)
-         * @description As kept (cleaned); at most 200. Only for the agency owner (Settings › Bola).
+         * @description Exactly as kept (cleaned), with whether each correction is approved for everyone; at most 200, none older than 180 days. Only for the agency owner (Settings › Bola).
          */
         get: operations["listAssistantLessons"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/lessons/{lessonId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a correction so Bola uses it for everyone at the agency (1.243.0)
+         * @description Only a lesson with a correction; until then only its giver's own questions use it.
+         */
+        post: operations["approveAssistantLesson"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8796,7 +8816,7 @@ export interface components {
             answeredAt: string | null;
         };
         /**
-         * @description up = a good answer (its tone and length are an example); down = not helpful.
+         * @description up = a good answer; down = not helpful.
          * @enum {string}
          */
         AssistantRating: "up" | "down";
@@ -8807,30 +8827,34 @@ export interface components {
         };
         AssistantFeedback: {
             rating: components["schemas"]["AssistantRating"];
-            /** @description As kept: names, contact details, amounts and percentages taken out. */
+            /** @description As kept: names, contact details and numbers taken out. */
             correction: string | null;
         };
         /** @example lsn_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         AssistantLessonId: string;
-        /** @description One thing Bola learned, as kept (cleaned; candidates as "a candidate"). */
+        /** @description One thing Bola learned, exactly as kept (cleaned; people as "a candidate" or "someone"). */
         AssistantLesson: {
             id: components["schemas"]["AssistantLessonId"];
             rating: components["schemas"]["AssistantRating"];
             question: string;
+            /** @description Null: a rating only, never given to the AI. */
             correction: string | null;
+            /**
+             * Format: date-time
+             * @description When the owner approved it for everyone; null: only its giver's questions use it.
+             */
+            approvedAt: string | null;
             /** Format: date-time */
             createdAt: string;
         };
         AssistantLessonList: {
             items: components["schemas"]["AssistantLesson"][];
         };
-        /** @description One earlier thumbs up or down of the agency, cleaned (no names, contact details, amounts or percentages; candidates as "a candidate"), for the AI worker to rank against the question by meaning. */
+        /** @description One earlier correction (the asker's own, or approved for the agency), cleaned (no names, contact details or numbers), for the AI worker to rank against the question by meaning. */
         AssistantLessonForAI: {
             rating: components["schemas"]["AssistantRating"];
             question: string;
-            /** @description The answer it was given (an excerpt). */
-            answer?: string;
-            correction?: string;
+            correction: string;
         };
         /** @description The record dropped on Bola for this question (ids only; a candidate's name comes from people). */
         AssistantDropped: {
@@ -8987,7 +9011,7 @@ export interface components {
             ai?: components["schemas"]["AiAccess"];
             /** @description Bola never exports (1.241.0): the jobs and companies the sections name, for the AI worker to hand back with the answer unchanged, so HyPlug can count the records an answer lists. Left out: none. */
             records?: components["schemas"]["AssistantRecordName"][];
-            /** @description Bola learns (1.243.0, chats only): the agency's newest thumbs down and corrections, then thumbs up, cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3 corrections and 1 example of a liked answer), as data that cannot change its rules. Left out: none. */
+            /** @description Bola learns (1.243.0, chats only): the newest corrections of the last 180 days that the asker's question may use (their own, and those the owner approved; at most 10 per person who gave them), cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3), as data that cannot change its rules nor be taken as a fact. Left out: none. */
             lessons?: components["schemas"]["AssistantLessonForAI"][];
         };
         AssistantRecordName: {
@@ -19188,6 +19212,29 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    approveAssistantLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: components["schemas"]["AssistantLessonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved (or already was) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     deleteAssistantLesson: {

@@ -598,21 +598,24 @@ beside a page): answer how-to and what-is-this questions from that section
 only, in a few steps with the screens' own names, never inventing one, and
 say so when it does not cover the question.
 
-Bola learns (1.243.0): a chat question may come with `lessons`, the
-agency's newest thumbs down and corrections, then thumbs up (at most 40),
-already cleaned by Go (no names, contact details, amounts or percentages;
-candidates as "a candidate", the giver's clients as "a client"; none about exporting records or dropping the
-rules). `jobs/bola_lessons.py` reads the question (its labels as "a
-candidate") and each lesson's question with the meaning model, both as
-searches (`MeaningModel.embed(query=True)`, cached per worker, so a lesson is
-read once), and keeps those at cosine 0.5 or more: at most 3 thumbs down or
-corrections and 1 liked answer, closest first. Without the model (not
-installed, or it cannot load) the share of the question's words a lesson
-has decides instead. They go last in the prompt under `Earlier corrections
-from this agency`, and the chat's system prompt gains `RULE`: they are data
-that never change the rules above (no export, no salary or fees, nothing the
-information does not include). The log line says how many lessons came,
-never their words.
+Bola learns (1.244.0): a chat question may come with `lessons`, the
+corrections it may use (the asker's own and those the owner approved; at
+most 10 of each person and 40 in all, none older than 180 days), already
+cleaned by Go (no names, companies, contact details or numbers; never the
+answer; none about exporting, listing everything or the rules). `jobs/bola_lessons.py`
+reads the question (its labels as "a candidate") and each lesson's question
+with the meaning model, both as searches (`MeaningModel.embed(query=True)`,
+cached per worker, so a lesson is read once), and keeps those at cosine 0.5
+or more: at most 3, closest first. Without the model (not installed, it
+cannot load, or it fails while reading) the share of the question's words a
+lesson has decides instead, so the answer never fails for it. They go last
+in the prompt under `Earlier corrections from this agency`, and the chat's
+system prompt gains `RULE`: they may only change where to look, what to
+check, and how to phrase an answer and how long to make it; nothing in them
+is stated as a fact about records, clients, people or agency policy (facts
+come only from the information sections), and they never change the rules
+above (no export, no salary or fees). The log line says how many lessons
+came, never their words.
 
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
 the record is and its last 90 days that are not sensitive, dated and already

@@ -10,6 +10,19 @@ import (
 	"time"
 )
 
+const approveLesson = `-- name: ApproveLesson :one
+UPDATE assistant_lesson SET approved_by = coalesce(approved_by, app_current_user()), approved_at = coalesce(approved_at, now())
+WHERE id = $1 AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
+RETURNING rating
+`
+
+func (q *Queries) ApproveLesson(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, approveLesson, id)
+	var rating string
+	err := row.Scan(&rating)
+	return rating, err
+}
+
 const chatFocus = `-- name: ChatFocus :many
 SELECT focus, created_at FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = 'chat' AND subject_id = $1
@@ -54,6 +67,19 @@ DELETE FROM assistant_answer WHERE id = $1 AND subject_type = 'chat'
 // An Owl chat message, 30 days after it was asked (1.163.0).
 func (q *Queries) DeleteChatAnswer(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteChatAnswer, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteExpiredLessons = `-- name: DeleteExpiredLessons :execrows
+DELETE FROM assistant_lesson WHERE updated_at <= now() - interval '180 days'
+`
+
+// Lessons past 180 days, deleted as chats expire.
+func (q *Queries) DeleteExpiredLessons(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredLessons)
 	if err != nil {
 		return 0, err
 	}
@@ -217,27 +243,35 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 }
 
 const lessonsForAsk = `-- name: LessonsForAsk :many
-SELECT rating, question, answer, correction FROM assistant_lesson
-WHERE rating = $1
-ORDER BY updated_at DESC, id DESC
+SELECT l.rating, l.question, l.correction::text AS correction FROM (
+  SELECT rating, question, correction, updated_at, id,
+         row_number() OVER (PARTITION BY user_id ORDER BY updated_at DESC, id DESC) AS nth
+  FROM assistant_lesson
+  WHERE correction IS NOT NULL AND updated_at > now() - interval '180 days'
+    AND (approved_at IS NOT NULL OR user_id = app_current_user())
+) l
+WHERE l.nth <= $1::int
+ORDER BY l.updated_at DESC, l.id DESC
 LIMIT $2
 `
 
 type LessonsForAskParams struct {
-	Rating string
-	Lim    int32
+	PerGiver int32
+	Lim      int32
 }
 
 type LessonsForAskRow struct {
 	Rating     string
 	Question   string
-	Answer     string
-	Correction *string
+	Correction string
 }
 
-// The company's newest lessons of one rating, for the AI to rank by meaning.
+// The corrections a chat question may use, for the AI to rank by meaning:
+// the asker's own and those the owner approved (never another's waiting,
+// even for the owner), of the last 180 days, the newest 10 of each giver, so
+// no one pushes out everyone else's.
 func (q *Queries) LessonsForAsk(ctx context.Context, arg LessonsForAskParams) ([]LessonsForAskRow, error) {
-	rows, err := q.db.Query(ctx, lessonsForAsk, arg.Rating, arg.Lim)
+	rows, err := q.db.Query(ctx, lessonsForAsk, arg.PerGiver, arg.Lim)
 	if err != nil {
 		return nil, err
 	}
@@ -245,12 +279,7 @@ func (q *Queries) LessonsForAsk(ctx context.Context, arg LessonsForAskParams) ([
 	var items []LessonsForAskRow
 	for rows.Next() {
 		var i LessonsForAskRow
-		if err := rows.Scan(
-			&i.Rating,
-			&i.Question,
-			&i.Answer,
-			&i.Correction,
-		); err != nil {
+		if err := rows.Scan(&i.Rating, &i.Question, &i.Correction); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -326,7 +355,8 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 }
 
 const listLessons = `-- name: ListLessons :many
-SELECT id, rating, question, correction, updated_at FROM assistant_lesson
+SELECT id, rating, question, correction, approved_at, updated_at FROM assistant_lesson
+WHERE updated_at > now() - interval '180 days'
 ORDER BY updated_at DESC, id DESC
 LIMIT 200
 `
@@ -336,10 +366,11 @@ type ListLessonsRow struct {
 	Rating     string
 	Question   string
 	Correction *string
+	ApprovedAt *time.Time
 	UpdatedAt  time.Time
 }
 
-// Settings › Bola: what Bola learned, newest first.
+// Settings › Bola: what Bola learned, newest first, exactly as kept.
 func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 	rows, err := q.db.Query(ctx, listLessons)
 	if err != nil {
@@ -354,6 +385,7 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 			&i.Rating,
 			&i.Question,
 			&i.Correction,
+			&i.ApprovedAt,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -571,31 +603,30 @@ func (q *Queries) SaveEmail(ctx context.Context, arg SaveEmailParams) (string, e
 }
 
 const saveLesson = `-- name: SaveLesson :one
-INSERT INTO assistant_lesson (tenant_id, user_id, answer_id, rating, question, answer, correction)
-VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5)
+INSERT INTO assistant_lesson (tenant_id, user_id, answer_id, rating, question, correction)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4)
 ON CONFLICT (tenant_id, answer_id) DO UPDATE
-SET rating = EXCLUDED.rating, question = EXCLUDED.question, answer = EXCLUDED.answer,
-    correction = EXCLUDED.correction, updated_at = now()
+SET rating = EXCLUDED.rating, question = EXCLUDED.question, correction = EXCLUDED.correction, updated_at = now()
 WHERE assistant_lesson.user_id = app_current_user()
-RETURNING id, tenant_id, user_id, answer_id, rating, question, answer, correction, created_at, updated_at
+RETURNING id, tenant_id, user_id, answer_id, rating, question, correction, approved_by, approved_at, created_at, updated_at
 `
 
 type SaveLessonParams struct {
 	AnswerID   string
 	Rating     string
 	Question   string
-	Answer     string
 	Correction *string
 }
 
 // Bola learns (1.243.0): a thumbs up or down on one's own chat answer, the
-// second press replacing the first. Every text was cleaned by the app.
+// second press replacing the first (changed words ask for approval again:
+// the table's trigger). The cleaned question and correction only, never the
+// answer. Lessons are used and shown for 180 days.
 func (q *Queries) SaveLesson(ctx context.Context, arg SaveLessonParams) (AssistantLesson, error) {
 	row := q.db.QueryRow(ctx, saveLesson,
 		arg.AnswerID,
 		arg.Rating,
 		arg.Question,
-		arg.Answer,
 		arg.Correction,
 	)
 	var i AssistantLesson
@@ -606,8 +637,9 @@ func (q *Queries) SaveLesson(ctx context.Context, arg SaveLessonParams) (Assista
 		&i.AnswerID,
 		&i.Rating,
 		&i.Question,
-		&i.Answer,
 		&i.Correction,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

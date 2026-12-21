@@ -273,7 +273,7 @@ def learned(payload: AssistantAskJob, deps: Deps) -> str:
     except Exception:  # noqa: BLE001 - a model that cannot load: words alone
         log.warning("the meaning model could not be loaded; Bola's lessons picked by their words")
         model = None
-    return bola_lessons.section(*bola_lessons.pick(payload.question, payload.lessons, model))
+    return bola_lessons.section(bola_lessons.pick(payload.question, payload.lessons, model))
 
 
 def _max_tokens(kind: AssistantKind) -> int:

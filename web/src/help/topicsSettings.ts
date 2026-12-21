@@ -111,8 +111,9 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         heading: "What Bola learned",
         needs: ["assistant.lessons:manage"],
         points: [
-          "Settings › Bola lists what Bola learned from your agency's thumbs up and down and corrections, newest first: what was asked, and the correction if there is one.",
-          "Delete one and Bola stops using it. Names, contact details and amounts were taken out before anything was kept.",
+          "Settings › Bola lists what Bola learned from your agency's thumbs up and down and corrections, newest first, exactly as kept: what was asked, and the correction if there is one.",
+          "A correction helps its giver's own questions at once; press Approve to let Bola use it for everyone at your agency. Delete one and Bola stops using it; after 180 days it goes by itself.",
+          "Names, contact details and numbers were taken out before anything was kept, and the answers themselves are not kept.",
         ],
       },
     ],

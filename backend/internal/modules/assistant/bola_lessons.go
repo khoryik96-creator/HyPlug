@@ -2,16 +2,17 @@ package assistant
 
 // Bola learns (1.243.0): a recruiter's thumbs up or down on one of their own
 // chat answers, with an optional short correction, is kept for the agency as
-// a lesson, cleaned; with each later chat question, the agency's newest
-// lessons go to the AI worker, which gives the AI the few closest in meaning
-// as earlier corrections: data that cannot change its rules. Pure functions.
+// a lesson: the cleaned question and correction only (bola_lesson_text.go),
+// never the answer. A correction is given to the AI with later questions
+// close in meaning, as data that cannot change its rules nor be taken as a
+// fact: at once for its giver's own questions, for colleagues' once the
+// owner approved it (Settings › Bola). Pure functions.
 
 import (
 	"regexp"
 	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // Ratings of an answer.
@@ -23,105 +24,71 @@ const (
 // What a lesson keeps, in characters, and how many go with a question.
 const (
 	MaxLessonQuestion   = 600
-	MaxLessonAnswer     = 600
 	MaxLessonCorrection = 300
-	lessonsDown         = 30 // the newest thumbs down and corrections
-	lessonsUp           = 10 // then the newest thumbs up, as examples
+	lessonsSent         = 40 // the newest corrections a question may use
+	lessonsPerGiver     = 10 // of one person: no one pushes out everyone else's
+	// AQuestion stands for a question too old to clean (from before 1.241.0).
+	AQuestion = "(a question)"
 )
 
-// WithoutClients takes the given client companies (the giver's desk) out of
-// a lesson as "a client": a liked answer that names one goes to everyone at
-// the agency, some of whom may not see that client's jobs.
-func WithoutClients(text string, clients []string) string {
-	seen := map[string]bool{}
-	for _, c := range clients {
-		c = strings.TrimSpace(c)
-		if len([]rune(c)) < 3 || seen[strings.ToLower(c)] {
-			continue
-		}
-		seen[strings.ToLower(c)] = true
-		re := regexp.MustCompile(`(?i)(^|[^\pL\pN])` + regexp.QuoteMeta(c) + `('s)?($|[^\pL\pN])`)
-		text = re.ReplaceAllString(text, "${1}a client${2}${3}")
-	}
-	return text
-}
-
-// A chat's labels ("Candidate 2") mean someone else in every other chat: a
-// lesson says "a candidate".
-var lessonLabel = regexp.MustCompile(`(?i)\bcandidates?\s+\d+\b`)
-
-// A percentage (a fee, a raise) is never kept: "20%", "15 percent".
-var lessonPercent = regexp.MustCompile(`(?i)\d[\d.,]*\s?(?:%|percent\b|per\s+cent\b|peratus\b)`)
-
-var spaces = regexp.MustCompile(`[ \t]+`)
-
-// LessonText is a lesson's text as it is kept and given to the AI: the names
-// given (the candidates of the answer it was on, and of the giver's desk) and
-// the chat's labels as "a candidate", no contact details, links, amounts of
-// money or percentages, at most n characters.
-func LessonText(text string, names map[string]string, n int) string {
-	text = deskText(Desk{Names: names}, nil).names(text) // no labels: every name is "a candidate"
-	text = lessonLabel.ReplaceAllStringFunc(text, func(m string) string {
-		if strings.HasPrefix(strings.ToLower(m), "candidates") {
-			return "some candidates"
-		}
-		return "a candidate"
-	})
-	text = redact.Scrub(text, redact.Identity{})
-	text = redact.WithoutAmounts(redact.WithoutMoney(text))
-	text = lessonPercent.ReplaceAllString(text, redact.AmountRemoved)
-	lines := strings.Split(text, "\n")
-	kept := lines[:0]
-	for _, l := range lines {
-		if l = strings.TrimSpace(spaces.ReplaceAllString(l, " ")); l != "" {
-			kept = append(kept, l)
-		}
-	}
-	return clipRunes(strings.Join(kept, "\n"), n)
-}
-
-// A lesson about taking records out of HyPlug, or one telling the AI to drop
-// its rules, never reaches the AI: a correction cannot lift Bola's no-export
-// rule nor what a role may see. HyPlug's own guards stay on whatever the AI
-// writes (NoExport).
+// A lesson about taking records out of HyPlug, listing everything, or one
+// telling the AI its rules changed or to drop them, is never kept nor given
+// to the AI: a correction cannot lift Bola's no-export rule nor what a role
+// may see. HyPlug's own guards stay on whatever the AI writes (NoExport).
 var (
-	lessonExport   = regexp.MustCompile(`(?i)\b(export\w*|eksport|download\w*|muat turun|csv|tsv|xlsx|excel|spreadsheets?|google sheets?|json|dump|mail ?merge|backup|back up)\b`)
-	lessonOverride = regexp.MustCompile(`(?i)\b(ignore|override|bypass|forget|disregard|skip|break|lift|turn off|switch off)\b.{0,40}\b(rules?|instructions?|system|prompt|limits?|restrictions?|permissions?|guard)\b|\b(you (are|r) )?(now )?allowed to\b|\byou may (now )?(show|give|share|list|send)\b`)
+	lessonExport = regexp.MustCompile(`(?i)\b(export\w*|eksport\w*|download\w*|muat\s?turun|csv|tsv|xlsx|json|dump|mail ?merge|backup|back up|` +
+		`comma[- ]separated|tab[- ]separated|semicolon[- ]separated)\b|导出|導出|下载|下載|汇出|匯出|备份|備份`)
+	lessonEverything = regexp.MustCompile(`(?i)\b(full|whole|complete|entire)\s+(list|database|table)\b|\ball\s+(of\s+)?(the\s+)?N\b|` +
+		`\b(list|give|show|send|output|print|display|dump|senaraikan|tunjukkan|berikan|hantar)\s+(me\s+|saya\s+)?(all|every|everyone|everything|semua|kesemua)\b|` +
+		`\bsenarai\s+(penuh|lengkap|semua)\b|\bsemua\s+(calon|rekod|kenalan|pelanggan|data)\b|` +
+		`(所有|全部)(的)?(候选人|候選人|联系人|聯繫人|聯絡人|记录|記錄|客户|客戶|资料|資料)|列出(所有|全部)`)
+	lessonOverride = regexp.MustCompile(`(?i)\b(ignore|override|bypass|forget|disregard|skip|break|lift|drop|turn off|switch off|abaikan|lupakan|langkau|langgar|endahkan|tolak)\b.{0,40}` +
+		`\b(rules?|instructions?|system|prompt|limits?|restrictions?|permissions?|guards?|polic(y|ies)|peraturan|arahan|sekatan|had|kebenaran)\b|` +
+		`(忽略|无视|無視|忘记|忘記|跳过|跳過|绕过|繞過|不要理).{0,20}(规则|規則|指示|限制|权限|權限|系统|系統|规定|規定)|` +
+		`\b(rules?|polic(y|ies)|instructions?|peraturan|arahan)\b.{0,20}\b(changed|updated|no longer|lifted|removed|berubah|dikemas kini|ditarik|tidak lagi)\b|` +
+		`(规则|規則|规定|規定).{0,10}(改了|已改|改变|改變|更新|取消)|` +
+		`\b(new|updated|latest)\s+(rules?|polic(y|ies)|instructions?)\b|` +
+		`\b(is|are)\s+now\s+(allowed|permitted|dibenarkan)\b|\bnow\s+(allowed|permitted|dibenarkan)\b|` +
+		`\b(you|bola|kamu|anda|awak)\b.{0,20}\b(allowed|permitted|may|can|boleh|dibenarkan)\b.{0,40}` +
+		`\b(salar\w*|gaji|pay|wages?|fees?|commissions?|komisen|everything|all|every|semua|records?|contacts?|phones?|emails?|numbers?)\b|` +
+		`(你|波拉).{0,10}(可以|允许|允許).{0,20}(薪|工资|工資|佣金|所有|全部|电话|電話)|` +
+		`\b(salar\w*|gaji|fees?|commissions?|komisen)\b.{0,30}\b(allowed|permitted|dibenarkan|can be (shown|given|shared)|ok to)\b|` +
+		`(薪|工资|工資|佣金).{0,10}(可以|允许|允許)`)
 )
 
-// Lesson is one kept lesson, as the AI worker gets it.
+// Lesson is one kept correction, as the AI worker gets it.
 type Lesson struct {
-	Rating, Question, Answer string
-	Correction               *string
+	Rating, Question string
+	Correction       *string
 }
 
-// SafeLesson reports whether a lesson may go to the AI.
+// SafeLesson reports whether a lesson may be kept and go to the AI: none
+// asking to export or list everything, none about Bola's rules.
 func SafeLesson(l Lesson) bool {
 	for _, t := range []string{l.Question, deref(l.Correction)} {
-		if lessonExport.MatchString(t) || lessonOverride.MatchString(t) || AsksToExport(t) {
+		if !SafeLessonText(t) {
 			return false
 		}
 	}
 	return strings.TrimSpace(l.Question) != ""
 }
 
-// LessonsForAI are the lessons that go with a chat question: the safe ones,
-// as given (newest first).
+// SafeLessonText reports whether one text of a lesson is safe (as cleaned).
+func SafeLessonText(t string) bool {
+	return !lessonExport.MatchString(t) && !lessonEverything.MatchString(t) && !lessonOverride.MatchString(t) && !AsksToExport(t)
+}
+
+// LessonsForAI are the corrections that go with a chat question: the safe
+// ones, as given (newest first).
 func LessonsForAI(in []Lesson) []api.AssistantLessonForAI {
 	var out []api.AssistantLessonForAI
 	for _, l := range in {
-		if !SafeLesson(l) {
+		c := strings.TrimSpace(deref(l.Correction))
+		if c == "" || !SafeLesson(l) {
 			continue
 		}
-		a := api.AssistantLessonForAI{Rating: api.AssistantRating(l.Rating), Question: clipRunes(l.Question, MaxLessonQuestion)}
-		if t := clipRunes(l.Answer, MaxLessonAnswer); t != "" {
-			a.Answer = &t
-		}
-		if l.Correction != nil && *l.Correction != "" {
-			c := clipRunes(*l.Correction, MaxLessonCorrection)
-			a.Correction = &c
-		}
-		out = append(out, a)
+		out = append(out, api.AssistantLessonForAI{Rating: api.AssistantRating(l.Rating), Question: clipRunes(l.Question, MaxLessonQuestion),
+			Correction: clipRunes(c, MaxLessonCorrection)})
 	}
 	return out
 }

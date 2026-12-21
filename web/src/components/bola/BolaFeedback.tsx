@@ -14,13 +14,14 @@ const chatKey = assistantAnswersKey("chat", "me");
 export const MAX_CORRECTION = 300;
 
 /** Where a correction goes, said where it is typed. */
-export const LEARN_NOTE = "Bola learns from this for everyone at your agency, never another. Names, contact details and amounts are taken out; your agency owner can see and delete it in Settings › Bola.";
+export const LEARN_NOTE = "Bola uses this for your own questions at once, and for everyone at your agency (never another) once your agency owner approves it in Settings › Bola. Names, contact details and numbers are taken out first; the answer itself is not kept.";
 
 /**
  * Bola learns (1.243.0): a thumbs up or down under each of Bola's answers,
  * and after a thumbs down a short correction ("No, the notice period is in
  * the CV", "Say it shorter"). Pressing the thumb pressed takes it back. Kept
- * for the agency, cleaned by HyPlug, which shows what it kept.
+ * cleaned by HyPlug, which shows what it kept: used for the giver's own
+ * questions at once, for colleagues' once the agency owner approves it.
  */
 export function BolaFeedback({ answer }: { answer: Answer }) {
   const client = useQueryClient();

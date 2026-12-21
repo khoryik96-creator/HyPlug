@@ -19,10 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.243.0
+## 1.244.0
 
-- Bola learns from you: give any Bola or Owl answer a thumbs up or down, and after a thumbs down say what it should have said, such as "the notice period is in the CV" or "say it shorter". Later questions like it are answered with that in mind, for everyone at your agency.
-- Agency owners see and delete what Bola learned in Settings › Bola. Names and amounts are taken out first, and a correction can never make Bola export records or show what your role may not see.
+- Bola learns from you: give any Bola or Owl answer a thumbs up or down, and after a thumbs down say what it should have said, such as "the notice period is in the CV" or "say it shorter". Your later questions like it are answered with that in mind.
+- Agency owners see what Bola learned in Settings › Bola: Approve a correction to use it for everyone at your agency, or Delete it. Names and numbers are taken out first, and a correction can never make Bola export records or show what your role may not see.
 
 ## 1.242.0
 

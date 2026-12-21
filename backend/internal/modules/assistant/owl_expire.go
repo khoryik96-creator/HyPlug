@@ -14,12 +14,18 @@ import (
 // chatExpired handles assistant.chat_expire: an Owl chat message, 30 days
 // after it was asked, is deleted, question and answer (1.163.0). One deleted
 // already (its asker removed) is nothing to do. The audit says which, never what.
+// Lessons older than 180 days (Bola learns, 1.243.0) are deleted then too.
 func (s *Service) chatExpired(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
 	var payload api.AssistantChatExpireJob
 	if err := job.Decode(&payload); err != nil {
 		return err
 	}
-	n, err := store.New(tx).DeleteChatAnswer(ctx, payload.AnswerId)
+	q := store.New(tx)
+	// What Bola learned is used for 180 days (1.243.0): those older go as chats expire.
+	if _, err := q.DeleteExpiredLessons(ctx); err != nil {
+		return err
+	}
+	n, err := q.DeleteChatAnswer(ctx, payload.AnswerId)
 	if err != nil || n == 0 {
 		return err
 	}

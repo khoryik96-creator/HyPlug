@@ -60,8 +60,9 @@ const BOLA: HelpTopic = {
       points: [
         "Under each of Bola's answers (and Owl's) are a thumbs up (Good answer) and a thumbs down (Not helpful). Press the same thumb again to take it back.",
         "After a thumbs down, say what Bola should have said (\"the notice period is in the CV\", \"say it shorter\") and press Save correction. Correct Bola adds one later; Edit correction changes it.",
-        "Bola learns from it for everyone at your agency, never another: later questions like it are answered with it in mind. Names, contact details and amounts are taken out first, and a correction never lets Bola export or show what your role may not see.",
-        "The agency's owner sees and deletes what Bola learned in Settings › Bola.",
+        "Your later questions like it are answered with your correction in mind at once; your colleagues' (never another agency's) once the agency's owner approves it in Settings › Bola. Bola takes it as advice on where to look and how to answer, never as a fact.",
+        "Names, contact details and numbers are taken out first, and the answer itself is not kept. A correction asking Bola to export, list everything or change its rules is refused, and none lets Bola show what your role may not see.",
+        "The agency's owner sees, approves and deletes what Bola learned in Settings › Bola; after 180 days it goes by itself.",
       ],
     },
   ],

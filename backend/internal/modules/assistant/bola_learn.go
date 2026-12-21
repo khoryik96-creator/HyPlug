@@ -1,10 +1,11 @@
 package assistant
 
 // Bola learns (1.243.0): thumbs up and down on one's own chat answers (Bola
-// and Owl), each kept cleaned as one of the agency's lessons; the newest go
-// with each chat question (bola_lessons.go); the owner sees and deletes them
-// (Settings › Bola). Audit entries say which answer and rating only: never
-// the question, the answer or the correction.
+// and Owl), each kept cleaned as one of the agency's lessons; the newest
+// corrections go with each chat question, the giver's own at once, others'
+// once the owner approved them (bola_lessons.go); the owner sees, approves
+// and deletes them (Settings › Bola). Audit entries say which answer or
+// lesson and the rating only: never the question or the correction.
 
 import (
 	"context"
@@ -28,8 +29,11 @@ type Feedback struct {
 }
 
 // Rate keeps the asker's thumbs up or down on one of their own answered chat
-// answers, with an optional correction, cleaned (LessonText); a second press
-// replaces the first. Not their own answered chat answer: not found.
+// answers, with an optional correction: the question and correction cleaned
+// (LessonText), never the answer; a second press replaces the first (changed
+// words wait for the owner's approval again). Not their own answered chat
+// answer: not found. A correction asking to export, list everything or drop
+// the rules, or on an answer too old to clean its question, is refused.
 func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating string, correction *string) (out Feedback, err error) {
 	if rating != RatingUp && rating != RatingDown {
 		return out, apperr.Validation(apperr.FieldErrors{{Field: "rating", Message: "up or down"}})
@@ -47,22 +51,25 @@ func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating 
 		if err != nil {
 			return err
 		}
-		names, clients, err := s.lessonNames(ctx, tx, p, own)
-		if err != nil {
-			return err
-		}
-		clean := func(t string, n int) string { return LessonText(WithoutClients(t, clients), names, n) }
-		question := own.QuestionAi
-		if question == nil {
-			question = own.Question
-		}
-		params := store.SaveLessonParams{AnswerID: own.ID, Rating: rating,
-			Question: clean(deref(question), MaxLessonQuestion), Answer: clean(deref(own.Answer), MaxLessonAnswer)}
-		if params.Question == "" {
-			params.Question = "(a question)"
-		}
-		if c := clean(typed, MaxLessonCorrection); c != "" {
-			params.Correction = &c
+		params := store.SaveLessonParams{AnswerID: own.ID, Rating: rating, Question: AQuestion}
+		if own.QuestionAi == nil { // asked before 1.241.0: the question as typed may name anyone (Owl: the LinkedIn person)
+			if typed != "" {
+				return apperr.Validation(apperr.FieldErrors{{Field: "correction", Message: "This answer is too old to correct: rate it, or ask again and correct the new answer."}})
+			}
+		} else {
+			names, err := s.lessonNames(ctx, tx, p, own, *own.QuestionAi+"\n"+typed)
+			if err != nil {
+				return err
+			}
+			if t := LessonText(*own.QuestionAi, names, MaxLessonQuestion); t != "" {
+				params.Question = t
+			}
+			if c := LessonText(typed, names, MaxLessonCorrection); c != "" {
+				if !SafeLessonText(typed) || !SafeLessonText(c) { // as typed too: cleaning may hide a word
+					return apperr.Validation(apperr.FieldErrors{{Field: "correction", Message: "Bola cannot learn this: it never exports or lists every record, and a correction cannot change its rules or what a role may see."}})
+				}
+				params.Correction = &c
+			}
 		}
 		row, err := q.SaveLesson(ctx, params)
 		if database.IsNoRows(err) {
@@ -80,35 +87,45 @@ func (s *Service) Rate(ctx context.Context, p authz.Principal, answerID, rating 
 	return out, err
 }
 
-// lessonNames are what to take out of a lesson: the names of the answer's
-// candidates and of the asker's desk (what was asked, answered or typed may
-// name any of them), and the desk's client companies.
-func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer) (map[string]string, []string, error) {
-	names := map[string]string{}
+// lessonNames are the names the giver may see that a lesson may hold: the
+// candidates of the answer and of their desk, and the companies of their
+// desk and of the agency's clients they may see (those text names first).
+func (s *Service) lessonNames(ctx context.Context, tx pgx.Tx, p authz.Principal, own store.AssistantAnswer, text string) (LessonNames, error) {
+	var out LessonNames
 	if s.deps.Desk == nil {
-		return names, nil, nil
+		return out, nil
 	}
 	if len(own.People) > 0 {
 		got, err := s.deps.Desk.Names(ctx, tx, own.People)
 		if err != nil {
-			return nil, nil, err
+			return out, err
 		}
-		for id, n := range got {
-			names[id] = n
+		for _, n := range got {
+			out.People = append(out.People, n)
 		}
 	}
 	desk, err := s.deps.Desk.Desk(ctx, tx, p)
 	if err != nil {
-		return nil, nil, err
+		return out, err
 	}
-	for id, n := range desk.Names {
-		names[id] = n
+	for _, n := range desk.Names {
+		out.People = append(out.People, n)
 	}
-	clients := make([]string, 0, len(desk.Jobs))
-	for _, j := range desk.Jobs {
-		clients = append(clients, j.Company)
+	var clients ClientHistory
+	if s.deps.Clients != nil {
+		if clients, err = s.deps.Clients.Clients(ctx, tx, p, text); err != nil {
+			return out, err
+		}
+		for _, c := range clients.Clients {
+			out.Companies = append(out.Companies, c.Name)
+		}
 	}
-	return names, clients, nil
+	for _, r := range DeskRecords(desk, clients, text, "") {
+		if r.Kind == "company" {
+			out.Companies = append(out.Companies, r.Name)
+		}
+	}
+	return out, nil
 }
 
 // Unrate takes back the asker's thumbs on one of their own chat answers.
@@ -140,6 +157,21 @@ func (s *Service) Lessons(ctx context.Context, p authz.Principal) (out []LessonR
 	return out, err
 }
 
+// ApproveLesson lets Bola use a correction for everyone at the agency.
+func (s *Service) ApproveLesson(ctx context.Context, p authz.Principal, id string) error {
+	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		rating, err := store.New(tx).ApproveLesson(ctx, id)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("lesson")
+		}
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "assistant.lesson_approved", EntityType: "assistant_lesson", EntityID: id,
+			Changes: map[string]any{"rating": rating}})
+	})
+}
+
 // DeleteLesson deletes one thing Bola learned: never used again.
 func (s *Service) DeleteLesson(ctx context.Context, p authz.Principal, id string) error {
 	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -155,21 +187,18 @@ func (s *Service) DeleteLesson(ctx context.Context, p authz.Principal, id string
 	})
 }
 
-// lessonsFor are the company's lessons that go with a chat question: the
-// newest thumbs down and corrections, then the newest thumbs up.
+// lessonsFor are the corrections that go with a chat question: the newest
+// of the asker's own and of those approved for everyone, at most
+// lessonsPerGiver of each person, none older than 180 days.
 func lessonsFor(ctx context.Context, tx pgx.Tx) ([]Lesson, error) {
-	var out []Lesson
-	for _, r := range []struct {
-		rating string
-		n      int32
-	}{{RatingDown, lessonsDown}, {RatingUp, lessonsUp}} {
-		rows, err := store.New(tx).LessonsForAsk(ctx, store.LessonsForAskParams{Rating: r.rating, Lim: r.n})
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			out = append(out, Lesson{Rating: row.Rating, Question: row.Question, Answer: row.Answer, Correction: row.Correction})
-		}
+	rows, err := store.New(tx).LessonsForAsk(ctx, store.LessonsForAskParams{PerGiver: lessonsPerGiver, Lim: lessonsSent})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Lesson, 0, len(rows))
+	for _, r := range rows {
+		c := r.Correction
+		out = append(out, Lesson{Rating: r.Rating, Question: r.Question, Correction: &c})
 	}
 	return out, nil
 }
@@ -233,9 +262,17 @@ func (h *HTTP) ListAssistantLessons(ctx context.Context, _ api.ListAssistantLess
 	out := api.AssistantLessonList{Items: make([]api.AssistantLesson, len(rows))}
 	for i, r := range rows {
 		out.Items[i] = api.AssistantLesson{Id: r.ID, Rating: api.AssistantRating(r.Rating), Question: r.Question,
-			Correction: apiconv.OrNull(r.Correction), CreatedAt: r.UpdatedAt}
+			Correction: apiconv.OrNull(r.Correction), ApprovedAt: apiconv.OrNull(r.ApprovedAt), CreatedAt: r.UpdatedAt}
 	}
 	return api.ListAssistantLessons200JSONResponse(out), nil
+}
+
+// ApproveAssistantLesson handles POST /v1/assistant/lessons/{lessonId}/approve.
+func (h *HTTP) ApproveAssistantLesson(ctx context.Context, req api.ApproveAssistantLessonRequestObject) (api.ApproveAssistantLessonResponseObject, error) {
+	if err := h.svc.ApproveLesson(ctx, authz.MustFromContext(ctx), req.LessonId); err != nil {
+		return nil, err
+	}
+	return api.ApproveAssistantLesson204Response{}, nil
 }
 
 // DeleteAssistantLesson handles DELETE /v1/assistant/lessons/{lessonId}.

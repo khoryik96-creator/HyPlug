@@ -11,8 +11,8 @@
 // - A CV or job description dropped on it, and a question asked aloud
 //   (1.19.0): panelowlfiles.js.
 // - A thumbs up or down under each answer, and after a thumbs down a short
-//   correction (1.25.0, HyPlug 1.243.0): HyPlug keeps it for the agency,
-//   cleaned, and Bola learns from it. The thumb pressed again takes it back.
+//   correction (1.25.0, HyPlug 1.244.0): HyPlug keeps it cleaned, and Bola
+//   learns from it (for colleagues once the agency owner approves it). The thumb pressed again takes it back.
 // Answers are text only: drawn as paragraphs and points, never as HTML.
 (() => {
   const $ = id => document.getElementById(id);
@@ -21,7 +21,7 @@
   const POLL_MS = 2500;
   const view = {messages: [], finds: [], readPage: true, busy: false, enabled: null, note: '', error: '', timer: 0, follow: true, signedIn: null,
     fixing: '', fixText: '', rating: ''};
-  const LEARN_NOTE = 'Bola learns from this for everyone at your agency, never another. Names, contact details and amounts are taken out; your agency owner can see and delete it in Settings › Bola.';
+  const LEARN_NOTE = 'Bola uses this for your own questions at once, and for everyone at your agency (never another) once your agency owner approves it in Settings › Bola. Names, contact details and numbers are taken out first; the answer itself is not kept.';
   const SVG = 'http://www.w3.org/2000/svg';
 
   const add = (parent, tag, cls, text) => {

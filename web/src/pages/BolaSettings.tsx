@@ -1,7 +1,8 @@
-// Settings › Bola (1.243.0): what Bola learned from the agency's thumbs up and
-// down and corrections, as HyPlug kept them (names, contact details, amounts
-// and percentages already taken out). Only the agency owner sees them
-// (assistant.lessons:manage); one deleted is never given to the AI again.
+// Settings › Bola (1.244.0): what Bola learned from the agency's thumbs up and
+// down and corrections, exactly as HyPlug kept them (names, contact details
+// and numbers already taken out). Only the agency owner sees them
+// (assistant.lessons:manage). A correction reaches colleagues' questions only
+// once approved here; one deleted is never given to the AI again.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -19,17 +20,24 @@ export function BolaSettings() {
     mutationFn: async (id: string) => { unwrap(await api.DELETE("/v1/assistant/lessons/{lessonId}", { params: { path: { lessonId: id } } })); return id; },
     onSuccess: (id) => { client.setQueryData<Lesson[]>(lessonsKey, (old) => old?.filter((l) => l.id !== id)); },
   });
+  const approve = useMutation({
+    mutationFn: async (id: string) => { unwrap(await api.POST("/v1/assistant/lessons/{lessonId}/approve", { params: { path: { lessonId: id } } })); return id; },
+    onSuccess: (id) => {
+      const at = new Date().toISOString();
+      client.setQueryData<Lesson[]>(lessonsKey, (old) => old?.map((l) => (l.id === id ? { ...l, approvedAt: l.approvedAt ?? at } : l)));
+    },
+  });
   const items = list.data ?? [];
   return (
     <main className="bola-settings">
       <h2>Bola</h2>
       <section className="panel" aria-label="What Bola learned">
         <h3>What Bola learned</h3>
-        <p className="muted">When someone at your agency marks one of Bola&apos;s answers good or not helpful, or corrects it, Bola remembers it here.
-          When a later question is close in meaning, Bola is shown the closest few, for everyone at your agency and never another.
-          They can never let Bola export records or show what someone may not see. Names, contact details and amounts were taken out before anything was kept.
-          Delete one and Bola stops using it.</p>
-        <ErrorMessage error={list.error ?? drop.error} />
+        <p className="muted">When someone at your agency marks one of Bola&apos;s answers good or not helpful, or corrects it, it is kept here exactly as shown.
+          A correction helps that person&apos;s own later questions at once; Approve it to let Bola use it for everyone at your agency (never another).
+          Bola takes a correction as advice on where to look and how to answer, never as a fact, and it can never let Bola export records or show what someone may not see.
+          Names, contact details and numbers were taken out first, and the answer itself is not kept. Delete one and Bola stops using it; after 180 days it goes by itself.</p>
+        <ErrorMessage error={list.error ?? drop.error ?? approve.error} />
         {list.isPending ? <p className="muted">Loading…</p> : items.length === 0 ? (
           <p className="bola-settings-empty">Nothing yet. Use the thumbs under Bola&apos;s answers to teach it.</p>
         ) : (
@@ -39,10 +47,17 @@ export function BolaSettings() {
                 <span className="bola-lesson-rating">{l.rating === "up" ? "Good answer" : "Not helpful"}</span>
                 <p className="bola-lesson-q"><span className="muted">Asked:</span> {l.question}</p>
                 {l.correction ? <p className="bola-lesson-fix"><span className="muted">Correction:</span> {l.correction}</p>
-                  : <p className="bola-lesson-fix muted">No correction</p>}
-                <p className="bola-lesson-when muted small">{formatWhen(l.createdAt)}</p>
-                <button type="button" className="secondary small danger" disabled={drop.isPending && drop.variables === l.id}
-                  onClick={() => { drop.mutate(l.id); }} aria-label={`Delete: ${l.question}`}>Delete</button>
+                  : <p className="bola-lesson-fix muted">No correction: a rating only, never given to Bola</p>}
+                <p className="bola-lesson-when muted small">{formatWhen(l.createdAt)}
+                  {l.correction && <> · {l.approvedAt ? <span className="bola-lesson-shared">Approved: used for everyone</span> : <span className="bola-lesson-waiting">Waiting: only its giver&apos;s questions use it</span>}</>}</p>
+                <div className="bola-lesson-acts">
+                  {l.correction && !l.approvedAt && (
+                    <button type="button" className="small" disabled={approve.isPending && approve.variables === l.id}
+                      onClick={() => { approve.mutate(l.id); }} aria-label={`Approve: ${l.question}`}>Approve</button>
+                  )}
+                  <button type="button" className="secondary small danger" disabled={drop.isPending && drop.variables === l.id}
+                    onClick={() => { drop.mutate(l.id); }} aria-label={`Delete: ${l.question}`}>Delete</button>
+                </div>
               </li>
             ))}
           </ul>

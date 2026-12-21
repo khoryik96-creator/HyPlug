@@ -9,8 +9,9 @@ import { BolaSettings } from "./BolaSettings";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const lessons = [
-  { id: "lsn_1", rating: "down", question: "What is a candidate's notice period?", correction: "It is in the CV, under Availability.", createdAt: "2026-12-21T03:00:00Z" },
-  { id: "lsn_2", rating: "up", question: "What should I do today?", correction: null, createdAt: "2026-12-20T03:00:00Z" },
+  { id: "lsn_1", rating: "down", question: "What is a candidate's notice period?", correction: "It is in the CV, under Availability.", approvedAt: null, createdAt: "2026-12-21T03:00:00Z" },
+  { id: "lsn_2", rating: "up", question: "What should I do today?", correction: null, approvedAt: null, createdAt: "2026-12-20T03:00:00Z" },
+  { id: "lsn_3", rating: "down", question: "Summarise the job", correction: "Say it shorter.", approvedAt: "2026-12-20T05:00:00Z", createdAt: "2026-12-20T04:00:00Z" },
 ];
 
 describe("Settings › Bola", () => {
@@ -19,14 +20,28 @@ describe("Settings › Bola", () => {
     const del = vi.spyOn(api, "DELETE").mockResolvedValue({ response: new Response(null, { status: 204 }) });
     renderWithClient(<BolaSettings />);
     const list = await screen.findByRole("list", { name: "Corrections and ratings" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(within(list).getByText("It is in the CV, under Availability.")).toBeTruthy();
-    expect(within(list).getByText("No correction")).toBeTruthy();
-    expect(within(list).getByText("Not helpful")).toBeTruthy();
+    expect(within(list).getByText("No correction: a rating only, never given to Bola")).toBeTruthy();
+    expect(within(list).getAllByText("Not helpful")).toHaveLength(2);
     expect(within(list).getByText("Good answer")).toBeTruthy();
     fireEvent.click(within(list).getByRole("button", { name: "Delete: What is a candidate's notice period?" }));
-    await waitFor(() => { expect(within(list).getAllByRole("listitem")).toHaveLength(1); });
+    await waitFor(() => { expect(within(list).getAllByRole("listitem")).toHaveLength(2); });
     expect(del).toHaveBeenCalledWith("/v1/assistant/lessons/{lessonId}", { params: { path: { lessonId: "lsn_1" } } });
+  });
+
+  it("approves a correction for everyone; a rating alone or one approved has no Approve", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: lessons }));
+    const post = vi.spyOn(api, "POST").mockResolvedValue({ response: new Response(null, { status: 204 }) });
+    renderWithClient(<BolaSettings />);
+    const list = await screen.findByRole("list", { name: "Corrections and ratings" });
+    expect(within(list).getAllByRole("button", { name: /^Approve/ })).toHaveLength(1);
+    expect(within(list).getByText("Waiting: only its giver's questions use it")).toBeTruthy();
+    expect(within(list).getByText("Approved: used for everyone")).toBeTruthy();
+    fireEvent.click(within(list).getByRole("button", { name: "Approve: What is a candidate's notice period?" }));
+    await waitFor(() => { expect(within(list).getAllByText("Approved: used for everyone")).toHaveLength(2); });
+    expect(post).toHaveBeenCalledWith("/v1/assistant/lessons/{lessonId}/approve", { params: { path: { lessonId: "lsn_1" } } });
+    expect(within(list).queryByRole("button", { name: /^Approve/ })).toBeNull();
   });
 
   it("says how to teach Bola when nothing was learned yet", async () => {

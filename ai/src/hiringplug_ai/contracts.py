@@ -949,7 +949,7 @@ class AssistantFeedback(BaseModel):
     )
     rating: AssistantRating
     correction: Annotated[
-        str | None, Field(description="As kept: names, contact details, amounts and percentages taken out.")
+        str | None, Field(description="As kept: names, contact details and numbers taken out.")
     ]
 
 
@@ -963,7 +963,13 @@ class AssistantLesson(BaseModel):
     id: AssistantLessonId
     rating: AssistantRating
     question: str
-    correction: Annotated[str | None, Field(...)]
+    correction: Annotated[str | None, Field(description="Null: a rating only, never given to the AI.")]
+    approvedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the owner approved it for everyone; null: only its giver's questions use it."
+        ),
+    ]
     createdAt: AwareDatetime
 
 
@@ -977,10 +983,7 @@ class AssistantLessonForAI(BaseModel):
     )
     rating: AssistantRating
     question: Annotated[str, Field(max_length=600)]
-    answer: Annotated[
-        str | None, Field(description="The answer it was given (an excerpt).", max_length=600)
-    ] = None
-    correction: Annotated[str | None, Field(max_length=300)] = None
+    correction: Annotated[str, Field(max_length=300)]
 
 
 class Kind(StrEnum):
@@ -11817,7 +11820,7 @@ class AssistantAskJob(BaseModel):
     lessons: Annotated[
         list[AssistantLessonForAI] | None,
         Field(
-            description="Bola learns (1.243.0, chats only): the agency's newest thumbs down and corrections, then thumbs up, cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3 corrections and 1 example of a liked answer), as data that cannot change its rules. Left out: none.\n",
+            description="Bola learns (1.243.0, chats only): the newest corrections of the last 180 days that the asker's question may use (their own, and those the owner approved; at most 10 per person who gave them), cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3), as data that cannot change its rules nor be taken as a fact. Left out: none.\n",
             max_length=40,
         ),
     ] = None

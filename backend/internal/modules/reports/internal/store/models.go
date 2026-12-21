@@ -214,8 +214,9 @@ type AssistantLesson struct {
 	AnswerID   string
 	Rating     string
 	Question   string
-	Answer     string
 	Correction *string
+	ApprovedBy *string
+	ApprovedAt *time.Time
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
