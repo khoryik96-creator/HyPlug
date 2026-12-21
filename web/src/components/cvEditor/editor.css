@@ -101,4 +101,5 @@
 .cv-editor-call .call-qa { margin: 0; }
 .cv-editor-call .call-qa > div { grid-template-columns: 1fr; gap: 0.1rem; } /* narrow: the question above its answer */
 .cv-editor-call .call-qa dt, .cv-editor-call .call-qa dd, .cv-editor-call .pre { overflow-wrap: anywhere; min-width: 0; }
+.cv-editor-call .call-summary { margin-top: 0; padding: 0.5rem 0.65rem; } /* a recorded call's AI summary (1.245.0): its entry is its title */
 @media (max-width: 1000px) { .cv-editor-body { flex-direction: column; } .cv-editor-calls { width: auto; border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; } }
