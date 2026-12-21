@@ -71,7 +71,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const news = nudge.fresh.filter((k) => !quiet.includes(k));
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
-  const close = () => { setOpen(false); setMin(false); setQueue([]); requestAnimationFrame(() => { ball.current?.focus(); }); };
+  const close = () => { setOpen(false); setMin(false); setQueue([]); setFileDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
   return (
     <>
       {/* thrown, it floats above the page; resting while the chat is open, the chat stands in for it */}
@@ -88,7 +88,8 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       )}
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close}
-          onSide={(s) => { setSide(s); saveSide(s); }} dropped={head} dropNote={waitingNote} onDropDone={() => { setQueue((q) => q.slice(1)); }} take={take} nudges={nudge.nudges} zone={nudge.zone} droppedFile={fileDrop} />,
+          onSide={(s) => { setSide(s); saveSide(s); }} dropped={head} dropNote={waitingNote} onDropDone={() => { setQueue((q) => q.slice(1)); }} take={take} nudges={nudge.nudges} zone={nudge.zone} droppedFile={fileDrop}
+          onFileDone={() => { setFileDrop(null); }} />,
         document.body,
       )}
     </>

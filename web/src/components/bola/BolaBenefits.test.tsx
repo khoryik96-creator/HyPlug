@@ -129,6 +129,23 @@ describe("a client's benefits given to Bola", () => {
     expect(await within(chat).findByText("Kept with Northwind Trading Sdn Bhd's benefits documents.")).toBeTruthy();
   });
 
+  it("reads a dropped file once: closing Bola and opening it again, even on another company, reads nothing again", async () => {
+    serve({ read: reading({ source: "file", fileName: "benefits.pdf" }) });
+    const fetch = posting();
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
+    renderWithClient(<Bola permissions={EDITOR} />);
+    const file = new File(["%PDF-1.4 made-up"], "benefits.pdf", { type: "application/pdf" });
+    fireEvent.drop(screen.getByRole("button", { name: "Bola" }), { dataTransfer: { types: ["Files"], files: [file], getData: () => "", dropEffect: "" } });
+    let chat = await screen.findByRole("dialog", { name: "Bola" });
+    await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
+    fireEvent.click(within(chat).getByRole("button", { name: "Back to a ball" }));
+    window.location.hash = "#/companies/comp_other";
+    chat = await openChat();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetch, "not read again").toHaveBeenCalledTimes(1);
+    expect(within(chat).queryByText("Dropped: benefits.pdf")).toBeNull();
+  });
+
   it("hides Review and save without permission to edit companies, and says why", async () => {
     serve();
     posting();

@@ -55,11 +55,11 @@ export function useBolaChat(enabled: boolean) {
  * words out and Bola asks them (or runs a spoken /find). A record dropped on
  * the ball or the chat (1.225.0) is asked about with its id alone (dropped).
  */
-export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile }: {
+export function BolaChat({ side, permissions, minimised = false, onMinimise, onSide, onClose, dropped, dropNote, onDropDone, take, nudges, zone, droppedFile, onFileDone }: {
   side: BolaSide; permissions: Permission[]; minimised?: boolean; onMinimise: (min: boolean) => void;
   onSide: (side: BolaSide) => void; onClose: () => void; dropped?: DropAsk | null; take?: DropTake; nudges?: Nudges; zone?: string;
   /** 1.249.0: a file dropped on Bola on a company's page, read as its benefits. */
-  droppedFile?: { nonce: number; file: File } | null;
+  droppedFile?: { nonce: number; file: File } | null; onFileDone?: () => void;
   /** 1.241.0: why a drop waiting behind others was refused; onDropDone: the drop asked (or failed), so the next is. */
   dropNote?: string | null; onDropDone?: () => void;
 }) {
@@ -124,7 +124,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     if (!droppedFile || fileTaken.current === droppedFile.nonce || !status.data) return; // once the AI's state is known
     fileTaken.current = droppedFile.nonce;
     benefits.fromFile(droppedFile.file);
-  }, [droppedFile, benefits, status.data]);
+    onFileDone?.(); // taken: not read again when the chat opens next
+  }, [droppedFile, benefits, status.data, onFileDone]);
   const messages = [...(chat.data ?? [])].reverse();
   const count = messages.length + found.length + benefits.turns.length;
   // Questions, finds and benefits read in the order they were asked (finds and benefits are kept in this chat only).
