@@ -19,7 +19,7 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.252.0
+## 1.251.0
 
 - Ask Bola to find people, like "find data engineers with Snowflake" or "search for SAP FICO consultants in Penang": it searches your candidates and lists the top 10 with why, with Open in search to refine it on the Candidates page.
 - Save to folder puts the top 10, 20 or all found (up to 50) in a new folder or one of yours, only when you press Save. Then "add Arif Rahman to that folder too" works. Without the AI, type "search" and the words.
