@@ -575,6 +575,21 @@ name (1.241.0); the worker hands them back unchanged on `assistant.answered`,
 never shows them to the model, and Go's answer guard (`NoExport`) counts by
 them so that no answer lists more than 10 records.
 
+A chat answer is streamed (1.243.0, Bola replies faster): every provider
+(`providers/stream.py`; the server's own, Messages, Responses, Qwen) can hand
+the text over while the model writes, and `jobs/bola_parts.py` sends what may
+show so far, whole sentences and whole lines up to an offer line, a fence or
+a table, as `assistant.answer_part` on the core queue the moment the first
+sentence ends, then at most once a second. It is queued on its own
+(`Deps.tell`, the worker's `queue.enqueue`), not with the job's result, so Go
+has it while the job still runs; the whole answer follows on
+`assistant.answered` as before. Go (`assistant/bola_parts.go`) puts a part
+on the queued answer, only ever longer and never once it is done, and drops
+a part the no-export guard would cut. The web asks for a waiting chat answer
+every 0.4 s (was 2 s), shows the sentences already there and reads each one
+aloud as it comes (`bolaVoice.ts`). Other answers (the sidebars, Catch me up)
+are not streamed.
+
 A chat answer in HyPlug may offer actions (1.232.0): when the desk section
 (Go's `DeskTitle`, which gives today's date) comes with the question, the
 prompt (`jobs/bola_actions.py`) lets the model end with lines such as `DO note | Candidate 2 | …`, `DO remind

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.243.0
+
+- Bola replies faster when you ask by voice: it starts reading its answer aloud as soon as the first sentence is written, instead of waiting for the whole answer. You hear it about 3 seconds sooner, about half the wait before.
+- Typed questions get the same: the answer appears sentence by sentence while Bola is still writing.
+
 ## 1.242.0
 
 - Ask Bola how to do something in HyPlug, or what something on the screen is, such as "how do I add my email signature?" or "what is the Bola icon beside the name?". It answers in a few steps from HyPlug's Help, and tells you when your role can't do it. Owl answers these too.
