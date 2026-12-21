@@ -161,7 +161,7 @@ func (s *Service) forecastLines(ctx context.Context, tx pgx.Tx, today time.Time)
 		}
 		line.Month = ForecastMonth(today, start, w.MonthsAhead)
 		if placed && u.FeeAmount != nil && u.FeeCurrency != nil {
-			line.Fee, line.Currency, line.FromPlacement, line.PlacedAt = rat(u.FeeAmount), *u.FeeCurrency, true, u.RecordedAt
+			line.Fee, line.Currency, line.FromPlacement, line.FeeSetAt = rat(u.FeeAmount), *u.FeeCurrency, true, u.FeeSetAt
 		}
 		if line.Fee == nil {
 			t, ok := terms[job.CompanyID]

@@ -49,7 +49,7 @@ func TestApplyTyped(t *testing.T) {
 
 	placedAt := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	placed := line("Mei", "placed", "2027-01", nil, "12000", 100)
-	placed.FromPlacement, placed.PlacedAt = true, placedAt
+	placed.FromPlacement, placed.FeeSetAt = true, placedAt
 	before := Typed{Stage: "placed", Currency: "MYR", Amount: amount("18000"), TypedAt: placedAt.Add(-time.Hour)}
 	assert.False(t, ApplyTyped(&placed, before), "typed before the placement: its recorded fee counts")
 	assert.Equal(t, "12000.00", Money(placed.Expected))
