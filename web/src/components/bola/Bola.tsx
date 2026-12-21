@@ -25,7 +25,9 @@ import "./bolaLook.css";
  * open chat (1.225.0) opens the chat and asks about it. It nudges (1.233.0)
  * when something on the recruiter's Today list needs them: a dot on the ball,
  * a bubble under it, and the rows at the end of the chat. Only for those who
- * may use the AI assistant.
+ * may use the AI assistant. A client's benefits pasted into the chat, or a
+ * file dropped on it on a company's page (1.249.0), are read into the
+ * company's Benefits form for the recruiter to review and save.
  */
 export function Bola({ permissions }: { permissions: Permission[] }) {
   const allowed = permissions.includes("assistant:use");
@@ -42,6 +44,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   // 1.225.0: the records dropped, asked in turn (1.241.0: at most 3 waiting), or why one was refused (last).
   const [queue, setQueue] = useState<DropAsk[]>([]);
   const drops = useRef(0);
+  const [fileDrop, setFileDrop] = useState<{ nonce: number; file: File } | null>(null);
   const take: DropTake = {
     onRecord: (rec) => {
       setOpen(true); setMin(false);
@@ -51,6 +54,8 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       });
     },
     onRefused: (note) => { setOpen(true); setMin(false); setQueue((q) => [...q.filter((d) => "rec" in d), { nonce: ++drops.current, note }]); },
+    // 1.249.0: a file dropped on a company's page, read as its benefits.
+    onFile: permissions.includes("companies:read") ? (file) => { setOpen(true); setMin(false); setFileDrop({ nonce: ++drops.current, file }); } : undefined,
   };
   const head = queue[0] ?? null;
   const last = queue.at(-1);
@@ -66,7 +71,7 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
   const news = nudge.fresh.filter((k) => !quiet.includes(k));
   if (!allowed) return null;
   const thinking = chat.data?.some((a) => a.status === "queued") ?? false;
-  const close = () => { setOpen(false); setMin(false); setQueue([]); requestAnimationFrame(() => { ball.current?.focus(); }); };
+  const close = () => { setOpen(false); setMin(false); setQueue([]); setFileDrop(null); requestAnimationFrame(() => { ball.current?.focus(); }); };
   return (
     <>
       {/* thrown, it floats above the page; resting while the chat is open, the chat stands in for it */}
@@ -83,7 +88,8 @@ export function Bola({ permissions }: { permissions: Permission[] }) {
       )}
       {open && createPortal(
         <BolaChat side={side} permissions={permissions} minimised={min} onMinimise={setMin} onClose={close}
-          onSide={(s) => { setSide(s); saveSide(s); }} dropped={head} dropNote={waitingNote} onDropDone={() => { setQueue((q) => q.slice(1)); }} take={take} nudges={nudge.nudges} zone={nudge.zone} />,
+          onSide={(s) => { setSide(s); saveSide(s); }} dropped={head} dropNote={waitingNote} onDropDone={() => { setQueue((q) => q.slice(1)); }} take={take} nudges={nudge.nudges} zone={nudge.zone} droppedFile={fileDrop}
+          onFileDone={() => { setFileDrop(null); }} />,
         document.body,
       )}
     </>

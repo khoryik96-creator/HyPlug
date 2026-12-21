@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer search shortlist folder save",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -65,7 +65,16 @@ const BOLA: HelpTopic = {
         "The agency's owner sees, approves and deletes what Bola learned in Settings › Bola; after 180 days it goes by itself.",
       ],
     },
-    { // after the others, so their parts keep their numbers
+    { // after the others, so they keep their numbers
+      heading: "Fill a client's benefits from their own text",
+      needs: ["companies:read"],
+      points: [
+        "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola: a PDF, a Word file, a picture or a screenshot.",
+        "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are.",
+        "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
+      ],
+    },
+    { // after the benefits part, so the parts before keep their numbers
       heading: "Search and shortlist into a folder",
       points: [
         "Ask Bola to find people by what they are: \"find data engineers with Snowflake\", \"search for SAP FICO consultants in Penang\". Bola turns it into HyPlug's own candidate search (the words and the place) and runs it as you, so it finds only candidates you may see. Years of experience are not a search filter.",
