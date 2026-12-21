@@ -29,6 +29,7 @@ from .contracts import JobKind
 from .dictation import check as dictation_check
 from .dictation import cpp as dictation_cpp
 from .dictation import engine as dictation_engine
+from .dictation import remember as dictation_remember
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
@@ -167,8 +168,7 @@ def main() -> None:
     if speech is not None:
         threading.Thread(target=speech.warm, name="dictation-warm", daemon=True).start()
         threading.Thread(target=speech.watch, args=(stop,), name="dictation-idle", daemon=True).start()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, lambda *_: stop.set())
+    stop_on_signals(stop)
 
     log.info(
         "worker started",
@@ -186,7 +186,9 @@ def main() -> None:
         for i in range(config.concurrency)
     ]
     slots = [
-        threading.Thread(target=run_slot, args=(q, deps, config, stop), name=f"slot-{i + 1}")
+        threading.Thread(
+            target=run_slot, args=(q, deps, config, stop), kwargs={"nice": NICE_GENERAL}, name=f"slot-{i + 1}"
+        )
         for i, q in enumerate(queues)
     ]
     # One more slot for search by meaning, and only it reads by meaning: a
@@ -198,7 +200,7 @@ def main() -> None:
         threading.Thread(
             target=run_slot,
             args=(meaning_queue, deps, config, stop),
-            kwargs={"only": MEANING_KINDS},
+            kwargs={"only": MEANING_KINDS, "nice": NICE_MEANING},
             name="slot-meaning",
         )
     )
@@ -217,11 +219,39 @@ def main() -> None:
     log.info("worker stopped")
 
 
+def stop_on_signals(stop: threading.Event) -> None:
+    """SIGTERM (docker stop, an update) or SIGINT sets stop: each slot takes
+    no new job and finishes the one it runs (a piece of a call being read
+    included), within the stop grace period compose gives (deploy/)."""
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+
+
+# How much lower than dictation's (0) each slot's work runs, with what it
+# starts (LibreOffice, CV Studio's renderer): the speech reader, which
+# someone waits for word by word, keeps its CPUs while CVs are formatted.
+# Search by meaning, which a recruiter waits for too, less so.
+NICE_GENERAL = 10
+NICE_MEANING = 5
+
+
+def lower_priority(nice: int) -> None:
+    """Runs this thread (on Linux each thread has its own priority), and the
+    programs it starts, at least `nice` lower (best effort: never raised)."""
+    try:
+        tid = threading.get_native_id()
+        if os.getpriority(os.PRIO_PROCESS, tid) < nice:
+            os.setpriority(os.PRIO_PROCESS, tid, nice)
+    except (OSError, AttributeError):  # not Linux, or not allowed: as it is
+        log.debug("could not lower a slot's priority", exc_info=True)
+
+
 def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Engine | None:
     """Dictation's speech model, None when it is not installed. whisper.cpp,
     when built with the model's files (cpp.py), is given to the check (which
     may choose it) and to the engine (which reads with it then). The check
-    stops when the worker does."""
+    stops when the worker does; its choice is remembered across restarts
+    (HP_AI_STATE_DIR: remember.py), so after an update dictation is ready at once."""
     if not dictation_engine.installed(config.dictation_model_dir):
         return None
     cpp = dictation_cpp.Cpp.found(config.dictation_cpp, config.dictation_model_dir, config.dictation_model)
@@ -229,7 +259,11 @@ def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Eng
         config.dictation_model_dir,
         idle_seconds=config.dictation_idle_minutes * 60,
         readers=config.dictation_readers,
-        prepare=functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
+        prepare=dictation_remember.remembered(
+            functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
+            dictation_remember.Memory(config.state_dir) if config.state_dir is not None else None,
+            cpp,
+        ),
         cpp=cpp,
     )
 
@@ -280,11 +314,14 @@ def run_slot(
     only: tuple[JobKind, ...] = (),
     lease_seconds: int | None = None,
     ready: threading.Event | None = None,
+    nice: int = 0,
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
     others all but the kinds those slots take. lease_seconds: this slot's
-    lease, when not the usual one."""
+    lease, when not the usual one; nice: how much lower its work runs."""
+    if nice:
+        lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
     kinds = [k.value for k in only]
     while (

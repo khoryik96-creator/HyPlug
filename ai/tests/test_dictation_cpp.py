@@ -298,18 +298,45 @@ def test_on_an_amd_processor_whisper_cpp_is_tried_first_and_its_faster_code_kept
     assert (got.name, got.compute) == ("oneDNN no wider than AVX2", "int8"), "it read wrong: the next setting"
 
 
-def test_a_whisper_cpp_slower_than_speech_does_not_end_the_search(built: tuple[Cpp, Fake]) -> None:
+def test_a_busy_check_never_leaves_whisper_cpp_for_being_slow(built: tuple[Cpp, Fake]) -> None:
     whisper, _ = built
-    # Slower than speech: CTranslate2's settings are tried too (oneDNN may
-    # read right, and faster, on another AMD server), the fastest kept.
-    probes = Probes(Probe(cpp.COMPUTE, 1.6), Probe(cpp.COMPUTE, 1.7), Probe("int8", 0.4))
+    # Checked while the server is busy (an update building, a call being
+    # read): whisper.cpp reads right but slower than speech. It is kept, the
+    # faster of its two codes, and CTranslate2's settings (which read wrong on
+    # other makers' processors) are not tried at all.
+    probes = Probes(Probe(cpp.COMPUTE, 1.7), Probe(cpp.COMPUTE, 1.6), Probe("int8", 0.4))
     got = check.choose(Path("/m"), probes, check.OTHER_SETTINGS, cpp=whisper)
-    assert (got.name, got.compute) == ("oneDNN no wider than AVX2", "int8")
-    assert probes.asked == ["all", "avx2", "ct2"]
+    assert got == Choice("whisper.cpp no wider than AVX2", {cpp.CODE: "avx2"}, cpp.COMPUTE)
+    assert got.sure
+    assert probes.asked == ["all", "avx2"]
 
-    slower = Probes(Probe(cpp.COMPUTE, 1.6), Probe(cpp.COMPUTE, 1.7), Probe("int8", 1.9))
-    got = check.choose(Path("/m"), slower, check.OTHER_SETTINGS, cpp=whisper)
-    assert got.name == "whisper.cpp", "the fastest that reads right, whichever came first"
+    # One code read wrong, the other right but slowly: still whisper.cpp.
+    probes = Probes(Probe(None), Probe(cpp.COMPUTE, 3.0), Probe("int8", 0.4))
+    assert (
+        check.choose(Path("/m"), probes, check.OTHER_SETTINGS, cpp=whisper).name
+        == "whisper.cpp no wider than AVX2"
+    )
+
+
+def test_a_whisper_cpp_too_busy_to_finish_is_tried_again_before_another_is_kept(
+    built: tuple[Cpp, Fake],
+) -> None:
+    whisper, _ = built
+    # Both of its readings timed out on a busy server; oneDNN read right. The
+    # longer try reads whisper.cpp right: it is kept.
+    first = Probes(Probe(None, ran=False), Probe(None, ran=False), Probe("int8", 0.4))
+    longer = Probes(Probe(cpp.COMPUTE, 1.2))
+    got = check.choose(Path("/m"), first, check.OTHER_SETTINGS, retry=longer, cpp=whisper)
+    assert got.name == "whisper.cpp"
+    assert longer.asked == ["all", "avx2"]
+    assert got.sure, "every setting finished on the longer try"
+
+    # Still not finishing: oneDNN for now, not remembered either.
+    first = Probes(Probe(None, ran=False), Probe(None, ran=False), Probe("int8", 0.4))
+    still = Probes(Probe(None, ran=False), Probe(None, ran=False))
+    got = check.choose(Path("/m"), first, check.OTHER_SETTINGS, retry=still, cpp=whisper)
+    assert got.name == "oneDNN no wider than AVX2"
+    assert not got.sure
 
 
 def test_on_an_intel_processor_mkl_is_kept_before_whisper_cpp_is_tried(built: tuple[Cpp, Fake]) -> None:
