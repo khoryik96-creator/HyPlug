@@ -20,93 +20,113 @@ func rows(n int, row func(i int) string) string {
 	return b.String()
 }
 
-func TestNoExportCutsADumpTo10(t *testing.T) {
+// deskNames are the jobs and companies a desk named: 25 jobs, Northwind and
+// 15 more clients.
+func deskNames() []RecordName {
+	out := []RecordName{{Kind: "company", Name: "Northwind Trading Sdn Bhd"}}
+	for i := 1; i <= 25; i++ {
+		out = append(out, RecordName{Kind: "job", Name: fmt.Sprintf("Senior Auditor %d", i)})
+	}
+	for i := 1; i <= 15; i++ {
+		out = append(out, RecordName{Kind: "company", Name: fmt.Sprintf("Bluewater Logistics %d", i)})
+	}
+	return out
+}
+
+func TestNoExportStopsAtThe11thRecord(t *testing.T) {
+	inline := make([]string, 15)
+	for i := range inline {
+		inline[i] = fmt.Sprintf("%d) Senior Auditor %d at Northwind Trading Sdn Bhd", i+1, i+1)
+	}
 	for name, c := range map[string]struct {
 		answer     string
 		kept, gone string
 	}{
+		"blank-separated jobs": {"Your open jobs:\n\n" + rows(15, func(i int) string { return fmt.Sprintf("Senior Auditor %d at Northwind Trading Sdn Bhd\n", i) }),
+			"Senior Auditor 10 at", "Senior Auditor 11"},
+		"two-line records": {rows(15, func(i int) string {
+			return fmt.Sprintf("Senior Auditor %d\nNorthwind Trading Sdn Bhd, open since March", i)
+		}),
+			"Senior Auditor 10\n", "Senior Auditor 11"},
+		"job and client pairs": {rows(15, func(i int) string { return fmt.Sprintf("Job: Senior Auditor %d\nClient: Bluewater Logistics %d", i, i) }),
+			"Client: Bluewater Logistics 10", "Senior Auditor 11"},
+		"inline on one line": {"Open: " + strings.Join(inline, " ") + ". That is all.", "10) Senior Auditor 10 at Northwind Trading Sdn Bhd", "11)"},
 		"two-column csv": {"title,client\n" + rows(25, func(i int) string { return fmt.Sprintf("Senior Auditor %d,Northwind Trading Sdn Bhd", i) }),
-			"Senior Auditor 9,", "Senior Auditor 10,"},
-		"one pipe":       {rows(25, func(i int) string { return fmt.Sprintf("Job %d | Northwind Trading Sdn Bhd", i) }), "Job 10 |", "Job 11 |"},
-		"plain lines":    {rows(25, func(i int) string { return fmt.Sprintf("Finance Manager %d", i) }), "Finance Manager 10", "Finance Manager 11"},
-		"indented":       {"Your open jobs:\n" + rows(25, func(i int) string { return fmt.Sprintf("  - Job %d", i) }), "  - Job 10", "  - Job 11"},
-		"tsv":            {rows(14, func(i int) string { return fmt.Sprintf("Candidate %d\tAccountant\tKL", i) }), "Candidate 10\t", "Candidate 11\t"},
-		"pipe table":     {"| Job | Client |\n|---|---|\n" + rows(20, func(i int) string { return fmt.Sprintf("| Job %d | Bluewater Logistics |", i) }), "| Job 8 |", "| Job 9 |"},
-		"bullets":        {rows(14, func(i int) string { return fmt.Sprintf("- Candidate %d", i) }), "- Candidate 10", "- Candidate 11"},
-		"spaced numbers": {rows(15, func(i int) string { return fmt.Sprintf("%d. Finance Manager job number %d\n", i, i) }) + "These are the open ones.", "10. Finance", "11. Finance"},
-		"title: client":  {rows(25, func(i int) string { return fmt.Sprintf("Senior Auditor %c: Northwind Trading Sdn Bhd", 'A'+i) }), "Senior Auditor K:", "Senior Auditor L:"},
-		"xml rows":       {rows(12, func(i int) string { return fmt.Sprintf("<row><who>%d</who></row>", i) }), "<who>10<", "<who>11<"},
+			"Senior Auditor 9,", "Senior Auditor 11,"},
+		"one pipe":    {rows(25, func(i int) string { return fmt.Sprintf("Senior Auditor %d | Northwind Trading Sdn Bhd", i) }), "Senior Auditor 10 |", "Senior Auditor 11 |"},
+		"plain lines": {rows(25, func(i int) string { return fmt.Sprintf("Senior Auditor %d", i) }), "Senior Auditor 10", "Senior Auditor 11"},
+		"indented":    {"Your open jobs:\n" + rows(25, func(i int) string { return fmt.Sprintf("  - Senior Auditor %d", i) }), "  - Senior Auditor 10", "Senior Auditor 11"},
+		"labels":      {rows(14, func(i int) string { return fmt.Sprintf("- Candidate %d", i) }), "- Candidate 10", "- Candidate 11"},
+		"labels in a phrase": {"Candidates 1, 2, 3, 4 and 5 fit.\nCandidates 6, 7, 8, 9 and 10 too.\nCandidate 11 maybe.",
+			"Candidates 6, 7, 8, 9 and 10 too.", "Candidate 11"},
+		"rows not from the desk": {"name,city\n" + rows(30, func(i int) string { return fmt.Sprintf("Accountant %d,Kuala Lumpur", i) }),
+			"Accountant 9,", "Accountant 10,"},
 	} {
-		got, cut := NoExport(c.answer)
+		got, cut := NoExport(c.answer, deskNames())
 		assert.True(t, cut, name)
 		assert.Contains(t, got, c.kept, name)
 		assert.NotContains(t, got, c.gone, name)
 		assert.Equal(t, 1, strings.Count(got, ExportNote), name)
-		assert.True(t, strings.HasSuffix(got, ExportNote), name)
+		assert.True(t, strings.HasSuffix(got, ExportNote), "%s: %q", name, got)
 	}
-	got, _ := NoExport(rows(15, func(i int) string { return fmt.Sprintf("%d. Job %d\n", i, i) }) + "These are the open ones.")
-	assert.Contains(t, got, "These are the open ones.", "prose after a list is kept")
 }
 
 func TestNoExportCutsFilesAndBigBlocks(t *testing.T) {
 	for name, c := range map[string]struct{ answer, gone string }{
-		"csv fence":   {"```csv\nwho,title\n" + rows(12, func(i int) string { return fmt.Sprintf("Candidate %d,Accountant", i) }) + "```\nThat is all.", "Candidate 1,Accountant"},
-		"json array":  {"[" + strings.TrimSuffix(rows(12, func(i int) string { return fmt.Sprintf(`{"job": "Auditor %d"},`, i) }), ",\n") + "]", "Auditor 1\""},
-		"pretty json": {"Records:\n[\n" + strings.TrimSuffix(rows(12, func(i int) string { return fmt.Sprintf(`  {"job": "Auditor %d"},`, i) }), ",\n") + "\n]", "Auditor 1\""},
-		"data link":   {"Get it [here](data:text/csv;base64,YSxi) now.", "data:"},
-		"blob link":   {"Saved as blob:https://hyplug.example/1234 for you.", "blob:"},
-		"file link":   {"Open file:///tmp/candidates.csv to see them.", "file:"},
+		"csv fence":  {"```csv\nwho,title\n" + rows(12, func(i int) string { return fmt.Sprintf("Candidate %d,Accountant", i) }) + "```\nThat is all.", "Candidate 1,Accountant"},
+		"json array": {"[" + strings.TrimSuffix(rows(12, func(i int) string { return fmt.Sprintf(`{"label": "Candidate %d"},`, i) }), ",\n") + "]", "Candidate 1\""},
+		"json jobs":  {"Records:\n[\n" + strings.TrimSuffix(rows(12, func(i int) string { return fmt.Sprintf(`  {"job": "Senior Auditor %d"},`, i) }), ",\n") + "\n]", "Senior Auditor 1\""},
+		"json fence": {"Here:\n```json\n[" + strings.TrimSuffix(rows(12, func(i int) string { return fmt.Sprintf(`{"job": "Senior Auditor %d"}, `, i) }), ", \n") + "]\n```", "```"},
+		"data link":  {"Get it [here](data:text/csv;base64,YSxi) now.", "data:"},
+		"blob link":  {"Saved as blob:https://hyplug.example/1234 for you.", "blob:"},
+		"file link":  {"Open file:///tmp/candidates.csv to see them.", "file:"},
 	} {
-		got, cut := NoExport(c.answer)
+		got, cut := NoExport(c.answer, deskNames())
 		assert.True(t, cut, name)
 		assert.NotContains(t, got, c.gone, name)
 		assert.Equal(t, 1, strings.Count(got, ExportNote), name)
 	}
-	got, _ := NoExport("Here:\n```json\n[" + strings.TrimSuffix(rows(12, func(i int) string { return fmt.Sprintf(`{"job": "Auditor %d"}, `, i) }), ", \n") + "]\n```")
-	assert.NotContains(t, got, "```", "a fenced JSON array of 12 goes with its fences: %q", got)
-	got, _ = NoExport("Get it [here](data:text/csv,a,b) now.")
+	got, _ := NoExport("Get it [here](data:text/csv,a,b) now.", nil)
 	assert.True(t, strings.HasPrefix(got, "Get it here now."), "a link to data keeps its words only: %q", got)
-	got, _ = NoExport("That is all.\n```csv\nwho,title\n" + rows(12, func(i int) string { return fmt.Sprintf("Candidate %d,Accountant", i) }) + "```")
+	got, _ = NoExport("That is all.\n```csv\nwho,title\n"+rows(12, func(i int) string { return fmt.Sprintf("Candidate %d,Accountant", i) })+"```", nil)
 	assert.True(t, strings.HasPrefix(got, "That is all.\n\n"), "the whole fenced block goes: %q", got)
 }
 
 func TestNoExportKeepsChatAnswers(t *testing.T) {
 	sixLabels := strings.Repeat("Candidate 1 and Candidate 2 lead on SAP; Candidate 3 and Candidate 4 on audit, Candidate 5 on tax and Candidate 6 on payroll, all with steady tenure. ", 5)
-	nested := ""
-	for i := 1; i <= 4; i++ {
-		nested += fmt.Sprintf("Candidate %d:\n- audit, IFRS\n- 9 years\n- KL\n", i)
+	strengths := ""
+	for i := 1; i <= 5; i++ {
+		strengths += fmt.Sprintf("Candidate %d\nStrengths: audit, IFRS, team lead\nGaps: no SAP, short tenure\n\n", i)
 	}
+	chinese := "候选人 1 的简介：\n" + strings.Join([]string{"职位：高级审计师", "公司：Northwind Trading Sdn Bhd", "城市：吉隆坡", "经验：九年",
+		"技能：SAP、IFRS", "学历：ACCA", "语言：英语、马来语、中文", "通知期：一个月", "到岗：三月", "匹配：Senior Auditor 1", "风险：上一份工作时间短"}, "\n")
 	for name, answer := range map[string]string{
-		"comparison":       "Here is how they compare:\nCandidate 1: Python, SQL, Excel\nCandidate 2: Java, Spring, AWS\nCandidate 3: React, Node, CSS\nCandidate 1 fits best.",
-		"strengths":        "Strengths: audit, IFRS, team lead\nGaps: no SAP, no Big 4, short tenure\nAsk: notice, pay, relocation",
-		"summary":          "Candidate 1 looks strong:\nSkills: SAP, Excel, IFRS\nLanguages: English, Malay, Mandarin\nBased in: Kuala Lumpur, Selangor, Malaysia\nShe fits the role.",
-		"address":          "Northwind Trading Sdn Bhd's office:\nLevel 12, Menara Northwind, 8 Jalan Contoh\nBukit Bintang, 55100, Kuala Lumpur\nWilayah Persekutuan, Kuala Lumpur, Malaysia",
-		"fenced boolean":   "Use this:\n```\n(accountant OR auditor) AND ACCA\n```",
-		"fenced draft":     "A message for Candidate 1:\n```\nHi Dana, thanks for your time today.\nThe Northwind team would like to meet you on Monday at 10am.\nCould you confirm?\n```",
-		"skill bullets":    "Candidate 2's skills:\n- Python, SQL, Excel, Power BI\n- Python, SQL, Excel, Power BI\n- Python, SQL, Excel, Power BI",
-		"comma sentence":   "She has worked in audit, tax, payroll, treasury, and controlling, in three firms, over nine years.",
-		"prose comparison": "Candidate 1 has more audit years, while Candidate 2 knows SAP better.\nFor the Northwind job, Candidate 2 fits better.",
-		"six labels":       sixLabels,
-		"nested":           nested,
-		"long profile": "Candidate 1:\nName: Candidate 1\nTitle: Senior Auditor\nCompany: Northwind Trading Sdn Bhd\nCity: Kuala Lumpur\nYears: nine\nSkills: SAP, IFRS\n" +
-			"Education: ACCA\nLanguages: English, Malay\nNotice: one month\nAvailable: March\nFit: strong\nRisks: short tenure at the last firm",
-		"paragraphs": strings.TrimSuffix(rows(12, func(i int) string {
-			return fmt.Sprintf("Point %d: she led the audit and closed the books on time.\n", i)
-		}), "\n"),
-		"ten rows": rows(10, func(i int) string { return fmt.Sprintf("Senior Auditor %d,Northwind Trading Sdn Bhd", i) }),
+		"12-step plan": rows(12, func(i int) string {
+			return fmt.Sprintf("%d. Step %d: call the client about the Senior Auditor 1 job and note what they said.", i, i)
+		}),
+		"12 interview questions": "Questions for Candidate 1:\n" + rows(12, func(i int) string { return fmt.Sprintf("- Question %d: how did you handle a hard audit?", i) }),
+		"13-line draft": "Hi Dana,\nThanks for your time today.\nThe Northwind Trading Sdn Bhd team liked your audit work.\nThey would like to meet you again.\nCould you come in on Monday?\n" +
+			"The office is in Kuala Lumpur.\nPlease bring your ACCA certificate.\nThe interview takes an hour.\nTwo partners will join.\nThey will ask about IFRS.\nLet me know if Monday suits.\nBest regards,\nArif",
+		"ten with sub-bullets": rows(10, func(i int) string { return fmt.Sprintf("Candidate %d:\n- audit, IFRS\n- 9 years", i) }),
+		"strengths blocks":     strengths,
+		"strengths run":        rows(5, func(i int) string { return fmt.Sprintf("Candidate %d\nStrengths: audit, IFRS\nGaps: no SAP", i) }),
+		"same-indent bullets":  rows(10, func(i int) string { return fmt.Sprintf("- Candidate %d\n- audit, IFRS\n- 9 years", i) }),
+		"chinese profile":      chinese,
+		"nine-row table":       "| Who | Job | Notice |\n|---|---|---|\n" + rows(9, func(i int) string { return fmt.Sprintf("| Candidate %d | Senior Auditor 1 | 1 month |", i) }),
+		"comparison":           "Here is how they compare:\nCandidate 1: Python, SQL, Excel\nCandidate 2: Java, Spring, AWS\nCandidate 3: React, Node, CSS\nCandidate 1 fits best.",
+		"strengths":            "Strengths: audit, IFRS, team lead\nGaps: no SAP, no Big 4, short tenure\nAsk: notice, pay, relocation",
+		"summary":              "Candidate 1 looks strong:\nSkills: SAP, Excel, IFRS\nLanguages: English, Malay, Mandarin\nBased in: Kuala Lumpur, Selangor, Malaysia\nShe fits the role.",
+		"address":              "Northwind Trading Sdn Bhd's office:\nLevel 12, Menara Northwind, 8 Jalan Contoh\nBukit Bintang, 55100, Kuala Lumpur\nWilayah Persekutuan, Kuala Lumpur, Malaysia",
+		"fenced boolean":       "Use this:\n```\n(accountant OR auditor) AND ACCA\n```",
+		"fenced draft":         "A message for Candidate 1:\n```\nHi Dana, thanks for your time today.\nThe Northwind team would like to meet you on Monday at 10am.\nCould you confirm?\n```",
+		"six labels":           sixLabels,
+		"ten jobs":             rows(10, func(i int) string { return fmt.Sprintf("Senior Auditor %d,Northwind Trading Sdn Bhd", i) }),
+		"plain tips":           rows(25, func(i int) string { return fmt.Sprintf("Tip %d: keep the shortlist short.", i) }),
 	} {
-		got, cut := NoExport(answer)
+		got, cut := NoExport(answer, deskNames())
 		assert.False(t, cut, name)
 		assert.Equal(t, answer, got, name)
 	}
-}
-
-func TestNoExportCapsLabelsAt10(t *testing.T) {
-	assert.Equal(t, []int{1, 2, 3}, labelsIn("Candidates 1, 2 and 3 fit."))
-	got, cut := NoExport("Candidates 1, 2, 3, 4 and 5 fit.\nCandidates 6, 7, 8, 9 and 10 too.\nCandidate 11 maybe.")
-	assert.True(t, cut)
-	assert.NotContains(t, got, "Candidate 11", "the 11th label is cut")
-	assert.Contains(t, got, "Candidates 6, 7, 8, 9 and 10 too.")
 }
 
 func TestNoExportIsIdempotent(t *testing.T) {
@@ -114,13 +134,26 @@ func TestNoExportIsIdempotent(t *testing.T) {
 		"name,title\n" + rows(14, func(i int) string { return fmt.Sprintf("Candidate %d,Accountant", i) }),
 		"Use this:\n```\n(accountant OR auditor) AND ACCA\n```",
 		"Nothing to cut here.",
-		"Jobs:\n" + rows(20, func(i int) string { return fmt.Sprintf("  - Job %d\n    - Northwind", i) }),
+		"Jobs:\n" + rows(20, func(i int) string { return fmt.Sprintf("  - Senior Auditor %d\n    - Northwind Trading Sdn Bhd", i) }),
 	} {
-		once, _ := NoExport(answer)
-		twice, cut := NoExport(once)
+		once, _ := NoExport(answer, deskNames())
+		twice, cut := NoExport(once, deskNames())
 		assert.Equal(t, once, twice, answer)
 		assert.False(t, cut, answer)
 	}
+}
+
+func TestDeskRecordsAreTheJobsAndCompaniesNamed(t *testing.T) {
+	d := Desk{
+		Jobs:   []DeskJob{{Title: "Senior Auditor", Company: "Northwind Trading Sdn Bhd"}, {Title: "Senior Auditor", Company: "Northwind Trading Sdn Bhd"}},
+		Found:  &Found{JobTitle: "Tax Consultant", Company: "Bluewater Logistics"},
+		Screen: &OnScreen{Type: ScreenCompany, Company: "Bluewater Logistics"},
+	}
+	got := DeskRecords(d, ClientHistory{Clients: []ClientRecord{{Name: "Northwind Trading Sdn Bhd", Jobs: []ClientJob{{Title: "Payroll Lead"}}}}})
+	assert.Equal(t, []RecordName{{"job", "Senior Auditor"}, {"company", "Northwind Trading Sdn Bhd"}, {"job", "Tax Consultant"},
+		{"company", "Bluewater Logistics"}, {"job", "Payroll Lead"}}, got, "each once")
+	assert.Nil(t, recordsToAPI(nil))
+	assert.Equal(t, got, recordsFromAPI(recordsToAPI(got)), "to the AI worker and back")
 }
 
 func TestAsksToExport(t *testing.T) {

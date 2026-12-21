@@ -313,6 +313,7 @@ def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
                 inputTokens=input_tokens,
                 outputTokens=output_tokens,
                 actions=offers or None,
+                records=payload.records,  # handed back as they came (Bola never exports)
             ),
         )
     ]

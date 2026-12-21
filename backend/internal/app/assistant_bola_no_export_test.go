@@ -137,6 +137,32 @@ func TestBolaNeverExports(t *testing.T) {
 		assert.Empty(t, search.section(assistant.ExportTitle), "a search is no export: %s", q)
 		assert.Contains(t, search.all, "Possible candidates from HyPlug's own database", "it searches: %s", q)
 	}
+	// Twelve of the recruiter's own jobs listed one per line: the desk named them, so the list stops at ten.
+	for i := 1; i <= 11; i++ {
+		a.createJob(c.token, map[string]any{"companyId": client.Id, "title": fmt.Sprintf("Finance Manager %d", i)})
+	}
+	queuedJobs := c.send(map[string]any{"question": "What are my open jobs?"})
+	listed := c.reply(queuedJobs, aiSays(func() string {
+		var b strings.Builder
+		b.WriteString("Your open jobs:\n\nSenior Auditor at Northwind Trading Sdn Bhd\n\n")
+		for i := 1; i <= 11; i++ {
+			fmt.Fprintf(&b, "Finance Manager %d at Northwind Trading Sdn Bhd\n\n", i)
+		}
+		return b.String()
+	}()))
+	assert.Contains(t, listed.all, "Finance Manager 11", "the desk lists them all to the AI")
+	jobs := a.answers(c.token, "chat", "me")[0].Answer.MustGet()
+	assert.Contains(t, jobs, "Finance Manager 9 at Northwind")
+	assert.NotContains(t, jobs, "Finance Manager 10", "the 11th job and after are cut: %s", jobs)
+	assert.True(t, strings.HasSuffix(jobs, assistant.ExportNote))
+	plan := "Your plan:\n"
+	for i := 1; i <= 12; i++ {
+		plan += fmt.Sprintf("%d. Step %d: call the client about the Senior Auditor job.\n", i, i)
+	}
+	plan = strings.TrimSpace(plan)
+	c.ask(map[string]any{"question": "Plan my week"}, plan)
+	assert.Equal(t, plan, a.answers(c.token, "chat", "me")[0].Answer.MustGet(), "a plan names no more than one job: kept as written")
+
 	short := "Strengths: audit, IFRS, team lead\nGaps: no SAP, no Big 4, short tenure\nAsk: notice, pay, relocation"
 	c.ask(map[string]any{"question": "How do my three candidates compare?"}, short)
 	assert.Equal(t, short, a.answers(c.token, "chat", "me")[0].Answer.MustGet(), "a short answer with commas is kept, with no note")

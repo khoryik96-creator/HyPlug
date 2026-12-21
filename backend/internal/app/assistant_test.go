@@ -39,6 +39,9 @@ func aiAnswers(t *testing.T, a *testApp, conn *pgx.Conn, answerID string, answer
 	var asked api.AssistantAskJob
 	require.NoError(t, json.Unmarshal(job.Payload, &asked))
 	answer.AnswerId = answerID
+	if answer.Records == nil {
+		answer.Records = asked.Records // as the AI worker hands them back (Bola never exports)
+	}
 	answerAIJob(t, a, conn, job, api.JobKindAssistantAnswered, answer)
 	return asked
 }

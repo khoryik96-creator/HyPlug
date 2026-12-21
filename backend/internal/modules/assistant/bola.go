@@ -31,6 +31,7 @@ type chat struct {
 	focus      Focus
 	dropped    *string
 	questionAI *string
+	records    []RecordName // the jobs and companies its sections name (Bola never exports, 1.241.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -104,6 +105,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
+			var clients ClientHistory
 			contact, err := s.contactFor(ctx, tx, p, question, desk.Read, out.labels)
 			if err != nil {
 				return chat{}, err
@@ -114,8 +116,10 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				if err != nil {
 					return chat{}, err
 				}
+				clients = h
 				out.sections = append(out.sections, ClientSections(h, question, ScreenClient(desk.Screen), s.deps.Zone)...)
 			}
+			out.records = DeskRecords(desk, clients)
 		} else if s.deps.Reader != nil { // Owl with a page: a label typed, or "the one I dropped"
 			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, true, &desk, &out); err != nil {
 				return chat{}, err

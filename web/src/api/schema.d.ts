@@ -8880,6 +8880,13 @@ export interface components {
             sections: components["schemas"]["AssistantSection"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
+            /** @description Bola never exports (1.241.0): the jobs and companies the sections name, for the AI worker to hand back with the answer unchanged, so HyPlug can count the records an answer lists. Left out: none. */
+            records?: components["schemas"]["AssistantRecordName"][];
+        };
+        AssistantRecordName: {
+            /** @enum {string} */
+            kind: "job" | "company";
+            name: string;
         };
         /** @example aem_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         AssistantEmailDraftId: string;
@@ -8967,6 +8974,8 @@ export interface components {
             outputTokens: number;
             /** @description What Bola offers to do (1.232.0): labels only; Go keeps those of candidates in the answer's people. */
             actions?: components["schemas"]["AssistantProposal"][];
+            /** @description The ask job's records, handed back unchanged (Bola never exports, 1.241.0). */
+            records?: components["schemas"]["AssistantRecordName"][];
         };
         /** @description One action or kind of action, or several separated by commas (at most 20). */
         AuditActionFilter: string;

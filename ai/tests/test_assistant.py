@@ -427,3 +427,24 @@ def test_bola_follows_who_hyplug_says_her_means_and_never_exports() -> None:
         assert "a full list" not in flat
         assert "a longer list of at most 10" in flat
     assert "never list more than 10 candidates" in " ".join(assistant_ask.NO_EXPORT.split())
+
+
+def test_the_records_named_go_back_with_the_answer_unchanged() -> None:
+    # Bola never exports (1.241.0): HyPlug counts the jobs and companies an answer lists,
+    # by the names it sent.
+    records = [
+        {"kind": "job", "name": "Senior Auditor"},
+        {"kind": "company", "name": "Northwind Trading Sdn Bhd"},
+    ]
+    plain = ask("question", "List my open jobs").model_dump(mode="json", exclude_none=True)
+    job = AssistantAskJob.model_validate({**plain, "records": records})
+    ai = FakeProvider(
+        Completion(
+            text="Senior Auditor at Northwind Trading Sdn Bhd.", model="m", input_tokens=1, output_tokens=1
+        )
+    )
+    r = result(assistant_ask.run(job, deps(ai)))
+    assert [x.model_dump(mode="json") for x in r.records or []] == records
+    [(_, user)] = ai.calls
+    assert '"kind"' not in user, "the list itself is not shown to the AI"
+    assert result(assistant_ask.run(ask(), deps(ai))).records is None

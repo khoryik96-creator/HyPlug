@@ -131,6 +131,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		}
 		job := api.AssistantAskJob{
 			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(question), Sections: toAPISections(sections), Ai: ai,
+			Records: recordsToAPI(c.records),
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err
@@ -238,7 +239,7 @@ func (s *Service) answered(ctx context.Context, tx pgx.Tx, job jobqueue.Job) err
 		return err
 	}
 	if !gone && row.SubjectType == SubjectChat && params.Answer != nil { // Bola never exports: whatever the AI wrote
-		text, _ := NoExport(*params.Answer)
+		text, _ := NoExport(*params.Answer, recordsFromAPI(r.Records))
 		params.Answer = &text
 	}
 	if params.Actions, err = proposed(r, row.People, gone); err != nil {

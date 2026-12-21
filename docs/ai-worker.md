@@ -570,6 +570,10 @@ builds the prompt (one system prompt, one task per kind) and calls the
 provider; the answer, the model and the tokens go back as
 `assistant.answered`. A provider failure becomes a readable error on the
 answer ("the AI provider did not answer in time"), not a retry loop.
+A chat question may also carry `records`, the jobs and companies its sections
+name (1.241.0); the worker hands them back unchanged on `assistant.answered`,
+never shows them to the model, and Go's answer guard (`NoExport`) counts by
+them so that no answer lists more than 10 records.
 
 A chat answer in HyPlug may offer actions (1.232.0): when the desk section
 (Go's `DeskTitle`, which gives today's date) comes with the question, the

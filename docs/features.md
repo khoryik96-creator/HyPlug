@@ -1460,14 +1460,17 @@ link, and at most 10 records in one answer. Asked plainly to export
 contacts in a spreadsheet"), it is told where each list's Export is and
 whether the recruiter's role may use it, and searches for nobody; a search
 ("show me all candidates with SAP experience") or a skill ("proficient in
-Google Sheets") is no export. Whatever was asked, an answer is checked for
-bulk before it is kept: a run of more than 10 records in any form (CSV rows,
-a table, plain lines, bullets or numbers at any indent) keeps its first 10,
-a fenced block or JSON holding more than 10 goes, file links go, and the
-answer stops before an 11th candidate; then it ends with a note pointing to
+Google Sheets") is no export. Whatever was asked, an answer is checked
+before it is kept by the records Bola read for it, not by the shape of its
+lines: candidates by their labels, jobs and companies by the names the
+question's desk gave the AI. An answer stops where it would name an 11th
+record of a kind (mid-line for "1) … 11) …"), a fenced block or JSON naming
+more than 10 goes, file links go, and a delimited run of more than 25 rows
+(data from nowhere in HyPlug) keeps 10; then it ends with a note pointing to
 Export, in HyPlug and in Owl alike, so a later turn carries only the cut
-answer. A short comparison, a "Skills: SAP, Excel, IFRS" summary, an
-address, a fenced Boolean search or a draft message is kept as written, with
+answer. Lines that name no record never count: a 12-step plan, a dozen
+interview questions, a long draft, a profile of one candidate, a short
+comparison, an address or a fenced Boolean search is kept as written, with
 no note. Its offers have no export or file kind, and Bola's API serves JSON
 only. Answers outside the chat are not changed.
 
