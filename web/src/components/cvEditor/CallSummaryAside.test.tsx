@@ -58,7 +58,7 @@ it("says a recorded call has no summary yet, with Summarize for a role that may 
     note("note_2", "transcript", RECORDED, "2026-12-02T09:00:00Z", { summary: { status: "none", sections: [] } }),
     note("note_1", "transcript", RECORDED, "2026-11-02T09:00:00Z", { summary: { status: "ai_off", sections: [] } }),
   ], ["notes:read", "notes:create"]);
-  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ status: "writing", sections: [] }) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ status: "writing", sections: [] }));
   renderWithClient(<CallNotesAside candidateId="cand_1" />);
   const aside = await screen.findByRole("complementary", { name: "Call notes" });
   const calls = await within(aside).findAllByRole("article");
