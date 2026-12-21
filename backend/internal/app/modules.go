@@ -317,29 +317,7 @@ func NewModules(d Deps) *Modules {
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
 	// scaffold:constructors
-	// A merged duplicate's CVs, jobs, notes, emails, consent, requests, salary views and JobAdder archive rows follow it.
-	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads, m.Jobadder)
-	// A merged duplicate company's contacts, jobs, notes and the rest follow it;
-	// a merged contact's emails, jobs, invoices and notes follow them.
-	m.Companies.MoveRecordsWith(m.Contacts, m.Jobs, m.Notes, m.Folders, m.Leads, m.Automations, m.Industries)
-	m.Contacts.MoveRecordsWith(m.Jobs, m.Notes, m.Folders, m.Emails, m.Placements, m.Automations)
-	useNoteReminders(m) // /date in a note: a task on the day (1.131.0)
-	m.Placements.FollowPlacementsWith(placementCandidates{m.Candidates, m.Offers})
-	m.Pipeline.KeepRecordsWith(m.Interviews.OnApplications, m.Offers.OnApplications, m.Placements.OnApplications, m.Shortlists.OnApplications)
-	// Taken off a job: never with a booking link still to be used; emails,
-	// booking links and tasks stay with the candidate, runs to come are
-	// skipped, fit scores go.
-	m.Pipeline.RefuseRemovalWith(m.Scheduling.OpenBookingsOn)
-	m.Pipeline.ForgetWith(m.Emails.ForgetApplications, m.Scheduling.ForgetApplications, m.Automations.ForgetApplications, m.Matching.ForgetApplications)
-	m.Candidates.WriteNotesWith(m.Notes)
-	learnFromCalls(m) // the outcome model's calls: none in the Bin, none who withdrew consent (1.195.0)
-	matchingHooks(m)
-	// CVs read, blind ad rewrites and a new company's industry: one monthly allowance.
-	reading := cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}
-	m.Documents.UseAI(reading)
-	m.Jobs.UseAI(reading)
-	m.Companies.UseAI(reading)
-	m.Companies.UseBenefitsTemplate(benefitsTemplate{m.Settings}) // Bola reads benefits into it (1.249.0)
+	followRecords(m) // merged records, removals and the AI allowance (modules_follow.go)
 	return m
 }
 
