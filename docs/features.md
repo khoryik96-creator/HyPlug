@@ -773,7 +773,7 @@ this browser; only roles that read notes see it). From 1.133.5 it starts with
 breakdown written one way, expected salary, salary notes) and each screening
 call shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
 last screening call above its form: what was said and the salary given on it.
-From 1.244.0 the call notes beside a CV also show each recorded call's AI
+From 1.245.0 the call notes beside a CV also show each recorded call's AI
 summary ("AI summary", under the same headings as in Activity; **Call
 summary** shows them alone), never the whole call, which has the salary talk
 in it: the summary was written with the salary taken out. Only roles that see
