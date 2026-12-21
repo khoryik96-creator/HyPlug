@@ -5074,6 +5074,10 @@ Save reply drafts in Outlook or open a message there to see linked attachments. 
 tabs links private threads after the recruiter confirms an exact email match.
 **Inbox rules** can move incoming messages to a selected Outlook folder based
 on the sender address or words in the subject.
+A meeting invitation shows the meeting (time, place, organiser) above the
+email with **Accept**, **Tentative** and **Decline** and **Add a note**; once
+answered it says "You accepted" with **Change response** (1.244.0, through the
+Outlook calendar connection).
 See [Outlook Mail setup](mailbox-connections.md#outlook-mail).
 
 Since 1.49.0: Outlook Mail opens where it was left (the folder, the message,

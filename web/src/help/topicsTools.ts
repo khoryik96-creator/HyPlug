@@ -44,7 +44,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "emails",
     title: "Emails and templates",
     summary: "Connect your mailbox, write emails from any record, and use templates with fields.",
-    words: "email mail outlook gmail microsoft google smtp connect mailbox send template templates fields signature bulk mass mailshot client ai write reply forward",
+    words: "email mail outlook gmail microsoft google smtp connect mailbox send template templates fields signature bulk mass mailshot client ai write reply forward meeting invitation invite accept decline tentative",
     needs: ["emails:send"],
     links: [
       { label: "Email connection", href: "#/email-connection" },
@@ -74,6 +74,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Settings › Email templates: the agency's templates, with fields, ready in every email window.",
           "Outlook Mail (the envelope icon) shows your mailbox inside HyPlug.",
           "In Outlook Mail, Forward opens the draft at once, as in Outlook: choose who it goes to, and cut or change any part of the forwarded email below.",
+          "A meeting invitation in Outlook Mail shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline (Add a note sends the organiser a few words). Change response answers again. Answering uses your Outlook calendar: connect it in Calendar with the same Microsoft account.",
         ],
       },
     ],

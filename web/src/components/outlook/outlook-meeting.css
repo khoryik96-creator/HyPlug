@@ -1,0 +1,36 @@
+/* A meeting invitation above the message (OutlookMeetingCard). */
+.outlook-meeting {
+  display: flex; gap: .8rem; align-items: flex-start; margin: .8rem 0 .2rem; padding: .8rem 1rem;
+  background: var(--soft, #f7f5fc); border: 1px solid var(--line, #e4def3); border-left: 4px solid var(--accent, #7352d8); border-radius: 10px;
+}
+.outlook-meeting.cancelled { border-left-color: #b91c1c; }
+.outlook-meeting-badge {
+  flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft, #ede7fc); color: var(--accent-dark, #5d3dc2);
+}
+.outlook-meeting.cancelled .outlook-meeting-badge { background: #fde8e8; color: #b91c1c; }
+.outlook-meeting-badge svg { width: 20px; height: 20px; }
+.outlook-meeting-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
+.outlook-meeting-title { font-size: 1rem; font-weight: 650; color: var(--ink, #1d1530); }
+.outlook-meeting-line { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.outlook-meeting-line svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted, #5f5a72); }
+.outlook-meeting-map { font-size: .85rem; }
+.outlook-meeting-status { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin: .35rem 0 0; font-weight: 550; }
+.outlook-meeting-status.answered { color: #15803d; }
+.outlook-meeting-status svg { width: 16px; height: 16px; }
+.outlook-meeting-status button.link { margin-left: .4rem; font-weight: 550; }
+.outlook-meeting-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .5rem; margin-top: .45rem; }
+.outlook-meeting-actions .doc-btn { min-width: 6.4rem; justify-content: center; }
+.outlook-meeting-actions .outlook-meeting-accept { color: #15803d; }
+.outlook-meeting-actions .outlook-meeting-decline { color: #b91c1c; }
+.outlook-meeting-actions .doc-btn:disabled { opacity: .65; cursor: default; }
+.outlook-meeting-actions button.link { margin-left: .3rem; font-size: .85rem; }
+.outlook-meeting-maybe { display: inline-flex; width: 1rem; justify-content: center; font-weight: 800; }
+.outlook-meeting-note { margin-top: .4rem; max-width: 34rem; }
+.outlook-meeting-note textarea { width: 100%; box-sizing: border-box; }
+.outlook-meeting-spinner {
+  width: 13px; height: 13px; border: 2px solid var(--accent-soft, #ede7fc); border-top-color: var(--accent, #7352d8); border-radius: 50%;
+  display: inline-block; animation: outlook-meeting-spin .8s linear infinite;
+}
+@keyframes outlook-meeting-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .outlook-meeting-spinner { animation: none; } }

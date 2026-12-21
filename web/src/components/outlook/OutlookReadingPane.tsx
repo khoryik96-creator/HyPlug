@@ -11,6 +11,7 @@ import { ConversationIcon, FlagIcon, ForwardIcon, IconButton, LinkIcon, MoreIcon
 import { ErrorMessage } from "../ErrorMessage";
 import { localMail } from "./localMail";
 import { OutlookAttachments } from "./OutlookAttachments";
+import { OutlookMeetingCard } from "./OutlookMeetingCard";
 import { OutlookMessageFrame } from "./OutlookMessageFrame";
 import type { OutlookProfile } from "./OutlookProfileMail";
 import { EmailReactions } from "./EmailReactions";
@@ -35,10 +36,12 @@ export function outlookBodyQuery(messageId: string) {
     queryFn: async () => {
       const kept = await localMail.read("body", messageId);
       // A copy kept before 1.182.2 has no messageKey (before 1.182.0), or one the server never kept on
-      // this mailbox's copy (1.182.0), so its reactions would not open: read again once.
-      if (kept && "body" in kept && kept.keyKept) return kept.body;
+      // this mailbox's copy (1.182.0), so its reactions would not open; one kept before 1.244.0 never
+      // says it is a meeting invitation: read again once.
+      if (kept && "body" in kept && kept.keyKept && kept.meetingRead) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
-      if (!body.missingPictures) void localMail.keep("body", messageId, { body, keyKept: true }); // one missing a picture is read again
+      // One missing a picture is read again, as is an invitation (its answer changes).
+      if (!body.missingPictures && !body.meeting) void localMail.keep("body", messageId, { body, keyKept: true, meetingRead: true });
       return body;
     },
     staleTime: 5 * 60_000,
@@ -163,6 +166,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
       )}
     </div>
     {b?.messageKey && <EmailReactions key={b.messageKey} messageKey={b.messageKey} />}
+    {b?.meeting && <OutlookMeetingCard key={`meeting-${message.id}`} messageId={message.id} meeting={b.meeting} />}
     {profile && <div className="row outlook-profile-link">
       {linked
         ? <button type="button" className="doc-btn" disabled={link.isPending} onClick={() => { link.mutate(true); }}><LinkIcon /> Unlink from profile</button>
