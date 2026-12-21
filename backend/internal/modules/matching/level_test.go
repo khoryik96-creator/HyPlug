@@ -51,6 +51,27 @@ func TestTitleFamilies(t *testing.T) {
 	assert.Equal(t, map[string]bool{famSales: true}, TitleFamilies("Account Executive"), "selling, not the books")
 	assert.Equal(t, map[string]bool{famFinance: true}, TitleFamilies("Pengurus Kewangan"))
 	assert.Empty(t, TitleFamilies("Project Manager"))
+	assert.Empty(t, TitleFamilies("Engineering Manager"), "engineering alone names no function")
+	assert.Equal(t, map[string]bool{famEngineer: true}, TitleFamilies("Jurutera Awam"))
+}
+
+// Engineer or engineering alone is not another function from software
+// engineering: an engineering manager's role fits a software engineering
+// manager, and a CTO's a VP of engineering.
+func TestEngineeringAloneIsNotAnotherFunctionFromSoftware(t *testing.T) {
+	for _, c := range []struct{ job, cand string }{
+		{"Engineering Manager", "Software Engineering Manager"},
+		{"Senior Engineer", "Senior Software Engineer"},
+		{"Chief Technology Officer (CTO)", "VP Engineering"},
+		{"Lead Engineer", "Lead Software Engineer"},
+	} {
+		f, why := Guard(c.job, c.cand)
+		assert.InDelta(t, 1, f, 1e-9, "%s for %s: %s", c.cand, c.job, why)
+	}
+	f, _ := Guard("Engineering Manager", "Senior Software Engineer")
+	assert.InDelta(t, levelTwoAway, f, 1e-9, "two levels apart, the same function")
+	f, _ = Guard("Senior Software Engineer", "Senior Mechanical Engineer")
+	assert.InDelta(t, otherFunction, f, 1e-9, "software and mechanical engineering differ")
 }
 
 func TestTheGuardPushesDownAManagingDirectorForAnAnalystRole(t *testing.T) {

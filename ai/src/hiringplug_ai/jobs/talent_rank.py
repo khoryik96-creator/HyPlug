@@ -31,7 +31,7 @@ from ..cvstudio import answer_json
 from ..cvstudio import without_pay as cv_without_pay
 from ..providers import ProviderError
 from ..queue import FollowUp
-from .jd_ai import without_pay as jd_without_pay
+from .jd_ai import requirements_without_pay
 
 if TYPE_CHECKING:
     from . import Deps
@@ -62,10 +62,11 @@ Weigh seniority level and job function first, before skills and keywords. Read t
 and of each candidate's current or most recent role (intern; executive or associate; senior; lead;
 manager; senior manager; head or director; vice president, C-level or managing director) and the job
 function (for example general management, finance, IT or ERP, HR, sales, engineering, operations). A
-candidate two or more levels above or below the job, or whose job function clearly differs, is not a
-fit (under 40) however many of the job's words their CV shares: a managing director whose CV
+candidate three or more levels above or below the job, or whose job function clearly differs, is not
+a fit (under 40) however many of the job's words their CV shares: a managing director whose CV
 mentions SAP and finance is not a fit for an SAP FICO business analyst role, and an analyst is not a
-fit for a finance director role.
+fit for a finance director role. Two levels below the job is a stretch (40 to 60 when the work fits:
+a finance manager for a head of finance role); one level either way is a normal next step.
 
 Reply with this JSON object:
 {{
@@ -93,7 +94,7 @@ def prompt(payload: TalentRankJob) -> str:
     (the job's budget, a candidate's own salary) is taken out here too."""
     parts = [
         TASK.format(strict=STRICT if payload.strict else "", notes="" if payload.lean else NOTES),
-        "\nWHAT THE JOB NEEDS:\n---\n" + jd_without_pay(payload.requirements).strip() + "\n---",
+        "\nWHAT THE JOB NEEDS:\n---\n" + requirements_without_pay(payload.requirements).strip() + "\n---",
     ]
     for c in payload.candidates:
         cv = cv_without_pay(c.cv)[0].strip() or "(no CV text)"

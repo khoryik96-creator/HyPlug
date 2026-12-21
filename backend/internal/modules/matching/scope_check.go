@@ -76,7 +76,7 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			if len(batch) == 0 {
 				return nil
 			}
-			if err := s.sendScope(ctx, tx, p.TenantID, ai, jobID, text, batch, len(ids), false); err != nil {
+			if err := s.sendScope(ctx, tx, p.TenantID, ai, jobID, text, JobVersion(j), batch, len(ids), false); err != nil {
 				return err
 			}
 			sent, batches, batch = sent+len(batch), batches+1, nil
@@ -138,7 +138,7 @@ func (s *Service) scopeCandidate(ctx context.Context, tx pgx.Tx, p authz.Princip
 // tied to the job (its scope check), and notes each pair with the versions
 // of the texts read. An automatic check sends less of the job's text and
 // asks only for the ratings.
-func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text string,
+func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text, version string,
 	batch []scopeCandidate, considered int, automatic bool,
 ) error {
 	asked := 24000
@@ -165,10 +165,9 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 	}); err != nil {
 		return err
 	}
-	jobHash := Hash(text)
 	for _, c := range batch {
 		if err := q.AddPairCheck(ctx, store.AddPairCheckParams{
-			JobID: jobID, CandidateID: c.id, JobHash: jobHash, CvHash: c.cvHash, Automatic: automatic, SearchID: row.ID,
+			JobID: jobID, CandidateID: c.id, JobHash: version, CvHash: c.cvHash, Automatic: automatic, SearchID: row.ID,
 		}); err != nil {
 			return err
 		}

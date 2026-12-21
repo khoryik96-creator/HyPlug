@@ -1702,14 +1702,21 @@ for each of their jobs, with **Score fit** / **Score again**.
   opened while it was off is checked once it is on); jobs open before 1.249.0
   are only noted, not checked, until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
-  once, manually or by itself (`match_pair_check`). A fit of 70 or more is a
+  once, manually or by itself (`match_pair_check`; the job's text being its
+  title, description and ad: a client renamed or a new place is no new check;
+  a job cut short by the day's cap is finished at a later hour; the pairs of
+  an AI answer that failed are checked again and not counted). Runs that
+  could spend the cap at once take turns (a lock per company), and runs that
+  raced leave one queued. A fit of 70 or more is a
   match alert like a strong match by meaning; the AI's reading overrides the
   meaning ranking. **Settings › AI provider › Checking new CVs** (owners and
   admins, `matching:manage`): on by default, at most 200 pairs in 24 hours
   (0-5,000). Nothing is queued without an AI provider, past the daily cap or
   over the month's AI limit (the meaning ranking stays). Salary lines are
-  taken out of the job and CV text before the AI reads them; the audit holds
-  counts only.
+  taken out of the job and CV text before the AI reads them (in what a job
+  needs, only lines with money or a salary figure: "compensation and benefits
+  experience of 5+ years" stays); the audit holds counts only. The AI weighs
+  three or more levels away as not a fit, two below as a stretch (40-60).
 
 ## 1, 2. Companies and contacts
 

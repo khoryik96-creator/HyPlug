@@ -250,6 +250,17 @@ func (q *Queries) FinishTalentSearch(ctx context.Context, arg FinishTalentSearch
 	return result.RowsAffected(), nil
 }
 
+const forgetPairChecks = `-- name: ForgetPairChecks :exec
+DELETE FROM match_pair_check WHERE search_id = $1
+`
+
+// The pairs an AI answer that failed was sent: not checked after all, and
+// not counted towards the day's cap.
+func (q *Queries) ForgetPairChecks(ctx context.Context, searchID string) error {
+	_, err := q.db.Exec(ctx, forgetPairChecks, searchID)
+	return err
+}
+
 const getAutoSetting = `-- name: GetAutoSetting :many
 SELECT enabled, daily_pairs, version, updated_at FROM match_auto_setting
 `
@@ -848,6 +859,17 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAutoCheck = `-- name: LockAutoCheck :exec
+SELECT pg_advisory_xact_lock(hashtextextended('match_auto:' || app_current_tenant(), 0))
+`
+
+// One automatic check at a time in a company: what it may still send today
+// is read and spent under this lock (held to the end of the transaction).
+func (q *Queries) LockAutoCheck(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAutoCheck)
+	return err
 }
 
 const lockTalentSearch = `-- name: LockTalentSearch :one

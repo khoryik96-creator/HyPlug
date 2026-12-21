@@ -49,7 +49,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	if !ok {
 		return nil
 	}
-	hash := Hash(text)
+	hash := JobVersion(j)
 	noted, err := q.AutoJobHash(ctx, d.id)
 	if err != nil {
 		return err
@@ -90,8 +90,13 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 		versions[r.CandidateID] = append(versions[r.CandidateID], PairCheck{JobHash: r.JobHash, CVHash: r.CvHash})
 	}
 	var batch []scopeCandidate
+	cut := false // today's cap left out some it would have checked
 	for _, id := range ids {
-		if len(batch) == min(autoJobCandidates, pairs) {
+		if len(batch) == autoJobCandidates {
+			break
+		}
+		if len(batch) == pairs {
+			cut = true
 			break
 		}
 		c, ok, err := s.scopeCandidate(ctx, tx, d.as, id, briefs[id].Title)
@@ -107,13 +112,17 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 		batch = append(batch, c)
 	}
 	if len(batch) > 0 {
-		if err := s.sendScope(ctx, tx, d.as.TenantID, ai, d.id, text, batch, len(ids), true); err != nil {
+		if err := s.sendScope(ctx, tx, d.as.TenantID, ai, d.id, text, hash, batch, len(ids), true); err != nil {
 			return err
 		}
 	}
-	if err := q.SetAutoJobHash(ctx, store.SetAutoJobHashParams{JobID: d.id, JobHash: hash}); err != nil {
-		return err
+	// Cut short by the cap: not done; the rest at a later hour (those sent
+	// are not sent again: the pairs are noted).
+	if !cut {
+		if err := q.SetAutoJobHash(ctx, store.SetAutoJobHashParams{JobID: d.id, JobHash: hash}); err != nil {
+			return err
+		}
 	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "matching.auto_checked", EntityType: "job_order", EntityID: d.id,
-		Changes: map[string]any{"pairs": len(batch)}})
+		Changes: map[string]any{"pairs": len(batch), "capReached": cut}})
 }

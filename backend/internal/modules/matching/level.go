@@ -85,8 +85,10 @@ var familyWords = map[string]string{
 		"sumber manusia|perekrutan",
 	famSales: "sales|marketing|business development|account manager|account executive|key account|brand|digital marketing|" +
 		"cmo|jualan|pemasaran|pembangunan perniagaan",
-	famEngineer: "engineer|engineering|mechanical|electrical|civil|chemical|process engineer|production|manufacturing|maintenance|" +
-		"structural|jurutera|kejuruteraan|mekanikal|elektrik",
+	// Engineer, engineering or jurutera alone names no function: software
+	// engineering is IT, an "Engineering Manager" may lead either.
+	famEngineer: "mechanical|electrical|civil|chemical|process engineer|production|manufacturing|maintenance|" +
+		"structural|mekanikal|elektrik|awam|kimia",
 	famOps:       "operations|supply chain|procurement|purchasing|logistics|warehouse|buyer|planner|operasi|perolehan|pembelian|logistik|gudang",
 	famLegal:     "legal|lawyer|counsel|advocate|solicitor|undang undang|peguam",
 	famAdmin:     "admin|administrative|administration|secretary|receptionist|clerk|pentadbiran|setiausaha|kerani",
@@ -164,21 +166,8 @@ func TitleLevel(title string) (level int, ok bool) {
 // TitleFamilies is the job function families a title names (none: it does not say).
 func TitleFamilies(title string) map[string]bool {
 	out := map[string]bool{}
-	found := findAll(title, familyPhrases)
-	for _, p := range found {
+	for _, p := range findAll(title, familyPhrases) {
 		out[p.value] = true
-	}
-	// "Software Engineer" is IT, not mechanical or electrical engineering.
-	if out[famIT] && out[famEngineer] {
-		onlyEngineer := true
-		for _, p := range found {
-			if p.value == famEngineer && p.words != "engineer" && p.words != "engineering" && p.words != "jurutera" {
-				onlyEngineer = false
-			}
-		}
-		if onlyEngineer {
-			delete(out, famEngineer)
-		}
 	}
 	return out
 }

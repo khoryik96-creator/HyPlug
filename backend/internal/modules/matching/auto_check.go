@@ -117,7 +117,14 @@ func (s *Service) autoRoom(ctx context.Context, tx pgx.Tx, tenantID string) (ai 
 	if err != nil || !set.Enabled {
 		return nil, 0, 0, false, err
 	}
-	today, err := store.New(tx).AutoPairsToday(ctx)
+	// Runs in parallel (several workers, the hourly check) would each read
+	// the whole of what is left today: one at a time, to the end of the
+	// transaction that spends it.
+	q := store.New(tx)
+	if err := q.LockAutoCheck(ctx); err != nil {
+		return nil, 0, 0, false, err
+	}
+	today, err := q.AutoPairsToday(ctx)
 	if err != nil {
 		return nil, 0, 0, false, err
 	}
@@ -132,7 +139,8 @@ func (s *Service) autoRoom(ctx context.Context, tx pgx.Tx, tenantID string) (ai 
 
 // queueProfileCheck notes a candidate whose CV was just read, to be checked
 // against the open jobs a few minutes later, unless the check cannot run
-// (no AI, off, the cap or limit reached) or they withdrew consent.
+// (no AI, off, the cap or limit reached) or they withdrew consent. autoRoom
+// takes the company's lock, so two CVs read at once queue one run.
 func (s *Service) queueProfileCheck(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error {
 	if _, _, _, ok, err := s.autoRoom(ctx, tx, tenantID); err != nil || !ok {
 		return err
@@ -178,6 +186,11 @@ func (s *Service) autoProfiles(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	}
 	next, err := q.NextAutoProfile(ctx)
 	if err != nil || len(next) == 0 {
+		return err
+	}
+	// Another run on its way checks them: one chain, not one per run that raced.
+	other, err := jobqueue.ActiveBesides(ctx, tx, []api.JobKind{api.JobKindMatchAutoProfiles}, "run", string(api.MatchAutoProfilesJobRunProfiles), job.ID)
+	if err != nil || other {
 		return err
 	}
 	at := next[0].Add(autoProfileDelay)

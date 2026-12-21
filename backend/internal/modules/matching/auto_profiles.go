@@ -29,8 +29,8 @@ type newProfile struct {
 
 // openJob is an open job a new profile may be checked against.
 type openJob struct {
-	id, text string
-	job      Job
+	id, text, version string
+	job               Job
 }
 
 func (s *Service) checkProfiles(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, due []string, pairs int, slots int64) error {
@@ -86,9 +86,9 @@ func (s *Service) checkProfiles(ctx context.Context, tx pgx.Tx, tenantID string,
 	// Each job's batch: the candidates it is among the closest jobs of, not yet read from the same texts.
 	byJob := map[string][]scopeCandidate{}
 	best := map[string]float64{}
-	text := map[string]string{}
+	text, version := map[string]string{}, map[string]string{}
 	for _, j := range jobs {
-		text[j.id] = j.text
+		text[j.id], version[j.id] = j.text, j.version
 	}
 	q := store.New(tx)
 	for id, f := range fits {
@@ -101,7 +101,7 @@ func (s *Service) checkProfiles(ctx context.Context, tx pgx.Tx, tenantID string,
 			for i, r := range rows {
 				versions[i] = PairCheck{JobHash: r.JobHash, CVHash: r.CvHash}
 			}
-			if Checked(versions, Hash(text[jf.JobID]), profiles[id].cvHash) {
+			if Checked(versions, version[jf.JobID], profiles[id].cvHash) {
 				continue
 			}
 			byJob[jf.JobID] = append(byJob[jf.JobID], profiles[id].scopeCandidate)
@@ -124,7 +124,7 @@ func (s *Service) checkProfiles(ctx context.Context, tx pgx.Tx, tenantID string,
 		sort.Slice(batch, func(a, b int) bool { return batch[a].id < batch[b].id })
 		for len(batch) > 0 && pairs > 0 && int64(batches) < slots {
 			n := min(len(batch), scopeBatch, pairs)
-			if err := s.sendScope(ctx, tx, tenantID, ai, jobID, text[jobID], batch[:n], n, true); err != nil {
+			if err := s.sendScope(ctx, tx, tenantID, ai, jobID, text[jobID], version[jobID], batch[:n], n, true); err != nil {
 				return err
 			}
 			batch, pairs, sent, batches = batch[n:], pairs-n, sent+n, batches+1
@@ -183,7 +183,7 @@ func (s *Service) openJobs(ctx context.Context, tx pgx.Tx, p authz.Principal) ([
 			continue
 		}
 		if text, ok := JobText(j); ok {
-			out = append(out, openJob{id: w.ID, text: text, job: j})
+			out = append(out, openJob{id: w.ID, text: text, version: JobVersion(j), job: j})
 		}
 	}
 	return out, nil

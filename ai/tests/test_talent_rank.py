@@ -108,7 +108,9 @@ def test_an_unreadable_answer_or_a_failing_provider_says_why() -> None:
 def test_the_prompt_weighs_level_and_function_first_and_asks_for_a_line() -> None:
     text = talent_rank.prompt(payload())
     assert "Weigh seniority level and job function first" in text
-    assert "two or more levels above or below the job" in text
+    assert "three or more levels above or below the job" in text
+    assert "two or more levels" not in text, "a one-step promotion is not ruled out"
+    assert "Two levels below the job is a stretch (40 to 60" in text
     assert "managing director whose CV" in text
     assert '"line"' in text
     assert '"summary"' in text, "a search asked for by someone gets its sourcing notes"
@@ -168,3 +170,25 @@ def test_the_ais_line_on_level_and_function_is_kept() -> None:
     out = run(FakeAI(answer), payload())
     assert out.results[0].line == "Too senior: managing director for a business analyst role"
     assert out.results[1].line is None
+
+
+def test_requirements_naming_compensation_budgets_or_years_are_kept_and_pay_is_not() -> None:
+    kept = (
+        "Compensation and benefits experience of 5+ years",
+        "SAP S/4HANA Finance hands-on for 3 years",
+        "Own the annual budget for 12 business units",
+        "Package configuration of SAP FI for 2 subsidiaries",
+    )
+    dropped = ("Salary: RM 8,000", "Budget: SGD 6,500 a month", "Gaji: 7000 sebulan", "Remuneration package")
+    job = payload()
+    job.requirements = "\n".join(
+        ("SAP FICO Business Analyst", *kept, *dropped, "Report to the finance manager")
+    )
+    text = talent_rank.prompt(job)
+    for line in kept:
+        assert line in text
+    for line in dropped:
+        assert line not in text
+    assert "8,000" not in text
+    assert "6,500" not in text
+    assert "Report to the finance manager" in text

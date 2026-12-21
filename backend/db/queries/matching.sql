@@ -179,6 +179,16 @@ INSERT INTO match_pair_check (tenant_id, job_id, candidate_id, job_hash, cv_hash
 VALUES (app_current_tenant(), @job_id, @candidate_id, @job_hash, @cv_hash, @automatic, @search_id)
 ON CONFLICT DO NOTHING;
 
+-- One automatic check at a time in a company: what it may still send today
+-- is read and spent under this lock (held to the end of the transaction).
+-- name: LockAutoCheck :exec
+SELECT pg_advisory_xact_lock(hashtextextended('match_auto:' || app_current_tenant(), 0));
+
+-- The pairs an AI answer that failed was sent: not checked after all, and
+-- not counted towards the day's cap.
+-- name: ForgetPairChecks :exec
+DELETE FROM match_pair_check WHERE search_id = @search_id;
+
 -- Every text version each of these candidates was checked from for a job.
 -- name: PairChecksForJob :many
 SELECT candidate_id, job_hash, cv_hash FROM match_pair_check

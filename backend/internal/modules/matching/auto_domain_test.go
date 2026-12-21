@@ -55,3 +55,27 @@ func TestWhenANewJobsTopPossibleCandidatesAreDue(t *testing.T) {
 	check, _ = AutoJobDue("h1", "h2")
 	assert.True(t, check, "its description changed")
 }
+
+// Only what a job asks for makes it a new job to check: its title,
+// description and ad; not its client's name, place or work type, nor a
+// salary line.
+func TestAJobsVersionIsWhatItAsksFor(t *testing.T) {
+	s := func(v string) *string { return &v }
+	base := Job{ID: "jo_1", Title: "SAP FICO Business Analyst", CompanyName: "Northwind Trading Sdn Bhd",
+		Location: s("Petaling Jaya"), WorkType: s("full_time"), Description: s("Configure SAP FI and CO.\nSalary: RM 9,000")}
+	v := JobVersion(base)
+	same := base
+	same.CompanyName, same.Location, same.WorkArrangement = "Northwind Holdings Berhad", s("Kuala Lumpur"), s("hybrid")
+	assert.Equal(t, v, JobVersion(same), "the client renamed, the place or arrangement changed")
+	same.Description = s("Configure SAP FI and CO.\nSalary: RM 10,000")
+	assert.Equal(t, v, JobVersion(same), "only its salary changed")
+	for _, changed := range []func(j *Job){
+		func(j *Job) { j.Title = "Senior SAP FICO Business Analyst" },
+		func(j *Job) { j.Description = s("Configure SAP FI and CO. Lead the S/4HANA migration.") },
+		func(j *Job) { j.AdText = s("Join our finance systems team.") },
+	} {
+		j := base
+		changed(&j)
+		assert.NotEqual(t, v, JobVersion(j))
+	}
+}
