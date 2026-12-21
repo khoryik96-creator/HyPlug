@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
+import { companyBenefitsKey } from "../api/keys";
 import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { clearFill, offerFill } from "./bola/bolaFill";
 import { CompanyBenefits } from "./CompanyBenefits";
@@ -52,6 +53,30 @@ describe("Bola's reading in the Benefits form", () => {
       ],
       preOffer: [{ key: "reference_check", applies: true }, { key: "health_screening", applies: null }],
     });
+  });
+
+  it("starts from a colleague's save made since the page was read, and saves on top of it only with its version", async () => {
+    let now = saved;
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok(now)));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(saved));
+    const { client } = renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind Trading Sdn Bhd" permissions={["companies:read", "companies:update"]} />);
+    await screen.findByText("14 days");
+    // A colleague saves meanwhile: fixed bonus changed, version 4.
+    now = { ...saved, version: 4, benefits: [saved.benefits[0], { ...saved.benefits[1], value: "14th month" }] } as typeof saved;
+    await new Promise((r) => setTimeout(r, 5));
+    act(() => { offerFill(reading); });
+
+    const form = await screen.findByRole("form", { name: "Benefits form" });
+    expect(within(form).getByLabelText<HTMLInputElement>("Fixed bonus: value").value, "the colleague's value, not the old copy").toBe("14th month");
+    // Another save while the form is open: Save still names the version the form was filled from (and so meets a conflict).
+    now = { ...now, version: 5 };
+    await act(async () => {
+      await client.refetchQueries({ queryKey: companyBenefitsKey("comp_1") });
+      await new Promise((r) => setTimeout(r, 20)); // the page shown with it
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toMatchObject({ version: 4 });
   });
 
   it("is not opened for someone who may not edit companies", async () => {

@@ -14,7 +14,7 @@ import { formatWhen } from "../labels";
 import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
 import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step } from "./benefitRows";
 import { fillFrom, type Marks } from "./benefitsFill";
-import { clearFill, useBenefitsFill } from "./bola/bolaFill";
+import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
 import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
@@ -40,6 +40,12 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
     queryKey: companyBenefitsKey(companyId),
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits", { params: { path: { companyId } } })),
   });
+  // The form opens with the benefits as saved since Bola's reading was handed over, never an older copy:
+  // a colleague's save meanwhile is what the form starts from (and its version what Save checks).
+  const fillAt = fill ? offeredAt(companyId) : 0;
+  const stale = fill !== undefined && saved.dataUpdatedAt < fillAt;
+  const { refetch, isFetching } = saved;
+  useEffect(() => { if (stale && !isFetching) void refetch(); }, [stale, isFetching, refetch]);
   const settings = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 60_000 });
   const list = (name: "company_benefits" | "pre_offer_process") => settings.data?.lists.find((l) => l.name === name);
   const data = saved.data;
@@ -49,7 +55,7 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   const benefits = rowsFor(list("company_benefits"), data.benefits, blankBenefit);
   const steps = rowsFor(list("pre_offer_process"), data.preOffer, blankStep);
   const canEdit = permissions.includes("companies:update");
-  if (fill && fill !== taken && canEdit) { setTaken(fill); setEditing(true); }
+  if (fill && fill !== taken && canEdit && !stale && !isFetching) { setTaken(fill); setEditing(true); }
   const bola = taken ? fillFrom(taken, data.grades, benefits, steps) : null;
   const done = benefits.filter((r) => filled(r.item)).length;
   const get = (format: keyof typeof TYPES) => {
@@ -150,11 +156,12 @@ function BenefitsView({ grades, benefits, steps, empty }: { grades: string[]; be
   );
 }
 
-function BenefitsForm({ companyId, version, grades: savedGrades, benefits, steps, marks, onDone }: {
+function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, benefits, steps, marks, onDone }: {
   companyId: string; version: number; grades: string[]; benefits: Row<Benefit>[]; steps: Row<Step>[]; marks?: Marks; onDone: () => void;
 }) {
   const [grades, setGrades] = useState(savedGrades);
   const [newGrade, setNewGrade] = useState("");
+  const [version] = useState(savedVersion); // the version the rows below were filled from: what Save checks
   const [b, setB] = useState(benefits.map((r) => ({
     ...r.item, value: r.item.value ?? "", remarks: r.item.remarks ?? "",
     differs: (r.item.byGrade ?? []).length > 0,
