@@ -30,12 +30,20 @@ const (
 // a move's stage. At most maxActions, in the AI's order.
 func ActionsFor(proposals []api.AssistantProposal, people []string) []api.AssistantAction {
 	out := []api.AssistantAction{}
+	searched := false
 	for _, p := range proposals {
 		if len(out) == maxActions {
 			break
 		}
 		if p.Kind == api.AssistantActionKindRemindMe {
 			if a, ok := remindMe(p); ok {
+				out = append(out, a)
+			}
+			continue
+		}
+		if p.Kind == api.AssistantActionKindSearch { // on no candidate: one search per answer (1.250.0)
+			if a, ok := searchAction(p); ok && !searched {
+				searched = true
 				out = append(out, a)
 			}
 			continue
@@ -64,6 +72,9 @@ func ActionsFor(proposals []api.AssistantProposal, people []string) []api.Assist
 			if job := clipRunes(strings.TrimSpace(deref(p.Job)), maxJob); job != "" {
 				a.Job = &job
 			}
+		case api.AssistantActionKindFolder: // put them in the folder named, else the chat's last (1.250.0)
+			a.Text = ""
+			a.Folder = folderNamed(p)
 		default:
 			continue
 		}
@@ -95,8 +106,9 @@ func clock(s string) bool {
 // proposed is the answer's actions as saved (JSON): Bola's proposals for
 // candidates of the answer's people; none for an answer already saved (or
 // forgotten: gone), a failed one, or one without proposals. ActionsFor drops
-// any kind but Bola's four: there is no export, download or file offer.
-func proposed(r api.AssistantAnsweredJob, people []string, gone bool) ([]byte, error) {
+// any kind but Bola's own: there is no export, download or file offer; and a
+// question asking to export gets no search (1.250.0).
+func proposed(r api.AssistantAnsweredJob, people []string, gone, exporting bool) ([]byte, error) {
 	empty := []byte("[]")
 	if gone || r.Actions == nil || len(*r.Actions) == 0 {
 		return empty, nil
@@ -104,7 +116,11 @@ func proposed(r api.AssistantAnsweredJob, people []string, gone bool) ([]byte, e
 	if v, err := r.Error.Get(); err == nil && v != "" {
 		return empty, nil
 	}
-	return json.Marshal(ActionsFor(*r.Actions, people))
+	acts := ActionsFor(*r.Actions, people)
+	if exporting {
+		acts = withoutSearches(acts)
+	}
+	return json.Marshal(acts)
 }
 
 // labelIndex is n-1 for "Candidate n" (any case, spaces around), else -1.
