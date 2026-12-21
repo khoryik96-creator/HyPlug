@@ -278,6 +278,8 @@ func NewModules(d Deps) *Modules {
 	graph := graphlimit.New(graphlimit.Share)
 	m.Emails.LimitGraphWith(graph)
 	m.Calendars.LimitGraphWith(graph)
+	// Outlook Mail's Accept / Tentative / Decline go through the calendar (1.247.0).
+	m.Emails.AnswerInvitationsWith(m.Calendars)
 	m.Identity.ConnectOutlookWith(outlookAtSignIn{m.Emails, m.Calendars}) // one Microsoft consent signs in and connects Outlook
 	m.Interviews.UseCalendar(m.Calendars)
 	m.Scheduling.UseCalendar(m.Calendars)

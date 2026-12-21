@@ -239,6 +239,12 @@ is waiting for, such as Disconnect, never queues behind them). A job reads data
 the reader may not see only through `database.AsSystem`, inside the same
 transaction, so it never waits on its own row locks.
 
+Outlook Mail answers meeting invitations through this connection
+(`Module.AnswerInvitation`, 1.247.0): it checks the connection is the
+mailbox's own Microsoft account, posts the answer to Graph, then asks for a
+refresh, so an accepted meeting shows here once (rows are keyed by the Outlook
+event) and a declined one leaves.
+
 All personal event data and credentials are protected by tenant and user RLS,
 even from agency owners. Schedulers read only separate intervals/health rows,
 never event titles, notes, attendees or tokens. Personal endpoints refuse API

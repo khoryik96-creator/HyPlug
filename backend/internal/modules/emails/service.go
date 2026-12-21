@@ -31,6 +31,7 @@ type Service struct {
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	zips        *zipSlots           // Download all zips being made (outlook_attachments_zip.go)
 	graph       *graphlimit.Limiter // each mailbox's turns with Microsoft, shared with the calendar (LimitGraphWith)
+	invitations Invitations         // answers meeting invitations in the calendar (AnswerInvitationsWith)
 }
 
 const templateNameIndex = "email_template_name_idx"
