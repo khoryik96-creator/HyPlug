@@ -1,0 +1,166 @@
+// Help topics on Bola, what is on the screen, What's new and targets and the
+// forecast (1.242.0): Bola answers "how do I…" and "what is this icon?" from
+// these (howTo.ts), so they name things as the screens do. Summarised from
+// docs/features.md and the components they describe (bola/, CandidateBanner,
+// Documents, whatsNew/, TargetSettings, ForecastBoard).
+import type { HelpTopic } from "./help";
+
+const BOLA: HelpTopic = {
+  id: "bola",
+  title: "Ask Bola",
+  summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help",
+  needs: ["assistant:use"],
+  links: [],
+  sections: [
+    {
+      heading: "Bola's ball",
+      points: [
+        "Bola is the small round, colourful ball in the top bar, between the search and Outlook. Double-click it (double-tap on a phone, or Enter) to open the chat; double-click again, ✕ (Back to a ball) or Escape makes it a ball again.",
+        "Drag the ball out of the top bar and let go to throw it: it rests where it stops and the chat opens on that side. It steps aside from the page's labels and buttons so it never covers them. Drop it on the top bar to put it back.",
+        "A red dot on the ball means something on your Today list needs you; a note under it says what, with Show to open the chat.",
+        "In the chat, the arrow moves it to the other side, and Minimise folds it to a small bar at the bottom.",
+      ],
+    },
+    {
+      heading: "The Bola icon beside a name or file",
+      points: [
+        "The small round Bola icon (a little orb) beside a candidate's, company's or contact's name, and beside each CV in a candidate's CV and files list, is a handle: drag it onto Bola's ball, or into the open chat, to ask about that record.",
+        "A candidate or a CV is summarised and matched to your open jobs; a job finds candidates; a company or contact gets its own question (how we are doing with the client, what roles the contact is hiring for). A record's link, or one folder row, can be dropped too, one at a time.",
+        "It works on a computer only, not on a phone, and only for those who may use Bola. Bola reads only what you may see, never salaries, contact details or names.",
+      ],
+    },
+    {
+      heading: "What to ask",
+      points: [
+        "Ask about your work (who needs a call today, where a job stands), about a candidate by name or the one you have open, or about the job, company or contact on your screen. Bola reads only the records you may see.",
+        "Say open and a name to go to a candidate, job, company or contact. Type /find and a name, email or phone to search HyPlug without the AI.",
+        "Ask how to do something in HyPlug, or what something on the screen is (\"how do I add my email signature?\", \"what is the badge beside the name?\"): Bola answers from this Help.",
+        "The microphone (for those who may dictate) asks a question aloud. The speaker in the chat's header reads answers aloud.",
+      ],
+    },
+    {
+      heading: "What Bola does and does not do",
+      points: [
+        "Bola may offer Add note, Set reminder or Move for a candidate, and \"remind me…\" gets a Remind me card. Nothing happens until you press the card.",
+        "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings or click anything for you, and it never sends anything or rejects anyone.",
+        "Chat messages are kept 30 days, then deleted. Only you see your chat.",
+      ],
+    },
+    {
+      heading: "Owl, in the LinkedIn companion",
+      points: [
+        "Owl is the same chat in the LinkedIn companion's side panel: what you ask in one shows in the other. Read page sends the page in front with your question.",
+        "Install the companion from Settings › LinkedIn companion.",
+      ],
+    },
+  ],
+};
+
+const SCREEN: HelpTopic = {
+  id: "screen",
+  title: "What's on the screen",
+  summary: "What the icons, badges and colours on a page mean: the Bola icon, a candidate's status and work band, the files list.",
+  words: "icon icons badge badges dot orb ball bubble indicator marker handle symbol colour color band stripe label status tag chip purple round thing beside next to name file what does this mean",
+  links: [],
+  sections: [
+    {
+      heading: "The Bola icon beside a name or file",
+      needs: ["assistant:use"],
+      points: [
+        "The small round Bola icon beside a record's name, or beside a CV in the files list, is a handle: drag it onto Bola's ball (or into the open chat) and Bola summarises the candidate or CV and matches it to your open jobs; a job finds candidates; a company or contact gets its own question. Computer only.",
+        "Bola's own ball sits in the top bar: double-click it to chat, drag it to throw or move it.",
+      ],
+    },
+    {
+      heading: "A candidate's banner",
+      needs: ["candidates:read"],
+      points: [
+        "The status badge beside the name (LOOKING OUT, PASSIVE, NOT LOOKING, PLACED, or NOT SET) is where the candidate stands; it colours the whole card: yellow, green, pink, purple, or grey when not set. Those who may change it pick it from the badge, and the date beside it says since when.",
+        "The coloured band down the card's right edge is their right to work: Local (green), PR (purple), Spouse visa, RP-T or Expat (blue), Needs pass (red) or Not known (grey). Change it in Details.",
+        "The line under the name shows the jobs they are on now and the last contact with them (\"Last contact: … by …\").",
+        "Click an email or phone number to copy it; the WhatsApp button beside the phone opens a chat. A dashed box with + Add asks to be filled in; Restricted means your role may not see that salary.",
+      ],
+    },
+    {
+      heading: "A candidate's CV and files",
+      needs: ["candidates:read"],
+      points: [
+        "Files are grouped as From the candidate, Formatted and References. Main CV marks the one used first; under each name it says where it came from (Their CV, JobStreet, LinkedIn…), when it was added and how far reading it got.",
+        "⋯ beside a file has its downloads, Make this the main CV, Tag as a formatted CV and Move to Bin.",
+      ],
+    },
+    {
+      heading: "The top bar",
+      points: [
+        "The number beside HyPlug's name (v1.242.0, for example) is the version you run; What's new beside it lists what changed in each update.",
+        "Your name opens your menu: Your account, Settings, Help and Sign out. The bell lists what needs you.",
+      ],
+    },
+  ],
+};
+
+const WHATS_NEW: HelpTopic = {
+  id: "whats-new",
+  title: "What's new",
+  summary: "What changed in each update, and which version you run.",
+  words: "whats new what's new update updates version versions release changelog changes latest new features reload link",
+  links: [],
+  sections: [
+    {
+      heading: "After an update",
+      points: [
+        "After HyPlug is updated, a What's new panel above the page lists what changed since you last looked. Got it closes it; See all shows every update.",
+        "What's new beside the version number, after HyPlug's name in the top bar, opens the whole list any time, newest first.",
+        "When a newer HyPlug is ready while a tab is open, a notice asks you to reload: save what you are working on, then press Reload (or Later).",
+        "Ask Bola \"what's new?\" for the latest changes in a few words.",
+      ],
+    },
+  ],
+};
+
+const FORECAST: HelpTopic = {
+  id: "forecast",
+  title: "Targets and forecast",
+  summary: "Activity targets for calls, CVs sent and interviews, and the revenue forecast from the pipeline.",
+  words: "target targets kpi kpis goal goals activity forecast forecasting revenue pipeline weight weights billing fees expected typed type over board",
+  needs: ["reports:read", "reports.settings:manage", "reports.forecast:read"],
+  links: [{ label: "Targets & forecast", href: "#/settings/targets" }, { label: "Reports", href: "#/reports" }],
+  sections: [
+    {
+      heading: "Your activity against targets",
+      needs: ["reports:read"],
+      points: [
+        "Your activity, on the Dashboard and the Reports page, counts your candidate calls, client calls, client meetings, internal interviews, CVs sent, interviews and placements, each with a bar towards its target.",
+        "Choose Week or Month; ‹ and › go back and forward, This week comes back to today, and Custom counts days of your own (without targets). Click a number to see what is behind it.",
+      ],
+    },
+    {
+      heading: "Set the targets",
+      needs: ["reports.settings:manage"],
+      points: [
+        "Settings › Targets & forecast › Activity targets: Per week or Per month, one row for everyone and a row per person (a person's own target replaces everyone's). Leave a box empty for no target.",
+        "Under Revenue forecast there, set for each stage how much of the fee it counts as and the month the fee is expected, then press Save targets and weights.",
+      ],
+    },
+    {
+      heading: "The revenue forecast",
+      needs: ["reports.forecast:read"],
+      points: [
+        "More › Reports, Revenue forecast: the fees expected from candidates at Submitted, Interview, Offer and Placed, each at its stage's share, by month and by recruiter. Candidates with no fee to go by are listed apart.",
+        "It also needs permission to see fees. Each recruiter's candidates, under it, lists every candidate behind the forecast.",
+      ],
+    },
+    {
+      heading: "Typing over a forecast",
+      needs: ["reports.forecast:update"],
+      points: [
+        "On the Reports page, in Your candidates in the forecast (or Each recruiter's candidates), press Type a forecast or Change on a candidate's row, type the amount and Save; Reset puts back the worked-out one.",
+        "A typed forecast is marked typed and holds until the candidate is moved on the pipeline. It also needs permission to see fees and job salary budgets, which owners and admins have by default.",
+      ],
+    },
+  ],
+};
+
+/** The topics on Bola and the screen, What's new and targets: one of the tool topics (topicsTools.ts). */
+export const BOLA_TOPICS: HelpTopic[] = [BOLA, SCREEN, WHATS_NEW, FORECAST];

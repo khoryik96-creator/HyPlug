@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.242.0
+
+- Ask Bola how to do something in HyPlug, or what something on the screen is, such as "how do I add my email signature?" or "what is the Bola icon beside the name?". It answers in a few steps from HyPlug's Help, and tells you when your role can't do it. Owl answers these too.
+- Help has new pages on Ask Bola, What's on the screen, What's new and Targets and forecast, and some menu paths in Help were corrected (Settings › Team › Invite someone, Settings › Problems).
+
 ## 1.240.0
 
 - Find HR people searches LinkedIn by the company's saved LinkedIn page, so a company LinkedIn names differently no longer stops it. After you press Find HR people the page always ends with results or a clear message. Update the LinkedIn companion to 1.24.0.

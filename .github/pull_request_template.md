@@ -11,5 +11,6 @@
 - [ ] New migrations only (committed migrations are never edited)
 - [ ] Sensitive data (salary, identity documents) stays behind its permission, including in logs, audit entries and AI prompts
 - [ ] Docs updated if the architecture, a module's purpose or a workflow changed
+- [ ] A screen change updates its Help topic (web/src/help: Bola answers how-to questions from it)
 - [ ] The whole branch diff was code-reviewed on this branch and its findings fixed here (AGENTS.md rule 14)
 - [ ] `docs/whats-new.md` has this VERSION's entry: what changed for recruiters and, if useful, what to check

@@ -39,6 +39,11 @@ describe("openAsk", () => {
       expect(openAsk(words), words).toBeNull();
     }
   });
+
+  it("leaves a how-to to the AI, with HyPlug's Help (1.242.0)", () => {
+    expect(openAsk("show me how to add a job")).toBeNull();
+    expect(openAsk("show me how to export placements")).toBeNull();
+  });
 });
 
 describe("pickOpen", () => {

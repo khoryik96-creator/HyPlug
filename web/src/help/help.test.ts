@@ -33,7 +33,7 @@ describe("help topics", () => {
   it("covers the main things a recruiter asks about", () => {
     const all = ids(HELP_TOPICS);
     for (const id of ["add-candidates", "search", "jobs-pipeline", "interviews-calendar", "offers-placements", "emails", "whatsapp",
-      "folders", "duplicates", "notifications", "exports", "reports", "team-roles"]) expect(all).toContain(id);
+      "folders", "duplicates", "notifications", "exports", "reports", "team-roles", "bola", "screen", "whats-new", "forecast"]) expect(all).toContain(id);
   });
 });
 
@@ -67,6 +67,13 @@ describe("what each role sees", () => {
     expect(opens("#/claims", ["claims:approve"]), "approvers who do not claim").toBe(true);
   });
 
+  it("shows targets and the forecast only to those with reports, and typing over one only to those who may", () => {
+    expect(ids(visibleTopics(HELP_TOPICS, VIEWER))).not.toContain("forecast");
+    const recruiter = visibleTopics(HELP_TOPICS, [...VIEWER, "reports:read", "reports.forecast:update"]).find((t) => t.id === "forecast");
+    expect(recruiter?.sections.map((s) => s.heading)).toEqual(["Your activity against targets", "Typing over a forecast"]);
+    expect(visibleTopics(HELP_TOPICS, OWNER).find((t) => t.id === "forecast")?.sections).toHaveLength(4);
+  });
+
   it("tells someone who cannot set up the AI who can", () => {
     const ai = (p: Permission[]) => visibleTopics(HELP_TOPICS, p).find((t) => t.id === "ai")?.sections.map((s) => s.heading);
     expect(ai(VIEWER)).not.toContain("Switch it on");
@@ -93,6 +100,8 @@ describe("searching the help", () => {
   });
 
   it("puts topics named by the words first", () => {
+    expect(found("forecast")[0]).toBe("forecast");
+    expect(found("bola")[0]).toBe("bola");
     expect(found("export")[0]).toBe("exports");
     expect(found("folders")[0]).toBe("folders");
     expect(found("morning email")[0]).toBe("notifications");

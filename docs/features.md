@@ -1389,6 +1389,24 @@ its version, only Bola's when asked about Bola, never a change that is not
 there. Other questions send nothing extra; beside a page in the companion it
 is never sent.
 
+Bola **answers how-to questions** (1.242.0): "how do I add my email
+signature?", "can I export my candidates?", "where do I set the targets?" or
+"what is the Bola icon beside the name?" (in HyPlug, and in Owl with or
+without Read page) takes the in-app Help topics that match it along, at most
+three with two parts each (`web/src/help/howToAsks.ts` decides it asks,
+`howTo.ts` picks the parts by their words and synonyms: resume, Excel, KPI,
+icon, dot, orb, badge…). HyPlug, from the asker's role as the company set it
+in Roles and access, marks each part they may or may not use and sends no
+steps for one they may not; Bola answers from those parts only, in a few
+steps naming the screens as Help does, says when their role cannot and who
+can change it, and says it does not know (pointing to Help) when Help does
+not cover it. A question about a record or a search sends nothing extra;
+"how do I find candidates for…" is explained, not run as a search. The audit
+keeps the topics' ids, never their text. Help has topics on Bola, What's on
+the screen (the Bola icon, a candidate's status badge and work band, the
+files list, the top bar), What's new and Targets and forecast, and a test
+keeps its "Settings › …" paths to the Settings menu's pages and headings.
+
 Bola **reminds you** (1.234.0): typed or said through the chat's microphone,
 "remind me in 3 days to call the client", "remind me on Thursday at 3pm to
 talk to the team about the Q1 plan" or "next week, remind me to review the

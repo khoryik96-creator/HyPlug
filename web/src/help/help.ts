@@ -60,14 +60,15 @@ export function visibleTopics(topics: readonly HelpTopic[], permissions: readonl
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-const stopWords = new Set(
+export const stopWords = new Set(
   "a an i me my can could how do does where what who which want to the for in on of and with is it are be".split(" "),
 );
 
-const wordsOf = (text: string) => normalize(text).split(" ").filter(Boolean);
+/** The words of a text, as search reads them (no case, accents or punctuation). */
+export const wordsOf = (text: string) => normalize(text).split(" ").filter(Boolean);
 
 /** How well one search word matches a list of words: whole word 2, its start 1. */
-function hit(token: string, words: string[]): number {
+export function hit(token: string, words: string[]): number {
   if (words.includes(token)) return 2;
   return words.some((w) => w.startsWith(token)) ? 1 : 0;
 }
