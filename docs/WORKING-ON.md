@@ -19,6 +19,14 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Send to HyPlug: MigratorX uploads the JobAdder export and HyPlug imports it by itself (next free version at merge)
+- Who: Claude (account B), session "JobAdder migration tool" (MigratorX)
+- Branch: claude/jobadder-send (HyPlug); MigratorX main
+- Touches: jobadder module (an upload of the export, a queued archive-only import, transfer codes), contracts/modules/jobadder.yaml,
+  a new migration, Settings > JobAdder import (web), internal/app wiring; MigratorX's Send to HyPlug button and a faster extraction
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress
+- Next: build, test, review, merge; then the owner sends the export from MigratorX instead of running hp jobadder-import by hand.
 
 ### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
