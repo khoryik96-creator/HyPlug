@@ -132,3 +132,19 @@ func (a matchingMeaning) ForJob(ctx context.Context, tx pgx.Tx, p authz.Principa
 	}
 	return found, err
 }
+
+// ForJobAmong reads only these candidates for a job: a new profile against the open jobs (1.249.0).
+func (a matchingMeaning) ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (matching.MeaningFound, error) {
+	if strings.TrimSpace(title) == "" {
+		title, _, _ = strings.Cut(strings.TrimSpace(text), "\n")
+	}
+	res, err := a.meaning.Rank(ctx, tx, p, meaning.Ask{Title: title, Body: text, Within: among, Limit: len(among)})
+	found := matching.MeaningFound{Outcome: res.Outcome, Matches: make([]matching.MeaningMatch, len(res.Found)), NotMatched: map[string]bool{}}
+	for i, r := range res.Found {
+		found.Matches[i] = matching.MeaningMatch{CandidateID: r.CandidateID, Score: r.Score, Why: r.Why}
+	}
+	for _, id := range res.NotMatched {
+		found.NotMatched[id] = true
+	}
+	return found, err
+}

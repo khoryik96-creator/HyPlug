@@ -80,6 +80,8 @@ type Deps struct {
 	// meaning), the job's words found in CVs counted too. Nil: by words only.
 	Meaning interface {
 		ForJob(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, exclude []string, words []CVHit, limit int) (MeaningFound, error)
+		// ForJobAmong reads only these candidates for a job (a new profile against the open jobs, 1.249.0).
+		ForJobAmong(ctx context.Context, tx pgx.Tx, p authz.Principal, title, text string, among []string) (MeaningFound, error)
 	}
 	// AI is the AI provider the company uses (aiproviders).
 	AI interface {
@@ -130,5 +132,5 @@ func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 // JobHandlers returns the handlers for this module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindMatchScored: m.service.scored, api.JobKindTalentRanked: m.service.talentRanked,
-		api.JobKindTalentSearchWritten: m.service.searchWritten}
+		api.JobKindTalentSearchWritten: m.service.searchWritten, api.JobKindMatchAutoProfiles: m.service.autoProfiles}
 }

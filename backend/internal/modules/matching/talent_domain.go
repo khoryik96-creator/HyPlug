@@ -91,6 +91,7 @@ type TalentResult struct {
 	Verdict     string   `json:"verdict"`
 	Reasons     []string `json:"reasons"`
 	Gaps        []string `json:"gaps"`
+	Line        string   `json:"line,omitempty"` // one line on their level and job function (1.249.0)
 }
 
 // TalentResults checks the AI's ranking against who it was sent (C1 is
@@ -114,7 +115,9 @@ func TalentResults(sent []string, ranked []api.TalentRanked) []TalentResult {
 		if !r.Verdict.Valid() {
 			verdict = verdictFor(fit)
 		}
-		out = append(out, TalentResult{CandidateID: id, Fit: fit, Verdict: verdict, Reasons: cleanList(r.Reasons), Gaps: cleanList(r.Gaps)})
+		line, _ := r.Line.Get()
+		out = append(out, TalentResult{CandidateID: id, Fit: fit, Verdict: verdict, Reasons: cleanList(r.Reasons), Gaps: cleanList(r.Gaps),
+			Line: clipLine(line)})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Fit > out[j].Fit })
 	return out
@@ -129,6 +132,15 @@ func verdictFor(fit int) string {
 	default:
 		return string(api.TalentVerdictWeak)
 	}
+}
+
+// clipLine tidies the AI's one line (at most 300 characters, "" for none).
+func clipLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 300 {
+		s = strings.TrimSpace(string(r[:299])) + "…"
+	}
+	return s
 }
 
 func cleanList(in []string) []string {

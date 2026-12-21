@@ -30,6 +30,7 @@ type Suggestion struct {
 	Scope      *ScopeResult     // the AI scope check's reading (nil: not checked)
 	TurnedDown *ClientRejection // the latest time this job's client turned them down
 	UpdatedAt  time.Time        // their profile's last change
+	Mismatch   *string          // why the level and function guard pushed them down (nil: it did not)
 }
 
 // WhenAdded scores a candidate just put on a job, in the caller's
@@ -39,13 +40,18 @@ func (m *Module) WhenAdded(ctx context.Context, tx pgx.Tx, tenantID string, a Ap
 }
 
 // WhenCVRead scores a candidate's open jobs again once a new CV of theirs
-// has been read, in the caller's transaction (a hook of the documents module).
+// has been read, and has the AI check them against the closest open jobs a
+// few minutes later (1.249.0: a new profile, or a new CV), in the caller's
+// transaction (a hook of the documents module).
 func (m *Module) WhenCVRead(ctx context.Context, tx pgx.Tx, tenantID, candidateID string) error {
 	apps, err := m.service.deps.Applications.OpenOfCandidate(ctx, tx, candidateID)
 	if err != nil {
 		return err
 	}
-	return m.service.autoScore(ctx, tx, tenantID, apps)
+	if err := m.service.autoScore(ctx, tx, tenantID, apps); err != nil {
+		return err
+	}
+	return m.service.queueProfileCheck(ctx, tx, tenantID, candidateID)
 }
 
 // autoScore queues a score for each application, as the app (not a person),

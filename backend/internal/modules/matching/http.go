@@ -60,7 +60,7 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 	for i, s := range got.Items {
 		item := api.MatchSuggestion{
 			CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: ShownRank(s.Rank), Snippet: s.Snippet,
-			Why: apiconv.OrNull(s.Why),
+			Why: apiconv.OrNull(s.Why), Mismatch: apiconv.OrNull(s.Mismatch),
 		}
 		if !s.UpdatedAt.IsZero() {
 			item.CvUpdatedAt = apiconv.OrNull(&s.UpdatedAt)
@@ -68,6 +68,7 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 		if r := s.Scope; r != nil {
 			item.Scope = apiconv.OrNull(&api.ScopeResult{
 				Fit: r.Fit, Verdict: api.TalentVerdict(r.Verdict), Reasons: orNone(r.Reasons), Gaps: orNone(r.Gaps), CheckedAt: r.CheckedAt,
+				Line: apiconv.OrNull(nonBlank(r.Line)),
 			})
 		}
 		if t := s.TurnedDown; t != nil {
@@ -140,4 +141,28 @@ func nonNil(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+// GetMatchAutoCheck handles GET /v1/matches/auto-check.
+func (h *HTTP) GetMatchAutoCheck(ctx context.Context, _ api.GetMatchAutoCheckRequestObject) (api.GetMatchAutoCheckResponseObject, error) {
+	got, err := h.svc.AutoCheckSettings(ctx, authz.MustFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetMatchAutoCheck200JSONResponse(autoCheckToAPI(got)), nil
+}
+
+// PutMatchAutoCheck handles PUT /v1/matches/auto-check.
+func (h *HTTP) PutMatchAutoCheck(ctx context.Context, req api.PutMatchAutoCheckRequestObject) (api.PutMatchAutoCheckResponseObject, error) {
+	b := req.Body
+	got, err := h.svc.SetAutoCheck(ctx, authz.MustFromContext(ctx), b.Enabled, b.DailyPairs, b.Version)
+	if err != nil {
+		return nil, err
+	}
+	return api.PutMatchAutoCheck200JSONResponse(autoCheckToAPI(got)), nil
+}
+
+func autoCheckToAPI(a AutoCheck) api.MatchAutoCheck {
+	return api.MatchAutoCheck{Enabled: a.Enabled, DailyPairs: a.DailyPairs, CheckedToday: a.CheckedToday, AiOn: a.AIOn,
+		Version: a.Version, UpdatedAt: apiconv.OrNull(a.UpdatedAt)}
 }

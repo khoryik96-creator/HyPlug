@@ -155,3 +155,56 @@ SELECT job_id, found_at FROM match_alert
 WHERE candidate_id = @candidate_id
 ORDER BY found_at DESC, job_id
 LIMIT 50;
+
+-- The AI checks new profiles against open jobs by itself (1.249.0).
+-- name: GetAutoSetting :many
+SELECT enabled, daily_pairs, version, updated_at FROM match_auto_setting;
+
+-- name: InsertAutoSetting :execrows
+INSERT INTO match_auto_setting (tenant_id, enabled, daily_pairs, version, updated_by)
+VALUES (app_current_tenant(), @enabled, @daily_pairs, 1, app_current_user())
+ON CONFLICT (tenant_id) DO NOTHING;
+
+-- name: UpdateAutoSetting :execrows
+UPDATE match_auto_setting SET enabled = @enabled, daily_pairs = @daily_pairs, version = version + 1,
+  updated_by = app_current_user(), updated_at = now()
+WHERE version = @version;
+
+-- The pairs checked by themselves in the last 24 hours (the day's cap).
+-- name: AutoPairsToday :one
+SELECT count(*)::int FROM match_pair_check WHERE automatic AND checked_at > now() - interval '24 hours';
+
+-- name: AddPairCheck :exec
+INSERT INTO match_pair_check (tenant_id, job_id, candidate_id, job_hash, cv_hash, automatic, search_id)
+VALUES (app_current_tenant(), @job_id, @candidate_id, @job_hash, @cv_hash, @automatic, @search_id)
+ON CONFLICT DO NOTHING;
+
+-- Every text version each of these candidates was checked from for a job.
+-- name: PairChecksForJob :many
+SELECT candidate_id, job_hash, cv_hash FROM match_pair_check
+WHERE job_id = @job_id AND candidate_id = ANY(@candidate_ids::text[]);
+
+-- name: QueueAutoProfile :exec
+INSERT INTO match_auto_profile (tenant_id, candidate_id) VALUES (app_current_tenant(), @candidate_id)
+ON CONFLICT (tenant_id, candidate_id) DO UPDATE SET queued_at = now();
+
+-- The candidates waiting at least that long, the longest first; and when the next one is due.
+-- name: DueAutoProfiles :many
+SELECT candidate_id FROM match_auto_profile WHERE queued_at <= @before ORDER BY queued_at, candidate_id LIMIT @row_limit
+   FOR UPDATE SKIP LOCKED;
+
+-- name: NextAutoProfile :many
+SELECT queued_at FROM match_auto_profile ORDER BY queued_at LIMIT 1;
+
+-- name: DoneAutoProfiles :exec
+DELETE FROM match_auto_profile WHERE candidate_id = ANY(@candidate_ids::text[]);
+
+-- name: ClearAutoProfiles :exec
+DELETE FROM match_auto_profile;
+
+-- name: AutoJobHash :many
+SELECT job_hash FROM match_auto_job WHERE job_id = @job_id;
+
+-- name: SetAutoJobHash :exec
+INSERT INTO match_auto_job (tenant_id, job_id, job_hash) VALUES (app_current_tenant(), @job_id, @job_hash)
+ON CONFLICT (tenant_id, job_id) DO UPDATE SET job_hash = excluded.job_hash, checked_at = now();

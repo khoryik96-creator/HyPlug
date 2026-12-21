@@ -31,19 +31,24 @@ func TestDueForWatchTakesTheNeverCheckedFirstThenTheLongestWaiting(t *testing.T)
 
 func TestAlertableIsAStrongOrGoodMatchOrAStrongFitNotOneTheClientTurnedDown(t *testing.T) {
 	why := func(s api.MeaningWhyStrength) *api.MeaningWhy { return &api.MeaningWhy{Strength: s} }
-	scope := func(v api.TalentVerdict) *ScopeResult {
-		return &ScopeResult{TalentResult: TalentResult{Verdict: string(v)}}
+	scope := func(fit int) *ScopeResult {
+		return &ScopeResult{TalentResult: TalentResult{Fit: fit, Verdict: verdictFor(fit)}}
 	}
+	far := "Far more senior: Managing Director for a Business Analyst role"
 	items := []Suggestion{
 		{CVHit: CVHit{CandidateID: "strong"}, Why: why(api.MeaningWhyStrengthStrong)},
 		{CVHit: CVHit{CandidateID: "good"}, Why: why(api.MeaningWhyStrengthGood)},
 		{CVHit: CVHit{CandidateID: "partly"}, Why: why(api.MeaningWhyStrengthPossible)},
 		{CVHit: CVHit{CandidateID: "words"}, ByWords: true},
-		{CVHit: CVHit{CandidateID: "ai"}, Scope: scope(api.TalentVerdictStrong)},
-		{CVHit: CVHit{CandidateID: "ai-weak"}, Why: why(api.MeaningWhyStrengthPossible), Scope: scope(api.TalentVerdictWeak)},
+		{CVHit: CVHit{CandidateID: "ai"}, Scope: scope(88)},
+		{CVHit: CVHit{CandidateID: "ai-70"}, Scope: scope(70)},
+		{CVHit: CVHit{CandidateID: "ai-weak"}, Why: why(api.MeaningWhyStrengthPossible), Scope: scope(30)},
+		{CVHit: CVHit{CandidateID: "ai-says-no"}, Why: why(api.MeaningWhyStrengthStrong), Scope: scope(25)},
+		{CVHit: CVHit{CandidateID: "other-level"}, Why: why(api.MeaningWhyStrengthStrong), Mismatch: &far},
 		{CVHit: CVHit{CandidateID: "turned"}, Why: why(api.MeaningWhyStrengthStrong), TurnedDown: &ClientRejection{JobTitle: "Earlier"}},
 	}
-	assert.Equal(t, []string{"strong", "good", "ai"}, Alertable(items))
+	assert.Equal(t, []string{"strong", "good", "ai", "ai-70"}, Alertable(items),
+		"the AI's reading stands over meaning's; meaning's at another level or function is no alert")
 	assert.Empty(t, Alertable(nil))
 }
 

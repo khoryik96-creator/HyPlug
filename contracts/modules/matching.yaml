@@ -18,6 +18,9 @@ x-module:
     matching:create:
       description: Ask the AI to score how well candidates fit their jobs (uses the AI allowance).
       roles: [owner, admin, recruiter, sourcer]
+    matching:manage:
+      description: Turn the AI's automatic check of new CVs against open jobs on or off, and set how many it checks a day (Settings › AI).
+      roles: [owner, admin]
   errorCodes:
     MATCHING_OFF:
       status: 409
@@ -63,6 +66,15 @@ x-module:
         Bola's alerts (1.218.0): check a company's open and on-hold jobs, those not checked in the last hour, for new
         possible candidates, each as the job's owner, and note who is found as a strong or good match once each (a job's
         first check notes who is there already, with no alert). Queued by the worker's hourly upkeep (Go worker).
+    match.auto_profiles:
+      queue: core
+      payload: MatchAutoProfilesJob
+      priority: low
+      description: >
+        Check new profiles against the open jobs (1.249.0): each candidate whose CV was read a few minutes ago (a new
+        profile, or a new CV) is compared with the company's open jobs by meaning and words, and the closest jobs, at most
+        10, are sent to the AI with them, one AI candidate search per job (as the job's scope check), unless the AI has
+        checked that pair from the same CV and job text, the setting is off, today's cap or the AI limit is reached (Go worker).
     talent.write_search:
       queue: ai
       payload: TalentWriteSearchJob
@@ -178,6 +190,47 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/MatchingUnavailable' }
         '429': { $ref: '#/components/responses/MatchingLimitReached' }
+
+  /v1/matches/auto-check:
+    get:
+      operationId: getMatchAutoCheck
+      tags: [matching]
+      summary: Whether the AI checks new CVs against the open jobs by itself, and its daily cap
+      x-permission: matching:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchAutoCheck' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: putMatchAutoCheck
+      tags: [matching]
+      summary: Turn the AI's automatic check of new CVs against open jobs on or off, and set its daily cap
+      description: >
+        On (the default), a profile made from a CV (any way), or a candidate's new CV, is checked by the
+        AI against the open jobs closest to it by meaning and words (at most 10), and a newly opened job,
+        or one whose description changed, has its top 20 possible candidates checked. Each candidate and
+        job pair is checked once for the same CV and job text, at most dailyPairs pairs a day; nothing is
+        sent once the AI limit is reached, nor without an AI provider.
+      x-permission: matching:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MatchAutoCheckUpdate' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchAutoCheck' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/matches/dismissals:
     put:
@@ -564,6 +617,7 @@ components:
         searchId: { $ref: '#/components/schemas/TalentSearchId' }
         requirements: { type: string, maxLength: 24000, description: "The JD (without salary), or the boolean and filters when there is none." }
         strict: { type: boolean }
+        lean: { type: boolean, default: false, description: "Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean." }
         candidates: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/TalentCandidate' } }
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]
@@ -578,6 +632,11 @@ components:
         verdict: { $ref: '#/components/schemas/TalentVerdict' }
         reasons: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/TalentNote' } }
         gaps: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/TalentNote' } }
+        line:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: 'One line on their level and job function against the job''s, e.g. "Too senior: managing director for a business analyst role".'
     TalentNote: { type: string, maxLength: 400, description: "A reason or a gap, in a sentence." }
     TalentRequirement: { type: string, maxLength: 200, description: "A must-have or nice-to-have the AI read in the job." }
     TalentRankedJob:
@@ -726,6 +785,13 @@ components:
           allOf: [{ $ref: '#/components/schemas/ClientTurnedDown' }]
           nullable: true
         cvUpdatedAt: { type: string, format: date-time, nullable: true, description: "When their profile last changed." }
+        mismatch:
+          type: string
+          nullable: true
+          description: >
+            Why they were pushed down the list, with no AI: their level (read from their current
+            title) is two or more away from the job's, or their job function clearly differs, e.g.
+            "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).
     ScopeResult:
       type: object
       required: [fit, verdict, reasons, gaps, checkedAt]
@@ -734,6 +800,7 @@ components:
         verdict: { $ref: '#/components/schemas/TalentVerdict' }
         reasons: { type: array, items: { type: string } }
         gaps: { type: array, items: { type: string } }
+        line: { type: string, nullable: true, description: "The AI's one line on their level and job function against the job's (null from checks before 1.249.0)." }
         checkedAt: { type: string, format: date-time }
     ClientTurnedDown:
       type: object
@@ -772,6 +839,30 @@ components:
       properties:
         sent: { type: integer, minimum: 0, description: "Candidates sent to the AI (fewer than asked when fewer are left)." }
         batches: { type: integer, minimum: 0 }
+    MatchAutoCheck:
+      type: object
+      required: [enabled, dailyPairs, checkedToday, aiOn, version, updatedAt]
+      properties:
+        enabled: { type: boolean, description: "Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself." }
+        dailyPairs: { type: integer, minimum: 0, maximum: 5000, description: "The most candidate and job pairs it checks in a day (the last 24 hours)." }
+        checkedToday: { type: integer, minimum: 0, description: "Pairs it checked by itself in the last 24 hours." }
+        aiOn: { type: boolean, description: "Whether an AI provider is set up (without one nothing is checked)." }
+        version: { type: integer, description: "0 until first saved." }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    MatchAutoCheckUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled, dailyPairs, version]
+      properties:
+        enabled: { type: boolean }
+        dailyPairs: { type: integer, minimum: 0, maximum: 5000 }
+        version: { type: integer, minimum: 0, description: The version you loaded (0 before first saved). }
+    MatchAutoProfilesJob:
+      type: object
+      additionalProperties: false
+      required: [run]
+      properties:
+        run: { type: string, enum: [profiles], description: "What to check: the profiles waiting (one job per company at a time)." }
     DismissalRequest:
       type: object
       additionalProperties: false
