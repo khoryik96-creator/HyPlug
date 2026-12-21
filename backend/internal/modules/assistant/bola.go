@@ -88,7 +88,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			// "Match them to my open jobs" is never a search either (1.225.0), even when they could not be read.
 			_, outright := AsksToFind(question)
 			about := aboutThem(desk.Read, question) || AsksJobsFor(question)
-			if s.deps.Finder != nil && !exporting && (!about || outright) {
+			if s.deps.Finder != nil && !exporting && SearchesFor(question, len(q.HowTo) > 0) && (!about || outright) { // "how do I find candidates?" is explained, not run (1.242.0)
 				found, err := s.deps.Finder.Find(ctx, tx, p, question, ScreenJobID(desk.Screen))
 				if err != nil {
 					return chat{}, err
@@ -153,6 +153,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	if q.Page == nil { // HyPlug's own chat: its What's new, when the question asks (1.235.0)
 		out.sections = append(out.sections, WhatsNewSections(q.WhatsNew)...)
 	}
+	out.sections = append(out.sections, HowToSections(q.HowTo, roleOf(p))...) // Bola and Owl, beside a page too (1.242.0)
 	out.names = desk.Names
 	// The earlier turns as the AI may see them now: renumbered when the labels started again, no money, not the page's person.
 	person := PageIdentity(q.Page)

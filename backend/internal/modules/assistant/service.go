@@ -144,7 +144,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		}
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "assistant.asked", EntityType: "assistant_answer", EntityID: out.ID,
-			Changes: map[string]any{"subjectType": q.SubjectType, "subjectId": q.SubjectID, "kind": q.Kind},
+			Changes: withHowTo(map[string]any{"subjectType": q.SubjectType, "subjectId": q.SubjectID, "kind": q.Kind}, q.HowTo),
 		})
 	})
 	return out, names, err

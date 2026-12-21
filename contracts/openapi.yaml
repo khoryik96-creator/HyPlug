@@ -13657,6 +13657,13 @@ components:
           description: >
             Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page.
 
+        howTo:
+          type: array
+          maxItems: 3
+          items: {$ref: '#/components/schemas/AssistantHowToTopic'}
+          description: >
+            HyPlug's own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, by id and part number only. HyPlug reads their text and the permissions each part needs from its own copy of the Help (unknown topics and parts are left out) and decides from the asker's role which parts the AI may give steps for.
+
     AssistantWhatsNew:
       type: object
       additionalProperties: false
@@ -13668,6 +13675,19 @@ components:
           minItems: 1
           maxItems: 2
           items: {type: string, maxLength: 300}
+    AssistantHowToTopic:
+      type: object
+      additionalProperties: false
+      required: [id, parts]
+      description: One Help topic that matches a how-to question, and which of its parts (1.242.0).
+      properties:
+        id: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$'}
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: {type: integer, minimum: 0, maximum: 39}
+          description: The parts' places in the topic, from 0, best first.
     AssistantOnScreen:
       type: object
       additionalProperties: false

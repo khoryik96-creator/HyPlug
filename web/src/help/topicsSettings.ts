@@ -7,7 +7,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
     id: "your-account",
     title: "Your account",
     summary: "Your password, two-step sign-in, signature, notifications and favourites.",
-    words: "account profile password two step 2fa authenticator sign in login signature favourites my dropdowns preferences",
+    words: "account profile password two step 2fa authenticator sign in login signature email signature settings favourites my dropdowns preferences",
     links: [{ label: "Your account", href: "#/account" }, { label: "My dropdowns", href: "#/my-dropdowns" }],
     sections: [
       {
@@ -16,6 +16,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Click your name in the top bar, then Your account (on a phone: Menu, then your name). Settings, Help and Sign out are there too.",
           "Change your password there, and set up two-step sign-in: a code from an authenticator app after your password, with ten recovery codes.",
           "Forgot your password? \"Forgot your password?\" on the sign-in page emails you a link.",
+          "Settings › Your account › Email signature: write your signature, then Save signature. It is added to the emails you write in Outlook Mail (new messages, replies and forwards); delete it from any one email as you write it.",
         ],
       },
       {
@@ -31,7 +32,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
     id: "team-roles",
     title: "Settings, team and roles",
     summary: "Invite your team, choose what each role may see and do, and set up the agency.",
-    words: "settings team invite user users staff role roles access permission permissions admin owner recruiter sourcer viewer salary visible mandatory fields dropdowns bin backup privacy pdpa",
+    words: "settings team invite user users staff role roles access permission permissions admin owner recruiter sourcer viewer salary visible mandatory fields dropdowns bin backup privacy pdpa audit log history who changed teammate colleague",
     links: [
       { label: "Team", href: "#/team" },
       { label: "Roles and access", href: "#/access" },
@@ -51,7 +52,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         heading: "Invite your team",
         needs: ["identity.team:manage"],
         points: [
-          "Settings › Team › invite: their name, email and role. They get an email to choose a password.",
+          "Settings › Team › Invite someone: their name, email and role. They get an email to choose a password.",
           "Change someone's role, put them in a team, or deactivate them when they leave (their records stay).",
         ],
       },
@@ -77,8 +78,15 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         heading: "Problems people hit",
         needs: ["problems:read"],
         points: [
-          "Settings › System › Problems lists the errors people hit in HyPlug, those new since this version first, with how often and how many people.",
+          "Settings › Problems lists the errors people hit in HyPlug, those new since this version first, with how often and how many people.",
           "Copy for the helper copies them as plain text for whoever fixes HyPlug. Emails, phone numbers, amounts and salaries are taken out before anything is kept.",
+        ],
+      },
+      {
+        heading: "Audit log",
+        needs: ["auditlog:read"],
+        points: [
+          "Settings › Audit log: every change in the company, newest first, with who made it, in two tabs, Changes and Salary views (who was shown a salary). Filter by who, what and dates; a row opens to show what changed; Download Excel gives what the filters find.",
         ],
       },
       {

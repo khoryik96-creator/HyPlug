@@ -3,6 +3,7 @@
 // notifications, exports, reports, AI, automations, claims and leads.
 // Summarised from docs/features.md; keep them short and in the screens' words.
 import type { HelpTopic } from "./help";
+import { EXPORTS_TOPIC } from "./topicsExports";
 import { LEADS_TOPIC } from "./topicsLeads";
 
 export const TOOL_TOPICS: HelpTopic[] = [
@@ -171,25 +172,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
       },
     ],
   },
-  {
-    id: "exports",
-    title: "Export to Excel or CSV",
-    summary: "Download what a list or report shows as an Excel or CSV file.",
-    words: "export exports download excel xlsx csv spreadsheet backup list report sheet",
-    needs: ["candidates:export", "companies:export", "contacts:export", "jobs:export", "placements:export", "reports:read"],
-    links: [{ label: "Candidates", href: "#/candidates" }, { label: "Jobs", href: "#/jobs" }, { label: "Reports", href: "#/reports" }],
-    sections: [
-      {
-        heading: "Export a list",
-        points: [
-          "Export (Excel .xlsx or CSV) is on Candidates, Companies, Contacts, Jobs, Placements and Reports.",
-          "It gives what the page's search and filters find (for candidates, the advanced search too), up to 10,000 rows. Narrow the search for more.",
-          "Salaries and fees are in the file only for roles that may see them, and every export is in the audit log.",
-          "By default owners and admins export candidates, companies, contacts and placements; recruiters may export jobs. Settings › Roles and access can change this.",
-        ],
-      },
-    ],
-  },
+  EXPORTS_TOPIC,
   {
     id: "reports",
     title: "Dashboard and reports",

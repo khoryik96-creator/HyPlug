@@ -588,6 +588,16 @@ which take the offer's terms or the placement report first). A question beside
 a page (the companion's Read page) gets the chat prompt without offers.
 Nothing is done by the worker or Go.
 
+A chat question that asks how to use HyPlug (1.242.0) may come with the
+section `HyPlug's Help (how to use HyPlug, in its own words)` (Go's
+`HowToTitle`, `assistant/bola_how_to.go`): the matching in-app Help parts,
+in HyPlug's own words (the browser names them by id; Go reads them from its
+built-in copy, `assistant/help_catalog.json`), each tagged with whether the asker's role may use it, steps left out where it
+may not. `jobs/bola_help.py` adds one rule to both chat prompts (in HyPlug and
+beside a page): answer how-to and what-is-this questions from that section
+only, in a few steps with the screens' own names, never inventing one, and
+say so when it does not cover the question.
+
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
 the record is and its last 90 days that are not sensitive, dated and already
 without candidates' names, contact details, salary or any number

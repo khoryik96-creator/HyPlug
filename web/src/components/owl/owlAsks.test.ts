@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { answerOwl } from "../../companion";
+import { howToFor } from "../../help/howTo";
 import { failure, ok, sentBody } from "../../test-utils";
 import { owlAsk, owlChat, owlFind, owlListen } from "./owlAsks";
 
@@ -21,6 +22,17 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     expect(out).toEqual({ message: { id: "ask_1", question: "What does he do?", status: "queued", answer: null, error: null, at: "2026-12-10T08:00:00Z" } });
     await owlAsk({ question: "And generally?", page: { url: "https://x.example", text: "   " } });
     expect((sentBody(post, 1) as { page?: unknown }).page, "an empty page is no page").toBeUndefined();
+  });
+
+  it("asks with HyPlug's Help when the question asks how to use it, with or without a page (1.242.0)", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer()));
+    await owlAsk({ question: "How do I add a candidate from LinkedIn?", page: { url: "https://www.linkedin.com/in/dana/", text: "Finance Manager" } });
+    expect(sentBody(post)).toMatchObject({ page: { text: "Finance Manager" }, howTo: howToFor("How do I add a candidate from LinkedIn?") });
+    expect((sentBody(post) as { howTo?: unknown[] }).howTo?.length).toBeGreaterThan(0);
+    await owlAsk({ question: "Can I export my candidates?" });
+    expect(sentBody(post, 1)).toMatchObject({ howTo: [{ id: "exports" }] });
+    await owlAsk({ question: "What does he do?", page: { url: "https://www.linkedin.com/in/dana/", text: "Finance Manager" } });
+    expect(sentBody(post, 2)).not.toHaveProperty("howTo");
   });
 
   it("reads the chat and whether the AI is on; says a role without the assistant cannot use it", async () => {

@@ -878,6 +878,21 @@ class AssistantWhatsNew(BaseModel):
     lines: Annotated[list[Line], Field(max_length=2, min_length=1)]
 
 
+class Part(RootModel[int]):
+    root: Annotated[int, Field(ge=0, le=39)]
+
+
+class AssistantHowToTopic(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: Annotated[str, Field(pattern="^[a-z0-9][a-z0-9-]{0,39}$")]
+    parts: Annotated[
+        list[Part],
+        Field(description="The parts' places in the topic, from 0, best first.", max_length=4, min_length=1),
+    ]
+
+
 class Type(StrEnum):
     job = "job"
     company = "company"
@@ -11603,6 +11618,13 @@ class AssistantQuestion(BaseModel):
         bool | None,
         Field(
             description='Bola (chat in HyPlug only, with candidateId or onScreen): that context is a record dropped on Bola, not the page open. Bola remembers it, so "her", "them" or "the one I dropped" mean it in later questions. Never with page.\n'
+        ),
+    ] = None
+    howTo: Annotated[
+        list[AssistantHowToTopic] | None,
+        Field(
+            description='HyPlug\'s own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, by id and part number only. HyPlug reads their text and the permissions each part needs from its own copy of the Help (unknown topics and parts are left out) and decides from the asker\'s role which parts the AI may give steps for.\n',
+            max_length=3,
         ),
     ] = None
 

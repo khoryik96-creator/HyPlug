@@ -18,6 +18,7 @@ import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import { whatsNewFor } from "./bolaWhatsNew";
+import { asksHowTo } from "../../help/howToAsks";
 import type { BolaSide } from "./bolaSide";
 import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
@@ -67,9 +68,10 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       const candidateId = about ? undefined : onCandidatePage(); // 1.220.0: Bola reads the candidate open on screen ("is this candidate a fit?")
       const onScreen = about ? undefined : onScreenPage(); // 1.224.0: or the job, company or contact ("who is furthest along on this job?")
       const whatsNew = whatsNewFor(question); // 1.235.0: "what's new on Bola?" takes HyPlug's What's new along
+      const howTo = asksHowTo(question) ? (await import("../../help/howTo")).howToFor(question) : undefined; // 1.242.0: "how do I…?" takes HyPlug's Help along
       return unwrap(await api.POST("/v1/assistant/answers", {
         body: { subjectType: "chat", subjectId: "me", kind: "question", question: question.slice(0, 1000), ...about, ...(candidateId ? { candidateId } : {}),
-          ...(onScreen ? { onScreen } : {}), ...(whatsNew ? { whatsNew } : {}) },
+          ...(onScreen ? { onScreen } : {}), ...(whatsNew ? { whatsNew } : {}), ...(howTo ? { howTo } : {}) },
       }));
     },
     onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },
@@ -184,7 +186,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         )}
         {dropSays && <p className="bola-note" role="status">{dropSays}</p>}
         {count === 0 && enabled && (
-          <p className="bola-note">Ask me anything about your recruiting, or about a candidate by name (or the one you have open),
+          <p className="bola-note">Ask me anything about your recruiting, or how to do something in HyPlug, or about a candidate by name (or the one you have open),
             drop a candidate, a CV, a job, a company or a contact on me to ask about it,
             say <em>open</em> and a name to go to a candidate, job, company or contact,
             or type <em>/find</em> and a name, email or phone to search HyPlug.

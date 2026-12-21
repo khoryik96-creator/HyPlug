@@ -17,6 +17,7 @@ import { withNames } from "../bola/bolaNames";
 import { readText, savedLanguage, uploadPiece } from "../dictation/useDictation";
 import { BOXES } from "../searchSources";
 import { link } from "../whatsapp/whatsappImports";
+import { asksHowTo } from "../../help/howToAsks";
 
 export type OwlMessage = { id: string; question: string; status: Schemas["AssistantAnswerStatus"]; answer: string | null; error: string | null; at: string };
 export type OwlFound = { label: string; hits: { name: string; detail: string; url: string; alike: boolean }[] };
@@ -47,8 +48,9 @@ export async function owlAsk(ask: { question: string; page?: Schemas["AssistantP
       url: ask.page.url.slice(0, 2000), text: ask.page.text.slice(0, 20000),
       ...(ask.page.title ? { title: ask.page.title.slice(0, 300) } : {}), ...(ask.page.person ? { person: ask.page.person.slice(0, 200) } : {}),
     } : undefined;
+    const howTo = asksHowTo(ask.question) ? (await import("../../help/howTo")).howToFor(ask.question) : undefined; // 1.242.0: with or without a page
     const asked = unwrap(await api.POST("/v1/assistant/answers", { body: {
-      subjectType: "chat", subjectId: "me", kind: "question", question: ask.question.slice(0, 1000), ...(page ? { page } : {}),
+      subjectType: "chat", subjectId: "me", kind: "question", question: ask.question.slice(0, 1000), ...(page ? { page } : {}), ...(howTo ? { howTo } : {}),
     } }));
     return { message: message(asked) };
   } catch (e) { return why(e, "HyPlug could not ask the AI."); }
