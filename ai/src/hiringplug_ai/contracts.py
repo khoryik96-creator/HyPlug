@@ -878,20 +878,19 @@ class AssistantWhatsNew(BaseModel):
     lines: Annotated[list[Line], Field(max_length=2, min_length=1)]
 
 
-class Point(RootModel[str]):
-    root: Annotated[str, Field(max_length=600, min_length=1)]
+class Part(RootModel[int]):
+    root: Annotated[int, Field(ge=0, le=39)]
 
 
-class AssistantHowToPart(BaseModel):
+class AssistantHowToTopic(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    heading: Annotated[str, Field(max_length=80, min_length=1)]
-    needs: Annotated[
-        list[Permission] | None,
-        Field(description="Any one of these is enough; none: everyone.", max_length=12),
-    ] = None
-    points: Annotated[list[Point], Field(max_length=8, min_length=1)]
+    id: Annotated[str, Field(pattern="^[a-z0-9][a-z0-9-]{0,39}$")]
+    parts: Annotated[
+        list[Part],
+        Field(description="The parts' places in the topic, from 0, best first.", max_length=4, min_length=1),
+    ]
 
 
 class Type(StrEnum):
@@ -8887,7 +8886,7 @@ class CallSummaryHeading(StrEnum):
     next_steps = "next_steps"
 
 
-class Point1(RootModel[str]):
+class Point(RootModel[str]):
     root: Annotated[str, Field(max_length=300, min_length=1)]
 
 
@@ -8897,7 +8896,7 @@ class CallSummarySection(BaseModel):
     )
     heading: CallSummaryHeading
     points: Annotated[
-        list[Point1],
+        list[Point],
         Field(
             description="Short points, one line each, as plain text (never markup).",
             max_length=6,
@@ -11561,17 +11560,54 @@ class AiProviderEntry(BaseModel):
     check: Annotated[AiProviderCheck | None, Field(...)]
 
 
-class AssistantHowToTopic(BaseModel):
+class AssistantQuestion(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    id: Annotated[str, Field(pattern="^[a-z0-9][a-z0-9-]{0,39}$")]
-    title: Annotated[str, Field(max_length=80, min_length=1)]
-    needs: Annotated[
-        list[Permission] | None,
-        Field(description="Any one of these is enough; none: everyone.", max_length=12),
+    subjectType: AssistantSubjectType
+    subjectId: Annotated[str, Field(max_length=40)]
+    kind: AssistantKind
+    question: Annotated[
+        str | None, Field(description="Your question (for kind question).", max_length=1000)
     ] = None
-    parts: Annotated[list[AssistantHowToPart], Field(max_length=4, min_length=1)]
+    page: Annotated[
+        AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
+    ] = None
+    candidateId: Annotated[
+        str | None,
+        Field(
+            description='Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them.\n',
+            max_length=40,
+        ),
+    ] = None
+    documentId: Annotated[
+        str | None,
+        Field(
+            description="Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.\n",
+            max_length=40,
+            pattern="^doc_[0-9a-z]+$",
+        ),
+    ] = None
+    onScreen: Annotated[
+        AssistantOnScreen | None,
+        Field(
+            description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.\n'
+        ),
+    ] = None
+    whatsNew: Annotated[
+        list[AssistantWhatsNew] | None,
+        Field(
+            description="Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers \"what's new on Bola?\" from them.\n",
+            max_length=12,
+        ),
+    ] = None
+    howTo: Annotated[
+        list[AssistantHowToTopic] | None,
+        Field(
+            description='HyPlug\'s own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, by id and part number only. HyPlug reads their text and the permissions each part needs from its own copy of the Help (unknown topics and parts are left out) and decides from the asker\'s role which parts the AI may give steps for.\n',
+            max_length=3,
+        ),
+    ] = None
 
 
 class AssistantAnswer(BaseModel):
@@ -14767,56 +14803,6 @@ class AiProviders(BaseModel):
         list[AiProviderEntry],
         Field(description="Every provider, in the order deepseek, claude, openai, qwen."),
     ]
-
-
-class AssistantQuestion(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    subjectType: AssistantSubjectType
-    subjectId: Annotated[str, Field(max_length=40)]
-    kind: AssistantKind
-    question: Annotated[
-        str | None, Field(description="Your question (for kind question).", max_length=1000)
-    ] = None
-    page: Annotated[
-        AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
-    ] = None
-    candidateId: Annotated[
-        str | None,
-        Field(
-            description='Bola (1.220.0, chat only): the candidate whose page is open in HyPlug, so a question about them ("is this candidate a fit for the DevOps role?") reads their profile and CV, as the user may see them.\n',
-            max_length=40,
-        ),
-    ] = None
-    documentId: Annotated[
-        str | None,
-        Field(
-            description="Bola (1.225.0, chat only, with candidateId): a CV of that candidate dropped on Bola, read instead of their newest CV.\n",
-            max_length=40,
-            pattern="^doc_[0-9a-z]+$",
-        ),
-    ] = None
-    onScreen: Annotated[
-        AssistantOnScreen | None,
-        Field(
-            description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.\n'
-        ),
-    ] = None
-    whatsNew: Annotated[
-        list[AssistantWhatsNew] | None,
-        Field(
-            description="Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers \"what's new on Bola?\" from them.\n",
-            max_length=12,
-        ),
-    ] = None
-    howTo: Annotated[
-        list[AssistantHowToTopic] | None,
-        Field(
-            description='HyPlug\'s own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, with the permissions each part needs. HyPlug decides from the asker\'s role which parts the AI may give steps for; text is clipped.\n',
-            max_length=3,
-        ),
-    ] = None
 
 
 class CandidateExport(BaseModel):

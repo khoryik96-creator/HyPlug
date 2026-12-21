@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { howToFor } from "./howTo";
+import { howToFor, howToMatches } from "./howTo";
 import { asksHowTo } from "./howToAsks";
 
 // Each how-to question, and the Help topic Bola should be given first for it (either of two that both answer it).
@@ -36,6 +36,21 @@ const POSITIVE: [string, string | string[]][] = [
   ["where is the audit log page?", "team-roles"],
   ["how do I throw the ball", "bola"],
   ["what does the forecast board show?", "forecast"],
+  // Plain how-tos in other words: create, new, open, turn off.
+  ["how do I create a new job?", "jobs-pipeline"],
+  ["how do I create a company?", "companies-contacts"],
+  ["how do I open a new job", "jobs-pipeline"],
+  ["how do I turn off Bola?", "bola"],
+  // In Malay.
+  ["boleh saya export calon?", "exports"],
+  ["kat mana nak tukar password", "your-account"],
+  ["di mana tetapan tandatangan email?", ["emails", "your-account"]],
+  ["macam mana nak export calon?", "exports"],
+  ["macam mana nak tambah calon", "add-candidates"],
+  ["bagaimana saya boleh tukar kata laluan?", "your-account"],
+  ["bagaimana nak gabung calon pendua", "duplicates"],
+  ["macam mana nak jemput rakan sepasukan", "team-roles"],
+  ["macam mana nak tengok laporan", "reports"],
 ];
 
 const NEGATIVE = [
@@ -66,7 +81,16 @@ const NEGATIVE = [
   "what does this candidate do now?",
   ["We are hiring", "a Finance Manager", "Duties:", "Reporting", "how to manage stakeholders", "Skills", "SAP", "Excel"].join("\n"),
   `${"Dana Lim has ten years in audit and finance. ".repeat(8)}how to export`,
+  // About records, not using HyPlug: a search or the record answers them.
+  "can I see candidates for the Finance Manager job?",
+  "can I see Dana's salary?",
+  "can I move Dana to interview?",
+  "where's the Finance Manager job at?",
+  "how should I approach Dana about the offer?",
 ];
+
+// They may read as a how-to, but only words most of the Help has match: no Help goes.
+const NO_HELP = ["what does the Finance Manager role do?"];
 
 describe("asksHowTo", () => {
   it.each(POSITIVE)("%s → help topic %s", (question, id) => {
@@ -77,13 +101,17 @@ describe("asksHowTo", () => {
   });
 
   it("sends the part that answers it", () => {
-    const points = (q: string) => howToFor(q)?.flatMap((t) => t.parts.flatMap((p) => p.points)).join(" ") ?? "";
+    const points = (q: string) => howToMatches(q).flatMap(({ topic, parts }) => parts.flatMap((i) => topic.sections[i]?.points ?? [])).join(" ");
     expect(points("what does the red dot on the ball mean?")).toContain("A red dot on the ball");
     expect(points("How do I add my email signature?")).toContain("Settings › Your account › Email signature");
   });
 
   it.each(NEGATIVE)("not a how-to: %s", (question) => {
     expect(asksHowTo(question)).toBeNull();
+    expect(howToFor(question)).toBeUndefined();
+  });
+
+  it.each(NO_HELP)("no Help when only words most of it has match: %s", (question) => {
     expect(howToFor(question)).toBeUndefined();
   });
 

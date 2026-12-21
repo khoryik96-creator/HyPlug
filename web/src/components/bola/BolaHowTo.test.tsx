@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
 import { howToFor } from "../../help/howTo";
+import { HELP_TOPICS } from "../../help/topics";
 import { ok, renderWithClient, sentBody } from "../../test-utils";
 import { Bola } from "./Bola";
 import { BolaFold } from "./BolaFold";
@@ -37,7 +38,9 @@ describe("how-to questions, asked of Bola (a recruiter: it could not say what th
     }
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(3); });
     expect(sentBody(post, 0)).toMatchObject({ question: "How do I add my email signature?", howTo: howToFor("How do I add my email signature?") });
-    expect((sentBody(post, 1) as { howTo: { id: string; parts: { heading: string }[] }[] }).howTo[0]?.parts[0]?.heading).toBe("The Bola icon beside a name or file");
+    const [sent] = (sentBody(post, 1) as { howTo: { id: string; parts: number[] }[] }).howTo;
+    expect(sent).toEqual({ id: "bola", parts: [1, 2] }); // only which topic and parts: HyPlug reads their words itself
+    expect(HELP_TOPICS.find((t) => t.id === "bola")?.sections[1]?.heading).toBe("The Bola icon beside a name or file");
     expect(sentBody(post, 2)).not.toHaveProperty("howTo");
   });
 

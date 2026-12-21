@@ -1395,13 +1395,18 @@ signature?", "can I export my candidates?", "where do I set the targets?" or
 without Read page) takes the in-app Help topics that match it along, at most
 three with two parts each (`web/src/help/howToAsks.ts` decides it asks,
 `howTo.ts` picks the parts by their words and synonyms: resume, Excel, KPI,
-icon, dot, orb, badge…). HyPlug, from the asker's role as the company set it
-in Roles and access, marks each part they may or may not use and sends no
-steps for one they may not; Bola answers from those parts only, in a few
+icon, dot, orb, badge…, and Malay: calon, tukar, laporan…). Only the topics'
+ids and part numbers are sent: HyPlug reads their words and what each part
+needs from its own copy of the Help (`assistant/help_catalog.json`, written by
+`task gen` from `web/src/help`; a test fails when the two differ), and, from
+the asker's role as the company set it in Roles and access, marks each part
+they may or may not use and sends no steps for one they may not; Bola answers from those parts only, in a few
 steps naming the screens as Help does, says when their role cannot and who
 can change it, and says it does not know (pointing to Help) when Help does
 not cover it. A question about a record or a search sends nothing extra;
-"how do I find candidates for…" is explained, not run as a search. The audit
+"how do I find candidates for…" is explained, not run as a search (HyPlug
+decides that from the question's own words), while "can I see candidates for
+the Finance Manager job?" still searches. The audit
 keeps the topics' ids, never their text. Help has topics on Bola, What's on
 the screen (the Bola icon, a candidate's status badge and work band, the
 files list, the top bar), What's new and Targets and forecast, and a test

@@ -8681,27 +8681,18 @@ export interface components {
             onScreen?: components["schemas"]["AssistantOnScreen"];
             /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
             whatsNew?: components["schemas"]["AssistantWhatsNew"][];
-            /** @description HyPlug's own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, with the permissions each part needs. HyPlug decides from the asker's role which parts the AI may give steps for; text is clipped. */
+            /** @description HyPlug's own chat (Bola, and Owl with or without a page, 1.242.0): the Help topics that match a "how do I…" or "what is this icon?" question, best first, by id and part number only. HyPlug reads their text and the permissions each part needs from its own copy of the Help (unknown topics and parts are left out) and decides from the asker's role which parts the AI may give steps for. */
             howTo?: components["schemas"]["AssistantHowToTopic"][];
         };
         AssistantWhatsNew: {
             version: string;
             lines: string[];
         };
-        /** @description One Help topic sent with a how-to question (1.242.0). */
+        /** @description One Help topic that matches a how-to question, and which of its parts (1.242.0). */
         AssistantHowToTopic: {
             id: string;
-            title: string;
-            /** @description Any one of these is enough; none: everyone. */
-            needs?: components["schemas"]["Permission"][];
-            parts: components["schemas"]["AssistantHowToPart"][];
-        };
-        /** @description One part of a Help topic, with the permissions it needs besides the topic's. */
-        AssistantHowToPart: {
-            heading: string;
-            /** @description Any one of these is enough; none: everyone. */
-            needs?: components["schemas"]["Permission"][];
-            points: string[];
+            /** @description The parts' places in the topic, from 0, best first. */
+            parts: number[];
         };
         AssistantOnScreen: {
             /** @enum {string} */

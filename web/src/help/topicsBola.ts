@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -20,6 +20,7 @@ const BOLA: HelpTopic = {
         "Drag the ball out of the top bar and let go to throw it: it rests where it stops and the chat opens on that side. It steps aside from the page's labels and buttons so it never covers them. Drop it on the top bar to put it back.",
         "A red dot on the ball means something on your Today list needs you; a note under it says what, with Show to open the chat.",
         "In the chat, the arrow moves it to the other side, and Minimise folds it to a small bar at the bottom.",
+        "There is no switch to turn Bola off for yourself. It shows only for roles that may use the AI assistant: the agency's owner can switch that off for a role in Settings › Roles and access.",
       ],
     },
     {

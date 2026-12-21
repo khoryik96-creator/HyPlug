@@ -587,7 +587,8 @@ Nothing is done by the worker or Go.
 A chat question that asks how to use HyPlug (1.242.0) may come with the
 section `HyPlug's Help (how to use HyPlug, in its own words)` (Go's
 `HowToTitle`, `assistant/bola_how_to.go`): the matching in-app Help parts,
-each tagged with whether the asker's role may use it, steps left out where it
+in HyPlug's own words (the browser names them by id; Go reads them from its
+built-in copy, `assistant/help_catalog.json`), each tagged with whether the asker's role may use it, steps left out where it
 may not. `jobs/bola_help.py` adds one rule to both chat prompts (in HyPlug and
 beside a page): answer how-to and what-is-this questions from that section
 only, in a few steps with the screens' own names, never inventing one, and

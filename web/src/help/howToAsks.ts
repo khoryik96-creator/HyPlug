@@ -18,22 +18,25 @@ const NOT = [
   /^how\s+(?:do|can|would)\s+(?:i|we)\s+(?:know|tell)\s+(?:if|whether)\b/,
   /\b(?:candidate|job|client|company|contact)\s+\d+\b/, // the chat's labels: about records
   /^\//,
+  /^where(?:'?s|\s+(?:is|are))\s+.+\s+at\s*\??$/, // "where's the Finance Manager job at?": where it stands
   /^what\s+(?:does|do|did)\s+(?:he|she|they|this\s+person|the\s+person|th(?:is|e)\s+(?:candidate|contact|client))\s+do\b/, // their job
 ];
 
 const STRONG = [
-  /^how\s+(?:do|can|could|should|would|will)\s+(?:i|we|you|my\s+team)\b/,
+  /^how\s+(?:do|can|could|would|will)\s+(?:i|we|you|my\s+team)\b/, // not "how should I approach Dana…": advice
   /^how\s+to\b/,
   /^how\s+does\s+.+\s+work\b/,
   /^(?:is|are)\s+there\s+(?:a\s+|an\s+)?(?:way|option|setting|button|place)\s+to\b/,
   /^where(?:'?s|\s+(?:do|can|could|should)\s+(?:i|we))\b/,
   /^where\s+(?:is|are)\s+(?:the|my|our)\s+.*\b(?:settings?|buttons?|pages?|menus?|options?|switch(?:es)?|tabs?|screens?|boards?|reports?|templates?|links?|lists?)\b/,
-  /^(?:can|could|may)\s+(?:i|we)\s+(?:export|import|add|change|set|turn|switch|delete|remove|merge|undo|restore|invite|connect|send|schedule|book|upload|download|edit|rename|hide|share|see|print|use|drag|drop|throw|move)\b/,
+  // Not see, use, send, schedule, book, move or share: "can I see candidates for the Finance Manager job?" is for records.
+  /^(?:can|could|may)\s+(?:i|we)\s+(?:export|import|add|change|set|turn|switch|delete|remove|merge|undo|restore|invite|connect|upload|download|edit|rename|hide|print|drag|drop|throw)\b/,
   /^(?:can|could|may)\s+(?:i|we)\s+.+\s+(?:in|on|with|from)\s+(?:hyplug|bola|owl)\b/,
   /^(?:why\s+can'?t|how\s+come)\s+(?:i|we)\b/,
   /^what\s+can\s+(?:bola|owl|hyplug|you)\s+do\b/,
   /^(?:show|teach)\s+me\s+how\b|^explain\s+how\b|^walk\s+me\s+through\b|^help\s+me\s+(?:set\s+up|use|turn)\b|^i\s+can'?t\s+find\s+(?:the|my|where)\b|^i\s+(?:want|need)\s+to\s+know\s+how\b|^i\s+don'?t\s+know\s+how\b/,
   /^(?:macam\s*mana|camne|camana|bagaimana(?:kah)?)\b/,
+  /^(?:boleh(?:kah)?\s+saya|(?:kat|di)\s+mana|cara(?:\s+nak)?)\b/,
   // What is on the screen: "what is the bola icon beside the name?", "what's that purple thing?"
   new RegExp(String.raw`^what(?:'?s|\s+is|\s+are)\s+(?:the|this|that|these|those|a|an)\s+(?:[\w'-]+\s+){0,3}` + THING + String.raw`\b`),
   new RegExp(String.raw`^what(?:'?s|\s+is|\s+are)\s+(?:the|this|that|these|those|a|an)\s+.{1,40}?\b` + SPOT + String.raw`\b`),

@@ -2,8 +2,9 @@ package assistant
 
 // How-to (1.242.0): "how do I add my email signature?" or "what is the Bola
 // icon beside the name?" in HyPlug's own chat (Bola, and Owl with or without a
-// page) comes with the Help topics that match it, each part with the
-// permissions it needs. HyPlug, not the web app, decides from the asker's role
+// page) comes with the Help topics that match it, read from HyPlug's own copy
+// of the Help (bola_help_catalog.go), each part with the permissions it needs
+// there. HyPlug, not the web app, decides from the asker's role
 // (the company's own Roles and access) which parts the AI may give steps for:
 // for a part their role may not use, the steps are left out and the AI is told
 // so. Bola answers from these only, never from what other apps call things.
@@ -185,22 +186,6 @@ func roleOf(p authz.Principal) Role {
 		ManagesRoles: p.Can(api.PermissionIdentityRolesManage)}
 }
 
-// howToFrom is the contract's howTo as the module's own.
-func howToFrom(b *[]api.AssistantHowToTopic) []HowToTopic {
-	if b == nil {
-		return nil
-	}
-	var out []HowToTopic
-	for _, t := range *b {
-		topic := HowToTopic{ID: t.Id, Title: t.Title, Needs: derefSlice(t.Needs)}
-		for _, p := range t.Parts {
-			topic.Parts = append(topic.Parts, HowToPart{Heading: p.Heading, Needs: derefSlice(p.Needs), Points: p.Points})
-		}
-		out = append(out, topic)
-	}
-	return out
-}
-
 // HowToIDs are the ids of the topics sent (for the audit: never their text).
 func HowToIDs(topics []HowToTopic) []string {
 	out := make([]string, len(topics))
@@ -208,13 +193,6 @@ func HowToIDs(topics []HowToTopic) []string {
 		out[i] = t.ID
 	}
 	return out
-}
-
-func derefSlice[T any](s *[]T) []T {
-	if s == nil {
-		return nil
-	}
-	return *s
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

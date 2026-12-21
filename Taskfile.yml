@@ -59,6 +59,7 @@ tasks:
       - task: gen:go
       - task: gen:py
       - task: gen:ts
+      - task: gen:help
 
   gen:contract:
     desc: Merge contracts/openapi.base.yaml + contracts/modules/*.yaml into contracts/openapi.yaml
@@ -78,6 +79,12 @@ tasks:
   gen:ts:
     dir: web
     cmds: [pnpm run gen]
+
+  gen:help:
+    desc: Write the server's copy of the in-app Help (Bola and Owl answer how-to questions from it)
+    dir: web
+    env: { WRITE_HELP_CATALOG: "1" }
+    cmds: [pnpm exec vitest run src/help/helpCatalog.test.ts]
 
   check:gen:
     desc: "CI: fail if committed generated code is out of date (needs a clean checkout)"

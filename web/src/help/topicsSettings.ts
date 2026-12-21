@@ -7,7 +7,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
     id: "your-account",
     title: "Your account",
     summary: "Your password, two-step sign-in, signature, notifications and favourites.",
-    words: "account profile password two step 2fa authenticator sign in login signature favourites my dropdowns preferences",
+    words: "account profile password two step 2fa authenticator sign in login signature email signature settings favourites my dropdowns preferences",
     links: [{ label: "Your account", href: "#/account" }, { label: "My dropdowns", href: "#/my-dropdowns" }],
     sections: [
       {
