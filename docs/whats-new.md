@@ -19,7 +19,7 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.251.0
+## 1.253.0
 
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
 - If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.

@@ -1,5 +1,5 @@
 -- +goose Up
--- Recorded calls through an update (1.251.0). keep: a part of a recorded
+-- Recorded calls through an update (1.253.0). keep: a part of a recorded
 -- call, whose recording is kept when it was not read for a passing reason,
 -- to be read again (others are deleted once read or given up, as before).
 -- And every company's dictations over an hour old (a kept recording

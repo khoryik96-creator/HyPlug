@@ -3695,7 +3695,7 @@ sourcers, hiring managers): speak instead of typing.
   does closing the browser tab during a call. The same holds for words being
   read or tidied (the 🎤 anywhere on a record's page). If the last minutes are slow to come in
   (the speech reader busy or down), **Stop waiting** appears after 30
-  seconds and sorts what is in. Through an update of HyPlug (1.251.0) a call
+  seconds and sorts what is in. Through an update of HyPlug (1.253.0) a call
   goes on: each part's recording stays in the browser until its words are in,
   is sent again for about three minutes while the server restarts, and once
   more at End if it still was not read (a part the server kept, not read in
@@ -3926,7 +3926,7 @@ sourcers, hiring managers): speak instead of typing.
   setting whose check did not finish is tried again for longer, and dictation
   is turned off only when every setting read the clip wrong. whisper.cpp,
   once it reads the clip right, is kept however slow a busy server made it
-  look (1.251.0), and the check's choice is remembered across restarts for
+  look (1.253.0), and the check's choice is remembered across restarts for
   the same model, whisper.cpp build and processor (HP_AI_STATE_DIR). The AI
   worker's other work (CVs, LibreOffice, CV Studio's renderer) runs at a lower
   priority than the speech reader. One unreadable
