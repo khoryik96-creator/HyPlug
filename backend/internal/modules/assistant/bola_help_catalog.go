@@ -68,8 +68,7 @@ func howToFrom(b *[]api.AssistantHowToTopic) []HowToTopic {
 				continue
 			}
 			used[i] = true
-			p := topic.Parts[i]
-			got.Parts = append(got.Parts, HowToPart{Heading: p.Heading, Needs: p.Needs, Points: p.Points})
+			got.Parts = append(got.Parts, HowToPart(topic.Parts[i]))
 		}
 		if len(got.Parts) > 0 {
 			out = append(out, got)
