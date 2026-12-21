@@ -24,6 +24,11 @@ number is not the top one here.
 - Ask Bola to find people, like "find data engineers with Snowflake" or "search for SAP FICO consultants in Penang": it searches your candidates and lists the top 10 with why, with Open in search to refine it on the Candidates page.
 - Save to folder puts the top 10, 20 or all found (up to 50) in a new folder or one of yours, only when you press Save. Then "add Arif Rahman to that folder too" works. Without the AI, type "search" and the words.
 
+## 1.250.0
+
+- Send to HyPlug: make a code in Settings › JobAdder import and paste it into MigratorX, which sends only what HyPlug does not have yet. HyPlug imports it by itself and shows the progress there.
+- Sort the JobAdder contacts and make companies, jobs and placements live from the same page, with the contacts you tick. A code can only send the export and stops after 30 days.
+
 ## 1.249.0
 
 - Paste a client's benefits into Bola's chat and say "fill these benefits" (or drop their benefits PDF, Word file or screenshot on Bola on the company's page): Bola reads it into your benefits template and says how many items it found.

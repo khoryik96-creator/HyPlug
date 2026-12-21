@@ -24,6 +24,12 @@ x-module:
     jobadder.cv_check:manage:
       description: "Read the JobAdder archive's résumés with HyPlug's CV reader before anyone is brought in, and review what they fix (1.206.0): JobAdder's names, titles, employers and locations set beside the CV's."
       roles: [owner, admin]
+    jobadder.transfer:manage:
+      description: "Settings › JobAdder import: make and revoke Send to HyPlug codes for MigratorX, see what it sent, and run the import, the contacts' sorting and the release on the job queue."
+      roles: [owner, admin]
+    jobadder.transfer:send:
+      description: "Upload MigratorX's export and ask for its import: all a Send to HyPlug code made in Settings › JobAdder import may do (owners and admins may too, as they may manage the import)."
+      roles: [owner, admin]
   errorCodes:
     JOBADDER_ALREADY_BROUGHT:
       status: 409
@@ -31,7 +37,33 @@ x-module:
     JOBADDER_NOTHING_TO_BRING:
       status: 422
       description: "No one to bring in: the people chosen were all brought in already, or none match the search and filter."
+    JOBADDER_TRANSFER_OFF:
+      status: 409
+      description: "This server keeps no folder for exports sent from MigratorX (HP_JOBADDER_TRANSFER_DIR is not set)."
+    JOBADDER_TRANSFER_BUSY:
+      status: 409
+      description: "A JobAdder import, sorting or release is queued or running: wait for it to finish."
+    JOBADDER_TRANSFER_OFFSET:
+      status: 409
+      description: "This piece of the file does not start where HyPlug's copy ends. details: received (the bytes HyPlug holds), to go on from there."
+    JOBADDER_TRANSFER_BAD_FILE:
+      status: 422
+      description: "The file sent is not what MigratorX said it is (another size or checksum, not a part of an export, or an export made by a MigratorX too old to send): it was not kept."
+    JOBADDER_TRANSFER_INCOMPLETE:
+      status: 422
+      description: "Not every file of the export is here yet. details: missing (how many)."
+    JOBADDER_TRANSFER_DISK_FULL:
+      status: 507
+      description: "The server has too little free space for this file. details: freeBytes."
+    JOBADDER_CONTACTS_NOT_SORTED:
+      status: 422
+      description: "A release with contact buckets was asked for, but the contacts it would make live are not sorted: sort the contacts first (or release every contact)."
   jobs:
+    jobadder.transfer_run:
+      queue: core
+      payload: JobadderTransferRunJob
+      priority: low
+      description: "Run what was asked in Settings › JobAdder import or by MigratorX (1.250.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept)."
     jobadder.bring_batch:
       queue: core
       payload: JobadderBringBatchJob
@@ -353,6 +385,211 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/jobadder/transfer:
+    get:
+      operationId: getJobadderTransfer
+      tags: ["jobadder"]
+      summary: "Settings › JobAdder import: the Send to HyPlug codes, what MigratorX sent, and the runs"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderTransfer' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      operationId: deleteJobadderTransferFiles
+      tags: ["jobadder"]
+      summary: "Delete the export MigratorX sent (once the migration is done): what was imported stays"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: A run is queued or running (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/jobadder/transfer/codes:
+    post:
+      operationId: createJobadderTransferCode
+      tags: ["jobadder"]
+      summary: "Make a Send to HyPlug code for MigratorX (shown once; it may only send the export, for 30 days)"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderTransferCodeCreated' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/jobadder/transfer/codes/{codeId}:
+    parameters:
+      - name: codeId
+        in: path
+        required: true
+        schema: { type: string, pattern: '^jxc_[0-9a-hjkmnp-tv-z]{26}$' }
+    delete:
+      operationId: revokeJobadderTransferCode
+      tags: ["jobadder"]
+      summary: Revoke a Send to HyPlug code (it stops working at once)
+      x-permission: jobadder.transfer:manage
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/jobadder/transfer/runs:
+    post:
+      operationId: startJobadderTransferRun
+      tags: ["jobadder"]
+      summary: "Import the newest export sent, sort the archive's contacts, or make live what the archive holds, on the job queue"
+      description: >
+        import: the newest export MigratorX sent in full, into the archive
+        (companies, contacts, jobs and placements held there until a
+        release; people are always only in the archive until brought in).
+        score_contacts: every archive contact not yet live scored and put in
+        a bucket (keep, check, moved, dead). release: what is held made
+        live, with only the contacts of the buckets given (none given:
+        every contact).
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobadderTransferRunIn' }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderTransferRun' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: A run is queued or running, or transfers are off on this server (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: No export sent in full yet (JOBADDER_TRANSFER_INCOMPLETE), or a release with buckets while no contact is sorted (JOBADDER_CONTACTS_NOT_SORTED).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/jobadder/transfer/session:
+    get:
+      operationId: getJobadderTransferSession
+      tags: ["jobadder"]
+      summary: "MigratorX: what HyPlug holds of what it sent (so only the rest is sent), the size of a piece, and the newest run"
+      x-permission: jobadder.transfer:send
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderTransferSession' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Transfers are off on this server (JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/jobadder/transfer/uploads:
+    post:
+      operationId: uploadJobadderTransferPiece
+      tags: ["jobadder"]
+      summary: "MigratorX: one piece of an export file (a part or the manifest), from where HyPlug's copy ends"
+      description: >
+        A file is sent in pieces of at most chunkBytes (the session's), each
+        starting at offset = the bytes HyPlug holds of it, so a send cut
+        short goes on where it stopped. Once whole, the file is checked (a
+        part: its objects list's digest, range and every object's SHA-256; a
+        manifest: its SHA-256 and format) and kept, or refused and dropped.
+        A file HyPlug holds whole already is answered as it is.
+      x-permission: jobadder.transfer:send
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind, digest, size, offset, chunk]
+              properties:
+                kind: { $ref: '#/components/schemas/JobadderTransferFileKind' }
+                digest: { type: string, pattern: '^[0-9a-f]{64}$', description: "A part: the SHA-256 of its objects list (one line per object: ordinal, id, sha256, bytes). A manifest: the SHA-256 of the file." }
+                size: { type: integer, format: int64, minimum: 1 }
+                offset: { type: integer, format: int64, minimum: 0 }
+                first: { type: integer, format: int64, minimum: 1, description: "A part: its first object's ordinal." }
+                last: { type: integer, format: int64, minimum: 1, description: "A part: its last object's ordinal." }
+                files: { type: integer, format: int64, minimum: 1, description: "A part: how many objects it holds." }
+                chunk: { type: string, format: binary, description: "The bytes from offset (sent last)." }
+      responses:
+        '200':
+          description: The file as HyPlug holds it now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderTransferFile' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: The piece does not start where HyPlug's copy ends, or transfers are off (JOBADDER_TRANSFER_OFFSET, JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: The file is not what was said (JOBADDER_TRANSFER_BAD_FILE).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '507':
+          description: Too little free space (JOBADDER_TRANSFER_DISK_FULL).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/jobadder/transfer/imports:
+    post:
+      operationId: startJobadderTransferImport
+      tags: ["jobadder"]
+      summary: "MigratorX: import the export it sent (its manifest and every part it lists), on the job queue"
+      x-permission: jobadder.transfer:send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobadderTransferImportIn' }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderTransferRun' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: A run is queued or running, or transfers are off (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: The manifest or a part it lists is not here whole (JOBADDER_TRANSFER_INCOMPLETE), or it is too old to send (JOBADDER_TRANSFER_BAD_FILE).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
 components:
   parameters:
@@ -721,3 +958,117 @@ components:
           maxItems: 20
           items: { $ref: '#/components/schemas/AiAnswer' }
         aiChecksSaved: { type: integer, minimum: 0, maximum: 3 }
+    JobadderTransferFileKind:
+      type: string
+      enum: [part, manifest]
+    JobadderTransferAction:
+      type: string
+      description: "import: the newest export sent, into the archive (held). score_contacts: the archive's contacts scored and put in buckets. release: what is held made live."
+      enum: [import, score_contacts, release]
+    JobadderContactBucket:
+      type: string
+      enum: [keep, check, moved, dead]
+    JobadderTransferRunStatus:
+      type: string
+      enum: [queued, running, done, failed]
+    JobadderTransferRun:
+      type: object
+      required: [id, action, status, progress, summary, error, createdAt, startedAt, finishedAt]
+      properties:
+        id: { type: string, pattern: '^jxr_[0-9a-hjkmnp-tv-z]{26}$' }
+        action: { $ref: '#/components/schemas/JobadderTransferAction' }
+        status: { $ref: '#/components/schemas/JobadderTransferRunStatus' }
+        buckets:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderContactBucket' }
+          description: "A release's contact buckets (none: every contact)."
+        progress: { type: string, description: "The step it is on, in plain words (\"Importing people…\")." }
+        summary:
+          type: object
+          additionalProperties: true
+          description: "What it did: numbers only (as the audit trail has them), never a value."
+        error: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+    JobadderTransferRunIn:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { $ref: '#/components/schemas/JobadderTransferAction' }
+        buckets:
+          type: array
+          maxItems: 4
+          items: { $ref: '#/components/schemas/JobadderContactBucket' }
+          description: "release only: the contacts' buckets made live (none: every contact)."
+    JobadderTransferRunJob:
+      type: object
+      additionalProperties: false
+      required: [runId]
+      properties:
+        runId: { type: string }
+    JobadderTransferImportIn:
+      type: object
+      additionalProperties: false
+      required: [manifest]
+      properties:
+        manifest: { type: string, pattern: '^[0-9a-f]{64}$', description: "The manifest's digest (the SHA-256 of the file)." }
+    JobadderTransferFile:
+      type: object
+      required: [kind, digest, size, received, complete]
+      properties:
+        kind: { $ref: '#/components/schemas/JobadderTransferFileKind' }
+        digest: { type: string }
+        size: { type: integer, format: int64 }
+        received: { type: integer, format: int64, description: The bytes HyPlug holds of it. }
+        complete: { type: boolean, description: Whole and checked. }
+    JobadderTransferSession:
+      type: object
+      required: [chunkBytes, freeBytes, files, run]
+      properties:
+        chunkBytes: { type: integer, format: int64, description: The largest piece a file may be sent in. }
+        freeBytes: { type: integer, format: int64, description: "Free space where exports are kept (-1: unknown)." }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderTransferFile' }
+        run: { allOf: [{ $ref: '#/components/schemas/JobadderTransferRun' }], nullable: true }
+    JobadderTransferCode:
+      type: object
+      required: [id, prefix, createdAt, createdByName, expiresAt, lastUsedAt]
+      properties:
+        id: { type: string, pattern: '^jxc_[0-9a-hjkmnp-tv-z]{26}$' }
+        prefix: { type: string, description: "The code's first characters, to recognise it (hpjx_3f9a)." }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: string, nullable: true }
+        expiresAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time, nullable: true, description: To the minute. }
+    JobadderTransferCodeCreated:
+      type: object
+      required: [code, item]
+      properties:
+        code: { type: string, description: "Paste it into MigratorX's Send to HyPlug. Shown only now." }
+        item: { $ref: '#/components/schemas/JobadderTransferCode' }
+    JobadderTransfer:
+      type: object
+      required: [enabled, address, codes, parts, partsBytes, manifests, newestExport, freeBytes, holding, runs]
+      properties:
+        enabled: { type: boolean, description: "This server keeps exports sent from MigratorX (HP_JOBADDER_TRANSFER_DIR set)." }
+        address: { type: string, description: "The address MigratorX sends to (HP_PUBLIC_URL)." }
+        codes:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderTransferCode' }
+        parts: { type: integer, description: Object parts kept whole. }
+        partsBytes: { type: integer, format: int64, description: "The bytes of every file kept (parts and manifests, whole or not)." }
+        manifests: { type: integer, description: Manifests kept whole. }
+        newestExport:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest manifest kept whole was made in MigratorX.
+        freeBytes: { type: integer, format: int64, description: "Free space where exports are kept (-1: unknown)." }
+        holding: { type: boolean, description: "The archive holds companies, contacts, jobs and placements until a release." }
+        runs:
+          type: array
+          description: The newest runs first (at most 10).
+          items: { $ref: '#/components/schemas/JobadderTransferRun' }

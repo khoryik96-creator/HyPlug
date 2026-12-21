@@ -334,8 +334,10 @@ func (im *importer) finish(ctx context.Context) error {
 }
 
 // summary is the run's counts as kept and audited (numbers only).
-func (im *importer) summary() map[string]any {
-	c := im.counts
+func (im *importer) summary() map[string]any { return countsSummary(im.counts) }
+
+// countsSummary is a run's counts as kept and audited (numbers only).
+func countsSummary(c ImportCounts) map[string]any {
 	return map[string]any{
 		"people": map[string]int{"added": c.People.Added, "updated": c.People.Updated, "unchanged": c.People.Unchanged,
 			"kept": c.People.Kept, "erased": c.People.Erased, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
