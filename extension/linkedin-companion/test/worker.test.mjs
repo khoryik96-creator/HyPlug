@@ -252,6 +252,25 @@ test("Find HR says when a company's People page links only to several pages' peo
   assert.match((await slow.send({action: 'companyId', args: {operation_id: 'f'.repeat(32), company_url: company}})).error, /did not finish loading the company's People page/);
 });
 
+test("Find HR says plainly when a People page that has loaded shows no number, and stops waiting for it (companion 1.25.1)", async () => {
+  let reads = 0;
+  const none = browser({page: () => { reads++; return {loading: true, no_number: true}; }, fast: true});
+  assert.equal((await none.send({action: 'companyId', args: {operation_id: 'a'.repeat(32), company_url: company}})).error,
+    "LinkedIn's People page for this company shows no link HyPlug can read the company's number from.");
+  assert.equal(reads, 8, 'it stops once the page has stayed so, not after its 40 reads');
+  assert.equal(none.tabs.size, 1, 'its tab closed');
+  const disagree = browser({page: () => ({loading: true, conflict: true}), fast: true});
+  assert.match((await disagree.send({action: 'companyId', args: {operation_id: 'b'.repeat(32), company_url: company}})).error,
+    /^LinkedIn's People page for this company shows more than one company number/);
+  reads = 0;
+  const late = browser({page: () => (++reads < 6 ? {loading: true, no_number: true} : reads < 9 ? {loading: true} : {company_name: 'Northwind Trading', company_id: '1001'}), fast: true});
+  assert.equal((await late.send({action: 'companyId', args: {operation_id: 'c'.repeat(32), company_url: company}})).result?.company_id, '1001',
+    'a page still drawing its number is waited for');
+  const blocked = browser({page: () => ({failed: true}), fast: true});
+  assert.match((await blocked.send({action: 'companyId', args: {operation_id: 'd'.repeat(32), company_url: company}})).error, /sign in/,
+    'a sign-in wall (the reader stops) still says sign in');
+});
+
 test("reads a new contact's name and current roles from their profile", async () => {
   const opened = [];
   const b = browser({page: (tab, args) => {

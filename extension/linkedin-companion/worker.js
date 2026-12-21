@@ -266,7 +266,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
           failed = true; throw safeError('LinkedIn needs you to sign in, or the profile or company could not be confirmed.');
         }
         if (value && !value.loading) { void pages.note(kind, true); return value; }
-        if (++reads >= maxReads) break;
+        if (value?.settled || ++reads >= maxReads) break; // settled: the page shows all it will, and no answer
         if (prepare && scrolls < 8 && !viewed.has(tab.id)) { scrolls++; await prepare(tab.id); }
       }
       await pause(500);
@@ -296,17 +296,26 @@ async function currentRoles(tabId, url, leftCompany) {
   } catch { return []; }
 }
 
-// LinkedIn's number for a company, from its People page header. A header that links only to the people of several
-// pages together (the company's and related ones) names no one number: said as such (companion 1.24.0), not as a page
-// that did not load.
+// LinkedIn's number for a company, from its People page. A page that links only to the people of several pages
+// together (the company's and related ones) names no one number: said as such (companion 1.24.0), not as a page that
+// did not load. So is a page drawn below its header that shows no number, or numbers that disagree (1.25.1): once the
+// reader has said so SETTLED_READS times in a row, the read stops with that, not after its 40 reads.
+const SETTLED_READS = 8;
 async function companyId(op, args) {
   if (!companyRe.test(args.company_url || '')) throw safeError("Add the company's LinkedIn page in HyPlug first.");
-  const value = await withTab(op, args.company_url + 'people/', tabId => inject(tabId, expected => {
-    try { return globalThis.SourcerReader.readHRCompany(expected, '', true); } catch { return {failed: true}; }
-  }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.'), undefined,
+  let still = 0;
+  const value = await withTab(op, args.company_url + 'people/', async tabId => {
+    const read = await inject(tabId, expected => {
+      try { return globalThis.SourcerReader.readHRCompany(expected, '', true); } catch { return {failed: true}; }
+    }, [companyOfTab(tabId, args.company_url)], 'The LinkedIn company page could not be read.');
+    still = read?.loading && (read.no_number || read.conflict) ? still + 1 : 0;
+    return still >= SETTLED_READS ? {...read, settled: true} : read;
+  }, undefined,
   last => (Array.isArray(last?.company_ids) && last.company_ids.length > 1
     ? `LinkedIn shows this company's people together with ${String(last.company_ids.length - 1)} related ${last.company_ids.length === 2 ? 'page' : 'pages'}, so it gave no one number for the company. Check that the LinkedIn page saved in HyPlug is the company's own.`
-    : "LinkedIn did not finish loading the company's People page. Check the LinkedIn tab (are you signed in?), then try again."));
+    : last?.conflict ? "LinkedIn's People page for this company shows more than one company number, so HyPlug cannot tell which is the company's. Check that the LinkedIn page saved in HyPlug is the company's own."
+      : last?.no_number ? "LinkedIn's People page for this company shows no link HyPlug can read the company's number from."
+        : "LinkedIn did not finish loading the company's People page. Check the LinkedIn tab (are you signed in?), then try again."));
   if (!/^[0-9]{1,24}$/.test(value.company_id || '')) throw safeError('LinkedIn showed no single number for this company.');
   const name = typeof value.company_name === 'string' ? value.company_name.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   return {company_url: args.company_url, company_id: value.company_id, company_name: name};

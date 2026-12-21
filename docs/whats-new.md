@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.248.1
+
+- Find HR reads the company's number from LinkedIn's newer People page layout, instead of saying the page did not finish loading. When a page shows no number HyPlug can read, it now says so plainly.
+- Update the LinkedIn companion to 1.25.1 (Settings › LinkedIn companion); installed from the Chrome Web Store, it updates itself.
+
 ## 1.248.0
 
 - Editing an uploaded formatted CV in the Word-like editor now saves your changes in that CV itself, under its own name, instead of making a second "(edited)" copy.

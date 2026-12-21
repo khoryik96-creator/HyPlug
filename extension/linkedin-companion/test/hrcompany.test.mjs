@@ -1,0 +1,118 @@
+// Find HR's first step: LinkedIn's number for the company, read from the company's People page
+// (readHRCompany), laid out as LinkedIn draws it (synthetic companies and people) in a simulated browser.
+// Since December 2026 the People page's header can show the company's size as words, not a link, and its
+// "N associated members" in a card of its own below the header: the header's one number is then in an
+// HTTP-valued connections link (companion 1.25.1). A number is never taken from the side column's
+// affiliated pages or "People also viewed" companies.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {test} from 'node:test';
+
+const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
+const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
+
+const OWN = 'https://www.linkedin.com/company/northwind-trading/';
+const ids = list => encodeURIComponent(JSON.stringify(list));
+// A people search link as LinkedIn writes it on a company page (protocol, numbers, more options).
+const people = (protocol, list, more = '') => `${protocol}://www.linkedin.com/search/results/people/?currentCompany=${ids(list)}${more}&origin=COMPANY_PAGE_CANNED_SEARCH`;
+const connections = (protocol, list) => `<a class="org-top-card-secondary-content__connections" href="${people(protocol, list, `&network=${ids(['F'])}`)}">
+  <span>Ana Example &amp; 1 other connection work here</span></a>`;
+const members = (label, list) => `<a href="${people('https', list)}">${label}</a>`;
+
+// The header: logo, name, tagline, "Software Development · Riverton · 49K followers · 201-500 employees" (size as words),
+// then what is given (the connections link), Follow and Message, and the page's tabs with People chosen.
+const header = extra => `<section class="org-top-card artdeco-card">
+  <a href="${OWN}"><img alt="Northwind Trading logo" src="data:,"></a>
+  <h1 class="org-top-card-summary__title">Northwind Trading</h1>
+  <p class="org-top-card-summary__tagline">Software that moves goods across the region</p>
+  <div class="org-top-card-summary-info-list"><div>Software Development</div><div>Riverton</div><div>49K followers</div><div>201-500 employees</div></div>
+  ${extra}
+  <button type="button">Follow</button><button type="button">Message</button>
+  <nav aria-label="Organization’s page navigation"><ul>${['', 'about/', 'posts/', 'products/', 'jobs/', 'people/', 'insights/']
+    .map((path, i) => `<li><a href="${OWN}${path}"${path === 'people/' ? ' aria-current="page"' : ''}>${['Home', 'About', 'Posts', 'Products', 'Jobs', 'People', 'Insights'][i]}</a></li>`).join('')}</ul></nav>
+</section>`;
+// Below the header: People highlights, then the associated members card (its count as given), its search box and charts.
+const below = count => `<section class="artdeco-card org-people-highlights"><h2>People highlights</h2><p>2 connections</p><p>60 employees work in Riverton</p></section>
+<div class="artdeco-card org-people"><section><h2>${count}</h2>
+  <input placeholder="Search employees by title, keyword or school">
+  <h3>Where they live</h3><ul><li>Riverton 120</li><li>Lakeside 40</li></ul>
+  <h3>Where they studied</h3><ul><li>Riverton University 30</li></ul>
+  <h3>What they do</h3><ul><li>Engineering 140</li><li>Sales 60</li></ul></section></div>`;
+// The side column: an affiliated software company (an acquisition), and companies people also use and viewed, each
+// with links that carry their own numbers.
+const aside = `<aside class="scaffold-layout__aside">
+  <section><h2>Affiliated pages</h2><a href="https://www.linkedin.com/company/bluewater-logistics/">Bluewater Logistics</a><span>Acquisition</span>
+    ${members('1,200 employees', ['3003'])}${connections('http', ['3003'])}${members('See all 80 associated members', ['3003', '4004'])}</section>
+  <section><h2>People also viewed</h2><a href="https://www.linkedin.com/company/harbor-freight-co/">Harbor Freight Co</a>${members('450 employees', ['5005'])}</section>
+  <section><h2>People also use</h2><a href="https://www.linkedin.com/company/summit-shipping/">Summit Shipping</a>${connections('https', ['6006'])}</section>
+</aside>`;
+
+function companyPage({top = '', main = below('477 associated members'), side = aside, url = OWN + 'people/'} = {}) {
+  const dom = new JSDOM(`<header class="global-nav"><a href="https://www.linkedin.com/feed/">Home</a></header>
+    <div class="scaffold-layout__row"><main class="scaffold-layout__main">${header(top)}${main}</main>${side}</div>`, {url, runScripts: 'outside-only'});
+  const {window} = dom;
+  window.Element.prototype.getClientRects = function () { return [{}]; }; // all of it shown
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', {get() { return this.textContent; }});
+  window.eval(source);
+  return window.SourcerReader;
+}
+const read = options => JSON.parse(JSON.stringify(companyPage(options).readHRCompany(OWN, '', true)));
+
+test("the header's HTTP connections link names the company when the associated members card links to its group (companion 1.25.1)", () => {
+  assert.deepEqual(read({top: connections('http', ['1001']), main: below(members('477 associated members', ['1001', '2002']))}),
+    {company_name: 'Northwind Trading', company_id: '1001'});
+});
+
+test("the header's HTTP connections link alone names the company, its members count plain words in a card below (companion 1.25.1)", () => {
+  assert.deepEqual(read({top: connections('http', ['1001'])}), {company_name: 'Northwind Trading', company_id: '1001'});
+  assert.deepEqual(read({top: connections('https', ['1001'])}), {company_name: 'Northwind Trading', company_id: '1001'});
+});
+
+test('with no links in the header but Follow and Message, the associated members link below names the company (companion 1.25.1)', () => {
+  assert.deepEqual(read({main: below(members('477 associated members', ['1001']))}), {company_name: 'Northwind Trading', company_id: '1001'});
+  assert.deepEqual(read({main: below('477 associated members') + `<p>${members('See all 477 employees', ['1001'])}</p>`}),
+    {company_name: 'Northwind Trading', company_id: '1001'});
+});
+
+test('an associated members link below to a group of pages is said as a group, never as one number (companion 1.25.1)', () => {
+  assert.deepEqual(read({main: below(members('477 associated members', ['1001', '2002']))}),
+    {company_name: 'Northwind Trading', loading: true, company_ids: ['1001', '2002'], no_number: true});
+  assert.deepEqual(read({top: connections('http', ['1001', '2002'])}),
+    {company_name: 'Northwind Trading', loading: true, company_ids: ['1001', '2002'], no_number: true}, 'a connections link to the group');
+});
+
+test("the side column's affiliated, also viewed and also use companies never give the number (companion 1.25.1)", () => {
+  assert.deepEqual(read({top: connections('http', ['1001'])}), {company_name: 'Northwind Trading', company_id: '1001'}, 'their numbers do not count against it');
+  assert.deepEqual(read({}), {loading: true, no_number: true}, 'nor stand in for it');
+  // Drawn in the main column, a part that links to another company is that company's.
+  const elsewhere = `<section><h2>People also viewed</h2><a href="https://www.linkedin.com/company/harbor-freight-co/">Harbor Freight Co</a>${members('450 employees', ['5005'])}</section>`;
+  assert.deepEqual(read({main: below('477 associated members') + elsewhere, side: ''}), {loading: true, no_number: true});
+  assert.deepEqual(read({top: connections('http', ['1001']), main: below('477 associated members') + elsewhere, side: ''}),
+    {company_name: 'Northwind Trading', company_id: '1001'});
+  const listed = `<div><h2>People also viewed</h2><ul><li><a href="https://www.linkedin.com/company/harbor-freight-co/">Harbor Freight Co</a>
+    <div><span>${members('450 employees', ['5005'])}</span></div></li></ul></div>`;
+  assert.deepEqual(read({main: below('477 associated members') + listed, side: ''}), {loading: true, no_number: true}, 'nor a list item that links to another company');
+  const nav = `<nav>${members('450 employees', ['5005'])}</nav><div role="complementary">${members('12 employees', ['7007'])}</div>`;
+  assert.deepEqual(read({main: below('477 associated members') + nav, side: ''}), {loading: true, no_number: true});
+});
+
+test('numbers that disagree name no one company (companion 1.25.1)', () => {
+  assert.deepEqual(read({top: connections('http', ['1001']), main: below(members('477 associated members', ['2002']))}), {loading: true, conflict: true, no_number: true});
+  assert.deepEqual(read({top: connections('http', ['1001']), main: below(members('477 associated members', ['2002', '3003']))}),
+    {loading: true, conflict: true, no_number: true}, 'a group without the connections number');
+});
+
+test('a People page drawn below its header with no number says so; one drawn only to its header is still loading (companion 1.25.1)', () => {
+  assert.deepEqual(read({}), {loading: true, no_number: true});
+  assert.deepEqual(read({main: '', side: ''}), {loading: true}, 'only the header so far');
+  assert.deepEqual(read({main: '<div class="artdeco-card org-people"><div class="skeleton"></div></div>', side: aside}), {loading: true},
+    'empty placeholders and the side column are not the page');
+});
+
+test('the saved number still has to match, and a sign-in wall still says sign in (companion 1.25.1)', () => {
+  const reader = companyPage({top: connections('http', ['1001'])});
+  assert.equal(reader.readHRCompany(OWN, '', false, '1001').company_id, '1001');
+  assert.throws(() => reader.readHRCompany(OWN, '', false, '2002'), /different company/);
+  assert.throws(() => companyPage({url: 'https://www.linkedin.com/authwall?trk=northwind'}).readHRCompany(OWN, '', true), /sign in/);
+});
