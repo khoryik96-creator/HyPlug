@@ -154,10 +154,12 @@ UPDATE office_edit SET last_saved_key = @doc_key,
   last_message = CASE WHEN last_key = @doc_key THEN NULL ELSE last_message END
 WHERE document_id = @document_id;
 
--- What edits of a document were saved as (the current edit's, the one
--- before's): where an edit of it went, once it was replaced.
+-- What the edit doc_key of a document was saved as (the current edit, or
+-- the one before it): where that edit's own later answers go once it replaced it.
 -- name: OfficeEditSavedAs :one
-SELECT saved_document_id, last_saved_document_id FROM office_edit WHERE document_id = @document_id;
+SELECT coalesce(CASE WHEN doc_key = @doc_key AND state = 'saved' THEN saved_document_id
+                     WHEN last_key = @doc_key AND last_state = 'saved' THEN last_saved_document_id END, '')::text AS saved_as
+FROM office_edit WHERE document_id = @document_id;
 
 -- An edit not saved, kept to open again in its place, with whose changes they
 -- are (kept_by); not yet opened by them (the edit open now, if any, opened

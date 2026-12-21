@@ -79,6 +79,49 @@ func TestSomeoneWhoJoinedAKeptEditHasTheirEditSavedOverTheCVAsItIsNow(t *testing
 	assert.Zero(t, held, "nothing left kept on the replaced CV")
 }
 
+func TestAJoinedEditsChangesAreNeverSavedOverAnotherEditsAndAreToldAsNotSaved(t *testing.T) {
+	t.Parallel()
+	office := newFakeOffice(t)
+	a := newTestApp(t, office.env())
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
+	recruiter, admin := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleAdmin].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
+	up := a.uploadFormatted(recruiter, c.Id, "Arif Rahman profile.docx", agencyCV(t))
+
+	// A kept edit, opened again and joined by a colleague, closed as it was: saved.
+	_, editor := a.openOffice(recruiter, up.Id)
+	office.serve(simpleDocx(t, "Arif Rahman | kept edit"), http.StatusOK)
+	_, said := a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 3, "url": output(keyOf(editor))}))
+	assert.JSONEq(t, `{"error":0}`, said)
+	_, first := a.openOffice(recruiter, up.Id)
+	_, joined := a.openOffice(admin, up.Id)
+	key := keyOf(first)
+	_, said = a.callBack(first, signed(t, officeSecret, map[string]any{"key": key, "status": 4}))
+	assert.JSONEq(t, `{"error":0}`, said)
+	keptSaved := a.officeEditByKey(recruiter, up.Id, key).SavedDocumentId.MustGet()
+
+	// Someone edits that saved CV in an edit of its own, and saves it.
+	mine := simpleDocx(t, "Arif Rahman | another edit")
+	done := a.saveOfficeEdit(office, recruiter, keptSaved, mine)
+	require.Equal(t, api.OfficeEditStateSaved, done.State, "%v", done.Message)
+	current := done.SavedDocumentId.MustGet()
+
+	// The colleague's changes come for the first edit: never saved over the
+	// other edit's, kept, and their browser is told they were not saved.
+	theirs := simpleDocx(t, "Arif Rahman | the colleague's edit")
+	office.serve(theirs, http.StatusOK)
+	_, said = a.callBack(joined, signed(t, officeSecret, ready(key, output(key))))
+	assert.JSONEq(t, `{"error":0}`, said)
+	got := a.officeEditByKey(admin, up.Id, key)
+	assert.Equal(t, api.OfficeEditStateFailed, got.State, "never told as saved")
+	assert.Contains(t, got.Message.MustGet(), "it is kept")
+	assert.Equal(t, mine, a.fileOf(admin, current).Body, "the other edit stays as it was saved")
+	var held []byte
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT kept_docx FROM office_edit WHERE document_id = $1`, up.Id).Scan(&held))
+	assert.Equal(t, theirs, held, "kept, never lost")
+}
+
 func TestTheBrowserIsToldHowItsOwnEditWentWhenTheCVWasOpenedAgain(t *testing.T) {
 	t.Parallel()
 	office := newFakeOffice(t)

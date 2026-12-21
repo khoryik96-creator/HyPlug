@@ -867,8 +867,9 @@ named *(edited)*: such a copy is now an ordinary formatted CV, edited in its
 own place). A CV the candidate sent, tagged formatted, is theirs to keep: it
 goes back among their own CVs, never to the Bin, and the edit takes its
 formatted place (with no room among their own CVs, the edit is kept, to save
-once there is). The main CV stays the main CV, and a colleague's edit that
-arrives after the CV was saved by someone else is saved over it as it is now.
+once there is). The main CV stays the main CV. Changes of someone who joined an edit
+that arrive after it was saved are saved over the CV as it is now; when
+another edit has replaced it since, they are kept and told as not saved.
 An upload named *(Blinded)* is checked as a blind CV. The edited
 one is still not taken for a CV HyPlug made: it does not go to clients on a
 shortlist link. A formatted CV

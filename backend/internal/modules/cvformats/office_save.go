@@ -156,7 +156,7 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if keepOnly {
 		return notSaved(string(api.OfficeEditStateFailed), officeEditorErr, "editor")
 	}
-	target, f, err := s.currentOfficeFile(ctx, tx, q, c.Document, edit.CandidateID)
+	target, f, err := s.currentOfficeFile(ctx, tx, q, c.Document, c.Key, edit.CandidateID)
 	if isGone(err) {
 		return notSaved(string(api.OfficeEditStateFailed), officeGone, "gone")
 	}
@@ -268,47 +268,32 @@ func replacedSince(err error) bool {
 	return isGone(err) || (ok && e.Code == api.ErrorCodeOFFICENOTEDITABLE)
 }
 
-// currentOfficeFile is the formatted CV an edit of documentID is saved in
-// place of: that one, or, when it was replaced since it was opened (another
-// edit of it saved meanwhile), what it was saved as, followed while that was
-// replaced too (a late answer from someone who joined the edit is saved over
-// the CV as it is now, never stranded on the one in the Bin). When there is
-// none, documentID's own error.
-func (s *Service) currentOfficeFile(ctx context.Context, tx pgx.Tx, q *store.Queries, documentID, candidateID string) (string, officeFile, error) {
+// currentOfficeFile is the formatted CV an answer for the edit key of
+// documentID is saved in place of: that one, or, when that same edit's
+// earlier answer replaced it (a kept edit saved, then the changes of someone
+// who joined it), what it was saved as, so their changes are never stranded
+// on the one replaced. Replaced by another edit, it is not saved over that
+// one's changes: documentID's own error (the edit is kept).
+func (s *Service) currentOfficeFile(ctx context.Context, tx pgx.Tx, q *store.Queries, documentID, key, candidateID string) (string, officeFile, error) {
 	f, first := s.officeEditable(ctx, tx, documentID)
-	if first == nil {
-		return documentID, f, nil
+	if first == nil || !replacedSince(first) {
+		return documentID, f, first
 	}
-	if !replacedSince(first) {
+	as, err := q.OfficeEditSavedAs(ctx, store.OfficeEditSavedAsParams{DocumentID: documentID, DocKey: key})
+	if database.IsNoRows(err) || (err == nil && as == "") {
 		return "", officeFile{}, first
 	}
-	seen, next := map[string]bool{documentID: true}, []string{documentID}
-	for len(next) > 0 && len(seen) < 32 {
-		id := next[0]
-		next = next[1:]
-		as, err := q.OfficeEditSavedAs(ctx, id)
-		if database.IsNoRows(err) {
-			continue
-		}
-		if err != nil {
-			return "", officeFile{}, err
-		}
-		for _, to := range []*string{as.LastSavedDocumentID, as.SavedDocumentID} {
-			if to == nil || seen[*to] {
-				continue
-			}
-			seen[*to] = true
-			g, err := s.officeEditable(ctx, tx, *to)
-			if err == nil && g.CandidateID == candidateID {
-				return *to, g, nil
-			}
-			if err != nil && !replacedSince(err) {
-				return "", officeFile{}, err
-			}
-			next = append(next, *to)
-		}
+	if err != nil {
+		return "", officeFile{}, err
 	}
-	return "", officeFile{}, first
+	g, err := s.officeEditable(ctx, tx, as)
+	switch {
+	case err == nil && g.CandidateID == candidateID:
+		return as, g, nil
+	case err == nil || replacedSince(err):
+		return "", officeFile{}, first // replaced in turn by another edit: kept
+	}
+	return "", officeFile{}, err
 }
 
 // savedAlready tells an answer for key that was saved already: the current
@@ -350,7 +335,9 @@ func keepOfficeIn(ctx context.Context, tx pgx.Tx, q *store.Queries, c officeClai
 	if err := q.KeepOfficeEdit(ctx, store.KeepOfficeEditParams{DocumentID: c.Document, KeptDocx: data, KeptBy: &editor}); err != nil {
 		return err
 	}
-	if edit.DocKey == c.Key && (edit.State == officeStateOpen || edit.State == officeStateSaving) {
+	// The current edit's outcome; also when an earlier answer of it was saved
+	// (someone who joined it): this one was not, and its browser is told so.
+	if edit.DocKey == c.Key && (edit.State == officeStateOpen || edit.State == officeStateSaving || edit.State == string(api.OfficeEditStateSaved)) {
 		if err := setOfficeEdit(ctx, q, c.Document, state, nil, message); err != nil {
 			return err
 		}

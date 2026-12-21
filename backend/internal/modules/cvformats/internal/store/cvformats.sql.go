@@ -750,21 +750,23 @@ func (q *Queries) OfficeEditSaved(ctx context.Context, arg OfficeEditSavedParams
 }
 
 const officeEditSavedAs = `-- name: OfficeEditSavedAs :one
-SELECT saved_document_id, last_saved_document_id FROM office_edit WHERE document_id = $1
+SELECT coalesce(CASE WHEN doc_key = $1 AND state = 'saved' THEN saved_document_id
+                     WHEN last_key = $1 AND last_state = 'saved' THEN last_saved_document_id END, '')::text AS saved_as
+FROM office_edit WHERE document_id = $2
 `
 
-type OfficeEditSavedAsRow struct {
-	SavedDocumentID     *string
-	LastSavedDocumentID *string
+type OfficeEditSavedAsParams struct {
+	DocKey     string
+	DocumentID string
 }
 
-// What edits of a document were saved as (the current edit's, the one
-// before's): where an edit of it went, once it was replaced.
-func (q *Queries) OfficeEditSavedAs(ctx context.Context, documentID string) (OfficeEditSavedAsRow, error) {
-	row := q.db.QueryRow(ctx, officeEditSavedAs, documentID)
-	var i OfficeEditSavedAsRow
-	err := row.Scan(&i.SavedDocumentID, &i.LastSavedDocumentID)
-	return i, err
+// What the edit doc_key of a document was saved as (the current edit, or
+// the one before it): where that edit's own later answers go once it replaced it.
+func (q *Queries) OfficeEditSavedAs(ctx context.Context, arg OfficeEditSavedAsParams) (string, error) {
+	row := q.db.QueryRow(ctx, officeEditSavedAs, arg.DocKey, arg.DocumentID)
+	var saved_as string
+	err := row.Scan(&saved_as)
+	return saved_as, err
 }
 
 const officeLateEditSaved = `-- name: OfficeLateEditSaved :exec
