@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.240.1
 
 - Opening a CV in the Word editor that holds someone's unsaved changes now says whose they are, and closing it without a change no longer saves them in your name. A late save from an earlier edit no longer upsets the edit open now.
-- A forecast typed before the placement was recorded gives way to the placement's fee. A second Update from LinkedIn after correcting the page no longer leaves the wrong page's country.
+- A forecast typed before the placement's fee was recorded gives way to that fee. A second Update from LinkedIn after correcting the page no longer leaves the wrong page's country.
 
 ## 1.240.0
 
