@@ -22,6 +22,7 @@ describe("a client's benefits pasted into Bola", () => {
     expect(benefitsIntent("fill these benefits", "anything")).toBe("read");
     expect(benefitsIntent("", BENEFITS)).toBe("ask");
     expect(benefitsIntent("summarise this", "Ahmad, accountant, 5 years in audit, ACCA.\nKL.\nOne month notice.")).toBe("none");
+    expect(benefitsIntent("find candidates for this job", `Data analyst\n${BENEFITS}`), "a question with a job's benefits in it").toBe("none");
   });
 
   it("finds the client named in the words", () => {

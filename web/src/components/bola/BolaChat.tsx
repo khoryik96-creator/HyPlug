@@ -116,9 +116,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const enabled = status.data?.enabled ?? false;
   // 1.249.0: a client's benefits pasted (held beside the box) or dropped as a file, read into its Benefits form.
   const canRead = permissions.includes("companies:read");
-  const benefits = useBolaBenefits(enabled);
   const [pasted, setPasted] = useState<string | null>(null);
   const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const benefits = useBolaBenefits(enabled, (question) => {
+    if (enabled) ask.mutate({ question: question.slice(0, 1000) }); else setPasteNote(AI_OFF_PASTE);
+  });
   const fileTaken = useRef(0);
   useEffect(() => {
     if (!droppedFile || fileTaken.current === droppedFile.nonce || !status.data) return; // once the AI's state is known

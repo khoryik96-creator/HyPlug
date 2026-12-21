@@ -46,12 +46,13 @@ export type Intent = "read" | "ask" | "none";
 
 /**
  * What to do with what was pasted (text) and the words typed with it: read
- * it as benefits (the words ask for benefits), ask once (no such words, but
- * it reads like benefits), or nothing (an ordinary question).
+ * it as benefits (the words ask for benefits), ask once (no words at all, and
+ * it reads like benefits), or nothing: words that are not a benefits request
+ * ("find candidates for this job") are a question for Bola, with the paste.
  */
 export function benefitsIntent(words: string, text: string): Intent {
   if (asksForBenefits(words)) return "read";
-  return looksLikeBenefits(text) ? "ask" : "none";
+  return words.trim() === "" && looksLikeBenefits(text) ? "ask" : "none";
 }
 
 /** "Found 9 of 18 items for Northwind Trading Sdn Bhd". */

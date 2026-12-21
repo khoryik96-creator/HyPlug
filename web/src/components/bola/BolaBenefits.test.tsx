@@ -90,6 +90,46 @@ describe("a client's benefits given to Bola", () => {
     await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
   });
 
+  it("sends a job description with its benefits and a question to Bola as the question it is", async () => {
+    serve({ companies: [] });
+    const fetch = posting();
+    const asked = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "ans_1" }));
+    window.location.hash = "#/jobs/jo_1";
+    renderWithClient(<Bola permissions={EDITOR} />);
+    const chat = await openChat();
+    const box = within(chat).getByLabelText("Ask Bola");
+    paste(box, `Data analyst, Kuala Lumpur\nWhat you will do: build reports\n${PASTED}`);
+    fireEvent.change(box, { target: { value: "find candidates for this job" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    await waitFor(() => { expect(asked).toHaveBeenCalled(); });
+    const body = (asked.mock.calls[0] as unknown as [string, { body: { question: string } }])[1].body;
+    expect(body.question.startsWith("find candidates for this job\n\nData analyst")).toBe(true);
+    expect(fetch, "nothing read as benefits").not.toHaveBeenCalled();
+    expect(within(chat).queryByText(/No client named/)).toBeNull();
+  });
+
+  it("asks Bola about the paste when the recruiter says No to filling the benefits, or names no client away from one", async () => {
+    serve({ companies: [] });
+    const fetch = posting();
+    const asked = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "ans_1" }));
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
+    renderWithClient(<Bola permissions={EDITOR} />);
+    const chat = await openChat();
+    const box = within(chat).getByLabelText("Ask Bola");
+    paste(box, PASTED);
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    fireEvent.click(await within(chat).findByRole("button", { name: "No" }));
+    await waitFor(() => { expect(asked).toHaveBeenCalledTimes(1); });
+    expect((asked.mock.calls[0] as unknown as [string, { body: { question: string } }])[1].body.question).toBe(PASTED);
+    expect(within(chat).queryByText("Fill Northwind Trading Sdn Bhd's benefits with this?")).toBeNull();
+
+    window.location.hash = "#/candidates";
+    paste(box, PASTED);
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    await waitFor(() => { expect(asked).toHaveBeenCalledTimes(2); });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("reads for a client named in the words, away from its page", async () => {
     serve();
     const fetch = posting();

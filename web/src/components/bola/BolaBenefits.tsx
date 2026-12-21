@@ -21,7 +21,7 @@ type Company = { id: string; name: string };
 type What = { text: string } | { file: File };
 export type BenefitsTurn = {
   id: string; at: string; said: string; chip: string; what: What;
-  stage: "confirm" | "choose" | "reading" | "note" | "declined";
+  stage: "confirm" | "choose" | "reading" | "note";
   company?: Company; choices?: Company[]; readingId?: string; note?: string;
 };
 
@@ -31,10 +31,15 @@ const sizeWords = (n: number) => `${n.toLocaleString("en")} characters`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 /** The chat's benefits turns, and how pasted text or a dropped file starts one. */
-export function useBolaBenefits(enabled: boolean) {
+export function useBolaBenefits(enabled: boolean, askBola: (question: string) => void) {
   const client = useQueryClient();
   const [turns, setTurns] = useState<BenefitsTurn[]>([]);
   const change = useCallback((id: string, to: Partial<BenefitsTurn>) => { setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...to } : t))); }, []);
+  /** Not benefits after all (no such client, or "No"): the words and the paste go to Bola as a question, as before. */
+  const handBack = (turn: BenefitsTurn) => {
+    setTurns((ts) => ts.filter((t) => t.id !== turn.id));
+    if ("text" in turn.what) askBola(`${turn.said}\n\n${turn.what.text}`.trim());
+  };
   const read = useCallback((turn: BenefitsTurn, company: Company) => {
     change(turn.id, { stage: "reading", company, choices: undefined });
     if (!enabled) { change(turn.id, { stage: "note", note: AI_OFF_BENEFITS }); return; }
@@ -69,7 +74,9 @@ export function useBolaBenefits(enabled: boolean) {
           if (found.length > 1) { change(turn.id, { stage: "choose", choices: found.map((c) => ({ id: c.id, name: c.name })) }); return; }
         }
         if (page?.type === "company") { go(await companyNamed(page.id)); return; }
-        change(turn.id, { stage: "note", note: named ? `No client named “${named}” in HyPlug. ${WHICH}` : WHICH });
+        // No client to fill: words naming something else, or a paste with no words, are Bola's question; "fill these benefits" asks which client.
+        if (named || intent === "ask") { handBack(turn); return; }
+        change(turn.id, { stage: "note", note: WHICH });
       } catch (e) { change(turn.id, { stage: "note", note: messageOf(e) }); }
     })();
     return true;
@@ -85,7 +92,7 @@ export function useBolaBenefits(enabled: boolean) {
     turns, fromPaste, fromFile,
     confirm: (t: BenefitsTurn) => { if (t.company) read(t, t.company); },
     choose: (t: BenefitsTurn, c: Company) => { read(t, c); },
-    decline: (t: BenefitsTurn) => { change(t.id, { stage: "declined" }); },
+    decline: (t: BenefitsTurn) => { handBack(t); },
   };
 }
 
@@ -97,7 +104,6 @@ export function BolaBenefitsAnswer({ turn, permissions, on }: {
 }) {
   const { company } = turn;
   if (turn.stage === "note") return <p className="warning">{turn.note}</p>;
-  if (turn.stage === "declined") return <p>Left as it is: nothing was read.</p>;
   if (turn.stage === "confirm" && company) {
     return (
       <div className="bola-offer">
