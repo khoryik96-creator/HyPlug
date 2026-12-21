@@ -1830,8 +1830,14 @@ for each of their jobs, with **Score fit** / **Score again**.
   Benefits form filled in, each changed field marked with what it said before;
   nothing is saved until Save (the usual save, with its version check). For a
   dropped file, **Also keep the file** keeps it with the benefits documents.
-  Reading needs `companies:read`; Review and save needs `companies:update`
-  (without it Bola says so). Each reading is its asker's own (the database
+  Reading needs `companies:read` and Bola (`assistant:use`: it spends Bola's
+  AI allowance); Review and save needs `companies:update` (without it Bola
+  says so). The form starts from the benefits as saved when Review and save
+  was pressed, and keeps a grade's saved value where the text names only some
+  grades. Words typed with a paste that are not a benefits request, a paste
+  away from any client, or No, send the paste to Bola as a question. A
+  reading whose job is given up ends failed (its file deleted); the chat
+  stops waiting after five minutes. Each reading is its asker's own (the database
   shows it to no one else); the text is never kept, logged or audited (the
   audit log says that Bola read a benefits document, and the file's name).
   With the AI off or its allowance used up, Bola says so plainly
