@@ -25,6 +25,7 @@ function page<M extends Record<K, AnyComponent>, K extends keyof M>(load: () => 
 const EmailConnection = page(() => import("./pages/EmailConnection"), "EmailConnection");
 const Access = page(() => import("./pages/Access"), "Access");
 const AiProvider = page(() => import("./pages/AiProvider"), "AiProvider");
+const BolaSettings = page(() => import("./pages/BolaSettings"), "BolaSettings");
 const AiUsage = page(() => import("./pages/AiUsage"), "AiUsage");
 const AuditLog = page(() => import("./pages/AuditLog"), "AuditLog");
 const BookingHours = page(() => import("./components/BookingHours"), "BookingHours");
@@ -199,6 +200,9 @@ export const ROUTES: Route[] = [
         </section>
       </main>
     ) },
+  // Settings › Bola (1.243.0): what Bola learned from the agency's thumbs and corrections; the owner's.
+  { section: "settings-bola", path: /^#\/settings\/bola/, permission: "assistant.lessons:manage", menu: { in: "settings", label: "Bola", href: "#/settings/bola" },
+    render: () => <BolaSettings /> },
   { section: "ai-usage", path: /^#\/settings\/ai-usage/, permission: "aiusage:read", menu: { in: "settings", label: "AI usage", href: "#/settings/ai-usage" },
     render: (c) => <AiUsage canManage={can(c, "aiusage:manage")} /> },
   { section: "team", path: /^#\/team/, permission: "identity.team:manage", menu: { in: "settings", label: "Team", href: "#/team" },
