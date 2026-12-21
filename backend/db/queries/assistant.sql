@@ -40,6 +40,14 @@ SET status = @status, answer = sqlc.narg(answer), error = sqlc.narg(error), mode
 WHERE id = @id AND status = 'queued'
 RETURNING user_id;
 
+-- A Bola chat answer's first sentences while the AI writes the rest
+-- (1.243.0). Only ever longer (parts can be saved out of order), and never
+-- once the whole answer is in.
+-- name: SaveAnswerPart :execrows
+UPDATE assistant_answer SET answer = @answer::text
+WHERE id = @id AND status = 'queued' AND subject_type = 'chat'
+  AND length(coalesce(answer, '')) < length(@answer::text);
+
 -- name: InsertEmail :one
 INSERT INTO assistant_email (tenant_id, user_id, mode)
 VALUES (app_current_tenant(), app_current_user(), @mode)

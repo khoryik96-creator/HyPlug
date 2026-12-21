@@ -46,6 +46,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "bin.remove_files": "Remove purged files",
   "bin.purge": "Deleting from the Bin after 30 days",
   "assistant.answered": "Saving AI assistant answers",
+  "assistant.answer_part": "Showing the first sentences of a Bola answer",
   "assistant.chat_expire": "Deleting Owl chat messages after 30 days",
   "assistant.email": "AI writing emails",
   "assistant.emailed": "Saving emails the AI wrote",
