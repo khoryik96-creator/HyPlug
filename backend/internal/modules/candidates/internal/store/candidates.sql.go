@@ -221,6 +221,46 @@ func (q *Queries) CandidateLabel(ctx context.Context, id string) (string, error)
 	return label, err
 }
 
+const candidateNamesWithWords = `-- name: CandidateNamesWithWords :many
+SELECT first_name, last_name FROM candidate
+WHERE binned_at IS NULL
+  AND name_text ~ ('\m(' || (SELECT string_agg(regexp_replace(app_normalize_text(w), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|') FROM unnest($1::text[]) AS w) || ')\M')
+ORDER BY updated_at DESC, id LIMIT $2
+`
+
+type CandidateNamesWithWordsParams struct {
+	Words   []string
+	MaxRows int32
+}
+
+type CandidateNamesWithWordsRow struct {
+	FirstName string
+	LastName  string
+}
+
+// Bola learns (1.244.0): the candidates the user may see with a first, last
+// or other name word among the words given (lowercase, unaccented, at least
+// 3 letters), to take their names out of a lesson. Whole words, any case.
+func (q *Queries) CandidateNamesWithWords(ctx context.Context, arg CandidateNamesWithWordsParams) ([]CandidateNamesWithWordsRow, error) {
+	rows, err := q.db.Query(ctx, candidateNamesWithWords, arg.Words, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidateNamesWithWordsRow
+	for rows.Next() {
+		var i CandidateNamesWithWordsRow
+		if err := rows.Scan(&i.FirstName, &i.LastName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateWithLinkedin = `-- name: CandidateWithLinkedin :one
 SELECT id::text FROM app_candidate_with_linkedin($1::text)
 `

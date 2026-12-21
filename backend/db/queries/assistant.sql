@@ -90,3 +90,64 @@ RETURNING *;
 
 -- name: OwnChatAnswer :one
 SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat';
+
+-- Bola learns (1.244.0): a thumbs up or down on one's own chat answer, the
+-- second press replacing the first (changed words ask for approval again:
+-- the table's trigger). The cleaned question and correction only, never the
+-- answer. Lessons are used and shown for 180 days.
+-- name: SaveLesson :one
+INSERT INTO assistant_lesson (tenant_id, user_id, answer_id, rating, question, correction)
+VALUES (app_current_tenant(), app_current_user(), @answer_id, @rating, @question, sqlc.narg(correction))
+ON CONFLICT (tenant_id, answer_id) DO UPDATE
+SET rating = EXCLUDED.rating, question = EXCLUDED.question, correction = EXCLUDED.correction, updated_at = now()
+WHERE assistant_lesson.user_id = app_current_user()
+RETURNING *;
+
+-- name: DeleteOwnLesson :execrows
+DELETE FROM assistant_lesson WHERE answer_id = @answer_id AND user_id = app_current_user();
+
+-- The asker's own thumbs on some of their answers.
+-- name: OwnLessons :many
+SELECT answer_id, rating, correction FROM assistant_lesson
+WHERE user_id = app_current_user() AND answer_id = ANY (@answer_ids::text[]);
+
+-- The corrections a chat question may use, for the AI to rank by meaning:
+-- the asker's own and those the owner approved (never another's waiting,
+-- even for the owner), of the last 180 days, the newest 10 of each giver, so
+-- no one pushes out everyone else's.
+-- name: LessonsForAsk :many
+SELECT l.rating, l.question, l.correction::text AS correction FROM (
+  SELECT rating, question, correction, updated_at, id,
+         row_number() OVER (PARTITION BY user_id ORDER BY updated_at DESC, id DESC) AS nth
+  FROM assistant_lesson
+  WHERE correction IS NOT NULL AND updated_at > now() - interval '180 days'
+    AND (approved_at IS NOT NULL OR user_id = app_current_user())
+) l
+WHERE l.nth <= @per_giver::int
+ORDER BY l.updated_at DESC, l.id DESC
+LIMIT @lim;
+
+-- Settings › Bola: what Bola learned, newest first, exactly as kept.
+-- name: ListLessons :many
+SELECT id, rating, question, correction, approved_at, created_at, updated_at FROM assistant_lesson
+WHERE updated_at > now() - interval '180 days'
+ORDER BY updated_at DESC, id DESC
+LIMIT 200;
+
+-- Approves the words the owner saw (updated_at as listed): none if its giver
+-- changed them since (LessonSeen tells which).
+-- name: ApproveLesson :one
+UPDATE assistant_lesson SET approved_by = coalesce(approved_by, app_current_user()), approved_at = coalesce(approved_at, now())
+WHERE id = @id AND updated_at = @seen AND correction IS NOT NULL AND updated_at > now() - interval '180 days'
+RETURNING rating;
+
+-- name: LessonSeen :one
+SELECT updated_at FROM assistant_lesson
+WHERE id = @id AND correction IS NOT NULL AND updated_at > now() - interval '180 days';
+
+-- name: DeleteLesson :one
+DELETE FROM assistant_lesson WHERE id = @id RETURNING rating;
+
+-- Lessons past 180 days, deleted as chats expire.
+-- name: DeleteExpiredLessons :execrows
+DELETE FROM assistant_lesson WHERE updated_at <= now() - interval '180 days';

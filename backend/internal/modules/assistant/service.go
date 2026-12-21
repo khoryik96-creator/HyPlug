@@ -48,7 +48,8 @@ func (s *Service) Status(ctx context.Context, p authz.Principal) (Status, error)
 
 // List returns the user's own latest answers about one subject.
 // names are the names behind a chat's labels (Bola, 1.215.0), as they may see them.
-func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subjectID string) (out []store.AssistantAnswer, names map[string]string, err error) {
+// feedback is the user's thumbs on their chat answers (1.244.0), by answer id.
+func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subjectID string) (out []store.AssistantAnswer, names map[string]string, feedback map[string]Feedback, err error) {
 	if subjectType == SubjectChat {
 		subjectID = p.UserID // Owl: always one's own chat
 	}
@@ -60,6 +61,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		}
 		switch subjectType {
 		case SubjectChat:
+			if feedback, err = ownFeedback(ctx, tx, out); err != nil {
+				return err
+			}
 			if p.Can(api.PermissionCandidatesRead) { // else every label shows as "a candidate"
 				names, err = s.chatNames(ctx, tx, out)
 			}
@@ -77,7 +81,7 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		}
 		return err
 	})
-	return out, names, err
+	return out, names, feedback, err
 }
 
 // Ask queues a question for the AI, with what the user may see of its
@@ -131,7 +135,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		}
 		job := api.AssistantAskJob{
 			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(question), Sections: toAPISections(sections), Ai: ai,
-			Records: recordsToAPI(c.records),
+			Records: recordsToAPI(c.records), Lessons: lessonsToAPI(c.lessons),
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err

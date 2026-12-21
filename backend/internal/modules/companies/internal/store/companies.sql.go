@@ -385,6 +385,41 @@ func (q *Queries) CompanyNames(ctx context.Context, ids []string) ([]CompanyName
 	return items, nil
 }
 
+const companyNamesWithWords = `-- name: CompanyNamesWithWords :many
+SELECT name FROM company
+WHERE binned_at IS NULL
+  AND split_part(name_core, ' ', 1) = ANY (SELECT app_normalize_text(w) FROM unnest($1::text[]) AS w)
+ORDER BY updated_at DESC, id LIMIT $2
+`
+
+type CompanyNamesWithWordsParams struct {
+	Words   []string
+	MaxRows int32
+}
+
+// Bola learns (1.244.0): the companies the user may see whose name begins
+// with one of the words given (lowercase, unaccented, legal form left out),
+// to take their names and short forms out of a lesson.
+func (q *Queries) CompanyNamesWithWords(ctx context.Context, arg CompanyNamesWithWordsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, companyNamesWithWords, arg.Words, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyWebsite = `-- name: CompanyWebsite :one
 SELECT coalesce(website, '')::text FROM company WHERE id = $1
 `

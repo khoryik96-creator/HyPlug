@@ -119,6 +119,17 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.25.0: thumbs up and down in Owl (HyPlug 1.244.0).** Each of Owl's
+answers has a thumbs up and a thumbs down, as Bola's have in HyPlug; after a
+thumbs down a short correction may be typed (300 characters: "No, the notice
+period is in the CV", "Say it shorter"). The panel asks `owlRate` (an answer
+id, `up`, `down` or `none` to take it back, the correction), and the worker
+hands it to the signed-in HyPlug tab (`sideowl.js`; a malformed answer id is
+refused there), which keeps it for the agency, cleaned (names, contact
+details, amounts and percentages taken out), and shows what it kept. Bola
+learns from it: a later question close in meaning is answered with it in
+mind, in this agency only.
+
 **1.24.0: Find HR searches by the company's LinkedIn page, and always
 answers.** Find HR already searched by the company's number, read from the
 LinkedIn page saved in HyPlug (`currentCompany=["…"]`), and the country's

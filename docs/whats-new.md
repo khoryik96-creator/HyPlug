@@ -19,9 +19,18 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.244.0
+## 1.245.1
 
 - In Outlook Mail, Escape closes an attachment previewed beside an email even after you click into the PDF or into the message, and you are back at your mail. Scroll, zoom and select text in the PDF with the mouse as before.
+
+## 1.245.0
+
+- While you edit a formatted CV, Call notes beside it now shows the AI summary of each recorded call (situation, what they want, notice, concerns, next steps), with the other calls or on its own under Call summary. The summary leaves salary out; the whole recorded call is not shown there.
+
+## 1.244.0
+
+- Bola learns from you: give any Bola or Owl answer a thumbs up or down, and after a thumbs down say what it should have said, such as "the notice period is in the CV" or "say it shorter". Your later questions like it are answered with that in mind.
+- Agency owners see what Bola learned in Settings › Bola: Approve a correction to use it for everyone at your agency, or Delete it. Names and numbers are taken out first, and a correction can never make Bola export records or show what your role may not see.
 
 ## 1.243.0
 

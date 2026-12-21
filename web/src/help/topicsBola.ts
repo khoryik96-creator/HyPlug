@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -53,6 +53,16 @@ const BOLA: HelpTopic = {
       points: [
         "Owl is the same chat in the LinkedIn companion's side panel: what you ask in one shows in the other. Read page sends the page in front with your question.",
         "Install the companion from Settings › LinkedIn companion.",
+      ],
+    },
+    { // last, so the parts before keep their numbers
+      heading: "Thumbs up and down, and corrections",
+      points: [
+        "Under each of Bola's answers (and Owl's) are a thumbs up (Good answer) and a thumbs down (Not helpful). Press the same thumb again to take it back.",
+        "After a thumbs down, say what Bola should have said (\"the notice period is in the CV\", \"say it shorter\") and press Save correction. Correct Bola adds one later; Edit correction changes it.",
+        "Your later questions like it are answered with your correction in mind at once; your colleagues' (never another agency's) once the agency's owner approves it in Settings › Bola. Bola takes it as advice on where to look and how to answer, never as a fact.",
+        "Names, contact details and numbers are taken out first, and the answer itself is not kept. A correction asking Bola to export, list everything or change its rules is refused, and none lets Bola show what your role may not see.",
+        "The agency's owner sees, approves and deletes what Bola learned in Settings › Bola; after 180 days it goes by itself.",
       ],
     },
   ],
