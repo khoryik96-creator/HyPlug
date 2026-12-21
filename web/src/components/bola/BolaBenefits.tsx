@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { api, type Permission, unwrap } from "../../api/client";
 import { keepCompanyDocument, readCompanyBenefits } from "../../api/files";
@@ -27,6 +27,9 @@ export type BenefitsTurn = {
 
 export const AI_OFF_BENEFITS = "The AI is off, so Bola cannot read benefits: no AI provider is set up.";
 const WHICH = "Which client are these benefits for? Open the company's page, or name it, e.g. “fill Northwind's benefits with this”.";
+/** How long the chat waits for a reading before it stops asking. */
+export const READING_PATIENCE_MS = 5 * 60_000;
+const TOO_LONG = "Bola has been reading these benefits for five minutes and has not finished, so it has stopped waiting. Paste or drop them again to try once more.";
 const sizeWords = (n: number) => `${n.toLocaleString("en")} characters`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
@@ -130,15 +133,19 @@ export function BolaBenefitsAnswer({ turn, permissions, on }: {
 
 function ReadingAnswer({ company, readingId, file, permissions }: { company: Company; readingId: string; file?: File; permissions: Permission[] }) {
   const client = useQueryClient();
+  // A reading is a minute or so; after a few, the chat stops asking (a job that died is ended failed by the server anyway).
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => { const t = setTimeout(() => { setGaveUp(true); }, READING_PATIENCE_MS); return () => { clearTimeout(t); }; }, []);
   const reading = useQuery({
     queryKey: readingKey(company.id, readingId),
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits/readings/{readingId}", { params: { path: { companyId: company.id, readingId } } })),
-    refetchInterval: (q) => (q.state.data?.status === "reading" ? 1000 : false),
+    refetchInterval: (q) => (q.state.data?.status === "reading" && !gaveUp ? 1000 : false),
   });
   const settings = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 60_000 });
   const [kept, setKept] = useState<string | null>(null); // "keeping", "kept" or why not
   const r = reading.data;
   if (reading.error) return <p className="warning">{messageOf(reading.error)}</p>;
+  if (gaveUp && (!r || r.status === "reading")) return <p className="warning">{TOO_LONG}</p>;
   if (!r || r.status === "reading") return <p className="bola-typing" role="status"><span className="visually-hidden">Reading…</span><i /><i /><i /></p>;
   if (r.status === "failed") return <p className="warning">Bola could not read these benefits: {r.error}</p>;
   const canSave = permissions.includes("companies:update");

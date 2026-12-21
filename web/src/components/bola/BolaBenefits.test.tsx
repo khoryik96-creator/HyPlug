@@ -1,10 +1,11 @@
 // A client's benefits pasted into Bola's chat or dropped on it as a file (1.249.0): read by the AI, reviewed in the Benefits form.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient, testFieldSettings } from "../../test-utils";
 import { Bola } from "./Bola";
+import { READING_PATIENCE_MS } from "./BolaBenefits";
 import { clearFill } from "./bolaFill";
 
 vi.mock("../dictation/Dictate", () => ({ DictateButton: () => null }));
@@ -184,6 +185,28 @@ describe("a client's benefits given to Bola", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(fetch, "not read again").toHaveBeenCalledTimes(1);
     expect(within(chat).queryByText("Dropped: benefits.pdf")).toBeNull();
+  });
+
+  it("stops asking about a reading that never finishes, and says so", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serve({ read: reading({ status: "reading", found: 0 }) });
+      posting();
+      window.location.hash = `#/companies/${NORTHWIND.id}`;
+      renderWithClient(<Bola permissions={EDITOR} />);
+      const chat = await openChat();
+      const box = within(chat).getByLabelText("Ask Bola");
+      paste(box, PASTED);
+      fireEvent.change(box, { target: { value: "fill these benefits" } });
+      fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+      const polls = () => vi.mocked(api.GET).mock.calls.filter((c) => (c[0] as string).endsWith("/readings/{readingId}")).length;
+      await waitFor(() => { expect(polls()).toBeGreaterThan(0); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(READING_PATIENCE_MS + 1000); });
+      expect(await within(chat).findByText(/has stopped waiting/)).toBeTruthy();
+      const asked = polls();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(polls(), "no more asking").toBe(asked);
+    } finally { vi.useRealTimers(); }
   });
 
   it("hides Review and save without permission to edit companies, and says why", async () => {
