@@ -36,6 +36,14 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
 
+### A Publish button on a draft job ad again (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/job-ad-publish-button
+- Touches: web/src/components/JobAdCard.tsx and its styles
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: a draft ad's card shows Publish on careers page in the open, not only in its Draft menu. Tests, screenshot, review, PR, merge when green.
+
 ### Every reminder Bola sets goes on the calendar too (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-reminder-calendar
