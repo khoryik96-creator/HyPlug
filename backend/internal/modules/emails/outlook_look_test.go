@@ -139,7 +139,7 @@ var plainQuotes = strings.NewReplacer("&#34;", `"`)
 func assertHarmless(t *testing.T, out string) {
 	t.Helper()
 	assert.NotRegexp(t, `(?i)url\(|image-set|@import|@font-face|expression|javascript:|behavi|-moz-binding|<script|<svg|<link|<object|<iframe|\son[a-z]+=`, out)
-	assert.NotRegexp(t, `(?i)position\s*:|z-index|(?:^|[;{"\s])(?:top|left|right|bottom|inset)\s*:|transform\s*:|filter\s*:|opacity|attr\(|var\(|calc\(|[0-9]d?vh`, out)
+	assert.NotRegexp(t, `(?i)position\s*:|z-index|(?:^|[;{"\s])(?:top|left|right|bottom|inset)\s*:|transform\s*:|filter\s*:|attr\(|var\(|calc\(|[0-9]d?vh`, out)
 	assert.NotRegexp(t, `\ssrc="https?:`, out)
 	assert.Equal(t, strings.Count(out, "<style>"), strings.Count(out, "</style"))
 	assert.LessOrEqual(t, strings.Count(out, "<style>"), 1)
@@ -168,6 +168,7 @@ func TestAHostileMessageCannotLoadRunOrLeaveItsFrame(t *testing.T) {
 				assertHarmless(t, regexp.MustCompile(`class="[^"]*"`).ReplaceAllString(out, ""))
 				assert.Contains(t, out, "x")
 			}
+			assert.NotRegexp(t, `opacity|overflow|flex`, quoted, "a draft is on HyPlug's own page")
 		})
 	}
 }

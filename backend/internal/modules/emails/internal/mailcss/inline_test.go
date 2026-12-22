@@ -1,6 +1,7 @@
 package mailcss
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -52,12 +53,36 @@ func TestClassRulesAreWrittenOnTheElementsTheyStyle(t *testing.T) {
 	assert.Equal(t, `<p class="a" style="color: red">x</p>`, got, "only what the caller keeps")
 }
 
+// Each costs as much as its rules times its elements times what each look
+// takes: minutes, when only the looks are counted.
 func TestAMessageMadeToTakeForEverIsGivenUpOn(t *testing.T) {
-	deep := strings.Repeat("<div class=a>", 400) + strings.Repeat("<p class=a>x</p>", 3000) + strings.Repeat("</div>", 400)
-	began := time.Now()
-	_, ok := inlined(t, deep, anyDecl, strings.Repeat(".a .a .a .a .a .a .b .a {color:red}\n", 2000))
-	assert.False(t, ok)
-	assert.Less(t, time.Since(began), 20*time.Second)
+	names := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(" c" + strconv.Itoa(i))
+		}
+		return b.String()
+	}
+	for _, c := range []struct {
+		name, css, body string
+		done            bool
+	}{
+		{"steps tried again and again", strings.Repeat(".a .a .a .a .a .a .b .a {color:red}\n", 2000),
+			strings.Repeat("<div class=a>", 400) + strings.Repeat("<p class=a>x</p>", 3000) + strings.Repeat("</div>", 400), false},
+		{"a very long class around the rest", strings.Repeat(".q .b {color:red}\n", 300), `<div class="` + strings.Repeat("z ", 100_000) + `">` + strings.Repeat("<p class=b>x</p>", 20_000) + "</div>", false},
+		{"very many classes on one element", ".a {color:red}", `<p class="` + names(150_000) + `">x</p>`, true},
+		{"very many attributes on a link around the rest", strings.Repeat("a:link .b {color:red}\n", 300), `<a` + names(100_000) + ` name=x>` + strings.Repeat("<b class=b>x</b>", 20_000) + "</a>", false},
+		{"long rules on many elements", strings.Repeat(".b {"+strings.Repeat("color:red;", 200)+"}\n", 400), strings.Repeat("<p class=b>x</p>", 50_000), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			began := time.Now()
+			_, ok := inlined(t, c.body, anyDecl, c.css)
+			assert.Equal(t, c.done, ok)
+			assert.Less(t, time.Since(began), 20*time.Second)
+		})
+	}
+	got, _ := inlined(t, `<p class="`+names(maxClasses-1)+` a">x</p>`, anyDecl, `.a {color:red}`)
+	assert.Contains(t, got, `style="color: red"`)
 }
 
 func TestAFontListEndsInAKindOfFontEveryComputerHas(t *testing.T) {

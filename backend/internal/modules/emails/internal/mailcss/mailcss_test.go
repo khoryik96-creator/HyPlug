@@ -45,6 +45,12 @@ func TestTheStylesMailAppsWriteAreKept(t *testing.T) {
 		{"Gmail's quote", `margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex`,
 			`margin: 0px 0px 0px 0.8ex; border-left: 1px solid rgb(204,204,204); padding-left: 1ex`},
 		{"Apple Mail's text", `caret-color: rgb(0, 0, 0); letter-spacing: normal; text-decoration: none; -webkit-text-stroke-width: 0px`, `letter-spacing: normal; text-decoration: none`},
+		{"text copied from a chat in today's Chrome", `white-space-collapse:preserve;text-wrap-mode:wrap;margin-block:0px;margin-block-start:-2px;padding-inline-start:40px`,
+			`white-space-collapse: preserve; text-wrap-mode: wrap; margin-block: 0px; margin-block-start: -2px; padding-inline-start: 40px`},
+		{"a card laid out from top to bottom", `display:flex;flex-direction:column;gap:8px 1em;align-items:center;justify-content:space-between;flex-wrap:wrap;flex:1 1 auto;order:-1`,
+			`display: flex; flex-direction: column; gap: 8px 1em; align-items: center; justify-content: space-between; flex-wrap: wrap; flex: 1 1 auto; order: -1`},
+		{"a line only seen in a list of messages", `max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all`, `max-height: 0; max-width: 0; opacity: 0; overflow: hidden`},
+		{"a long line cut off", `overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.36`, `overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .36`},
 		{"important", `color:#ffffff !important`, `color: #ffffff !important`},
 		{"an escape that is only a letter", `color:\72 ed`, `color: red`},
 		{"a comment inside", `color:/* x */red`, `color: red`},
@@ -62,7 +68,8 @@ var hostile = []string{
 	`border:1px solid url(https://t.test/a)`, `border-image:url(https://t.test/a) 30`, `list-style:url(https://t.test/a)`, `list-style-image:url(https://t.test/a)`,
 	`cursor:url(https://t.test/a),auto`, `content:url(https://t.test/a)`, `content:"x"`, `filter:url(https://t.test/a#b)`, `mask:url(https://t.test/a)`, `src:url(https://t.test/a)`,
 	`width:expression(alert(1))`, `width:exp/**/ression(alert(1))`, `behavior:url(#default#VML)`, `-moz-binding:url(https://t.test/a)`, `color:javascript:alert(1)`,
-	`position:fixed`, `position:absolute`, `pos\69tion:fixed`, `z-index:9999`, `top:0`, `left:0`, `inset:0`, `transform:scale(9)`, `clip-path:circle(0)`, `opacity:0`, `overflow:hidden`,
+	`position:fixed`, `position:absolute`, `pos\69tion:fixed`, `z-index:9999`, `top:0`, `left:0`, `inset:0`, `transform:scale(9)`, `clip-path:circle(0)`, `opacity:-1`, `opacity:attr(x)`, `overflow:url(https://t.test/a)`,
+	`flex-direction:fixed`, `flex:var(--x)`, `gap:-9px`, `order:99999`, `justify-content:url(https://t.test/a)`, `white-space-collapse:"x"`,
 	`animation:x 1s`, `transition:all 1s`, `--x:url(https://t.test/a)`, `width:var(--x)`, `width:calc(100vh + 1px)`, `height:100vh`, `min-height:100dvh`, `width:env(safe-area)`,
 	`font-family:</style><script>x()</script>`, `font-family:"</style><script>x()</script>"`, `font-family:"\3c /style\3e "`, `color:red</style>`, `font-family:"a\"b}"`, `color:"red"`,
 	`font:12px url(https://t.test/a)`, `width:99999999999px`, `color:rgb(1,2,3`, `color:#12`, `margin:1px 2px 3px 4px 5px`, `color:red blue`, `color:`,
@@ -106,13 +113,15 @@ func TestAStyleBlockKeepsItsRulesWhenOneIsRefused(t *testing.T) {
 	}
 	assert.Equal(t, "@media screen { p { color: red } }", Sheet("p{color:red}", "screen", all), "the media its element names")
 	assert.Empty(t, Sheet("p{color:red}", "print", all))
+	assert.Empty(t, Sheet("p{color:red}", strings.Repeat("screen,", 200)+"screen", all), "far longer than any app writes")
 }
 
 func TestAVeryLargeStyleBlockStopsAtARule(t *testing.T) {
 	big := Sheet(strings.Repeat(".a {color:red}\n", 200_000), "", 1000)
 	assert.LessOrEqual(t, len(big), 1000)
 	assert.True(t, strings.HasSuffix(big, "}"))
-	for _, s := range []string{strings.Repeat("(", 1<<20), strings.Repeat("{", 1<<20), strings.Repeat("@media screen{", 1<<16), strings.Repeat("a,", 1<<19), strings.Repeat("/*", 1<<19), strings.Repeat("<!--[if", 1<<17), strings.Repeat("p{color:red;", 1<<16)} {
+	lists := "@media screen" + strings.Repeat(",screen", 1<<17) + "{" + strings.Repeat("@media all{}", 1<<16) + "}" // a list so long that one more look at it for each block takes minutes
+	for _, s := range []string{lists, "@media screen{" + strings.Repeat("@media (max-width:480px){p{}}", 1<<15) + "}", strings.Repeat("(", 1<<20), strings.Repeat("{", 1<<20), strings.Repeat("@media screen{", 1<<16), strings.Repeat("a,", 1<<19), strings.Repeat("/*", 1<<19), strings.Repeat("<!--[if", 1<<17), strings.Repeat("p{color:red;", 1<<16)} {
 		began := time.Now()
 		_ = Sheet(s, "", all)
 		_ = Attribute(s)

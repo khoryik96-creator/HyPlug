@@ -69,6 +69,34 @@ describe("a message's frame looks as Outlook does", () => {
     }
   });
 
+  it("never lets the message's page cut off what is wider than the pane", () => {
+    const { doc } = page(`<style>html, body { overflow: hidden !important }</style><body style="overflow: hidden"><p>Hi</p>`);
+    expect(doc.body.style.getPropertyValue("overflow")).toBe("visible");
+    expect(doc.documentElement.style.getPropertyValue("overflow")).toBe("auto");
+    for (const el of [doc.documentElement, doc.body]) expect(el.style.getPropertyPriority("overflow")).toBe("important");
+  });
+
+  it("leaves room at the side for a Word table set to the left of the text, so its line shows", () => {
+    expect(page(`<table style="margin-left:-5.4pt"><tr><td>Time</td></tr></table>`).own).toMatch(/body \{[^}]*padding: 2px 8px/); // 5.4pt is 7.2px
+  });
+
+  it("shows a picture given only its height that high, never as large as its file, nor squeezed", () => {
+    const src = `src="data:image/png;base64,AAAA"`;
+    const { doc, own } = page(`<img ${src} height="24"><img ${src} height="30" width="auto"><img ${src} style="height: 30px"><img ${src} width="100%" height="8"><img ${src} width="600">`);
+    expect(own).not.toMatch(/img \{[^}]*height/); // it would outweigh the attribute
+    const [icon, auto, styled, divider, wide] = [...doc.querySelectorAll("img")].map((img) => img.getAttribute("style"));
+    for (const kept of [icon, auto]) expect(kept).toBe("object-fit:contain;object-position:left");
+    expect(styled).toBe("height: 30px;object-fit:contain;object-position:left");
+    expect([divider, wide]).toEqual([null, null]); // stretched across, as written; its own shape
+  });
+
+  it("keeps the shape of a picture as wide as the pane, by the size its tag gives", () => {
+    const { doc } = page(`<img src="data:image/png;base64,AAAA" width="600px" height="200" style="width: 100%; max-width: 600px"><img src="data:image/png;base64,AAAA" width="600" height="200" style="width: 100%; height: auto">`);
+    const [bare, own] = doc.querySelectorAll("img");
+    expect(bare?.getAttribute("style")).toContain("height:auto;aspect-ratio:600/200");
+    expect(own?.getAttribute("style")).toBe("width: 100%; height: auto");
+  });
+
   it("keeps a picture's shape when the pane is narrower than it", () => {
     const { doc } = page(`<img src="data:image/png;base64,AAAA" width="600" height="200"><img src="data:image/png;base64,AAAA" style="width: 1.5in; height: 0.5in"><img src="data:image/png;base64,AAAA" width="80">`);
     const [sized, styled, wide] = doc.querySelectorAll("img");

@@ -29,9 +29,10 @@ type Rule struct {
 }
 
 const (
-	maxDecls     = 200 // in one rule or style attribute
-	maxSelectors = 100 // of one rule
-	maxDepth     = 3   // of @media inside @media
+	maxDecls     = 200  // in one rule or style attribute
+	maxSelectors = 100  // of one rule
+	maxDepth     = 3    // of @media inside @media
+	maxMedia     = 1000 // letters of the media a block is for
 )
 
 // Value is a property's value written again from its checked parts; false
@@ -169,7 +170,7 @@ func rules(css, media string, depth int, emit func(media string, r Rule) bool) b
 				continue
 			}
 			if media != "" && media != inner {
-				if strings.Contains(media+inner, ",") {
+				if strings.Contains(media, ",") || strings.Contains(inner, ",") {
 					continue // two lists do not join into one
 				}
 				inner = media + " and " + strings.TrimPrefix(strings.TrimPrefix(inner, "only screen and "), "screen and ")
@@ -254,7 +255,12 @@ const mediaFeature = `\((?:(?:min-|max-)?(?:device-)?width: ?[0-9]{1,5}(?:\.[0-9
 
 var mediaSpaces = strings.NewReplacer("( ", "(", " )", ")", " :", ":")
 
+// mediaQuery is the media a block is for, written again from what is known in
+// it; "" when nothing is, or it is far longer than any app writes.
 func mediaQuery(raw string) string {
+	if len(raw) > maxMedia {
+		return ""
+	}
 	var out []string
 	for _, q := range strings.Split(strings.ToLower(raw), ",") {
 		q = mediaSpaces.Replace(strings.Join(strings.Fields(q), " "))

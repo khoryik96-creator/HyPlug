@@ -61,6 +61,22 @@ describe("resizing a table's column in the message", () => {
     expect(remark.getAttribute("style"), "its least width gives way to it").not.toContain("min-width");
   });
 
+  it("takes over the widths a quoted table from Excel or Google Sheets says beside its rows, which outweigh a cell's (1.253.13)", () => {
+    const quoted = TABLE.replace("<thead>", `<colgroup><col width="170"><col width="100"><col width="230"></colgroup><thead>`);
+    const onChange = vi.fn();
+    const box = render(<RichEditor compact html={quoted} resetKey={0} onChange={onChange} />).getByRole("textbox", { name: "Message" });
+    const notice = screen.getByText("Notice period");
+    fireEvent.pointerMove(notice, { clientX: 150 });
+    expect(box.querySelectorAll("col"), "kept until a column is resized").toHaveLength(3);
+    fireEvent.pointerDown(notice, { clientX: 198, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(box, { clientX: 158, pointerId: 1 });
+    fireEvent.pointerUp(box, { clientX: 158, pointerId: 1 });
+    expect(box.querySelector("colgroup, col")).toBeNull();
+    expect(notice.getAttribute("width")).toBe("50");
+    expect(screen.getByText("Nurul Huda").getAttribute("width")).toBe("90");
+    expect(onChange).toHaveBeenLastCalledWith(expect.not.stringContaining("<col"));
+  });
+
   it("does nothing in a message that cannot be changed", () => {
     render(<RichEditor compact readOnly html={TABLE} resetKey={0} onChange={vi.fn()} />);
     const notice = screen.getByText("Notice period");

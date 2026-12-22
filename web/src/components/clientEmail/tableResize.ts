@@ -43,6 +43,17 @@ function keepShownWidths(cell: HTMLTableCellElement) {
   for (const [c, width] of widths) setColumnWidth(c, width);
 }
 
+/**
+ * The columns' widths kept on the cells alone: those a quoted table (from Excel or Google Sheets) says beside its
+ * rows (<col width>) outweigh a cell's, so a drag would not show (1.253.13).
+ */
+function widthsOnCells(cell: HTMLTableCellElement) {
+  const cols = cell.closest("table")?.querySelectorAll(":scope > colgroup, :scope > col");
+  if (!cols?.length) return;
+  keepShownWidths(cell);
+  cols.forEach((c) => { c.remove(); });
+}
+
 /** The width inside the cell's padding, where the drag starts from. */
 function widthOf(cell: HTMLTableCellElement): number {
   const style = getComputedStyle(cell);
@@ -76,6 +87,7 @@ export function useTableResize(box: RefObject<HTMLDivElement | null>, done: () =
       e.preventDefault(); // a drag, not the caret or a selection
       el.setPointerCapture(e.pointerId);
       el.classList.add("col-resizing");
+      widthsOnCells(cell);
       drag.current = { cell, x: e.clientX, width: widthOf(cell) };
     },
     onPointerUp: end,

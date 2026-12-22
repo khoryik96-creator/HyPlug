@@ -42,6 +42,10 @@ var readingPolicy = func() *bluemonday.Policy {
 	p.RequireNoFollowOnLinks(false)
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 	p.AllowAttrs("size", "width", "align", "color", "noshade").OnElements("hr")
+	// A list that goes on after a paragraph starts at its own number.
+	p.AllowAttrs("start").Matching(listNumber).OnElements("ol")
+	p.AllowAttrs("reversed").OnElements("ol")
+	p.AllowAttrs("clear").Matching(regexp.MustCompile(`^(?i:all|left|right|both)$`)).OnElements("br") // what is under a photo, not beside it
 	// Styles pass here and are cleaned one by one in readableHTML (mailcss).
 	p.AllowAttrs("style").Globally()
 	return p
@@ -57,11 +61,16 @@ func messageStyles(doc *html.Node) string {
 		}
 	}
 	if body := bodyOf(doc); body != nil {
-		add("body{background-color:"+tagColour(body, "bgcolor")+";color:"+tagColour(body, "text")+"}a:link{color:"+tagColour(body, "link")+
-			"}a:visited{color:"+tagColour(body, "vlink")+"}", "")
+		add(bodyTagRules(body), "")
 	}
 	eachStyle(doc, add)
 	return strings.TrimSpace(b.String())
+}
+
+// bodyTagRules are the colours a body tag sets, as a style block's rules.
+func bodyTagRules(body *html.Node) string {
+	return "body{background-color:" + tagColour(body, "bgcolor") + ";color:" + tagColour(body, "text") + "}a:link{color:" + tagColour(body, "link") +
+		"}a:visited{color:" + tagColour(body, "vlink") + "}"
 }
 
 // eachStyle gives each of a message's style blocks, and the media it is for.

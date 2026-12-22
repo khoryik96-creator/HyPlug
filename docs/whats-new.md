@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.253.13
 
 - Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
+- Numbered lists keep their own numbers (3, 4, 5 stays so), a signature's small icons stay small, and lines pasted from a chat stay on their own lines, also in what a reply quotes.
 
 ## 1.253.8
 

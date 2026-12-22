@@ -24,11 +24,14 @@ type inlineRule struct {
 	decls  []Decl
 }
 
-// How much Inline does at most: a message made to take for ever is given up on.
+// How much Inline does at most: a message made to take for ever is given up
+// on. The work counts everything that grows with the message's rules times its
+// elements: each step tried, each class looked for, each declaration put on.
 const (
 	maxInlineRules = 3000
-	maxInlineTries = 3_000_000
+	maxInlineWork  = 3_000_000
 	maxInlineBytes = 2 << 20
+	maxClasses     = 100 // of one element; no app writes more
 )
 
 // Inline puts what a message's style blocks say on the elements under
@@ -57,29 +60,20 @@ func Inline(root *html.Node, blocks []string, keep func(Decl) bool) bool {
 	for _, css := range blocks {
 		eachRule(css, "", index)
 	}
-	tries, size := maxInlineTries, 0
+	m, size := matcher{read: map[*html.Node]*element{}, work: maxInlineWork}, 0
 	var walk func(n *html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			var matched []inlineRule
 			if count > 0 {
-				keys := []string{n.Data}
-				for _, c := range strings.Fields(nodeAttr(n, "class")) {
-					keys = append(keys, "."+c)
-				}
-				if id := nodeAttr(n, "id"); id != "" {
-					keys = append(keys, "#"+id)
-				}
-				for i, key := range keys {
-					if slices.Contains(keys[:i], key) {
-						continue
-					}
+				for _, key := range m.element(n).keys {
 					for _, r := range byKey[key] {
-						if tries <= 0 {
-							return
-						}
-						if matches(n, r.steps, &tries) {
+						if m.matches(n, r.steps) {
 							matched = append(matched, r)
+							m.work -= len(r.decls)
+						}
+						if m.work <= 0 {
+							return
 						}
 					}
 				}
@@ -88,12 +82,12 @@ func Inline(root *html.Node, blocks []string, keep func(Decl) bool) bool {
 			size += len(style)
 			setStyle(n, style)
 		}
-		for c := n.FirstChild; c != nil && size <= maxInlineBytes; c = c.NextSibling {
+		for c := n.FirstChild; c != nil && m.work > 0 && size <= maxInlineBytes; c = c.NextSibling {
 			walk(c)
 		}
 	}
 	walk(root)
-	return tries > 0 && size <= maxInlineBytes
+	return m.work > 0 && size <= maxInlineBytes
 }
 
 // merged are the rules' declarations, then the element's own, the important
@@ -198,35 +192,70 @@ func (c compound) key() string {
 	}
 }
 
-func (c compound) on(n *html.Node) bool {
-	if n.Type != html.ElementNode || c.tag != "" && c.tag != n.Data || c.id != "" && c.id != nodeAttr(n, "id") {
+// element is what of an element selectors name, read from its attributes once.
+type element struct {
+	id      string
+	classes map[string]bool
+	opens   bool     // a link with an address
+	keys    []string // what its rules are found by (compound.key), each once
+}
+
+// matcher tells which elements selectors pick, and how much work is left.
+type matcher struct {
+	read map[*html.Node]*element
+	work int
+}
+
+func (m *matcher) element(n *html.Node) *element {
+	if e := m.read[n]; e != nil {
+		return e
+	}
+	e := &element{id: nodeAttr(n, "id"), classes: map[string]bool{}, opens: n.Data == "a" && nodeAttr(n, "href") != "", keys: []string{n.Data}}
+	for class := range strings.FieldsSeq(nodeAttr(n, "class")) {
+		if len(e.classes) == maxClasses {
+			break
+		}
+		if !e.classes[class] {
+			e.classes[class] = true
+			e.keys = append(e.keys, "."+class)
+		}
+	}
+	if e.id != "" {
+		e.keys = append(e.keys, "#"+e.id)
+	}
+	m.read[n] = e
+	return e
+}
+
+// on: the element is what one step names.
+func (m *matcher) on(n *html.Node, c compound) bool {
+	m.work -= 1 + len(c.classes)
+	if n.Type != html.ElementNode || c.tag != "" && c.tag != n.Data {
 		return false
 	}
-	if c.link && (n.Data != "a" || nodeAttr(n, "href") == "") {
+	e := m.element(n)
+	if c.link && !e.opens || c.id != "" && c.id != e.id {
 		return false
 	}
-	if len(c.classes) > 0 {
-		has := strings.Fields(nodeAttr(n, "class"))
-		for _, class := range c.classes {
-			if !slices.Contains(has, class) {
-				return false
-			}
+	for _, class := range c.classes {
+		if !e.classes[class] {
+			return false
 		}
 	}
 	return true
 }
 
-// matches: the element is what the steps pick; tries counts down the work done.
-func matches(n *html.Node, steps []compound, tries *int) bool {
+// matches: the element is what the steps pick (false too when the work is used up).
+func (m *matcher) matches(n *html.Node, steps []compound) bool {
 	last := len(steps) - 1
-	if *tries--; *tries <= 0 || !steps[last].on(n) {
+	if m.work <= 0 || !m.on(n, steps[last]) {
 		return false
 	}
 	if last == 0 {
 		return true
 	}
 	for up := n.Parent; up != nil; up = up.Parent {
-		if matches(up, steps[:last], tries) {
+		if m.matches(up, steps[:last]) {
 			return true
 		}
 		if steps[last].child {

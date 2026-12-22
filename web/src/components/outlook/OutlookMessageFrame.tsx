@@ -11,11 +11,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // What a message leaves unsaid looks as in Outlook: its font, blue links, one
 // line's height. Words break only when one is wider than the message (a long
 // link), never to squeeze a table's columns: a wide table scrolls sideways.
+// The room at each side is a browser's: Word sets a table 5.4pt to the left of
+// the text, and what is left of the frame cannot be scrolled to.
 const FRAME_STYLE = `
   html { color-scheme: light; overflow-x: auto; }
-  body { margin: 0; padding: 2px; box-sizing: border-box; color: #000; background: #fff; overflow-wrap: break-word;
+  body { margin: 0; padding: 2px 8px; box-sizing: border-box; color: #000; background: #fff; overflow-wrap: break-word;
     font: 11pt/normal Aptos, Calibri, Carlito, "Segoe UI", system-ui, -apple-system, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
-  img { max-width: 100%; height: auto; }
+  img { max-width: 100%; }
   img[data-hp-src] { display: inline-block; min-width: 24px; min-height: 16px; background: #f1eef8; border: 1px dashed #d0c7e8; }
   pre { white-space: pre-wrap; }
   a { color: #0563c1; }
@@ -23,8 +25,10 @@ const FRAME_STYLE = `
 `;
 
 // The frame is made as tall as the message, so the message may not take its height from the frame
-// (newsletters write html, body { height: 100% }): it would never fit, or grow for ever.
+// (newsletters write html, body { height: 100% }): it would never fit, or grow for ever. Nor may its page
+// hide what is wider than the pane: the page (html) scrolls to it.
 const OWN_HEIGHT = "height:auto!important;min-height:0!important;max-height:none!important;width:auto!important;display:block!important;float:none!important";
+const BODY_STYLE = `${OWN_HEIGHT};overflow:visible!important`, PAGE_STYLE = `${OWN_HEIGHT};overflow:auto!important`;
 
 /** A link or code of 40 characters or more in a table's cell may break anywhere, so its column is not made as wide as it is. */
 function breakLongWords(doc: Document) {
@@ -45,15 +49,25 @@ function breakLongWords(doc: Document) {
   }
 }
 
-/** A picture with a size of its own keeps its shape when the pane is narrower than it (and a spacer its height). */
+const PER_UNIT: Record<string, number> = { px: 1, pt: 4 / 3, in: 96, cm: 37.8 };
+
+/** One side of a picture in pixels, as its style or else its attribute says; 0 when neither says (auto, 100%). */
+function sideOf(img: HTMLImageElement, side: "width" | "height"): number {
+  const styled = /^([\d.]+)(px|pt|in|cm)$/.exec(img.style[side]);
+  if (styled) return Number(styled[1]) * (PER_UNIT[styled[2] ?? "px"] ?? 1);
+  if (side === "height" && img.style.height) return 0; // height: auto outweighs the attribute
+  return Number(/^\s*(\d+(?:\.\d+)?)(?![\d.%])/.exec(img.getAttribute(side) ?? "")?.[1] ?? 0);
+}
+
+/**
+ * A picture given both its sizes keeps its shape when the pane is narrower than it (and a spacer its height). One given
+ * its height alone is that high, as wide as its shape makes it: never squeezed, and never as large as its file.
+ */
 function keepShape(img: HTMLImageElement) {
-  const size = (side: "width" | "height") => {
-    const own = /^([\d.]+)(px|pt|in|cm)$/.exec(img.style[side]);
-    const written = img.style[side] ? "" : img.getAttribute(side) ?? "";
-    return own ? Number(own[1]) * ({ px: 1, pt: 4 / 3, in: 96, cm: 37.8 }[own[2] ?? "px"] ?? 1) : /^\d+$/.test(written) ? Number(written) : 0;
-  };
-  const width = size("width"), height = size("height");
-  if (width && height) img.setAttribute("style", `${img.getAttribute("style") ?? ""};height:auto;aspect-ratio:${String(width)}/${String(height)}`);
+  const width = sideOf(img, "width"), height = sideOf(img, "height");
+  const add = (style: string) => { img.setAttribute("style", [img.getAttribute("style"), style].filter(Boolean).join(";")); };
+  if (width && height) add(`height:auto;aspect-ratio:${String(width)}/${String(height)}`);
+  else if (height && /^(auto)?$/.test(img.style.width || (img.getAttribute("width") ?? ""))) add("object-fit:contain;object-position:left");
 }
 
 /** The message's HTML as the frame's page, with the held-back web pictures shown (or not). */
@@ -69,8 +83,8 @@ export function frameDocument(html: string, showPictures: boolean): string {
   }
   doc.querySelectorAll("img").forEach(keepShape);
   breakLongWords(doc);
-  doc.body.setAttribute("style", `${doc.body.getAttribute("style") ?? ""};${OWN_HEIGHT}`);
-  return `<!doctype html><html style="${OWN_HEIGHT}"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${FRAME_STYLE}</style></head>${doc.body.outerHTML}</html>`;
+  doc.body.setAttribute("style", `${doc.body.getAttribute("style") ?? ""};${BODY_STYLE}`);
+  return `<!doctype html><html style="${PAGE_STYLE}"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${FRAME_STYLE}</style></head>${doc.body.outerHTML}</html>`;
 }
 
 /** How tall the frame must be for the whole message to show, with its sideways scrollbar when a table is wider than the pane. */

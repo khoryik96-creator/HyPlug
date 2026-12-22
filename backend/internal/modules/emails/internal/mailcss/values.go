@@ -17,6 +17,8 @@ var everywhere = set("inherit initial unset revert")
 // properties are what an email's styles may set: how its text, tables and
 // spacing look. None places anything on the page (position, z-index, top,
 // transform), hides behind a filter, or loads (pictures, fonts, content).
+// These are for a message read in its own frame; a draft, on HyPlug's own
+// page, keeps fewer (outlook_quote.go).
 var properties = map[string]check{
 	"color":            one(colour),
 	"background-color": one(colour),
@@ -43,6 +45,11 @@ var properties = map[string]check{
 	"overflow-wrap":   one(words("normal break-word anywhere")),
 	"text-decoration": upTo(5, either(decoration, colour, length)),
 
+	// What a browser of today writes for white-space, in text copied from a page or a chat.
+	"white-space-collapse": one(words("collapse preserve preserve-breaks preserve-spaces break-spaces")),
+	"text-wrap-mode":       one(words("wrap nowrap")),
+	"text-wrap":            one(words("wrap nowrap balance pretty stable")),
+
 	"text-decoration-line":  upTo(4, words("none underline overline line-through")),
 	"text-decoration-style": one(words("solid double dotted dashed wavy")),
 	"text-decoration-color": one(colour),
@@ -65,12 +72,32 @@ var properties = map[string]check{
 	"float":      one(words("left right none")),
 	"clear":      one(words("left right both none")),
 
+	// A box laid out in a row or a column: as one with display: flex, or not at all.
+	"flex-direction": one(words("row row-reverse column column-reverse")), "flex-wrap": one(words("nowrap wrap wrap-reverse")),
+	"flex-flow":       upTo(2, words("row row-reverse column column-reverse nowrap wrap wrap-reverse")),
+	"justify-content": one(placed), "align-content": one(placed), "align-items": one(placed), "align-self": one(placed),
+	"gap": upTo(2, spaced), "row-gap": one(spaced), "column-gap": one(spaced),
+	"flex": upTo(3, either(size, words("content"), plainNumber)), "flex-basis": one(either(size, words("content"))),
+	"flex-grow": one(plainNumber), "flex-shrink": one(plainNumber), "order": one(wholeNumber),
+
+	// What a box holds that is larger than it, and a preview line made to be seen only in a list of messages.
+	"overflow": upTo(2, words(overflows)), "overflow-x": one(words(overflows)), "overflow-y": one(words(overflows)),
+	"text-overflow": one(words("clip ellipsis")),
+	"opacity":       one(opacity),
+
 	"list-style":          upTo(2, either(listType, words("inside outside"))),
 	"list-style-type":     one(listType),
 	"list-style-position": one(words("inside outside")),
 }
 
 func init() {
+	// By the way the text runs, as a browser writes them in what is copied from a page.
+	for _, run := range []string{"-block", "-inline"} {
+		properties["margin"+run], properties["padding"+run] = upTo(2, either(words("auto"), anyLength)), upTo(2, length)
+		for _, end := range []string{"-start", "-end"} {
+			properties["margin"+run+end], properties["padding"+run+end] = one(either(words("auto"), anyLength)), one(length)
+		}
+	}
 	for _, side := range []string{"top", "right", "bottom", "left"} {
 		properties["margin-"+side] = one(either(words("auto"), anyLength))
 		properties["padding-"+side] = one(length)
@@ -144,8 +171,22 @@ var (
 	lineWidth  = either(words("thin medium thick"), length)
 	lineStyle  = words("none hidden dotted dashed solid double groove ridge inset outset")
 	decoration = words("none underline overline line-through solid double dotted dashed wavy")
+	placed     = words("normal stretch start end center left right flex-start flex-end self-start self-end baseline space-between space-around space-evenly auto")
+	spaced     = either(words("normal"), length)
 	listType   = words("none disc circle square decimal decimal-leading-zero lower-alpha upper-alpha lower-latin upper-latin lower-roman upper-roman lower-greek")
 )
+
+const overflows = "visible hidden clip scroll auto"
+
+func opacity(t token) (string, bool) {
+	return t.text, t.kind == number && (t.unit == "" || t.unit == "%") && !strings.HasPrefix(t.text, "-")
+}
+
+var whole = regexp.MustCompile(`^-?[0-9]{1,4}$`)
+
+func wholeNumber(t token) (string, bool) {
+	return t.text, t.kind == number && whole.MatchString(t.text)
+}
 
 func plainNumber(t token) (string, bool) {
 	return t.text, t.kind == number && t.unit == "" && !strings.HasPrefix(t.text, "-")
