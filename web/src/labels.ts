@@ -352,8 +352,12 @@ export const CANDIDATE_SCOPE: Record<Schemas["CandidateScope"], string> = {
 
 /** Readable names for the contract's modules (permissions are grouped by them). */
 export const MODULE: Record<string, string> = {
-  assistant: "AI assistant", candidates: "Candidates", careers: "Careers page", companies: "Companies", contacts: "Contacts",
-  cvformats: "Formatted CVs", documents: "CVs and documents", emails: "Email", identity: "Team and sign-in", integrations: "Integrations",
-  interview_prep: "Interview insights", interviews: "Interviews", jobs: "Jobs", leads: "Leads", matching: "Fit scores", notes: "Notes", offers: "Offers", pipeline: "Pipeline",
-  placements: "Placements", privacy: "Data protection", reports: "Reports",
+  aiproviders: "AI provider", aiusage: "AI use and limits", assistant: "AI assistant", auditlog: "Audit log", automations: "Automations and tasks",
+  bin: "Bin", calendars: "Calendar", candidates: "Candidates", careers: "Careers page", claims: "Expense claims", companies: "Companies",
+  companion: "LinkedIn companion", contacts: "Contacts", cvformats: "Formatted CVs", dictations: "Speak instead of typing",
+  documents: "CVs and documents", emails: "Email", folders: "Folders", identity: "Team and sign-in", intake: "CV imports",
+  integrations: "Integrations", interview_prep: "Interview insights", interviews: "Interviews", jobadder: "JobAdder import", jobs: "Jobs",
+  leads: "Leads", market: "Market map", matching: "Fit scores", notes: "Notes", notifications: "Notifications", offers: "Offers",
+  pipeline: "Pipeline", placements: "Placements", privacy: "Data protection", problems: "Problems", reports: "Reports",
+  scheduling: "Booking calls", settings: "Settings (dropdowns and fields)", shortlists: "Client shortlists", today: "Today",
 };

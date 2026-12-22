@@ -1,10 +1,11 @@
 package notes
 
-// Editing a saved note in place (1.156.0): its writer, or anyone with
-// notes:manage, changes what was written, who is tagged and who joined. The
-// note keeps its id, kind, created_at, writer and record, so it still counts
-// once, on the day it was logged, for who it counted for; a client meeting's
-// credit moves only with who joined, as before. Its version guards against
+// Editing a saved note in place (1.156.0): its writer (Edit notes,
+// notes:update), or anyone who may also edit anyone's (notes.any:update),
+// changes what was written, who is tagged and who joined. The note keeps
+// its id, kind, created_at, writer and record, so it still counts once, on
+// the day it was logged, for who it counted for; a client meeting's credit
+// moves only with who joined, as before. Its version guards against
 // two people overwriting each other. The record's Activity says it was
 // edited and which parts, never its words.
 
@@ -43,7 +44,8 @@ func (e edited) changed() bool {
 // reminds of more days.
 func (e edited) any() bool { return e.changed() || len(e.reminded) > 0 }
 
-// Update edits a note in place: its writer may, or anyone with notes:manage.
+// Update edits a note in place: its writer may, or anyone with notes.any:update
+// (the route asks for notes:update first).
 func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Edit) (Note, error) {
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -69,7 +71,7 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Ed
 
 // editable reads a note for p to edit: one they may not read is not found
 // (the database hides a sensitive note, or one out of their scope), one
-// they did not write needs notes:manage, and some kinds are never edited.
+// they did not write needs notes.any:update, and some kinds are never edited.
 func (s *Service) editable(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Note, error) {
 	n, err := s.changeable(ctx, tx, p, id)
 	if err != nil {
@@ -87,7 +89,7 @@ func keptAsIs(n Note) error {
 }
 
 // changeable reads a note p may change: not found when they may not read
-// it, refused when they did not write it and may not manage notes.
+// it, refused when they did not write it and may not edit anyone's.
 func (s *Service) changeable(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Note, error) {
 	row, err := store.New(tx).GetNote(ctx, id)
 	if database.IsNoRows(err) {
@@ -97,8 +99,9 @@ func (s *Service) changeable(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		return Note{}, err
 	}
 	n := fromRow(row)
-	if !MayEdit(n, p.UserID, p.Can(api.PermissionNotesManage)) {
-		return Note{}, apperr.New(api.ErrorCodeFORBIDDEN, "Only whoever wrote it (or an owner or admin) can change it.")
+	if !MayEdit(n, p.UserID, p.Can(api.PermissionNotesAnyUpdate)) {
+		return Note{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role can't edit someone else's note. An admin can allow it in Settings › Roles & access (Edit anyone's notes).").
+			WithDetail("permission", string(api.PermissionNotesAnyUpdate))
 	}
 	return n, nil
 }

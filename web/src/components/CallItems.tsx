@@ -4,7 +4,7 @@
 // ("RFL: better prospects"), then any other notes.
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
-import { useFieldSettings } from "./useFieldSettings";
+import { type Option, useFieldSettings } from "./useFieldSettings";
 
 export type CallList = "screening_call" | "reference_check" | "contact_bd_call" | "contact_update_call" | "candidate_update_call"
   | "candidate_internal_interview" | "contact_client_meeting";
@@ -24,8 +24,12 @@ export function useCallItems(list: CallList) {
   return useFieldSettings().options(list);
 }
 
-export function CallItems({ list, answers, onChange }: { list: CallList; answers: CallAnswers; onChange: (a: CallAnswers) => void }) {
-  const items = useCallItems(list);
+/** `items`: the sections to show instead of the list's now (an edit keeps those it opened with). */
+export function CallItems({ list, items: kept, answers, onChange }: {
+  list: CallList; items?: Option[]; answers: CallAnswers; onChange: (a: CallAnswers) => void;
+}) {
+  const now = useCallItems(list);
+  const items = kept ?? now;
   return (
     <div className="call-items full">
       {items.map((i) => (

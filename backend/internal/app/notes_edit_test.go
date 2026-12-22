@@ -114,7 +114,7 @@ func TestWhoMayEditANoteAndWhichNotes(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, a.editNote(other.Token, n.Id, map[string]any{"version": 1, "body": "x"}).Status, "another company")
 	assert.Equal(t, http.StatusNotFound, a.editNote(owner.Token, "note_01jbz6w0m0k8q9x2r3s4t5v6w7", map[string]any{"version": 1, "body": "x"}).Status)
 	edited := a.mustEdit(owner.Token, n, map[string]any{"body": "Status: offer from another agency"})
-	assert.Equal(t, "Test owner", edited.EditedBy.Name, "an owner may edit anyone's (notes:manage)")
+	assert.Equal(t, "Test owner", edited.EditedBy.Name, "an owner may edit anyone's (notes.any:update)")
 	assert.Equal(t, admin.ID, edited.AuthorId, "the writer stays")
 
 	// A stale version: someone else saved meanwhile.

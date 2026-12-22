@@ -23,5 +23,7 @@ func TestNotInListsAllowsListWordsAndOnesAlreadyThere(t *testing.T) {
 		fields[i] = e.Field
 	}
 	assert.Equal(t, []string{"specialization", "skills", "certifications"}, fields, "one problem per field")
-	assert.Contains(t, errs[1].Message, `"Rust"`)
+	assert.Equal(t, `"Rust", "Go" are not in your company's IT skills list (Settings)`, errs[1].Message, "every word of it")
+	assert.Equal(t, []string{"Rust", "Go"}, errs[1].Values)
+	assert.Equal(t, `"PMP" is not in your company's Professional certifications list (Settings)`, errs[2].Message)
 }

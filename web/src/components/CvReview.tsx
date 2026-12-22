@@ -7,6 +7,7 @@ import { RefreshIcon } from "./ActionIcons";
 import { applyBody, historyFromProfile, newSkills, pickedOnProfile, type SuggestionKey, suggestions, unlistedSkills, withReadings } from "./cvSuggestions";
 import { ReadWrong, sendUnticked, TwoWayDetail } from "./CvReadingFeedback";
 import { ErrorMessage } from "./ErrorMessage";
+import { fieldErrors, refusedValues } from "./forms";
 import { DuplicateEmail } from "./DuplicateEmail";
 import { CvFieldSuggestions } from "./CvFieldSuggestions";
 import { SaveError } from "./SaveError";
@@ -36,25 +37,31 @@ export function CvReview({ documentId, candidate, onDone, onReread, canMerge = f
   if (doc.error) return <ErrorMessage error={doc.error} />;
   // The details as read now: a copy cached before "Read again" would offer the old ones (the review keeps what it opened with).
   // The skills offered are the company's (its IT skills list), so its list is loaded first.
-  if (!doc.data || !doc.isFetchedAfterMount || !fs.loaded) return <p className="muted">Loading…</p>;
+  // A role refused the company's lists (no settings:read) reviews without it, never Loading… for ever: every skill the
+  // CV says is offered (HyPlug has no list of its own), and the server says which are not in the list.
+  if (!doc.data || !doc.isFetchedAfterMount || !(fs.loaded || fs.failed)) return <p className="muted">Loading…</p>;
   if (!profile) return <p className="muted">No details were read from this CV.</p>;
-  const skillList = fs.options("it_skill").map((o) => o.label);
+  const skillList = fs.loaded ? fs.options("it_skill").map((o) => o.label) : undefined;
   const flag = canFlag ? <ReadWrong documentId={documentId} flagged={doc.data.readWrong === true} /> : null;
   return <Review documentId={documentId} profile={profile} candidate={candidate} skillList={skillList} onDone={onDone} onReread={onReread} canMerge={canMerge} flag={flag} />;
 }
+
+/** A skill as the server compares it: its spaces squeezed, ignoring case. */
+const asWord = (v: string) => v.trim().replace(/\s+/g, " ").toLowerCase();
 
 const ANSWERABLE: readonly string[] = ["currentTitle", "currentCompany", "industry", "location", "phone"] satisfies Schemas["CvSuggestionField"][];
 const isAnswerable = (key: SuggestionKey): key is Schemas["CvSuggestionField"] => ANSWERABLE.includes(key);
 
 function Review({ documentId, profile, candidate, skillList, onDone, onReread, canMerge, flag }: {
-  documentId: string; profile: Schemas["ParsedProfile"]; candidate: Candidate; skillList: string[]; onDone: () => void; onReread?: () => void;
+  documentId: string; profile: Schemas["ParsedProfile"]; candidate: Candidate; skillList: string[] | undefined; onDone: () => void; onReread?: () => void;
   canMerge: boolean; flag: ReactNode;
 }) {
   const queryClient = useQueryClient();
   // Captured when the review opens: a background refresh must not change what is offered.
   // Only an answer to what the CV says, given here, moves the candidate on (their own change).
   const [opened, setOpened] = useState(() => ({
-    candidate, rows: suggestions(profile, candidate), skills: newSkills(profile, candidate, skillList), unlisted: unlistedSkills(profile, skillList),
+    candidate, rows: suggestions(profile, candidate), skills: newSkills(profile, candidate, skillList),
+    unlisted: skillList ? unlistedSkills(profile, skillList) : [], listRead: skillList !== undefined,
   }));
   const [ticked, setTicked] = useState(() => new Set(opened.rows.filter((r) => r.checked).map((r) => r.key)));
   const [skills, setSkills] = useState(() => new Set(opened.skills.map((s) => s.value)));
@@ -113,9 +120,22 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
       void keepSaved(queryClient, candidateKey(saved.id), saved);
       onDone();
     },
-    // A partial save (details saved, history refused) still changed the profile.
-    onError: () => queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }),
+    onError: (error) => {
+      // Skills the server says are not in the company's list (it names every one) are offered no more: the rest saves
+      // on the next press.
+      const out = new Set(refusedValues(error, "skills").map(asWord));
+      const refused = (value: string) => out.has(asWord(value));
+      if (out.size > 0) {
+        setOpened((o) => ({ ...o, listRead: true, skills: o.skills.filter((s) => !refused(s.value)),
+          unlisted: [...o.unlisted, ...o.skills.map((s) => s.value).filter(refused)] }));
+        setSkills((had) => new Set([...had].filter((v) => !refused(v))));
+      }
+      // A partial save (details saved, history refused) still changed the profile.
+      return queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) });
+    },
   });
+  const takenOut = refusedValues(apply.error, "skills");
+  const onlySkills = takenOut.length > 0 && Object.keys(fieldErrors(apply.error)).every((f) => f === "skills");
   const count = ticked.size + skills.size + (useHistory ? 1 : 0);
   const total = opened.rows.length + opened.skills.length + (hasHistory ? 1 : 0);
   const nothing = count === 0;
@@ -163,6 +183,7 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
       {opened.skills.length > 0 && (
         <fieldset className="cv-review-skills">
           <legend>New skills ({opened.skills.length})</legend>
+          {!opened.listRead && <p className="muted small">Your company&apos;s IT skills list could not be read here, so these are all the CV says. Any not in the list are taken out when you save.</p>}
           <div className="chips">
             {opened.skills.map((s) => (
               <label key={s.value} className={`chip${skills.has(s.value) ? " on" : ""}`} title={`CV says: “${s.quote}”`}>
@@ -198,7 +219,12 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
         {onReread && <button type="button" className="doc-btn" onClick={onReread}><RefreshIcon /> Read this CV again</button>}
         {flag}
       </div>
-      <SaveError error={apply.error} shown={[]} onReload={() => { void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }); onDone(); }} />
+      {takenOut.length > 0 && (
+        <p className="warning small" role="alert">
+          Not in your company&apos;s IT skills list, so taken out: {takenOut.join(", ")}. Nothing is saved yet{nothing ? "." : ": press Use ticked details again to save the rest."}
+        </p>
+      )}
+      <SaveError error={onlySkills ? null : apply.error} shown={takenOut.length > 0 ? ["skills"] : []} onReload={() => { void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }); onDone(); }} />
       <DuplicateEmail error={apply.error} merge={canMerge ? { id: candidate.id, name: candidate.fullName } : undefined} />
       {profile.dropped > 0 && (
         <p className="muted small">{profile.dropped} value(s) were left out because the CV text did not support them.</p>

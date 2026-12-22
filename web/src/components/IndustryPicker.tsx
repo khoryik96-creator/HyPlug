@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "./ErrorMessage";
 import { Star, useFavourites } from "./favourites";
+import { refusedText } from "./refused";
 import "./industries.css";
 
 export type Category = Schemas["Industry"];
@@ -37,6 +38,9 @@ export function IndustryPicker({ value, legacy, onChange, candidate, sourceChang
     })),
   });
   const data = query.data;
+  // A role that may not read the company's lists fills in the rest of the form: said plainly, not as a failure to retry.
+  const refused = refusedText(query.error);
+  if (!data && refused) return <p className="muted small full">Industries &amp; subindustries{legacy && `: ${legacy}`}. {refused}</p>;
   if (!data) return <div className="full"><ErrorMessage error={query.error} />{query.error ? <button type="button" className="secondary" onClick={() => { void query.refetch(); }}>Retry industry catalogue</button> : <span className="muted">Loading industries…</span>}</div>;
   const choices = value ?? { catalogueVersion: data.version, ids: [] };
   const items = data.items;

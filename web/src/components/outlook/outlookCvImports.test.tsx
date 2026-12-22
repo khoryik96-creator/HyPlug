@@ -2,7 +2,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
-import { ok, renderWithClient, testMe } from "../../test-utils";
+import { failure, ok, renderWithClient, testMe } from "../../test-utils";
 import { ImportCvButton } from "./ImportCvButton";
 import { type CvImportEntry, DONE_GREEN_MS, messageState, resetCvImports } from "./outlookCvImports";
 
@@ -61,4 +61,30 @@ it("sends the CV alone, never who sent the email: the CV says who they are (1.22
   await vi.waitFor(() => { expect(sent).toHaveBeenCalledTimes(2); });
   const form = sent.mock.calls[1]?.[1]?.body as FormData;
   expect([...form.keys()]).toEqual(["file"]);
+});
+
+it("imports for a role that may not read the company's dropdowns (no settings:read), with HyPlug's own source", async () => {
+  const me = testMe(["intake:create"]);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+    ? failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)
+    : ok(path === "/v1/me" ? me : { items: [] }))) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "cvi_1" }));
+  const sent = vi.spyOn(globalThis, "fetch").mockImplementation(((url: string) => Promise.resolve(url.startsWith("/v1/outlook/")
+    ? new Response("%PDF-1.7 Dana's CV", { status: 200 })
+    : new Response(JSON.stringify({ id: "cvf_1", fileName: "Dana.pdf", status: "created", candidateId: "cand_1", candidateName: "Dana Lim", error: null, updatedAt: "2026-12-22T08:00:00Z" }), { status: 201 }))) as never);
+  renderWithClient(<ImportCvButton userId={me.user.id} messageId="omg_1" file={{ id: "att_1", fileName: "Dana.pdf", sizeBytes: 4000, downloadable: true, savable: true }} />);
+  (await screen.findByLabelText("Import Dana.pdf as a candidate")).click();
+  expect(await screen.findByLabelText("Uploaded: Dana.pdf")).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/v1/cv-imports", { body: { source: "direct" } });
+  expect(sent).toHaveBeenCalledTimes(2);
+});
+
+it("names the permission to ask an admin for when the import itself is refused", async () => {
+  const me = testMe(["intake:create"]);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : { lists: [], items: [] }))) as never);
+  vi.spyOn(api, "POST").mockResolvedValue(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "intake:create" }, 403));
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("%PDF-1.7 Dana's CV", { status: 200 }));
+  renderWithClient(<ImportCvButton userId={me.user.id} messageId="omg_1" file={{ id: "att_1", fileName: "Dana.pdf", sizeBytes: 4000, downloadable: true, savable: true }} />);
+  (await screen.findByLabelText("Import Dana.pdf as a candidate")).click();
+  expect(await screen.findByText("Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs).")).toBeTruthy();
 });

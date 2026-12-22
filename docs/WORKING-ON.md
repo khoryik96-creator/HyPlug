@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### WhatsApp templates are private to whoever saved them (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/whatsapp-templates-private
+- Touches: emails module (whatsapp.go, whatsapp queries, emails.yaml's WhatsApp template operations, a migration on whatsapp_template), web/src/pages/WhatsAppTemplates.tsx and web/src/components/WhatsApp*Template*
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: each person sees, uses, changes and deletes only the WhatsApp templates they saved (the database enforces it); starters per person. Tests, screenshots, review, PR, merge when green.
+
 ### A client link can carry any of the candidate's CVs (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/client-link-any-cv
@@ -67,14 +75,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: once any call is saved, go to the main profile and never back to the emptied call page; no second save while saving or sorting. Tests, screenshots, review, PR, merge when green.
-
-### Recruiters can edit their own call notes again (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/recruiter-note-edit
-- Touches: notes / call notes edit screen (web), notes permissions, Roles & access (Access.tsx, labels.ts), the WhatsApp and LinkedIn CV import (whatsappImports.ts, linkedinImports.ts)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: Edit never loads for ever, Edit and Delete notes apart, and Import CV from WhatsApp works for a role that may not read the company's dropdown lists. Tests, review, PR, merge when green.
 
 ### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
