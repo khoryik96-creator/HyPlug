@@ -52,8 +52,6 @@ type Sources interface {
 	NewApplicants(ctx context.Context, tx pgx.Tx, jobIDs []string, since time.Time) ([]Sitting, error)
 	// AtStage is the applications on these jobs at a stage since before then.
 	AtStage(ctx context.Context, tx pgx.Tx, jobIDs []string, stage string, before time.Time) ([]Sitting, error)
-	// Waiting is, per job, how many wait over 7 days in each open stage.
-	Waiting(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]JobWaiting, error)
 	// Interviews is the scheduled interviews the user interviews on or arranged starting in [from, to).
 	Interviews(ctx context.Context, tx pgx.Tx, userID string, from, to time.Time) ([]Interview, error)
 	// FeedbackDue is the interviews that took place where the user owes feedback.
@@ -127,12 +125,6 @@ type Sitting struct {
 	Version                int
 	Channel                *string
 	CreatedAt, Since       time.Time
-}
-
-// JobWaiting is how many wait over 7 days on a job, per open stage.
-type JobWaiting struct {
-	JobID   string
-	InStage map[string]int
 }
 
 // Interview is an interview of the user's.
