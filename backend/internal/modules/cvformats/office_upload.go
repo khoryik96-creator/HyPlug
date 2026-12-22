@@ -6,7 +6,7 @@ package cvformats
 // (1.248.0; before, it was saved beside it as a copy named "(edited)", which
 // is now edited in its own place as any formatted CV). The edited one is
 // recorded with formatted_cv.from_upload: still not taken for one HyPlug
-// made, so never sent to clients as one. A formatted CV that is not a Word
+// made (on a client link the recruiter is told which it is). A formatted CV that is not a Word
 // (.docx) file does not open: the recruiter is told why, and what to do
 // instead.
 

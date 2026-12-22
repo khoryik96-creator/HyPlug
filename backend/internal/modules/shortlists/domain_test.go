@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -62,13 +64,11 @@ func TestChangeableUntil(t *testing.T) {
 	assert.Nil(t, ChangeableUntil(nil, at), "no answer, nothing to change")
 }
 
-func TestLabelAndFileName(t *testing.T) {
-	blind := ClientCV{Blind: true, Reference: "Candidate C-4F2K9Q"}
-	assert.Equal(t, "Candidate C-4F2K9Q", Label(blind, "Siti Tan"), "a blind CV never shows the name")
-	assert.Equal(t, "Siti Tan", Label(ClientCV{Reference: "Candidate C-4F2K9Q"}, " Siti Tan "))
-	assert.Equal(t, "Candidate C-4F2K9Q CV.pdf", CVFileName(blind.Reference, "Agency CV - Siti Tan.pdf"), "never the stored name")
-	assert.Equal(t, "A-B CV.docx", CVFileName("A/B", "x.DOCX"))
-	assert.Equal(t, "A CV.pdf", CVFileName("A", "x.exe"))
+func TestCVFileName(t *testing.T) {
+	assert.Equal(t, "Candidate C-4F2K9Q CV.pdf", CVFileName("Candidate C-4F2K9Q", filekind.PDF))
+	assert.Equal(t, "A-B CV.docx", CVFileName("A/B", filekind.DOCX))
+	assert.Equal(t, "Dana Lim CV.doc", CVFileName("Dana Lim", filekind.DOC))
+	assert.Equal(t, "Dana Lim CV.jpg", CVFileName("Dana Lim", filekind.JPEG), "a picture is not called a PDF")
 }
 
 func TestTokens(t *testing.T) {

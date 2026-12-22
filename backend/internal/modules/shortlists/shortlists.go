@@ -1,8 +1,9 @@
 // Package shortlists is client shortlist links. A recruiter picks some of a
-// job's candidates, each with one of their formatted CVs (blind, or with the
-// name), and gets a link for the client, who needs no account: the public
-// page shows only those candidates and CVs (never salary, email or phone),
-// and the client approves or rejects each one with an optional comment, or
+// job's candidates, each with any one of their CVs (made by HyPlug, blind or
+// with the name, or uploaded), and gets a link for the client, who needs no
+// account: the public page shows only those candidates and CVs (the page
+// itself never has their email or phone; what a CV itself shows, the
+// recruiter was told before making the link), and the client approves or rejects each one with an optional comment, or
 // asks a question about them first. The answer moves the application
 // (approved: interview; rejected: closed as client rejected, the comment as
 // the note; a question: not at all) and is on the job's and the candidate's
@@ -17,6 +18,7 @@
 //
 //	shortlists.go   the module's public API and what it needs from other modules
 //	domain.go       the rules, as pure functions on plain values (unit tested)
+//	cvs.go          which CV of a candidate to offer first, and the name the client sees
 //	service.go      use cases for signed-in users: one transaction each
 //	public.go       the client's page (no sign-in)
 //	answers.go      the client's answers on it, and taking one back
@@ -67,16 +69,18 @@ type Recruiter struct {
 	Phone       string // "" when they gave none
 }
 
-// ClientCV is a CV that may go to a client (cvformats module).
-type ClientCV struct {
-	Blind     bool
-	Reference string // "Candidate C-4F2K9Q", for a blind CV
+// CVFile is a CV's file as the client gets it.
+type CVFile struct {
+	Name        string // what it downloads as: the label, never the stored file's name
+	ContentType string // what the file is, as its bytes say: decides the name's ending
+	Data        []byte
 }
 
-// CVFile is a CV's file as the client downloads it.
-type CVFile struct {
-	FileName string // only its extension is used
-	Data     []byte
+// CVName is what a CV on a link is now: its file name in HyPlug, the type of
+// the file the client gets, and when it was added or made.
+type CVName struct {
+	FileName, ClientType string
+	CreatedAt            time.Time
 }
 
 // Mail is the email with the link to the hiring contact.
@@ -106,13 +110,17 @@ type Deps struct {
 		Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 	}
 	CVs interface {
-		// ForClient checks a candidate's document may go to a client; reason
-		// says why not, in words, when it may not.
-		ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID, documentID string) (ClientCV, string, error)
-		// File is the CV's PDF when it has one, else its file.
+		// ForClient is a candidate's CVs that may go to a client, newest
+		// first, with what each one shows; with onlyID, only that one, when
+		// it is theirs. NOT_FOUND when p may not see the candidate.
+		ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID, onlyID string) (ClientCVs, error)
+		// EnsurePDF has a Word file's PDF copy made when it has none, so the
+		// client can read it on the page.
+		EnsurePDF(ctx context.Context, tx pgx.Tx, tenantID, documentID string) error
+		// File is the CV's PDF copy when it has one, else its file.
 		File(ctx context.Context, tx pgx.Tx, documentID string) (CVFile, error)
-		// FileName is the name File would give, without reading the file.
-		FileName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
+		// Names is what some CVs are now; those deleted or in the Bin are left out.
+		Names(ctx context.Context, tx pgx.Tx, documentIDs []string) (map[string]CVName, error)
 	}
 	// Consent says whether a candidate withdrew consent (privacy module).
 	Consent interface {
@@ -148,8 +156,8 @@ func New(pool *pgxpool.Pool, deps Deps, publicURL string, timeZone *time.Locatio
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
-// RecordSalaryViewsWith counts a link sent with a salary in a note
-// (salaryview.ClientLink).
+// RecordSalaryViewsWith counts a link sent with a salary, in a note or in
+// the CV (salaryview.ClientLink).
 func (m *Module) RecordSalaryViewsWith(r salaryview.Recorder) { m.service.salaryViews = r }
 
 // OnApplications says which of some applications are on a client link, in

@@ -693,7 +693,7 @@ type ClientShortlistCandidate struct {
 	Position         int16
 	ApplicationID    string
 	CandidateID      string
-	DocumentID       string
+	DocumentID       *string
 	Blind            bool
 	Label            string
 	Note             *string
@@ -708,6 +708,7 @@ type ClientShortlistCandidate struct {
 	StageSinceBefore *time.Time
 	ChangedAt        *time.Time
 	ChangedFrom      *string
+	NameHidden       bool
 }
 
 type CompanionActionOff struct {

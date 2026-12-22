@@ -2,6 +2,7 @@
 // pipeline, interviews, offers, placements and invoices. Summarised from
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
+import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { REFERENCE_FILE_HELP } from "./topicsReferenceFile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
@@ -176,13 +177,12 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "jobs-pipeline",
     title: "Jobs and the pipeline",
     summary: "Add a job (from the client's JD), move candidates through the stages, and advertise it.",
-    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert",
+    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert client link send share cv blind hide name",
     needs: ["jobs:read"],
     links: [{ label: "Jobs", href: "#/jobs" }, { label: "Pipeline stages", href: "#/settings/stages" }],
     sections: [
       {
-        heading: "Add a job",
-        needs: ["jobs:create"],
+        heading: "Add a job", needs: ["jobs:create"],
         points: [
           "Jobs › Add job (the + button). Drop the client's job description (PDF or Word) and the form is filled in from it.",
           "A job has its company and hiring contact, title, status (open, on hold, filled, closed), location and work type.",
@@ -198,6 +198,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Add someone to a job from their page (Add to job), from search results (+ Add to job), or under \"Possible candidates\" on the job.",
         ],
       },
+      CLIENT_LINK_HELP,
       {
         heading: "Pipeline stages",
         needs: ["pipeline.templates:manage"],
@@ -207,8 +208,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         ],
       },
       {
-        heading: "Advertise it",
-        needs: ["jobs:update"],
+        heading: "Advertise it", needs: ["jobs:update"],
         points: [
           "Write the job ad on the job's page; every ad is also shown blind (without the client's name).",
           "Publish on careers page, on the ad, puts it up (its status takes it down). Each published ad has a link to post on job boards; applicants come straight into the job.",

@@ -34,6 +34,11 @@ number is not the top one here.
 - Your WhatsApp templates are now yours alone: colleagues no longer see them, and you no longer see theirs. Everyone can change and delete their own, in Settings › WhatsApp templates or from the WhatsApp window.
 - If you used a template a colleague had saved, ask them for its words and save it as your own. Anyone with none starts with three.
 
+## 1.253.19
+
+- A client link can carry any of a candidate's CVs: made or edited in HyPlug, or uploaded, their own included. If the one you choose shows their email, phone or salary, it says so beside it before you send, and Look at it opens it.
+- Hide their name shows the client a reference in place of the name with any CV, ticked for you when the CV does not show the name. If a CV is deleted or replaced later, only that candidate says it is no longer available; the rest of the link works.
+
 ## 1.253.18
 
 - Save on any call saves it once: Save turns off and says what it is doing, then you are back at the top of the candidate's or contact's profile, which says the call is saved. The call page no longer comes back empty. If you moved to another page meanwhile, you stay there.

@@ -11912,8 +11912,14 @@ class ClientShortlistPick(BaseModel):
     )
     applicationId: ApplicationId
     documentId: Annotated[
-        DocumentId, Field(description="One of the candidate's formatted CVs (blind or with the name).")
+        DocumentId, Field(description="One of the candidate's CVs that listClientCvs gives.")
     ]
+    hideName: Annotated[
+        bool | None,
+        Field(
+            description='Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate\'s name beside the CV; the file the client gets then has its own title and author taken out. Left out: hidden unless the CV itself shows the name. A blind CV made by HyPlug always has the reference, whatever this says.\n'
+        ),
+    ] = None
     note: Annotated[
         str | None, Field(description="Your words about the candidate, shown to the client.", max_length=1000)
     ] = None
@@ -11925,6 +11931,68 @@ class ClientShortlistPick(BaseModel):
     ] = None
 
 
+class ClientCvKind(StrEnum):
+    blind = "blind"
+    formatted = "formatted"
+    edited = "edited"
+    uploaded = "uploaded"
+
+
+class ClientCvShows(BaseModel):
+    name: bool
+    email: bool
+    phone: bool
+    linkedIn: Annotated[bool, Field(description="Their LinkedIn profile.")]
+    salary: Annotated[
+        bool,
+        Field(
+            description="Their salary: made with it by HyPlug, or a figure beside a word for their pay in the text."
+        ),
+    ]
+
+
+class ClientCv(BaseModel):
+    documentId: DocumentId
+    fileName: str
+    kind: ClientCvKind
+    source: DocumentSource
+    contentType: str
+    pdfStatus: Annotated[
+        PdfStatus | None,
+        Field(
+            description="A Word file's PDF copy, which the client gets once it is ready; null when there is none."
+        ),
+    ]
+    main: Annotated[bool, Field(description="The candidate's main CV.")]
+    createdAt: AwareDatetime
+    shows: ClientCvShows
+    checked: Annotated[
+        bool,
+        Field(
+            description="False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan), or the file has parts that cannot be looked into (a locked PDF, the page footers and text boxes of an old Word .doc).\n"
+        ),
+    ]
+    hidesName: Annotated[
+        bool,
+        Field(
+            description="Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV itself does not show the name.\n"
+        ),
+    ]
+
+
+class ClientCvList(BaseModel):
+    reference: Annotated[
+        str, Field(description='What the client sees instead of the name: "Candidate C-4F2K9Q".')
+    ]
+    suggestedId: Annotated[
+        DocumentId | None,
+        Field(
+            description="The one to choose unless the recruiter picks another: the best formatted one, else their main or newest CV; null when they have none.\n"
+        ),
+    ]
+    items: list[ClientCv]
+
+
 class ClientShortlistCandidate(BaseModel):
     id: ClientShortlistCandidateId
     applicationId: ApplicationId
@@ -11932,10 +12000,26 @@ class ClientShortlistCandidate(BaseModel):
     candidateName: str
     label: Annotated[
         str,
-        Field(description='The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'),
+        Field(
+            description='The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV, or when their name is hidden.'
+        ),
     ]
-    blind: bool
-    documentId: DocumentId
+    blind: Annotated[bool, Field(description="A blind CV made by HyPlug.")]
+    documentId: Annotated[
+        DocumentId | None, Field(description="The CV the client sees; null once it was deleted for good.")
+    ]
+    cvFileName: Annotated[
+        str | None,
+        Field(
+            description="The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).\n"
+        ),
+    ]
+    cvCreatedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When that CV was added or made: two can have one file name. Null with cvFileName."
+        ),
+    ]
     note: Annotated[
         str | None, Field(description="Null when there is none, or when it is hidden from you (noteHidden).")
     ]
@@ -11971,10 +12055,13 @@ class ClientShortlistAnswer(BaseModel):
 class PublicShortlistCandidate(BaseModel):
     id: ClientShortlistCandidateId
     label: str
-    blind: bool
+    blind: Annotated[bool, Field(description="A blind CV made by HyPlug.")]
     note: Annotated[str | None, Field(...)]
     cvFileName: Annotated[
-        str | None, Field(description="The name the CV downloads as (the label, never the stored file name).")
+        str | None,
+        Field(
+            description="The name the CV downloads as (the label with the file's ending, never the stored file name); null when the CV is no longer available (deleted or moved to the Bin since).\n"
+        ),
     ]
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]

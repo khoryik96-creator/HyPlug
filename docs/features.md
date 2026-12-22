@@ -898,8 +898,7 @@ once there is). The main CV stays the main CV. Changes of someone who joined an 
 that arrive after it was saved are saved over the CV as it is now; when
 another edit has replaced it since, they are kept and told as not saved.
 An upload named *(Blinded)* is checked as a blind CV. The edited
-one is still not taken for a CV HyPlug made: it does not go to clients on a
-shortlist link. A formatted CV
+one can go to clients on a shortlist link, like any CV (1.253.19). A formatted CV
 that is not a .docx does not open, and says what it is and what to do: a PDF
 or an old Word .doc (save it as a .docx in Word and upload that), a text,
 RTF or OpenDocument file, or a picture.
@@ -3179,11 +3178,11 @@ answers on a page of their own (module `shortlists`, permission
 
 - **Making a link** (a job's page): tick cards on the pipeline and press
   **Client link for N** (it opens the job's **Client links** tab with the
-  link started), or **New link for those at Submitted** on that tab. For each candidate choose one of their formatted CVs
-  (blind ones first) and, if you like, a note for the client (**+ Add a
+  link started), or **New link for those at Submitted** on that tab. For each candidate choose any one of their CVs
+  (see below) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
   the like, a line each; never their name, nor their current employer with a
-  blind CV, so a blind CV stays blind; a salary is asked for only when chosen
+  blind CV or their name hidden, so a blind CV stays blind; a salary is asked for only when chosen
   and logged as shown, as in an email, and the note then says it holds one:
   sending it counts as shown (`client_link`), and on the job's links only
   those who may see salaries read it, others see *Note hidden: it includes
@@ -3192,13 +3191,49 @@ answers on a page of their own (module `shortlists`, permission
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
   from your connected mailbox (else the server's) through the emails module.
-- **Only what you chose reaches the client**: the label (a blind CV shows
-  "Candidate C-4F2K9Q", a formatted one the name), your note and the CV, as a
-  PDF when it has one (named after the label, never the stored file name).
-  Never email or phone, nor salary unless you add it to your note: a CV made with salary, or one whose text still
-  shows the candidate's email or phone, is refused, saying which and why
-  (cvformats keeps how each formatted CV was made in `formatted_cv`; CVs made
-  before are filled in from the audit log). Uploaded CVs cannot be shared.
+- **Any of their CVs ✅ (1.253.19; before, only one HyPlug made, with no
+  contact details in it)**: blind ones made by HyPlug first, then those with
+  the name, those edited in HyPlug, and the uploaded ones (the main CV first,
+  then the newest), each with its file name, kind and date (two of one name
+  made the same day: the time too, and what each shows, as "with salary";
+  the job's links say when the CV sent was made). The best formatted
+  one is chosen for you; with none, their main or newest uploaded CV, so only
+  someone with no CV at all stops the link. Never a reference file, one in the
+  Bin or another candidate's. **Look at it** opens the one chosen (a picture
+  browsers cannot draw, HEIC or TIFF, downloads instead).
+- **What the CV shows is said beside it, before the link is made**: "Shows
+  their email and phone: the client could contact them directly" (their
+  LinkedIn profile too) and "Shows their salary". It is a warning, not a
+  refusal. The server works it out, never reading a page again: a Word CV from
+  the file as it is (its page headers and footers, links, notes, and words
+  deleted with changes tracked), any other from the text already read plus what
+  lies behind its pages (the address of "Email me", a form's fields; package
+  `fileprops`). It looks for the name, email, phone and LinkedIn profile on
+  their profile, and for those read from every CV they sent, however a phone is
+  written; what only a formatted CV has may be your agency's own, so it is not
+  said. One not read yet, a scan no text could be read from, a locked PDF or an
+  old Word .doc says that it, or part of it, could not be checked. A CV HyPlug
+  made with the salary is
+  offered only to those who may see salaries (`candidates.compensation:read`),
+  and sending it counts as shown (`client_link`). The list and the making of
+  the link use one rule (cvformats, `ForClient`; `GET
+  /v1/candidates/{candidateId}/client-cvs`), so nothing offered is refused.
+- **Hide their name**: a blind CV made by HyPlug always goes as "Candidate
+  C-4F2K9Q". With any other a tickbox decides: ticked at first when the CV
+  itself does not show their name (a blind CV made elsewhere) or could not be
+  checked, else not. Ticked for a CV that shows it, "The CV itself shows their
+  name" says so. With the name hidden, the client's copy also goes without the
+  file's own title and author, where a CV made elsewhere often keeps it and a
+  PDF viewer shows it; your copy in HyPlug is never changed.
+- **Only what you chose reaches the client**: the label (the name, or the
+  reference), your note and the CV, as a PDF when it has one or HyPlug can make
+  one, else the Word file to download (named after the label, never the stored
+  file name). The page itself never holds their email or phone; the CV shows
+  what it shows.
+- **A CV deleted or replaced later** (1.253.19) does not break the link: for
+  that candidate the client reads that the CV is no longer available and whom
+  to ask, and can still answer; the others work. The job's links say it too,
+  so you can make a new one.
 - **Consent**: a candidate who withdrew consent (Data protection) cannot be put
   on a link, and one who withdraws later drops off every link at once.
 - **The client's page** (`/shortlist/<link>`, no sign-in, fits a phone): the
@@ -4305,7 +4340,7 @@ scrolled sideways.
   changed on the dashboard), or an invoice that prints the annual salary
   (its fee is a share of the salary) opened by a person, or sent by one when
   it or its email prints it (`placement`), a client link sent with a salary
-  in a candidate's note (`client_link`). One line per
+  in a candidate's note or in the CV HyPlug made (`client_link`). One line per
   person, kind, candidate and day (the agency's day), with how often and the
   first and last time; a list, search or export is one line a day with the
   number of different candidates it showed. A salary is a current or
