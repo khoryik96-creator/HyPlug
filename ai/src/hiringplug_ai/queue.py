@@ -65,6 +65,9 @@ class Queue:
         self.worker_id = worker_id
         self._conn: psycopg.Connection[Any] | None = None
         self._listener: psycopg.Connection[Any] | None = None
+        # The job this slot runs now (None between jobs): what a stopping
+        # worker gives back when it cannot wait for it (give_back).
+        self.running: ClaimedJob | None = None
 
     def _connection(self) -> psycopg.Connection[Any]:
         if self._conn is None or self._conn.closed:
@@ -146,6 +149,16 @@ class Queue:
         )
         if row is None or not row[0]:
             raise LeaseLostError(job.id)
+
+    def give_back(self, job: ClaimedJob) -> bool:
+        """Lets go of a job this worker runs, as if never taken (its attempt
+        given back, another worker may take it at once): the worker is
+        stopping and cannot wait for it. On its own connection, so it may be
+        called from another thread while the slot still runs the job. False
+        when it was no longer ours (done meanwhile, or taken by another)."""
+        with psycopg.connect(self._conninfo, autocommit=True) as conn:
+            row = conn.execute("SELECT job_later(%s, %s, now())", (job.id, self.worker_id)).fetchone()
+        return bool(row and row[0])
 
     def fail(self, job: ClaimedJob, error: str) -> str:
         """Record a failure. Returns the job's new status: 'pending' (retried later) or 'dead'."""

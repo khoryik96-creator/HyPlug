@@ -26,7 +26,13 @@ right, nothing is decided: the model reads as it always has.
 whisper.cpp (cpp.py), when it is built, is two settings more: its processor
 code of every kind (the best this processor has), then none wider than AVX2.
 On an Intel processor they come after Intel MKL (fast and right there); on
-any other, first (no MKL there: GGML and OpenBLAS run at full speed).
+any other, first (no MKL there: GGML and OpenBLAS run at full speed). Once
+whisper.cpp reads the clip right it is kept, however slow it looked: a check
+made while the server is busy (an update building, a call being read) reads
+everything slower, and must not leave whisper.cpp for CTranslate2's settings,
+which have read wrong on other makers' processors. A whisper.cpp setting that
+did not finish is tried again for longer before another setting is kept.
+remember.py keeps the choice across restarts.
 
     python -m hiringplug_ai.dictation.check <model folder>
         reads the clip with this process's environment and prints the result
@@ -34,6 +40,7 @@ any other, first (no MKL there: GGML and OpenBLAS run at full speed).
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import json
 import logging
@@ -67,9 +74,9 @@ PROBE_TIMEOUT_SECONDS = 300
 PROBE_RETRY_SECONDS = 900
 # Read in at most this many seconds per second of speech: fast enough to keep it.
 FAST_ENOUGH = 2.0
-# whisper.cpp ends the search only when it keeps up with speech: tried first
-# on other makers' processors, a slower reading of it leaves CTranslate2's
-# settings to be tried (one may read right and faster there).
+# whisper.cpp keeping up with speech: its other processor code is still read
+# (the narrower can be the faster), then the search ends. Read right but
+# slower, it is kept all the same (a busy server reads everything slower).
 KEEPS_UP = 1.0
 READINGS = 2  # each must be right
 COMPUTES = ("int8", "float32")
@@ -170,6 +177,9 @@ class Choice:
     name: str
     env: dict[str, str] = field(default_factory=dict)
     compute: str | None = None
+    # False: a setting that might have been kept did not finish (too slow, or
+    # crashed): good for now, not to remember (remember.py).
+    sure: bool = field(default=True, compare=False)
 
 
 def choose(
@@ -188,19 +198,31 @@ def choose(
     probe = probe or functools.partial(_probe, cpp=cpp)
     tried = [s for s in (settings or settings_for(vendor())) if cpp is not None or CPP_CODE not in s[1]]
     chosen, unfinished = _first_right(folder, tried, probe, stop)
-    if chosen is None and unfinished and not (stop and stop.is_set()):
+    # Tried again, for longer: what did not finish when nothing read right, or
+    # whisper.cpp (preferred) when it did not finish and another setting did.
+    again = (
+        unfinished if chosen is None else [s for s in unfinished if _is_cpp(s[1]) and not _is_cpp(chosen.env)]
+    )
+    if again and not (stop and stop.is_set()):
         log.warning(
             "speech model check: trying again, for longer, what did not finish",
-            extra={"settings": len(unfinished)},
+            extra={"settings": len(again)},
         )
-        chosen, unfinished = _first_right(folder, unfinished, retry, stop)
+        better, unfinished_again = _first_right(folder, again, retry, stop)
+        if better is not None and (chosen is None or _is_cpp(better.env)):
+            chosen = better
+        unfinished = [s for s in unfinished if s not in again] + unfinished_again
     if chosen is not None:
-        return chosen
+        return dataclasses.replace(chosen, sure=not unfinished)
     if unfinished:
         log.warning("the speech model check did not finish: the model reads with its own choice, unchecked")
         return Choice("unchecked", {}, COMPUTES[0])
     log.error("the speech model reads wrong with every setting on this processor: dictation is off")
     return Choice("none")
+
+
+def _is_cpp(env: Mapping[str, str]) -> bool:
+    return CPP_CODE in env
 
 
 def _first_right(
@@ -210,14 +232,16 @@ def _first_right(
     stop: threading.Event | None,
 ) -> tuple[Choice | None, list[tuple[str, dict[str, str]]]]:
     """The setting kept of these, and those whose process did not finish. The
-    settings are read in turn until one is right and fast enough (whisper.cpp:
-    keeps up with speech; its other processor code is read too, the narrower
-    can be the faster); the fastest read right so far is kept."""
+    settings are read in turn until one is right and fast enough (its other
+    processor code read too when whisper.cpp keeps up: the narrower can be the
+    faster); the fastest read right so far is kept, and whisper.cpp read right
+    at any speed before any of CTranslate2's (nothing after it is tried)."""
     best: tuple[Choice, float] | None = None
+    best_cpp: tuple[Choice, float] | None = None
     enough = False
     unfinished: list[tuple[str, dict[str, str]]] = []
     for name, env in settings:
-        if enough and CPP_CODE not in env:
+        if (enough or best_cpp is not None) and not _is_cpp(env):
             break
         if stop is not None and stop.is_set():
             unfinished.append((name, env))
@@ -239,13 +263,18 @@ def _first_right(
         if got.compute is None:
             continue
         speed = got.speed if got.speed is not None else float("inf")
-        if best is None or speed < best[1]:
-            best = (Choice(name, dict(env), got.compute), speed)
-        if speed <= (KEEPS_UP if CPP_CODE in env else FAST_ENOUGH):
+        choice = (Choice(name, dict(env), got.compute), speed)
+        if _is_cpp(env):
+            if best_cpp is None or speed < best_cpp[1]:
+                best_cpp = choice
+        elif best is None or speed < best[1]:
+            best = choice
+        if speed <= (KEEPS_UP if _is_cpp(env) else FAST_ENOUGH):
             enough = True
-            if CPP_CODE not in env:
+            if not _is_cpp(env):
                 break
-    return (best[0] if best is not None else None), unfinished
+    kept = best_cpp or best
+    return (kept[0] if kept is not None else None), unfinished
 
 
 def _probe(

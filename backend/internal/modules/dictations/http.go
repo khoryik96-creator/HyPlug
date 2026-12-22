@@ -22,6 +22,7 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 	var data []byte
 	var language string
 	wait := DefaultWait
+	keep := false
 	var bad apperr.FieldErrors
 	for {
 		part, err := r.Body.NextPart()
@@ -57,8 +58,19 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 				continue
 			}
 			wait = time.Duration(n) * time.Second
+		case "keep":
+			b, err := io.ReadAll(io.LimitReader(part, 8))
+			if err != nil {
+				return nil, readError(err)
+			}
+			v, err := strconv.ParseBool(strings.TrimSpace(string(b)))
+			if err != nil {
+				bad.Add("keep", "must be true or false")
+				continue
+			}
+			keep = v
 		default:
-			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language (and waitSeconds, how long you wait for the words)")
+			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language (and waitSeconds, how long you wait for the words; keep, for a part of a recorded call)")
 		}
 	}
 	if len(data) == 0 {
@@ -67,7 +79,7 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 	if err := bad.Err(); err != nil {
 		return nil, err
 	}
-	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), data, language, wait)
+	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), data, language, wait, keep)
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +93,24 @@ func (h *HTTP) GetDictation(ctx context.Context, r api.GetDictationRequestObject
 		return nil, err
 	}
 	return api.GetDictation200JSONResponse(d), nil
+}
+
+// RetryDictation handles POST /v1/dictations/{dictationId}/retry.
+func (h *HTTP) RetryDictation(ctx context.Context, r api.RetryDictationRequestObject) (api.RetryDictationResponseObject, error) {
+	wait := DefaultWait
+	if r.Body != nil && r.Body.WaitSeconds != nil {
+		n := *r.Body.WaitSeconds
+		if n < MinWaitSeconds || n > MaxWaitSeconds {
+			return nil, apperr.Validation(apperr.FieldErrors{{Field: "waitSeconds",
+				Message: fmt.Sprintf("must be a whole number of seconds from %d to %d", MinWaitSeconds, MaxWaitSeconds)}})
+		}
+		wait = time.Duration(n) * time.Second
+	}
+	d, err := h.svc.Retry(ctx, authz.MustFromContext(ctx), r.DictationId, wait)
+	if err != nil {
+		return nil, err
+	}
+	return api.RetryDictation202JSONResponse(d), nil
 }
 
 func readError(err error) error {

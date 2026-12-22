@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.0
+
+- A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
+- If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.
+
 ## 1.252.3
 
 - Bola reads a client's benefits better: each amount in full (single or married, a year, reimbursed), tiers in the remarks, an item with its own row filled only there (dental and optical), and covers such as hospitalisation and life cover kept under medical and insurance.

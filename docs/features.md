@@ -3765,7 +3765,18 @@ sourcers, hiring managers): speak instead of typing.
   does closing the browser tab during a call. The same holds for words being
   read or tidied (the 🎤 anywhere on a record's page). If the last minutes are slow to come in
   (the speech reader busy or down), **Stop waiting** appears after 30
-  seconds and sorts what is in. Merging a duplicate candidate moves its
+  seconds and sorts what is in. Through an update of HyPlug (1.253.0) a call
+  goes on: each part's recording stays in the browser until its words are in,
+  is sent again for about three minutes while the server restarts, and once
+  more at End if it still was not read (a part the server kept, not read in
+  time, is read again from its copy); *could not be written* counts a part
+  only after that, or when the server says it can never be read. The AI
+  worker is restarted by an update only when its own code changed: then it is
+  stopped on its own first, while HyPlug goes on serving, finishes the parts
+  it is reading (a CV being formatted is left and taken up again), and
+  remembers its speech check, so it reads again at once. Only a call's parts
+  are kept on the server to read again, and for an hour at most: the
+  worker's hourly upkeep deletes them, also where nobody dictates since. Merging a duplicate candidate moves its
   kept calls too, whoever merges. No sound shared (a Mac desktop app's cannot be; Firefox never
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
@@ -3910,7 +3921,9 @@ sourcers, hiring managers): speak instead of typing.
 - **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
   the AI worker on the company's own server, on its own slot (never behind CV
   formatting). The recording never goes to an AI provider and is deleted as
-  soon as it is read; the text is kept only for its speaker to fetch, an hour.
+  soon as it is read (a recorded call's part not read in time is kept to read
+  again, an hour at most); the text is kept only for its speaker to fetch, an
+  hour.
   English unless **EN / BM / 中** says otherwise (remembered in the browser):
   the language is told to the model, so an accent is not taken for another
   language. About as long as the speech to read (an 11-second clip: 5–7
@@ -3981,7 +3994,12 @@ sourcers, hiring managers): speak instead of typing.
   pieces only once the speech check is done and the model loaded, and a piece
   whose turn comes after its sender stopped waiting is passed over. A
   setting whose check did not finish is tried again for longer, and dictation
-  is turned off only when every setting read the clip wrong. One unreadable
+  is turned off only when every setting read the clip wrong. whisper.cpp,
+  once it reads the clip right, is kept however slow a busy server made it
+  look (1.253.0), and the check's choice is remembered across restarts for
+  the same model, whisper.cpp build and processor (HP_AI_STATE_DIR). The AI
+  worker's other work (CVs, LibreOffice, CV Studio's renderer) runs at a lower
+  priority than the speech reader. One unreadable
   answer switches to full arithmetic only when the known clip reads wrong too
   (music or noise can come back as marks).
   An unreadable answer all the same (a line of "!!!!") is read again in full

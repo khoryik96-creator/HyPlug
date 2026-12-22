@@ -84,9 +84,18 @@ COPY ai/src ./src
 RUN uv sync --frozen --no-dev
 # CV Studio's engine (rules, prompts, renderer and template), unchanged.
 COPY ai/cvstudio ./cvstudio
-# Which version it runs, reported to Settings > System (heartbeat.py finds it above the package).
-COPY VERSION ./VERSION
 RUN npm ci --omit=dev --prefix cvstudio/engine
+# No VERSION here: an update that leaves the worker's code as it was builds
+# the very same image, so compose leaves the running worker be (a recorded
+# call's parts go on being read). Which version it runs with, reported to
+# Settings > System, is read at every heartbeat from what bootstrap wrote at
+# the deploy (a shared volume: docker-compose.yml). What it learnt (the speech
+# check's choice) is kept in a volume of its own across restarts.
+ENV HP_AI_VERSION_FILE=/app/version/VERSION HP_AI_STATE_DIR=/var/lib/hyplug-ai
+# /app/version is bootstrap's user's (65532), should a fresh volume be
+# filled from here: bootstrap writes the version there.
+RUN mkdir -p /app/version /var/lib/hyplug-ai \
+ && chown 65532:65532 /app/version && chown nobody:nogroup /var/lib/hyplug-ai
 # LibreOffice (old .doc files) needs a writable home.
 ENV HOME=/tmp
 USER nobody
