@@ -1,9 +1,10 @@
-"""The benefits reader checks its own answer (1.254.1), in code, with no
-second AI call: every figure in the client's text (benefits_facts.py) and
-every benefit it names should be somewhere in what was read (an item's
-value, remarks or a grade's value, a step, or not placed). What is not, and a
-single/married pair read without one of its figures, is listed for the
+"""The benefits reader checks its own answer (1.254.1), in code: every figure
+in the client's text (benefits_facts.py) and every benefit it names should be
+somewhere in what was read (an item's value, remarks or a grade's value, a
+step, or not placed). What is not, and a single/married pair read without one
+of its figures, is listed for the
 recruiter as "Check these", beside "Not placed", so nothing is lost quietly.
+The AI is asked again only when most of the figures are missing (mostly_lost).
 Pure: unit tested.
 
 A false alarm costs a glance; a fact lost costs a candidate a wrong offer.
@@ -28,6 +29,7 @@ PARAGRAPH = 240  # a line longer than this is a paragraph, checked sentence by s
 CLAUSE = 90  # a line shorter than this may say a benefit without its name ("14 days after 2 years")
 COLUMNS = 24  # letters: a row of amounts with more is a sentence
 SHOWN = 6  # as many lost figures are named in one line
+MANY = 12  # figures lost, and half of all there are: the answer was given up on, not summed up
 
 _NOISE = re.compile(  # links, addresses, phone numbers, dates and weights to lift: no figures of a benefit
     r"https?://\S+|www\.\S+|\S+@\S+|\b\d{4}-\d{2}-\d{2}\b|\b\d+\s*(?:pounds|lbs)\b|(?i:tahun\s+(?:19|20)\d\d\b)|"
@@ -235,6 +237,20 @@ def missing(text: str, reading: dict[str, Any]) -> list[str]:
     lines = [(groups[0], len(groups)) for groups in again.values()]
     lines.sort(key=lambda one: -min(sum(len(x.said) for x in one[0]), SHOWN))  # the most lost first
     return [_line(group, places) for group, places in lines] + apart
+
+
+def lost_of(text: str, reading: dict[str, Any]) -> tuple[int, int]:
+    """How many different figures of the text what was read leaves out, of how many."""
+    read = _read(text, texts(reading))
+    facts = {(f.kind, f.number): f for segment in _segments(text) for f in _facts(segment)}
+    return sum(not given(f, read) for f in facts.values()), len(facts)
+
+
+def mostly_lost(text: str, reading: dict[str, Any]) -> bool:
+    """Whether the reading leaves out most of what the text says: a table's rates by grade answered with
+    its first lines. Worth asking again, which costs a fraction of a cent."""
+    lost, of = lost_of(text, reading)
+    return lost >= MANY and lost * 2 >= of
 
 
 def passed_over(

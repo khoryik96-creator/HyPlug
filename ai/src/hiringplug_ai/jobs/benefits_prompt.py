@@ -138,6 +138,12 @@ PART = (
     "the other parts are read on their own and joined to it."
 )
 
+AGAIN = (
+    "You answered this once and left out most of its figures. Give the whole JSON again, with every one of "
+    "them in the item it belongs to: all the rows and columns of a table that says what each grade, class, "
+    "plan or place gets. Left out were:"
+)
+
 
 def items(label: str, template: list[Any]) -> str:
     lines = [f"{label}:"]

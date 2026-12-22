@@ -7,7 +7,8 @@ The text comes from the repository's own extraction (PDF, Word, pictures by
 OCR); pasted text arrives as a text file (benefits_text.py). The AI answers
 with JSON naming template items by key (benefits_prompt.py): an item the text
 does not mention is left out (never guessed), and what fits no item is a "not
-placed" list. A long text is read in parts, a call each, and joined. The
+placed" list. A long text is read in parts, a call each, and joined. An answer
+of no use (no JSON, or most figures left out) is asked for once more. The
 answer is mapped to the contract without dropping anything quietly
 (benefits_answer.py) and checked against the text in code
 (benefits_check.py): a benefit the AI saw and then left out is filled in as
@@ -27,8 +28,8 @@ from ..download import DownloadError, FileTooLargeError, GiveUpError
 from ..providers import Provider, ProviderError
 from ..queue import FollowUp
 from .benefits_answer import mapped
-from .benefits_check import checks, passed_over
-from .benefits_prompt import SYSTEM, prompt
+from .benefits_check import MAX_CHECKS, checks, lost_of, missing, mostly_lost, passed_over
+from .benefits_prompt import AGAIN, SYSTEM, prompt
 from .benefits_text import in_parts, source_of
 
 if TYPE_CHECKING:
@@ -78,32 +79,55 @@ class _Answers:
         return [g for g in self.answer["grades"] if isinstance(g, str)]
 
 
-def _answered(ai: Provider, user: str, out: _Answers, deps: Deps) -> dict[str, Any] | None:
-    """The answer to one part, asked for once more when it is no JSON: an answer spoilt by one stray
-    quote would lose the whole part, a page or more of the client's benefits."""
-    for again in (False, True):
-        if again:
-            deps.keep_alive()
-        done = ai.complete(SYSTEM, user, max_tokens=MAX_ANSWER_TOKENS)
-        out.model = done.model
-        out.input_tokens += done.input_tokens
-        out.output_tokens += done.output_tokens
-        answer = answer_json(done.text)
-        if answer is not None:
+@dataclass(frozen=True)
+class _Reader:
+    """Asks the AI about one part of the text at a time."""
+
+    ai: Provider
+    payload: CompanyReadBenefitsJob
+    deps: Deps
+    out: _Answers
+
+    def _asked(self, user: str) -> dict[str, Any] | None:
+        done = self.ai.complete(SYSTEM, user, max_tokens=MAX_ANSWER_TOKENS)
+        self.out.model = done.model
+        self.out.input_tokens += done.input_tokens
+        self.out.output_tokens += done.output_tokens
+        return answer_json(done.text)
+
+    def _again(self, user: str) -> dict[str, Any] | None:
+        self.deps.keep_alive()  # each call may take its whole time: the job is still this worker's
+        return self._asked(user)
+
+    def answered(self, n: int, of: int, part: str) -> dict[str, Any] | None:
+        """The answer to a part, asked for once more when it is no JSON (one stray quote would lose a
+        page or more of the client's benefits) or leaves out most of the part's figures."""
+        user = prompt(self.payload, part, n=n, of=of, grades=self.out.grades())
+        answer = self._again(user) if n > 1 else self._asked(user)
+        if answer is None:
+            return self._again(user)
+        found, _ = mapped(answer, self.payload, part)
+        if not mostly_lost(part, found):
             return answer
-    return None
+        try:
+            fuller = self._again("\n".join([user, "", AGAIN, *missing(part, found)[:MAX_CHECKS]]))
+        except ProviderError:  # the first answer stands, and what it lacks is told to the recruiter
+            return answer
+        if fuller is None:
+            return answer
+        lost = lost_of(part, mapped(fuller, self.payload, part)[0])
+        return fuller if lost < lost_of(part, found) else answer
 
 
 def _ask(ai: Provider, payload: CompanyReadBenefitsJob, parts: list[str], deps: Deps) -> _Answers:
     """The AI's answer for each part of the text. A part it does not answer is told to the recruiter,
     and what the others say is kept; none answered is a failed reading."""
     out = _Answers()
+    reader = _Reader(ai, payload, deps, out)
     for n, part in enumerate(parts, 1):
         why = None
         try:
-            if n > 1:
-                deps.keep_alive()  # each call may take its whole time: the job is still this worker's
-            answer = _answered(ai, prompt(payload, part, n=n, of=len(parts), grades=out.grades()), out, deps)
+            answer = reader.answered(n, len(parts), part)
             if answer is None:
                 why = NOT_JSON
             else:

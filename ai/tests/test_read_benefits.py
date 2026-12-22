@@ -213,7 +213,8 @@ def test_a_long_paste_is_read_in_parts_and_none_of_it_is_left_out() -> None:
     # 60,000 characters, as much as the API takes: its end was never read (1.254.1).
     line = "Allowance {}: RM {} a month for the staff of that office, with a receipt\n"
     long = "".join(line.format(i, 1000 + i) for i in range(780))[:59_980] + "\nLAST: RM 9"
-    ai = FakeProvider(json.dumps({"benefits": [{"key": "medical", "value": "x"}]}))
+    every = "; ".join(f"RM {1000 + i}" for i in range(780))
+    ai = FakeProvider(json.dumps({"benefits": [{"key": "medical", "value": every}]}))
     got = read(ai, data=long.encode())
     texts = [user.split("TEXT:\n", 1)[1] for _, user in ai.calls]
     assert len(texts) == 5
@@ -360,6 +361,32 @@ def test_an_answer_that_is_no_json_is_asked_for_once_more() -> None:
     ai = FakeProvider("", replies=["no", "still no", good])
     assert read(ai, data=b"Annual leave: 19 days").error == read_benefits.NOT_JSON
     assert len(ai.calls) == 2, "never more than once more"
+
+
+RATES = "Mileage by class, sen a km | A | B | C | D\n" + "\n".join(
+    f"Band {n} | {70 - n} | {60 - n} | {50 - n} | {40 - n}" for n in range(1, 6)
+)
+SPARSE = {"benefits": [{"key": "medical", "value": "Mileage by class"}]}
+FULL = {"benefits": [{"key": "medical", "value": RATES.replace("\n", "; ")}]}
+
+
+def test_an_answer_that_leaves_most_figures_out_is_asked_for_once_more() -> None:
+    # A scanned table of rates: every other answer gave its first lines alone.
+    ai = FakeProvider("", replies=[json.dumps(SPARSE), json.dumps(FULL)])
+    got = read(ai, data=RATES.encode())
+    assert len(ai.calls) == 2
+    assert ai.calls[1][1].startswith(ai.calls[0][1]), "the same question"
+    assert "69, 59, 49, 39" in ai.calls[1][1].split("TEXT:")[1].split("Left out were:")[1]
+    assert "Band 5 | 65 | 55 | 45 | 35" in (got.benefits[0].value or "")
+    assert got.checkThese == []
+    assert (got.inputTokens, got.outputTokens) == (1800, 400), "both are counted"
+
+
+@pytest.mark.parametrize("second", ["no JSON", json.dumps({"benefits": []}), ProviderError("Out of credit.")])
+def test_the_second_answer_only_counts_when_it_says_more(second: str | ProviderError) -> None:
+    got = read(FakeProvider("", replies=[json.dumps(SPARSE), second]), data=RATES.encode())
+    assert (got.status, got.benefits[0].value) == ("done", "Mileage by class")
+    assert len(got.checkThese or []) == 1, "and what is missing is listed"
 
 
 def test_a_line_break_inside_a_value_is_read() -> None:
