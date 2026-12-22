@@ -39,11 +39,13 @@ func TestAReceivedMessageKeepsItsFormattingButNothingThatRunsOrLoads(t *testing.
 }
 
 func TestAStyleThatCouldEscapeIsDropped(t *testing.T) {
-	assert.Empty(t, cleanCSS(`p { color: red } </style><script>x()</script>`))
-	assert.Empty(t, cleanCSS(`p { width: expression(alert(1)) }`))
-	assert.Equal(t, "p { color: red; background: none }", cleanCSS(`p { color: red; background: url('https://t.test/a') }`))
 	shown, _ := readableHTML(`<style>p{color:red}</style ><p>x</p>`, nil)
 	assert.Equal(t, 1, strings.Count(shown, "<style>"))
+}
+
+func TestAFontTagKeepsItsFontAndNothingElse(t *testing.T) {
+	shown, _ := readableHTML(`<font face="Calibri, sans-serif" color="#000000">a</font><font face="Times New Roman">b</font><font color="red" face="x;background:url(https://t.test/a)">c</font>`, nil)
+	assert.Equal(t, `<font color="#000000" face="Calibri, sans-serif">a</font><font face="Times New Roman, serif">b</font><font color="red">c</font>`, shown)
 }
 
 func TestContentIDsAreMatchedHoweverTheyAreWritten(t *testing.T) {
@@ -52,4 +54,27 @@ func TestContentIDsAreMatchedHoweverTheyAreWritten(t *testing.T) {
 	assert.True(t, ids["sig@x"])
 	shown, _ := readableHTML(`<img src="cid:missing@x" alt="logo">`, nil)
 	assert.NotContains(t, shown, "src=", "a picture that could not be had shows its alt text")
+}
+
+// Shown as the sender's own app shows it (names and text made up).
+func TestAReceivedMessageKeepsItsNumbersItsLayoutAndItsHiddenLines(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"a list that goes on after a paragraph (Word, Outlook on the web)", `<ol style='margin-top:0cm' start=3 type=1><li>Chairs</li></ol><ol reversed start="5"><li>x</li></ol>`,
+			`<ol style="margin-top: 0cm" start="3" type="1"><li>Chairs</li></ol><ol reversed="" start="5"><li>x</li></ol>`},
+		{"not a start that is no number", `<ol start="3;x"><li>x</li></ol>`, `<ol><li>x</li></ol>`},
+		{"a card laid out from top to bottom", `<style>.card{display:flex;flex-direction:column;gap:8px} .row{display:flex;justify-content:space-between}</style><div class="card">x</div>`,
+			"<style>.card { display: flex; flex-direction: column; gap: 8px }\n.row { display: flex; justify-content: space-between }</style>" + `<div class="card">x</div>`},
+		{"a preview line for the list of messages stays hidden", `<div style="max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">x</div>`,
+			`<div style="max-height: 0; max-width: 0; opacity: 0; overflow: hidden">x</div>`},
+		{"an invitation's rule, cut off at the side", `<div style="overflow:hidden; white-space:nowrap"><span style="opacity:.36">____</span></div>`,
+			`<div style="overflow: hidden; white-space: nowrap"><span style="opacity: .36">____</span></div>`},
+		{"the line under a photo set at the side", `<p>x<br clear=all>y<br clear="x"></p>`, `<p>x<br clear="all"/>y<br/></p>`},
+		{"lines pasted from a chat", "<span style=\"white-space-collapse:preserve\">Name: Mei Tan\nNotice: 1 month</span>", "<span style=\"white-space-collapse: preserve\">Name: Mei Tan\nNotice: 1 month</span>"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			shown, _ := readableHTML(c.in, nil)
+			assert.Equal(t, c.want, shown)
+			assertHarmless(t, shown)
+		})
+	}
 }

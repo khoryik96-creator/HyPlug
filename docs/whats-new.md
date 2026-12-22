@@ -24,6 +24,11 @@ number is not the top one here.
 - Your WhatsApp templates are now yours alone: colleagues no longer see them, and you no longer see theirs. Everyone can change and delete their own, in Settings › WhatsApp templates or from the WhatsApp window.
 - If you used a template a colleague had saved, ask them for its words and save it as your own. Anyone with none starts with three.
 
+## 1.253.17
+
+- Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
+- Numbered lists keep their own numbers (3, 4, 5 stays so), a signature's small icons stay small, and lines pasted from a chat stay on their own lines, also in what a reply quotes.
+
 ## 1.253.16
 
 - Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.
