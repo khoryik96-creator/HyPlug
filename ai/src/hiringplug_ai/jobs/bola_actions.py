@@ -1,6 +1,8 @@
 """What Bola offers to do for a candidate (1.232.0): add a note, a reminder or
 a move to a stage; and for the recruiter alone, a reminder about anything
-(1.234.0: "remind me on Thursday to talk about the Q1 plan"). The AI writes
+(1.234.0: "remind me on Thursday to talk about the Q1 plan"). Either reminder
+keeps the time of day when one was said (1.253.7), and HyPlug puts it on the
+recruiter's calendar too. The AI writes
 each offer as a line of its own after its answer; they are taken out of the
 answer and handed to Go, which keeps those for the answer's own candidates
 (and the recruiter's own reminders). Nothing is done here or in Go: HyPlug
@@ -36,12 +38,14 @@ OFFERS = (
 move one to a stage (or that is plainly the next step they want), you may offer to do it. After your
 answer, write one line per offer, at most 3, exactly like these:
 DO note | Candidate 2 | the note, as it would read in their record
-DO remind | Candidate 2 | 2026-12-24 | what to do that day
+DO remind | Candidate 2 | 2026-12-24 | 15:00 | what to do that day
 DO move | Candidate 2 | Interview | Finance Manager
 When they ask to be reminded of something that is about no candidate (a call, a meeting, a topic to
-talk about), or for a placeholder on their calendar, offer one line like this, with the time of day
-(24-hour) only when they said one, else leave it empty:
+talk about), or for a placeholder on their calendar, offer one line like this:
 DO remind me | 2026-12-24 | 15:00 | Talk to the team about the Q1 plan
+In either reminder give the time of day (24-hour) only when they said one, else leave it empty:
+DO remind | Candidate 2 | 2026-12-24 | | what to do that day
+HyPlug puts every reminder on their calendar too, so one line is enough: never offer that apart.
 For a reminder give the day as year-month-day, worked out from today's date and its weekday: "in 3
 days" is three days after today, "on Thursday" the coming Thursday, "next week" its Monday unless they
 name a day, "Friday next week" the Friday of next week. For a move give the stage
@@ -103,28 +107,31 @@ def _note(label: str, rest: list[str]) -> AssistantProposal | None:
 
 
 def _remind(label: str, rest: list[str]) -> AssistantProposal | None:
-    try:
-        due = dt.date.fromisoformat(rest[0]) if rest else None
-    except ValueError:
-        due = None
-    text = " | ".join(rest[1:]).strip()[:2000]
+    """DO remind | Candidate n | day | time or empty | what (or, as before 1.253.7, without the time)."""
+    due, at, text = _when(rest)
     if due is None or not text:
         return None
-    return AssistantProposal(kind=AssistantActionKind.remind, label=label, text=text, due=due)
+    return AssistantProposal(kind=AssistantActionKind.remind, label=label, text=text[:2000], due=due, at=at)
 
 
 def _remind_me(parts: list[str]) -> AssistantProposal | None:
     """DO remind me | day | time or empty | what: the recruiter's own reminder."""
+    due, at, text = _when(parts)
+    if due is None or not text:
+        return None
+    return AssistantProposal(kind=AssistantActionKind.remind_me, label="", text=text[:200], due=due, at=at)
+
+
+def _when(parts: list[str]) -> tuple[dt.date | None, str | None, str]:
+    """A reminder's day, its time ("15:00"; None: the whole day) and its words,
+    from "day | time or empty | words" or "day | words"."""
     due = _day(parts[0]) if parts else None
     rest = parts[1:]
     at = None
     if rest and (not rest[0] or TIMEISH.match(rest[0])):
         at = _clock(rest[0])  # None: no time said, or one it cannot read (then the whole day)
         rest = rest[1:]
-    text = " | ".join(rest).strip()[:200]
-    if due is None or not text:
-        return None
-    return AssistantProposal(kind=AssistantActionKind.remind_me, label="", text=text, due=due, at=at)
+    return due, at, " | ".join(rest).strip()
 
 
 def _day(s: str) -> dt.date | None:

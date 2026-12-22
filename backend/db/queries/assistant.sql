@@ -81,13 +81,18 @@ DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id =
 SELECT subject_type, people, question FROM assistant_answer WHERE id = @id AND status = 'queued';
 
 -- One of Bola's offers on your own chat answer, marked done once (1.232.0),
--- with the folder a search or folder offer saved to (1.250.0).
+-- with the folder a search or folder offer saved to (1.250.0), and whether a
+-- reminder went on the calendar too: one that did not may be marked once
+-- more, when its placeholder was added later (1.253.7).
 -- name: MarkActionDone :one
 UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],
-  (actions -> @idx::int) || jsonb_strip_nulls(jsonb_build_object('done', @said::text, 'folderId', sqlc.narg(folder_id)::text)))
+  (actions -> @idx::int) || jsonb_strip_nulls(jsonb_build_object('done', @said::text, 'folderId', sqlc.narg(folder_id)::text,
+    'onCalendar', CASE WHEN (actions -> @idx::int) ->> 'kind' IN ('remind', 'remind_me') THEN sqlc.narg(on_calendar)::boolean END)))
 WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat'
-  AND @idx::int < jsonb_array_length(actions) AND (actions -> @idx::int) -> 'done' IS NULL
+  AND @idx::int < jsonb_array_length(actions)
+  AND ((actions -> @idx::int) -> 'done' IS NULL
+    OR (actions -> @idx::int) -> 'onCalendar' = 'false'::jsonb AND sqlc.narg(on_calendar)::boolean)
 RETURNING *;
 
 -- name: OwnChatAnswer :one

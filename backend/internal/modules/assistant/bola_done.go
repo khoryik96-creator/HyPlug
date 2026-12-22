@@ -24,9 +24,11 @@ const maxDoneSaid = 120
 // done as the card says it. Not one's own answer, or no such offer: not
 // found; done already: a stale-version conflict.
 // A search or folder offer keeps the folder it saved to (1.250.0): "that
-// folder" in a later question.
-func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, said string, folderID *string) (out store.AssistantAnswer, names map[string]string, err error) {
-	said = clipRunes(strings.TrimSpace(said), maxDoneSaid)
+// folder" in a later question. A reminder keeps whether it is on the calendar
+// (onCalendar, 1.253.7): one that is not may be marked once more, when its
+// placeholder was added later.
+func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, done api.AssistantActionDone) (out store.AssistantAnswer, names map[string]string, err error) {
+	said := clipRunes(strings.TrimSpace(done.Said), maxDoneSaid)
 	if said == "" {
 		return out, nil, apperr.Validation(apperr.FieldErrors{{Field: "said", Message: "Say what was done."}})
 	}
@@ -36,35 +38,37 @@ func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, in
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		var folder *string
-		if folderID != nil {
+		if done.FolderId != nil {
 			own, err := q.OwnChatAnswer(ctx, id)
 			if err != nil && !database.IsNoRows(err) {
 				return err
 			}
 			if acts := actionsToAPI(own.Actions); err == nil && index < len(acts) && savesToFolder(acts[index].Kind) {
-				folder = folderID
+				folder = done.FolderId
 			}
 		}
-		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, FolderID: folder, ID: id}) //nolint:gosec // 0..4, checked above
+		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, FolderID: folder, OnCalendar: done.OnCalendar, ID: id}) //nolint:gosec // 0..4, checked above
 		if database.IsNoRows(err) {
 			return whyNotDone(ctx, q, id, index)
 		}
 		if err != nil {
 			return err
 		}
-		kind := ""
+		// Which offer and its kind only: never the note's words.
+		changes := map[string]any{"offer": index, "kind": ""}
 		if acts := actionsToAPI(out.Actions); index < len(acts) {
-			kind = string(acts[index].Kind)
+			changes["kind"] = string(acts[index].Kind)
+			if on := acts[index].OnCalendar; on != nil {
+				changes["onCalendar"] = *on
+			}
 		}
 		if p.Can(api.PermissionCandidatesRead) {
 			if names, err = s.chatNames(ctx, tx, []store.AssistantAnswer{out}); err != nil {
 				return err
 			}
 		}
-		// Which offer and its kind only: never the note's words.
 		return audit.Record(ctx, tx, audit.Entry{
-			Action: "assistant.offer_done", EntityType: "assistant_answer", EntityID: out.ID,
-			Changes: map[string]any{"offer": index, "kind": kind},
+			Action: "assistant.offer_done", EntityType: "assistant_answer", EntityID: out.ID, Changes: changes,
 		})
 	})
 	return out, names, err
@@ -88,7 +92,7 @@ func whyNotDone(ctx context.Context, q *store.Queries, id string, index int) err
 
 // MarkAssistantActionDone handles POST /v1/assistant/answers/{answerId}/actions/{index}/done.
 func (h *HTTP) MarkAssistantActionDone(ctx context.Context, req api.MarkAssistantActionDoneRequestObject) (api.MarkAssistantActionDoneResponseObject, error) {
-	a, names, err := h.svc.MarkDone(ctx, authz.MustFromContext(ctx), req.AnswerId, req.Index, req.Body.Said, req.Body.FolderId)
+	a, names, err := h.svc.MarkDone(ctx, authz.MustFromContext(ctx), req.AnswerId, req.Index, *req.Body)
 	if err != nil {
 		return nil, err
 	}

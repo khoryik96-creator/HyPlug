@@ -179,7 +179,7 @@ func (s *Service) save(ctx context.Context, p authz.Principal, id string, versio
 		}
 		var row store.CalendarEvent
 		if id == "" {
-			row, err = q.InsertCalendarEvent(ctx, store.InsertCalendarEventParams{Title: in.Title, Notes: in.Notes, NotesHtml: htmlOrNil(in.NotesHTML), Location: in.Location, StartsAt: in.Start, EndsAt: in.End, TimeZone: in.TimeZone, AllDay: in.AllDay, Teams: in.Teams, Attendees: people, SyncStatus: sync})
+			row, err = q.InsertCalendarEvent(ctx, store.InsertCalendarEventParams{Title: in.Title, Notes: in.Notes, NotesHtml: htmlOrNil(in.NotesHTML), Location: in.Location, StartsAt: in.Start, EndsAt: in.End, TimeZone: in.TimeZone, AllDay: in.AllDay, Teams: in.Teams, Free: in.Free, Attendees: people, SyncStatus: sync})
 		} else {
 			before, e := q.CalendarEvent(ctx, id)
 			if database.IsNoRows(e) {

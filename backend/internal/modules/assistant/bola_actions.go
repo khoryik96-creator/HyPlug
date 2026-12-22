@@ -3,7 +3,7 @@ package assistant
 // What Bola offers to do for a candidate in a chat answer (1.232.0): add a
 // note, a reminder (a note with a date: a task that day) or a move to a stage;
 // and for the recruiter alone, a reminder about anything (remind_me, 1.234.0:
-// a task of their own, and a placeholder on their calendar).
+// a task of their own). Either reminder goes on their calendar too (1.253.7).
 // The AI names candidates by their labels; only proposals for a candidate in
 // the answer's people are kept, each with that candidate's id. Nothing is
 // done here: the recruiter confirms each one in the app, which calls the
@@ -62,7 +62,7 @@ func ActionsFor(proposals []api.AssistantProposal, people []string) []api.Assist
 			if a.Text == "" || p.Due == nil {
 				continue
 			}
-			a.Due = p.Due
+			a.Due, a.At = p.Due, timeOfDay(p)
 		case api.AssistantActionKindMove:
 			stage := clipRunes(strings.TrimSpace(deref(p.Stage)), maxStage)
 			if stage == "" {
@@ -90,17 +90,16 @@ func remindMe(p api.AssistantProposal) (api.AssistantAction, bool) {
 	if text == "" || p.Due == nil {
 		return api.AssistantAction{}, false
 	}
-	a := api.AssistantAction{Kind: p.Kind, Text: text, Due: p.Due}
-	if at := deref(p.At); clock(at) {
-		a.At = &at
-	}
-	return a, true
+	return api.AssistantAction{Kind: p.Kind, Text: text, Due: p.Due, At: timeOfDay(p)}, true
 }
 
-// clock reports whether s is a time of day as "15:04".
-func clock(s string) bool {
-	_, err := time.Parse("15:04", s)
-	return err == nil && len(s) == 5
+// timeOfDay is the reminder's time when one was said, as "15:04"; nil: the whole day.
+func timeOfDay(p api.AssistantProposal) *string {
+	at := deref(p.At)
+	if _, err := time.Parse("15:04", at); err != nil || len(at) != 5 {
+		return nil
+	}
+	return &at
 }
 
 // proposed is the answer's actions as saved (JSON): Bola's proposals for

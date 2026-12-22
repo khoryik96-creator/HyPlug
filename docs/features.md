@@ -1390,7 +1390,8 @@ Bola **offers, you confirm** (1.232.0): where it helps, an answer in HyPlug's
 Bola chat ends with up to three things Bola can do for a candidate it spoke
 of, each a card with one button: **Add note** (the note as it would read in
 their record), **Set reminder** (a note reminding you on the day Bola named,
-which becomes a task) or **Move** (to a stage, on the job Bola named or the
+at the time when you said one, which becomes a task and goes on your calendar
+too) or **Move** (to a stage, on the job Bola named or the
 only open one they are on: the job's own stage of that name, else the first of
 that kind). Nothing happens until the recruiter presses it, and then it goes
 through the notes and the pipeline as them, so their role decides (a role that
@@ -1521,11 +1522,26 @@ date and weekday: "on Thursday" is the coming one, "next week" its Monday
 unless a day is named), the time when one was said, and what about. It is
 about no candidate. **Set reminder** adds a task of the recruiter's own on that
 day (POST /v1/tasks: on Today and in Your tasks, and Bola nudges about it on
-the day) and, ticked by default for those who may use the calendar, **Also on
-my calendar**: a placeholder there with the same words, for 30 minutes at the
-time said, else all day (and on Outlook when it is connected). A placeholder
-the calendar refuses leaves the task set and the card says so. The audit has
-the task's day, never its words.
+the day). One about a candidate ("remind me on Thursday at 3pm to chase Arif
+for his documents") is a note on them that reminds of itself that day; with a
+time, the note begins with the day and the time ("📅 24 Dec 2026 15:00 Chase
+for documents"), so its task says the time too ("Reminder: 15:00 Chase for
+documents"), also after the note is edited.
+
+**Every reminder goes on the calendar too** (1.253.7, the owner: "when i ask
+bola to set a reminder, always put a placeholder on calendar as well"): the
+same press puts a placeholder on the recruiter's calendar (and in Outlook when
+it is connected), for 30 minutes at the time said, else all day, in their own
+time zone. A candidate's names them ("Dana Lim: Chase for documents") and its
+notes open them in HyPlug. The card says so beforehand; there is nothing to
+tick. An all-day one is shown as **free**, in HyPlug and in Outlook: it takes
+no booking slot and is no interview clash; a timed one is busy for its 30
+minutes. A role without the calendar gets the reminder alone. The reminder is
+marked done on the answer as soon as it is set, before the calendar is tried,
+so it is never set twice: when the calendar refuses the placeholder the card
+says "It could not go on your calendar", with **Add to calendar**, which tries
+only that (also after a reload, on any device). The audit has the task's day,
+never its words.
 
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or

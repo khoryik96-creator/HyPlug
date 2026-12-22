@@ -422,26 +422,33 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 const markActionDone = `-- name: MarkActionDone :one
 UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
-  (actions -> $1::int) || jsonb_strip_nulls(jsonb_build_object('done', $2::text, 'folderId', $3::text)))
-WHERE id = $4 AND user_id = app_current_user() AND subject_type = 'chat'
-  AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
+  (actions -> $1::int) || jsonb_strip_nulls(jsonb_build_object('done', $2::text, 'folderId', $3::text,
+    'onCalendar', CASE WHEN (actions -> $1::int) ->> 'kind' IN ('remind', 'remind_me') THEN $4::boolean END)))
+WHERE id = $5 AND user_id = app_current_user() AND subject_type = 'chat'
+  AND $1::int < jsonb_array_length(actions)
+  AND ((actions -> $1::int) -> 'done' IS NULL
+    OR (actions -> $1::int) -> 'onCalendar' = 'false'::jsonb AND $4::boolean)
 RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
 `
 
 type MarkActionDoneParams struct {
-	Idx      int32
-	Said     string
-	FolderID *string
-	ID       string
+	Idx        int32
+	Said       string
+	FolderID   *string
+	OnCalendar *bool
+	ID         string
 }
 
 // One of Bola's offers on your own chat answer, marked done once (1.232.0),
-// with the folder a search or folder offer saved to (1.250.0).
+// with the folder a search or folder offer saved to (1.250.0), and whether a
+// reminder went on the calendar too: one that did not may be marked once
+// more, when its placeholder was added later (1.253.7).
 func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, markActionDone,
 		arg.Idx,
 		arg.Said,
 		arg.FolderID,
+		arg.OnCalendar,
 		arg.ID,
 	)
 	var i AssistantAnswer

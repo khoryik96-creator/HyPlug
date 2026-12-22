@@ -62,7 +62,7 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 		Actions: &[]api.AssistantProposal{
 			{Kind: api.AssistantActionKindNote, Label: danaLabel, Text: "  Passed the first interview.  "},
 			{Kind: api.AssistantActionKindMove, Label: danaLabel, Text: "", Stage: &offer, Job: &title},
-			{Kind: api.AssistantActionKindRemind, Label: arifLabel, Text: "Chase for documents.", Due: &due},
+			{Kind: api.AssistantActionKindRemind, Label: arifLabel, Text: "Chase for documents.", Due: &due, At: &at},
 			{Kind: api.AssistantActionKindNote, Label: "Candidate 99", Text: "Not one of this answer's candidates."},
 			{Kind: api.AssistantActionKindNote, Label: danaLabel, Text: "   "},
 			{Kind: api.AssistantActionKindRemind, Label: arifLabel, Text: "No day given."},
@@ -78,7 +78,8 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	require.Len(t, got, 4, "only offers for this answer's candidates (or the recruiter's own reminders), each saying what to do")
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindNote, Label: danaLabel, CandidateId: dana.Id, Text: "Passed the first interview."}, got[0])
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindMove, Label: danaLabel, CandidateId: dana.Id, Text: "", Stage: &offer, Job: &title}, got[1])
-	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemind, Label: arifLabel, CandidateId: arif.Id, Text: "Chase for documents.", Due: &due}, got[2])
+	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemind, Label: arifLabel, CandidateId: arif.Id, Text: "Chase for documents.", Due: &due, At: &at}, got[2],
+		"with the time of day said (1.253.7)")
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemindMe, Text: "Talk to the team about the Q1 plan", Due: &due, At: &at}, got[3],
 		"on no candidate, whatever label")
 
@@ -108,6 +109,37 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	admin := tenant.Users[api.RoleAdmin].Token
 	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/1/done", admin, map[string]any{"said": "Moved"})
 	assert.Equal(t, http.StatusNotFound, res.Status, "someone else's answer: %s", res.Body)
+
+	// A reminder set whose calendar placeholder failed is done, never offered
+	// again; its placeholder added later is marked once more, once (1.253.7).
+	mark := func(index string, body map[string]any) (int, api.AssistantAction) {
+		t.Helper()
+		res := a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/"+index+"/done", token, body)
+		return res.Status, a.answers(token, "chat", "me")[0].Actions[2]
+	}
+	off, on := map[string]any{"said": "Reminder set", "onCalendar": false}, map[string]any{"said": "Reminder set · on your calendar", "onCalendar": true}
+	status, reminder := mark("2", off)
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "Reminder set", *reminder.Done)
+	assert.False(t, *reminder.OnCalendar)
+	status, _ = mark("2", off)
+	assert.Equal(t, http.StatusConflict, status, "set already")
+	status, reminder = mark("2", on)
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "Reminder set · on your calendar", *reminder.Done)
+	assert.True(t, *reminder.OnCalendar)
+	status, _ = mark("2", on)
+	assert.Equal(t, http.StatusConflict, status, "on the calendar already")
+	status, _ = mark("0", on)
+	assert.Equal(t, http.StatusConflict, status, "a note done has no calendar")
+	status, _ = mark("1", on)
+	require.Equal(t, http.StatusOK, status)
+	assert.Nil(t, a.answers(token, "chat", "me")[0].Actions[1].OnCalendar, "nor has a move")
+	var entries string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx,
+		`SELECT string_agg(changes::text, ' ') FROM audit_log WHERE tenant_id = $1 AND action = 'assistant.offer_done'`, tenant.ID).Scan(&entries))
+	assert.Contains(t, entries, "onCalendar")
+	assert.NotContains(t, entries, "documents", "never the words")
 }
 
 // Bola's Remind me (1.234.0) adds a task of the recruiter's own, on no

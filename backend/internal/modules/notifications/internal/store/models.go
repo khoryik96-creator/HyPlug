@@ -404,6 +404,7 @@ type CalendarEvent struct {
 	CandidateEmail             *string
 	OutlookBody                bool
 	OutlookChangedAt           *time.Time
+	Free                       bool
 }
 
 type CalendarOauthState struct {

@@ -1093,7 +1093,7 @@ class AssistantAction(BaseModel):
     at: Annotated[
         str | None,
         Field(
-            description="remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
+            description="remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
             pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$",
         ),
     ] = None
@@ -1126,6 +1126,12 @@ class AssistantAction(BaseModel):
             max_length=120,
         ),
     ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="remind, remind_me, once done (1.253.7): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
+        ),
+    ] = None
     folderId: Annotated[
         str | None,
         Field(
@@ -1147,6 +1153,12 @@ class AssistantActionDone(BaseModel):
         Field(
             description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
             pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="A reminder: whether its placeholder went on the calendar too (1.253.7); ignored for other offers."
         ),
     ] = None
 
@@ -1769,6 +1781,12 @@ class CalendarEventInput(BaseModel):
     attendees: Annotated[list[CalendarAttendee], Field(max_length=50)]
     allDay: bool
     teams: bool
+    free: Annotated[
+        bool | None,
+        Field(
+            description="Shown as Free (1.253.7), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
+        ),
+    ] = None
 
 
 class CalendarEventUpdate(BaseModel):
