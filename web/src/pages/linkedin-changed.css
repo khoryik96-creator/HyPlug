@@ -13,3 +13,14 @@
 .linkedin-fix-changes details { margin: 0.15rem 0 0.4rem; }
 .linkedin-fix-changes code { display: inline-block; background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
   padding: 0 0.3rem; margin: 0.1rem 0.3rem 0.1rem 0; overflow-wrap: anywhere; font-size: 0.8rem; }
+/* Healing (1.255.0): a fix being tried, what it was checked on, and why it waits. */
+.linkedin-fix.trial { background: #eff6ff; border-color: #bfdbfe; }
+.linkedin-fix-auto { background: #ede9fe; color: #5b21b6; font-weight: 500; margin-left: 0.35rem; }
+.linkedin-fix-note { font-weight: 500; }
+.linkedin-fix-recipe { display: block; margin: 0.15rem 0; line-height: 1.6; }
+.linkedin-fix-results { list-style: none; padding: 0; margin: 0.35rem 0; }
+.linkedin-fix-results li { margin: 0.1rem 0; }
+.self-heal-mode { display: flex; align-items: baseline; gap: 0.6rem; margin: 0.6rem 0; cursor: pointer; }
+.self-heal-mode input { flex-shrink: 0; width: auto; margin: 0; }
+.self-heal-mode strong { font-weight: 600; }
+.self-heal-mode .muted { display: block; }

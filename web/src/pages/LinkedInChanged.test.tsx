@@ -6,16 +6,18 @@ import { ok, renderWithClient, sentBody } from "../test-utils";
 import { changedReads, LinkedInChanged } from "./LinkedInChanged";
 import { placeName, sampleHtml } from "./companionReads";
 import { Problems } from "./Problems";
+import { recipeWords } from "./recipeWords";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const now = new Date().toISOString();
 const failing: Schemas["CompanionReadCount"] = {
-  read: "people_search", companionVersion: "1.23.0", worked: 1, failed: 9, lastFailedAt: now, sampleAt: now, outline: null,
+  read: "people_search", companionVersion: "1.23.0", worked: 1, failed: 9, rescued: 0, doubted: 0, lastFailedAt: now, sampleAt: now, outline: null,
 };
 const fix = (status: Schemas["CompanionFixStatus"], more: Partial<Schemas["CompanionFix"]> = {}): Schemas["CompanionFix"] => ({
-  id: "cfx_01hzz0000000000000000000ab", read: "people_search", companionVersion: "1.23.0", status, reason: null,
-  changes: status === "ready" || status === "applied"
+  id: "cfx_01hzz0000000000000000000ab", read: "people_search", companionVersion: "1.23.0", status, reason: null, origin: "owner",
+  evidence: { failingPages: 0, rescuedPages: 0, workingPages: 0, reporters: 0 },
+  changes: status === "ready" || status === "applied" || status === "trial"
     ? [{ key: "hr.card", before: ["li.reusable-search__result-container"], after: ["[data-view-name=\"people-result\"]", "li.reusable-search__result-container"], foundBefore: 0, foundAfter: 10 }]
     : [],
   askedAt: now, decidedAt: status === "applied" ? now : null, ...more,
@@ -79,6 +81,94 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(screen.getByRole("button", { name: "Suggest another fix" })).toBeTruthy();
   });
 
+  it("shows a fix being tried with its reads and checks, to keep now or stop", async () => {
+    const change = fix("trial").changes[0] as Schemas["CompanionFixChange"];
+    const trial = fix("trial", {
+      origin: "auto", confidence: "high", evidence: { failingPages: 3, rescuedPages: 0, workingPages: 1, reporters: 2 },
+      trial: { startedAt: now, endsAt: now, dropped: 0, reads: [{ read: "people_search", worked: 14, failed: 0, fellBack: 1 }, { read: "profile", worked: 2, failed: 0, fellBack: 0 }] },
+      changes: [{ ...change, results: [
+        { sample: "csm_1", kind: "failed", passed: true, found: 10 }, { sample: "csm_2", kind: "failed", passed: true, found: 8 },
+        { sample: "csm_3", kind: "failed", passed: true, found: 10 }, { sample: "csm_4", kind: "worked", passed: true, found: 6 },
+      ] }],
+    });
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([trial])));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(fix("applied")));
+    renderWithClient(<LinkedInChanged />);
+    expect(await screen.findByText(/^Being tried since/)).toBeTruthy();
+    expect(screen.getByText(/14 reads worked, 1 failed/)).toBeTruthy();
+    expect(screen.getByText("Found by HyPlug")).toBeTruthy();
+    expect(screen.getByText("Right on all 3 pages the read failed on from 2 people · 1 page it worked on reads the same")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Suggest/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => { expect(sentBody(post)).toEqual({ decision: "undo" }); });
+    fireEvent.click(screen.getByRole("button", { name: "Keep it now" }));
+    await waitFor(() => { expect(sentBody(post, 1)).toEqual({ decision: "apply" }); });
+  });
+
+  it("says why a fix waits for an owner, where a recipe looks, and on which page a place was wrong", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("ready", {
+      origin: "auto", confidence: "medium", note: "Apply it yourself: this place decides who is read.",
+      evidence: { failingPages: 2, rescuedPages: 0, workingPages: 0, reporters: 1 },
+      changes: [{
+        key: "about.name", before: [], after: [], foundBefore: 0, foundAfter: 1,
+        recipesBefore: [{ from: "main", steps: [{ find: "h1" }, { nth: 0 }] }],
+        recipesAfter: [{ from: "main", steps: [{ find: "p" }, { text: ["industry", "website"] }, { prev: "p" }] }],
+        results: [{ sample: "csm_1", kind: "failed", passed: true, found: 1 }, { sample: "csm_2", kind: "failed", passed: false, found: 0, check: "found nothing" }],
+      }],
+    })])));
+    renderWithClient(<LinkedInChanged />);
+    expect(await screen.findByText("Apply it yourself: this place decides who is read.")).toBeTruthy();
+    expect(screen.getByText("Right on 1 of 2 pages the read failed on · no page it worked on to compare with")).toBeTruthy();
+    expect(screen.getByText(/^Company page name: 0 found →/)).toBeTruthy();
+    const words = document.querySelectorAll(".linkedin-fix-recipe");
+    expect([...words].map((w) => w.textContent)).toEqual([
+      "In the page's main part: find h1, the first one . ",
+      "In the page's main part: find p, saying “industry” or “website” , go back to the one before p. ",
+    ]);
+    expect(screen.getByText(/✗ a page that failed: found nothing/)).toBeTruthy();
+  });
+
+  it("says for a week what became of a fix tried, not one a newer fix replaced", async () => {
+    const stopped = fix("rolled_back", {
+      origin: "auto", decidedAt: now, reason: "The read did not work again while it was tried.",
+      trial: { startedAt: now, endsAt: now, dropped: 0, reads: [{ read: "people_search", worked: 2, failed: 4, fellBack: 2 }] },
+    });
+    const old = new Date(Date.now() - 8 * 86_400_000).toISOString();
+    const quiet = { ...failing, failed: 0, sampleAt: null };
+    expect(changedReads(overview([fix("rolled_back", { decidedAt: old, reason: "x" })], [quiet]))).toEqual([]);
+    expect(changedReads(overview([fix("undone", { decidedAt: now, reason: "Replaced by a newer fix of the same places." })], [quiet]))).toEqual([]);
+    expect(changedReads(overview([fix("undone", { decidedAt: now, reason: null })], [quiet]))).toEqual([]); // an owner's own Undo
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([stopped])));
+    renderWithClient(<LinkedInChanged />);
+    expect(await screen.findByText("Fix stopped (2 reads worked, 6 failed)")).toBeTruthy();
+    expect(screen.getByText("The read did not work again while it was tried.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Suggest another fix" })).toBeTruthy();
+  });
+
+  it("links to the AI's settings when the key was refused", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("failed", { reason: "The AI provider refused the key: check it in Settings > AI provider" })])));
+    renderWithClient(<LinkedInChanged />);
+    expect((await screen.findByRole("link", { name: "Settings > AI provider" })).getAttribute("href")).toBe("#/ai-provider");
+  });
+
+  it("is about a read that keeps failing, not one that failed once", () => {
+    expect(changedReads(overview([], [{ ...failing, worked: 40, failed: 4 }]))).toEqual([]);
+    expect(changedReads(overview([], [{ ...failing, worked: 0, failed: 2 }]))).toEqual([]);
+    expect(changedReads(overview([], [{ ...failing, worked: 3, failed: 3 }]))).toHaveLength(1);
+  });
+
+  it("writes every step of a recipe in plain words", () => {
+    const all = recipeWords({
+      from: "scope",
+      steps: [{ find: "span" }, { up: "li" }, { next: "div" }, { part: 1 }, { is: "p" }, { not: ".x" }, { inside: "main" }, { outside: "aside" }, { has: "a" },
+        { textStarts: ["Current"] }, { links: "company" }, { keep: "visible" }, { named: true }, { outer: true }, { nth: -1 }, { nth: 2 }],
+      value: [{ find: "p" }],
+    }).map((p) => (typeof p === "string" ? p : `<${p.css}>`)).join(" ");
+    expect(all).toBe("In each result: find <span> , go up to <li> , go on to the next <div> , take the part around it , that is <p> , that is not <.x> "
+      + ", inside <main> , not inside <aside> , holding <a> , beginning with “Current” , linking to a company page , shown on the page "
+      + ", naming something (not only LinkedIn's words) , the outermost ones , the last one , number 3 ; its value: find <p> .");
+  });
+
   it("shows nothing when LinkedIn changed nothing, and only to owners and admins on Problems", async () => {
     expect(changedReads(overview([fix("dismissed")], [{ ...failing, failed: 0, worked: 5, sampleAt: null }]))).toEqual([]);
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
@@ -95,6 +185,8 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(placeName("hr.card")).toBe("Find HR result cards");
     expect(placeName("search.card.lite")).toBe("Search result cards (lite)");
     expect(placeName("job.postedAgo")).toBe("Job ad posted ago");
+    expect(placeName("about.facts")).toBe("Company page facts (industry, size, website)");
+    expect(placeName("hr.person.name")).toBe("Find HR person's name");
     const html = sampleHtml({
       read: "job_ad", companionVersion: "1.23.0", keys: [], cut: true, keptAt: "2026-12-15T01:00:00Z",
       nodes: [{ tag: "main", depth: 0 }, { tag: "h1", depth: 1, text: "Aa·5 & co" }, { tag: "div", depth: 1, attrs: { hidden: "", "aria-label": "Job \"details\"" } }],

@@ -12,16 +12,21 @@ const actions = (off: Schemas["CompanionAction"][] = []): Schemas["CompanionActi
   actions: (["connect", "add_to_hyplug", "whatsapp_import", "linkedin_messages", "save_job_ad"] as const).map((action) =>
     ({ action, off: off.includes(action), offAt: off.includes(action) ? "2026-12-12T09:30:00Z" : null })),
   reads: [
-    { read: "job_ad", companionVersion: "1.21.0", worked: 1, failed: 9, lastFailedAt: new Date().toISOString(), outline },
-    { read: "profile", companionVersion: "1.21.0", worked: 40, failed: 0, lastFailedAt: null, outline: null },
+    { read: "job_ad", companionVersion: "1.21.0", worked: 1, failed: 9, rescued: 6, doubted: 2, lastFailedAt: new Date().toISOString(), outline },
+    { read: "profile", companionVersion: "1.21.0", worked: 40, failed: 0, rescued: 0, doubted: 0, lastFailedAt: null, outline: null },
   ],
   pageLocationsVersion: 1,
   fixes: [],
 });
 
+const selfHeal: Schemas["CompanionSelfHeal"] = { mode: "trial", version: 0, aiReady: true, trialCapable: true };
+/** The overview, and the self-heal choice beside it. */
+const answer = (data: Schemas["CompanionActions"]) =>
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companion/self-heal" ? selfHeal : data))) as never);
+
 describe("Settings › LinkedIn companion, for owners and admins", () => {
   it("turns an action off for everyone in the agency, and on again", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(actions()));
+    answer(actions());
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(actions(["add_to_hyplug"])));
     renderWithClient(<CompanionActions />);
     const add = await screen.findByRole("switch", { name: /Add to HyPlug/ });
@@ -36,7 +41,7 @@ describe("Settings › LinkedIn companion, for owners and admins", () => {
   });
 
   it("shows how the reads went, a failing one marked, and copies its page outline", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(actions()));
+    answer(actions());
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderWithClient(<CompanionActions />);
@@ -44,6 +49,10 @@ describe("Settings › LinkedIn companion, for owners and admins", () => {
     const rows = within(table).getAllByRole("row");
     expect(within(rows[1] as HTMLElement).getByText("Job ad")).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByText(/failing/)).toBeTruthy();
+    // Read, worked, coped (by the companion's own second way), unsure, failed.
+    expect(within(table).getAllByRole("columnheader").slice(0, 5).map((h) => h.textContent)).toEqual(["Read", "Worked", "Coped", "Unsure", "Failed"]);
+    expect(within(rows[1] as HTMLElement).getAllByRole("cell").slice(1, 4).map((c) => c.textContent)).toEqual(["1", "6", "2"]);
+    expect(within(rows[2] as HTMLElement).getAllByRole("cell").slice(1, 4).map((c) => c.textContent)).toEqual(["40", "—", "—"]);
     expect(within(rows[2] as HTMLElement).getByText("Profile")).toBeTruthy();
     expect(within(rows[2] as HTMLElement).queryByText(/failing/)).toBeNull();
     fireEvent.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Copy page outline" }));
@@ -53,7 +62,7 @@ describe("Settings › LinkedIn companion, for owners and admins", () => {
   });
 
   it("says so when no reads were reported yet", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ ...actions(), reads: [] }));
+    answer({ ...actions(), reads: [] });
     renderWithClient(<CompanionActions />);
     expect(await screen.findByText("No reads reported yet.")).toBeTruthy();
   });

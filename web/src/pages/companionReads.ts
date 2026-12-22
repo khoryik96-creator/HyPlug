@@ -26,7 +26,7 @@ export const readName = (read: string) => READ[read] ?? read.replace(/_/g, " ");
 const GROUP: Record<string, string> = {
   access: "LinkedIn's check", search: "Search", recruiter: "Recruiter", profile: "Profile", job: "Job ad",
   jobs: "Job search", company: "Company search", hr: "Find HR", experience: "Experience", pdf: "Profile PDF",
-  messages: "LinkedIn messages",
+  messages: "LinkedIn messages", about: "Company page",
 };
 
 /** The parts of a page that need more than their name split into words. */
@@ -37,12 +37,21 @@ const PART: Record<string, string> = {
   cardSubtitle: "subtitles on the result cards", cardFor: "result cards", modernCard: "result cards",
   modernCardFor: "result cards", topCard: "top card", publicLink: "public link", pageList: "page numbers",
   pageButton: "page buttons", nextButton: "next page button", activePage: "current page",
+  facts: "facts (industry, size, website)",
+};
+
+/** Places read by steps (1.255.0) whose own parts say little. */
+const WHOLE: Record<string, string> = {
+  "hr.person.first": "Find HR first line of a result", "hr.person.link": "Find HR link to the person's profile",
+  "hr.person.name": "Find HR person's name", "hr.person.title": "Find HR person's title", "hr.person.place": "Find HR person's place",
+  "company.heading": "Company people page heading", "experience.heading": "Experience heading",
 };
 
 const words = (part: string) => part.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
 /** "hr.card" → "Find HR result cards"; "search.card.lite" → "Search result cards (lite)". */
 export function placeName(key: string): string {
+  if (WHOLE[key]) return WHOLE[key];
   const [group = "", part = "", ...more] = key.split(".");
   const page = GROUP[group] ?? words(group);
   const what = PART[part] ?? words(part);

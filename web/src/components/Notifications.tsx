@@ -41,6 +41,8 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "ad_published", label: "Ads on the careers page: ones you published, or on jobs you own", short: "Ad live", permission: "jobs:read" },
   { kind: "security", label: "Security: repeated failed sign-ins, role changes, new API keys, two-step turned off, big exports", short: "Security",
     permission: "auditlog:read" },
+  { kind: "linkedin_fix", label: "LinkedIn companion: a fix HyPlug tried by itself was kept or stopped, waits for you, or needs a developer", short: "LinkedIn",
+    permission: "companion.actions:manage" },
   // Only in the morning email, on the 1st: never in the bell.
   { kind: "stale_records", label: "Contacts and companies nobody touched for a year (in the morning email on the 1st)", short: "Stale",
     permission: ["contacts:read", "companies:read"] },
