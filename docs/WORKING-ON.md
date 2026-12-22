@@ -92,14 +92,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: a 20 to 30 minute call still reads 14 minutes after End. Measure why (two calls at once, other work on the server), compare faster readers, then build; reviews, PR, merge when green.
 
-### Bola asks before reading benefits, and for which company (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-benefits-ask
-- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; reading itself stays with claude/benefits-reading-eval
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: whenever Bola sees benefits (pasted, typed, dropped, any wording, with or without a company name) it asks whether to put them into HyPlug and for which company, company picked for you when it can tell. Tests, screenshots, review, PR, merge when green.
-
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/companion-self-heal
@@ -107,12 +99,4 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
-
-### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/benefits-reading-eval
-- Touches: ai/src/hiringplug_ai/jobs/read_benefits.py (prompt, and a check that flags facts dropped or cut short), web/src/components/bola benefits reading display, company Benefits form
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: run varied made-up benefit lists through the real reader, screenshot the Benefits form, fix placement, and add the self-check. Tests, review, PR, merge when green.
 
