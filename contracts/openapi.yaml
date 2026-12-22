@@ -8970,6 +8970,60 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting:
+    get:
+      operationId: listJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)"
+      description: >
+        What a release would make live (1.253.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. q: every word in the name or email (a job's title or company, a placement's candidate or job). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+
+      x-permission: jobadder.transfer:manage
+      parameters:
+        - name: entity
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        - name: bucket
+          in: query
+          description: "contacts only: those of this bucket, or not sorted yet (unsorted)."
+          schema: {$ref: '#/components/schemas/JobadderWaitingBucket'}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 200}
+        - name: after
+          in: query
+          description: "How many of this list (in its order) were shown already: the last page's next."
+          schema: {type: integer, minimum: 0, maximum: 10000000, default: 0}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingList'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/{recordId}:
+    parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/JobadderRecordId'}
+    get:
+      operationId: getJobadderWaiting
+      tags: ["jobadder"]
+      summary: "One record of the Waiting list: what is shown in the list, and every field of the record as extracted (never pay or fee)"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingRecord'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/jobs/export:
     get:
       operationId: exportJobs
@@ -22344,6 +22398,82 @@ components:
           type: array
           description: The newest runs first (at most 10).
           items: {$ref: '#/components/schemas/JobadderTransferRun'}
+    JobadderRecordId:
+      type: string
+      pattern: '^jar_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderWaitingEntity:
+      type: string
+      enum: [companies, contacts, jobs, placements]
+    JobadderWaitingBucket:
+      type: string
+      enum: [keep, check, moved, dead, unsorted]
+    JobadderWaitingCounts:
+      type: object
+      required: [companies, contacts, jobs, placements]
+      properties:
+        companies: {type: integer}
+        contacts: {type: integer}
+        jobs: {type: integer}
+        placements: {type: integer}
+    JobadderWaitingBuckets:
+      type: object
+      description: "The contacts waiting in each bucket; unsorted: never sorted, or changed since."
+      required: [keep, check, moved, dead, unsorted]
+      properties:
+        keep: {type: integer}
+        check: {type: integer}
+        moved: {type: integer}
+        dead: {type: integer}
+        unsorted: {type: integer}
+    JobadderWaitingItem:
+      type: object
+      description: "A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record)."
+      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack]
+      properties:
+        id: {$ref: '#/components/schemas/JobadderRecordId'}
+        jobadderId: {type: string, description: "Its id in JobAdder."}
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        name: {type: string, description: "A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."}
+        company: {type: string, nullable: true, description: "A contact's, job's or placement's company."}
+        position: {type: string, nullable: true, description: "A contact's position."}
+        email: {type: string, nullable: true}
+        phone: {type: string, nullable: true, description: "A contact's mobile, else phone; a company's phone."}
+        website: {type: string, nullable: true}
+        industry: {type: string, nullable: true}
+        location: {type: string, nullable: true, description: "A company's town and state, a job's location."}
+        status: {type: string, nullable: true, description: "Its status in JobAdder, as written."}
+        date: {type: string, format: date-time, nullable: true, description: "A job's or company's date made, a placement's start date."}
+        job: {type: string, nullable: true, description: "A placement's job title."}
+        lastActive: {type: string, format: date, nullable: true, description: "A contact's last activity (as sorted, else their record's last change)."}
+        jobs: {type: integer, nullable: true, description: "A sorted contact's jobs given."}
+        placements: {type: integer, nullable: true, description: "A sorted contact's placements on those jobs."}
+        bucket: {allOf: [{$ref: '#/components/schemas/JobadderContactBucket'}], nullable: true, description: "A contact's bucket (null: not sorted yet)."}
+        score: {type: integer, nullable: true}
+        reasons:
+          type: array
+          description: "Why the contact is in its bucket, the strongest first."
+          items: {type: string}
+        keptBack: {type: boolean, description: "A contact an earlier Make live left in the archive (its bucket was not ticked)."}
+    JobadderWaitingList:
+      type: object
+      required: [counts, buckets, items, matched, next]
+      properties:
+        counts: {$ref: '#/components/schemas/JobadderWaitingCounts'}
+        buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderWaitingItem'}
+        matched: {type: integer, description: "How many of this kind match the search and bucket."}
+        next: {type: integer, nullable: true, description: "The after that goes on from here (null at the end)."}
+    JobadderWaitingRecord:
+      type: object
+      required: [item, fields]
+      properties:
+        item: {$ref: '#/components/schemas/JobadderWaitingItem'}
+        fields:
+          type: array
+          description: "Every value of the record as extracted, in its order (pay and fees left out)."
+          items: {$ref: '#/components/schemas/JobadderField'}
     BlindRewriteId:
       type: string
       pattern: '^jbr_[0-9a-hjkmnp-tv-z]{26}$'

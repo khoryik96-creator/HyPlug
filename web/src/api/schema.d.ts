@@ -5545,6 +5545,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobadder/transfer/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)
+         * @description What a release would make live (1.253.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. q: every word in the name or email (a job's title or company, a placement's candidate or job). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+         */
+        get: operations["listJobadderWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordId: components["schemas"]["JobadderRecordId"];
+            };
+            cookie?: never;
+        };
+        /** One record of the Waiting list: what is shown in the list, and every field of the record as extracted (never pay or fee) */
+        get: operations["getJobadderWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/export": {
         parameters: {
             query?: never;
@@ -14757,6 +14796,84 @@ export interface components {
             holding: boolean;
             /** @description The newest runs first (at most 10). */
             runs: components["schemas"]["JobadderTransferRun"][];
+        };
+        JobadderRecordId: string;
+        /** @enum {string} */
+        JobadderWaitingEntity: "companies" | "contacts" | "jobs" | "placements";
+        /** @enum {string} */
+        JobadderWaitingBucket: "keep" | "check" | "moved" | "dead" | "unsorted";
+        JobadderWaitingCounts: {
+            companies: number;
+            contacts: number;
+            jobs: number;
+            placements: number;
+        };
+        /** @description The contacts waiting in each bucket; unsorted: never sorted, or changed since. */
+        JobadderWaitingBuckets: {
+            keep: number;
+            check: number;
+            moved: number;
+            dead: number;
+            unsorted: number;
+        };
+        /** @description A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record). */
+        JobadderWaitingItem: {
+            id: components["schemas"]["JobadderRecordId"];
+            /** @description Its id in JobAdder. */
+            jobadderId: string;
+            entity: components["schemas"]["JobadderWaitingEntity"];
+            /** @description A company's or contact's name, a job's title, a placement's candidate ("JobAdder 7" when none). */
+            name: string;
+            /** @description A contact's, job's or placement's company. */
+            company: string | null;
+            /** @description A contact's position. */
+            position: string | null;
+            email: string | null;
+            /** @description A contact's mobile, else phone; a company's phone. */
+            phone: string | null;
+            website: string | null;
+            industry: string | null;
+            /** @description A company's town and state, a job's location. */
+            location: string | null;
+            /** @description Its status in JobAdder, as written. */
+            status: string | null;
+            /**
+             * Format: date-time
+             * @description A job's or company's date made, a placement's start date.
+             */
+            date: string | null;
+            /** @description A placement's job title. */
+            job: string | null;
+            /**
+             * Format: date
+             * @description A contact's last activity (as sorted, else their record's last change).
+             */
+            lastActive: string | null;
+            /** @description A sorted contact's jobs given. */
+            jobs: number | null;
+            /** @description A sorted contact's placements on those jobs. */
+            placements: number | null;
+            /** @description A contact's bucket (null: not sorted yet). */
+            bucket: components["schemas"]["JobadderContactBucket"] | null;
+            score: number | null;
+            /** @description Why the contact is in its bucket, the strongest first. */
+            reasons: string[];
+            /** @description A contact an earlier Make live left in the archive (its bucket was not ticked). */
+            keptBack: boolean;
+        };
+        JobadderWaitingList: {
+            counts: components["schemas"]["JobadderWaitingCounts"];
+            buckets: components["schemas"]["JobadderWaitingBuckets"];
+            items: components["schemas"]["JobadderWaitingItem"][];
+            /** @description How many of this kind match the search and bucket. */
+            matched: number;
+            /** @description The after that goes on from here (null at the end). */
+            next: number | null;
+        };
+        JobadderWaitingRecord: {
+            item: components["schemas"]["JobadderWaitingItem"];
+            /** @description Every value of the record as extracted, in its order (pay and fees left out). */
+            fields: components["schemas"]["JobadderField"][];
         };
         /** @example jbr_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         BlindRewriteId: string;
@@ -29811,6 +29928,61 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listJobadderWaiting: {
+        parameters: {
+            query: {
+                entity: components["schemas"]["JobadderWaitingEntity"];
+                /** @description contacts only: those of this bucket, or not sorted yet (unsorted). */
+                bucket?: components["schemas"]["JobadderWaitingBucket"];
+                q?: string;
+                /** @description How many of this list (in its order) were shown already: the last page's next. */
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderWaitingList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJobadderWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordId: components["schemas"]["JobadderRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderWaitingRecord"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     exportJobs: {
