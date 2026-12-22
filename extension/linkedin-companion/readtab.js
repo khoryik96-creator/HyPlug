@@ -15,7 +15,8 @@
  *   one that used only the companion's own and is not right is kept,
  *   counted as doubted. A read that failed while it used HyPlug's fixes is
  *   read again with the companion's own (pagefallback.js): if that works,
- *   it counts as worked and the fixes as fallen back from.
+ *   it counts as worked (doubted when it does not look right) and the
+ *   fixes as fallen back from.
  */
 const READER_FILES = ['linkedinwords.js', 'linkedinplaces.js', 'findcheck.js', 'findrecipe.js', 'linkedinfind.js'];
 const NOT_RIGHT = 'LinkedIn showed this page in a way the companion could not read for sure. Nothing was saved; check again.';
@@ -80,12 +81,19 @@ async function checkedRead(op, tabId, kind, value, took) {
   return value;
 }
 
-/** A failed read that used HyPlug's fixes, read again with the companion's own: its value (counted worked) or null. */
+/**
+ * A failed read that used HyPlug's fixes, read again with the companion's own: its value (counted worked, and the fixes
+ * it used fallen back from) or null. Read so, it is checked as any read of the companion's own: one that does not look
+ * right is kept, counted doubted, unless a generic recipe found it.
+ */
 async function fellBack(op, tabId, kind, read, took) {
   if (!took.served || op.cancelled) return null;
   const value = await globalThis.hyplugPageFallback.retry(tabId, read, () => op.cancelled);
-  if (!value || globalThis.hyplugReadChecks.right(kind, value)) return null;
-  await globalThis.hyplugPageLocations.note(kind, true, null, {took, result: 'fellBack'});
+  if (!value) return null;
+  const again = await takeFind(tabId), why = globalThis.hyplugReadChecks.right(kind, value);
+  if (why && again.rescued) return null;
+  const sample = why ? await sampled(op, tabId, kind, 'doubted') : null;
+  await globalThis.hyplugPageLocations.note(kind, true, sample, {took, result: 'fellBack', rescued: again.rescued, doubted: !!why});
   return value;
 }
 

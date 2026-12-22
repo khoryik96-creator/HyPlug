@@ -95,6 +95,9 @@ test('what is pressed, scrolled, typed in or sent is never served: not in a gene
   assert.deepEqual(plain(H.effective({heal: {v: 1, fileVersion: 1, fixed: entries, baseline: []}})).served, {}, 'built: skipped');
   assert.deepEqual(plain(H.effective({heal: {v: 1, fileVersion: 2, fixed: [], baseline: []}, find: pins})).find['pdf.menuItem'],
     ['button.evil'], 'a developer\'s file served with heal (fileVersion above the companion\'s) may move one, as before');
+  const made = plain(H.effective({heal: {v: 1, fileVersion: 2, fixed: [], baseline: []}, version: 1002, find: {...pins, 'profile.name': ['h1.fixed']}}));
+  for (const key of Object.keys(pins)) assert.deepEqual(made.find[key], plain(F.DEFAULTS[key]), `${key}: never from a find made with fixes`);
+  assert.deepEqual(made.find['profile.name'], ['h1.fixed'], 'its other places are used');
   F.use(F.DEFAULTS, {served: Object.fromEntries(Object.entries(pins).map(([key, selectors]) => [key, {fix: FIX, tier: 'fixed', value: {selectors}}]))});
   for (const key of Object.keys(pins)) assert.deepEqual([...F.list(key)], plain(F.DEFAULTS[key]), `${key} in a page: the companion's own`);
   assert.deepEqual(plain(F.served()), {});
@@ -162,6 +165,26 @@ test('a read that failed with a fix is read again with the companion\'s own: it 
   assert.deepEqual(plain(c.heal().effective(c.pages().saved()).served), {}, 'left out meanwhile');
   await c.tellNow();
   assert.deepEqual(c.told.at(-1).fixes, [{fix: FIX, reads: [{read: 'company_about', worked: 0, failed: 0, fellBack: 1}]}]);
+});
+
+test('read again with the companion\'s own, a company named in LinkedIn\'s words only is kept as doubted, not lost to the fix', async () => {
+  const odd = {...CONTOH, name: 'Premium Network Services'};
+  const served = {fixes: {[FIX]: 'used'}, rescued: false, served: true};
+  const c = companion({heal: {fixed: [fixOf('about.name')]}, took: (tab, n) => (n === 0 ? served : {fixes: {}}), page: () => odd});
+  await settle(20);
+  const res = plain(await c.b.send(aboutCheck));
+  assert.equal(res.result.name, 'Premium Network Services', 'the recruiter gets what the companion\'s own read');
+  assert.equal(c.b.calls.builtin.length, 1);
+  assert.deepEqual(plain(c.pages().counts().reads), {company_about: {worked: 1, failed: 0, doubted: 1}});
+  assert.deepEqual(plain(c.pages().healCounts().fixes), {[FIX]: {reads: {company_about: {worked: 0, failed: 0, fellBack: 1}}}});
+  assert.equal(plain(c.pages().healCounts().samples)[0]?.kind, 'failed', 'its page, for HyPlug to look at');
+  // Found again only by a generic recipe, it is not trusted: failed, nothing given.
+  const rescued = companion({heal: {fixed: [fixOf('about.name')]}, took: (tab, n) => (n === 0 ? served : {fixes: {}, rescued: true}), page: () => odd});
+  await settle(20);
+  const failed = plain(await rescued.b.send(aboutCheck));
+  assert.ok(failed.error, 'nothing read');
+  await settle(10);
+  assert.deepEqual(rescued.told.at(-1).reads, [{read: 'company_about', worked: 0, failed: 1}], 'counted failed (and told at once)');
 });
 
 test('a tab read again with the companion\'s own is given HyPlug\'s fixes again on its next read', async () => {

@@ -5,12 +5,14 @@
  * - effective(saved, local): the table from HyPlug's last answer (kept by
  *   pagelocations.js, its heal block checked by HyplugFind.validHeal): the
  *   companion's own places and recipes; HyPlug's newer file (find) only when
- *   heal.fileVersion is above the companion's; then each fix HyPlug applied
- *   (fixed), unless its place is pinned or unknown, it was made for another
- *   companion's own value (base), or it made a read fall back here in the
- *   last 24 hours (suspended); then a trial, while it runs and was not
- *   dropped. With no heal block: the newer file over the companion's own, as
- *   before 1.26.0, a pinned place only from a developer's file.
+ *   heal.fileVersion is above the companion's (a pinned place from it only
+ *   when no applied fix is in it: its version is FILE_MAX or below); then
+ *   each fix HyPlug applied (fixed), unless its place is pinned or unknown,
+ *   it was made for another companion's own value (base), or it made a read
+ *   fall back here in the last 24 hours (suspended); then a trial, while it
+ *   runs and was not dropped. With no heal block: the newer file over the
+ *   companion's own, as before 1.26.0, a pinned place only from a
+ *   developer's file.
  * - stamp: which table, by what it holds ('builtin': the companion's own).
  * - Kept in storage.local: hyplugHealLocal ({suspended: {fix: until},
  *   dropped: {trial: until}, streak: {trial: n}, trialReads: {trial: {n,
@@ -68,7 +70,10 @@
       const find = F.merged(saved ? {version: saved.version, find: saved.find} : null);
       return {find, served: {}, stamp: same(find, {...F.DEFAULTS}) ? 'builtin' : 'h' + hash(JSON.stringify(find))};
     }
-    const find = heal.fileVersion > F.VERSION ? F.merged({version: heal.fileVersion, find: saved.find || {}}, true) : {...F.DEFAULTS};
+    // A find with HyPlug's applied fixes in it (its version over FILE_MAX) never moves a pinned place: only its file may.
+    const made = Number(saved.version) > F.FILE_MAX;
+    const given = Object.fromEntries(Object.entries(saved.find || {}).filter(([key]) => !made || !F.PINNED.includes(key)));
+    const find = heal.fileVersion > F.VERSION ? F.merged({version: heal.fileVersion, find: given}, true) : {...F.DEFAULTS};
     const served = {};
     const take = (entry, tier) => {
       if (F.PINNED.includes(entry.key) || !same(entry.base, ownValue(entry.key)) || (state.suspended[entry.fix] || 0) > now) return;
