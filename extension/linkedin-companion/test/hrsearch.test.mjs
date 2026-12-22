@@ -7,6 +7,8 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 
+import {page as bundlePage, plain as plainData} from './bundle.mjs';
+
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
 const source = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../reader.js', import.meta.url), 'utf8');
 
@@ -221,4 +223,65 @@ test('the company shown in the bar as a value offered, not chosen, still stops t
   assert.equal(read.wait_stage, 'company_filter');
   assert.deepEqual([...read.said], ['malaysia', 'northwind trading'], 'the message can say what it showed');
   assert.equal(page([box('Malaysia', true), box('Northwind Trading', true)]).readHRSearch('Northwind Trading Sdn Bhd', 'Malaysia', 'talent acquisition', pinned).people.length, 1);
+});
+
+// ---- 1.26.0: each card's line, link, name, title and place read by recipe (linkedinplaces.js hr.person.*), healed.
+const FIX = 'cfx_01jf8z3k4m5n6p7q8r9s0t1v2w';
+// A card whose first line also shows the person's pronouns: only the "link" span is their name.
+const pronounCard = (slug, name, title, place) => modernCard(slug, name, title, place)
+  .replace('<span><span>• 2nd</span></span>', '<span>(She/Her)</span><span><span>• 2nd</span></span>');
+function healedPage({cards = modernCards, cut, served} = {}) {
+  const html = `<header><div componentkey="SearchResults_SearchResultsFilterBar">${asShown.join('')}</div></header>
+  <main id="workspace"><section aria-label="Primary content"><div data-testid="lazy-column"><div role="list">${cards.join('')}</div></div></section></main>`;
+  const window = bundlePage(html, {url: SEARCH, files: ['reader.js']});
+  if (cut) {
+    const P = window.HyplugPlaces;
+    window.HyplugPlaces = {...P, RECIPES: {...P.RECIPES, ...cut}};
+  }
+  if (served) window.HyplugFind.use(window.HyplugFind.DEFAULTS, {served});
+  return window;
+}
+const names = window => Array.from(window.SourcerReader.readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition,recruiter').people, p => p.name);
+
+test('read by recipe, the modern cards give each person\'s link and name, as before', () => {
+  const window = healedPage();
+  const read = plainData(window.SourcerReader.readHRSearch('Contoh Verify', 'Malaysia', 'talent acquisition,recruiter'));
+  assert.deepEqual(read.people.map(p => [p.url, p.name, p.location]), [
+    ['https://www.linkedin.com/in/ana-example', 'Ana Example', 'Penang, Malaysia'],
+    ['https://www.linkedin.com/in/chandra-example', 'Chandra Example', 'Bayan Lepas, Penang, Malaysia']]);
+  const took = plainData(window.HyplugFind.take());
+  assert.equal(took.tiers['hr.person.name'], 'own');
+  assert.equal(took.tiers['hr.person.link'], 'own');
+});
+
+test('an older companion with no recipe for the "link" span takes the pronouns into the name; a served recipe heals it', () => {
+  const cards = [pronounCard('ana-example', 'Ana Example', 'Talent Acquisition @ Contoh Verify', 'Penang, Malaysia'),
+    pronounCard('chandra-example', 'Chandra Example', 'Recruiter at Contoh Verify', 'Penang, Malaysia')];
+  // Its own name recipe looked for a link inside the first line, which LinkedIn's one link around the card is not.
+  const older = {'hr.person.name': [{v: 1, from: 'scope', steps: [{find: 'p'}, {keep: 'visible'}, {nth: 0}, {find: 'a[href*="/in/"]'}, {nth: 0}]}]};
+  assert.deepEqual(names(healedPage({cards, cut: older})), ['Ana Example (She/Her)', 'Chandra Example (She/Her)']);
+  const fix = {'hr.person.name': {fix: FIX, tier: 'fixed', value: {recipes: [{v: 1, from: 'scope',
+    steps: [{find: 'p'}, {keep: 'visible'}, {nth: 0}, {find: '[role="link"]'}, {keep: 'visible'}, {nth: 0}]}]}}};
+  const window = healedPage({cards, cut: older, served: fix});
+  assert.deepEqual(names(window), ['Ana Example', 'Chandra Example']);
+  const took = plainData(window.HyplugFind.take());
+  assert.deepEqual(took.fixes, {[FIX]: 'used'});
+  assert.equal(took.tiers['hr.person.name'], 'fixed');
+});
+
+test('the fix of 19 December 2026 (the card-wide link as the name) is refused where it is served: never a whole card as a name', () => {
+  const fix = {'hr.cardName': {fix: FIX, tier: 'fixed', value: {selectors: ['div[role="list"] a[href*="/in/"]', 'a[href*="/in/"]']}}};
+  const window = healedPage({served: fix});
+  const card = window.document.querySelector('[role="listitem"]');
+  const wide = card.querySelector('a[href*="/in/"]');
+  assert.notEqual(window.HyplugFind.one(card, 'hr.cardName'), wide, 'one() does not give the card-wide link');
+  assert.equal(window.HyplugFind.one(card, 'hr.cardName'), null, 'nor any: the companion\'s own finds no old-style title link');
+  window.HyplugFind.take();
+  assert.deepEqual(names(window), ['Ana Example', 'Chandra Example']);
+  // The same fix as a recipe is refused by the place's check too.
+  const asRecipe = {'hr.cardName': {fix: FIX, tier: 'trial', value: {recipes: [{v: 1, from: 'scope', steps: [{find: 'a[href*="/in/"]'}, {nth: 0}]}]}}};
+  const other = healedPage({served: asRecipe});
+  const card2 = other.document.querySelector('[role="listitem"]');
+  assert.equal(other.HyplugFind.one(card2, 'hr.cardName'), null);
+  assert.deepEqual(plainData(other.HyplugFind.take()).fixes, {[FIX]: 'used'});
 });

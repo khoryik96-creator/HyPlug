@@ -1,0 +1,5412 @@
+{
+ "v": 1,
+ "about": "Shared conformance cases for find recipes (companion findrecipe.js, server domain_recipe.go): each sample's nodes, a recipe, and the node indexes it finds (pairs: [label, value] indexes), or why it is refused. Made-up pages; names as their shapes.",
+ "cases": [
+  {
+   "name": "find: every h2 under the page, in order",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "document",
+    "steps": [
+     {
+      "find": "h2"
+     }
+    ]
+   },
+   "expected": [
+    4,
+    9
+   ]
+  },
+  {
+   "name": "find from several elements: each once, in the page's order",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 3,
+     "text": "1"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "2"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "3"
+    },
+    {
+     "tag": "header",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "4"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "5"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/jobs/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "6"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div"
+     },
+     {
+      "find": "p"
+     }
+    ]
+   },
+   "expected": [
+    3,
+    4,
+    6
+   ]
+  },
+  {
+   "name": "up: the nearest ancestor matching (6 steps at most)",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "up": "section"
+     }
+    ]
+   },
+   "expected": [
+    3
+   ]
+  },
+  {
+   "name": "up: max 1 does not reach a grandparent",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "list"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem"
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "attrs": {
+      "role": "link",
+      "tabindex": "0"
+     },
+     "text": "Aa·4 Aa·3"
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "• 2nd"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "Aa·9 Aa·7 at {{company}}"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "{{country}}"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "button",
+     "depth": 6,
+     "attrs": {
+      "aria-label": "Aa·6 Aa·4 Aa·3 to connect",
+      "type": "button"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "Connect"
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5
+    },
+    {
+     "tag": "span",
+     "depth": 6,
+     "attrs": {
+      "role": "link"
+     },
+     "text": "Aa·3 Aa·5"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "nth": 0
+     },
+     {
+      "up": "a",
+      "max": 1
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "name": "up: max 3 does",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "list"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem"
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "attrs": {
+      "role": "link",
+      "tabindex": "0"
+     },
+     "text": "Aa·4 Aa·3"
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "• 2nd"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "Aa·9 Aa·7 at {{company}}"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "{{country}}"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "button",
+     "depth": 6,
+     "attrs": {
+      "aria-label": "Aa·6 Aa·4 Aa·3 to connect",
+      "type": "button"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "Connect"
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5
+    },
+    {
+     "tag": "span",
+     "depth": 6,
+     "attrs": {
+      "role": "link"
+     },
+     "text": "Aa·3 Aa·5"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "nth": 0
+     },
+     {
+      "up": "a",
+      "max": 3
+     }
+    ]
+   },
+   "expected": [
+    3
+   ]
+  },
+  {
+   "name": "up: the root itself may match, never above it",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "h1"
+     },
+     {
+      "up": "main"
+     }
+    ]
+   },
+   "expected": [
+    0
+   ]
+  },
+  {
+   "name": "up: never above the root",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "h1"
+     },
+     {
+      "up": "body, html"
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "name": "part: climbs while there is no next sibling",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "website"
+      ]
+     },
+     {
+      "part": 3
+     }
+    ]
+   },
+   "expected": [
+    14
+   ]
+  },
+  {
+   "name": "part: stays on an element with a next sibling",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "part": 4
+     }
+    ]
+   },
+   "expected": [
+    2
+   ]
+  },
+  {
+   "name": "part: climbs to the part that has a next sibling",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "nth": -1
+     },
+     {
+      "part": 3
+     }
+    ]
+   },
+   "expected": [
+    7
+   ]
+  },
+  {
+   "name": "part: never climbs to the root",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "scope",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "part": 3
+     }
+    ]
+   },
+   "scope": 7,
+   "expected": [
+    10
+   ]
+  },
+  {
+   "name": "next: the first next sibling",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "industry"
+      ]
+     },
+     {
+      "part": 3
+     },
+     {
+      "next": "*"
+     }
+    ]
+   },
+   "expected": [
+    22,
+    36
+   ]
+  },
+  {
+   "name": "next: the third sibling still counts",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "next": "span:nth-of-type(3)"
+     }
+    ]
+   },
+   "expected": [
+    5
+   ]
+  },
+  {
+   "name": "next: the fourth is too far",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "next": "dd"
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "name": "next: a sibling holding a match",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "company size"
+      ]
+     },
+     {
+      "part": 3
+     },
+     {
+      "next": "a"
+     }
+    ]
+   },
+   "expected": [
+    29
+   ]
+  },
+  {
+   "name": "prev: the nearest previous sibling matching",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "prev": "dt"
+     }
+    ]
+   },
+   "expected": [
+    8
+   ]
+  },
+  {
+   "name": "is",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div > *"
+     },
+     {
+      "is": "span"
+     }
+    ]
+   },
+   "expected": [
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "not",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div > *"
+     },
+     {
+      "not": "span"
+     }
+    ]
+   },
+   "expected": [
+    2,
+    6,
+    8,
+    9,
+    10
+   ]
+  },
+  {
+   "name": "inside",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 3,
+     "text": "1"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "2"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "3"
+    },
+    {
+     "tag": "header",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "4"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "5"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/jobs/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "6"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "inside": "header"
+     }
+    ]
+   },
+   "expected": [
+    8
+   ]
+  },
+  {
+   "name": "outside",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "industry"
+      ]
+     },
+     {
+      "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+     }
+    ]
+   },
+   "expected": [
+    21
+   ]
+  },
+  {
+   "name": "has",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 3,
+     "text": "1"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "2"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "3"
+    },
+    {
+     "tag": "header",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "4"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "5"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/jobs/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "6"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "a"
+     },
+     {
+      "has": "span"
+     }
+    ]
+   },
+   "expected": [
+    9,
+    11
+   ]
+  },
+  {
+   "name": "keep visible: no hidden on it or around it",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "list"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem"
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "attrs": {
+      "role": "link",
+      "tabindex": "0"
+     },
+     "text": "Aa·4 Aa·3"
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "• 2nd"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "Aa·9 Aa·7 at {{company}}"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "{{country}}"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "button",
+     "depth": 6,
+     "attrs": {
+      "aria-label": "Aa·6 Aa·4 Aa·3 to connect",
+      "type": "button"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "Connect"
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5
+    },
+    {
+     "tag": "span",
+     "depth": 6,
+     "attrs": {
+      "role": "link"
+     },
+     "text": "Aa·3 Aa·5"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "[role=\"listitem\"] p"
+     },
+     {
+      "keep": "visible"
+     }
+    ]
+   },
+   "expected": [
+    6,
+    10,
+    13
+   ]
+  },
+  {
+   "name": "text: the whole text, any case and spacing",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dt"
+     },
+     {
+      "text": [
+       "company size",
+       "website"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    7,
+    11
+   ]
+  },
+  {
+   "name": "text: a filter's caret is left off",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "li"
+     },
+     {
+      "text": [
+       "industry"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    12
+   ]
+  },
+  {
+   "name": "text: never a part of a longer text",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "li"
+     },
+     {
+      "text": [
+       "industries"
+      ]
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "name": "textStarts: at a word's end only",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Industry"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·1"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·2"
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "a·3"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 1
+    },
+    {
+     "tag": "dt",
+     "depth": 2,
+     "text": "Website"
+    },
+    {
+     "tag": "i",
+     "depth": 2,
+     "text": "x"
+    },
+    {
+     "tag": "dd",
+     "depth": 2,
+     "text": "a·5"
+    },
+    {
+     "tag": "ul",
+     "depth": 1
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industry ▾"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Industries and more of the same words"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Websites"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Company size: 2-10 employees"
+    },
+    {
+     "tag": "li",
+     "depth": 2,
+     "text": "Overview"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "li"
+     },
+     {
+      "textStarts": [
+       "website",
+       "company size",
+       "industries"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    13,
+    15
+   ]
+  },
+  {
+   "name": "named: a shape is not LinkedIn's word, \"Overview\" is",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "h2"
+     },
+     {
+      "named": true
+     }
+    ]
+   },
+   "expected": [
+    4
+   ]
+  },
+  {
+   "name": "links: in a link to a profile",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "list"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem"
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "attrs": {
+      "role": "link",
+      "tabindex": "0"
+     },
+     "text": "Aa·4 Aa·3"
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "• 2nd"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "Aa·9 Aa·7 at {{company}}"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "{{country}}"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "button",
+     "depth": 6,
+     "attrs": {
+      "aria-label": "Aa·6 Aa·4 Aa·3 to connect",
+      "type": "button"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "Connect"
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5
+    },
+    {
+     "tag": "span",
+     "depth": 6,
+     "attrs": {
+      "role": "link"
+     },
+     "text": "Aa·3 Aa·5"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "span"
+     },
+     {
+      "links": "in"
+     }
+    ]
+   },
+   "expected": [
+    7,
+    8,
+    11,
+    14,
+    17,
+    22
+   ]
+  },
+  {
+   "name": "links: holding a link to a company",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 3,
+     "text": "1"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "2"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "3"
+    },
+    {
+     "tag": "header",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "4"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "5"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/jobs/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "6"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "a, span"
+     },
+     {
+      "links": "company"
+     }
+    ]
+   },
+   "expected": [
+    9,
+    10
+   ]
+  },
+  {
+   "name": "links: jobs",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 3,
+     "text": "1"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "2"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "3"
+    },
+    {
+     "tag": "header",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "4"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "5"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/jobs/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "6"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "span"
+     },
+     {
+      "links": "jobs"
+     }
+    ]
+   },
+   "expected": [
+    12
+   ]
+  },
+  {
+   "name": "outer: an element inside another found is left out",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 3,
+     "text": "1"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "2"
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "class": "a"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "3"
+    },
+    {
+     "tag": "header",
+     "depth": 1
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "4"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "5"
+    },
+    {
+     "tag": "a",
+     "depth": 1,
+     "attrs": {
+      "href": "/jobs/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 2,
+     "text": "6"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": ".a"
+     },
+     {
+      "outer": true
+     }
+    ]
+   },
+   "expected": [
+    1,
+    5
+   ]
+  },
+  {
+   "name": "nth: the first",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "nth": 0
+     }
+    ]
+   },
+   "expected": [
+    8
+   ]
+  },
+  {
+   "name": "nth: the last",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "nth": -1
+     }
+    ]
+   },
+   "expected": [
+    15
+   ]
+  },
+  {
+   "name": "nth: past the end finds none",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dd"
+     },
+     {
+      "nth": 9
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "name": "from scope: inside the element given",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "div",
+     "depth": 1,
+     "attrs": {
+      "role": "list"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem"
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "attrs": {
+      "role": "link",
+      "tabindex": "0"
+     },
+     "text": "Aa·4 Aa·3"
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "• 2nd"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "Aa·9 Aa·7 at {{company}}"
+    },
+    {
+     "tag": "div",
+     "depth": 6
+    },
+    {
+     "tag": "p",
+     "depth": 7
+    },
+    {
+     "tag": "span",
+     "depth": 8,
+     "text": "{{country}}"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "button",
+     "depth": 6,
+     "attrs": {
+      "aria-label": "Aa·6 Aa·4 Aa·3 to connect",
+      "type": "button"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 7,
+     "text": "Connect"
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "role": "listitem",
+      "hidden": ""
+     }
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "https://www.linkedin.com/in/*"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5
+    },
+    {
+     "tag": "span",
+     "depth": 6,
+     "attrs": {
+      "role": "link"
+     },
+     "text": "Aa·3 Aa·5"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "scope",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "nth": 1
+     }
+    ]
+   },
+   "scope": 3,
+   "expected": [
+    10
+   ]
+  },
+  {
+   "name": "from main with no main: the whole sample",
+   "nodes": [
+    {
+     "tag": "div",
+     "depth": 0
+    },
+    {
+     "tag": "h2",
+     "depth": 1,
+     "text": "Aa·3"
+    },
+    {
+     "tag": "p",
+     "depth": 1,
+     "text": "a·4"
+    },
+    {
+     "tag": "div",
+     "depth": 0
+    },
+    {
+     "tag": "h2",
+     "depth": 1,
+     "text": "Aa·5"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "h2"
+     }
+    ]
+   },
+   "expected": [
+    1,
+    4
+   ]
+  },
+  {
+   "name": "the older About page's name",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "h1"
+     },
+     {
+      "keep": "visible"
+     }
+    ]
+   },
+   "expected": [
+    2
+   ]
+  },
+  {
+   "name": "the newer About page's name: a generic heading that names something, not Overview",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "h1, h2, [role=\"heading\"]"
+     },
+     {
+      "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+     },
+     {
+      "keep": "visible"
+     },
+     {
+      "named": true
+     },
+     {
+      "nth": 0
+     }
+    ]
+   },
+   "expected": [
+    4
+   ]
+  },
+  {
+   "name": "pairs: a list of terms",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h1",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 Aa·3 Aa·3"
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "h2",
+     "depth": 2,
+     "text": "Overview"
+    },
+    {
+     "tag": "p",
+     "depth": 2,
+     "text": "Aa·6 Aa·8 a·5 a·5 a·6"
+    },
+    {
+     "tag": "dl",
+     "depth": 2
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Website"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Industry"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Company size"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "180 associated members"
+    },
+    {
+     "tag": "dt",
+     "depth": 3,
+     "text": "Headquarters"
+    },
+    {
+     "tag": "dd",
+     "depth": 3,
+     "text": "Aa·4 Aa·4"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "dl > dt"
+     }
+    ],
+    "value": [
+     {
+      "next": "dd"
+     },
+     {
+      "keep": "visible"
+     }
+    ]
+   },
+   "pairs": true,
+   "expected": [
+    [
+     7,
+     8
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     14,
+     15
+    ]
+   ]
+  },
+  {
+   "name": "pairs: label paragraphs and the part after them, never the side column",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1,
+     "attrs": {
+      "aria-label": "Primary content"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 2,
+     "attrs": {
+      "componentkey": "pages.topCard.0"
+     }
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Aa·6 Aa·8"
+    },
+    {
+     "tag": "nav",
+     "depth": 2
+    },
+    {
+     "tag": "a",
+     "depth": 3,
+     "attrs": {
+      "href": "/company/*"
+     },
+     "text": "Home"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "h2",
+     "depth": 4,
+     "text": "Overview"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "p",
+     "depth": 5,
+     "text": "Aa·6 Aa·8 a·5"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Website"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "a",
+     "depth": 6,
+     "attrs": {
+      "href": "external"
+     }
+    },
+    {
+     "tag": "p",
+     "depth": 7,
+     "text": "a·5 a·8"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Aa·5 Aa·14"
+    },
+    {
+     "tag": "div",
+     "depth": 4
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "Company size"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6,
+     "text": "51-200 employees"
+    },
+    {
+     "tag": "div",
+     "depth": 5
+    },
+    {
+     "tag": "p",
+     "depth": 6
+    },
+    {
+     "tag": "a",
+     "depth": 7,
+     "attrs": {
+      "href": "/search/results/people/"
+     },
+     "text": "180 associated members"
+    },
+    {
+     "tag": "aside",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Aa·7 Aa·3"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "industry",
+       "industries",
+       "company size",
+       "website",
+       "headquarters"
+      ]
+     },
+     {
+      "keep": "visible"
+     },
+     {
+      "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+     }
+    ],
+    "value": [
+     {
+      "part": 3
+     },
+     {
+      "next": "*"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "keep": "visible"
+     },
+     {
+      "nth": 0
+     }
+    ]
+   },
+   "pairs": true,
+   "expected": [
+    [
+     15,
+     18
+    ],
+    [
+     21,
+     23
+    ],
+    [
+     26,
+     28
+    ]
+   ]
+  },
+  {
+   "name": "an unknown operation",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "click": "a"
+     }
+    ]
+   },
+   "invalid": "a step has no known operation"
+  },
+  {
+   "name": "two operations in a step",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p",
+      "is": "p"
+     }
+    ]
+   },
+   "invalid": "a step has two operations"
+  },
+  {
+   "name": "an extra key in a step",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p",
+      "max": 2
+     }
+    ]
+   },
+   "invalid": "a step has an extra key"
+  },
+  {
+   "name": "an extra key in a recipe",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     }
+    ],
+    "id": "x"
+   },
+   "invalid": "an extra key"
+  },
+  {
+   "name": "nine steps",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     },
+     {
+      "find": "p"
+     }
+    ]
+   },
+   "invalid": "steps: not 1 to 8 steps"
+  },
+  {
+   "name": "no steps",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": []
+   },
+   "invalid": "steps: not 1 to 8 steps"
+  },
+  {
+   "name": "a selector no browser reads",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p["
+     }
+    ]
+   },
+   "invalid": "find: not a selector the companion takes"
+  },
+  {
+   "name": "a selector about hidden",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div:not([hidden])"
+     }
+    ]
+   },
+   "invalid": "find: not a selector the companion takes"
+  },
+  {
+   "name": "a selector with a brace",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p{color:red}"
+     }
+    ]
+   },
+   "invalid": "find: not a selector the companion takes"
+  },
+  {
+   "name": "a selector over 300 characters",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p, p"
+     }
+    ]
+   },
+   "invalid": "find: not a selector the companion takes"
+  },
+  {
+   "name": "a phrase of someone's words",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "dana lim"
+      ]
+     }
+    ]
+   },
+   "invalid": "text: a phrase not of LinkedIn's words"
+  },
+  {
+   "name": "a phrase of five words",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "show all people at the"
+      ]
+     }
+    ]
+   },
+   "invalid": "text: a phrase not of LinkedIn's words"
+  },
+  {
+   "name": "up with max 13",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "up": "div",
+      "max": 13
+     }
+    ]
+   },
+   "invalid": "up: max is not 1 to 12"
+  },
+  {
+   "name": "part 5",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "part": 5
+     }
+    ]
+   },
+   "invalid": "part is not 1 to 4"
+  },
+  {
+   "name": "nth 10",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "nth": 10
+     }
+    ]
+   },
+   "invalid": "nth is not -1 to 9"
+  },
+  {
+   "name": "keep anything but visible",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "keep": "shown"
+     }
+    ]
+   },
+   "invalid": "keep is not \"visible\""
+  },
+  {
+   "name": "links to another kind of page",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "a"
+     },
+     {
+      "links": "school"
+     }
+    ]
+   },
+   "invalid": "links is not in, company or jobs"
+  },
+  {
+   "name": "named false",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "named": false
+     }
+    ]
+   },
+   "invalid": "named is not true"
+  },
+  {
+   "name": "from anything else",
+   "recipe": {
+    "v": 1,
+    "from": "page",
+    "steps": [
+     {
+      "find": "p"
+     }
+    ]
+   },
+   "invalid": "from is not document, main or scope"
+  },
+  {
+   "name": "v 1 as text",
+   "recipe": {
+    "v": "1",
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     }
+    ]
+   },
+   "invalid": "v is not 1"
+  },
+  {
+   "name": "a value on a place that is not pairs",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     }
+    ],
+    "value": [
+     {
+      "next": "p"
+     }
+    ]
+   },
+   "invalid": "only a pairs place has a value"
+  },
+  {
+   "name": "over 2 KB",
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "div[data-test-0=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-1=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-2=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-3=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-4=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-5=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-6=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     },
+     {
+      "find": "div[data-test-7=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+     }
+    ]
+   },
+   "invalid": "over 2 KB"
+  },
+  {
+   "name": "a newer recipe (v 2) is left out, not refused",
+   "recipe": {
+    "v": 2,
+    "from": "main",
+    "steps": [
+     {
+      "newStep": "p"
+     }
+    ]
+   },
+   "skip": true
+  }
+ ]
+}

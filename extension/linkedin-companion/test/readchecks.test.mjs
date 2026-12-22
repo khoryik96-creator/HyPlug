@@ -1,0 +1,61 @@
+// Whether what a read gave looks right (1.26.0, readchecks.js), not only that it gave something: a healed place can
+// find the wrong thing as surely as LinkedIn's change can. Made-up people and companies only.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import vm from 'node:vm';
+
+import {read} from './bundle.mjs';
+
+const context = vm.createContext({});
+vm.runInContext(read('linkedinwords.js') + '\n;\n' + read('readchecks.js'), context);
+const {right, READS} = context.hyplugReadChecks;
+
+test('a company\'s About read is right with a name, a number of employees and a web address', () => {
+  const about = {name: 'Contoh Logistik Sdn Bhd', industry: 'Truck Transportation', size: '51-200 employees', website: 'https://www.contoh-logistik.example/'};
+  assert.equal(right('company_about', about), '');
+  assert.equal(right('company_about', {...about, size: '', website: 'contoh-logistik.example'}), '');
+  assert.equal(right('company_about', {...about, name: 'Overview'}), 'the company name is not a name', 'LinkedIn\'s own heading names no one');
+  assert.equal(right('company_about', {...about, name: 'About'}), 'the company name is not a name');
+  assert.equal(right('company_about', {...about, name: ''}), 'the company name is not a name');
+  assert.equal(right('company_about', {...about, name: 'One two three four five six seven eight nine ten eleven twelve thirteen'}), 'the company name is not a name');
+  assert.equal(right('company_about', {...about, size: 'Truck Transportation'}), 'the company size is not a number of employees');
+  assert.equal(right('company_about', {...about, website: 'Shah Alam, Selangor'}), 'the website is not a web address');
+});
+
+test('a people search is right with names that are names, titles that are not the name, each profile once', () => {
+  const people = [
+    {name: 'Dana Lim', title: 'HR Manager at Bluewater Logistics', url: 'https://www.linkedin.com/in/dana-lim-a1b2c3/'},
+    {name: 'Siti Rahmah', title: 'Talent Acquisition', url: 'https://www.linkedin.com/in/siti-rahmah-0f9e8d/'},
+  ];
+  assert.equal(right('people_search', {people}), '');
+  assert.equal(right('people_search', {people: []}), '', 'no one found is no wrong read');
+  assert.equal(right('people_search', {people: [{...people[0], name: 'https://www.linkedin.com/in/dana-lim-a1b2c3/'}]}), 'a name is not a name');
+  assert.equal(right('people_search', {people: [{...people[0], name: 'Dana Lim HR Manager at Bluewater Logistics Sdn Bhd'}]}), 'a name is not a name',
+    'a whole card is not a name');
+  assert.equal(right('people_search', {people: [{...people[0], title: 'dana  lim'}]}), 'a title is the name');
+  assert.equal(right('people_search', {people: [people[0], {...people[1], url: people[0].url}]}), 'a profile shown twice');
+});
+
+test('a profile, a companies search, job ads and an experience are checked; any other read is taken as right', () => {
+  assert.equal(right('profile', {name: 'Dana Lim'}), '');
+  assert.equal(right('profile', {name: 'Show all'}), 'the name is not a name');
+  assert.equal(right('company_search', {companies: [{name: 'Northwind Trading', subtitle: 'Wholesale · Kuala Lumpur'}]}), '');
+  assert.equal(right('company_search', {companies: [{name: 'Northwind Trading', subtitle: 'Northwind Trading'}]}), "a company's line is its name");
+  assert.equal(right('company_search', {companies: [{name: ' '}]}), 'a company with no name');
+  assert.equal(right('job_ad', {role: 'Warehouse Supervisor'}), '');
+  assert.equal(right('job_ad', {role: 'About the job'}), 'a job titled "About the job"');
+  assert.equal(right('job_ad', {title: ''}), 'a job with no title');
+  assert.equal(right('job_search', {jobs: [{title: 'Logistics Executive'}, {title: 'About  the job'}]}), 'a job titled "About the job"');
+  assert.equal(right('job_search', {loading: true}), '', 'a list still loading is no list yet');
+  assert.equal(right('experience', {joined: '2019-03', left: '', roles: [{since: '2021'}]}), '');
+  assert.equal(right('experience', {joined: 'Mar 2019'}), 'a date is not a date');
+  assert.equal(right('experience', {roles: [{since: 2021}]}), 'a date is not a date');
+  assert.equal(right('profile_pdf', {name: 'Overview'}), '');
+  assert.equal(right('company_about', null), '');
+  assert.deepEqual([...READS].sort(), ['company_about', 'company_search', 'experience', 'job_ad', 'job_search', 'people_search', 'profile']);
+});
+
+test('a value that cannot be checked is said so, never thrown', () => {
+  const odd = {get name() { throw new Error('no'); }};
+  assert.equal(right('profile', odd), 'the value could not be checked');
+});
