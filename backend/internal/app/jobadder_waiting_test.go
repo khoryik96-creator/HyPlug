@@ -216,3 +216,26 @@ func TestJobAdderWaitingListShowsWhatIsHeld(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, res.Status, "live now: not waiting")
 	assert.False(t, strings.Contains(string(res.Body), "Dana"))
 }
+
+func TestJobAdderWaitingListTakesRecordsJsonbRefuses(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	e := syntheticJobAdder()
+	e.List("contacts", "/contacts", "/contacts?Limit=100&Offset=0", []string{"1601", "1602", "1603"}, []string{
+		`{"contactId":1601,"firstName":"Wei Ling","lastName":"Ong","summary":"call after 5pm\u0000"}`,
+		`{"contactId":1602,"firstName":"Arif","lastName":"Rahman","summary":"odd text \ud800 here"}`,
+		`{"contactId":1603,"firstName":"Mei","lastName":"Tan","summary":"likes \ud83d\ude00"}`})
+	_, err := a.holdJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+
+	l, res := a.waiting(admin, url.Values{"entity": {"contacts"}})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.ElementsMatch(t, []string{"Wei Ling Ong", "Arif Rahman", "Mei Tan"}, waitingNames(l), "each listed, read in Go")
+	l, res = a.waiting(admin, url.Values{"entity": {"contacts"}, "q": {"mei"}})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Equal(t, []string{"Mei Tan"}, waitingNames(l), "a whole surrogate pair is fine for the search")
+	res = a.request(http.MethodGet, "/v1/jobadder/transfer/waiting/"+waitingItem(t, l, "Mei Tan").Id, admin, nil)
+	assert.Equal(t, http.StatusOK, res.Status)
+}

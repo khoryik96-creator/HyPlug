@@ -23,7 +23,9 @@ SELECT r.id, r.jobadder_id, r.record, r.left_out,
        h.jobs, h.placements,
        count(*) OVER ()::int AS matched
 FROM jobadder_record r
-CROSS JOIN LATERAL (SELECT replace(r.record, '\u0000', '')::jsonb AS j) x
+-- jsonb refuses a NUL or a lone surrogate escape: such a record is listed, read
+-- in Go, but not searched or sorted by its name.
+CROSS JOIN LATERAL (SELECT CASE WHEN r.record ~ '\\u0000|\\u[dD][89abAB][0-9a-fA-F]{2}(?!\\u[dD][c-fC-F])|(?<!\\u[dD][89abAB][0-9a-fA-F]{2})\\u[dD][c-fC-F][0-9a-fA-F]{2}' THEN '{}'::jsonb ELSE r.record::jsonb END AS j) x
 LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = r.record_sha256
 WHERE r.entity = @entity::text
   AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
