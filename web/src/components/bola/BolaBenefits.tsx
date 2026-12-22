@@ -9,9 +9,11 @@ import { AiError } from "../AiError";
 import { companyDocumentsKey } from "../CompanyDocuments";
 import { useFieldSettings } from "../useFieldSettings";
 import { BolaBenefitsAsk, BolaNotBenefits } from "./BolaBenefitsAsk";
-import { type Company, nameInFile, nameInHeading, nameInTyped, nameInWords, replyToAsk } from "./benefitsCompany";
+import { chosenBy, type Company } from "./benefitsCompany";
 import { foundWords } from "./benefitsIntent";
-import { spotFile, spotPaste, spotTyped } from "./benefitsSpot";
+import { namesInFile, namesInHeading, namesInTyped, namesInWords, saysCompany } from "./benefitsNames";
+import { replyToAsk } from "./benefitsReply";
+import { isTextFile, spotFile, spotPaste, type Spotted, spotTyped } from "./benefitsSpot";
 import { type Ask, companyFor, findCompany, type Names } from "./findBenefitsCompany";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
@@ -91,7 +93,7 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
   const add = (t: Pick<BenefitsTurn, "said" | "chip" | "what" | "question" | "names"> & Partial<BenefitsTurn>) => {
     const turn: BenefitsTurn = { stage: "ask", ...t, id: `benefits-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`, at: new Date().toISOString() };
     setTurns((ts) => [...ts, turn]);
-    if (turn.stage === "ask") ask(turn);
+    if (turn.stage === "ask" && !turn.ask) ask(turn);
   };
   /** The card; or without it, why not, for words that asked for one (told). False: an ordinary question. */
   const offer = (t: Parameters<typeof add>[0], told: boolean): boolean => {
@@ -99,30 +101,35 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
     add(!mayChange ? { ...t, stage: "note", note: ROLE } : enabled ? t : { ...t, stage: "note", note: AI_OFF_BENEFITS });
     return true;
   };
+  /** What Bola spotted: the card; for one person's package or a client's, only once a company is found for it, else the question it is. */
+  const offerSpotted = ({ benefits, told, ifCompany }: Spotted, t: Parameters<typeof add>[0]): boolean => {
+    if (!benefits || !ifCompany || !mayChange || !enabled) return benefits && !(ifCompany && !mayChange) && offer(t, told);
+    pageCompany().then((page) => companyFor(t.names, page)).then((found) => {
+      if (found.choices?.length && !found.named) add({ ...t, ask: found }); else askBola(t.question);
+    }).catch(() => { add(t); }); // it could not be looked up: the card says why
+    return true;
+  };
   /** Pasted text with the words typed: false when it is an ordinary question (the chat asks it). */
   const fromPaste = (words: string, text: string): boolean => {
-    const said = nameInWords(words);
-    const { benefits, told } = spotPaste(words, text, said.firm);
-    return benefits && offer({ said: words, chip: `Pasted: ${sizeWords(text.length)}`, what: { text }, question: `${words}\n\n${text}`.trim(),
-      names: { said, hint: nameInHeading(text) } }, told);
+    const said = namesInWords(words);
+    return offerSpotted(spotPaste(words, text, saysCompany(said)), { said: words, chip: `Pasted: ${sizeWords(text.length)}`, what: { text },
+      question: `${words}\n\n${text}`.trim(), names: { said, hints: namesInHeading(text) } });
   };
   /** Benefits typed (or said) in one message: false when it is an ordinary question. */
-  const fromTyped = (words: string): boolean => {
-    const { benefits, told } = spotTyped(words);
-    return benefits && offer({ said: words, chip: "", what: { text: words }, question: words, names: { said: nameInTyped(words), hint: "" } }, told);
-  };
+  const fromTyped = (words: string): boolean => offerSpotted(spotTyped(words),
+    { said: words, chip: "", what: { text: words }, question: words, names: { said: namesInTyped(words), hints: [] } });
   /** A file dropped on Bola (or a picture pasted): the card, unless its name, or a text file's words, say it is something else. */
   const fromFile = (file: File, how = "Dropped") => {
     const kind = spotFile(file.name);
-    const turn = { said: "", chip: `${how}: ${file.name}`, what: { file }, question: "", names: { said: { name: "", firm: false }, hint: nameInFile(file.name) }, unsure: kind !== "benefits" };
+    const turn = { said: "", chip: `${how}: ${file.name}`, what: { file }, question: "", names: { said: [], hints: namesInFile(file.name) }, unsure: kind !== "benefits" };
     if (mayChange && kind === "unreadable") { add({ ...turn, stage: "note", note: FILE_KINDS }); return; }
     const notThese = (like: string) => { add({ ...turn, stage: "other", note: `${file.name} ${like}, not a client's benefits, so nothing was read.` }); };
     if (!mayChange || !enabled) { offer(turn, true); return; }
     if (kind === "other") { notThese("looks like a CV or a candidate's paper"); return; }
-    if (!/\.txt$/i.test(file.name)) { offer(turn, true); return; }
+    if (!isTextFile(file.name)) { offer(turn, true); return; }
     file.slice(0, 64_000).text().then((text) => {
-      if (!spotPaste("", text).benefits) { notThese("reads like something else"); return; }
-      offer({ ...turn, unsure: false, names: { ...turn.names, hint: turn.names.hint || nameInHeading(text) } }, true);
+      if (kind !== "benefits" && !spotPaste("", text).benefits) { notThese("reads like something else"); return; }
+      offer({ ...turn, unsure: false, names: { said: [], hints: [...turn.names.hints, ...namesInHeading(text)] } }, true);
     }).catch(() => { offer(turn, true); }); // it could not be opened here: the recruiter knows what it is
   };
   /** Words sent while the card waits as the newest thing in the chat: yes, no or a company. False: an ordinary message. */
@@ -137,7 +144,9 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
       return true;
     }
     look(turn, async () => {
-      const m = await findCompany({ name: r.name, firm: true }, await pageCompany());
+      const choices = turn.ask?.choices ?? [], one = chosenBy(r.name, choices); // "the Singapore one"
+      if (one) return { choices, picked: one.id };
+      const m = await findCompany({ name: r.name, cue: "for" }, await pageCompany());
       if (m.sure) return { choices: m.choices, picked: m.picked };
       return r.yes ? { choices: turn.ask?.choices ?? m.choices, picked: null, named: r.name } : { choices: null, picked: null };
     }, (found) => {

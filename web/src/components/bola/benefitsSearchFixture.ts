@@ -10,9 +10,9 @@ const alike = (a: string, b: string) => {
   return both / (x.size + y.size - both);
 };
 
-/** Answers GET /v1/companies/named-like and GET /v1/companies for these companies (ids comp_0, comp_1…); others are refused. */
-export function companySearch(names: string[], city: string | null = null) {
-  const all = names.map((name, i) => ({ id: `comp_${String(i)}`, name, city, country: "MY", website: null }));
+/** Answers GET /v1/companies/named-like and GET /v1/companies for these companies (ids comp_0, comp_1…, in these cities); others are refused. */
+export function companySearch(names: string[], cities: Partial<Record<string, string>> = {}) {
+  const all = names.map((name, i) => ({ id: `comp_${String(i)}`, name, city: cities[name] ?? null, country: "MY", website: null }));
   return (path: string, options?: { params?: { query?: { name?: string; q?: string } } }): Promise<unknown> => {
     const { name = "", q = "" } = options?.params?.query ?? {};
     if (path === "/v1/companies/named-like") {

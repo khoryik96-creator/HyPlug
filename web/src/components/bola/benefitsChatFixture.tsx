@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import { api, type Permission } from "../../api/client";
 import { failure, ok, renderWithClient, testFieldSettings } from "../../test-utils";
 import { Bola } from "./Bola";
-import { COMPANIES } from "./benefitsMessagesFixtures";
+import { COMPANIES, CS } from "./benefitsMessagesFixtures";
 import { companySearch } from "./benefitsSearchFixture";
 
 export const EDITOR: Permission[] = ["assistant:use", "companies:read", "companies:update", "dictations:create"];
@@ -16,7 +16,7 @@ export const pageOf = (name: string) => `#/companies/${idOf(name)}`;
 
 /** HyPlug, with the five companies; get and post are the searches and questions sent, reads the readings asked for. */
 export function serve({ enabled = true, searchFails = false } = {}) {
-  const search = companySearch(COMPANIES);
+  const search = companySearch(COMPANIES, { [CS]: "Singapore" });
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string, o?: { params?: { path?: { companyId?: string }; query?: object } }) => {
     const id = o?.params?.path?.companyId ?? "";
     if (path === "/v1/assistant") return Promise.resolve(ok({ enabled, usedPercent: 10 }));
@@ -66,3 +66,8 @@ export const card = (chat: HTMLElement) => within(chat).findByRole("group", { na
 export const button = (el: HTMLElement, name: string | RegExp) => within(el).findByRole("button", { name });
 /** Long enough for a reading or a question to have been sent, had one been. */
 export const pause = () => new Promise((r) => { setTimeout(r, 40); });
+/** From here on HyPlug takes a while to answer. */
+export const slow = (get: ReturnType<typeof serve>["get"]) => {
+  const answer = get.getMockImplementation() as unknown as (...a: unknown[]) => unknown;
+  get.mockImplementation((async (...args: unknown[]) => { await pause(); return answer(...args); }) as never);
+};

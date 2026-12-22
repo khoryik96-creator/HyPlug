@@ -13,11 +13,6 @@ vi.mock("../dictation/Dictate", () => ({ DictateButton: ({ onText }: { onText: (
 
 /** Bluewater's choice on the card, on its own page. */
 const ON_PAGE = /^Bluewater Logistics\s*· the page you are on$/;
-/** From here on HyPlug takes a while to answer. */
-const slow = (get: ReturnType<typeof serve>["get"]) => {
-  const answer = get.getMockImplementation() as unknown as (...a: unknown[]) => unknown;
-  get.mockImplementation((async (...args: unknown[]) => { await pause(); return answer(...args); }) as never);
-};
 const say = (chat: HTMLElement, words: string) => { spoken.words = words; fireEvent.click(within(chat).getByRole("button", { name: "Say it" })); };
 
 beforeEach(() => { localStorage.removeItem("hyplug.bola.spot"); localStorage.removeItem("hyplug.bola.side"); });
@@ -38,6 +33,10 @@ describe("benefits given to Bola any way", () => {
     { way: "said aloud", give: (c) => { say(c, "Bluewater staff get annual leave 14 days, medical leave 14 days, dental 300 and EPF 13%."); }, into: B },
     { way: "a PDF dropped away from any company", give: (c) => { drop(c, fileOf("Northwind Benefits 2027.pdf")); }, into: N },
     { way: "a Word file dropped on a company's page", page: pageOf(B), give: (c) => { drop(c, fileOf("Employee Handbook - Benefits.docx")); }, into: B },
+    { way: "typed, the company after the list", page: pageOf(B), give: (c) => { type(c, "AL 14, MC 14, GHS, dental RM300, EPF 13%, Northwind"); }, into: N },
+    { way: "a photo sent as .jfif", page: pageOf(B), give: (c) => { drop(c, fileOf("WhatsApp Image 2026-12-20.jfif")); }, into: B },
+    { way: "a file with no ending", give: (c) => { drop(c, fileOf("Northwind benefits", "%PDF-1.7")); }, into: N },
+    { way: "a text file named benefits, whatever is in it", page: pageOf(CK), give: (c) => { drop(c, fileOf("benefits.md", "# Kebajikan\n- Cuti 14 hari")); }, into: CK },
     { way: "a text file", page: pageOf(CK), give: (c) => { drop(c, fileOf("perks.txt", B_ABBR)); }, into: CK },
   ])("$way: asks once, and reads only after yes", async ({ page, give, choose, into, sent }) => {
     const { reads, asked } = serve();
@@ -46,7 +45,7 @@ describe("benefits given to Bola any way", () => {
     const ask = await card(chat);
     if (choose) {
       expect(await button(ask, "Choose the company first")).toHaveProperty("disabled", true);
-      fireEvent.click(within(ask).getByRole("radio", { name: choose }));
+      fireEvent.click(within(ask).getByRole("radio", { name: new RegExp(`^${choose}`) }));
     }
     const yes = await button(ask, `Read into ${into}`);
     await pause();
@@ -170,79 +169,6 @@ describe("Bola's card", () => {
     expect(document.activeElement).toBe(box(chat));
   });
 
-  it("takes a company's name and yes, typed while it waits, but not an ordinary question", async () => {
-    const { reads, asked } = serve();
-    const chat = await openBola();
-    paste(chat, B_EN);
-    const ask = await card(chat);
-    await within(ask).findByLabelText("Which company?");
-    type(chat, "yes");
-    expect(await within(ask).findByText("Choose the company first, or type its name.")).toBeTruthy();
-    type(chat, "Bluewater");
-    await button(ask, `Read into ${B}`);
-    expect(reads, "a name picks, it does not read").not.toHaveBeenCalled();
-    type(chat, "yes");
-    await waitFor(() => { expect(reads).toHaveBeenCalledTimes(1); });
-    expect(asked()).toEqual([]);
-    type(chat, "yes"); // nothing waits any more
-    await waitFor(() => { expect(asked()).toEqual(["yes"]); });
-  });
-
-  it("reads at once on \"yes, Bluewater\", leaves on \"no\", and asks Bola about a name HyPlug does not know", async () => {
-    const { reads, asked } = serve();
-    const chat = await openBola();
-    paste(chat, B_EN);
-    const ask = await card(chat);
-    type(chat, "yes, Fabrikam");
-    expect(await within(ask).findByText("Bola found no company called “Fabrikam”.")).toBeTruthy();
-    expect([asked(), reads.mock.calls.length], "yes to a company that is not there").toEqual([[], 0]);
-    type(chat, "Dana Lim");
-    await waitFor(() => { expect(asked()).toEqual(["Dana Lim"]); });
-    cleanup();
-    const again = await openBola();
-    paste(again, B_EN);
-    await card(again);
-    say(again, "Yes, Bluewater.");
-    await waitFor(() => { expect(reads).toHaveBeenCalledTimes(1); });
-    expect(reads.mock.calls[0]?.[0]).toBe(`/v1/companies/${idOf(B)}/benefits/readings`);
-    drop(again, fileOf("IMG_1.png"));
-    await card(again);
-    type(again, "no");
-    await waitFor(() => { expect(within(again).queryByText("Dropped: IMG_1.png")).toBeNull(); });
-    expect(asked(), "a file left is no question").toEqual(["Dana Lim"]);
-  });
-
-  it("reads nothing after No, even when \"yes, Bluewater\" was still being looked up", async () => {
-    const { get, reads, asked } = serve();
-    const chat = await openBola();
-    paste(chat, B_EN);
-    const ask = await card(chat);
-    await within(ask).findByLabelText("Which company?");
-    slow(get);
-    type(chat, "yes, Bluewater");
-    fireEvent.click(await button(ask, "No, just chat"));
-    await waitFor(() => { expect(asked()).toHaveLength(1); });
-    await pause();
-    await pause();
-    await pause();
-    expect(reads).not.toHaveBeenCalled();
-  });
-
-  it("reads once, into the company whose button was pressed, when \"yes, Bluewater\" was still being looked up", async () => {
-    const { get, reads } = serve();
-    const chat = await openBola(EDITOR, pageOf(N));
-    paste(chat, B_EN);
-    const read = await button(await card(chat), `Read into ${N}`);
-    slow(get);
-    type(chat, "yes, Bluewater");
-    fireEvent.click(read);
-    await within(chat).findByText(`Found 3 of 5 items for ${N}`);
-    await pause();
-    await pause();
-    await pause();
-    expect(reads.mock.calls.map(([url]) => url)).toEqual([`/v1/companies/${idOf(N)}/benefits/readings`]);
-  });
-
   it("says why the company could not be looked up, with the search box still there", async () => {
     serve({ searchFails: true });
     const chat = await openBola();
@@ -291,6 +217,18 @@ describe("what Bola does not read", () => {
     await waitFor(() => { expect(within(chat).getAllByText("Your role can't change a client's benefits, so nothing was read.")).toHaveLength(2); });
     expect(within(chat).queryByRole("group", { name: /Put them into HyPlug/ })).toBeNull();
     expect([asked().length, searches(), reads.mock.calls.length]).toEqual([1, [], 0]);
+  });
+
+  it("one person's package is an ordinary question, unless the name is a client's", async () => {
+    const { reads, asked } = serve();
+    const chat = await openBola(EDITOR, pageOf(B));
+    type(chat, "Dana's package: AL 18, medical, dental, bonus 2 months");
+    await waitFor(() => { expect(asked()).toEqual(["Dana's package: AL 18, medical, dental, bonus 2 months"]); });
+    expect(within(chat).queryByRole("group", { name: /Put them into HyPlug/ })).toBeNull();
+    await pause(); // sent: the next can go
+    type(chat, "Northwind's package: AL 18, medical, dental, bonus 2 months");
+    expect(await button(await card(chat), `Read into ${N}`)).toBeTruthy();
+    expect([asked().length, reads.mock.calls.length]).toEqual([1, 0]);
   });
 
   it("a payslip and a candidate's offers go nowhere but to the question they are; a real list's figures never go into the search", async () => {

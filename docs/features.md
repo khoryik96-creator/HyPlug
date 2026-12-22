@@ -1946,18 +1946,23 @@ for each of their jobs, with **Score fit** / **Score again**.
   Word, text, a picture or a screenshot) from any page, with any words or
   none, in English or with Malay HR words. Bola asks once, before it reads
   anything: "These look like a client's benefits. Put them into HyPlug?", with
-  the company picked when it can tell (the one the words name, matched with
-  the agency's companies without legal forms and despite typos; else the one
-  the text or the file's name names; else the company page open), a choice
-  when several match, a search for another, and **No, just chat**, which sends
-  the message to Bola as an ordinary question. When the text names another
-  company than the page, neither is picked. "Yes", "no" or a company's name
-  typed or said while the card waits answers it. Whether a text is benefits is
-  told in the browser by code, never by the AI (`benefitsSpot.ts`: several
-  kinds of benefit close together, and not a job ad, a CV, a payslip, an
-  offer, notes or a question); a file is told by its name (one that says CV,
-  offer or payslip is left, with a link to read it after all) and a text file
-  by its text. Only the words of the company's name are looked up. On yes, the
+  the company picked when it can tell (the one the words name, before or
+  after the benefits, matched whole with the agency's companies without legal
+  forms and despite a typo or a space; else the one the text or the file's
+  name names; else the company page open), a choice when several match, a
+  search for another, and **No, just chat**, which sends the message to Bola
+  as an ordinary question. When the text names another company than the page,
+  neither is picked, nor is a company that is only like the one named, or
+  that sent the list. "Yes", "no", a company's name or its city ("yes, put
+  them into Bluewater", "the Singapore one") typed or said while the card
+  waits answers it; any other message goes to Bola and reads nothing. Whether
+  a text is benefits is told in the browser by code, never by the AI, over
+  all of it (`benefitsSpot.ts`: several kinds of benefit close together, and
+  not a job ad, a CV, a payslip, an offer, notes, a leave balance or a
+  question; one person's package only when a client is named); a file is told
+  by its name (one that says CV, offer or payslip is left, with a link to
+  read it after all) and a text file by its text. Only the words of a name
+  are looked up. On yes, the
   AI reads it into the agency's template in the background (a job on the AI
   queue, counted as Bola's AI use): each item's value, remarks and values by
   grade with the grades it names, and the pre-offer steps; an item it does not
@@ -1979,7 +1984,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   With the AI off or its allowance used up, Bola says so plainly
   (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
   `web/src/components/bola/BolaBenefits.tsx`, `BolaBenefitsAsk.tsx`,
-  `benefitsSpot.ts`, `benefitsCompany.ts`).
+  `benefitsSpot.ts` and `benefitsKinds.ts` (is it benefits), `benefitsNames.ts`
+  and `ordinaryWords.ts` (the names said), `benefitsCompany.ts` and
+  `findBenefitsCompany.ts` (which company), `benefitsReply.ts`; every way it
+  must understand is a line in `benefitsWaysFixtures.ts`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
