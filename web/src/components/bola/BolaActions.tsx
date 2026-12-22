@@ -2,31 +2,22 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
-import { applicationsKey, assistantAnswersKey, notesKey, placementsKey } from "../../api/keys";
+import { applicationsKey, notesKey, placementsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
-import { todayKey } from "../today/todayModel";
 import { pickApplication, pickStage, withForm } from "./bolaOffers";
-import { remindMe } from "./bolaRemindMe";
 import { withNames } from "./bolaNames";
+import { useMarkOffer, usePressOnce } from "./bolaPress";
+import { BolaReminder } from "./BolaReminder";
 import { BolaSearch } from "./BolaSearch";
 import { BolaFolderAdd, useMarkDone } from "./BolaSaveFolder";
 
 type Answer = Schemas["AssistantAnswer"];
 type Action = Schemas["AssistantAction"];
 
-const chatKey = assistantAnswersKey("chat", "me");
 
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-
-/** Each card's one button, by what it does (an action's label is who it is for: "Candidate 2"). */
-const BUTTON: Record<Action["kind"], string> = { note: "Add note", remind: "Set reminder", move: "Move", remind_me: "Set reminder", search: "Save to folder", folder: "Add to folder" };
-
-/** Whether the role may do it: a reminder is a task too, which a role without tasks cannot be given. */
-const mayDo = (kind: Action["kind"], permissions: Permission[]) =>
-  kind === "move" ? permissions.includes("pipeline:update") && permissions.includes("pipeline:read")
-    : kind === "remind_me" ? permissions.includes("automations.tasks:update")
-      : permissions.includes("notes:create") && (kind !== "remind" || permissions.includes("automations.tasks:read"));
-const CANNOT: Record<Action["kind"], string> = { note: "add notes", remind: "set reminders", move: "move candidates", remind_me: "set reminders", search: "use folders", folder: "use folders" };
+/** Whether the role may do it. */
+const mayDo = (move: boolean, permissions: Permission[]) =>
+  move ? permissions.includes("pipeline:update") && permissions.includes("pipeline:read") : permissions.includes("notes:create");
 
 /**
  * What Bola offers to do (1.232.0): a note, a reminder or a stage move for a
@@ -48,71 +39,47 @@ export function BolaActions({ answer, permissions }: { answer: Answer; permissio
           return <BolaFolderAdd key={key} a={a} answerId={answer.id} index={i} mayUse={permissions.includes("folders:use")}
             name={answer.people.find((p) => p.candidateId === a.candidateId)?.name ?? "this candidate"} />;
         }
+        if (a.kind === "remind" || a.kind === "remind_me") return <BolaReminder key={key} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />;
         return <BolaAction key={key} a={a} answerId={answer.id} index={i} people={answer.people} permissions={permissions} />;
       })}
     </ul>
   );
 }
 
+/** A note or a stage move for a candidate, each with its one button. */
 function BolaAction({ a, answerId, index, people, permissions }: { a: Action; answerId: string; index: number; people: Answer["people"]; permissions: Permission[] }) {
   const client = useQueryClient();
+  const press = usePressOnce();
+  const mark = useMarkOffer(answerId, index);
   const [said, setSaid] = useState<string | null>(null);
   const done = a.done ?? said;
   const person = people.find((p) => p.candidateId === a.candidateId);
   const name = person?.name ?? "this candidate";
   const text = withNames(a.text, people);
-  // Remind me: a placeholder on the calendar too, unless unticked (for those who may use it).
-  const mayCalendar = a.kind === "remind_me" && permissions.includes("calendars:use");
-  const [onCalendar, setOnCalendar] = useState(true);
+  const moves = a.kind === "move";
   const go = useMutation({
     mutationFn: async (): Promise<string> => {
-      if (a.kind === "move") return move(a);
-      if (a.kind === "remind_me") {
-        // "At 3pm" is on the recruiter's own clock: the zone the calendar shows and its New appointment uses.
-        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const did = await remindMe({ ...a, text }, mayCalendar && onCalendar ? { zone } : null);
-        void client.invalidateQueries({ queryKey: ["tasks"] });
-        void client.invalidateQueries({ queryKey: todayKey });
-        void client.invalidateQueries({ queryKey: ["calendar"] });
-        return did;
-      }
-      unwrap(await api.POST("/v1/notes", {
-        body: { subjectType: "candidate", subjectId: a.candidateId, body: text, ...(a.kind === "remind" && a.due ? { reminders: [a.due] } : {}) },
-      }));
+      if (moves) return move(a);
+      unwrap(await api.POST("/v1/notes", { body: { subjectType: "candidate", subjectId: a.candidateId, body: text } }));
       void client.invalidateQueries({ queryKey: notesKey("candidate", a.candidateId) });
-      return a.kind === "remind" ? "Reminder set" : "Note added";
+      return "Note added";
     },
     onSuccess: async (did) => {
       setSaid(did);
-      // Marked on the answer for every device; if that fails, this card still says it was done.
-      const marked = await api.POST("/v1/assistant/answers/{answerId}/actions/{index}/done", {
-        params: { path: { answerId, index } }, body: { said: did },
-      }).catch(() => null);
-      if (marked?.data) {
-        const saved = marked.data;
-        client.setQueryData<Answer[]>(chatKey, (old) => old?.map((x) => (x.id === saved.id ? saved : x)));
-      }
+      await mark({ said: did }); // for every device; if that fails, this card still says it was done
     },
   });
-  const allowed = mayDo(a.kind, permissions);
   const who = <a href={`#/candidates/${a.candidateId}`}>{name}</a>;
-  const what = a.kind === "remind_me" ? <>Remind you on {a.due ? day(a.due) : "the day"}{a.at ? <> at {a.at}</> : null}</>
-    : a.kind === "note" ? <>Add a note to {who}</>
-    : a.kind === "remind" ? <>Remind you on {a.due ? day(a.due) : "the day"} about {who}</>
-      : <>Move {who} to <strong>{a.stage}</strong>{a.job ? <> on {a.job}</> : null}</>;
   return (
     <li className="bola-action">
-      <p className="bola-action-what">{what}</p>
-      {a.kind !== "move" && <p className="bola-action-text">{text}</p>}
-      {mayCalendar && !done && (
-        <label className="bola-action-also"><input type="checkbox" checked={onCalendar} onChange={(e) => { setOnCalendar(e.target.checked); }} /> Also on my calendar{a.at ? "" : " (all day)"}</label>
-      )}
+      <p className="bola-action-what">{moves ? <>Move {who} to <strong>{a.stage}</strong>{a.job ? <> on {a.job}</> : null}</> : <>Add a note to {who}</>}</p>
+      {!moves && <p className="bola-action-text">{text}</p>}
       {done ? <p className="bola-action-done" role="status">✓ {done}</p>
-        : allowed ? (
-          <button type="button" className="secondary small" disabled={go.isPending} onClick={() => { go.mutate(); }}>
-            {go.isPending ? "Working…" : BUTTON[a.kind]}
+        : mayDo(moves, permissions) ? (
+          <button type="button" className="secondary small" disabled={go.isPending} onClick={() => { press(go); }}>
+            {go.isPending ? "Working…" : moves ? "Move" : "Add note"}
           </button>
-        ) : <p className="muted small">Your role cannot {CANNOT[a.kind]}.</p>}
+        ) : <p className="muted small">Your role cannot {moves ? "move candidates" : "add notes"}.</p>}
       <ErrorMessage error={go.error} fields />
     </li>
   );

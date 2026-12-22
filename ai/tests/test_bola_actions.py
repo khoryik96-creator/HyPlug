@@ -179,6 +179,35 @@ def test_a_reminder_said_on_a_twelve_hour_clock_keeps_its_time_and_never_its_wor
     assert [(o.at, o.text) for o in more] == [(None, "Review the job ad")]
 
 
+def test_a_reminder_about_a_candidate_keeps_its_time_of_day() -> None:
+    # "Remind me on Thursday at 3pm to chase Arif for his documents": the 3pm was lost (1.253.13).
+    _, offers = bola_actions.split(
+        "DO remind | Candidate 2 | 2026-12-24 | 15:00 | Chase for documents\n"
+        "DO remind | Candidate 1 | 2026-12-28 | | Call about the offer\n"
+        "DO remind | Candidate 3 | 2026-12-29 | 9.30 am | Ask for referees | two of them"
+    )
+    assert {o.kind for o in offers} == {AssistantActionKind.remind}
+    assert [(o.label, o.due, o.at, o.text) for o in offers] == [
+        ("Candidate 2", dt.date(2026, 12, 24), "15:00", "Chase for documents"),
+        ("Candidate 1", dt.date(2026, 12, 28), None, "Call about the offer"),
+        ("Candidate 3", dt.date(2026, 12, 29), "09:30", "Ask for referees | two of them"),
+    ]
+    # A line without a time, as before, a time it cannot read (the whole day), and a time without words.
+    _, more = bola_actions.split(
+        "DO remind | Candidate 2 | 2026-12-24 | Chase for documents\n"
+        "DO remind | Candidate 2 | 2026-12-24 | 25:00 | Review the CV\n"
+        "DO remind | Candidate 2 | 2026-12-24 | 15:00 |"
+    )
+    assert [(o.at, o.text) for o in more] == [(None, "Chase for documents"), (None, "Review the CV")]
+
+
+def test_bola_is_told_a_candidates_reminder_takes_a_time_and_goes_on_the_calendar_by_itself() -> None:
+    words = " ".join(assistant_ask.SYSTEM_CHAT.split())
+    assert "DO remind | Candidate 2 | 2026-12-24 | 15:00 |" in words
+    assert "In either reminder give the time of day (24-hour) only when they said one" in words
+    assert "HyPlug puts every reminder on their calendar too, so one line is enough" in words
+
+
 def test_a_reminder_of_their_own_without_its_me_is_still_offered() -> None:
     _, offers = bola_actions.split(
         "DO remind | 2026-12-24 | 15:00 | Call the bank\n"

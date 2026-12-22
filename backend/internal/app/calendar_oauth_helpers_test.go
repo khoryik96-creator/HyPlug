@@ -98,7 +98,9 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 		id := "remote-" + time.Now().Format("150405.000000000")
 		e["id"] = id
 		e["changeKey"] = "v1"
-		e["showAs"] = "busy"
+		if e["showAs"] == nil { // as Outlook does, for an all-day event too
+			e["showAs"] = "busy"
+		}
 		if f.trialJoinURL != "" && e["isOnlineMeeting"] == true {
 			e["onlineMeeting"] = map[string]string{"joinUrl": f.trialJoinURL}
 		}
@@ -117,7 +119,7 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(404)
 			return
 		}
-		if f.strictMatch && r.Method != "GET" && r.Header.Get("If-Match") != `W/"`+fmt.Sprint(e["changeKey"])+`"` {
+		if match := r.Header.Get("If-Match"); f.strictMatch && r.Method != "GET" && match != "" && match != `W/"`+fmt.Sprint(e["changeKey"])+`"` {
 			w.WriteHeader(http.StatusPreconditionFailed) // changed in Outlook since that version
 			return
 		}

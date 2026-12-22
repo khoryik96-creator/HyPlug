@@ -25,7 +25,9 @@ type Input struct {
 	NotesHTML                        *string // formatted notes, cleaned in normalize (nil: unchanged on a change; ""/empty: none)
 	Start, End                       time.Time
 	AllDay, Teams                    bool
+	Free                             bool // shown as Free, never busy (a new event's; a change keeps it, see UpdateCalendarEvent)
 	Attendees                        []Attendee
+	OfferKey, NoteID                 *string // a new reminder's placeholder only: see PlaceReminder
 }
 
 func normalize(in Input) (Input, error) {
