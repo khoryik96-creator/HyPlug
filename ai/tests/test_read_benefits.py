@@ -335,6 +335,7 @@ def test_the_ai_is_told_what_real_lists_taught() -> None:
     assert "never in notPlaced: a whole policy" in user
     assert '"cuti rehat" and "cuti tahunan"' in user
     assert "an office address does not" in user
+    assert "never write the grades into one value" in user
 
 
 def test_the_ai_is_given_the_benefits_the_text_names_to_look_for() -> None:
@@ -344,6 +345,8 @@ def test_the_ai_is_given_the_benefits_the_text_names_to_look_for() -> None:
     read(ai, data=b"We care: staff enjoy yearly bonuses, medical coverage and the provident fund scheme.")
     line = next(x for x in ai.calls[0][1].splitlines() if x.startswith("Words of these were seen"))
     assert line.endswith(": Medical insurance, Bonus, EPF")
+    # A list to look for alone was still passed over now and then: it says first where each goes.
+    assert 'Begin the JSON with "seen"' in line
 
 
 def test_a_very_long_file_is_read_where_it_speaks_of_benefits_and_that_is_said() -> None:

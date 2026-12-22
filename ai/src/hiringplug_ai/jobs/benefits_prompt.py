@@ -62,7 +62,9 @@ Value and remarks:
 
 Grades:
 - When benefits differ by job grade, list at least two grades and give byGrade (value null) for every
-  item that differs by grade, never a range across grades: the range rule is for tiers within a grade.
+  item that differs by grade, medical, dental and allowances too: never write the grades into one value
+  ("Dental: RM300 (Executive), RM500 (Manager)"), and never a range across grades (that is for tiers within
+  a grade).
 - A grade's value is that grade's whole entitlement for the item: every part of it (base, increments
   and caps, carry forward), each named when the item gathers several, with what every grade shares. Leave
   out a grade that does not get it. Remarks then hold only what applies to every grade.
@@ -126,9 +128,10 @@ Where each fact goes:
   what is missing.
 """
 
-NAMED = (
-    "Words of these were seen in the text, so look for each and place it, unless the text only says it is "
-    "not given or it is not about a benefit: "
+NAMED = (  # written first, so that none is passed over when the items are filled in
+    'Words of these were seen in the text. Begin the JSON with "seen": {"each of them": "the item or step '
+    'key it goes to"}, with null for one the text only says is not given or that is not about a benefit; '
+    "then fill in every item named there: "
 )
 PART = (
     "The text is long, so it is read in parts: this is part {n} of {of}. Fill in only what this part says; "

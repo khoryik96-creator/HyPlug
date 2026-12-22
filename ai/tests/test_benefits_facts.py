@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from hiringplug_ai.jobs.benefits_facts import facts_in, figures, given, in_digits, numbers_in
+from hiringplug_ai.jobs.benefits_facts import Fact, facts_in, figures, given, in_digits, numbers_in
 from hiringplug_ai.jobs.benefits_names import names_in, names_missing
 
 
@@ -62,6 +62,12 @@ def test_the_benefits_a_text_names_are_found_in_english_and_malay() -> None:
         "Meals",
     ]
     assert names_in("The Harbour Services Commission runs a hybrid cloud and system health checks") == []
+    assert names_in("Pay scales follow the Harbour Pay Commission, now in force") == []
+    assert names_in("Closed on the Sultan's Birthday; hours may change e.g. for childcare") == []
+    assert names_in("A day off on the employee's birthday; childcare leave") == [
+        "Birthday leave",
+        "Childcare",
+    ]
 
 
 def test_a_benefit_named_but_not_read_is_missing_with_where_it_stands() -> None:
@@ -71,3 +77,15 @@ def test_a_benefit_named_but_not_read_is_missing_with_where_it_stands() -> None:
         "Outpatient cover is in the text but not in what was read: "
         "\u201cOutpatient care for parents of single staff\u201d"
     ]
+
+
+def test_a_grades_code_is_no_money() -> None:
+    assert facts_in("Levels 13A1 and S2 to S4") == []
+    assert [f.number for f in facts_in("S$250 a year, US$40, A$35")] == [250, 40, 35]
+
+
+def test_a_figure_is_read_where_it_stands_though_it_counts_days_elsewhere() -> None:
+    # "hospital allowance: at most 30 days" hid that the age band "26-30" was read.
+    read = figures("At most 30 days; ages 26-30: RM50.00, 31-35: RM63.00")
+    assert given(Fact("30 tahun", "year", 30), read)
+    assert not given(Fact("40 tahun", "year", 40), read)

@@ -100,3 +100,24 @@ def test_a_range_summing_up_tiers_does_not_count_as_reading_the_last_tier() -> N
 def test_a_share_plan_read_under_its_short_name_is_not_listed() -> None:
     text = "* Stock options: ESOP grant after a year's service for the senior team"
     assert missing(text, reading("ESOP grant after a year's service for the senior team")) == []
+
+
+def test_clause_numbers_and_a_list_of_contents_are_no_figures() -> None:
+    # A union agreement laid out as a table: each clause's number was listed as a figure left out.
+    text = (
+        "PART 3 | LEAVE | 13\nClause 14 | Sick leave | 17\nClause 15 | Family leave | 19\n\n"
+        "14.2 | Sick leave: 10 days a year\n14.13 | Leave may be saved up to 40 days"
+    )
+    assert missing(text, reading("Sick leave: 10 days a year; up to 40 days saved")) == []
+    assert missing(text, reading("Sick leave: 10 days a year")) == [
+        "40 days in “14.13 | Leave may be saved up to 40 days”"
+    ]
+
+
+def test_rows_of_amounts_whose_columns_were_lost_are_one_line() -> None:
+    text = "Premiums a year by age\n" + "\n".join(
+        f"{a} to {a + 4} ${a * 7}.50 ${a * 5}.25 ${a * 3}.10" for a in range(31, 60, 5)
+    )
+    got = missing(text, reading("Group cover: premiums by age"))
+    assert len(got) == 1
+    assert "rows of a table, from “31 to 35 $217.50" in got[0]

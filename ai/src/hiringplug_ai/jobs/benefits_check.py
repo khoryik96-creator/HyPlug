@@ -26,6 +26,7 @@ MAX_CHECKS = 20
 SNIPPET = 160
 PARAGRAPH = 240  # a line longer than this is a paragraph, checked sentence by sentence
 CLAUSE = 90  # a line shorter than this may say a benefit without its name ("14 days after 2 years")
+COLUMNS = 24  # letters: a row of amounts with more is a sentence
 SHOWN = 6  # as many lost figures are named in one line
 
 _NOISE = re.compile(  # links, addresses, phone numbers, dates and weights to lift: no figures of a benefit
@@ -72,6 +73,11 @@ _SUMMED_UP = re.compile(  # the range a reading writes over tiers it lists in it
 )
 _CELL = re.compile(r"\d[\d,]*(?:\.\d+)?")  # a table's cell that is a figure alone: its heading says of what
 _YEAR = re.compile(r"(?:19|20)\d\d")
+_CLAUSE = re.compile(  # a row of a list of contents, or a clause laid out as a table
+    r"(?:part|clause|section|chapter|schedule|appendix|annex(?:ure)?|bab|bahagian|fasal|lampiran|seksyen)\b|"
+    r"\d{1,3}(?:\.\d{1,3})+\.?$",
+    re.IGNORECASE,
+)
 _TABLE = " | "
 
 
@@ -89,19 +95,26 @@ class _Lost:
     said: list[str]
 
 
+def _columns(line: str) -> bool:
+    """Whether a line is a row of a table whose columns were lost ("31 to 35 $96.50 $47.80 $36.00")."""
+    amounts = MONEY.findall(line)
+    return len(amounts) >= 3 and len(re.sub(r"[^A-Za-z]", "", MONEY.sub("", line))) <= COLUMNS
+
+
 def _segments(text: str) -> list[_Segment]:
     """The text in pieces to check, each with what to show of where it is: a line (a table's row is
     one), a long paragraph in sentences, and a line carried on from the one above (a wrapped cell,
     starting in small letters) shown after it."""
     out: list[_Segment] = []
-    before, table = "", 0
+    before, table, in_table = "", 0, False
     for raw in text.splitlines():
         line = " ".join(raw.split())
         if not line:
-            before = ""
+            before, in_table = "", False
             continue
-        row = _TABLE in line
-        table += 1 if row and _TABLE not in before else 0
+        row = _TABLE in line or _columns(line)
+        table += 1 if row and not in_table else 0
+        in_table = row
         pieces = [line] if len(line) <= PARAGRAPH or row else _SENTENCE.split(line)
         for piece in (p.strip() for p in pieces):
             if piece:
@@ -133,7 +146,8 @@ def _facts(segment: _Segment) -> list[Fact]:
         found = [f for f in found if f.kind != "percent"]
     if segment.table is not None and not segment.salary:
         known = {f.number for f in found}
-        for cell in (c.strip() for c in text.split("|")):
+        cells = [c.strip() for c in text.split("|")]
+        for cell in [] if _CLAUSE.match(cells[0]) else cells[1:]:  # the first cell says what a row is of
             if _CELL.fullmatch(cell) and not _YEAR.fullmatch(cell) and number(cell) >= 10:
                 found += [Fact(cell, "bare", number(cell))] if number(cell) not in known else []
     return found

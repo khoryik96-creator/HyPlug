@@ -24,7 +24,9 @@ def _any(words: list[str]) -> str:
 
 # A code in capitals ("MYR 50"); "Sdn Bhd 5" and "TRY 2" name no money. "rm50" is how ads write it.
 _CODES = _any([c for c in CODES if c not in ("TRY", "BHD")] + SHORT)
-_BEFORE = rf"(?:(?<![A-Za-z])(?:{_CODES}|rm|Rm|myr|rs|US|S|HK|A|NZ)\.?|{_any(SIGNS)})"
+_BEFORE = (  # "S$50" is money; "S1" and "13A1" are grades
+    rf"(?:(?<![A-Za-z\d])(?:{_CODES}|rm|Rm|myr|rs)\.?|(?<![A-Za-z\d])(?:US|S|HK|A|NZ)(?=\$)|{_any(SIGNS)})"
+)
 _AFTER = rf"(?:(?:{_CODES})(?![A-Za-z])|(?i:{_any(NAMES)})s?\b)"
 MONEY = re.compile(rf"{_BEFORE}\$?\s?(?:{_NUM}){_K}|(?<![\d.,])(?:{_NUM}){_K}\s?{_AFTER}")
 _CENTS = re.compile(rf"(?:{_NUM})\s?(?:sen|cents?)\b", re.IGNORECASE)
@@ -110,21 +112,28 @@ def _unit(word: str) -> str:
     return _UNITS.get(w) or _UNITS[w[0]]
 
 
-def facts_in(text: str) -> list[Fact]:
-    """The figures the text gives, in order, each once (the text as in_digits writes it)."""
-    found: list[tuple[int, Fact]] = []
+def _found(text: str) -> list[tuple[int, int, Fact]]:
+    """The figures that say what they count, each with where it stands."""
+    found: list[tuple[int, int, Fact]] = []
     for kind, pattern in (("money", MONEY), ("percent", _PERCENT), ("times", _TIMES)):
         found += [
-            (m.start(), Fact(m.group(0).strip(), kind, number(m.group(0)))) for m in pattern.finditer(text)
+            (m.start(), m.end(), Fact(m.group(0).strip(), kind, number(m.group(0))))
+            for m in pattern.finditer(text)
         ]
     for m in _CENTS.finditer(text):
-        found.append((m.start(), Fact(m.group(0).strip(), "money", round(number(m.group(0)) / 100, 4))))
+        sen = Fact(m.group(0).strip(), "money", round(number(m.group(0)) / 100, 4))
+        found.append((m.start(), m.end(), sen))
     for m in _COUNT.finditer(text):
         for n in re.findall(_SMALL, m.group(1)):
-            found.append((m.start(), Fact(f"{n} {m.group(2)}", _unit(m.group(2)), round(float(n), 4))))
-    found.sort(key=lambda f: f[0])
+            length = Fact(f"{n} {m.group(2)}", _unit(m.group(2)), round(float(n), 4))
+            found.append((m.start(), m.end(), length))
+    return sorted(found, key=lambda f: f[0])
+
+
+def facts_in(text: str) -> list[Fact]:
+    """The figures the text gives, in order, each once (the text as in_digits writes it)."""
     out: list[Fact] = []
-    for _, fact in found:
+    for _, _, fact in _found(text):
         if fact.number >= 0 and not any(f.kind == fact.kind and f.number == fact.number for f in out):
             out.append(fact)
     return out
@@ -147,15 +156,15 @@ def _alike(kind: str, n: float) -> list[tuple[str, float]]:
 def figures(text: str) -> Figures:
     """What a reading gives, to look a text's figures up in."""
     text = in_digits(text)
-    kinds = {(f.kind, f.number) for f in facts_in(text)}
+    typed = _found(text)
+    kinds = {(f.kind, f.number) for _, _, f in typed}
     kinds |= {(_unit(next(w for w in m.groups() if w)), 1.0) for m in _EACH.finditer(text)}
-    typed = {n for _, n in kinds}
     bare: set[float] = set()
     for m in _NUMBER.finditer(text):
         after = (m.group(3) or "").strip(" -")
-        n = number(m.group(1) + (m.group(2) or ""))
-        if (not after or _BARE_AFTER.fullmatch(after)) and n not in typed:
-            bare.add(n)
+        counts = any(start <= m.start() < end for start, end, _ in typed)  # its kind is said
+        if (not after or _BARE_AFTER.fullmatch(after)) and not counts:
+            bare.add(number(m.group(1) + (m.group(2) or "")))
     return Figures(frozenset(kinds), frozenset(bare), frozenset(numbers_in(text)))
 
 

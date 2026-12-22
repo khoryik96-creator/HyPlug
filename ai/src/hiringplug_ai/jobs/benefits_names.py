@@ -27,9 +27,16 @@ _NAMES = [
     ("Parental leave", r"parental leave|parenting leave|family leave"),
     ("Compassionate leave", r"compassionate|bereavement|funeral leave|cuti ehsan"),
     ("Marriage leave", r"marriage leave|wedding leave|cuti (?:kahwin|perkahwinan)"),
-    ("Birthday leave", r"birthday"),
+    (  # not the holiday on a king's
+        "Birthday leave",
+        r"(?<!['\u2019]s )birthday|birthday (?:leave|month|off)|(?:employee|staff|child)['\u2019]s birthday",
+    ),
     ("Study or exam leave", r"(?:study|exam(?:ination)?) leave|cuti belajar"),
-    ("Childcare leave", r"child\s?care"),
+    (
+        "Childcare",
+        r"child\s?care[ -](?:leave|subsid\w+|support|cent(?:re|er)|allowance|benefits?|assistance|sick)|"
+        r"\bcreche",
+    ),
     ("Unpaid leave", r"unpaid leave|no[- ]pay leave|cuti tanpa gaji"),
     ("Public holidays", r"(?:paid|public) holidays|cuti (?:umum|am)\b"),
     ("Outpatient cover", r"out-?patient|panel (?:clinic|doctor)s?|pesakit luar"),
@@ -58,9 +65,10 @@ _NAMES = [
         r"(?-i:\bAWS\b)(?=[^\n]{0,30}(?:bonus|month|\bVB\b|variable|,|;|$))",
     ),
     ("Bonus", r"\bbonus(?:es)?\b"),
-    (  # not the "... Services Commission" that hires
+    (  # not the "... Services Commission" that hires, or a "Pay Commission"
         "Commission",
-        r"(?-i:\bcommissions?\b)|\bcommissions?\b(?= *(?:scheme|plan|based|[:;,/]|$))|\bkomisen\b",
+        r"(?<!Pay )(?<!Services )(?:(?-i:\bcommissions?\b)|"
+        r"\bcommissions?\b(?= *(?:scheme|plan|based|[:;,/]|$)))|\bkomisen\b",
     ),
     ("Gratuity", r"\bgratuity\b|\bgratuiti\b"),
     (
