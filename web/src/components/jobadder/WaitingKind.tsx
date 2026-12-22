@@ -21,6 +21,12 @@ const SEARCH_HINT: Record<Entity, string> = {
 
 const dash = (v: string | null | undefined) => v || "—";
 const day = (at: string | null) => (at ? archiveDay(at) : "—");
+/** An email that may wrap after its @, not anywhere. */
+const breakable = (email: string | null) => {
+  if (!email) return "—";
+  const at = email.indexOf("@") + 1; // 0: no @, all after the break
+  return <span>{email.slice(0, at)}<wbr />{email.slice(at)}</span>;
+};
 
 type Column = { head: string; cell: (it: Item) => ReactNode };
 const COLUMNS: Record<Entity, Column[]> = {
@@ -32,9 +38,9 @@ const COLUMNS: Record<Entity, Column[]> = {
   ],
   contacts: [
     { head: "Company", cell: (it) => dash(it.company) },
-    { head: "Email and phone", cell: (it) => <>{dash(it.email)}{it.phone && <><br /><span className="muted small">{it.phone}</span></>}</> },
+    { head: "Email and phone", cell: (it) => <>{breakable(it.email)}{it.phone && <><br /><span className="muted small">{it.phone}</span></>}</> },
     { head: "Last active", cell: (it) => (it.lastActive ? formatDay(it.lastActive) : "—") },
-    { head: "Jobs", cell: (it) => history(it) || "—" },
+    { head: "Jobs and placements", cell: (it) => history(it) || "—" },
     { head: "Sorted", cell: (it) => <BucketCell item={it} /> },
   ],
   jobs: [
