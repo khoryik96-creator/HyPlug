@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recruiters can edit their own call notes again (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/recruiter-note-edit
+- Touches: notes / call notes edit screen (web), whatever permission or query keeps it loading for recruiters (backend permissions if needed)
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: reproduce as a recruiter, fix the endless loading on Edit, tests, review, PR, merge when green, update the server.
+
 ### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/benefits-reading-eval
