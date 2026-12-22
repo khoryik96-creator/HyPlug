@@ -10,6 +10,7 @@ import { assistantAnswersKey, foldersKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
 import { useFolderList } from "../folders/useFolders";
 import { folderHref, giveAgain, lastFolder, namedFolder, pickFolder, SAVE_MOST, SHOWN } from "./bolaFound";
+import { useMarkOffer } from "./bolaPress";
 
 type Answer = Schemas["AssistantAnswer"];
 type Folder = Schemas["Folder"];
@@ -37,16 +38,10 @@ async function putIn(folder: { id: string; name: string }, ids: string[], fresh:
 /** Marks offer index of an answer done with the folder it saved to, for every device (and "that folder"). */
 export function useMarkDone(answerId: string | undefined, index: number) {
   const client = useQueryClient();
+  const mark = useMarkOffer(answerId, index);
   return async (saved: Saved) => {
     void client.invalidateQueries({ queryKey: foldersKey });
-    if (!answerId) return;
-    const marked = await api.POST("/v1/assistant/answers/{answerId}/actions/{index}/done", {
-      params: { path: { answerId, index } }, body: { said: saved.said, folderId: saved.folderId },
-    }).catch(() => null);
-    if (marked?.data) {
-      const answer = marked.data;
-      client.setQueryData<Answer[]>(chatKey, (old) => old?.map((x) => (x.id === answer.id ? answer : x)));
-    }
+    await mark(saved);
   };
 }
 

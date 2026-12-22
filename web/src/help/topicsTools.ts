@@ -242,6 +242,9 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["aiproviders:manage"],
         points: [
           "Settings › AI provider: choose DeepSeek, Claude, ChatGPT or Qwen and paste its API key. The key is checked straight away.",
+          "A key is copied from the provider's own site: DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-. Anything else (digits you made up, say) is refused when you save.",
+          "A provider whose latest check failed cannot be chosen, and one switched on by itself goes back to what you had when its key is refused. While the key in use is refused, Bola and the other AI features say so, with a link here.",
+          "The provider was only busy? Press Check again in a minute. The model is wrong? Change it and press Save. With no AI in use, a provider whose check passes is switched on, unless you chose Off.",
           "Each company has a monthly AI allowance.",
         ],
       },

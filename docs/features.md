@@ -1077,7 +1077,30 @@ the panel takes the whole width).
   key and model, the server's own
   provider, or off. Each provider keeps its key and model, so switching back
   and forth needs no retyping; saving a key sends the provider a tiny request
-  and shows whether it works (key refused, no credit, unknown model...). Keys
+  and shows whether it works (key refused, no credit, unknown model...).
+  Guardrails (1.253.15): a key that cannot be the provider's is refused when
+  saved, before any AI call (`AI_PROVIDER_KEY_FORMAT`: DeepSeek, ChatGPT and
+  Qwen keys start with `sk-`, Claude's with `sk-ant-`; no spaces or special
+  letters, at least 20 characters; another provider's key or an admin
+  key named as such; exact lengths and the characters in it are not checked,
+  as providers change them), and so is a key pasted into the Model box, which
+  is shown and audited. A provider whose latest check failed cannot be chosen
+  (`AI_PROVIDER_CHECK_FAILED`, with what to do: `ProblemOf` reads the worker's
+  words). A company with no AI in use is switched to a newly saved provider
+  while its key is checked. `ai_provider_choice.switched_from` keeps what it
+  had until the provider has answered (a check passed, or an AI job): until
+  then a refused key switches it back, or on to another provider whose check
+  passed, with an `aiprovider.chosen` audit entry. Any other failed check
+  (busy, no answer in time, an unknown model, no credit) switches nothing,
+  and a check that passes switches on a company with no AI in use, unless it
+  chose Off. A check of a key replaced meanwhile, or older than the latest one
+  asked (`ai_provider.check_id`), changes nothing. A check of the provider in
+  use takes the outage notice down when it passes, and puts it up when it
+  finds something to put right (a refused key, an unknown model, no credit),
+  not for a busy moment; the worker's report gate forgets the company after a
+  check, so the next AI job that answers takes it down. A refused key reads the
+  same everywhere (`providers.KEY_REFUSED`), and the app links "Settings > AI
+  provider" in it wherever the AI is used. Keys
   are sealed (AES-256-GCM, `HP_AI_KEYS_SECRET`) when saved, never shown again
   (only the last four characters), never logged or audited, and opened only by
   the AI worker. The calls follow CV Studio's provider layer: Claude and
@@ -1393,7 +1416,8 @@ Bola **offers, you confirm** (1.232.0): where it helps, an answer in HyPlug's
 Bola chat ends with up to three things Bola can do for a candidate it spoke
 of, each a card with one button: **Add note** (the note as it would read in
 their record), **Set reminder** (a note reminding you on the day Bola named,
-which becomes a task) or **Move** (to a stage, on the job Bola named or the
+at the time when you said one, which becomes a task and goes on your calendar
+too) or **Move** (to a stage, on the job Bola named or the
 only open one they are on: the job's own stage of that name, else the first of
 that kind). Nothing happens until the recruiter presses it, and then it goes
 through the notes and the pipeline as them, so their role decides (a role that
@@ -1524,11 +1548,33 @@ date and weekday: "on Thursday" is the coming one, "next week" its Monday
 unless a day is named), the time when one was said, and what about. It is
 about no candidate. **Set reminder** adds a task of the recruiter's own on that
 day (POST /v1/tasks: on Today and in Your tasks, and Bola nudges about it on
-the day) and, ticked by default for those who may use the calendar, **Also on
-my calendar**: a placeholder there with the same words, for 30 minutes at the
-time said, else all day (and on Outlook when it is connected). A placeholder
-the calendar refuses leaves the task set and the card says so. The audit has
-the task's day, never its words.
+the day). One about a candidate ("remind me on Thursday at 3pm to chase Arif
+for his documents") is a note on them that reminds of itself that day; with a
+time, the note begins with the day and the time ("📅 24 Dec 2026 15:00 Chase
+for documents"), so its task says the time too ("Reminder: 15:00 Chase for
+documents"), also after the note is edited.
+
+**Every reminder goes on the calendar too** (1.253.13, the owner: "when i ask
+bola to set a reminder, always put a placeholder on calendar as well"): the
+same press puts a placeholder on the recruiter's calendar (and in Outlook when
+it is connected), for 30 minutes at the time said, else all day, in their own
+time zone. A candidate's names them ("Dana Lim: Chase for documents") and its
+notes open them in HyPlug. The card says so beforehand; there is nothing to
+tick. An all-day one is shown as **free**, in HyPlug and in Outlook: it takes
+no booking slot and is no interview clash; a timed one is busy for its 30
+minutes. A role without the calendar gets the reminder alone. The reminder is
+marked done on the answer as soon as it is set, before the calendar is tried,
+so it is never set twice: when the calendar refuses the placeholder the card
+says "It could not go on your calendar", with **Add to calendar**, which tries
+only that (also after a reload, on any device). The placeholder and the
+answer's mark that it is there are made together by the server
+(`POST /v1/assistant/answers/{answerId}/actions/{index}/calendar`), once for an
+offer: when its answer is lost on the way, or the card is still open on another
+device, asking again makes no second one (one the recruiter took off the
+calendar comes back). A candidate's placeholder goes with the note that reminds
+of it: deleting the note, or the candidate for good, takes it off the calendar
+and out of Outlook, and HyPlug keeps nothing of what it said. The audit has the
+task's day, never its words.
 
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or
@@ -2985,7 +3031,8 @@ the ad you are viewing, and AI-suggested titles.
   are money records). Deleting, restoring and the final deletion are recorded
   in the audit log, which never names the person (a company is named).
   When a candidate is deleted for good, nothing personal about them is left
-  behind (1.140.0): the details of every audit entry about them or their
+  behind (1.140.0): the reminders Bola put on recruiters' calendars leave them,
+  in Outlook too (1.253.13); the details of every audit entry about them or their
   applications, or naming their email or phone, are erased (who did what,
   and when, is kept; not by name, 1.140.2: someone with the same name keeps
   their history), and the webhook deliveries that named
@@ -3514,8 +3561,8 @@ Your account › Notifications silences both. Its title is the
 note's first line ("Reminder: Call back about the bank offer"; a sensitive
 note's only "Reminder: a sensitive note"); the morning email says "Reminder
 of your note on Siti Aminah", never the note's words. Deleting the note
-deletes its reminders, as does deleting the record for good (the Bin, or
-erasure); merging duplicates moves them to the record kept.
+deletes its reminders (and the placeholder of one Bola set, 1.253.13), as does
+deleting the record for good (the Bin, or erasure); merging duplicates moves them to the record kept.
 **Editing a note** (1.184.1, the owner: "also /date doesnt work when editing
 note"): /date works in the editor too (a note's text, or a call's *Other
 notes*), with the same calendar, the same "🔔 Reminds you on …" line and the
@@ -5035,7 +5082,7 @@ mobile, WhatsApp green when there is a number (grey, saying what it needs, when
 there is none; 1.39.0), opens a message: blank, or from one of your
 **WhatsApp templates** (Settings › WhatsApp templates; three to start with)
 filled with their name, the job
-chosen and yours. A WhatsApp template belongs to whoever saved it (1.253.15):
+chosen and yours. A WhatsApp template belongs to whoever saved it (1.253.18):
 only they see it, use it, change it and delete it, owners and admins included
 (row-level security on `whatsapp_template`; someone else's is not found), and
 two people may use the same name. Everyone gets the three starters as their

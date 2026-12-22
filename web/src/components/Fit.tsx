@@ -4,6 +4,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationMatchKey, jobMatchesKey, matchesKey } from "../api/keys";
 import { formatWhen, MATCH_VERDICT } from "../labels";
 import { IconButton, SparkIcon } from "./ActionIcons";
+import { AiError } from "./AiError";
 import { ErrorMessage } from "./ErrorMessage";
 import { FitStats } from "./FitStats";
 
@@ -43,7 +44,7 @@ export function FitBadge({ match, compact = false }: { match?: Match; compact?: 
 /** Why: each requirement quoted from the job, with what the CV shows (folded unless open). */
 export function FitReasons({ match, open = false }: { match: Match; open?: boolean }) {
   if (match.status === "queued") return null;
-  if (match.status === "failed") return <p className="warning">No fit score: {match.error}</p>;
+  if (match.status === "failed") return <p className="warning">No fit score: <AiError text={match.error} /></p>;
   return (
     <details className="fit" open={open}>
       <summary>Why {match.score}%?</summary>

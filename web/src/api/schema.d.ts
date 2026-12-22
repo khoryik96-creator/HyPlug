@@ -13,7 +13,10 @@ export interface paths {
         };
         /** The AI provider in use, and each provider's model and key (only its last characters) */
         get: operations["getAiProviders"];
-        /** Switch the AI provider the company uses */
+        /**
+         * Switch the AI provider the company uses
+         * @description A provider needs a saved key (AI_PROVIDER_NO_KEY) whose latest check did not fail (AI_PROVIDER_CHECK_FAILED).
+         */
         put: operations["chooseAiProvider"];
         post?: never;
         delete?: never;
@@ -32,7 +35,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save a provider's model and (new) API key, and check them */
+        /**
+         * Save a provider's model and (new) API key, and check them
+         * @description A key that cannot be one of the provider's (AI_PROVIDER_KEY_FORMAT) is refused at once, without asking the AI, and so is a key in place of the model. A company with no AI in use switches to the provider saved; if the provider then refuses that key, it switches back (an aiprovider.chosen audit entry says so). Any other failed check (busy, no answer in time, an unknown model) switches nothing.
+         */
         put: operations["saveAiProvider"];
         post?: never;
         /** Remove a provider's API key (the AI is switched off if it was in use) */
@@ -53,7 +59,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check a provider's saved key and model again */
+        /**
+         * Check a provider's saved key and model again
+         * @description A company with no AI in use (that did not switch it off) starts using a provider whose check passes.
+         */
         post: operations["checkAiProvider"];
         delete?: never;
         options?: never;
@@ -242,9 +251,29 @@ export interface paths {
         put?: never;
         /**
          * Mark one of Bola's offers on your answer as done (1.232.0)
-         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.13).
          */
         post: operations["markAssistantActionDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/answers/{answerId}/actions/{index}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the reminder one of Bola's offers set on your calendar, once (1.253.13)
+         * @description Makes the reminder's placeholder on your calendar (and in Outlook when it is connected) and marks the offer as on the calendar, both or neither. Asked again for the same offer (the answer was lost, or a card left open on another device), it makes no second one while the first is still there, and answers the same. Only for a reminder on your own chat answers (else 404). One about a candidate is tied to the note that reminds of it: it leaves the calendar when that note is deleted, on its own or with the candidate.
+         */
+        post: operations["putAssistantReminderOnCalendar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8582,7 +8611,7 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
@@ -8672,7 +8701,7 @@ export interface components {
         AiProviderInput: {
             /** @description e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus */
             model: string;
-            /** @description Leave out to keep the saved key. */
+            /** @description Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT). */
             apiKey?: string;
         };
         /** @description The provider the company chose, for the AI worker. The key is sealed (AES-256-GCM with a key derived from HP_AI_KEYS_SECRET, the provider as associated data); only the AI worker opens it. */
@@ -8726,7 +8755,7 @@ export interface components {
             message: string | null;
             /** @description The provider was not asked: paid AI is paused on the server (ok is false; the key is not failed). */
             paused?: boolean;
-            /** @description The check job's checkId, unchanged. */
+            /** @description The check job's checkId, unchanged: only the check asked last changes the provider's status. */
             checkId?: string;
             /** @description The check job's askedBy, unchanged. */
             askedBy?: string;
@@ -9111,7 +9140,7 @@ export interface components {
             id: string;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
          * @enum {string}
          */
         AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder";
@@ -9135,7 +9164,7 @@ export interface components {
              * @description remind, remind_me: the day of the reminder.
              */
             due?: string;
-            /** @description remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day. */
+            /** @description remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day. */
             at?: string;
             /** @description move: the stage's name, as Bola wrote it (matched to the job's stages). */
             stage?: string;
@@ -9146,6 +9175,8 @@ export interface components {
             folder?: string;
             /** @description Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager"). */
             done?: string;
+            /** @description remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar. */
+            onCalendar?: boolean;
             /** @description search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat. */
             folderId?: string;
         };
@@ -9154,6 +9185,15 @@ export interface components {
             said: string;
             /** @description A search or folder offer: the folder saved to (1.250.0); ignored for other offers. */
             folderId?: string;
+            /** @description A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers. */
+            onCalendar?: boolean;
+            /** @description A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers. */
+            noteId?: components["schemas"]["NoteId"];
+        };
+        AssistantReminderPlaceholder: {
+            event: components["schemas"]["CalendarEventInput"];
+            /** @description A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with. */
+            noteId?: components["schemas"]["NoteId"];
         };
         AssistantProposal: {
             kind: components["schemas"]["AssistantActionKind"];
@@ -9711,6 +9751,8 @@ export interface components {
             attendees: components["schemas"]["CalendarAttendee"][];
             allDay: boolean;
             teams: boolean;
+            /** @description Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again. */
+            free?: boolean;
         };
         CalendarEventUpdate: {
             title: string;
@@ -18840,8 +18882,17 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Keys cannot be stored (AI_KEYS_NOT_SET_UP), or the provider has no key (AI_PROVIDER_NO_KEY). */
+        /** @description Keys cannot be stored (AI_KEYS_NOT_SET_UP), the provider has no key (AI_PROVIDER_NO_KEY), its latest check failed (AI_PROVIDER_CHECK_FAILED, when choosing it) or paid AI is paused (AI_PAID_PAUSED, when checking). */
         AiProviderConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The API key cannot be one of this provider's (AI_PROVIDER_KEY_FORMAT); `details.fields` names apiKey. */
+        AiProviderKeyFormat: {
             headers: {
                 [name: string]: unknown;
             };
@@ -19326,6 +19377,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["AiProviderConflict"];
+            422: components["responses"]["AiProviderKeyFormat"];
         };
     };
     removeAiProviderKey: {
@@ -19685,6 +19737,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    putAssistantReminderOnCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answerId: components["schemas"]["AssistantAnswerId"];
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantReminderPlaceholder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     rateAssistantAnswer: {

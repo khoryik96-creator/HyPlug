@@ -46,13 +46,15 @@ type AiProvider struct {
 	CheckedAt    *time.Time
 	UpdatedBy    string
 	UpdatedAt    time.Time
+	CheckID      *string
 }
 
 type AiProviderChoice struct {
-	TenantID  string
-	Provider  string
-	UpdatedBy string
-	UpdatedAt time.Time
+	TenantID     string
+	Provider     string
+	UpdatedBy    string
+	UpdatedAt    time.Time
+	SwitchedFrom *string
 }
 
 type AiProviderStatus struct {
@@ -404,6 +406,10 @@ type CalendarEvent struct {
 	CandidateEmail             *string
 	OutlookBody                bool
 	OutlookChangedAt           *time.Time
+	Free                       bool
+	OfferKey                   *string
+	NoteID                     *string
+	Forgotten                  bool
 }
 
 type CalendarOauthState struct {

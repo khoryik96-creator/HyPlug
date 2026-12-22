@@ -40,6 +40,14 @@ x-error-codes:
     module: aiproviders
     status: 409
     description: Paid AI is paused on this server (Settings > System, or HP_AI_PAID=off); no key is checked until it is back on.
+  AI_PROVIDER_CHECK_FAILED:
+    module: aiproviders
+    status: 409
+    description: That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it cannot be chosen until a check passes. The message says why and what to do (1.253.15).
+  AI_PROVIDER_KEY_FORMAT:
+    module: aiproviders
+    status: 422
+    description: 'The API key cannot be one of this provider''s: digits only, spaces in it, far too short, not starting as its keys do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider''s key, or a key that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved and no AI is asked (1.253.15).'
   AI_PROVIDER_NO_KEY:
     module: aiproviders
     status: 409
@@ -650,6 +658,7 @@ paths:
       operationId: chooseAiProvider
       tags: [aiproviders]
       summary: Switch the AI provider the company uses
+      description: A provider needs a saved key (AI_PROVIDER_NO_KEY) whose latest check did not fail (AI_PROVIDER_CHECK_FAILED).
       x-permission: aiproviders:manage
       requestBody:
         required: true
@@ -673,6 +682,9 @@ paths:
       operationId: saveAiProvider
       tags: [aiproviders]
       summary: Save a provider's model and (new) API key, and check them
+      description: >
+        A key that cannot be one of the provider's (AI_PROVIDER_KEY_FORMAT) is refused at once, without asking the AI, and so is a key in place of the model. A company with no AI in use switches to the provider saved; if the provider then refuses that key, it switches back (an aiprovider.chosen audit entry says so). Any other failed check (busy, no answer in time, an unknown model) switches nothing.
+
       x-permission: aiproviders:manage
       requestBody:
         required: true
@@ -689,6 +701,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/AiProviderConflict'}
+        '422': {$ref: '#/components/responses/AiProviderKeyFormat'}
     delete:
       operationId: removeAiProviderKey
       tags: [aiproviders]
@@ -709,6 +722,7 @@ paths:
       operationId: checkAiProvider
       tags: [aiproviders]
       summary: Check a provider's saved key and model again
+      description: A company with no AI in use (that did not switch it off) starts using a provider whose check passes.
       x-permission: aiproviders:manage
       responses:
         '202':
@@ -932,7 +946,7 @@ paths:
       tags: [assistant]
       summary: Mark one of Bola's offers on your answer as done (1.232.0)
       description: >
-        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.13).
 
       x-permission: assistant:use
       parameters:
@@ -954,6 +968,33 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/assistant/answers/{answerId}/actions/{index}/calendar:
+    post:
+      operationId: putAssistantReminderOnCalendar
+      tags: [assistant]
+      summary: Put the reminder one of Bola's offers set on your calendar, once (1.253.13)
+      description: >
+        Makes the reminder's placeholder on your calendar (and in Outlook when it is connected) and marks the offer as on the calendar, both or neither. Asked again for the same offer (the answer was lost, or a card left open on another device), it makes no second one while the first is still there, and answers the same. Only for a reminder on your own chat answers (else 404). One about a candidate is tied to the note that reminds of it: it leaves the calendar when that note is deleted, on its own or with the candidate.
+
+      x-permission: calendars:use
+      parameters:
+        - {name: answerId, in: path, required: true, schema: {$ref: '#/components/schemas/AssistantAnswerId'}}
+        - {name: index, in: path, required: true, schema: {type: integer, minimum: 0, maximum: 4}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantReminderPlaceholder'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantAnswer'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/assistant/answers/{answerId}/feedback:
     put:
       operationId: rateAssistantAnswer
@@ -13194,7 +13235,13 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     AiProviderConflict:
-      description: Keys cannot be stored (AI_KEYS_NOT_SET_UP), or the provider has no key (AI_PROVIDER_NO_KEY).
+      description: >-
+        Keys cannot be stored (AI_KEYS_NOT_SET_UP), the provider has no key (AI_PROVIDER_NO_KEY), its latest check failed (AI_PROVIDER_CHECK_FAILED, when choosing it) or paid AI is paused (AI_PAID_PAUSED, when checking).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    AiProviderKeyFormat:
+      description: The API key cannot be one of this provider's (AI_PROVIDER_KEY_FORMAT); `details.fields` names apiKey.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -13522,6 +13569,8 @@ components:
       enum:
         - AI_KEYS_NOT_SET_UP
         - AI_PAID_PAUSED
+        - AI_PROVIDER_CHECK_FAILED
+        - AI_PROVIDER_KEY_FORMAT
         - AI_PROVIDER_NO_KEY
         - APOLLO_BROKER_UNAVAILABLE
         - APPLICATIONS_OVERLAP
@@ -13885,10 +13934,10 @@ components:
         model: {type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus'}
         apiKey:
           type: string
-          minLength: 8
+          minLength: 1
           maxLength: 500
           writeOnly: true
-          description: Leave out to keep the saved key.
+          description: Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT).
     AiAccess:
       type: object
       additionalProperties: false
@@ -13941,7 +13990,7 @@ components:
         ok: {type: boolean}
         message: {type: string, nullable: true}
         paused: {type: boolean, description: "The provider was not asked: paid AI is paused on the server (ok is false; the key is not failed)."}
-        checkId: {type: string, maxLength: 200, description: "The check job's checkId, unchanged."}
+        checkId: {type: string, maxLength: 200, description: "The check job's checkId, unchanged: only the check asked last changes the provider's status."}
         askedBy: {type: string, maxLength: 200, description: "The check job's askedBy, unchanged."}
         inputTokens: {type: integer, format: int64, minimum: 0, description: "Tokens the check's request took (counted in the monthly AI use)."}
         outputTokens: {type: integer, format: int64, minimum: 0, description: "Tokens of the provider's answer."}
@@ -14369,7 +14418,7 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
 
       enum: [note, remind, move, remind_me, search, folder]
     AssistantSearch:
@@ -14391,12 +14440,13 @@ components:
         candidateId: {type: string, maxLength: 40, description: "Empty for remind_me and search."}
         text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them (\"Data engineers – Snowflake\")."}
         due: {type: string, format: date, description: "remind, remind_me: the day of the reminder."}
-        at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
+        at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
         search: {$ref: '#/components/schemas/AssistantSearch'}
         folder: {type: string, maxLength: 100, description: "search, folder: a folder of theirs the recruiter named (\"my Q1 Finance folder\"); left out: none named."}
         done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
+        onCalendar: {type: boolean, description: "remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."}
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "search, folder: the folder they were saved to, once done (1.250.0): \"that folder\" in this chat."}
     AssistantActionDone:
       type: object
@@ -14405,6 +14455,19 @@ components:
       properties:
         said: {type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it."}
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "A search or folder offer: the folder saved to (1.250.0); ignored for other offers."}
+        onCalendar: {type: boolean, description: "A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers."}
+        noteId:
+          description: "A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers."
+          allOf: [{$ref: '#/components/schemas/NoteId'}]
+    AssistantReminderPlaceholder:
+      type: object
+      additionalProperties: false
+      required: [event]
+      properties:
+        event: {$ref: '#/components/schemas/CalendarEventInput'}
+        noteId:
+          description: "A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
+          allOf: [{$ref: '#/components/schemas/NoteId'}]
     AssistantProposal:
       type: object
       additionalProperties: false
@@ -15153,6 +15216,9 @@ components:
           type: boolean
         teams:
           type: boolean
+        free:
+          type: boolean
+          description: Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again.
       additionalProperties: false
     CalendarEventUpdate:
       type: object

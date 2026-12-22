@@ -23,7 +23,7 @@ from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import HANDLERS, Deps, ProviderLog, ReportGate, ai_check, assistant_ask
 from hiringplug_ai.jobs import Handler as JobHandler
 from hiringplug_ai.keys import SealedKeyError, open_key
-from hiringplug_ai.providers import Completion, ProviderError, connect
+from hiringplug_ai.providers import KEY_REFUSED, Completion, ProviderError, connect
 from hiringplug_ai.providers.messages import Messages
 from hiringplug_ai.providers.responses import Responses
 from hiringplug_ai.queue import ClaimedJob, FollowUp
@@ -165,7 +165,7 @@ def test_busy_after_three_tries() -> None:
 @pytest.mark.parametrize(
     ("response", "wanted"),
     [
-        (error(401), "refused the API key"),
+        (error(401), "AI key was refused"),
         (
             error(
                 400, {"type": "error", "error": {"type": "x", "message": "Your credit balance is too low"}}
@@ -252,7 +252,7 @@ def test_chatgpt_without_credit_is_not_tried_again() -> None:
 @pytest.mark.parametrize(
     ("response", "wanted"),
     [
-        (httpx.Response(401, json={"error": {"message": KEY}}), "refused the API key"),
+        (httpx.Response(401, json={"error": {"message": KEY}}), "AI key was refused"),
         (httpx.Response(404, json={"error": {"code": "model_not_found"}}), "does not offer the model"),
         (httpx.Response(200, json={"status": "incomplete", "output": []}), "cut off"),
     ],
@@ -449,13 +449,41 @@ def test_a_job_that_calls_no_provider_reports_nothing() -> None:
 
 def test_checking_a_key_in_settings_is_never_reported_as_an_outage() -> None:
     """Trying a wrong key of a provider the company does not use says nothing
-    about the AI in use."""
+    about the AI in use: the app decides what a check counts for."""
     queue = RecordingQueue()
     down = ProviderError("the AI provider refused the API key")
     process(queue, ai_job(), deps(company=Fake(down)), gate=ReportGate())  # type: ignore[arg-type]
     [follow_ups] = queue.completed
     assert [f.kind for f in follow_ups] == [JobKind.aiprovider_checked], "the check's result only"
     assert queue.enqueued == []
+
+
+def test_an_answer_is_told_after_a_check_that_may_have_put_the_notice_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The app puts the notice up when the key in use is refused at a check,
+    without this worker reporting it: the next AI job that answers says so at
+    once, not up to ten minutes later."""
+
+    def answer(payload: AiProviderCheckJob, deps: Deps) -> list[FollowUp]:
+        ai = deps.provider(payload.access)
+        assert ai is not None
+        ai.complete("s", "u", max_tokens=1)
+        return []
+
+    monkeypatch.setitem(HANDLERS, JobKind.assistant_ask, JobHandler(AiProviderCheckJob, answer))
+    gate = ReportGate()
+
+    def ask() -> list[JobKind]:
+        queue = RecordingQueue()
+        process(queue, ai_job("assistant.ask"), deps(company=Fake(OK)), gate=gate)  # type: ignore[arg-type]
+        return [f.kind for f in queue.completed[0]]
+
+    assert JobKind.aiprovider_reported in ask()
+    assert JobKind.aiprovider_reported not in ask(), "answering as before: told every ten minutes"
+    refused = deps(company=Fake(ProviderError(KEY_REFUSED)))
+    process(RecordingQueue(), ai_job(), refused, gate=gate)  # type: ignore[arg-type]
+    assert JobKind.aiprovider_reported in ask(), "the notice comes down with the first answer"
 
 
 def test_only_changes_are_reported_during_a_big_import() -> None:

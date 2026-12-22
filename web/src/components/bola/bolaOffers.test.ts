@@ -60,6 +60,15 @@ describe("what a move asks for first", () => {
   });
 });
 
+describe("offerWords for a candidate's reminder", () => {
+  it("says its time of day, when one was said (1.253.13)", () => {
+    const a = { kind: "remind" as const, label: "Candidate 1", candidateId: "can_dana", text: "Chase for documents", due: "2026-12-24" };
+    const people = [{ label: "Candidate 1", candidateId: "can_dana", name: "Dana Lim" }];
+    expect(offerWords({ ...a, at: "15:00" }, people)).toBe("Remind you on 2026-12-24 at 15:00 about Dana Lim: Chase for documents");
+    expect(offerWords(a, people)).toBe("Remind you on 2026-12-24 about Dana Lim: Chase for documents");
+  });
+});
+
 describe("offerWords for the recruiter's own reminder (1.234.0)", () => {
   it("says the day, the time when said, and what about", () => {
     const a = { kind: "remind_me" as const, label: "", candidateId: "", text: "Talk to the team", due: "2026-12-24" };

@@ -223,6 +223,8 @@ func TestTasksAndTheirButtons(t *testing.T) {
 				SubjectID: "cont_1", SubjectName: "Mei Tan"},
 			{ID: "task_4", Title: "Reminder: Call back about the offer", DueOn: today, NoteID: "note_2", SubjectType: "candidate",
 				SubjectID: "cand_2", SubjectName: "Siti Aminah"},
+			{ID: "task_6", Title: "Reminder: 15:00 Call about the offer", DueOn: today, NoteID: "note_4", SubjectType: "candidate",
+				SubjectID: "cand_2", SubjectName: "Siti Aminah"},
 			{ID: "task_5", Title: "Reminder: Recall the CV sent", DueOn: today, NoteID: "note_3", SubjectType: "candidate",
 				SubjectID: "cand_2", SubjectName: "Siti Aminah"},
 		},
@@ -230,7 +232,7 @@ func TestTasksAndTheirButtons(t *testing.T) {
 		May:  May{TickTasks: true},
 	}
 	rows := taskRows(in, now, kl)
-	require.Len(t, rows, 5)
+	require.Len(t, rows, 6)
 	assert.Equal(t, "Call back", rows[0].Label)
 	assert.Equal(t, Action{Kind: "call", Label: "Call", Href: "#/candidates/cand_1"}, rows[0].Action)
 	assert.Equal(t, "Due today", rows[0].Why)
@@ -242,7 +244,8 @@ func TestTasksAndTheirButtons(t *testing.T) {
 	assert.Equal(t, []string{Done, Later}, rows[0].Choices)
 	assert.Equal(t, "Call back", rows[3].Label, "a note's reminder to call back too")
 	assert.Equal(t, Action{Kind: "call", Label: "Call", Href: "#/candidates/cand_2?tab=activity&note=note_2"}, rows[3].Action)
-	assert.Equal(t, "Reminder", rows[4].Label, "a word that only has call in it is not a call back")
+	assert.Equal(t, "Call back", rows[4].Label, "with a time of day before it (Bola's reminder at 3pm) too")
+	assert.Equal(t, "Reminder", rows[5].Label, "a word that only has call in it is not a call back")
 
 	in.May.TickTasks = false
 	assert.Equal(t, []string{Later}, taskRows(in, now, kl)[0].Choices, "who may not tick tasks off only puts them off")

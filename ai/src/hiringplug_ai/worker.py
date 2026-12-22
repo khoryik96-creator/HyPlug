@@ -72,6 +72,8 @@ def process(
             if lease_seconds:
                 deps = dataclasses.replace(deps, keep_alive=lambda: queue.extend(job, lease_seconds))
             follow_ups = handler.run(payload, deps)
+            if job.kind == JobKind.aiprovider_check:
+                gate.forget(job.tenant_id)
             report = (
                 calls.report()
                 if calls.ok is not None and gate.should(job.tenant_id, calls.provider, calls.ok)

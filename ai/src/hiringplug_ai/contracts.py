@@ -143,6 +143,8 @@ class Permission(StrEnum):
 class ErrorCode(StrEnum):
     AI_KEYS_NOT_SET_UP = "AI_KEYS_NOT_SET_UP"
     AI_PAID_PAUSED = "AI_PAID_PAUSED"
+    AI_PROVIDER_CHECK_FAILED = "AI_PROVIDER_CHECK_FAILED"
+    AI_PROVIDER_KEY_FORMAT = "AI_PROVIDER_KEY_FORMAT"
     AI_PROVIDER_NO_KEY = "AI_PROVIDER_NO_KEY"
     APOLLO_BROKER_UNAVAILABLE = "APOLLO_BROKER_UNAVAILABLE"
     APPLICATIONS_OVERLAP = "APPLICATIONS_OVERLAP"
@@ -531,7 +533,12 @@ class AiProviderInput(BaseModel):
         ),
     ]
     apiKey: Annotated[
-        str | None, Field(description="Leave out to keep the saved key.", max_length=500, min_length=8)
+        str | None,
+        Field(
+            description="Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT).",
+            max_length=500,
+            min_length=1,
+        ),
     ] = None
 
 
@@ -616,7 +623,11 @@ class AiProviderCheckedJob(BaseModel):
         ),
     ] = None
     checkId: Annotated[
-        str | None, Field(description="The check job's checkId, unchanged.", max_length=200)
+        str | None,
+        Field(
+            description="The check job's checkId, unchanged: only the check asked last changes the provider's status.",
+            max_length=200,
+        ),
     ] = None
     askedBy: Annotated[
         str | None, Field(description="The check job's askedBy, unchanged.", max_length=200)
@@ -1099,7 +1110,7 @@ class AssistantAction(BaseModel):
     at: Annotated[
         str | None,
         Field(
-            description="remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
+            description="remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
             pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$",
         ),
     ] = None
@@ -1132,26 +1143,16 @@ class AssistantAction(BaseModel):
             max_length=120,
         ),
     ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
+        ),
+    ] = None
     folderId: Annotated[
         str | None,
         Field(
             description='search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat.',
-            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
-        ),
-    ] = None
-
-
-class AssistantActionDone(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    said: Annotated[
-        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
-    ]
-    folderId: Annotated[
-        str | None,
-        Field(
-            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
             pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
         ),
     ] = None
@@ -1775,6 +1776,12 @@ class CalendarEventInput(BaseModel):
     attendees: Annotated[list[CalendarAttendee], Field(max_length=50)]
     allDay: bool
     teams: bool
+    free: Annotated[
+        bool | None,
+        Field(
+            description="Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
+        ),
+    ] = None
 
 
 class CalendarEventUpdate(BaseModel):
@@ -12143,6 +12150,47 @@ class AssistantAnswer(BaseModel):
     ] = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class AssistantActionDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    said: Annotated[
+        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
+    ]
+    folderId: Annotated[
+        str | None,
+        Field(
+            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers."
+        ),
+    ] = None
+    noteId: Annotated[
+        NoteId | None,
+        Field(
+            description="A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers."
+        ),
+    ] = None
+
+
+class AssistantReminderPlaceholder(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    event: CalendarEventInput
+    noteId: Annotated[
+        NoteId | None,
+        Field(
+            description="A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
+        ),
+    ] = None
 
 
 class AssistantAnswerList(BaseModel):

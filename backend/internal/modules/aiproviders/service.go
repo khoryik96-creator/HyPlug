@@ -80,7 +80,9 @@ func (s *Service) Get(ctx context.Context, p authz.Principal) (State, error) {
 	return out, err
 }
 
-// Choose switches the provider the company uses. A provider needs a saved key.
+// Choose switches the provider the company uses. A provider needs a saved
+// key whose latest check did not fail (one still being checked, or not
+// checked while paid AI is paused, may be chosen).
 func (s *Service) Choose(ctx context.Context, p authz.Principal, choice string) (State, error) {
 	var out State
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -90,13 +92,17 @@ func (s *Service) Choose(ctx context.Context, p authz.Principal, choice string) 
 			return err
 		}
 		if choice != "server" && choice != "off" {
-			if _, err := q.GetProvider(ctx, choice); database.IsNoRows(err) {
+			row, err := q.LockProvider(ctx, choice)
+			if database.IsNoRows(err) {
 				return apperr.New(api.ErrorCodeAIPROVIDERNOKEY, "Save an API key for this provider first.")
 			} else if err != nil {
 				return err
 			}
+			if row.CheckStatus != nil && *row.CheckStatus == checkFailed {
+				return apperr.New(api.ErrorCodeAIPROVIDERCHECKFAILED, CheckFailedMessage(choice, row.CheckMessage))
+			}
 		}
-		if err := q.SetChoice(ctx, choice); err != nil {
+		if err := q.SetChoice(ctx, store.SetChoiceParams{Provider: choice}); err != nil {
 			return err
 		}
 		if err := audit.Record(ctx, tx, audit.Entry{
@@ -112,21 +118,27 @@ func (s *Service) Choose(ctx context.Context, p authz.Principal, choice string) 
 }
 
 // Save keeps a provider's model and, when given, a new API key (sealed; the
-// first save needs one), then queues a check of the two. A company without a
-// provider in use yet switches to this one.
+// first save needs one), then queues a check of the two. A key that cannot be
+// the provider's is refused first (KeyFormatProblem). A company without a
+// provider in use yet switches to this one, unless the provider then refuses
+// the key (checked).
 func (s *Service) Save(ctx context.Context, p authz.Principal, provider, model string, key *string) (State, error) {
 	if len(s.settings.KeysSecret) == 0 {
 		return State{}, apperr.New(api.ErrorCodeAIKEYSNOTSETUP,
 			"This server cannot store AI keys yet: ask whoever runs it to set HP_AI_KEYS_SECRET.")
 	}
-	model, key, err := CheckInput(model, key)
+	model, key, keyProblem, err := CheckInput(provider, model, key)
 	if err != nil {
 		return State{}, err
+	}
+	if keyProblem != "" {
+		return State{}, apperr.New(api.ErrorCodeAIPROVIDERKEYFORMAT, keyProblem).
+			WithDetail("fields", apperr.FieldErrors{{Field: "apiKey", Message: keyProblem}})
 	}
 	var out State
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		old, err := q.GetProvider(ctx, provider)
+		old, err := q.LockProvider(ctx, provider) // a key saved meanwhile is kept by a save of the model alone
 		switch {
 		case database.IsNoRows(err) && key == nil:
 			var errs apperr.FieldErrors
@@ -151,7 +163,7 @@ func (s *Service) Save(ctx context.Context, p authz.Principal, provider, model s
 		if choice, err := choiceIn(ctx, q); err != nil {
 			return err
 		} else if choice == "server" && !s.settings.ServerOn {
-			if err := q.SetChoice(ctx, provider); err != nil {
+			if err := s.switchTo(ctx, tx, choice, provider, &choice, ""); err != nil {
 				return err
 			}
 		}
@@ -175,19 +187,33 @@ const pausedMessage = "Paid AI is paused on this server, so no key is checked (S
 // paid AI was paused: not failed (the key may well work).
 const checkPaused = "paused"
 
+// checkOK is a key's check status when the provider answered.
+const checkOK = "ok"
+
+// checkFailed is a key's check status when the provider refused it or did
+// not answer as it should.
+const checkFailed = "failed"
+
 // queueCheck queues a check of a key, with its own ID and who asked, sent
-// back with the result so its AI use is counted once, for them. While the
-// server's paid AI is paused the key is saved unchecked ("paused"), saying why.
+// back with the result so its AI use is counted once, for them, and an older
+// check of the same key changes nothing. While the server's paid AI is
+// paused the key is saved unchecked ("paused"), saying why.
 func (s *Service) queueCheck(ctx context.Context, tx pgx.Tx, p authz.Principal, provider, model, sealed string) error {
+	q := store.New(tx)
+	checkID, askedBy := "chk_"+rand.Text(), p.UserID
+	if err := q.SetCheckID(ctx, store.SetCheckIDParams{Provider: provider, CheckID: &checkID}); err != nil {
+		return err
+	}
 	if paused, err := s.paidPaused(ctx, tx); err != nil {
 		return err
 	} else if paused {
 		status, msg := checkPaused, pausedMessage
-		_, err := store.New(tx).SaveCheck(ctx, store.SaveCheckParams{Provider: provider, SealedKey: sealed, CheckStatus: &status, CheckMessage: &msg})
+		_, err := q.SaveCheck(ctx, store.SaveCheckParams{
+			Provider: provider, SealedKey: sealed, CheckID: checkID, CheckStatus: &status, CheckMessage: &msg,
+		})
 		return err
 	}
 	name := api.AiProviderName(provider)
-	checkID, askedBy := "chk_"+rand.Text(), p.UserID
 	_, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAiproviderCheck, api.AiProviderCheckJob{
 		Provider: name, Access: api.AiAccess{Provider: name, Model: model, SealedKey: sealed}, CheckId: &checkID, AskedBy: &askedBy,
 	})
@@ -207,7 +233,7 @@ func (s *Service) Remove(ctx context.Context, p authz.Principal, provider string
 			if choice, err := choiceIn(ctx, q); err != nil {
 				return err
 			} else if choice == provider {
-				if err := q.SetChoice(ctx, "off"); err != nil {
+				if err := q.SetChoice(ctx, store.SetChoiceParams{Provider: "off"}); err != nil {
 					return err
 				}
 			}
@@ -226,7 +252,10 @@ func (s *Service) Check(ctx context.Context, p authz.Principal, provider string)
 	var out State
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		row, err := q.GetProvider(ctx, provider)
+		// Held: the key and model checked are those saved, not ones a save
+		// running at the same time is about to replace (neither's result
+		// would count, and the provider would show "Checking" for good).
+		row, err := q.LockProvider(ctx, provider)
 		if database.IsNoRows(err) {
 			return apperr.New(api.ErrorCodeAIPROVIDERNOKEY, "Save an API key for this provider first.")
 		} else if err != nil {
@@ -255,27 +284,37 @@ func (s *Service) checked(ctx context.Context, tx pgx.Tx, job jobqueue.Job) erro
 	if err := job.Decode(&r); err != nil {
 		return err
 	}
-	status := "ok"
+	status := checkOK
 	var message *string
 	switch {
 	case r.Paused != nil && *r.Paused: // queued before paid AI was paused: not asked, not failed
 		status, message = checkPaused, ptr(pausedMessage)
 	case !r.Ok:
-		status = "failed"
+		status = checkFailed
 		m := "The provider did not answer."
 		if v, err := r.Message.Get(); err == nil && v != "" {
 			m = v
 		}
-		if len(m) > 500 {
-			m = m[:500]
+		if rs := []rune(m); len(rs) > 500 { // whole characters: the cut text is saved, and shown
+			m = string(rs[:500])
 		}
 		message = &m
 	}
-	// A check of a key replaced since changes nothing (but its use counts).
-	if _, err := store.New(tx).SaveCheck(ctx, store.SaveCheckParams{
-		Provider: string(r.Provider), SealedKey: r.SealedKey, CheckStatus: &status, CheckMessage: message,
-	}); err != nil {
+	checkID := ""
+	if r.CheckId != nil {
+		checkID = *r.CheckId
+	}
+	// A check of a key replaced, or asked again, since changes nothing (but its use counts).
+	n, err := store.New(tx).SaveCheck(ctx, store.SaveCheckParams{
+		Provider: string(r.Provider), SealedKey: r.SealedKey, CheckID: checkID, CheckStatus: &status, CheckMessage: message,
+	})
+	if err != nil {
 		return err
+	}
+	if n > 0 && status != checkPaused { // message: why it failed, nil when it passed
+		if err := s.afterCheck(ctx, tx, string(r.Provider), message); err != nil {
+			return err
+		}
 	}
 	return s.recordCheck(ctx, tx, job, r)
 }

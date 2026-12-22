@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -44,6 +44,7 @@ const BOLA: HelpTopic = {
       heading: "What Bola does and does not do",
       points: [
         "Bola may offer Add note, Set reminder or Move for a candidate, and \"remind me…\" gets a Remind me card. Nothing happens until you press the card.",
+        "Every reminder Bola sets also goes on your calendar (and in Outlook when it is connected), if your role has the calendar: for 30 minutes at the time you said, else all day without making you look busy. If it could not go there, the card says so: press Add to calendar. A reminder about a candidate leaves the calendar when its note is deleted.",
         "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings or click anything for you, and it never sends anything or rejects anyone.",
         "Chat messages are kept 30 days, then deleted. Only you see your chat.",
       ],
