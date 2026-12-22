@@ -19,10 +19,14 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.3
+## 1.253.4
 
 - Recruiters can edit their own call notes again: Edit opens the call at once, even for a role that can't see the company's call sections (it then opens in HyPlug's own sections and says why).
 - In Settings › Roles & access, Edit notes and Delete notes are now two separate ticks, so you can let a role edit anyone's notes without deleting them. Every role keeps what it could do before.
+
+## 1.253.1
+
+- A company's Terms of business card is tidier: the two explanation lines under its title are gone, so it shows just the terms (or the + to add them) and the documents.
 
 ## 1.253.0
 
