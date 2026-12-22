@@ -56,7 +56,7 @@ describe("a client's benefits", () => {
     });
   });
 
-  it("shows a long value whole: it wraps in the form, and a grade's long value has a line of its own (1.252.4)", async () => {
+  it("shows a long value whole: it wraps in the form, and a grade's long value has a line of its own (1.253.1)", async () => {
     const long = "Outpatient: RM 1,200 (single) / RM 2,000 (married, incl. spouse & children); Specialist: within the outpatient limit";
     answer({
       ...saved, grades: ["Executive", "Manager"],

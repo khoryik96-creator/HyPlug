@@ -36,13 +36,19 @@ log = logging.getLogger(__name__)
 
 RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
 MAX_TEXT_CHARS = 20000  # all the API takes pasted (ReadTextMax in Go)
-MAX_ANSWER_TOKENS = 8000  # every fact in full: a grade matrix answers 3,000 tokens or more (1.252.4)
+# What the AI is given of the text: a paste as long as the API takes, with room for a pasted table's
+# cells (a tab becomes " | "); a longer file's end is not read, and the recruiter is told so.
+MAX_GIVEN_CHARS = 24000
+MAX_ANSWER_TOKENS = 8000  # every fact in full: a grade matrix answers 3,000 tokens or more (1.253.1)
 
 NO_TEXT = "There is no text in this file that Bola can read. Try a clearer picture, or paste the text."
 AI_OFF = "The AI is switched off in the AI worker, so Bola cannot read benefits."
 NOT_JSON = "Bola could not make sense of the AI's answer. Try again."
 TOO_LARGE = "The file is too large for Bola to read."
 GONE = "Bola could not get the file to read. Paste the text or drop the file again."
+TOO_LONG = (
+    "The text is longer than Bola reads at once: its end was not read. Paste the rest to Bola on its own."
+)
 COULD_NOT = "Bola could not read these benefits. Try again, or paste the text."
 
 SYSTEM = (
@@ -133,7 +139,7 @@ def prompt(payload: CompanyReadBenefitsJob, text: str) -> str:
     if payload.grades:
         parts.append("The client's grades known so far: " + ", ".join(payload.grades))
     parts.append(f"Client: {payload.companyName}")
-    parts.append("TEXT:\n" + text[:MAX_TEXT_CHARS])
+    parts.append("TEXT:\n" + text[:MAX_GIVEN_CHARS])
     return "\n\n".join(parts)
 
 
@@ -152,9 +158,12 @@ def text_of(payload: CompanyReadBenefitsJob, data: bytes, deps: Deps) -> tuple[s
 
 def reading(answer: dict[str, Any], payload: CompanyReadBenefitsJob, text: str) -> dict[str, Any]:
     """The AI's answer as the contract has it (template keys only, each once; Go checks again), with
-    what the reader's own check of it against the text found for the recruiter to look at."""
+    what the reader's own check of it against the text it was given found for the recruiter to look
+    at. A file's text past what the AI reads at once is said in one line, not fact by fact."""
     found, notes = mapped(answer, payload)
-    found["checkThese"] = checks(text, found, notes)
+    if len(text) > MAX_GIVEN_CHARS:
+        notes = [TOO_LONG, *notes]
+    found["checkThese"] = checks(text[:MAX_GIVEN_CHARS], found, notes)
     return found
 
 

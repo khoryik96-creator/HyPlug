@@ -3,7 +3,7 @@ package companies
 // What Bola read of a client's benefits (1.249.0), cleaned before it is kept:
 // only the agency's template items, each once, within the form's limits, and
 // a value per grade only for the grades read; with what the reader's own
-// check of its answer found for the recruiter to look at (1.252.4). Pure:
+// check of its answer found for the recruiter to look at (1.253.1). Pure:
 // unit tested.
 
 import (
@@ -16,7 +16,7 @@ const (
 	readRemarksMax = 2000
 	readGradeMax   = 60
 	readGradesMax  = 12
-	notPlacedMax   = 30 // as many as the AI worker keeps (1.252.4: 10 dropped facts quietly)
+	notPlacedMax   = 30 // as many as the AI worker keeps (1.253.1: 10 dropped facts quietly)
 	notPlacedChars = 500
 	checksMax      = 20
 	checkChars     = 400

@@ -75,7 +75,7 @@ describe("documents kept with a client's terms or benefits", () => {
     expect(screen.getByText(/Nothing is saved until you press Save/)).toBeTruthy();
     expect(screen.getByText("Business travel reimbursed")).toBeTruthy();
     const checks = screen.getByRole("region", { name: "Check these" });
-    expect(within(checks).getByText("RM 600 in \u201cDental: RM 400 single / RM 600 married\u201d"), "what Bola's own check found (1.252.4)").toBeTruthy();
+    expect(within(checks).getByText("RM 600 in \u201cDental: RM 400 single / RM 600 married\u201d"), "what Bola's own check found (1.253.1)").toBeTruthy();
     clearFill("comp_1");
   });
 

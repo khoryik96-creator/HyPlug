@@ -1,4 +1,4 @@
-"""A pasted table kept a table (the benefits reader, 1.252.4). A grade matrix pasted from a
+"""A pasted table kept a table (the benefits reader, 1.253.1). A grade matrix pasted from a
 spreadsheet comes with tabs between its cells, and one copied from a PDF or
 an email lines its columns up with spaces. The text is tidied before the AI
 reads it (runs of spaces become one), so its columns ran together

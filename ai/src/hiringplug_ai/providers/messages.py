@@ -125,7 +125,7 @@ class Messages:
 def _input_tokens(usage: Any) -> int:
     """The whole prompt: input_tokens leaves out the part read from or written
     to the prompt cache (DeepSeek caches every prompt it has seen), which
-    counted too little of the AI's use (1.252.4)."""
+    counted too little of the AI's use (1.253.1)."""
     return sum(
         int(getattr(usage, name, 0) or 0)
         for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")

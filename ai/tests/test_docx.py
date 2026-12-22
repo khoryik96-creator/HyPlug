@@ -259,7 +259,7 @@ def benefits_matrix() -> bytes:
 
 def test_a_benefits_table_is_read_a_row_a_line_with_every_grade_under_its_column() -> None:
     # Read for a CV, the merged cell was said once and a cell's second paragraph went to a line of
-    # its own, so the AI could not tell which grade a value was for (1.252.4).
+    # its own, so the AI could not tell which grade a value was for (1.253.1).
     result = extract(benefits_matrix(), ocr=None, grid=True)
     assert result.text is not None
     lines = result.text.split("\n")

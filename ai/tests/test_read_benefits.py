@@ -230,7 +230,7 @@ def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() 
 
 
 def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
-    # Judged on made-up lists (1.252.4): an item split over several entries, a range across grades,
+    # Judged on made-up lists (1.253.1): an item split over several entries, a range across grades,
     # hospitalisation days read as a cover, ESOS and EPF left unplaced, probation made a step.
     ai = FakeProvider(json.dumps(ANSWER))
     read(ai)
@@ -246,7 +246,7 @@ def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
 
 def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
     # Full tiers and covers make a longer answer: a grade matrix answers 3,000 tokens or more, and at
-    # 4,000 the JSON came back cut off (1.252.4).
+    # 4,000 the JSON came back cut off (1.253.1).
     assert read_benefits.MAX_ANSWER_TOKENS >= 8000
 
 
@@ -261,6 +261,29 @@ def test_the_reader_lists_what_it_left_out_for_the_recruiter_to_check() -> None:
     assert read(FakeProvider(json.dumps(ANSWER))).checkThese == [], "everything read: nothing to check"
     failed = read(FakeProvider("I cannot help with that."))
     assert failed.checkThese == []
+
+
+def test_a_file_longer_than_the_ai_reads_is_said_once_not_fact_by_fact() -> None:
+    # A long handbook dropped as a text file: the AI is given its start, so the facts after that
+    # are one line to check, not twenty lines of amounts it never saw.
+    extra = "".join(f"Allowance {i}: RM {100 + i} a month\n" for i in range(40))
+    long = (PASTED + "\n") * 300
+    long = long[: read_benefits.MAX_GIVEN_CHARS - 10] + "\n" + extra
+    ai = FakeProvider(json.dumps(ANSWER))
+    got = read(ai, data=long.encode())
+    assert "Allowance 0" not in ai.calls[0][1]
+    assert got.checkThese == [read_benefits.TOO_LONG]
+
+
+def test_a_pasted_spreadsheet_as_long_as_the_api_takes_reaches_the_ai_whole_in_cells() -> None:
+    # Tabs become " | ", so the paste grows past 20,000 characters: none of it may be cut.
+    row = "Outpatient\tRM1,200\tRM1,800\tRM2,400\tRM3,000\n"
+    paste = row * (read_benefits.MAX_TEXT_CHARS // len(row))
+    paste = paste[: read_benefits.MAX_TEXT_CHARS - 12] + "\nLAST\tROW-END"
+    ai = FakeProvider(json.dumps(ANSWER))
+    got = read(ai, data=paste.encode())
+    assert "LAST | ROW-END" in ai.calls[0][1]
+    assert read_benefits.TOO_LONG not in got.checkThese
 
 
 def test_what_to_check_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:

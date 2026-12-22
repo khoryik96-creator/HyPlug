@@ -1,4 +1,4 @@
-"""The benefits reader checks its own answer (1.252.4), in code, with no
+"""The benefits reader checks its own answer (1.253.1), in code, with no
 second AI call: every amount, percentage, multiple of salary and number of
 days, weeks, months or years in the client's text should be somewhere in
 what was read (an item's value, remarks or a grade's value, a step, or not

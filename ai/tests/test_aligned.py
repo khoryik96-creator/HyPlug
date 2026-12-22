@@ -21,7 +21,7 @@ Car allowance           -                   RM900 per month     RM1,600 per mont
 
 def test_columns_lined_up_with_spaces_are_read_as_cells() -> None:
     # Tidied as before, "Outpatient RM1,200 (single) / RM1,800 (single) / As charged" put the
-    # Manager's figure under the Executive (1.252.4).
+    # Manager's figure under the Executive (1.253.1).
     lines = clean_text(as_cells(MATRIX)).split("\n")
     assert lines == [
         "ITEM | EXECUTIVE | MANAGER | SENIOR MANAGER",

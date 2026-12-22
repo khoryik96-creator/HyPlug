@@ -1,7 +1,7 @@
 """What the AI answered of a client's benefits, mapped to the contract
 (company.read_benefits; Go cleans it again). Pure: unit tested.
 
-Nothing the AI read is dropped quietly (1.252.4):
+Nothing the AI read is dropped quietly (1.253.1):
 - An item written twice (the AI sometimes splits one item into several
   entries) is joined into one, never cut down to its first entry.
 - A value per grade stands for the value (the form keeps one or the other):
@@ -13,8 +13,9 @@ Nothing the AI read is dropped quietly (1.252.4):
 - A value longer than the form takes moves its last parts to the remarks;
   what still runs past a limit is cut, and said (the notes, shown to the
   recruiter as "Check these").
-- Remarks repeating the value, or a not-placed fact already in an item, are
-  left out.
+- Remarks repeating the value, or a grade's own value when they name that
+  grade ("max 18 days (Executive)"), and a not-placed fact already in an
+  item, are left out.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ JOIN = "; "
 _DASH = re.compile(r"^[\s\-\u2010-\u2015\u2212]*$")
 _PARTS = re.compile(r";\s+|\s*\n+\s*")
 _WORDS = re.compile(r"[a-z]+|\d+(?:[.,]\d+)*")
+_GRADE_NAMED = re.compile(r"\s*\(([^()]{1,60})\)\s*$")  # "max 18 days (Executive)"
 _ALL_GRADES = re.compile(r"\b(?:all|every|each)\s+(?:grades?|staff|employees)\b", re.IGNORECASE)
 
 
@@ -130,16 +132,40 @@ def _fit_value(value: str | None, remarks: str | None) -> tuple[str | None, str 
     return JOIN.join(kept), _joined([*parts, remarks or ""])
 
 
-def _without_repeats(remarks: str | None, said: list[str]) -> str | None:
-    """The remarks without the parts the value (or a grade's value) already says."""
+def _named(name: str, grades: list[str]) -> list[str]:
+    """The grades a remark's closing "(...)" names: all of them, or the one it names or begins
+    ("Manager" for "Manager (M1-M2)"); none when it names no grade, or more than one could be meant."""
+    n = _one_line(name)
+    if _ALL_GRADES.fullmatch(n) or n.lower() == "all":
+        return list(grades)
+    said = _words(n)
+    hits = [g for g in grades if g.lower() == n.lower()]
+    hits = hits or [g for g in grades if said and _words(g)[: len(said)] == said]
+    return hits if len(hits) == 1 else []
+
+
+def _says(part: str, text: str) -> bool:
+    bare = re.sub(r"^\[?[^:\]]{1,60}[:\]]\s*", "", part)  # "Executive: 14 days" against Executive's value
+    return _within(part, text) or (bare != part and _within(bare, text))
+
+
+def _without_repeats(
+    remarks: str | None, said: list[str], by_grade: dict[str, str] | None = None
+) -> str | None:
+    """The remarks without the parts the value (or a grade's value) already says. A part naming its
+    grade ("max 18 days (Executive)") goes only when that grade's own value says it."""
     if remarks is None:
         return None
+    grades = by_grade or {}
     kept: list[str] = []
     for part in (p.strip() for p in _PARTS.split(remarks)):
         if not part:
             continue
-        bare = re.sub(r"^\[?[^:\]]{1,60}[:\]]\s*", "", part)  # "Executive: 14 days" against Executive's value
-        if any(_within(part, s) or (bare != part and _within(bare, s)) for s in said if s):
+        if any(_says(part, s) for s in said if s):
+            continue
+        end = _GRADE_NAMED.search(part)
+        named = _named(end.group(1), list(grades)) if end and grades else []
+        if named and all(_says(part[: end.start()], grades[g]) for g in named):
             continue
         kept.append(part)
     return _joined(kept)
@@ -208,7 +234,8 @@ def _benefit(
         if not (remark and _within(value, remark)):
             remark = _joined([_unsaid(value, grades, [x["value"] for x in by_grade]) or "", remark or ""])
         value = None
-    remark = _without_repeats(remark, [value or "", *(x["value"] for x in by_grade)])
+    own = {x["grade"]: x["value"] for x in by_grade}
+    remark = _without_repeats(remark, [value or "", *own.values()], own)
     value, remark = _fit_value(value, remark)
     value = notes.cut(value, VALUE_MAX, f"{label}: the value")
     remark = notes.cut(remark, REMARKS_MAX, f"{label}: the remarks")

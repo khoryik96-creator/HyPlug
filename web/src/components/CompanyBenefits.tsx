@@ -23,7 +23,7 @@ const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocess
 const APPLIES: { value: boolean | null; label: string }[] = [{ value: true, label: "Yes" }, { value: false, label: "No" }, { value: null, label: "Not known" }];
 const appliesLabel = (a: boolean | null) => APPLIES.find((x) => x.value === a)?.label ?? "Not known";
 const textOrNull = (s: string) => (s.trim() === "" ? null : s);
-/** A grade's value longer than this has a line of its own in the Benefits view, not a pill (1.252.4). */
+/** A grade's value longer than this has a line of its own in the Benefits view, not a pill (1.253.1). */
 const LONG_GRADE_VALUE = 40;
 
 export function CompanyBenefits({ companyId, companyName, permissions }: { companyId: string; companyName: string; permissions: Permission[] }) {

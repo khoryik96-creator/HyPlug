@@ -18,7 +18,7 @@ Mechanism (from CV Studio):
   a soft line break (Shift+Enter) a new line, as a PDF of the same page reads.
 - A layout nested more than 32 levels deep fails with a clear message rather
   than being read partly.
-- Grid mode (a table of values, e.g. benefits by grade, 1.252.4): every row is
+- Grid mode (a table of values, e.g. benefits by grade, 1.253.1): every row is
   one line of its columns, a cell's own lines joined by "; ", and a cell merged
   across columns is read under each column it spans, so a value shared by two
   grades is not taken for the next grade's. Columns typed with tabs or lined up

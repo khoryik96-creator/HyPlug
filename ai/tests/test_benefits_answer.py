@@ -250,3 +250,29 @@ def test_what_runs_past_the_form_is_cut_and_said() -> None:
     assert notes == [
         "Special benefits: the remarks ran past the 2,000 characters the form takes, so its end was cut"
     ]
+
+
+def test_remarks_naming_a_grade_go_when_that_grades_own_value_says_it() -> None:
+    # Northwind's grade matrix: the AI repeated each grade's leave in the remarks, "(Executive)" after it.
+    grades = ["Executive (E1-E3)", "Manager (M1-M2)"]
+    answer = {
+        "grades": grades,
+        "benefits": [
+            {
+                "key": "annual_leave",
+                "byGrade": [
+                    {"grade": grades[0], "value": "14 days; +1 day every 2 yrs of service, max 18 days"},
+                    {"grade": grades[1], "value": "18 days; +1 day every 2 yrs of service, max 22 days"},
+                ],
+                "remarks": "+1 day every 2 yrs of service, max 18 days (Executive); "
+                "+1 day every 2 yrs of service, max 22 days (Manager); "
+                "max 18 days (Manager); carry forward 5 days (all grades); "
+                "forfeited if not taken by 31 Mar (Senior); pro-rated in the year of joining",
+            }
+        ],
+    }
+    leave = item(read(answer, grades)[0], "annual_leave")
+    assert leave["remarks"] == (
+        "max 18 days (Manager); carry forward 5 days (all grades); "
+        "forfeited if not taken by 31 Mar (Senior); pro-rated in the year of joining"
+    ), "only what the named grade's own value says goes: the rest is kept, never lost"
