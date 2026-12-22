@@ -94,9 +94,10 @@ async function sampled(op, tabId, kind, sampleKind) {
 async function checkedRead(op, tabId, kind, value, took) {
   const why = globalThis.hyplugReadChecks.right(kind, value);
   if (why && (took.served || took.rescued)) return null;
-  const sampleKind = why ? 'doubted' : took.rescued ? 'rescued' : 'worked';
-  const sample = await sampled(op, tabId, kind, sampleKind);
-  await globalThis.hyplugPageLocations.note(kind, true, sample, {took, rescued: took.rescued, doubted: !!why});
+  const pages = globalThis.hyplugPageLocations, sampleKind = why ? 'doubted' : took.rescued ? 'rescued' : 'worked';
+  // HyPlug checks its next fixes on the pages a read worked on: never one read with a fix it is only trying.
+  const sample = !why && pages.trying(took) ? null : await sampled(op, tabId, kind, sampleKind);
+  await pages.note(kind, true, sample, {took, rescued: took.rescued, doubted: !!why});
   return value;
 }
 

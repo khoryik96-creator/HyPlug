@@ -20,10 +20,12 @@
  *   dropped: {trial: until}, streak: {trial: n}, trialReads: {trial: {n,
  *   first}}, baselineAt: {read: ms}, rescuedAt: {read: day}, doubtedAt:
  *   {read: day}}) and hyplugFindTable (the table, for a tab's own scripts).
- * - outcome(): how a read went for each fix it used (worked, failed, fell
- *   back), counted for HyPlug; a trial that fails 3 reads in a row is dropped
- *   here for 6 hours (told once as dropped); HyPlug hears of a trial after 5
- *   of its reads or 10 minutes.
+ * - outcome(): how a read went for each fix it used (worked, failed, or fell
+ *   back: wrong with the fix, right with the companion's own), counted for
+ *   HyPlug; a page that did not need a fix says nothing of it (LinkedIn
+ *   often changes a page for some people first); a trial that fails 3 reads
+ *   in a row is dropped here for 6 hours (told once as dropped); HyPlug
+ *   hears of a trial after 5 of its reads or 10 minutes.
  */
 (() => {
   const LOCAL = 'hyplugHealLocal';
@@ -63,6 +65,12 @@
   /** A trial's fixes: its own id and every entry's. */
   const trialFixes = trial => new Set([trial?.id, ...(trial?.fixed || []).map(e => e.fix)].filter(Boolean));
   const running = (trial, state, now) => !!trial && Date.parse(trial.until) > now && !((state.dropped[trial.id] || 0) > now);
+
+  /** Whether a read used (took.fixes, linkedinfind.js take) a fix HyPlug has not applied: one it is only trying, or took back meanwhile. */
+  function tried(took, saved) {
+    const applied = new Set((saved?.heal?.fixed || []).map(e => e.fix));
+    return Object.entries(took?.fixes || {}).some(([fix, how]) => how === 'used' && !applied.has(fix));
+  }
 
   /** The table to use now ({find, served, stamp}): see above. */
   function effective(saved, state = local, now = Date.now()) {
@@ -125,20 +133,20 @@
   /**
    * Counts how a read went for each fix it used (took.fixes, linkedinfind.js take): result 'worked', 'failed' or
    * 'fellBack' (the read worked once the companion's own were used: the fixes it used are suspended here for 24 hours).
-   * A fix fallen back from in the page counts as fell back. Returns {tell}: HyPlug should hear of its trial now.
+   * A read that worked where a fix found nothing right at any place (the companion's own did) did not need it: it says
+   * nothing of the fix, for or against. Returns {tell}: HyPlug should hear of its trial now.
    */
   async function outcome(counts, took, read, result, saved, now = Date.now()) {
     await loaded;
     const fixes = plain(took?.fixes) ? took.fixes : {};
-    const ids = Object.keys(fixes).filter(f => /^cfx_[0-9a-hjkmnp-tv-z]{26}$/.test(f));
+    const ids = Object.keys(fixes).filter(f => /^cfx_[0-9a-hjkmnp-tv-z]{26}$/.test(f) && (fixes[f] === 'used' || result === 'failed'));
     if (!ids.length) return {tell: false};
     counts.fixes ||= {};
     for (const fix of ids) {
-      const r = result === 'fellBack' || fixes[fix] === 'fellBack' ? 'fellBack' : result;
       const f = counts.fixes[fix] || (counts.fixes[fix] = {reads: {}});
       const c = f.reads[read] || (f.reads[read] = {worked: 0, failed: 0, fellBack: 0});
-      c[r] = Math.min(c[r] + 1, 100000);
-      if (result === 'fellBack' && fixes[fix] === 'used') local.suspended[fix] = now + MS.suspend;
+      c[result] = Math.min(c[result] + 1, 100000);
+      if (result === 'fellBack') local.suspended[fix] = now + MS.suspend;
     }
     let tell = false;
     const trial = saved?.heal?.trial;
@@ -162,5 +170,5 @@
     return {tell};
   }
 
-  globalThis.hyplugHeal = {effective, table, wants, outcome, ownValue, same, LOCAL, MS, local: () => local, loaded};
+  globalThis.hyplugHeal = {effective, table, wants, outcome, tried, ownValue, same, LOCAL, MS, local: () => local, loaded};
 })();

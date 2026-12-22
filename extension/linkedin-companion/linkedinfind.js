@@ -393,12 +393,13 @@
 
   /**
    * How this read found its places since the last take ({tiers, fixes, rescued, served}); starts the next read's. fixes:
-   * each served fix used, or fellBack when at one of its places more finds fell back from it than used it (one odd
-   * card of ten is not the fix's fault).
+   * each served fix used at one of its places, or fellBack when at every one more finds fell back from it than used it
+   * (one odd card of ten is not the fix's fault): the page did not need it, as while LinkedIn still shows some people
+   * the page as it was.
    */
   function take() {
     const {tiers, tally, rescued, served: relied} = taken, fixes = {};
-    for (const c of tally.values()) if (fixes[c.fix] !== 'fellBack') fixes[c.fix] = c.fellBack > c.used ? 'fellBack' : 'used';
+    for (const c of tally.values()) if (fixes[c.fix] !== 'used') fixes[c.fix] = c.fellBack > c.used ? 'fellBack' : 'used';
     taken = fresh();
     stale = true;
     return {tiers, fixes, rescued, served: relied};

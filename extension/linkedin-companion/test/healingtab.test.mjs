@@ -61,12 +61,27 @@ test('a trial that finds nothing right is passed over for the fix HyPlug applied
   const c = companion({html: () => about(title), heal: {fixed: [applied], trial}});
   assert.deepEqual(values(await c.read()), READ);
   assert.deepEqual(plain(c.pages.counts().reads), {company_about: {worked: 1, failed: 0}}, 'nothing rescued by a generic recipe');
-  assert.deepEqual(plain(c.pages.healCounts().fixes), {
-    [TRIAL]: {reads: {company_about: {worked: 0, failed: 0, fellBack: 1}}}, [FIX]: {reads: {company_about: {worked: 1, failed: 0, fellBack: 0}}}});
-  // The page as it was before: neither is needed, the companion's own reads it.
+  assert.deepEqual(plain(c.pages.healCounts().fixes), {[FIX]: {reads: {company_about: {worked: 1, failed: 0, fellBack: 0}}}}, 'only the one it needed');
+  // The page as it was before, which LinkedIn still shows some people: neither is needed, and it is held against neither.
   const before = companion({heal: {fixed: [applied], trial}});
   assert.deepEqual(values(await before.read()), READ);
-  assert.deepEqual(Object.values(plain(before.pages.healCounts().fixes)).map(f => f.reads.company_about.fellBack), [1, 1]);
+  assert.deepEqual(plain(before.pages.counts().reads), {company_about: {worked: 1, failed: 0}});
+  assert.deepEqual(plain(before.pages.healCounts().fixes), {});
+});
+
+test('a page read with a fix HyPlug is only trying is not sent as one that works: the next fix would be checked on it', async () => {
+  const title = '<div><div data-test-id="org-title">Contoh Logistik Sdn Bhd</div></div>';
+  const named = recipe({find: '[data-test-id="org-title"]'}, {keep: 'visible'});
+  const sent = async heal => {
+    const c = companion({html: () => about(title), heal: {baseline: ['company_about'], ...heal}});
+    assert.deepEqual(values(await c.read()), READ);
+    return plain(c.pages.healCounts().samples).map(s => [s.read, s.kind, 'about.name' in s.found]);
+  };
+  assert.deepEqual(await sent({trial: {id: TRIAL, until: hours(1), fixed: [fixOf('about.name', named, TRIAL)]}}), []);
+  assert.deepEqual(await sent({fixed: [fixOf('about.name', named)]}), [['company_about', 'worked', true]], 'once kept, it is');
+  const heal = companion({html: () => '', heal: {}}).b.context.hyplugHeal;
+  assert.equal(heal.tried({fixes: {[TRIAL]: 'used'}}, {heal: {fixed: [], trial: null}}), true, 'nor one read with a fix taken back while the page was read');
+  assert.equal(heal.tried({fixes: {[TRIAL]: 'fellBack'}}, {heal: {fixed: [], trial: null}}), false, 'the companion\'s own way read it');
 });
 
 const OTHER = '<section><h2>Commitments</h2></section>'; // a heading of the page's that names something, not the company

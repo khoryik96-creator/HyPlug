@@ -193,6 +193,9 @@
     return healing() && READ.test(read) && globalThis.hyplugHeal.wants(read, kind, saved);
   }
 
+  /** Whether a read (how its places were found, HyplugFind.take) used a fix HyPlug has not applied, only tried. */
+  const trying = took => globalThis.hyplugHeal.tried(took, saved);
+
   // A sample kept for HyPlug (1.26.0): one per read (a failed one is never replaced by another kind), 4 reads at most.
   function keepSample(read, sample) {
     const waiting = healed.samples.find(s => s.read === read);
@@ -303,6 +306,6 @@
   // When the worker starts: HyPlug asked (if it has an open tab), so a change there is used at once.
   void loaded.then(() => refresh()).catch(() => undefined);
 
-  globalThis.hyplugPageLocations = {refresh, table, sync, give, ownOnly, forget, off, refuseIfOff, offNow, note, wants, sampleOf, readOf, ACTIONS, OFF,
+  globalThis.hyplugPageLocations = {refresh, table, sync, give, ownOnly, forget, off, refuseIfOff, offNow, note, wants, trying, sampleOf, readOf, ACTIONS, OFF,
     counts: () => counts, healCounts: () => healed, saved: () => saved};
 })();

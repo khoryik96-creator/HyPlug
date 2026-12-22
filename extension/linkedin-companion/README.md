@@ -142,10 +142,13 @@ a read gave is checked too (`readchecks.js`): a read that relied on a fix or a
 generic recipe and does not look right gives nothing and counts as failed; one
 that used only the companion's own is kept, counted as doubted. To a HyPlug with
 healing, the companion tells rescued and doubted reads, up to 4 page samples
-(with which node each place found), and how each fix did; to an older one,
-exactly what it told before. A page sample now names no company (`/company/*`),
-marks what is not drawn (`hidden`), and keeps the About page's labels only for a
-HyPlug that takes them (`samplewords.json` `words2`).
+(with which node each place found; never of a page read with a fix that is only
+being tried: the next fix is checked on them), and how each fix did (a page that
+did not need one says nothing of it: LinkedIn often changes a page for some
+people first); to an older one, exactly what it told before. A page sample now
+names no company (`/company/*`), marks what is not drawn (`hidden`), and keeps
+the About page's labels only for a HyPlug that takes them (`samplewords.json`
+`words2`).
 
 **1.25.2: a company's details are read from LinkedIn's newer About page.**
 That page names the company in its top card's heading, not a page heading, and

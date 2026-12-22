@@ -124,6 +124,26 @@ test('one odd card of ten is not the fix\'s fault; most of them falling back is'
   assert.deepEqual(read(n => n !== 4), {[FIX]: 'fellBack'});
 });
 
+test('a fix used at one of its places is used, though the companion\'s own way found another of them', async () => {
+  const w = bundlePage('<main><p class="name">Northwind Trading</p><p class="old">Freight, Shah Alam</p></main>');
+  const F = w.HyplugFind, served = s => ({fix: FIX, tier: 'fixed', value: {selectors: [s]}});
+  F.use({...F.DEFAULTS, 'company.cardSubtitle': ['.old']}, {served: {'company.cardName': served('.name'), 'company.cardSubtitle': served('.gone')}});
+  assert.equal(F.one(w.document, 'company.cardName')?.className, 'name');
+  assert.equal(F.one(w.document, 'company.cardSubtitle')?.className, 'old');
+  assert.deepEqual(plain(F.take()).fixes, {[FIX]: 'used'});
+});
+
+test('a read that worked without a fix says nothing of it; one that failed counts against it whatever it found', async () => {
+  const c = companion({heal: {fixed: [fixOf('about.name')]}});
+  await settle(20);
+  const took = {fixes: {[FIX]: 'fellBack'}, rescued: false, served: false};
+  await c.pages().note('company_about', true, null, {took});
+  assert.deepEqual(plain(c.pages().healCounts().fixes), {});
+  await c.pages().note('company_about', false, null, {took});
+  await settle(10);
+  assert.deepEqual(c.told.at(-1).fixes, [{fix: FIX, reads: [{read: 'company_about', worked: 0, failed: 1, fellBack: 0}]}]);
+});
+
 test('what is pressed, scrolled, typed in or sent is never served: not in a generated file (version over 1000), not in a heal block', async () => {
   const w = bundlePage('<main></main>');
   const F = w.HyplugFind;
