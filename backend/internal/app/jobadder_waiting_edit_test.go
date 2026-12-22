@@ -351,6 +351,8 @@ func TestJobAdderContactsAreSortedAsEdited(t *testing.T) {
 
 	assert.Equal(t, "check", bucket(a.edit(admin, arif, setTo("position", "HR Manager", "phone", "03-5555 1102"))), "what the rules do not read")
 	assert.Equal(t, "unsorted", bucket(a.edit(admin, arif, setTo("email", "arif@northwind.example"))))
+	assert.Equal(t, "check", bucket(a.edit(admin, arif, nil, "email")), "put back before Sort contacts: as sorted already")
+	a.edit(admin, arif, setTo("email", "arif@northwind.example"))
 	l, _ := a.waiting(admin, url.Values{"entity": {"contacts"}, "bucket": {"unsorted"}})
 	assert.Equal(t, []string{"Arif Rahman"}, waitingNames(l))
 	// Make live by bucket waits for them to be sorted.
@@ -363,7 +365,9 @@ func TestJobAdderContactsAreSortedAsEdited(t *testing.T) {
 	report := a.scoreJobAdderContacts(tenant.ID, false)
 	assert.Equal(t, 54, report.Scored)
 	assert.Equal(t, "keep", bucket(a.opened(admin, arif)), "an address at their company")
-	assert.Equal(t, "check", bucket(a.edit(admin, arif, nil, "email")), "as JobAdder sent it, it was sorted already")
+	assert.Equal(t, "unsorted", bucket(a.edit(admin, arif, nil, "email")), "sorted by the address put back since")
+	a.scoreJobAdderContacts(tenant.ID, false)
+	assert.Equal(t, "check", bucket(a.opened(admin, arif)))
 	_, err = a.modules.Jobadder.Release(context.Background(), jobadder.ReleaseOptions{Tenant: tenant.ID, Buckets: []string{"check"}})
 	require.NoError(t, err)
 	assert.NotEmpty(t, recordTarget(t, tenant.ID, "contacts", "1102"))
