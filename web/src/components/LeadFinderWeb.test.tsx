@@ -33,13 +33,13 @@ const suggestion = (over: Partial<Schemas["LeadTitleSuggestion"]> = {}): Schemas
   error: null, createdAt: "2026-12-09T02:00:00Z", ...over,
 });
 
-function reads(runs: Schemas["LeadRun"][], one: Schemas["LeadRun"] = run()) {
+function reads(runs: Schemas["LeadRun"][], one: Schemas["LeadRun"] = run(), suggested = suggestion()) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/candidates/{candidateId}") return Promise.resolve(ok(aina));
     if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: [cv] }));
     if (path === "/v1/lead-finder/runs") return Promise.resolve(ok({ items: runs }));
     if (path === "/v1/lead-finder/runs/{leadRunId}") return Promise.resolve(ok(one));
-    if (path === "/v1/lead-finder/title-suggestions/{leadTitleSuggestionId}") return Promise.resolve(ok(suggestion()));
+    if (path === "/v1/lead-finder/title-suggestions/{leadTitleSuggestionId}") return Promise.resolve(ok(suggested));
     return Promise.reject(new Error(`unexpected GET ${path}`));
   }) as never);
 }
@@ -70,6 +70,18 @@ describe("lead finder: AI titles and the internet", () => {
     await waitFor(() => { expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "CV" }).value).toBe("doc_read"); });
     fireEvent.click(screen.getByRole("button", { name: "✨ Suggest titles with AI" }));
     expect(await screen.findByText(/Suggesting titles needs the AI/)).toBeTruthy();
+  });
+
+  it("links Settings > AI provider when the company's AI key was refused", async () => {
+    const failed = suggestion({ status: "failed", titles: [], keywords: [], error: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)" });
+    reads([], run(), failed);
+    vi.spyOn(api, "POST").mockResolvedValue(ok(failed));
+    renderWithClient(<LeadFinder permissions={FINDER} candidateId={aina.id} />);
+    await waitFor(() => { expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "CV" }).value).toBe("doc_read"); });
+    fireEvent.click(screen.getByRole("button", { name: "✨ Suggest titles with AI" }));
+    const link = await screen.findByRole("link", { name: "Settings > AI provider" });
+    expect(link.getAttribute("href")).toBe("#/ai-provider");
+    expect(link.closest("p")?.textContent).toBe("Your company's AI key was refused (an owner or admin can fix it in Settings > AI provider).");
   });
 
   it("shows the internet's ads after the company's own and saves one for the candidate", async () => {

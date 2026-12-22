@@ -4,10 +4,11 @@
 // last four characters. Owners also choose whether the AI checks new CVs
 // against open jobs by itself, and how many a day.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Permission, type Schemas, unwrap } from "../api/client";
 import { assistantKey } from "../api/keys";
+import { ended, withoutSettingsPointer } from "../components/AiError";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
 import { AiAutoCheck } from "./AiAutoCheck";
@@ -43,7 +44,12 @@ export function AiProvider({ permissions = [] }: { permissions?: Permission[] })
     mutationFn: async (provider: Schemas["AiProviderChoice"]) => unwrap(await api.PUT("/v1/ai-providers", { body: { provider } })),
     onSuccess: saved,
   });
+  // Saving, checking or removing a key may be just what a refused choice asked for: it is not said any more.
+  const cardSaved = async (st: Providers) => { choose.reset(); await saved(st); };
   const st = state.data;
+  // A check's answer can switch the provider in use (off a refused key, on to one that works): the assistant follows.
+  const active = st?.active;
+  useEffect(() => { if (active) void queryClient.invalidateQueries({ queryKey: assistantKey }); }, [active, queryClient]);
   return (
     <main className="ai-settings">
       <h2>AI provider</h2>
@@ -66,7 +72,7 @@ export function AiProvider({ permissions = [] }: { permissions?: Permission[] })
             <p className="warning" role="alert">This server cannot store API keys yet: HP_AI_KEYS_SECRET must be set.</p>
           )}
           <div className="ai-providers">
-            {st.providers.map((p) => <ProviderCard key={p.provider} entry={p} active={st.active === p.provider} disabled={!st.keysSupported} onSaved={saved} />)}
+            {st.providers.map((p) => <ProviderCard key={p.provider} entry={p} active={st.active === p.provider} disabled={!st.keysSupported} onSaved={cardSaved} />)}
           </div>
           {permissions.includes("matching:manage") && <AiAutoCheck />}
         </>
@@ -102,6 +108,8 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
     })),
     onSuccess: async (st) => { setKey(""); await onSaved(st); },
   });
+  // A key that cannot be this provider's is refused at once, saying why (the server's words).
+  const badKey = save.error instanceof ApiError && save.error.code === "AI_PROVIDER_KEY_FORMAT";
   const check = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/ai-providers/{aiProvider}/check", path)),
     onSuccess: onSaved,
@@ -118,18 +126,20 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
         <h3>{info.label}{info.maker !== info.label && <span className="muted small"> {info.maker}</span>}</h3>
         <Status entry={entry} active={active} />
       </div>
-      {entry.check?.status === "failed" && entry.check.message && <p className="warning small">{sentence(entry.check.message)}</p>}
+      {entry.check?.status === "failed" && <CheckFailed entry={entry} active={active} />}
       {entry.check?.status === "paused" && entry.check.message && <p className="muted small">{sentence(entry.check.message)}</p>}
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div className="field">
           <label htmlFor={`${listId}-model`}>Model</label>
-          <input id={`${listId}-model`} required list={listId} value={model} disabled={disabled} onChange={(e) => { setModel(e.target.value); }} />
+          <input id={`${listId}-model`} required list={listId} value={model} disabled={disabled}
+            onChange={(e) => { setModel(e.target.value); if (save.isError) save.reset(); }} />
           <datalist id={listId}>{info.models.map((m) => <option key={m} value={m} />)}</datalist>
         </div>
         <div className="field">
           <label htmlFor={`${listId}-key`}>{hasKey ? `API key (saved: ${entry.keyHint ?? ""})` : "API key"}</label>
           <input id={`${listId}-key`} type="password" required={!hasKey} autoComplete="off" spellCheck={false} value={key} disabled={disabled}
-            onChange={(e) => { setKey(e.target.value); }} />
+            aria-invalid={badKey || undefined} aria-describedby={badKey ? `${listId}-error` : undefined}
+            onChange={(e) => { setKey(e.target.value); if (save.isError) save.reset(); }} />
         </div>
         <div className="row spread">
           <a href={info.keysAt} target="_blank" rel="noreferrer">Get a key</a>
@@ -150,8 +160,23 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
           </span>
         </div>
       </form>
-      <ErrorMessage error={save.error ?? check.error ?? remove.error} />
+      <div id={`${listId}-error`}><ErrorMessage error={save.error ?? check.error ?? remove.error} fields /></div>
     </section>
+  );
+}
+
+/** Why the key's check failed, plainly: a refused key says so, and where a working one comes from; a wrong model, that it is changed here. */
+function CheckFailed({ entry, active }: { entry: Entry; active: boolean }) {
+  const info = PROVIDERS[entry.provider];
+  const why = withoutSettingsPointer(entry.check?.message ?? "the provider did not answer");
+  // Check asks again about what is saved: a corrected model has to be saved first.
+  if (why.includes("does not offer the model")) return <p className="warning small">{ended(sentence(why))} Change it below and save.</p>;
+  if (!why.includes("refused")) return <p className="warning small">{ended(sentence(why))}</p>;
+  return (
+    <p className="warning small">
+      {info.label} refused this key{active ? "" : ", so it is not used"}. Copy a working key from{" "}
+      <a href={info.keysAt} target="_blank" rel="noreferrer">{new URL(info.keysAt).host}</a>, paste it below and save.
+    </p>
   );
 }
 

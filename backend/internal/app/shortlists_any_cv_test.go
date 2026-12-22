@@ -1,6 +1,6 @@
 package app_test
 
-// Any CV of a candidate may go on a client link (1.253.16): one HyPlug made,
+// Any CV of a candidate may go on a client link (1.253.18): one HyPlug made,
 // one edited in it, or one uploaded, their own included. What each one shows
 // is said before the link is made, by the same rule that makes it.
 

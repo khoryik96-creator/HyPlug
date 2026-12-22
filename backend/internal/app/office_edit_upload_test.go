@@ -126,7 +126,7 @@ func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedInItsPlace(t *test
 		   AND changes::text NOT LIKE '%Regional Logistics%'`, c.Id, saved, up.Id).Scan(&audited))
 	assert.Equal(t, 1, audited, "audited, with no CV text")
 
-	// It goes to a client like any CV of theirs (1.253.16; before, it was
+	// It goes to a client like any CV of theirs (1.253.18; before, it was
 	// refused as "not a formatted CV made by HyPlug"), and is said to be an
 	// edit of an uploaded one.
 	created, link := a.makeShortlist(token, sj.job.Id, map[string]any{"candidates": []any{

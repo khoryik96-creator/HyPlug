@@ -1,4 +1,4 @@
-// Help on a client link with any of a candidate's CVs (1.253.16), a section of
+// Help on a client link with any of a candidate's CVs (1.253.18), a section of
 // "Jobs and the pipeline" (topicsRecruiting.ts).
 import type { HelpSection } from "./help";
 

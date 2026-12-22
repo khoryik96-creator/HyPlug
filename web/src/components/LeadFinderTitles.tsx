@@ -5,6 +5,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { AiError } from "./AiError";
+import { sentence } from "./AiNotice";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Suggestion = Schemas["LeadTitleSuggestion"];
@@ -41,7 +43,7 @@ export function LeadFinderTitles({ candidateId, documentId, targetRole, countrie
         <span className="muted small">Only the CV&apos;s job titles, skills and years go to the AI: never names, contacts, employers or pay.</span>
       </div>
       <ErrorMessage error={ask.error ?? suggestion.error} />
-      {s?.status === "failed" && <p className="error small">{s.error ?? "The AI could not suggest titles."}</p>}
+      {s?.status === "failed" && <p className="error small"><AiError text={sentence(s.error ?? "The AI could not suggest titles")} /></p>}
       {s?.status === "done" && (
         <fieldset className="finder-chips">
           <legend>AI-suggested titles <span className="muted small">(ticked ones are searched too)</span></legend>

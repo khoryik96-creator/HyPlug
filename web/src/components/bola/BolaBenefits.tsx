@@ -5,6 +5,7 @@ import { api, type Permission, unwrap } from "../../api/client";
 import { keepCompanyDocument, readCompanyBenefits } from "../../api/files";
 import { companyKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
+import { AiError } from "../AiError";
 import { companyDocumentsKey } from "../CompanyDocuments";
 import { useFieldSettings } from "../useFieldSettings";
 import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
@@ -148,7 +149,7 @@ function ReadingAnswer({ company, readingId, file, permissions }: { company: Com
   if (reading.error) return <p className="warning">{messageOf(reading.error)}</p>;
   if (gaveUp && (!r || r.status === "reading")) return <p className="warning">{TOO_LONG}</p>;
   if (!r || r.status === "reading") return <p className="bola-typing" role="status"><span className="visually-hidden">Reading…</span><i /><i /><i /></p>;
-  if (r.status === "failed") return <p className="warning">Bola could not read these benefits: {r.error}</p>;
+  if (r.status === "failed") return <p className="warning">Bola could not read these benefits: <AiError text={r.error} /></p>;
   const canSave = permissions.includes("companies:update");
   const filled = [...r.benefits.map((b) => fs.label("company_benefits", b.key)), ...r.preOffer.map((s) => fs.label("pre_offer_process", s.key))];
   const keep = () => {
