@@ -94,7 +94,7 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 			if j.Title != nil {
 				title = cut(*j.Title, 200)
 			}
-			in := JobIn{CompanyID: companyID, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: JobStatus(j.SourceStatus, j.Active),
+			in := JobIn{CompanyID: companyID, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: j.Status,
 				SourceStatus: j.SourceStatus, Location: j.Location, Description: j.Description, CreatedAt: j.CreatedAt}
 			if newID, newVersion, changed, err = im.importJob(ctx, tx, id, version, in); err != nil {
 				return fmt.Errorf("job %s: %w", r.jobadderID, err)

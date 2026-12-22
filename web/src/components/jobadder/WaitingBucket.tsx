@@ -24,6 +24,8 @@ export function stays(it: Item): string {
     case "no_company": return it.entity === "contacts" ? "they have no company that goes live" : "it has no company that goes live";
     case "no_job": return "it has no job that goes live";
     case "no_start_date": return "it has no start date";
+    case "company_left_out": return it.entity === "contacts" ? "their company is left out" : "its company is left out";
+    case "job_left_out": return "its job is left out";
   }
 }
 

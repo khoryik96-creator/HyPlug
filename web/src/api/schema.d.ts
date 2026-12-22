@@ -5605,8 +5605,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)
-         * @description What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+         * Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live, or those left out of it
+         * @description What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here. A record edited here (edited) is shown, searched and sorted as edited. view=left_out: those someone left out of Make live, with who and when, by the same search and bucket; buckets counts the contacts of the view asked for, counts and leftOut are always every kind's.
          */
         get: operations["listJobadderWaiting"];
         put?: never;
@@ -5626,10 +5626,85 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One record of the Waiting list: what is shown in the list, and every field of the record as extracted (never pay or fee) */
+        /** One record of the Waiting list (waiting or left out): what is shown in the list, the fields that can be edited, and every field of the record as extracted (never pay or fee) */
         get: operations["getJobadderWaiting"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change what Make live writes into HyPlug for a waiting record (JobAdder's own record is kept as it is)
+         * @description Only the fields sent change. set: a field's new value (null or blank: none, for a field that is not required), checked as HyPlug's own forms check it. reset: fields back to what JobAdder sent. A newer export keeps the edited fields and updates the others. A name, email or company changed on a contact makes them not sorted yet. A new company on a job empties its contact unless they work there.
+         */
+        patch: operations["editJobadderWaiting"];
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The companies (or a company's contacts) a waiting contact or job can be put on: those waiting, and those in HyPlug
+         * @description At most 20, by name: every word of q in the name. Never one left out, or in HyPlug's Bin. contacts: only those of the company given.
+         */
+        get: operations["listJobadderWaitingChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/leave-out/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What leaving these waiting records out would keep in the archive with them (nothing is changed) */
+        post: operations["checkJobadderLeaveOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave waiting records out of Make live, all or none (they stay in the archive and can be put back) */
+        post: operations["leaveOutJobadderWaiting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobadder/transfer/waiting/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put records left out back on the Waiting list, all or none: those chosen, or all one leave-out took (Undo) */
+        post: operations["putBackJobadderWaiting"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8678,7 +8753,7 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
@@ -14905,6 +14980,11 @@ export interface components {
         JobadderRecordId: string;
         /** @enum {string} */
         JobadderWaitingEntity: "companies" | "contacts" | "jobs" | "placements";
+        /**
+         * @default waiting
+         * @enum {string}
+         */
+        JobadderWaitingView: "waiting" | "left_out";
         /** @enum {string} */
         JobadderWaitingBucket: "keep" | "check" | "moved" | "dead" | "unsorted";
         JobadderWaitingCounts: {
@@ -14922,11 +15002,11 @@ export interface components {
             unsorted: number;
         };
         /**
-         * @description Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date.
+         * @description Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date; a contact, job or placement whose company was left out, or a placement whose job was (these two go on waiting: they go live at the next Make live once it is put back).
          * @enum {string}
          */
-        JobadderWaitingStays: "in_bin" | "no_company" | "no_job" | "no_start_date";
-        /** @description A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record). */
+        JobadderWaitingStays: "in_bin" | "no_company" | "no_job" | "no_start_date" | "company_left_out" | "job_left_out";
+        /** @description A record waiting in the archive: what is read from it as JobAdder wrote it, or as edited since (null: not in the record). */
         JobadderWaitingItem: {
             id: components["schemas"]["JobadderRecordId"];
             /** @description Its id in JobAdder. */
@@ -14970,13 +15050,25 @@ export interface components {
             reasons: string[];
             /** @description A contact an earlier Make live left in the archive (its bucket was not ticked). */
             keptBack: boolean;
-            /** @description Why Make live would leave it in the archive (null: it goes live). */
+            /** @description Why Make live would leave it in the archive (null: it goes live, or it was itself left out). */
             stays: components["schemas"]["JobadderWaitingStays"] | null;
             /** @description A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out. */
             forgotten: boolean;
+            /** @description Someone changed what Make live writes of it. */
+            edited: boolean;
+            /** @description Who left it out of Make live, and when (null: it is waiting). */
+            leftOut: components["schemas"]["JobadderLeftOut"] | null;
+        };
+        JobadderLeftOut: {
+            /** @description The person's name (null: no longer in HyPlug). */
+            by: string | null;
+            /** Format: date-time */
+            at: string;
         };
         JobadderWaitingList: {
             counts: components["schemas"]["JobadderWaitingCounts"];
+            /** @description How many of each kind are left out. */
+            leftOut: components["schemas"]["JobadderWaitingCounts"];
             buckets: components["schemas"]["JobadderWaitingBuckets"];
             items: components["schemas"]["JobadderWaitingItem"][];
             /** @description How many of this kind match the search and bucket. */
@@ -14986,8 +15078,108 @@ export interface components {
         };
         JobadderWaitingRecord: {
             item: components["schemas"]["JobadderWaitingItem"];
+            /** @description The company or contact in HyPlug it already is by the duplicate rules (null: none, Make live makes one; always null for jobs and placements). */
+            inHyplug: components["schemas"]["JobadderWaitingInHyplug"] | null;
+            /** @description Sent back with an edit: refused when someone edited the record since. */
+            version: number;
+            /** @description Who edited it last (null: nobody, or no longer in HyPlug). */
+            editedBy: string | null;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** @description What Make live writes into HyPlug for this kind of record, in the form's order (read only while it is left out). */
+            editable: components["schemas"]["JobadderWaitingField"][];
             /** @description Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text). */
             fields: components["schemas"]["JobadderField"][];
+        };
+        /** @description Make live uses it as it is: nothing in it changes, by an edit made here either. */
+        JobadderWaitingInHyplug: {
+            id: string;
+            /** @enum {string} */
+            by: "website" | "name" | "email";
+        };
+        /**
+         * @description companies: name, website, phone. contacts: firstName, lastName, position, company, email, mobile, phone. jobs: title, company, contact, location, status, description. placements: startDate, endDate, jobTitle, companyName, status, type, guaranteeDays.
+         * @enum {string}
+         */
+        JobadderWaitingFieldName: "name" | "website" | "phone" | "firstName" | "lastName" | "position" | "company" | "email" | "mobile" | "title" | "contact" | "location" | "status" | "description" | "startDate" | "endDate" | "jobTitle" | "companyName" | "type" | "guaranteeDays";
+        JobadderWaitingField: {
+            field: components["schemas"]["JobadderWaitingFieldName"];
+            /** @description What Make live writes (null: nothing). A date as 2016-02-01; a job's status open, on_hold, filled or closed; a placement's active or cancelled; type permanent or contract; a company or contact by its choice id (null with shown: JobAdder names one it gave no record of). */
+            value: string | null;
+            /** @description The same, as JobAdder sent it. */
+            sent: string | null;
+            /** @description company and contact: the name of value. */
+            shown: string | null;
+            /** @description company and contact: the name of sent. */
+            sentShown: string | null;
+            /** @description Edited here (it wins over any newer export until it is reset). */
+            changed: boolean;
+            /** @description Cannot be emptied. */
+            required: boolean;
+            /** @description An amount of money was taken out of the text shown (value or sent). */
+            hidesMoney: boolean;
+            /** @description Shown but not editable here: a long text with an amount of money taken out, which saving would lose. */
+            locked: boolean;
+        };
+        JobadderWaitingEdit: {
+            version: number;
+            set?: {
+                field: components["schemas"]["JobadderWaitingFieldName"];
+                value: string | null;
+            }[];
+            /** @description Fields back to what JobAdder sent (all of those changed: the whole record). */
+            reset?: components["schemas"]["JobadderWaitingFieldName"][];
+        };
+        /** @description A record waiting (jar_), or a company or contact in HyPlug (comp_, cont_). */
+        JobadderWaitingChoiceId: string;
+        JobadderWaitingChoice: {
+            id: components["schemas"]["JobadderWaitingChoiceId"];
+            name: string;
+            /** @description To tell two apart: a company's website, a contact's position. */
+            detail: string | null;
+            /** @enum {string} */
+            where: "waiting" | "hyplug";
+        };
+        /** @description All that match, as the list shows them now: decided by HyPlug from the same search and bucket. */
+        JobadderWaitingMatch: {
+            bucket?: components["schemas"]["JobadderWaitingBucket"];
+            q?: string;
+            /** @description The list's matched, as shown: another number now is refused. */
+            matched: number;
+        };
+        /** @description Either ids or match. */
+        JobadderWaitingChosen: {
+            entity: components["schemas"]["JobadderWaitingEntity"];
+            ids?: components["schemas"]["JobadderRecordId"][];
+            match?: components["schemas"]["JobadderWaitingMatch"];
+        };
+        JobadderLeaveOutId: string;
+        /** @description One of ids, match (both with entity) or change. */
+        JobadderPutBack: {
+            entity?: components["schemas"]["JobadderWaitingEntity"];
+            ids?: components["schemas"]["JobadderRecordId"][];
+            match?: components["schemas"]["JobadderWaitingMatch"];
+            change?: components["schemas"]["JobadderLeaveOutId"];
+        };
+        JobadderLeaveOutCheck: {
+            /** @description The records chosen. */
+            count: number;
+            /** @description Waiting contacts that stay in the archive with their company. */
+            contacts: number;
+            /** @description Waiting jobs that stay in the archive with their company. */
+            jobs: number;
+            /** @description Waiting placements that stay in the archive with their job. */
+            placements: number;
+            /** @description Invoices that stay in the archive with their job. */
+            invoices: number;
+            /** @description contacts: waiting jobs that go live without their contact. */
+            jobsWithoutContact: number;
+        };
+        JobadderWaitingChange: {
+            /** @description How many were left out or put back. */
+            count: number;
+            /** @description A leave-out's id, for Undo (null after a put back). */
+            change: components["schemas"]["JobadderLeaveOutId"] | null;
         };
         /** @example jbr_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         BlindRewriteId: string;
@@ -30185,6 +30377,8 @@ export interface operations {
         parameters: {
             query: {
                 entity: components["schemas"]["JobadderWaitingEntity"];
+                /** @description waiting: what Make live would take. left_out: what someone left out of it. */
+                view?: components["schemas"]["JobadderWaitingView"];
                 /** @description contacts only: those of this bucket, or not sorted yet (unsorted). */
                 bucket?: components["schemas"]["JobadderWaitingBucket"];
                 q?: string;
@@ -30234,6 +30428,183 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    editJobadderWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordId: components["schemas"]["JobadderRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderWaitingEdit"];
+            };
+        };
+        responses: {
+            /** @description The record as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderWaitingRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Not waiting any more, a run is queued or running, or edited by someone else since (JOBADDER_NOT_WAITING, JOBADDER_TRANSFER_BUSY, CONFLICT_STALE_VERSION). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listJobadderWaitingChoices: {
+        parameters: {
+            query: {
+                kind: "companies" | "contacts";
+                /** @description contacts only, and needed for them: the company they work at, by its choice id. */
+                company?: components["schemas"]["JobadderWaitingChoiceId"];
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["JobadderWaitingChoice"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    checkJobadderLeaveOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderWaitingChosen"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderLeaveOutCheck"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description One is not waiting any more, or another number matches now (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    leaveOutJobadderWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderWaitingChosen"];
+            };
+        };
+        responses: {
+            /** @description Left out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderWaitingChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description One is not waiting any more, another number matches now, or a run is queued or running (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED, JOBADDER_TRANSFER_BUSY). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putBackJobadderWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobadderPutBack"];
+            };
+        };
+        responses: {
+            /** @description Put back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobadderWaitingChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description One is not left out any more, another number matches now, or a run is queued or running (JOBADDER_NOT_WAITING, JOBADDER_WAITING_CHANGED, JOBADDER_TRANSFER_BUSY). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     exportJobs: {

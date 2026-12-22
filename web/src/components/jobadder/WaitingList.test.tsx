@@ -26,7 +26,7 @@ type Query = { entity: string; bucket?: string; q?: string; after?: number };
 const item = (over: Partial<Item>): Item => ({
   id: "jar_01macb0000000000000000000a", jobadderId: "1101", entity: "contacts", name: "Dana Lim", company: null, position: null, email: null,
   phone: null, website: null, industry: null, location: null, status: null, date: null, job: null, lastActive: null, jobs: null, placements: null,
-  bucket: null, score: null, reasons: [], keptBack: false, stays: null, forgotten: false, ...over,
+  bucket: null, score: null, reasons: [], keptBack: false, stays: null, forgotten: false, edited: false, leftOut: null, ...over,
 });
 
 const DANA = item({ company: "Northwind Trading Sdn Bhd", position: "Head of Talent", email: "dana.lim@northwind.example", phone: "+60 12-555 1101",
@@ -37,7 +37,8 @@ const NORTHWIND = item({ id: "jar_01macb0000000000000000000c", entity: "companie
   industry: "Wholesale", location: "Petaling Jaya, Selangor", website: "https://www.northwind.example" });
 
 const list = (items: Item[], over: Partial<List> = {}): List => ({
-  counts: { companies: 2, contacts: 55, jobs: 1, placements: 1 }, buckets: { keep: 1, check: 1, moved: 1, dead: 52, unsorted: 0 },
+  counts: { companies: 2, contacts: 55, jobs: 1, placements: 1 }, leftOut: { companies: 0, contacts: 0, jobs: 0, placements: 0 },
+  buckets: { keep: 1, check: 1, moved: 1, dead: 52, unsorted: 0 },
   items, matched: items.length, next: null, ...over,
 });
 

@@ -1,0 +1,142 @@
+-- Changing the Waiting list (00341): a waiting record's edits, and leaving
+-- records out of Make live or putting them back. Run inside a tenant-scoped
+-- transaction that holds LockJobadderWaitingChanges, then LockJobadderWaiting
+-- (and has found no run queued or running). A record waits when it is held
+-- (or a contact an earlier triage kept back) and is not left out
+-- (set_aside_at).
+--
+-- (... IN (SELECT ...)) IS TRUE: looked up in a list hashed once. Without IS
+-- TRUE it becomes a join planned for a handful of records: 5,000 companies
+-- took 20 seconds.
+
+-- One change at a time for the company, and none while a run is being
+-- queued (StartRun takes it too): waits for the one before to commit, so a
+-- run queued meanwhile is seen, and never finds the lock below taken.
+-- name: LockJobadderWaitingChanges :exec
+SELECT pg_advisory_xact_lock(hashtextextended('hp.jobadder-waiting:' || app_current_tenant(), 0));
+
+-- The import's own lock, shared: true while no import, sorting or release
+-- writes, and none starts before this transaction ends.
+-- name: LockJobadderWaiting :one
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('hp.jobadder-import:' || app_current_tenant(), 0))::boolean;
+
+-- The records of a kind that match the list's search and bucket, waiting or
+-- left out: ListJobadderWaiting's own conditions, without its page (the
+-- number it showed is compared, so a condition changed only there refuses).
+-- name: MatchJobadderWaiting :many
+SELECT r.id
+FROM jobadder_record r
+LEFT JOIN jobadder_contact_health h ON h.record_id = r.id AND h.record_sha256 = coalesce(r.scored_as, r.record_sha256)
+WHERE r.entity = @entity::text
+  AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND (r.set_aside_at IS NOT NULL) = @set_aside::boolean
+  AND (@bucket::text = '' OR (@bucket::text = 'unsorted' AND h.record_id IS NULL) OR h.bucket = @bucket::text)
+  AND (cardinality(@words::text[]) = 0 OR concat_ws(' ', r.list_words,
+        (SELECT c.list_words FROM jobadder_record c
+         WHERE @entity::text IN ('jobs', 'placements') AND c.entity = 'companies' AND c.jobadder_id = r.company_ref),
+        (SELECT concat_ws(' ', j.list_words, c.list_words) FROM jobadder_record j
+         LEFT JOIN jobadder_record c ON c.entity = 'companies' AND c.jobadder_id = j.company_ref
+         WHERE @entity::text = 'placements' AND j.entity = 'jobs' AND j.jobadder_id = r.job_ref),
+        CASE WHEN @entity::text = 'placements' THEN coalesce(
+          (SELECT CASE WHEN p.erased_at IS NULL THEN concat_ws(' ', r.person_words, p.search_text) ELSE '' END
+           FROM jobadder_person p WHERE p.jobadder_id = r.person_ref), r.person_words) END)
+      LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)));
+
+-- Of these ids, those of the kind that are waiting (or left out).
+-- name: JobadderWaitingOf :many
+SELECT r.id FROM jobadder_record r
+WHERE r.id = ANY(@ids::text[]) AND r.entity = @entity
+  AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND (r.set_aside_at IS NOT NULL) = @set_aside::boolean;
+
+-- Fewer rows than ids: some changed in between (the caller refuses).
+-- name: SetJobadderAside :execrows
+UPDATE jobadder_record SET set_aside_at = now(), set_aside_by = @set_by::text, set_aside_change = @change_id::text
+WHERE id = ANY(@ids::text[]) AND set_aside_at IS NULL AND left_out IN ('held', 'triaged');
+
+-- name: PutJobadderBack :execrows
+UPDATE jobadder_record SET set_aside_at = NULL, set_aside_by = NULL, set_aside_change = NULL
+WHERE id = ANY(@ids::text[]) AND set_aside_at IS NOT NULL;
+
+-- What one leave-out took, back again (those not put back since).
+-- name: UndoJobadderAside :many
+WITH back AS (
+  UPDATE jobadder_record SET set_aside_at = NULL, set_aside_by = NULL, set_aside_change = NULL
+  WHERE set_aside_change = @change_id::text RETURNING entity
+)
+SELECT entity, count(*)::int AS n FROM back GROUP BY entity;
+
+-- What stays in the archive with these companies when they are left out:
+-- their waiting contacts and jobs, the waiting placements of those jobs, and
+-- those jobs' invoices.
+-- name: JobadderWithCompanies :one
+WITH waiting AS MATERIALIZED (
+  SELECT r.id, r.entity, r.jobadder_id, r.company_ref, r.job_ref FROM jobadder_record r
+  WHERE r.entity <> 'companies' AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+    AND r.set_aside_at IS NULL
+), chosen AS MATERIALIZED (
+  SELECT jobadder_id FROM jobadder_record WHERE entity = 'companies' AND id = ANY(@ids::text[])
+), stay AS MATERIALIZED (
+  SELECT w.jobadder_id FROM waiting w WHERE w.entity = 'jobs' AND (w.company_ref IN (SELECT jobadder_id FROM chosen)) IS TRUE
+)
+SELECT (SELECT count(*) FROM waiting w WHERE w.entity = 'contacts' AND (w.company_ref IN (SELECT jobadder_id FROM chosen)) IS TRUE)::int AS contacts,
+       (SELECT count(*) FROM stay)::int AS jobs,
+       (SELECT count(*) FROM waiting w WHERE w.entity = 'placements' AND (w.job_ref IN (SELECT jobadder_id FROM stay)) IS TRUE)::int AS placements,
+       (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM stay)) IS TRUE)::int AS invoices;
+
+-- What stays with these jobs: their waiting placements and their invoices.
+-- name: JobadderWithJobs :one
+WITH chosen AS MATERIALIZED (
+  SELECT jobadder_id FROM jobadder_record WHERE entity = 'jobs' AND id = ANY(@ids::text[])
+)
+SELECT (SELECT count(*) FROM jobadder_record r WHERE r.entity = 'placements' AND r.left_out = 'held' AND (r.job_ref IN (SELECT jobadder_id FROM chosen)) IS TRUE
+          AND r.set_aside_at IS NULL)::int AS placements,
+       (SELECT count(*) FROM jobadder_invoice i WHERE i.job_order_id IS NULL AND (i.job_jobadder_id IN (SELECT jobadder_id FROM chosen)) IS TRUE)::int AS invoices;
+
+-- The waiting jobs that name one of these contacts: they go live without them.
+-- name: JobadderJobsNaming :one
+SELECT count(*)::int FROM jobadder_record r
+WHERE r.entity = 'jobs' AND r.left_out = 'held'
+  AND r.set_aside_at IS NULL
+  AND (CASE WHEN pg_input_is_valid(coalesce(r.edited_record, r.record), 'jsonb')
+         THEN coalesce(r.edited_record, r.record)::jsonb -> 'contact' ->> 'contactId' END
+    IN (SELECT c.jobadder_id FROM jobadder_record c WHERE c.entity = 'contacts' AND c.id = ANY(@ids::text[]))) IS TRUE;
+
+-- Of these company names, those of a company left out: one of the same name
+-- that JobAdder gives no record of is not made by its name either.
+-- name: JobadderCompanyNamesSetAside :many
+SELECT DISTINCT n::text AS name FROM unnest(@names::text[]) AS n
+WHERE EXISTS (SELECT 1 FROM jobadder_record r WHERE r.entity = 'companies' AND r.set_aside_at IS NOT NULL
+  AND r.list_name <> '' AND r.list_name = app_normalize_text(n));
+
+-- Of these JobAdder ids of a kind, those still waiting (left out, or
+-- waiting with something left out): what hangs off one waits with it.
+-- name: JobadderStillWaiting :many
+SELECT jobadder_id FROM jobadder_record
+WHERE entity = @entity AND jobadder_id = ANY(@jobadder_ids::text[]) AND left_out = 'held';
+
+-- The JobAdder ids of the companies that are this one in HyPlug.
+-- name: JobadderIDsOfCompany :many
+SELECT jobadder_id FROM jobadder_record WHERE entity = 'companies' AND target_id = @company_id::text;
+
+-- Saves a waiting record's edits (all NULL: back as JobAdder sent it), when
+-- nobody saved since (version) and it is still waiting.
+-- name: EditJobadderWaiting :execrows
+UPDATE jobadder_record r SET edits = sqlc.narg(edits), edited_record = sqlc.narg(edited_record), scored_as = sqlc.narg(scored_as),
+  edit_version = r.edit_version + 1, edited_by = @edited_by::text, edited_at = now()
+WHERE r.id = @id AND r.edit_version = @version
+  AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND r.set_aside_at IS NULL;
+
+-- The companies, or a company's contacts, waiting, by the words of a search
+-- (company_refs: what contacts at the company name as theirs, its JobAdder
+-- ids and its HyPlug id; empty for companies).
+-- name: SearchJobadderWaitingChoices :many
+SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record
+FROM jobadder_record r
+WHERE r.entity = @entity::text AND (r.left_out = 'held' OR (r.entity = 'contacts' AND r.left_out = 'triaged'))
+  AND r.set_aside_at IS NULL
+  AND (r.entity <> 'contacts' OR r.company_ref = ANY(@company_refs::text[]))
+  AND r.list_name LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w))
+ORDER BY r.list_name, r.id
+LIMIT @row_limit;

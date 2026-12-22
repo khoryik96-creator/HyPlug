@@ -28,6 +28,9 @@ type Waiting struct {
 	KeptBack                                                          bool   // a contact an earlier triage left in the archive
 	Stays                                                             string // why Make live would leave it in the archive ("": it goes live)
 	Forgotten                                                         bool   // a placement of a candidate deleted for good in HyPlug
+	Edited                                                            bool   // someone changed what Make live writes of it
+	SetBy, SetByName                                                  *string
+	SetAt                                                             *time.Time // left out of Make live, by whom and when (nil: waiting)
 
 	// The records it names, to read their names from when it does not give
 	// them, and whether it can go live without them.

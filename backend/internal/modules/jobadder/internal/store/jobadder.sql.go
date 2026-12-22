@@ -761,8 +761,10 @@ func (q *Queries) JobadderPersonNotes(ctx context.Context, personID string) ([]J
 }
 
 const jobadderRecordsByJobadderIDs = `-- name: JobadderRecordsByJobadderIDs :many
-SELECT id, jobadder_id, record_sha256, target_id, target_version, matched_by, left_out FROM jobadder_record
-WHERE entity = $1 AND jobadder_id = ANY($2::text[])
+SELECT r.id, r.jobadder_id, r.record_sha256, r.target_id, r.target_version, r.matched_by, r.left_out,
+       r.edits, (r.set_aside_at IS NOT NULL)::boolean AS set_aside
+FROM jobadder_record r
+WHERE r.entity = $1 AND r.jobadder_id = ANY($2::text[])
 `
 
 type JobadderRecordsByJobadderIDsParams struct {
@@ -778,6 +780,8 @@ type JobadderRecordsByJobadderIDsRow struct {
 	TargetVersion *int32
 	MatchedBy     *string
 	LeftOut       *string
+	Edits         *string
+	SetAside      bool
 }
 
 // Part 2 (1.196.0): companies, contacts, jobs and placements as extracted,
@@ -799,6 +803,8 @@ func (q *Queries) JobadderRecordsByJobadderIDs(ctx context.Context, arg Jobadder
 			&i.TargetVersion,
 			&i.MatchedBy,
 			&i.LeftOut,
+			&i.Edits,
+			&i.SetAside,
 		); err != nil {
 			return nil, err
 		}
@@ -1151,8 +1157,8 @@ func (q *Queries) UpdateJobadderPerson(ctx context.Context, arg UpdateJobadderPe
 const updateJobadderRecord = `-- name: UpdateJobadderRecord :exec
 UPDATE jobadder_record SET record = $1, record_sha256 = $2, target_id = $3,
   target_version = $4, matched_by = $5, left_out = $6,
-  import_id = $7, imported_at = now()
-WHERE id = $8
+  edited_record = $7, scored_as = $8, import_id = $9, imported_at = now()
+WHERE id = $10
 `
 
 type UpdateJobadderRecordParams struct {
@@ -1162,10 +1168,14 @@ type UpdateJobadderRecordParams struct {
 	TargetVersion *int32
 	MatchedBy     *string
 	LeftOut       *string
+	EditedRecord  *string
+	ScoredAs      *string
 	ImportID      string
 	ID            string
 }
 
+// edited_record, scored_as: worked out again from the record now kept, when
+// it is edited (the edits themselves stay: 00341).
 func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRecordParams) error {
 	_, err := q.db.Exec(ctx, updateJobadderRecord,
 		arg.Record,
@@ -1174,6 +1184,8 @@ func (q *Queries) UpdateJobadderRecord(ctx context.Context, arg UpdateJobadderRe
 		arg.TargetVersion,
 		arg.MatchedBy,
 		arg.LeftOut,
+		arg.EditedRecord,
+		arg.ScoredAs,
 		arg.ImportID,
 		arg.ID,
 	)
