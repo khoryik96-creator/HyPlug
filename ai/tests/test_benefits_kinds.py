@@ -44,6 +44,22 @@ from .benefits_form import read, rows
             {"other_leave": "Study leave: 5 days; Holiday incentive: RM2,000 (grade 41 up)"},
             {"other_leave": "Study leave: 5 days", "special": "Holiday incentive: RM2,000 (grade 41 up)"},
         ),
+        (  # a life or accident cover is none of dental's, a treatment after an accident is
+            {
+                "medical": "Panel clinics: RM 80 a visit",
+                "dental_optical": "Dental: RM 400 a year; emergency dental treatment after an accident: "
+                "RM 500; Group Personal Accident for drivers: RM 90,000",
+            },
+            {
+                "medical": "Panel clinics: RM 80 a visit; Group Personal Accident for drivers: RM 90,000",
+                "dental_optical": "Dental: RM 400 a year; emergency dental treatment after an accident: "
+                "RM 500",
+            },
+        ),
+        (  # no cover of the employee
+            {"medical": "Outpatient: RM 900 a year; Pet insurance: 1 cat or dog"},
+            {"medical": "Outpatient: RM 900 a year", "special": "Pet insurance: 1 cat or dog"},
+        ),
         (  # a holiday is annual leave where it is given so, and a condition of annual leave stays with it
             {"annual_leave": "Holiday entitlement: 25 days a year"},
             {"annual_leave": "Holiday entitlement: 25 days a year"},
@@ -142,6 +158,7 @@ def test_a_leave_beside_another_of_as_many_days_is_kept() -> None:
 def test_what_a_fact_is_of_is_known_by_its_name() -> None:
     assert kinds.dental("Dental: RM 300 (outpatient clinics)")
     assert not kinds.dental("Outpatient, dental included: RM 900")
+    assert not kinds.for_pets("pet insurance. Sabah: long term disability")
     assert kinds.statutory("EPF: 13%")
     assert kinds.statutory("401(k)")
     assert kinds.statutory("Caruman Wang Simpanan Pekerja (KWSP) and SOCSO")

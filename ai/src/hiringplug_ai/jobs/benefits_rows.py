@@ -282,6 +282,7 @@ def in_their_rows(
     _move(found, medical, dental, kinds.dental)
     _move(found, special, dental, kinds.dental)
     _move(found, medical, special, kinds.statutory)
+    _move(found, medical, special, kinds.for_pets)
     if medical in found and dental is not None and dental not in found:
         beside = [p for t in (found[medical]["value"], found[medical]["remarks"]) for p in _dental_beside(t)]
         if beside:
@@ -294,6 +295,7 @@ def in_their_rows(
             found[dental]["value"] = joined(own)
     if dental in found:
         _move(found, dental, special, kinds.account)
+        _move(found, dental, medical, kinds.staff_cover)
     if dental in found and medical in found:
         row = found[medical]
         row["value"], row["remarks"] = _alone(row["value"]), _alone(row["remarks"])

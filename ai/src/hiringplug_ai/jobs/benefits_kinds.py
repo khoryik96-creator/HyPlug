@@ -21,6 +21,14 @@ _COVER = re.compile(  # a cover dental or optical is only part of
     r"health\w*|medicine|physio\w*|maternity|GP)\b",
     _I,
 )
+_STAFF_COVER = re.compile(  # a cover of its own, never a condition of dental or optical
+    r"\b(?:personal accident|term life|life (?:insurance|assurance)|hospitali[sz]ation (?:and|&) surgical)\b|"
+    r"\b(?-i:GHS|GTL|GPA)\b",
+    _I,
+)
+_PET = re.compile(
+    r"\bpets?\b[^:;,]{0,20}\binsurance\b(?!\.\s)", _I
+)  # a sentence after it may be another cover
 _STATUTORY = re.compile(
     r"\b(?:EPF|KWSP|SOCSO|PERKESO|EIS|CPF|401\s?\(?k\)?|provident fund|pension|retirement)\b", _I
 )
@@ -85,6 +93,16 @@ def name_of(part: str) -> str:
 
 def dental(part: str) -> bool:
     return bool(_DENTAL.search(name_of(part))) and not _COVER.search(name_of(part))
+
+
+def staff_cover(part: str) -> bool:
+    """A life, accident or hospital cover, with no word of teeth or eyes beside it."""
+    return bool(_STAFF_COVER.search(part)) and not _DENTAL.search(part)
+
+
+def for_pets(part: str) -> bool:
+    """Insurance for a pet: a perk, no cover of the employee."""
+    return bool(_PET.search(name_of(part)))
 
 
 def statutory(part: str) -> bool:

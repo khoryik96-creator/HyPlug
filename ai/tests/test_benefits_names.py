@@ -107,3 +107,18 @@ def test_a_name_with_no_room_left_is_said_once() -> None:
     got = read("Group ward cover\nHealth screening", {"medical": long}, seen={"Health screening": "medical"})
     said = [line for line in got["checkThese"] if line.startswith("Health screening")]
     assert len(said) == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("We offer Detention, Breakdown, Tarp, Layover and Short Haul pay.", True),
+        ("Standby or call-out pay is given.", True),
+        ("Engineers are on call every fourth week, and we pay by bank transfer.", False),
+        ("Breakdown of the salary is given with the offer.", False),
+    ],
+)
+def test_pay_for_waiting_or_standing_by_is_a_benefit_left_out(text: str, said: bool) -> None:
+    got = read(text, {"annual_leave": "14 days"})
+    line = "Standby, call-out or detention pay is in the text"
+    assert any(x.startswith(line) for x in got["checkThese"]) is said

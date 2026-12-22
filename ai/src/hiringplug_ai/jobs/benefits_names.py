@@ -156,6 +156,11 @@ _NAMES = [
         r"flexi(?:ble)?[- ](?:working )?(?:hours|time|work\w*)|flexitime|waktu (?:kerja )?fleksi\w*",
     ),
     ("Overtime", r"\bovertime (?:pay|rate|claims?|allowance)|\bOT (?:pay|rate|claims?)|kerja lebih masa"),
+    (  # "Detention, Breakdown, Layover and Short Haul pay"
+        "Standby, call-out or detention pay",
+        r"\b(?:detention|breakdown|layover|stand-?by|on[- ]call|call[- ]?out|hazard)"
+        r"(?:(?:, ?(?:and )?|/| and | & | or )[\w-]+(?: [\w-]+)?){0,6} (?:pay|allowance)\b",
+    ),
     ("Shift allowance", r"shift (?:allowance|premium|differential)|elaun syif"),
     ("Uniform", r"uniforms? (?:provided|allowance)|(?:free|provided) uniforms?|pakaian seragam"),
     (
