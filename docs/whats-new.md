@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.258.0
 
-- English calls are read into words as you speak, also when several of you record at once: the last words are usually in seconds after End. Malay and Chinese calls are quicker too, but three at once still take a few minutes. Check the salaries and names in your first few English calls.
+- English calls are read into words as you speak, even with several of you recording at once: the last words come seconds after End. Malay and Chinese calls are quicker too, but two or three at once can still take several minutes. Check the salaries and names in your first few English calls.
 - The red bar says how much of the call is still to be read ("About 3 minutes of the call left to read"). You can open other pages of HyPlug meanwhile, or press Save on a call page and it saves once the call is read.
 
 ## 1.254.0

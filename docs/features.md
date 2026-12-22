@@ -4100,20 +4100,22 @@ sourcers, hiring managers): speak instead of typing.
   own and is read again; one Whisper has not begun within a minute keeps
   Parakeet's words. Numbers it writes in words become figures ("twenty six
   thousand" as 26,000, never a currency nobody said; what may be two numbers
-  stays in words). It is checked with a known clip as the worker starts; where
+  stays in words), and a ringgit it misheard ("ringgi", "RN 8,500") is put
+  right. It is checked with a known clip as the worker starts; where
   it reads it wrong, breaks three times in a row, or is turned off
   (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads everything as before.
   Malay and Chinese calls are still read by Whisper alone: one or two at
-  once keep up, three at once (or two on a busy server) finish some minutes
-  after End.
+  once keep up; three at once, or two on a busy server, are done some minutes
+  after End (worked out for the owner's server: about 2 to 8 minutes, more
+  when three meet a busy server).
   **How fast speech is read** is in Settings › System (*Speech reading*, the
   agency that runs the server): how many pieces the last hour had, how long
   after their words came, by which reader. *Falling behind* (a piece waiting
   over 90 seconds, or of the last hour's the slowest of ten and more, or the
   usual one of five and more, over a minute) is also in the server's alert
   email. Counts and times only, never who spoke or what was said.
-  Whisper is loaded as the AI worker starts (1.76.1);
-  on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
+  The reader is loaded as the AI worker starts (1.76.1; with Parakeet in use,
+  Whisper only when first needed); on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
   1440 in docker-compose.prod.yml), on a laptop 10 minutes.
   **Checked on the server's processor first (1.76.1)**: on an 8-CPU AMD server
   the speech code's own choice of arithmetic gave wrong numbers, so the model

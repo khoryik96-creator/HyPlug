@@ -1,5 +1,5 @@
 """Reads English recordings with NVIDIA's Parakeet (TDT 0.6b v2, 8-bit, on
-ONNX Runtime): a sixth to a twentieth of Whisper's work, and fewer words
+ONNX Runtime): a twelfth to a twentieth of Whisper's work, and fewer words
 wrong on English as spoken in Asia, so the words of a call come back as it is
 spoken, several calls at once. It reads English only, and is told nothing to
 expect; so it says when it is unsure, and Whisper reads that piece again
