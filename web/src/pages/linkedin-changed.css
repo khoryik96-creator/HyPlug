@@ -4,6 +4,9 @@
 .linkedin-changed-read h4 { margin: 0 0 0.25rem; }
 .linkedin-changed-read h4 .muted { font-weight: 400; margin-left: 0.35rem; }
 .linkedin-changed-read p { margin: 0.25rem 0; }
+.linkedin-changed-read h4 .badge.latest { background: #fef3c7; margin-right: 0.45rem; }
+.linkedin-changed-old { border-top: 1px solid var(--line); padding-top: 0.75rem; margin-top: 0.75rem; }
+.linkedin-changed-old > summary { cursor: pointer; font-weight: 600; }
 .linkedin-changed-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
 .linkedin-fix { background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.85rem; margin: 0.5rem 0; }
 .linkedin-fix.applied { background: #f0fdf4; border-color: #bbf7d0; }

@@ -455,6 +455,7 @@
       {"v": 1, "from": "main", "steps": [{"find": "h2, h3, [role=\"heading\"]"}, {"text": ["overview"]}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"part": 3}, {"next": "*"}, {"find": "p, span"}, {"keep": "visible"}, {"nth": 0}]}
     ],
     "company.heading": [
+      {"v": 1, "from": "document", "steps": [{"find": "[componentkey^=\"pages.topCard\"]"}, {"outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"}, {"keep": "visible"}, {"nth": 0}, {"find": "h1, h2"}, {"keep": "visible"}]},
       {"v": 1, "from": "document", "steps": [{"find": "main h1, h1"}, {"keep": "visible"}]}
     ],
     "experience.heading": [

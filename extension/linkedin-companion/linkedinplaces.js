@@ -145,8 +145,11 @@
       R('main', [{find: 'h2, h3, [role="heading"]'}, {text: ['overview']}, {outside: ASIDE}, {part: 3}, {next: '*'}, {find: 'p, span'},
         {keep: 'visible'}, {nth: 0}]),
     ],
-    // A company's People page: its heading (the company's name).
-    'company.heading': [R('document', [{find: 'main h1, h1'}, {keep: 'visible'}])],
+    // A company's People page: its heading (the company's name), in the newer page's top card (1.25.3) or the older one's.
+    'company.heading': [
+      R('document', [{find: '[componentkey^="pages.topCard"]'}, {outside: ASIDE}, {keep: 'visible'}, {nth: 0}, {find: 'h1, h2'}, {keep: 'visible'}]),
+      R('document', [{find: 'main h1, h1'}, {keep: 'visible'}]),
+    ],
     // A profile's Experience heading (its section, on the profile itself).
     'experience.heading': [
       R('document', [{find: 'main h2, h2'}, {keep: 'visible'}, {text: ['experience']}]),

@@ -7,11 +7,15 @@
 // the agency; Undo takes it back. Since 1.255.0 HyPlug also looks for a fix by
 // itself and tries a sure one (SelfHealSetting.tsx): the trial is shown with
 // its reads, to keep now or stop, and what became of it. When nothing can fix
-// it, it says so.
+// it, it says so. The newest failure comes first, marked Latest; those of
+// companions older than the newest one in use are folded below, as updating
+// those companions comes before copying or fixing them, but never one with a fix
+// in force, being tried or to decide on: it works on every companion (1.254.1).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { companionAtLeast } from "../companion";
 import { AiError } from "../components/AiError";
 import { copyText } from "../components/CopyButton";
 import { formatWhen, timeAgo } from "../labels";
@@ -33,14 +37,17 @@ function shown(f: Fix): boolean {
   return takenBack && Boolean(f.decidedAt) && Date.now() - new Date(f.decidedAt ?? "").getTime() < SAID_FOR;
 }
 
-/** A read LinkedIn's change broke: failed 3 times or more, at least one time in 5 (some people see it first), with a sample kept. */
-const broken = (r: Read) => Boolean(r.sampleAt) && r.failed >= 3 && r.failed * 5 >= r.worked + r.failed;
+/** A read LinkedIn's change broke: it failed at least one time in 5 (some people see a change first; one slow page among many is not one), with a sample kept. */
+const broken = (r: Read) => Boolean(r.sampleAt) && r.failed > 0 && r.failed * 5 >= r.worked + r.failed;
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
 
 interface Changed { read: string; version: string; count?: Read; fixes: Fix[] }
 
-/** Each read and companion version that keeps failing with a sample kept, or has a fix to show, newest fix first. */
+/** When it last failed, or a fix for it was last asked for. */
+const lastSeen = (c: Changed) => Date.parse(c.count?.lastFailedAt ?? c.count?.sampleAt ?? c.fixes[0]?.askedAt ?? "") || 0;
+
+/** Each read and companion version LinkedIn's change broke, or with a fix to show: the latest failure first, each with its newest fix first. */
 export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
   const byKey = new Map<string, Changed>();
   const of = (read: string, version: string) => {
@@ -55,15 +62,29 @@ export function changedReads(data: Schemas["CompanionActions"]): Changed[] {
     c.count ??= data.reads.find((r) => r.read === c.read && r.companionVersion === c.version);
     c.fixes.sort((a, b) => b.askedAt.localeCompare(a.askedAt));
   }
-  return [...byKey.values()];
+  return [...byKey.values()].sort((a, b) => lastSeen(b) - lastSeen(a));
 }
 
-/** The panel, or nothing when LinkedIn changed nothing lately. */
-export function LinkedInChanged() {
+/** A fix in force, being tried, suggested or waiting for Apply: never folded away, whatever companion it was made on. */
+const OPEN = new Set<Fix["status"]>(["suggesting", "ready", "trial", "applied"]);
+const fixOpen = (c: Changed) => c.fixes.some((f) => OPEN.has(f.status));
+
+/** The newer of two companion versions. */
+const newer = (a: string, b: string) => (companionAtLeast(b, a) ? b : a);
+
+/** The panel, or nothing when LinkedIn changed nothing lately. latest: the companion this HyPlug came with. */
+export function LinkedInChanged({ latest = __COMPANION_VERSION__ }: { latest?: string }) {
   const overview = useQuery(companionActionsQuery);
   if (!overview.data) return null;
+  const { reads } = overview.data;
   const changed = changedReads(overview.data);
   if (changed.length === 0) return null;
+  // The newest companion somebody read with in the last 7 days: until one runs the latest, its failures are the ones that matter.
+  const inUse = (reads.length > 0 ? reads.map((r) => r.companionVersion) : changed.map((c) => c.version)).reduce(newer);
+  const old = changed.filter((c) => !companionAtLeast(c.version, inUse) && !fixOpen(c));
+  const current = changed.filter((c) => !old.includes(c));
+  const newestFailure = current.find((c) => (c.count?.failed ?? 0) > 0);
+  const failedOnNewest = reads.filter((r) => r.failed > 0 && companionAtLeast(r.companionVersion, inUse));
   return (
     <section className="panel linkedin-changed" aria-labelledby="linkedin-changed">
       <h3 id="linkedin-changed">LinkedIn changed a page</h3>
@@ -71,12 +92,37 @@ export function LinkedInChanged() {
         A read that failed sent a private sample of the page: no names, no numbers, only LinkedIn&apos;s own words and the page&apos;s
         shape. HyPlug finds a new way to read it and checks it on every page kept before you see it.
       </p>
-      {changed.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} />)}
+      {!companionAtLeast(inUse, latest) && (
+        <p className="small">
+          <strong>Companion {latest} is out.</strong> Update to it first (Settings › LinkedIn companion; from the Chrome Web Store it updates
+          itself), then try again: it may be fixed already.
+        </p>
+      )}
+      {!current.some((c) => companionAtLeast(c.version, inUse)) && (
+        <p className="small">
+          {failedOnNewest.length === 0
+            ? `Nothing has failed on companion ${inUse}, the newest in use, in the last 7 days.`
+            : failedOnNewest.every((r) => r.sampleAt)
+              ? `On companion ${inUse}, the newest in use, a read fails only now and then.`
+              : `Reads failed on companion ${inUse} too, the newest in use, with no page sample kept to copy.`}
+        </p>
+      )}
+      {current.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} newest={c === newestFailure} />)}
+      {old.length > 0 && (
+        <details className="linkedin-changed-old">
+          <summary>From older companions ({old.length})</summary>
+          <p className="muted small">
+            Update these companions to {newer(inUse, latest)} first (Settings › LinkedIn companion; from the Chrome Web Store it updates itself),
+            then try again: it may be fixed already, so these need no copying.
+          </p>
+          {old.map((c) => <ChangedRead key={`${c.read}-${c.version}`} changed={c} />)}
+        </details>
+      )}
     </section>
   );
 }
 
-function ChangedRead({ changed }: { changed: Changed }) {
+function ChangedRead({ changed, newest = false }: { changed: Changed; newest?: boolean }) {
   const queryClient = useQueryClient();
   const [said, setSaid] = useState<string | null>(null);
   const { read, version, count, fixes } = changed;
@@ -96,15 +142,18 @@ function ChangedRead({ changed }: { changed: Changed }) {
   const hasSample = Boolean(count?.sampleAt);
   return (
     <article className="linkedin-changed-read" aria-label={`LinkedIn changed ${readName(read)}`}>
-      <h4>LinkedIn changed {readName(read)} <span className="muted small">companion {version}</span></h4>
+      <h4>
+        {newest && <span className="badge latest">Latest</span>}LinkedIn changed {readName(read)} <span className="muted small">companion {version}</span>
+      </h4>
       {count && (
         <p className="small">
           {count.failed} of the last {count.worked + count.failed} reads failed
+          {count.lastFailedAt && <>, the last on {formatWhen(count.lastFailedAt)}</>}
           {count.sampleAt && <>; page sample kept <span title={formatWhen(count.sampleAt)}>{timeAgo(count.sampleAt)}</span></>}.
         </p>
       )}
       <p className="linkedin-changed-buttons">
-        {hasSample && <button type="button" onClick={() => { void copy(); }}>Copy page sample</button>}
+        {hasSample && <button type="button" className={newest ? "primary" : undefined} onClick={() => { void copy(); }}>Copy page sample</button>}
         {hasSample && !busy && <button type="button" onClick={() => { suggest.mutate(); }}>
           {fixes.length > 0 ? "Suggest another fix" : "Suggest a fix"}
         </button>}

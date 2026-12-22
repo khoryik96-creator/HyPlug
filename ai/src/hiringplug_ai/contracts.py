@@ -3335,7 +3335,12 @@ class CompanionFixReadCount(BaseModel):
     worked: Annotated[int, Field(ge=0, le=1000000000)]
     failed: Annotated[int, Field(ge=0, le=1000000000)]
     fellBack: Annotated[
-        int, Field(description="The companion's own way worked where the fix did not.", ge=0, le=1000000000)
+        int,
+        Field(
+            description="Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these.",
+            ge=0,
+            le=1000000000,
+        ),
     ]
 
 
@@ -12205,7 +12210,6 @@ class TodayKind(StrEnum):
     feedback_due = "feedback_due"
     automation_approval = "automation_approval"
     lead_follow_up = "lead_follow_up"
-    waiting = "waiting"
     possible_match = "possible_match"
 
 

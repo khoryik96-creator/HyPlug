@@ -24,6 +24,11 @@ number is not the top one here.
 - When LinkedIn changes a page and the companion can no longer read it, HyPlug finds a fix by itself, tries it with your team's companions and keeps it only if reads work again. Owners and admins are told in the bell, can press Undo, and choose how far it goes in Settings › LinkedIn companion.
 - Update the companion to 1.26.0 to get this. It also checks what it read first, so a company is never saved as "Overview", and reads company pages and Find HR's results even when LinkedIn redraws them. A fix changes only where it looks, never what it clicks or sends.
 
+## 1.254.1
+
+- Find HR people and Job leads work again on LinkedIn's newer company pages, which they said "did not finish loading". Update the LinkedIn companion to 1.25.3 (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. Problems now puts the latest LinkedIn problem first.
+- Your Today list no longer shows "candidates waiting over 7 days" for each job: it was repeating the Open jobs box under it, where an amber ring still marks a stage in which someone has waited over 7 days.
+
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.

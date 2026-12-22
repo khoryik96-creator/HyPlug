@@ -150,6 +150,21 @@ names no company (`/company/*`), marks what is not drawn (`hidden`), and keeps
 the About page's labels only for a HyPlug that takes them (`samplewords.json`
 `words2`).
 
+**1.25.3: Find HR and Job leads read LinkedIn's newer company pages.** Those
+pages have no h1: the company's name is an h2 in the top card (`componentkey`
+"pages.topCard.<number>"), and one section around it holds the whole page.
+`readHRCompany` waited for an h1 it would never see, so Find HR said "LinkedIn
+did not finish loading" on a page that had loaded. It now takes that heading
+when there is no h1 (never one in the side column; in 1.26.0 a place read by
+recipe, `company.heading`) and the top card alone as the header, so the number
+still comes only from the company's own links. When every such link is for the
+company with its related pages, the one its top card is numbered as is the
+company; that number is never used on its own, as LinkedIn does not say what it
+numbers. A People page with its members card drawn and no name where the reader
+looks is `changed`: it is said as a page LinkedIn changed, after
+`DEADLINES.noNumber`, not as one that did not load (`test/hrcompany.test.mjs`,
+`test/worker.test.mjs`).
+
 **1.25.2: a company's details are read from LinkedIn's newer About page.**
 That page names the company in its top card's heading, not a page heading, and
 lists each fact as a label paragraph ("Industry", "Company size", "Website",

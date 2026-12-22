@@ -40,13 +40,11 @@ func TestTodayHoldsOnlyEachPersonsOwnWork(t *testing.T) {
 			// The emails on their job only: Aina approves those on hers.
 			api.TodayKindAutomationApproval: {emails(7, "Head of Finance · Owner Holdings")},
 			api.TodayKindLeadFollowUp:       {"Follow up Kayu Jati about Controller"},
-			api.TodayKindWaiting:            {"1 candidate waiting over 7 days on Head of Finance · Owner Holdings"},
 		},
 		"aina": {
 			api.TodayKindInterview:          {"Amir Daud · 1st interview for Accountant · Aina Trading"}, // she interviews
 			api.TodayKindMention:            {"Test owner tagged you in a note on Ali Hassan"},
 			api.TodayKindAutomationApproval: {emails(3, "Accountant · Aina Trading")},
-			api.TodayKindWaiting:            {"1 candidate waiting over 7 days on Accountant · Aina Trading"},
 		},
 		"ben": {
 			api.TodayKindOfferEnds:    {"Pia Kaur's offer for Head of Finance · Owner Holdings ends in 2 days"}, // he sent it
@@ -54,8 +52,8 @@ func TestTodayHoldsOnlyEachPersonsOwnWork(t *testing.T) {
 		},
 	}
 	counts := map[string]api.TodayCounts{
-		"owner": {All: 13, Candidates: 6, Clients: 4, Approvals: 2, Tasks: 1},
-		"aina":  {All: 4, Candidates: 3, Approvals: 1},
+		"owner": {All: 12, Candidates: 5, Clients: 4, Approvals: 2, Tasks: 1},
+		"aina":  {All: 3, Candidates: 2, Approvals: 1},
 		"ben":   {All: 2, Candidates: 1, Clients: 1},
 	}
 	for _, scope := range []string{"all", "own"} {
@@ -76,11 +74,11 @@ func TestTodayHoldsOnlyEachPersonsOwnWork(t *testing.T) {
 			}
 
 			// Done today counts the person's own rows done.
-			waiting := todayItem(t, a.today(s.aina.Token, ""), api.TodayKindWaiting)
-			require.Equal(t, http.StatusOK, a.markToday(s.aina.Token, waiting.Key, "done").Status)
+			mention := todayItem(t, a.today(s.aina.Token, ""), api.TodayKindMention)
+			require.Equal(t, http.StatusOK, a.markToday(s.aina.Token, mention.Key, "done").Status)
 			aina := a.today(s.aina.Token, "")
 			assert.Equal(t, 1, aina.DoneToday)
-			assert.Equal(t, 4, aina.TotalToday, "done and still to do: her own 4")
+			assert.Equal(t, 3, aina.TotalToday, "done and still to do: her own 3")
 			for _, u := range []testutil.User{s.owner, s.ben} {
 				assert.Equal(t, 0, a.today(u.Token, "").DoneToday, u.ID)
 			}
@@ -90,7 +88,7 @@ func TestTodayHoldsOnlyEachPersonsOwnWork(t *testing.T) {
 
 var allTodayKinds = []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindClientAnswer, api.TodayKindNewApplicant, api.TodayKindInterview,
 	api.TodayKindOfferApproval, api.TodayKindClientQuiet, api.TodayKindNoFeedback, api.TodayKindInterviewQuiet, api.TodayKindFeedbackDue,
-	api.TodayKindMention, api.TodayKindTask, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp, api.TodayKindWaiting}
+	api.TodayKindMention, api.TodayKindTask, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp}
 
 // An automation's emails wait for the OK of who must give it: the person
 // the run is for (the job's owner, or a placement's credited recruiter),
