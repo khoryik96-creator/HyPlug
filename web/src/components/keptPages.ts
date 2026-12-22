@@ -8,7 +8,8 @@
 // tab asks first. Leaving HyPlug itself (closing the browser tab) still
 // asks, as before. Work that can be started again (Find HR reading LinkedIn)
 // holds its page "busy": its tab is orange meanwhile, not red, and closing it
-// stops the work (1.204.0).
+// stops the work (1.204.0). A call page whose call is saved is given up at once
+// (giveUpPage, 1.253.14): never kept behind, green, to be found emptied.
 import { createContext, useContext, useEffect, useId, useSyncExternalStore } from "react";
 
 /** live: work that cannot be redone (a call recorded, words typed): red. busy: work that can be started again (Find HR): orange. */
@@ -20,6 +21,7 @@ type Hold = { why: string; tone: HoldTone };
 const holds = new Map<string, Map<string, Hold>>(); // page → holder → what it is doing
 const finished = new Map<string, HoldTone>(); // its work finished while it was hidden: kept until looked at
 const owed = new Set<string>(); // live work finished there, hidden, while other work went on: not to be lost with it
+const over = new Set<string>(); // its call saved: nothing on it keeps it any more, until it is closed
 let shown = ""; // the page on screen
 let kept: KeptPage[] = [];
 const listeners = new Set<() => void>();
@@ -42,6 +44,7 @@ function changed() {
 
 /** A part of the page at key holds it, for why (live: red on its tab; busy: orange). */
 export function holdPage(key: string, holder: string, why: string, tone: HoldTone = "live") {
+  if (over.has(key)) return;
   const by = holds.get(key) ?? new Map<string, Hold>();
   const had = by.get(holder);
   if (had?.why === why && had.tone === tone) return;
@@ -76,6 +79,19 @@ export function letGoPage(key: string, holder: string) {
   }
   changed();
 }
+
+/** The work the page at key was open for is saved (a call): it is kept no more, for anything
+ *  on it, and closes on going elsewhere, or now when hidden. For a page still open only. */
+export function giveUpPage(key: string) {
+  over.add(key);
+  holds.delete(key);
+  finished.delete(key);
+  owed.delete(key);
+  changed();
+}
+
+/** The page at key closed: opened again, it is a new one, kept for its work as any is. */
+export function pageClosed(key: string) { over.delete(key); }
 
 /** The page on screen now: once looked at, a finished page is kept no longer. */
 export function showPage(key: string) {
@@ -112,13 +128,16 @@ export function forgetPages() {
   holds.clear();
   finished.clear();
   owed.clear();
+  over.clear();
   shown = "";
   changed();
 }
 
+const listen = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
 /** The pages kept, working ones first. */
 export function useKeptPages(): KeptPage[] {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => kept);
+  return useSyncExternalStore(listen, () => kept);
 }
 
 /** The page a component is on (App gives every page one): its key, and whether it is hidden (kept behind another). */
@@ -134,8 +153,15 @@ export function usePageKept(): boolean {
   return useContext(PageContext) !== null;
 }
 
-/** Keeps this page, hidden, when you go elsewhere, while why is set (tone: see HoldTone). */
-export function useHoldPage(why: string | null, tone: HoldTone = "live") {
+/** Whether something on this page holds it for one of these reasons now (words still being read). */
+export function usePageHeldFor(whys: readonly string[]): boolean {
+  const key = useContext(PageContext)?.key;
+  return useSyncExternalStore(listen, () => key !== undefined && [...(holds.get(key)?.values() ?? [])].some((h) => whys.includes(h.why)));
+}
+
+/** Keeps this page, hidden, when you go elsewhere, while why is set (tone: see HoldTone).
+ *  The function returned lets go at once and quietly: the work is saved, nothing to come back for. */
+export function useHoldPage(why: string | null, tone: HoldTone = "live"): () => void {
   const page = useContext(PageContext);
   const holder = useId();
   const key = page?.key;
@@ -144,4 +170,5 @@ export function useHoldPage(why: string | null, tone: HoldTone = "live") {
     holdPage(key, holder, why, tone);
     return () => { releasePage(key, holder); };
   }, [key, holder, why, tone]);
+  return () => { if (key !== undefined) letGoPage(key, holder); };
 }

@@ -26,7 +26,7 @@ function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): unknown 
 
 /** The save button, once enabled (it waits while the call is recorded or sorted). */
 async function saveEnabled(name: string): Promise<HTMLButtonElement> {
-  const save = screen.getByRole<HTMLButtonElement>("button", { name });
+  const save = await screen.findByRole<HTMLButtonElement>("button", { name }); // "Sorting the call…" meanwhile
   await waitFor(() => { expect(save.disabled).toBe(false); });
   return save;
 }
@@ -58,7 +58,7 @@ describe("reference check", () => {
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Referee: Ahmad, Finance Manager at Contoh\nWould you rehire them?: Yes, without a doubt",
     });
-    await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${c.id}?tab=activity`); });
+    await waitFor(() => { expect(window.location.hash, "back to the candidate's profile").toBe(`#/candidates/${c.id}`); });
   });
 
   it("sorts a call spoken in any order into its questions, and keeps what could not be sorted", async () => {
@@ -129,7 +129,7 @@ describe("reference check", () => {
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Would you rehire them?: Yes, without a doubt.", transcript: call,
     });
-    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}?tab=activity`); }); // saved: back to the candidate
+    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}`); }); // saved: back to the candidate
   });
 
   it("saves a kept call on its own when nothing could be sorted from it", async () => {

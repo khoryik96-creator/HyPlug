@@ -23,7 +23,7 @@ it("writes a candidate's update call in its own sections, saved on the candidate
     subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
     body: "Interviews and offers elsewhere: Final round at a bank on Friday\nNext steps: Call back on Monday",
   });
-  await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  await waitFor(() => { expect(window.location.hash, "back to the candidate's profile").toBe(`#/candidates/${candidate.id}`); });
 });
 
 it("shows the CV beside an update call, as on the screening call (a reference check has none)", async () => {

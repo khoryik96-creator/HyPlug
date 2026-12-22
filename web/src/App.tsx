@@ -21,6 +21,7 @@ import { OpenTabs } from "./components/OpenTabs";
 import { forgetTabs, setTabsOwner } from "./components/openRecords";
 import { clearCallDrafts, setDraftsOwner } from "./components/callDraft";
 import { forgetPages } from "./components/keptPages";
+import { forgetSavedCalls } from "./components/savedCalls";
 import { PageSlots } from "./components/PageSlots";
 import { SessionKeeper } from "./components/SessionKeeper";
 import { SettingsLayout } from "./components/SettingsLayout";
@@ -296,7 +297,7 @@ export function App() {
     // Pending mutations retain their original client. Give the next sign-in
     // a separate client so late responses cannot populate its cache.
     queryClient.clear();
-    forgetPages(); // before the pages close: none is kept for the next sign-in
+    forgetPages(); forgetSavedCalls(); // before the pages close: none is kept for the next sign-in
     setQueryClient(newSessionQueries());
     setSignedIn(signedIn);
   };

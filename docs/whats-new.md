@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.14
+
+- Save on any call saves it once: Save turns off and says what it is doing, then you are back on the candidate's or contact's profile, which says the call is saved. The call page no longer comes back empty. If you moved to another page meanwhile, you stay there.
+
 ## 1.253.8
 
 - Publish on careers page is a button on a job ad's card again, for an ad that is not up yet. (It had moved into the ad's Draft label, where it was hard to find; it is still there too.)

@@ -46,7 +46,7 @@ describe("a contact's calls", () => {
       subjectType: "contact", subjectId: contact.id, kind: "bd_call", sensitive: false,
       body: "Hiring needs (roles, headcount, seniority): Two finance managers by March\nNext steps: Send terms on Monday",
     });
-    await waitFor(() => { expect(window.location.hash, "back to the contact, the call on their Activity").toBe(`#/contacts/${contact.id}?tab=activity`); });
+    await waitFor(() => { expect(window.location.hash, "back to the contact's page").toBe(`#/contacts/${contact.id}`); });
   });
 
   it("writes a client meeting in its own sections, saved on the contact as a meeting", async () => {
@@ -88,7 +88,7 @@ describe("a contact's calls", () => {
     const call = "How are the two finance roles going? We liked Aina, second interview next week.";
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: call, kind: "call",
       sections: [{ key: "roles", label: "Roles update" }, { key: "feedback", label: "Feedback on candidates" }] });
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" });
+    const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save the update call" });
     await waitFor(() => { expect(save.disabled).toBe(false); });
     fireEvent.click(save);
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });

@@ -3537,9 +3537,18 @@ title (1.222.0), does just what *Save the call* at the end does (pressed while
 recording, it lights End first), so a call is saved right after the recording
 stops without scrolling down; every call and meeting written up in sections
 (an update call, a business development call, a client meeting, a reference
-check, an internal interview) has one at its top too. After
-a successful save, the candidate profile opens; failed saves keep the form and
-its entries open. The profile explains when a later call's salary was kept. The
+check, an internal interview) has one at its top too. **A call is saved once, then
+left** (1.253.14), whichever call it is: from the press of Save until the page
+is left both Save buttons are off and say what goes on (*End the call first*,
+*Ending the call…*, *Sorting the call…*, *Saving…*), so a second click or
+Enter does nothing. Saved, the main profile of the candidate (or the contact's
+page) opens at once and says so in a line at its top (*Update call saved. It is
+under Activity.*); the call page is given up (its record's tab, and the
+browser's Back, lead to the profile, never to an emptied call). Someone who
+went to another page meanwhile stays there, and finds the line when they next
+open the profile. Failed saves keep the form and its entries open, Save on
+again. Save waits while words said into the mic on the page are still being
+written in. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
 one part is refused (e.g. a salary range that runs backwards, or someone saved
 the profile meanwhile), nothing is saved, and the notes typed are kept. The
@@ -3743,7 +3752,9 @@ sourcers, hiring managers): speak instead of typing.
   full call kept holds every recording, in order, its minutes added up (up to
   95,000 characters in all; then it says to save and record the rest in a new
   call). Recordings not sorted yet are sorted together; Save pressed during the
-  next recording ends it and saves them all in the one note, as for one. **Sort into the boxes**, pressed when
+  next recording ends it and saves them all in the one note, as for one. Its words changed in the call notes
+  while it was recorded: they are sorted into the boxes first, then the call saves by itself (1.253.14; not when the
+  AI could not sort them: then you check the boxes and press Save). **Sort into the boxes**, pressed when
   ready, then takes the call out of the box and sorts it into **full notes per section**
   (1.215.1: every specific said, one point a line, a short answer kept with
   what it answers, all the notes within about 8,000 characters so the call
@@ -4033,9 +4044,9 @@ in **Settings > Reference check** (referee, how they worked together, role,
 strengths, areas to improve, reason for leaving, would you rehire them; all
 changeable), a box each; saved as a *Reference check* note on the candidate's
 timeline, each answer after its question. One referee per note. Saved, it goes back to
-the candidate's page on its Activity, the call pinned on top (1.103.1); a
-reference check, a candidate's update call and a contact's calls all do, as the
-screening call does. What is typed on a call page is kept through a reload of
+the candidate's main profile, the call pinned on top of its Activity (1.103.1; to the
+profile itself since 1.253.14, as after a screening call, above); a
+reference check, a candidate's update call and a contact's calls all do. What is typed on a call page is kept through a reload of
 the page in that browser tab, until it is saved, the tab is closed, or you
 sign out (1.145.0); a recorded call's words not yet sorted are sorted first,
 as before the reload.

@@ -81,7 +81,6 @@ it("keeps the notes and what was asked through a reload, and forgets them once s
   expect(sentBody(post)).toEqual({ version: 3, notes: "RFL: Better prospects\n\nTwenty minutes of notes", sensitive: false, noticePeriod: { value: 2, unit: "week" } });
   await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}`); });
   expect(drafts(), "saved: not brought back").toEqual([]);
-  expect(within(form).queryByText(RESTORED)).toBeNull();
 });
 
 it("brings it back over a newer version of them (a CV uploaded meanwhile): their change shown, all that was typed kept", async () => {

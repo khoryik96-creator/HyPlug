@@ -4,8 +4,8 @@
 // one: the file on the candidate's CV and files (as a reference, never read as
 // their CV) and a sensitive reference check note showing it, counted as a call
 // like a typed one. If saving fails, nothing is kept.
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
 import { recordReferenceFile } from "../api/files";
 import { activityKey, notesKey } from "../api/keys";
@@ -14,6 +14,7 @@ import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
+import { useCallSave } from "./useCallSave";
 import "./reference-files.css";
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -24,28 +25,28 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
   const [refereeName, setRefereeName] = useState("");
   const [refereeRole, setRefereeRole] = useState("");
   const [note, setNote] = useState("");
-  const save = useMutation({
-    mutationFn: async () => {
-      if (!file) throw new Error("Choose the referee's file first.");
-      return recordReferenceFile(candidateId, file, { refereeName, refereeRole, note });
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) }),
-        queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidateId) }),
-        queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }), // CV and files has it now
-        queryClient.invalidateQueries({ queryKey: ["reports"] }), // a call on the dashboard
-      ]);
-      window.location.hash = `#/candidates/${candidateId}?tab=activity`;
+  const form = useRef<HTMLFormElement>(null);
+  const save = useCallSave({
+    form,
+    wholePage: false, // the write-up open underneath keeps the page while it holds work not saved
+    draft: () => file && { file, who: { refereeName, refereeRole, note } },
+    send: ({ file, who }) => recordReferenceFile(candidateId, file, who),
+    saved: () => {
+      setFile(null); // saved: not again, should the page stay for the write-up
+      setRefereeName("");
+      setRefereeRole("");
+      setNote("");
+      void queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) });
+      void queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidateId) });
+      void queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }); // CV and files has it now
+      void queryClient.invalidateQueries({ queryKey: ["reports"] }); // a call on the dashboard
+      return { record: `#/candidates/${candidateId}`, line: "Reference check saved, with the referee's file. It is under Activity." };
     },
   });
   // The server's word on each field, beside it (a note too long with the referee's line says by how much).
   const errs = fieldErrors(save.error);
   return (
-    <form className="panel form-grid" aria-label="Reference check from a file" onSubmit={(e) => {
-      e.preventDefault();
-      if (file && !save.isPending) save.mutate();
-    }}>
+    <form ref={form} className="panel form-grid" aria-label="Reference check from a file" onSubmit={(e) => { e.preventDefault(); save.press(); }}>
       <p className="muted small full">
         The reference form, letter or email the referee sent. It is kept on the candidate&apos;s CV and files as a reference
         (never read as their CV), and saved as a sensitive reference check.
@@ -55,10 +56,10 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
           ? <div className="reference-file-chosen">
             <FileIcon />
             <span><strong>{file.name}</strong> <span className="muted small">{size(file.size)}</span></span>
-            <IconButton label="Choose another file" icon={<CloseIcon />} disabled={save.isPending} onClick={() => { setFile(null); save.reset(); }} />
+            <IconButton label="Choose another file" icon={<CloseIcon />} disabled={save.off} onClick={() => { setFile(null); save.clearError(); }} />
           </div>
           : <DropZone accept={CV_TYPES} label="Drop the referee's file here" hint="PDF, Word, text, or a photo or scan of the form"
-            onFiles={(files) => { if (files[0]) { setFile(files[0]); save.reset(); } }} />}
+            onFiles={(files) => { if (files[0]) { setFile(files[0]); save.renew(); } }} />}
       </div>
       <div className="full reference-who">
         <Field label="Referee's name (optional)" error={errs.refereeName}>
@@ -75,8 +76,8 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
         </Field>
       </div>
       <div className="row full">
-        <button type="submit" disabled={!file || save.isPending}>{save.isPending ? "Saving…" : "Save the reference check"}</button>
-        {!file && <span className="muted small">Choose the file first.</span>}
+        <button type="submit" disabled={!file || save.off}>{save.doing ?? "Save the reference check"}</button>
+        {!file && save.step === null && <span className="muted small">Choose the file first.</span>}
       </div>
       <ErrorMessage error={save.error} fields={Object.keys(errs).some((f) => !["refereeName", "refereeRole", "note"].includes(f))} />
     </form>

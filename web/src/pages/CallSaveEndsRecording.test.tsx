@@ -60,7 +60,7 @@ it("brings up End, lit red, when Save is pressed while recording, then saves the
   fireEvent.click(save);
   await endWhenAsked(post);
 
-  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}`); });
   const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
   expect(notes, "one note, not one more for the call").toHaveLength(1);
   expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({
@@ -81,7 +81,7 @@ it("records again after End, and Save pressed during the second recording saves 
   fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
   fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));
   await endWhenAsked(post);
-  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}`); });
   const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
   expect(notes).toHaveLength(1);
   expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({

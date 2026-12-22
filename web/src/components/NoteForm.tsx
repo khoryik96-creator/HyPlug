@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { notesKey } from "../api/keys";
@@ -99,9 +99,17 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
       }
     },
   });
+  // A second press before the button is drawn off adds nothing: one note, one call (1.253.14).
+  const adding = useRef(false);
+  useEffect(() => { if (!save.isPending) adding.current = false; });
   const errors = fieldErrors(save.error);
   return (
-    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if ((body.trim() || ended.outcome) && !busy && !blocked) save.mutate(reminders.length > 0 ? { reminders } : {}); }}>
+    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => {
+      e.preventDefault();
+      if (adding.current || busy || blocked || !(body.trim() || ended.outcome)) return;
+      adding.current = true;
+      save.mutate(reminders.length > 0 ? { reminders } : {});
+    }}>
       <Field label="Kind">
         <select value={kind} disabled={busy} onChange={(e) => {
           const k = e.target.value as Schemas["NoteKind"];

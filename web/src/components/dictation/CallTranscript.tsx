@@ -31,9 +31,22 @@ import { useHoldPage } from "../keptPages";
 export const CALL_TEXT_LIMIT = 95000;
 /** Why a form cannot save while a call is recorded; Save then ends it first (endNow). */
 export const END_FIRST = "End the call first.";
+/** The same, for a call sorted and checked by the person before it is saved: it may not be kept whole. */
+export const END_SORT = "End the call first, then sort it.";
+/** The same two once End is pressed, the call's last words still being read. */
+export const ENDING = "The call is ending: its last words are being read.";
+export const ENDING_SORT = "The call is ending: its last words are being read, to sort.";
+/** Why a form cannot save while its words are being sorted. */
+export const SORTING = "Sorting… save when done.";
 
-/** What a form says once Save was pressed while recording: it saves by itself only when the whole call may be kept. */
-export const endThen = (canKeep: boolean) => (canKeep ? "End the call above: it then saves by itself." : "End the call above, then sort it into the boxes and save.");
+/** What a form says once Save was pressed, by why it waits: a call saves by itself only when all of it is kept whole. */
+export const SAVE_PRESSED: Record<string, string> = {
+  [END_FIRST]: "End the call above: it then saves by itself.",
+  [END_SORT]: "End the call above, then sort it into the boxes and save.",
+  [ENDING]: "The call's last words are being read: it then saves by itself.",
+  [ENDING_SORT]: "The call's last words are being read: then sort it into the boxes and save.",
+  [SORTING]: "The call is being sorted into the boxes: it then saves by itself.",
+};
 
 /** A call recorded with no words heard. */
 export const NOTHING_HEARD = "Nothing was heard on the call: check that its sound was shared, and the microphone.";
@@ -85,7 +98,7 @@ async function sortedCall(text: string, sections: CallSection[], kind: Kind, gon
     : "The AI is not answering: the notes stay here, and are saved with the other notes.");
 }
 
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, waits = null, onWaits }: {
+export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, saving = false, waits = null, onWaits }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
   onSorted: (s: SortedCall) => void;
   /** The recorded call, once ended (kept whole, beside the boxes); null before. */
@@ -100,12 +113,15 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
    * Save was pressed while the call is recorded (1.126.0): the recording bar
    * comes into view, End lit red; once ended and its words read the whole call is kept (a sensitive note) and its
    * words leave this box unsorted (salary talk never stays among the notes),
-   * so the form can save at once. onEndedNow says whether it can (false:
-   * nothing was heard, the call may not be kept, or its words were edited in
-   * the box and are sorted first, as before).
+   * so the form can save at once. Its words changed in the box meanwhile are
+   * sorted into the boxes first, by themselves (1.253.14). onEndedNow says
+   * whether it can save (false: nothing was heard, not all of the call is
+   * kept, or the AI could not sort it: to check, then save).
    */
   endNow?: boolean;
   onEndedNow?: (ready: boolean) => void;
+  /** Save was pressed and the page not left yet: no other recording starts here, to be lost with it. */
+  saving?: boolean;
   /** A recorded call's words waiting in the box for Sort, as a draft kept through a reload had them (1.145.0). */
   waits?: CallWaits | null;
   /** Told of the call's words to sort before saving (or null), for that draft: they are never saved as plain notes. */
@@ -139,9 +155,10 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
    * Sorts text into the boxes, a part at a time when it is long (the server
    * sorts only so much at once); whether all of it was, and what was not.
    */
-  const sort = async (text: string, kind: Kind = "notes"): Promise<{ ok: boolean; left: string }> => {
+  const sort = async (text: string, kind: Kind = "notes"): Promise<{ ok: boolean; left: string; rough?: boolean }> => {
     const all = text.trim();
     if (!all || sortingNow.current) return { ok: false, left: all };
+    let roughly = false;
     sortingNow.current = true;
     setSorting(true);
     setProblem(null);
@@ -154,7 +171,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
         const got = await sortedCall(part, sections, kind, () => gone.current);
         if (!got || gone.current) break;
         onSorted(got);
-        if (got.rough) setRough(true);
+        if (got.rough) { roughly = true; setRough(true); }
         // Sorted: it now reads in its sections. Only what was sent leaves the
         // box: words spoken or typed meanwhile stay, to sort next.
         const now = latest.current;
@@ -173,16 +190,16 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       sortingNow.current = false;
       if (!gone.current) { setSorting(false); setPart(null); }
     }
-    return { ok: done === parts.length, left: parts.slice(done).join("\n") };
+    return { ok: done === parts.length, left: parts.slice(done).join("\n"), rough: roughly };
   };
 
   /**
    * A recorded call, sorted when asked: its words leave the box (the whole
    * call is kept in its own place, as a sensitive note: salary talk never
    * stays among the notes) and go to the boxes; again (retry) sorts those
-   * that could not be.
+   * that could not be. True: all sorted by the AI, ready to save.
    */
-  const sortCall = async (seconds: number, again = false) => {
+  const sortCall = async (seconds: number, again = false): Promise<boolean> => {
     const left = again ? callLeft.current : latest.current.trim();
     if (!again) {
       latest.current = "";
@@ -193,10 +210,11 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     setCallToSort(null);
     setCallFailed(false);
     const sorted = left ? await sort(left, "call") : { ok: true, left: "" };
-    if (gone.current) return;
+    if (gone.current) return false;
     setCallFailed(!sorted.ok);
     callLeft.current = sorted.left; // the parts not sorted: Sort the call again does only those
     if (sorted.ok) setCallSorted(minutesOf(seconds));
+    return sorted.ok && !sorted.rough;
   };
 
   const room = !call || call.text.length < CALL_TEXT_LIMIT; // room left in the kept call for another recording
@@ -211,8 +229,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     // The whole call is kept in its own place (after the recordings before it); its words wait in the box for Sort.
     const whole = callWords.current.trim();
     callWords.current = "";
-    const saving = endingNow.current;
-    if (!whole) { setProblem(NOTHING_HEARD); if (saving) onEndedNow?.(false); return; }
+    const saveAsked = endingNow.current;
+    if (!whole) { setProblem(NOTHING_HEARD); if (saveAsked) onEndedNow?.(false); return; }
     const kept = keptAfter(callNow.current, whole, seconds, canKeep);
     onCall?.(kept);
     const at = latest.current.indexOf(whole);
@@ -221,10 +239,13 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     const waited = callWaits.current;
     const keptWaiting = waited !== null && (callNow.current?.text.includes(waited.words) ?? false) && left.includes(waited.words);
     if (keptWaiting) left = without(left, waited.words);
+    // Whether every word recorded is in the kept call (not one's from before a reload that was still recorded then).
+    const allKept = callToSort === null || (waited !== null && callNow.current !== null && callNow.current.text.includes(waited.words));
+    const savesItself = saveAsked && canKeep && kept.keep && allKept;
     // A call's words from before a reload still in the box (the call recorded on after it) are sorted first, never
     // saved as notes: anything else left in the box then, even words of it edited since (1.146.1).
     const earlier = callToSort !== null && !keptWaiting && left !== "";
-    if (saving && canKeep && kept.keep && at >= 0 && !earlier) {
+    if (savesItself && at >= 0 && !earlier) {
       // Saved as it is: the whole call is kept; its words leave the box unsorted.
       latest.current = left;
       onValue(left);
@@ -233,18 +254,20 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       onEndedNow?.(true);
       return;
     }
-    if (saving) onEndedNow?.(false);
     setCallSorted(null);
     setCallFailed(false);
     const total = (callToSort ?? 0) + seconds; // a recording before it still waiting: both are sorted together
+    if (savesItself) { void sortCall(total).then((ready) => { if (!gone.current) onEndedNow?.(ready); }); return; }
+    if (saveAsked) onEndedNow?.(false);
     callWaits.current = { seconds: total, words: whole };
     setCallToSort(latest.current.trim() ? total : null); // the box emptied meanwhile: nothing waits (until its words come back)
-  }, { offered: Boolean(onCall) && room && canRecordCall() }); // the companion's shortcut records here too, again after End
+  }, { offered: Boolean(onCall) && room && !saving && canRecordCall() }); // the companion's shortcut records here too, again after End
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
-  const offerRecording = onCall && room && !recording && canRecordCall();
+  const offerRecording = onCall && room && !recording && !saving && canRecordCall();
   const callWaiting = callToSort !== null && value.trim() !== ""; // a recorded call in the box, not sorted yet
-  const busy = recording ? END_FIRST : sorting ? "Sorting… save when done."
+  const alone = canKeep && (call?.keep ?? callToSort === null); // Save pressed now saves it by itself once ended: all of it kept
+  const busy = rec.state === "finishing" ? (alone ? ENDING : ENDING_SORT) : recording ? (alone ? END_FIRST : END_SORT) : sorting ? SORTING
     : callWaiting ? (call?.keep ? "Sort the call into the boxes first (or empty the call notes: the full call is kept)."
       : "Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept).") : null;
   useHoldPage(sorting ? "The call is being sorted" : null); // going elsewhere keeps the page, the sort going on
@@ -258,7 +281,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
 
   return (
     <div className="call-transcript full">
-      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} callOut={endNow ? (canKeep ? "save" : "sort") : null}
+      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} callOut={endNow ? (alone ? "save" : "sort") : null}
         onStopWaiting={rec.stopWaiting} />}
       {call && callSorted !== null && !recording && ( // said until the call is saved
         <p className="call-sorted" role="status">

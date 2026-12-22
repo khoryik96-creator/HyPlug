@@ -17,6 +17,7 @@ import { LinkedinCheckResult, LinkedinChecks } from "../components/LinkedinCheck
 import { MailboxBadge } from "../components/MailboxBadge";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
+import { useCallSavedLine } from "../components/savedCalls";
 import { hashParam } from "../hashQuery";
 import { useRememberedSection } from "../components/rememberedSection";
 import { type Section, SectionTabs } from "../components/SectionTabs";
@@ -37,8 +38,9 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const [editing, setEditing] = useState(false);
-  // A call just saved: there to see it; else the section last open on them (1.204.0).
+  // A section named in the address (a note from the bell); else the one last open on them (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`contact:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
+  const callSaved = useCallSavedLine(`#/contacts/${id}`); // a call just saved, back from its page (1.253.14)
   const [writing, setWriting] = useState(false);
   const contact = useQuery({
     queryKey: contactKey(id),
@@ -113,6 +115,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   return (
     <main className="roomy">
       <a href="#/contacts">← Contacts</a>
+      {callSaved && <p role="status" className="panel muted">{callSaved}</p>}
       {contact.error && (
         <ErrorMessage error={contact.error}>
           <p className="muted">Showing the version loaded earlier.</p>
