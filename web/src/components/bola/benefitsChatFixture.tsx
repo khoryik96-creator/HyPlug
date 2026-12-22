@@ -14,8 +14,8 @@ export const READER: Permission[] = ["assistant:use", "companies:read"];
 export const idOf = (name: string) => `comp_${String(COMPANIES.indexOf(name))}`;
 export const pageOf = (name: string) => `#/companies/${idOf(name)}`;
 
-/** HyPlug, with the five companies; get and post are the searches and questions sent, reads the readings asked for. */
-export function serve({ enabled = true, searchFails = false } = {}) {
+/** HyPlug, with the five companies, its clock some ms ahead of this computer's; get and post are the searches and questions sent, reads the readings asked for. */
+export function serve({ enabled = true, searchFails = false, clock = 0 } = {}) {
   const search = companySearch(COMPANIES, { [CS]: "Singapore" });
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string, o?: { params?: { path?: { companyId?: string }; query?: object } }) => {
     const id = o?.params?.path?.companyId ?? "";
@@ -30,7 +30,11 @@ export function serve({ enabled = true, searchFails = false } = {}) {
     if (searchFails) return Promise.resolve(failure("INTERNAL", "HyPlug could not search the companies."));
     return search(path, o);
   }) as never);
-  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "ans_1", status: "done", question: "asked", answer: "Noted.", people: [], actions: [], createdAt: new Date().toISOString() }));
+  let answers = 0;
+  const post = vi.spyOn(api, "POST").mockImplementation((() => {
+    answers += 1;
+    return Promise.resolve(ok({ id: `ans_${String(answers)}`, status: "done", question: "asked", answer: "Noted.", people: [], actions: [], createdAt: new Date(Date.now() + clock).toISOString() }));
+  }) as never);
   const reads = vi.fn<(url: string, init: { body: FormData }) => Promise<Response>>((url) => Promise.resolve(new Response(JSON.stringify(
     { id: "brd_1", companyId: url.split("/")[3], status: "reading", items: 5, found: 0, benefits: [], preOffer: [], grades: [], notPlaced: [] }), { status: 201 })));
   vi.stubGlobal("fetch", reads);

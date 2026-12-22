@@ -9,12 +9,13 @@ import { AiError } from "../AiError";
 import { companyDocumentsKey } from "../CompanyDocuments";
 import { useFieldSettings } from "../useFieldSettings";
 import { BolaBenefitsAsk, BolaNotBenefits } from "./BolaBenefitsAsk";
+import { type Place, placeNow } from "./bolaTimeline";
 import { chosenBy, type Company } from "./benefitsCompany";
 import { foundWords } from "./benefitsIntent";
-import { namesInFile, namesInHeading, namesInTyped, namesInWords, saysCompany } from "./benefitsNames";
+import { saysCompany } from "./benefitsNames";
 import { replyToAsk } from "./benefitsReply";
-import { isTextFile, spotFile, spotPaste, type Spotted, spotTyped } from "./benefitsSpot";
-import { type Ask, companyFor, findCompany, type Names } from "./findBenefitsCompany";
+import { isTextFile, maybeHis, spotFile, spotPaste, type Spotted, spotTyped } from "./benefitsSpot";
+import { type Ask, companyFor, fileNames, findCompany, type Names, pasteNames, typedNames } from "./findBenefitsCompany";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
 
@@ -28,7 +29,7 @@ import { onScreenPage } from "./bolaScreen";
 /** What was given to read: pasted or typed text, or a file. */
 type What = { text: string } | { file: File };
 export type BenefitsTurn = {
-  id: string; at: string; said: string; chip: string; what: What;
+  id: string; place: Place; said: string; chip: string; what: What;
   /** ask: the card that asks first; other: a file that says it is something else; note: why nothing was read. */
   stage: "ask" | "other" | "reading" | "note";
   /** What "No, just chat" asks Bola: the words and the paste, once ("" for a file). */
@@ -91,7 +92,7 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
     look(turn, async () => companyFor(turn.names, await pageCompany()), (found) => { change(turn.id, { ask: found }); });
   };
   const add = (t: Pick<BenefitsTurn, "said" | "chip" | "what" | "question" | "names"> & Partial<BenefitsTurn>) => {
-    const turn: BenefitsTurn = { stage: "ask", ...t, id: `benefits-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`, at: new Date().toISOString() };
+    const turn: BenefitsTurn = { stage: "ask", ...t, id: `benefits-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`, place: placeNow(client) };
     setTurns((ts) => [...ts, turn]);
     if (turn.stage === "ask" && !turn.ask) ask(turn);
   };
@@ -101,27 +102,26 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
     add(!mayChange ? { ...t, stage: "note", note: ROLE } : enabled ? t : { ...t, stage: "note", note: AI_OFF_BENEFITS });
     return true;
   };
-  /** What Bola spotted: the card; for one person's package or a client's, only once a company is found for it, else the question it is. */
+  /** What Bola spotted: the card; for one person's package or a client's, only once a company is plainly named (the page open is not enough), else the question it is. */
   const offerSpotted = ({ benefits, told, ifCompany }: Spotted, t: Parameters<typeof add>[0]): boolean => {
     if (!benefits || !ifCompany || !mayChange || !enabled) return benefits && !(ifCompany && !mayChange) && offer(t, told);
     pageCompany().then((page) => companyFor(t.names, page)).then((found) => {
-      if (found.choices?.length && !found.named) add({ ...t, ask: found }); else askBola(t.question);
+      if (found.clear && !found.named) add({ ...t, ask: found }); else askBola(t.question);
     }).catch(() => { add(t); }); // it could not be looked up: the card says why
     return true;
   };
   /** Pasted text with the words typed: false when it is an ordinary question (the chat asks it). */
   const fromPaste = (words: string, text: string): boolean => {
-    const said = namesInWords(words);
-    return offerSpotted(spotPaste(words, text, saysCompany(said)), { said: words, chip: `Pasted: ${sizeWords(text.length)}`, what: { text },
-      question: `${words}\n\n${text}`.trim(), names: { said, hints: namesInHeading(text) } });
+    const names = pasteNames(words, text), named = saysCompany(names.said), spotted = spotPaste(words, text, named);
+    return offerSpotted(named && maybeHis(words, text) ? { ...spotted, ifCompany: true } : spotted, { said: words, chip: `Pasted: ${sizeWords(text.length)}`, what: { text },
+      question: `${words}\n\n${text}`.trim(), names });
   };
   /** Benefits typed (or said) in one message: false when it is an ordinary question. */
-  const fromTyped = (words: string): boolean => offerSpotted(spotTyped(words),
-    { said: words, chip: "", what: { text: words }, question: words, names: { said: namesInTyped(words), hints: [] } });
+  const fromTyped = (words: string): boolean => offerSpotted(spotTyped(words), { said: words, chip: "", what: { text: words }, question: words, names: typedNames(words) });
   /** A file dropped on Bola (or a picture pasted): the card, unless its name, or a text file's words, say it is something else. */
   const fromFile = (file: File, how = "Dropped") => {
     const kind = spotFile(file.name);
-    const turn = { said: "", chip: `${how}: ${file.name}`, what: { file }, question: "", names: { said: [], hints: namesInFile(file.name) }, unsure: kind !== "benefits" };
+    const turn = { said: "", chip: `${how}: ${file.name}`, what: { file }, question: "", names: fileNames(file.name), unsure: kind !== "benefits" };
     if (mayChange && kind === "unreadable") { add({ ...turn, stage: "note", note: FILE_KINDS }); return; }
     const notThese = (like: string) => { add({ ...turn, stage: "other", note: `${file.name} ${like}, not a client's benefits, so nothing was read.` }); };
     if (!mayChange || !enabled) { offer(turn, true); return; }
@@ -129,7 +129,7 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
     if (!isTextFile(file.name)) { offer(turn, true); return; }
     file.slice(0, 64_000).text().then((text) => {
       if (kind !== "benefits" && !spotPaste("", text).benefits) { notThese("reads like something else"); return; }
-      offer({ ...turn, unsure: false, names: { said: [], hints: [...turn.names.hints, ...namesInHeading(text)] } }, true);
+      offer({ ...turn, unsure: false, names: fileNames(file.name, text) }, true);
     }).catch(() => { offer(turn, true); }); // it could not be opened here: the recruiter knows what it is
   };
   /** Words sent while the card waits as the newest thing in the chat: yes, no or a company. False: an ordinary message. */
@@ -147,7 +147,7 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
       const choices = turn.ask?.choices ?? [], one = chosenBy(r.name, choices); // "the Singapore one"
       if (one) return { choices, picked: one.id };
       const m = await findCompany({ name: r.name, cue: "for" }, await pageCompany());
-      if (m.sure) return { choices: m.choices, picked: m.picked };
+      if (m.sure) return { choices: m.choices, picked: m.picked, ...(m.slip ? { slip: r.name } : {}) };
       return r.yes ? { choices: turn.ask?.choices ?? m.choices, picked: null, named: r.name } : { choices: null, picked: null };
     }, (found) => {
       if (!found.choices) { // a name alone, and no such company: an ordinary question, and the card stays
@@ -157,7 +157,7 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
       }
       change(turn.id, { ask: found });
       const picked = found.choices.find((c) => c.id === found.picked);
-      if (r.yes && picked && !found.problem) read(turn, picked);
+      if (r.yes && picked && !found.problem && !found.slip) read(turn, picked); // a name spelt otherwise: asked again
     });
     return true;
   };
@@ -174,7 +174,8 @@ export function useBolaBenefits(enabled: boolean, askBola: (question: string) =>
     /** A company chosen on the card, from its list or searched for. */
     pick: (turn: BenefitsTurn, c: Company) => {
       const choices = turn.ask?.choices ?? [];
-      change(turn.id, { ask: { ...turn.ask, problem: undefined, choices: choices.some((x) => x.id === c.id) ? choices : [...choices, c], picked: c.id } });
+      newer(turn); // "yes, X" still being looked up no longer reads: this one was chosen after it
+      change(turn.id, { ask: { ...turn.ask, problem: undefined, slip: undefined, choices: choices.some((x) => x.id === c.id) ? choices : [...choices, c], picked: c.id } });
     },
   };
 }

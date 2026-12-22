@@ -1952,8 +1952,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   name names; else the company page open), a choice when several match, a
   search for another, and **No, just chat**, which sends the message to Bola
   as an ordinary question. When the text names another company than the page,
-  neither is picked, nor is a company that is only like the one named, or
-  that sent the list. "Yes", "no", a company's name or its city ("yes, put
+  neither is picked, nor is a company that is only like the one named, that
+  sent the list, or that is named for another reason ("same as Northwind",
+  the insurer); one spelt a letter otherwise is picked with a line that says
+  so, and "yes" with such a name asks once more. "Yes", "no", a company's name or its city ("yes, put
   them into Bluewater", "the Singapore one") typed or said while the card
   waits answers it; any other message goes to Bola and reads nothing. Whether
   a text is benefits is told in the browser by code, never by the AI, over
@@ -1987,7 +1989,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   `benefitsSpot.ts` and `benefitsKinds.ts` (is it benefits), `benefitsNames.ts`
   and `ordinaryWords.ts` (the names said), `benefitsCompany.ts` and
   `findBenefitsCompany.ts` (which company), `benefitsReply.ts`; every way it
-  must understand is a line in `benefitsWaysFixtures.ts`).
+  must understand is a line in `benefitsWaysFixtures.ts`, and every one where
+  it must ask rather than guess in `benefitsDoubtFixtures.ts`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who

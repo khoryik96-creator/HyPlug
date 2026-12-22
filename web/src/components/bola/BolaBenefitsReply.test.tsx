@@ -77,6 +77,54 @@ describe("an answer typed or said while the card waits", () => {
     expect(reads.mock.calls[0]?.[0]).toBe(`/v1/companies/${idOf(B)}/benefits/readings`);
   });
 
+  it.each([["behind", -60_000], ["ahead of", 60_000]])("knows what came last when HyPlug's clock is a minute %s this computer's", async (_, clock) => {
+    const { reads, asked } = serve({ clock });
+    const chat = await openBola(EDITOR, pageOf(B));
+    type(chat, "who is on leave today");
+    await waitFor(() => { expect(within(chat).getAllByText("Noted.")).toHaveLength(1); });
+    paste(chat, B_EN);
+    await button(await card(chat), `Read into ${B}`);
+    type(chat, "add optical RM200");
+    await waitFor(() => { expect(within(chat).getAllByText("Noted.")).toHaveLength(2); });
+    type(chat, "yes"); // to Bola's answer, which came after the card
+    await waitFor(() => { expect(asked()).toEqual(["who is on leave today", "add optical RM200", "yes"]); });
+    expect(reads, "yes was not said to the card").not.toHaveBeenCalled();
+    paste(chat, B_ABBR);
+    await waitFor(() => { expect(within(chat).getAllByRole("button", { name: `Read into ${B}` })).toHaveLength(2); });
+    type(chat, "yes"); // to the card, the newest now
+    await waitFor(() => { expect(reads).toHaveBeenCalledTimes(1); });
+    expect(asked()).toHaveLength(3);
+  });
+
+  it("never reads into a company spelt otherwise on \"yes, X\": it is offered, or picked with a note, and asked again", async () => {
+    const { reads } = serve();
+    const chat = await openBola(EDITOR, pageOf(B));
+    paste(chat, B_EN);
+    const ask = await card(chat);
+    await button(ask, `Read into ${B}`);
+    type(chat, "yes, Southwind");
+    expect(await within(ask).findByText("Bola found no company called “Southwind”.")).toBeTruthy();
+    type(chat, "yes, Nothwind");
+    expect(await within(ask).findByText("Bola found no company called “Nothwind”, only this one like it. Check that it is the one.")).toBeTruthy();
+    await pause();
+    expect(reads).not.toHaveBeenCalled();
+    fireEvent.click(await button(ask, `Read into ${N}`));
+    await waitFor(() => { expect(reads.mock.calls.map(([url]) => url)).toEqual([`/v1/companies/${idOf(N)}/benefits/readings`]); });
+  });
+
+  it("reads nothing into Bluewater when another company was chosen while \"yes, Bluewater\" was looked up", async () => {
+    const { get, reads } = serve();
+    const chat = await openBola(EDITOR, pageOf(N));
+    paste(chat, B_EN, "for Contoh");
+    const ask = await card(chat), singapore = await within(ask).findByRole("radio", { name: /Singapore/ });
+    slow(get);
+    type(chat, "yes, Bluewater");
+    fireEvent.click(singapore);
+    for (let i = 0; i < 5; i++) await pause();
+    expect(reads).not.toHaveBeenCalled();
+    expect(await button(ask, `Read into ${CS}`)).toBeTruthy();
+  });
+
   it("reads nothing after No, even when \"yes, Bluewater\" was still being looked up", async () => {
     const { get, reads, asked } = serve();
     const chat = await openBola();

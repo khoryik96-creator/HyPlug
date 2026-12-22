@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
-import { assistantAnswersKey, assistantKey } from "../../api/keys";
+import { assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { BolaActions } from "./BolaActions";
@@ -19,6 +19,7 @@ import type { About, DropAsk } from "./bolaDrop";
 import type { Nudges } from "./nudgeRows";
 import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, type OpenHit, openAsk, pickOpen } from "./bolaOpen";
+import { chatKey, inOrder, newestOf, type Place, placeNow } from "./bolaTimeline";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import { whatsNewFor } from "./bolaWhatsNew";
 import { asksHowTo } from "../../help/howToAsks";
@@ -35,12 +36,9 @@ const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text
 
 type Answer = Schemas["AssistantAnswer"];
 /** A /find, or "open …" (said: the words; went: the record opened; choices: several to pick from). */
-type Found = { id: string; at: string; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[];
+type Found = { id: string; place: Place; q: string; groups: OwlFound[]; searched: string[]; error?: string; said?: string; went?: OpenHit; stayed?: boolean; choices?: OpenHit[];
   /** 1.250.0: without the AI, "search data engineer snowflake" as a plain search of those words. */
   search?: BolaSearchSpec };
-
-const chatKey = assistantAnswersKey("chat", "me");
-
 
 /** While an answer is written, asked again this often (1.243.0: its sentences show and are read as they come; was 2 s). */
 export const ASK_EVERY_MS = 400;
@@ -97,7 +95,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     mutationFn: async (q: string) => ({ q, result: await owlFind(client, q) }),
     onSuccess: ({ q, result }) => {
       const got = result as { groups?: OwlFound[]; searched?: string[]; error?: string };
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
+      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
     },
   });
   // "open Dana Lim" (1.219.0): /find's search, then the one record opened or several to choose from.
@@ -115,7 +113,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate({ question: said }); return; }
       // Through the leave guard: a page that must stay (a call being recorded) asks once, and may keep it.
       const went = pick.go && goTo(new URL(pick.go.url).hash);
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q: o.q, groups: [], searched: result.searched ?? [],
+      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q: o.q, groups: [], searched: result.searched ?? [],
         said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) }]);
       if (went && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); // a phone: the chat covers the record
     },
@@ -137,12 +135,11 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   }, [droppedFile, benefits, status.data, onFileDone]);
   const messages = [...(chat.data ?? [])].reverse();
   const count = messages.length + found.length + benefits.turns.length;
+  const [first, setFirst] = useState<string | null>(); // the newest answer when the chat loaded: what was added before stands after it
+  if (first === undefined && chat.data) setFirst(newestOf(chat.data));
   // Questions, finds and benefits read in the order they were asked (finds and benefits are kept in this chat only).
-  const timeline = [
-    ...messages.map((m) => ({ at: Date.parse(m.createdAt), m, f: undefined, b: undefined })),
-    ...found.map((f) => ({ at: Date.parse(f.at), m: undefined, f, b: undefined })),
-    ...benefits.turns.map((b) => ({ at: Date.parse(b.at), m: undefined, f: undefined, b })),
-  ].sort((a, b) => a.at - b.at);
+  const timeline = inOrder(messages, [...found.map((f) => ({ place: f.place, f, b: undefined })), ...benefits.turns.map((b) => ({ place: b.place, f: undefined, b }))], first)
+    .map((x) => (x.m ? { m: x.m, f: undefined, b: undefined } : { m: undefined, ...x.here }));
   const waiting = timeline.at(-1)?.b; // Bola's card, when nothing came after it: "yes" or a company's name answers it
   const newest = chat.data?.[0]?.status ?? null; // its answer coming in scrolls too
   const written = chat.data?.[0]?.answer?.length ?? 0; // and so does each sentence of it (1.243.0)
@@ -187,7 +184,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     } else if (o) open.mutate({ said: q, o });
     else if (waiting && benefits.reply(waiting, q)) { /* yes, no or a company's name: Bola's card has it */ }
     else if (enabled) { if (!canRead || !benefits.fromTyped(q)) ask.mutate({ question: q }); }
-    else if (plain) setFound((f) => [...f, { id: `find-${String(f.length)}`, at: new Date().toISOString(), q, groups: [], searched: [], said: q, search: plain }]);
+    else if (plain) setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, search: plain }]);
     else { if (said) setText(q); return; }
     if (!said) setText("");
   };

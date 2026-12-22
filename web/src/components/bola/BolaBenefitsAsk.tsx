@@ -17,7 +17,7 @@ const backToBox = (e: MouseEvent<HTMLElement>) => { if (e.detail === 0) e.curren
 export function BolaBenefitsAsk({ turn, on }: { turn: BenefitsTurn; on: BenefitsOn }) {
   const id = useId();
   const [searching, setSearching] = useState<boolean | null>(null); // null: as the card needs
-  const { choices, picked, named, problem } = turn.ask ?? { choices: null, picked: null };
+  const { choices, picked, named, problem, slip } = turn.ask ?? { choices: null, picked: null };
   const file = "file" in turn.what;
   const chosen = choices?.find((c) => c.id === picked);
   const search = choices !== null && (searching ?? (choices.length === 0 || (named !== undefined && !chosen)));
@@ -31,6 +31,7 @@ export function BolaBenefitsAsk({ turn, on }: { turn: BenefitsTurn; on: Benefits
       {choices === null && <p className="muted small" role="status">Looking for the company…</p>}
       {problem && <p className="warning">{problem}</p>}
       {named && !chosen && <p className="small">Bola found no company called “{named}”.</p>}
+      {slip && chosen && <p className="small">Bola found no company called “{slip}”, only this one like it. Check that it is the one.</p>}
       {choices?.length === 1 && chosen ? <p className="bola-ask-company"><strong>{chosen.name}</strong> {another}</p>
         : choices && choices.length > 0 && (
           <fieldset className="bola-ask-which"><legend>Which company?</legend>

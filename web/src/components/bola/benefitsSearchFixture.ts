@@ -13,8 +13,8 @@ const alike = (a: string, b: string) => {
 /** Answers GET /v1/companies/named-like and GET /v1/companies for these companies (ids comp_0, comp_1…, in these cities); others are refused. */
 export function companySearch(names: string[], cities: Partial<Record<string, string>> = {}) {
   const all = names.map((name, i) => ({ id: `comp_${String(i)}`, name, city: cities[name] ?? null, country: "MY", website: null }));
-  return (path: string, options?: { params?: { query?: { name?: string; q?: string } } }): Promise<unknown> => {
-    const { name = "", q = "" } = options?.params?.query ?? {};
+  return (path: string, options?: { params?: { query?: { name?: string; q?: string; limit?: number } } }): Promise<unknown> => {
+    const { name = "", q = "", limit = 8 } = options?.params?.query ?? {};
     if (path === "/v1/companies/named-like") {
       const core = coreOf(name);
       const items = all.map((c) => ({ ...c, sameName: coreOf(c.name) === core, how: alike(coreOf(c.name), core) }))
@@ -23,7 +23,7 @@ export function companySearch(names: string[], cities: Partial<Record<string, st
     }
     if (path === "/v1/companies") {
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      return Promise.resolve(ok({ items: all.filter((c) => words.length > 0 && words.every((w) => c.name.toLowerCase().includes(w))).slice(0, 8), nextCursor: null }));
+      return Promise.resolve(ok({ items: all.filter((c) => words.length > 0 && words.every((w) => c.name.toLowerCase().includes(w))).slice(0, limit), nextCursor: null }));
     }
     return Promise.reject(new Error(`unexpected GET ${path}`));
   };

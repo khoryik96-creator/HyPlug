@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import { chosenBy, coreOf, fit } from "./benefitsCompany";
 import { B, BENEFITS, CK, COMPANIES, CS, type Message, N } from "./benefitsMessagesFixtures";
-import { namesInFile, namesInHeading, namesInTyped, namesInWords } from "./benefitsNames";
+import { namesInTyped, namesInWords } from "./benefitsNames";
 import { companySearch } from "./benefitsSearchFixture";
 import { SAID, TYPED, type Way } from "./benefitsWaysFixtures";
-import { companyFor, findCompany, type Names } from "./findBenefitsCompany";
+import { companyFor, fileNames, findCompany, type Names, pasteNames, typedNames } from "./findBenefitsCompany";
 
 const NAMES = ["88 Wingtip Sdn Bhd", "4X Malaysia Sdn Bhd", "Z Mobile Sdn Bhd", "Space Contoso Sdn Bhd", "Ace Tailspin Bhd", "Palace Lucerne Hotels", "Proseware Group Berhad",
   "Proseware Holdings Sdn Bhd", "Proseware Foods Bhd", "Contoh Dental Group", "Fabrikam Foods Sdn Bhd", "Northwind Trading Sdn Bhd", "Northwind Logistics (M) Sdn Bhd",
@@ -18,10 +18,8 @@ const said = (name: string): Names => ({ said: [{ name, cue: "for" }], hints: []
 afterEach(() => { vi.restoreAllMocks(); });
 
 /** Where a message names its company, as the chat reads it. */
-const namesOf = (m: Pick<Message, "kind" | "words" | "text" | "file">): Names => ({
-  said: m.kind === "typed" ? namesInTyped(m.words ?? "") : namesInWords(m.words ?? ""),
-  hints: [...namesInFile(m.file ?? ""), ...namesInHeading(m.text ?? "")],
-});
+const namesOf = ({ kind, words = "", text = "", file = "" }: Pick<Message, "kind" | "words" | "text" | "file">): Names =>
+  kind === "typed" ? typedNames(words) : file ? fileNames(file, text) : pasteNames(words, text);
 
 describe("which company benefits are for", () => {
   it.each(BENEFITS)("$id", async (m) => {
@@ -99,7 +97,7 @@ describe("a name matched with the agency's companies", () => {
 
   it.each([
     ["Contoso Medical Centre", "Contoso Medical Centre Sdn Bhd", "same"], ["Blue Water Logistics", B, "same"], ["Northwind Malaysia", N, "part"], ["Contoso Medical", "Contoso Medical Centre Sdn Bhd", "part"],
-    ["Bluewatr", B, "slip"], ["Contoh Logsitik", CK, "slip"], ["Contoh Dental", CK, "alike"], ["Contoso Medical", "Contoso Berhad", "alike"], ["Dana", "Danau Foods Sdn Bhd", "begins"], ["Medical Centre", "Contoso Medical Centre Sdn Bhd", null], ["Fabrikam", N, null],
+    ["Bluewatr", B, "slip"], ["Contoh Logsitik", CK, "slip"], ["Southwind", N, "other"], ["Contoso", "Contosa Berhad", "other"], ["Northwind Singapore", N, "abroad"], ["Northwind Pte Ltd", "Northwind (M) Sdn Bhd", "abroad"], ["Northwind Sdn Bhd", N, "part"], ["Contoh Dental", CK, "alike"], ["Contoso Medical", "Contoso Berhad", "alike"], ["Dana", "Danau Foods Sdn Bhd", "begins"], ["Medical Centre", "Contoso Medical Centre Sdn Bhd", null], ["Fabrikam", N, null],
   ])("%s and %s: %s", (name, company, how) => { expect(fit(name, company)).toBe(how); });
 
   it("knows a choice of the card by its name or its city", () => {
