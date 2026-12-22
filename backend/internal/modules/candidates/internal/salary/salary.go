@@ -77,7 +77,7 @@ var (
 	monthsRangeRE    = regexp.MustCompile(`(?i)(?:^|[^\d.])\d{1,2}(?:\.\d+)?\s*(?:-|–|~|to)\s*\d{1,2}(?:\.\d+)?\s*months?\b`)
 	guaranteedWordRE = regexp.MustCompile(`(?i)\b(?:guaranteed|fixed|contractual|aws|thr)\b`)
 	rangeRE          = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\b`)
-	annualRE         = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?\s+(?:(?:gross|nett?|total|basic|base|fixed|salary|package|ctc)\s+)?(?:a|in\s+a|every|each)\s+year\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
+	annualRE         = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?(?:\s*(?:gross|nett?|total|basic|base|fixed|salary|package|ctc|` + currencies.Any() + `))*\s+(?:a|in\s+a|every|each)\s+(?:year|yr)\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
 	nonMonthlyRE     = regexp.MustCompile(`(?i)hourly|per\s+hour|\ban\s+hour\b|p\.h\.|daily|per\s+day|\ba\s+day\b|p\.d\.|weekly|per\s+week|\ba\s+week\b|p\.w\.|fortnight|bi[- ]weekly|/\s*(?:h|hr|hour|d|day|w|wk|week)\b`)
 )
 
@@ -90,6 +90,7 @@ func clean(raw string) string {
 	raw = indianWordFirstRE.ReplaceAllString(raw, "$2 $1")
 	raw = gluedCodeRE.ReplaceAllString(raw, "$1 $2")
 	raw = bonuRE.ReplaceAllString(raw, "bonus")
+	raw = mntRE.ReplaceAllString(raw, "${1}month")
 	t := groupedNumbers(raw)
 	//nolint:misspell // Deliberate recruiter input misspellings.
 	return strings.NewReplacer("fixedbonus", "fixed bonus", "contractualbonus", "contractual bonus", "bouns", "bonus", "bnous", "bonus", "bonous", "bonus", "bonsu", "bonus", "contracutal", "contractual", "contracual", "contractual", "contractul", "contractual", "guarenteed", "guaranteed", "guarnateed", "guaranteed", "garanteed", "guaranteed", "fixd", "fixed", "mths", "months", "mth", "month", "mnths", "months", "mnth", "month", "monhts", "months", "annual wage supplement", "aws").Replace(strings.ToLower(t))
@@ -126,16 +127,22 @@ func amount(s string) (*big.Rat, bool) {
 
 // Calculate computes fixed monthly cash from a complete description. Unlike Kano's
 // regex fallback it does not truncate the current line to 80 characters.
+// currency is what the current salary is in when its wording does not say, then
+// what the expected one is: each also settles a word several countries use.
 func Calculate(current, expected string, rules Rules, currency ...string) (out Result) {
 	out = Result{AnnualMonths: 12, months: big.NewRat(12, 1), Excluded: []string{}, Warnings: []string{}, CurrentPeriod: "month", ExpectedPeriod: "month"}
 	defer func() { finish(&out) }()
 	fallback := ""
-	if len(currency) > 0 {
-		fallback = strings.ToUpper(strings.TrimSpace(currency[0]))
+	chosenExpected := make([]string, 0, len(currency))
+	for i, c := range currency {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		if i == 0 {
+			fallback = c
+		}
+		chosenExpected = append([]string{c}, chosenExpected...) // the expected salary's own first
 	}
-	current, expected = lira(current), lira(expected)
-	rawCurrency := Currency(current)
-	unclearCurrency(&out, current)
+	current, expected = plainFigures(current), plainFigures(expected)
+	rawCurrency := Currency(current, fallback)
 	baseFound := false
 	parts := strings.FieldsFunc(clean(current), func(r rune) bool { return r == '+' || r == ';' || r == ',' || r == '\n' })
 	parts = preferBase(preferGross(parts))
@@ -192,7 +199,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				continue
 			}
 			if known {
-				if c := Currency(part); c != "" {
+				if c := Currency(part, fallback); c != "" {
 					if out.bonusCurrency != "" && out.bonusCurrency != c {
 						review(&out, "Guaranteed bonuses use different currencies.")
 					}
@@ -242,12 +249,16 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				n = quo(n, twelve)
 			}
 			out.Base, baseFound, out.HasCurrent = moneyOf(n), true, true
-			out.CurrentCurrency = Currency(part)
+			var ask string
+			out.CurrentCurrency, ask = currencyHint(part, false, fallback)
+			unclearCurrency(&out, ask)
 			if rawCurrency == "" || out.CurrentCurrency == "" {
 				out.CurrentCurrency = fallback
 			}
 		} else if rules.Allowances {
-			if c := Currency(part); c != "" && (out.CurrentCurrency == "" || c != out.CurrentCurrency) {
+			c, ask := currencyHint(part, false, out.CurrentCurrency)
+			unclearCurrency(&out, ask)
+			if c != "" && (out.CurrentCurrency == "" || c != out.CurrentCurrency) {
 				review(&out, "Allowance currency differs from the basic salary; enter a converted fixed amount.")
 				continue
 			}
@@ -272,7 +283,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 		if strings.TrimSpace(current) != "" {
 			review(&out, "Enter a basic salary.")
 		}
-		calculateExpected(&out, expected, rules)
+		calculateExpected(&out, expected, rules, chosenExpected...)
 		return out
 	}
 	if out.CurrentPeriod != "month" {
@@ -281,7 +292,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 			review(&out, "Enter a daily or hourly rate on its own; give allowances and bonuses in the salary notes.")
 		}
 		out.Monthly = moneyOf(rounded(out.Base.rat(), true)) // a rate keeps its cents: rules.Cents rounds a monthly total
-		calculateExpected(&out, expected, rules)
+		calculateExpected(&out, expected, rules, chosenExpected...)
 		return out
 	}
 	// IDR gross already includes THR in Kano's input convention.
@@ -298,7 +309,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	}
 	out.Monthly = moneyOf(rounded(add(add(out.Base.rat(), out.Allowances.rat()), bonus), rules.Cents))
 	out.Bonus = moneyOf(rounded(bonus, rules.Cents))
-	calculateExpected(&out, expected, rules)
+	calculateExpected(&out, expected, rules, chosenExpected...)
 	return out
 }
 
@@ -417,6 +428,7 @@ var (
 	letterDigitRE     = regexp.MustCompile(`([A-Za-z])(\d)`)
 	indianWordFirstRE = regexp.MustCompile(`(?i)\b(lpa|lakhs?|lacs?|crores?|cr)\s+(\d+(?:\.\d+)?)`)
 	gluedCodeRE       = regexp.MustCompile(`(?i)(\d[kml]?)(RM|` + currencies.CodesRead() + `)\b`)
+	mntRE             = regexp.MustCompile(`(?i)(^|[^a-z])mnts?\b`) // a month, not Mongolia's MNT (currencies.Spelled)
 	bonuRE            = regexp.MustCompile(`(?i)\bbonu\b`)
 	notFixedRE        = regexp.MustCompile(`not\s+fixed|non[- ]fixed|not\s+guaranteed`)
 	knownAllowanceRE  = regexp.MustCompile(`(?i)allowance|fixed|guaranteed|transport|housing|meal|phone|mobile|internet|parking|petrol|fuel|travel|living`)

@@ -114,6 +114,26 @@ func TestSalaryCalculationReviewFlagsAndCurrencies(t *testing.T) {
 	}
 }
 
+func TestTheCurrencyChosenSettlesAWordSeveralCountriesUse(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	calculate := func(current, currentCurrency, expectedCurrency string) (out api.SalaryCalculation) {
+		res := a.request(http.MethodPost, "/v1/salary-calculations", token, map[string]any{
+			"current": current, "currentCurrency": currentCurrency, "expected": "30,000 kroner", "expectedCurrency": expectedCurrency})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&out)
+		return out
+	}
+	assert.True(t, calculate("25,000 kroner", "MYR", "MYR").ReviewRequired, "which kroner is asked")
+	both := calculate("25,000 kroner", "DKK", "MYR")
+	assert.False(t, both.ReviewRequired, "%v", both.Warnings)
+	assert.Equal(t, "DKK", *both.ExpectedCurrency)
+	expected := calculate("RM 8,000", "MYR", "NOK")
+	assert.False(t, expected.ReviewRequired, "%v", expected.Warnings)
+	assert.Equal(t, "NOK", *expected.ExpectedCurrency)
+}
+
 func TestScreeningCallSavesFixedFiguresWithUnconfirmedBonus(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)

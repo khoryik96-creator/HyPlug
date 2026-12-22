@@ -317,6 +317,7 @@ func saysPeriod(text string) bool {
 // tenure, unreadable or small figure), or when the typed amount is not the one
 // it reads (other digit grouping).
 func leadingAmount(text, currency string) (amount, rest string, ok bool) {
+	text = figureOf(text)
 	head := commaParts.Split(text, 2)[0]
 	normalized := clean(head)
 	if tenureRE.MatchString(normalized) || variableRE.MatchString(normalized) && !allowanceRE.MatchString(normalized) &&
@@ -335,7 +336,7 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 		return "", "", false
 	}
 	tail := strings.TrimSpace(match[4])
-	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") {
+	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") || moreFigure.MatchString(tail) {
 		return "", "", false
 	}
 	n, ok := decimal(match[2])
@@ -346,7 +347,7 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 	if n.Cmp(maxMoney) > 0 || match[1] == "" && match[3] == "" && n.Cmp(hundred) < 0 {
 		return "", "", false
 	}
-	code := Currency(text)
+	code := Currency(text, currency)
 	if code == "" {
 		code = currency
 	}
@@ -355,10 +356,7 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 	}
 	// The rest as typed, with the space before it that displayMoney reads
 	// with the amount ("RM 8,000 per month", "RM 8,000/month").
-	rest = typed[4]
-	if typed[1] == "" {
-		rest = withoutCurrency(rest, code)
-	}
+	rest = withoutCurrency(typed[1], typed[4], code)
 	if strings.HasPrefix(strings.TrimSpace(rest), ",") {
 		rest = strings.TrimSpace(rest)
 	} else if at := len(text) - len(rest); at > 0 && strings.TrimSpace(text[at-1:at]) == "" {
@@ -368,18 +366,6 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 		code = "RM"
 	}
 	return code + " " + groupDisplayAmount(n), rest, true
-}
-
-// withoutCurrency is what follows an amount without the currency's own name,
-// which is written before the amount: "8,000 francs per month" shows as
-// "CHF 8,000 per month", not "CHF 8,000 francs per month".
-func withoutCurrency(rest, code string) string {
-	const beside = "1 " // an amount, for the words read only right beside one
-	at := len(rest) - len(strings.TrimLeft(rest, " "))
-	if found := currencies.In(beside + rest[at:]); len(found) > 0 && found[0].From == len(beside) && found[0].Code == code && !found[0].Unit {
-		return rest[:at] + strings.TrimLeft(rest[at+found[0].To-len(beside):], " ")
-	}
-	return rest
 }
 
 func displayComponent(raw, currency string, base bool) string {
@@ -419,18 +405,19 @@ func displayComponent(raw, currency string, base bool) string {
 			return plain(months) + "th month fixed/contractual bonus"
 		}
 	}
-	for _, group := range groupedRE.FindAllString(text, -1) {
+	read := figureOf(text)
+	for _, group := range groupedRE.FindAllString(read, -1) {
 		if !westernGroupRE.MatchString(group) && !indianGroupRE.MatchString(group) {
 			return text + " (amount needs review)"
 		}
 	}
-	match := displayMoney.FindStringSubmatch(groupedNumbers(text))
+	match := displayMoney.FindStringSubmatch(groupedNumbers(read))
 	if match == nil {
 		return text
 	}
 	tail := strings.TrimSpace(match[4])
 	// A count, percentage, range, or an unexplained small number is not money.
-	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") {
+	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") || moreFigure.MatchString(tail) {
 		return text
 	}
 	n, ok := decimal(strings.ReplaceAll(match[2], ",", ""))
@@ -444,16 +431,14 @@ func displayComponent(raw, currency string, base bool) string {
 	if match[1] == "" && match[3] == "" && n.Cmp(hundred) < 0 && ((!base && tail == "") || bonusRE.MatchString(normalized)) {
 		return text + " (component needs review)"
 	}
-	code := Currency(text)
+	code := Currency(read, currency)
 	if code == "" {
 		code = currency
 	}
 	if code == "" {
 		return text
 	}
-	if match[1] == "" {
-		tail = strings.TrimSpace(withoutCurrency(tail, code))
-	}
+	tail = strings.TrimSpace(withoutCurrency(match[1], tail, code))
 	if code == "MYR" {
 		code = "RM"
 	}

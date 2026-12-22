@@ -18,6 +18,12 @@ func TestSalaryFiguresAreTakenOut(t *testing.T) {
 		"Expected salary: 2000":                                     "Expected [salary removed]",
 		"Expected salary: 900 francs":                               "Expected [salary removed]",
 		"Current pay CHF 9,500":                                     "[salary removed]",
+		"Expected salary: OMR 850 per month":                        "Expected [salary removed]",
+		"Expected salary: BHD 750 per month":                        "Expected [salary removed]",
+		"Current salary: SAR 950 per day":                           "Current [salary removed]",
+		"Expected salary: 850 dinars":                               "Expected [salary removed]",
+		"Expected salary: CNY 2000":                                 "Expected [salary removed]",
+		"Salary reviews for Contoh Sdn Bhd 300 staff, CAD 2024":     "Salary reviews for Contoh Sdn Bhd 300 staff, CAD 2024",
 		"Saved RM 1.2 million on audit fees":                        "Saved RM 1.2 million on audit fees",
 	} {
 		assert.Equal(t, want, WithoutSalary(in), in)
@@ -55,4 +61,12 @@ func TestWithoutMoneyTakesOutEveryCurrency(t *testing.T) {
 	}
 	assert.Contains(t, got, "PHP 8.1")
 	assert.Contains(t, got, "3 sites")
+}
+
+func TestSmallPayInGulfMoneyIsTakenOutAndADateIsNot(t *testing.T) {
+	assert.Equal(t, "Who earns under [amount removed] a month?", WithoutAmounts(WithoutMoney("Who earns under OMR 850 a month?")))
+	assert.Equal(t, "On [amount removed] or [amount removed].", WithoutAmounts("On 850 rials or BHD 750."))
+	for _, kept := range []string{"Can start after CNY 2027.", "Knows RS232 and RS485 protocols.", "Audited Contoh Sdn Bhd 2019."} {
+		assert.Equal(t, kept, WithoutAmounts(WithoutMoney(kept)))
+	}
 }

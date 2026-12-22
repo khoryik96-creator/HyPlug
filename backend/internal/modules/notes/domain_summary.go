@@ -67,7 +67,7 @@ func SummaryOf(status string, sections []SummarySection, why string, aiOn bool) 
 // moneyTalk is a sentence about pay: every number in it is hidden, however
 // small or said in words ("8.5 basic", "2 months bonus", "gaji lapan").
 var moneyTalk = regexp.MustCompile(`(?i)\b(?:salary|salaries|gaji|pay|paid|package|earn\w*|income|basic|allowances?|bonus(?:es)?|increments?|` +
-	`ctc|take[- ]home|remuneration|compensation|commissions?|wages?|epf|kwsp|rm|dollars?|money|cash|duit|wang|elaun|` +
+	`ctc|take[- ]home|remuneration|compensation|commissions?|wages?|epf|kwsp|rm|money|cash|duit|wang|elaun|` +
 	`bayaran|fees?|payslips?|overtime|lakhs?|crores?|drawn|drawing|sebulan|setahun|per\s+(?:month|annum|year|week|day|hour)|` +
 	`(?:hourly|daily|day)\s+rate|` + currencies.Said() + `)\b`)
 

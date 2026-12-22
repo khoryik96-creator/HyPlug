@@ -28,8 +28,9 @@ type Currency struct {
 }
 
 // all is every currency read. A name several countries use is the one people
-// here mean when they give no country (rupee, peso, dirham, riyal, franc); one
-// that could be any of several (dollar, dinar, krone) needs its country.
+// here mean when they give no country (rupee, peso, dirham, riyal, franc: see
+// shared); one that could be any of several (dollar, dinar, krone: unclear)
+// needs its country.
 var all = []Currency{
 	{Code: "MYR", Signs: []string{"RM"}, Names: []string{"ringgit", "Malaysian ringgit"}},
 	{Code: "SGD", Signs: []string{"S$"}, Names: []string{"Singapore dollar", "Singaporean dollar", "Sing dollar"}},
@@ -100,13 +101,47 @@ var all = []Currency{
 	{Code: "PGK", Names: []string{"Papua New Guinean kina", "PNG kina"}},
 }
 
-// Codes that are also ordinary words or names here. unread is never taken for
-// money: "try 18k", "Contoh Sdn Bhd 2019". besideOnly is, right beside an
-// amount in what is said about pay ("CAD 6,000"), and never in other text
-// ("CAD 2024", "pen test").
+// Codes that are also ordinary words or names here. unread is taken for money
+// only where Spelled can tell: "try 18k", "Contoh Sdn Bhd 2019", "2 mnt
+// notice" are not. besideOnly is, right beside an amount in what is said about
+// pay ("CAD 6,000"), and never in other text ("CAD 2024", "pen test"). alsoWords
+// are read as codes, but said alone they are more often something else: PHP a
+// language, CNY Chinese New Year, Sek a Seksyen, PLN an electricity company,
+// NOK next of kin.
 var (
-	unread     = []string{"TRY", "BHD"}
+	unread     = []string{"TRY", "BHD", "MNT"}
 	besideOnly = []string{"CAD", "SAR", "OMR", "ILS", "KES", "MAD", "COP", "PEN", "RON", "MOP", "ARS", "ISK", "CLP"}
+	alsoWords  = []string{"PHP", "CNY", "SEK", "PLN", "NOK", "LAK"}
+)
+
+// shared is the signs and names more than one country uses, with every
+// currency each may mean. Which one is meant is said by a code or a country's
+// own name on the same figure ("¥30,000 RMB"), or by the currency chosen.
+var shared = map[string][]string{
+	"¥":     {"JPY", "CNY"},
+	"£":     {"GBP", "EGP"},
+	"pound": {"GBP", "EGP"},
+	"rs":    rupees, "rs.": rupees, "rupee": rupees,
+	"peso":   {"PHP", "MXN", "ARS", "CLP", "COP"},
+	"dirham": {"AED", "MAD"}, "dh": {"AED", "MAD"}, "dhs": {"AED", "MAD"},
+	"riyal": {"SAR", "QAR", "OMR"},
+	"franc": {"CHF", "XOF"},
+}
+
+// unclear is money of several countries with none that people here mean when
+// they do not say which: it is asked. "$" alone is not here: it is US dollars.
+var unclear = map[string][]string{
+	"dollar": {"USD", "SGD", "AUD", "HKD", "TWD", "BND", "NZD", "CAD", "FJD"},
+	"dinar":  {"KWD", "BHD", "JOD"},
+	"rial":   {"OMR", "SAR", "QAR"},
+	"krone":  krone, "kroner": krone, "krona": krone,
+	"shilling": {"KES"},
+}
+
+var (
+	rupees = []string{"INR", "PKR", "LKR", "NPR", "MUR"}
+	krone  = []string{"SEK", "NOK", "DKK", "ISK"}
+	lakhs  = []string{"INR", "PKR", "BDT", "LKR", "NPR"}
 )
 
 // Codes is every currency's code, the ones used most here first.
@@ -150,16 +185,37 @@ func PlainAfter() string {
 	return `(?:(?:` + words + `)s?\b|` + signs + `)`
 }
 
-// Said is a currency spoken of, with no amount asked for: a name, or a code
-// other than PHP (a language far more often in a call than pesos).
+// Said is a currency spoken of, with no amount asked for: a name, whichever
+// country's ("dinars"), or a code that is not also a word; one that is, only
+// after a figure ("750 BHD").
 func Said() string {
-	w := slices.DeleteFunc(readCodes(false), func(code string) bool { return code == "PHP" })
+	w := slices.DeleteFunc(readCodes(false), func(code string) bool { return slices.Contains(alsoWords, code) })
 	for _, c := range all {
 		for _, n := range c.Names {
 			w = append(w, namePattern(n)+"s?")
 		}
 	}
-	return longestFirst(w)
+	for n := range unclear {
+		w = append(w, n+"s?")
+	}
+	return longestFirst(append(w, "rand", `\d+\s?(?:SAR|OMR|BHD|ILS|SEK|NOK|PLN)`))
+}
+
+// Any is any currency as written, for a pattern that lets one stand between
+// other words ("120,000 swiss francs a year").
+func Any() string {
+	words := []string{`\$`}
+	for _, c := range all {
+		words = append(words, c.Code)
+		words = append(words, readSigns(c)...)
+		for _, n := range slices.Concat(c.Names, c.Beside) {
+			words = append(words, namePattern(n)+"s?")
+		}
+	}
+	for n := range unclear {
+		words = append(words, n+"s?")
+	}
+	return longestFirst(words)
 }
 
 func plain() (words, signs string) {
@@ -173,7 +229,11 @@ func plain() (words, signs string) {
 			}
 		}
 		for _, n := range c.Names {
-			w = append(w, namePattern(n))
+			if letterAt(n, 0) {
+				w = append(w, namePattern(n))
+			} else { // "đồng": no word starts at its đ for a regexp
+				s = append(s, namePattern(n))
+			}
 		}
 	}
 	return longestFirst(w), longestFirst(s)
@@ -202,21 +262,33 @@ func namePattern(name string) string {
 }
 
 func longestFirst(words []string) string {
-	sort.SliceStable(words, func(i, j int) bool { return len(words[i]) > len(words[j]) })
+	sort.SliceStable(words, func(i, j int) bool {
+		return len(words[i]) > len(words[j]) || len(words[i]) == len(words[j]) && words[i] < words[j]
+	})
 	return strings.Join(words, "|")
 }
 
 // Found is a currency written in a text: which, and where.
 type Found struct {
+	// Code is "" for a word that needs its country ("kroner").
 	Code     string
 	From, To int
+	// May is every currency a word several countries use may mean, nil when
+	// it is one country's alone.
+	May []string
 	// ByCode says it is written as its three-letter code; Unit, that it is
 	// part of the figure ("12 lakhs").
 	ByCode, Unit bool
 }
 
+// Fits says the word may mean this currency ("riyals" for QAR).
+func (f Found) Fits(code string) bool {
+	return code != "" && (f.Code == code || slices.Contains(f.May, code))
+}
+
 type alias struct {
 	code                 string
+	may                  []string
 	byCode, beside, unit bool
 }
 
@@ -226,6 +298,9 @@ var words, wordOf = func() (*regexp.Regexp, map[string]alias) {
 	of := map[string]alias{}
 	var out []string
 	add := func(w, pattern string, a alias) {
+		if a.may == nil {
+			a.may = shared[strings.ToLower(w)]
+		}
 		of[strings.ToLower(w)] = a
 		out = append(out, pattern)
 	}
@@ -243,8 +318,11 @@ var words, wordOf = func() (*regexp.Regexp, map[string]alias) {
 			add(n, regexp.QuoteMeta(n), alias{code: c.Code, beside: true})
 		}
 		for _, n := range c.Units {
-			add(n, regexp.QuoteMeta(n), alias{code: c.Code, unit: true})
+			add(n, regexp.QuoteMeta(n), alias{code: c.Code, may: lakhs, unit: true})
 		}
+	}
+	for n, may := range unclear {
+		add(n, n, alias{may: may})
 	}
 	return regexp.MustCompile(`(?i)(` + longestFirst(out) + `)(?:s\b)?`), of
 }()
@@ -255,7 +333,8 @@ var (
 	spaces       = regexp.MustCompile(`\s+`)
 )
 
-// In is every currency written in text, in order. A longer name is read
+// In is every currency written in text, in order, a word that needs its
+// country included. A longer name is read
 // before a shorter one inside it: "Pakistani rupees" is PKR alone. A word is
 // not read inside another ("euro" in "European"), but a code may follow a
 // figure and its k ("15kCHF").
@@ -267,8 +346,8 @@ func In(text string) []Found {
 			break
 		}
 		from, to, end := at+m[2], at+m[3], at+m[1]
-		a := wordOf[strings.ToLower(spaces.ReplaceAllString(text[from:to], " "))]
-		if a.code == "" || letterBefore(text, from) || letterAt(text, end) ||
+		a, known := wordOf[strings.ToLower(spaces.ReplaceAllString(text[from:to], " "))]
+		if !known || letterBefore(text, from) || letterAt(text, end) ||
 			a.beside && !amountBefore.MatchString(text[:from]) && !amountAfter.MatchString(text[end:]) {
 			at = from + 1
 			for at < len(text) && text[at]&0xC0 == 0x80 { // the start of the next letter
@@ -276,24 +355,39 @@ func In(text string) []Found {
 			}
 			continue
 		}
-		out = append(out, Found{Code: a.code, From: from, To: end, ByCode: a.byCode, Unit: a.unit})
+		out = append(out, Found{Code: a.code, May: a.may, From: from, To: end, ByCode: a.byCode, Unit: a.unit})
 		at = end
 	}
 	return out
 }
 
-// unclear is money of several countries, said without which. "$" alone is not
-// here: it reads as US dollars.
-var unclear = regexp.MustCompile(`(?i)\b(?:dollars?|dinars?|kron(?:e|er|a)|shillings?|rials?)\b`)
-
-// Unclear is the word in text for money of several countries that does not
-// say which ("kroner"), when no currency is written; "" otherwise.
-func Unclear(text string) string {
-	if len(In(text)) > 0 {
-		return ""
-	}
-	return unclear.FindString(text)
+// Spelled is text with what the regular expressions of a figure would misread
+// written plainly: "Kč" (its K is not a thousand), and the codes that are also
+// words where they are money: TRY and MNT, in capitals beside a large amount
+// ("TRY 90,000", not "try 18k"), and BHD beside an amount but not after a
+// company's name ("BHD 1,500", not "Contoh Sdn Bhd 8000").
+func Spelled(text string) string {
+	text = koruna.ReplaceAllString(text, "CZK")
+	text = capitalsBefore.ReplaceAllStringFunc(text, func(m string) string { return signFor[m[:3]] + " " + strings.TrimSpace(m[3:]) })
+	text = capitalsAfter.ReplaceAllStringFunc(text, func(m string) string {
+		return strings.TrimSpace(m[:len(m)-3]) + " " + signFor[m[len(m)-3:]]
+	})
+	text = dinarBefore.ReplaceAllString(text, "${1}Bahraini dinar ${3}")
+	return dinarAfter.ReplaceAllString(text, "$1 Bahraini dinar")
 }
+
+const largeAmount = `(?:\d{1,3}(?:,\d{3}){2,}|\d{2,3},\d{3}|\d{5,})`
+
+var (
+	signFor        = map[string]string{"TRY": "₺", "MNT": "₮"}
+	koruna         = regexp.MustCompile(`(?i)kč`)
+	capitalsBefore = regexp.MustCompile(`\b(?:TRY|MNT)\s?` + largeAmount)
+	capitalsAfter  = regexp.MustCompile(largeAmount + `\s?(?:TRY|MNT)\b`)
+	// BHD starts what is written, follows a mark, or a word said before pay.
+	dinarBefore = regexp.MustCompile(`(?i)((?:^|[+;:,(\[/=~\n–—-]|\b(?:at|is|on|of|to|or|and|from|for|get|gets|getting|earns?|earning|drawing|drawn|` +
+		`pay|paid|salary|basic|base|gross|nett?|current|currently|expected|expecting|expects?|now|about|around|under|below|over|max|budget|ctc)\b)\s*)(BHD)\s?(\d)`)
+	dinarAfter = regexp.MustCompile(`(?i)(\d(?:\s?k)?)\s?BHD\b`)
+)
 
 // letterBefore says the word at i goes on from the letter before it; a k, l
 // or m after a figure is that figure's.

@@ -4,7 +4,7 @@
 // are put back, as they were, in what the AI writes. So the AI never sees
 // pay or contact details, and the email keeps its fields and links.
 import { escapeHtml } from "../clientEmail/richText";
-import { CURRENCIES } from "../currencies";
+import { CURRENCIES, CURRENCY_NAMES, CURRENCY_SHORT, CURRENCY_SIGNS } from "../currencies";
 
 export interface Names {
   /** The person it is to (their full name). */
@@ -20,14 +20,21 @@ export interface Names {
 /** What each ⟦n⟧ stands for, as HTML. */
 export type Held = Map<string, string>;
 
-// "TRY" is a word as well ("try 100"): Turkish amounts are held by their figures.
-const CODES = CURRENCIES.filter((c) => c !== "TRY").join("|");
+// An amount with its currency, before or after it, by code, sign or name. Held
+// back too much does no harm (it is put back as it was), so any country's word
+// for money counts; but three figures or more by a code: "PHP 8" is a language.
+const any = (words: string[]) => words.map((w) => w.replace(/[$.]/g, "\\$&")).join("|");
+const CODES = any([...CURRENCIES, ...CURRENCY_SHORT]);
+const SIGNS = any(CURRENCY_SIGNS);
+const NAMES = any(CURRENCY_NAMES);
+const FIGURE = String.raw`(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d[\d,.'’]*\d\d)(?!\d)\s?(?:k\b)?`;
 
 const PATTERNS = [
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, // email addresses
   /\bhttps?:\/\/[^\s<>"']+/gi, // links
-  /(?:\b(?:RM|MYR|SGD|USD|IDR|S\$)|[$€£¥₩₹₱฿₫])\s?\d[\d,]*(?:\.\d+)?\s?k?\b/gi, // money
-  new RegExp(`\\b(?:${CODES})\\s?\\d[\\d,]*\\d\\d(?:\\.\\d+)?\\s?k?\\b`, "gi"), // ...in any currency, three figures or more ("PHP 8" is a language)
+  new RegExp(String.raw`(?:\b(?:RM|MYR|SGD|USD|IDR|S\$)|${SIGNS})\s?\d[\d,]*(?:\.\d+)*\s?k?\b`, "gi"), // money
+  new RegExp(String.raw`\b(?:${CODES})\s?${FIGURE}`, "gi"), // ...by any code: "KWD 900", "Rp 15.000.000"
+  new RegExp(String.raw`(?<![\d.,])${FIGURE}\s?(?:(?:${CODES})\b|${SIGNS}|(?:[a-z]+\s){0,2}(?:${NAMES})s?(?![a-z]))`, "gi"), // ...before it: "900 KWD", "950 swiss francs"
   /\+?\d[\d\s-]{7,}\d/g, // phone numbers
   /\b\d[\d,.]*\s?k\b|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b|\b(?!(?:19|20)\d\d\b)\d{4,}\b/gi, // amounts (not years)
 ];

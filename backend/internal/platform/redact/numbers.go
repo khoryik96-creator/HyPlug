@@ -53,7 +53,7 @@ const AmountRemoved = "[amount removed]"
 // Unlike WithoutMoney, the rest of a line after a salary word stays: a
 // request is one line.
 func WithoutAmounts(text string) string {
-	text = figuresScaled.ReplaceAllString(money.ReplaceAllString(text, AmountRemoved), AmountRemoved)
+	text = figuresScaled.ReplaceAllString(withoutFigures(text), AmountRemoved)
 	return Number.ReplaceAllStringFunc(text, func(n string) string {
 		if n[0] > '9' { // words: hidden when an amount
 			if scaleWord.MatchString(n) {
