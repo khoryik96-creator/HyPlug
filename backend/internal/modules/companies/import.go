@@ -40,9 +40,24 @@ const MatchedInBin = "in_bin"
 // ImportCompany is the company a JobAdder company is: matched (matchedBy
 // "website" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompany) (id, matchedBy string, err error) {
-	found, err := m.MatchImportedCompanies(ctx, tx, []ImportedCompany{in})
-	if err != nil || found[0].By != "" {
-		return found[0].ID, found[0].By, err
+	q := store.New(tx)
+	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // one in the Bin is seen: none is made beside it
+		return "", "", err
+	}
+	var site *string
+	if s := importedSite(in); s != "" {
+		site = &s
+	}
+	match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
+	if herr := q.HideBinnedCompaniesAfterImport(ctx); err == nil {
+		err = herr
+	}
+	switch {
+	case err == nil:
+		found := importMatch(match.ID, match.Binned, match.ByWebsite)
+		return found.ID, found.By, nil
+	case !database.IsNoRows(err):
+		return "", "", err
 	}
 	var website *string
 	if in.Website != nil && keptScheme.MatchString(*in.Website) && utf8.RuneCountInString(*in.Website) <= 300 {
@@ -52,7 +67,7 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 	if phone != nil && utf8.RuneCountInString(*phone) > 40 {
 		phone = nil
 	}
-	id, err = store.New(tx).InsertImportedCompany(ctx, store.InsertImportedCompanyParams{Name: in.Name, Website: website, Phone: phone, CreatedAt: in.CreatedAt})
+	id, err = q.InsertImportedCompany(ctx, store.InsertImportedCompanyParams{Name: in.Name, Website: website, Phone: phone, CreatedAt: in.CreatedAt})
 	return id, "", err
 }
 
@@ -60,8 +75,27 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 // "name", MatchedInBin (ID ""), or "" (none: an import would make it).
 type ImportMatch struct{ ID, By string }
 
+func importMatch(id string, binned, byWebsite bool) ImportMatch {
+	switch {
+	case binned:
+		return ImportMatch{By: MatchedInBin}
+	case byWebsite:
+		return ImportMatch{id, "website"}
+	}
+	return ImportMatch{id, "name"}
+}
+
+// importedSite is a JobAdder company's website to look for ("": none).
+func importedSite(in ImportedCompany) string {
+	site := strings.TrimSpace(deref(in.Website))
+	if site != "" && !webScheme.MatchString(site) {
+		site = "https://" + site // the address alone: its key is the same
+	}
+	return site
+}
+
 // MatchImportedCompanies says what each of some JobAdder companies already
-// is here, as ImportCompany finds it, making none.
+// is here, by the rules ImportCompany finds it by, making none.
 func (m *Module) MatchImportedCompanies(ctx context.Context, tx pgx.Tx, ins []ImportedCompany) (out []ImportMatch, err error) {
 	q := store.New(tx)
 	out = make([]ImportMatch, len(ins))
@@ -73,27 +107,16 @@ func (m *Module) MatchImportedCompanies(ctx context.Context, tx pgx.Tx, ins []Im
 			err = herr
 		}
 	}()
+	want := store.MatchImportedCompaniesParams{Websites: make([]string, len(ins)), Names: make([]string, len(ins))}
 	for i, in := range ins {
-		var site *string
-		if in.Website != nil && strings.TrimSpace(*in.Website) != "" {
-			s := strings.TrimSpace(*in.Website)
-			if !webScheme.MatchString(s) {
-				s = "https://" + s // the address alone: its key is the same
-			}
-			site = &s
-		}
-		match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
-		switch {
-		case database.IsNoRows(err):
-		case err != nil:
-			return out, err
-		case match.Binned:
-			out[i].By = MatchedInBin
-		case match.ByWebsite:
-			out[i] = ImportMatch{match.ID, "website"}
-		default:
-			out[i] = ImportMatch{match.ID, "name"}
-		}
+		want.Websites[i], want.Names[i] = importedSite(in), in.Name
+	}
+	rows, err := q.MatchImportedCompanies(ctx, want)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range rows {
+		out[r.N-1] = importMatch(r.ID, r.Binned, r.ByWebsite)
 	}
 	return out, nil
 }
