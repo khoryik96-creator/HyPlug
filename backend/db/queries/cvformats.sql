@@ -80,7 +80,8 @@ UPDATE studio_cv SET draft_since = NULL, draft_error = @draft_error
 INSERT INTO studio_cv_ai_use (tenant_id, studio_cv_id, tokens) VALUES (app_current_tenant(), @studio_cv_id, @tokens);
 
 
--- How a formatted CV was made (blind, with salary): only those without salary go to clients.
+-- How a formatted CV was made (blind, with salary): one with the salary goes to
+-- a client only from those who may see salaries.
 -- from_upload: an edit of a formatted CV the agency uploaded, not one HyPlug made.
 -- name: RecordFormattedCv :exec
 INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary, from_upload)
@@ -89,6 +90,9 @@ ON CONFLICT (tenant_id, document_id) DO NOTHING;
 
 -- name: GetFormattedCv :one
 SELECT * FROM formatted_cv WHERE document_id = @document_id;
+
+-- name: GetFormattedCvs :many
+SELECT * FROM formatted_cv WHERE document_id = ANY(@document_ids::text[]);
 
 -- The CV Studio runs a user started that finished since a moment, for their
 -- notifications (row-level security leaves out candidates they may not see).

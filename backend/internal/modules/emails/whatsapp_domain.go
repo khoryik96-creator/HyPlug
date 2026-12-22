@@ -128,7 +128,7 @@ func ChatNumber(number, region string) (string, bool) {
 	return strings.TrimPrefix(phonenumbers.Format(parsed, phonenumbers.E164), "+"), true
 }
 
-// WhatsAppStarters are the WhatsApp templates every company begins with.
+// WhatsAppStarters are the WhatsApp templates each person begins with.
 var WhatsAppStarters = []WhatsAppTemplate{
 	{
 		Name: "Introduce a role",

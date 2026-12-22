@@ -591,6 +591,14 @@ and HyPlug imports it by itself. The same page shows what HyPlug holds, the
 runs with their counts, and buttons to **Import again**, **Sort contacts** and
 **Make live** with the contact buckets ticked (keep and check to start with).
 A code can only send the export, lasts 30 days and can be revoked.
+Its **Waiting list** (1.254.0) shows, read-only, what Make live would bring:
+the companies, contacts, jobs and placements waiting, a tab each with its count,
+searched by what the row shows, 50 a page; the contacts by bucket with why each
+landed there; which records would stay in the archive and why (no company, no
+job, no start date, or in HyPlug's Bin); and a record's every field on a click,
+never pay or fees, nor anything about a candidate deleted for good in HyPlug.
+After a Make live it lists the contacts left in the archive, and **Make it
+live** can bring in their buckets.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
@@ -890,8 +898,7 @@ once there is). The main CV stays the main CV. Changes of someone who joined an 
 that arrive after it was saved are saved over the CV as it is now; when
 another edit has replaced it since, they are kept and told as not saved.
 An upload named *(Blinded)* is checked as a blind CV. The edited
-one is still not taken for a CV HyPlug made: it does not go to clients on a
-shortlist link. A formatted CV
+one can go to clients on a shortlist link, like any CV (1.253.19). A formatted CV
 that is not a .docx does not open, and says what it is and what to do: a PDF
 or an old Word .doc (save it as a .docx in Word and upload that), a text,
 RTF or OpenDocument file, or a picture.
@@ -2818,7 +2825,8 @@ the ad you are viewing, and AI-suggested titles.
   both composers); a template's fields show the candidate's values in the
   subject as in the message.
 - **Who changes templates** ✅: changing and deleting the company's email
-  templates is for owners and admins (`emails.templates:manage`); anyone who
+  templates is for owners and admins (`emails.templates:manage`; WhatsApp
+  templates are each person's own, see WhatsApp); anyone who
   writes emails may add new ones (`emails.templates:create`), e.g. **Save as
   a new template** under an email being written (its values go back in as
   fields, so a template never keeps a candidate's details).
@@ -3170,11 +3178,11 @@ answers on a page of their own (module `shortlists`, permission
 
 - **Making a link** (a job's page): tick cards on the pipeline and press
   **Client link for N** (it opens the job's **Client links** tab with the
-  link started), or **New link for those at Submitted** on that tab. For each candidate choose one of their formatted CVs
-  (blind ones first) and, if you like, a note for the client (**+ Add a
+  link started), or **New link for those at Submitted** on that tab. For each candidate choose any one of their CVs
+  (see below) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
   the like, a line each; never their name, nor their current employer with a
-  blind CV, so a blind CV stays blind; a salary is asked for only when chosen
+  blind CV or their name hidden, so a blind CV stays blind; a salary is asked for only when chosen
   and logged as shown, as in an email, and the note then says it holds one:
   sending it counts as shown (`client_link`), and on the job's links only
   those who may see salaries read it, others see *Note hidden: it includes
@@ -3183,13 +3191,49 @@ answers on a page of their own (module `shortlists`, permission
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
   from your connected mailbox (else the server's) through the emails module.
-- **Only what you chose reaches the client**: the label (a blind CV shows
-  "Candidate C-4F2K9Q", a formatted one the name), your note and the CV, as a
-  PDF when it has one (named after the label, never the stored file name).
-  Never email or phone, nor salary unless you add it to your note: a CV made with salary, or one whose text still
-  shows the candidate's email or phone, is refused, saying which and why
-  (cvformats keeps how each formatted CV was made in `formatted_cv`; CVs made
-  before are filled in from the audit log). Uploaded CVs cannot be shared.
+- **Any of their CVs ✅ (1.253.19; before, only one HyPlug made, with no
+  contact details in it)**: blind ones made by HyPlug first, then those with
+  the name, those edited in HyPlug, and the uploaded ones (the main CV first,
+  then the newest), each with its file name, kind and date (two of one name
+  made the same day: the time too, and what each shows, as "with salary";
+  the job's links say when the CV sent was made). The best formatted
+  one is chosen for you; with none, their main or newest uploaded CV, so only
+  someone with no CV at all stops the link. Never a reference file, one in the
+  Bin or another candidate's. **Look at it** opens the one chosen (a picture
+  browsers cannot draw, HEIC or TIFF, downloads instead).
+- **What the CV shows is said beside it, before the link is made**: "Shows
+  their email and phone: the client could contact them directly" (their
+  LinkedIn profile too) and "Shows their salary". It is a warning, not a
+  refusal. The server works it out, never reading a page again: a Word CV from
+  the file as it is (its page headers and footers, links, notes, and words
+  deleted with changes tracked), any other from the text already read plus what
+  lies behind its pages (the address of "Email me", a form's fields; package
+  `fileprops`). It looks for the name, email, phone and LinkedIn profile on
+  their profile, and for those read from every CV they sent, however a phone is
+  written; what only a formatted CV has may be your agency's own, so it is not
+  said. One not read yet, a scan no text could be read from, a locked PDF or an
+  old Word .doc says that it, or part of it, could not be checked. A CV HyPlug
+  made with the salary is
+  offered only to those who may see salaries (`candidates.compensation:read`),
+  and sending it counts as shown (`client_link`). The list and the making of
+  the link use one rule (cvformats, `ForClient`; `GET
+  /v1/candidates/{candidateId}/client-cvs`), so nothing offered is refused.
+- **Hide their name**: a blind CV made by HyPlug always goes as "Candidate
+  C-4F2K9Q". With any other a tickbox decides: ticked at first when the CV
+  itself does not show their name (a blind CV made elsewhere) or could not be
+  checked, else not. Ticked for a CV that shows it, "The CV itself shows their
+  name" says so. With the name hidden, the client's copy also goes without the
+  file's own title and author, where a CV made elsewhere often keeps it and a
+  PDF viewer shows it; your copy in HyPlug is never changed.
+- **Only what you chose reaches the client**: the label (the name, or the
+  reference), your note and the CV, as a PDF when it has one or HyPlug can make
+  one, else the Word file to download (named after the label, never the stored
+  file name). The page itself never holds their email or phone; the CV shows
+  what it shows.
+- **A CV deleted or replaced later** (1.253.19) does not break the link: for
+  that candidate the client reads that the CV is no longer available and whom
+  to ask, and can still answer; the others work. The job's links say it too,
+  so you can make a new one.
 - **Consent**: a candidate who withdrew consent (Data protection) cannot be put
   on a link, and one who withdraws later drops off every link at once.
 - **The client's page** (`/shortlist/<link>`, no sign-in, fits a phone): the
@@ -3620,9 +3664,23 @@ title (1.222.0), does just what *Save the call* at the end does (pressed while
 recording, it lights End first), so a call is saved right after the recording
 stops without scrolling down; every call and meeting written up in sections
 (an update call, a business development call, a client meeting, a reference
-check, an internal interview) has one at its top too. After
-a successful save, the candidate profile opens; failed saves keep the form and
-its entries open. The profile explains when a later call's salary was kept. The
+check, an internal interview) has one at its top too. **A call is saved once, then
+left** (1.253.18), whichever call it is: from the press of Save until the page
+is left both Save buttons are off and say what goes on (*End the call first*,
+*Ending the call…*, *Sorting the call…*, *Saving…*), so a second click or
+Enter does nothing. Saved, the main profile of the candidate (or the contact's
+page) opens at once, at its top, and says so in a line there (*Update call
+saved. It is under Activity.*); the call page is given up (its record's tab,
+the browser's Back, and docking the mail or calendar lead to the profile, never
+to an emptied call). Someone who
+went to another page meanwhile stays there, and finds the line when they next
+open the profile. Failed saves keep the form and its entries open, Save on
+again. Every try at saving a call carries the same name, so the server keeps it
+once: when the connection drops while saving, the form says it may be saved
+already and Save again is safe, and a page reloaded while saving (the browser
+asks first) brings the call back as that same call. One changed since it was
+kept is refused, saying so: its note is edited under Activity instead. Save waits while words said into the mic on the page are still being
+written in. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
 one part is refused (e.g. a salary range that runs backwards, or someone saved
 the profile meanwhile), nothing is saved, and the notes typed are kept. The
@@ -3655,9 +3713,17 @@ allowances and bonus, then the expected salary, in the same type. They go into
 the form by themselves; any figure, its currency or its period can be changed on
 the receipt, and a change by hand stays until the wording changes again (figures
 saved earlier are not replaced when a call opens). Currency and period are read
-from the wording ("INR 30k", "12 lakhs every year"); a currency the menu does
-not list is typed under **Other…**. Wording put in for the recruiter is worked
-out the same way. Removing all the salary
+from the wording ("INR 30k", "12 lakhs every year", "15,000 swiss francs"): about
+65 currencies are known by code, sign or name (1.253.21; one list,
+`backend/internal/platform/currencies`, which the menus, job descriptions,
+receipts, spoken searches and the amounts kept from the AI follow; the web app's
+and the AI worker's own lists are checked against it by a test). A word
+several countries use ("dollars", "kroner") is a point to check: the receipt asks
+which one, unless a code, a country's name ("¥30,000 RMB", "20,000 riyals (QAR)"),
+the currency already chosen or the current salary's says it. Choosing it beside
+the figure answers the question, for both salaries when both used the word. A
+currency the menu does not list is typed under **Other…**. Wording put in for the
+recruiter is worked out the same way. Removing all the salary
 wording clears the salary. A figure in another currency shows about how much it
 is in ringgit beside it, small and grey, for the same period ("≈ RM 15,928";
 for a range, "≈ RM 12,000 – 14,500"), worked out again as the figure, currency
@@ -3826,7 +3892,9 @@ sourcers, hiring managers): speak instead of typing.
   full call kept holds every recording, in order, its minutes added up (up to
   95,000 characters in all; then it says to save and record the rest in a new
   call). Recordings not sorted yet are sorted together; Save pressed during the
-  next recording ends it and saves them all in the one note, as for one. **Sort into the boxes**, pressed when
+  next recording ends it and saves them all in the one note, as for one. Its words changed in the call notes
+  while it was recorded: they are sorted into the boxes first, then the call saves by itself (1.253.18; not when the
+  AI could not sort them: then you check the boxes and press Save). **Sort into the boxes**, pressed when
   ready, then takes the call out of the box and sorts it into **full notes per section**
   (1.215.1: every specific said, one point a line, a short answer kept with
   what it answers, all the notes within about 8,000 characters so the call
@@ -4116,9 +4184,9 @@ in **Settings > Reference check** (referee, how they worked together, role,
 strengths, areas to improve, reason for leaving, would you rehire them; all
 changeable), a box each; saved as a *Reference check* note on the candidate's
 timeline, each answer after its question. One referee per note. Saved, it goes back to
-the candidate's page on its Activity, the call pinned on top (1.103.1); a
-reference check, a candidate's update call and a contact's calls all do, as the
-screening call does. What is typed on a call page is kept through a reload of
+the candidate's main profile, the call pinned on top of its Activity (1.103.1; to the
+profile itself since 1.253.18, as after a screening call, above); a
+reference check, a candidate's update call and a contact's calls all do. What is typed on a call page is kept through a reload of
 the page in that browser tab, until it is saved, the tab is closed, or you
 sign out (1.145.0); a recorded call's words not yet sorted are sorted first,
 as before the reload.
@@ -4134,6 +4202,8 @@ the file (**Open in CV and files**, **Download**, for those who may read
 documents; anyone else sees its name alone, 1.158.1). It counts once as a call on
 the dashboard, the Performance report and the lists behind them, as a typed
 reference check does. If anything fails, nothing is kept (no note, no file).
+The two ways stay open beside each other: one saved goes to the profile, and
+what the other still holds is kept on the page, not saved yet (1.253.18).
 The note and its file are always sensitive: only roles that read sensitive
 notes (owner, admin, recruiter by default) see the choice, the note or the
 file; for anyone else the database itself hides the file, on CV & files too.
@@ -4274,7 +4344,7 @@ scrolled sideways.
   changed on the dashboard), or an invoice that prints the annual salary
   (its fee is a share of the salary) opened by a person, or sent by one when
   it or its email prints it (`placement`), a client link sent with a salary
-  in a candidate's note (`client_link`). One line per
+  in a candidate's note or in the CV HyPlug made (`client_link`). One line per
   person, kind, candidate and day (the agency's day), with how often and the
   first and last time; a list, search or export is one line a day with the
   number of different candidates it showed. A salary is a current or
@@ -5078,19 +5148,27 @@ bin (`job_shared_file`, `POST /v1/jobs/{jobId}/shared-files`,
 
 **WhatsApp** ✅: a chat button beside a candidate's phone and a contact's
 mobile, WhatsApp green when there is a number (grey, saying what it needs, when
-there is none; 1.39.0), opens a message: blank, or from a **WhatsApp template** (Settings ›
-WhatsApp templates; three to start with) filled with their name, the job
-chosen and yours. Salary fields are never filled. "Open in WhatsApp" opens the
+there is none; 1.39.0), opens a message: blank, or from one of your
+**WhatsApp templates** (Settings › WhatsApp templates; three to start with)
+filled with their name, the job
+chosen and yours. A WhatsApp template belongs to whoever saved it (1.253.20):
+only they see it, use it, change it and delete it, owners and admins included
+(row-level security on `whatsapp_template`; someone else's is not found), and
+two people may use the same name. Everyone gets the three starters as their
+own the first time they open the list (and again if they have none left).
+Email templates stay the company's. Salary fields are never filled. "Open in WhatsApp" opens the
 recruiter's own WhatsApp (app or web, a wa.me chat link) with the message
 typed in (a blank message just opens the chat, 1.41.0), and keeps it on their
 timeline as a **WhatsApp** note. In the window (1.42.0): **Insert field** puts
 the person's own value (their name, the job and client chosen, your name and
 more; never salary) where the cursor is; **Save as template** saves the
-message as a template for anyone, their name, job and company (and any field
+message as a template of your own, to send to any candidate or contact: this
+person's name, job and company (and any field
 a template filled) turned back into fields, to check and name first; and
-**Templates** adds, changes or renames, and deletes templates without leaving
-the window (adding needs permission to add templates, changing or deleting to
-manage them). In Settings › WhatsApp templates the fields go in where the
+**Templates** adds, changes or renames, and deletes your templates without
+leaving the window. Changing one's own templates in any way needs
+`emails.templates:create`; without it a person sees and uses their starters.
+In Settings › WhatsApp templates the fields go in where the
 cursor is. Numbers saved
 without a country code are read as `HP_DEFAULT_PHONE_REGION`'s. A phone
 typed with its country code but no "+" (65 9123 4567) is saved with it, and

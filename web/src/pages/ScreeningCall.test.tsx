@@ -1,11 +1,12 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { candidateKey } from "../api/keys";
 import { api, type Candidate, type Document, type Permission } from "../api/client";
 import { latestCv } from "../components/CvPane";
-import { failure, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, failure, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { openTab, resetTabs, useOpenTabs } from "../components/openRecords";
+import { useCallSavedLine } from "../components/savedCalls";
 import { ScreeningCall } from "./ScreeningCall";
 
 afterEach(() => {
@@ -42,6 +43,9 @@ function pickCountry(form: HTMLElement, name: string) {
 const choose = (form: HTMLElement, group: string, name: string) => {
   fireEvent.click(within(within(form).getByRole("radiogroup", { name: group })).getByRole("radio", { name }));
 };
+
+/** What the candidate's page says of the call just saved. */
+const savedLine = (id: string) => renderHook(() => useCallSavedLine(`#/candidates/${id}`)).result.current;
 
 const now = new Date();
 const today = `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -85,7 +89,7 @@ describe("screening call", () => {
 
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(post.mock.calls[0]?.[0]).toBe("/v1/candidates/{candidateId}/screening-calls");
-    expect(sentBody(post)).toEqual({
+    expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY,
       version: 3, notes: "RFL: Better prospects\nLF: Audit roles in SG\n\nWants hybrid; open to SG.", sensitive: true,
       nationality: "SG", workAuthorization: { status: "requires_visa", basis: null, note: null }, noticePeriod: { value: 2, unit: "week" },
       availability: "passive",
@@ -94,11 +98,8 @@ describe("screening call", () => {
         expectedSalary: { min: "9500", max: null, currency: "SGD", period: "month" },
       },
     });
-    expect((await screen.findByRole("status")).textContent).toContain("with the notes");
     await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}`); });
-    expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("");
-    expect(within(form).getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("");
-    expect(within(form).getByLabelText<HTMLInputElement>(/Sensitive note/).checked).toBe(false); // each note is marked on its own
+    expect(savedLine(c.id)).toBe("Screening call saved, with the notes. It is under Activity.");
   });
 
   it("sends nothing it was not told, and leaves salary and work status to roles that may change them", async () => {
@@ -111,7 +112,7 @@ describe("screening call", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     // Only what changed is sent: nothing here, so nothing a colleague changed meanwhile is sent back.
-    expect(sentBody(post)).toEqual({ version: 3, notes: "", sensitive: false });
+    expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY, version: 3, notes: "", sensitive: false });
     cleanup();
 
     reads(c);
@@ -168,8 +169,8 @@ describe("screening call", () => {
     reads(testCandidate({ ...c, version: 4, currentTitle: "Finance Manager", currentCompany: "Maju Foods" }));
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-    expect(sentBody(post, 1)).toEqual({ version: 4, notes: "Twenty minutes of notes", sensitive: false, nationality: "SG", noticePeriod: { value: 2, unit: "week" } });
-    expect((await screen.findByRole("status")).textContent).toContain("with the notes");
+    expect(sentBody(post, 1)).toEqual({ saveKey: A_SAVE_KEY, version: 4, notes: "Twenty minutes of notes", sensitive: false, nationality: "SG", noticePeriod: { value: 2, unit: "week" } });
+    await waitFor(() => { expect(savedLine(c.id)).toContain("with the notes"); });
     expect(within(form).queryByRole("button", { name: /Reload their version/ })).toBeNull();
   });
 });

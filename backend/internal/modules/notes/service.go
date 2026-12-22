@@ -38,15 +38,24 @@ type Service struct {
 }
 
 // Create writes a note on an existing record, and with it the whole call it
-// was taken from when there is one (transcript: its own sensitive note).
+// was taken from when there is one (transcript: its own sensitive note). One
+// already kept under its save key is answered, never kept twice.
 func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft, transcript string) (Note, error) {
 	transcript = strings.TrimSpace(transcript)
 	if transcript != "" && !MayKeepCall(p) {
 		return Note{}, NoTranscript()
 	}
+	in.savePrint = printOf(in, transcript)
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		var err error
+		saved, err := s.savedAlready(ctx, tx, in)
+		if err != nil {
+			return err
+		}
+		if saved != nil { // sent again: the call kept the first time
+			out = *saved
+			return nil
+		}
 		if out, err = s.createIn(ctx, tx, p, in); err != nil || transcript == "" {
 			return err
 		}
@@ -93,6 +102,7 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	row, err := store.New(tx).InsertNote(ctx, store.InsertNoteParams{
 		SubjectType: d.SubjectType, SubjectID: d.SubjectID, Kind: d.Kind, Body: d.Body, Sensitive: d.Sensitive, AuthorName: author,
 		Outcome: optional(d.Outcome), ImportedFrom: optional(d.ImportedFrom), WrittenAt: d.WrittenAt,
+		SaveKey: optional(d.SaveKey), SavePrint: optional(d.savePrint),
 	})
 	if err != nil {
 		return Note{}, err

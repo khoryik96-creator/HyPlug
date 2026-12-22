@@ -43,6 +43,7 @@ type SalaryInput struct {
 // work authorization, notice period and work status (availability: needs
 // candidates.status:update); Source is set only when the candidate has none.
 type Screening struct {
+	SaveKey    string // names the call for every try at saving it ("" for none; screening_again.go)
 	Version    int
 	Notes      string
 	Sensitive  bool
@@ -102,7 +103,8 @@ func DayIn(now time.Time, loc *time.Location) time.Time {
 func (s *Service) today() time.Time { return DayIn(time.Now(), s.zone) }
 
 // RecordScreening saves a screening call in one transaction: the profile
-// fields asked, the salary, and the notes.
+// fields asked, the salary, and the notes; once under its save key, however
+// often it is sent.
 func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id string, in Screening) (ScreeningResult, error) {
 	notes, transcript := strings.TrimSpace(in.Notes), strings.TrimSpace(in.Transcript)
 	switch {
@@ -142,7 +144,14 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		return ScreeningResult{}, errs.Err()
 	}
 	var out ScreeningResult
+	print := screeningPrint(id, in)
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		if saved, err := s.screenedAlready(ctx, tx, p, in, print); err != nil {
+			return err
+		} else if saved != nil { // sent again: the call kept the first time
+			out = *saved
+			return nil
+		}
 		q := store.New(tx)
 		names, err := s.users.UserNames(ctx, tx, []string{calledBy})
 		if err != nil {
@@ -216,6 +225,7 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		}
 		row, err := q.InsertScreeningCall(ctx, store.InsertScreeningCallParams{
 			CandidateID: id, CalledOn: pgtype.Date{Time: calledOn, Valid: true}, CalledBy: calledBy, NoteID: out.NoteID, TranscriptNoteID: out.TranscriptNoteID, SalaryRecorded: out.SalaryApplied,
+			SaveKey: nonEmpty(in.SaveKey), SavePrint: nonEmpty(print),
 		})
 		if err != nil {
 			return err
@@ -305,7 +315,7 @@ func callToAPI(c ScreeningCall) api.ScreeningCallSummary {
 func (h *HTTP) RecordScreeningCall(ctx context.Context, req api.RecordScreeningCallRequestObject) (api.RecordScreeningCallResponseObject, error) {
 	b := req.Body
 	in := Screening{
-		Version: b.Version, Notes: deref(b.Notes), Sensitive: deref(b.Sensitive), Transcript: deref(b.Transcript), Source: b.Source, CalledBy: b.CalledBy,
+		SaveKey: deref(b.SaveKey), Version: b.Version, Notes: deref(b.Notes), Sensitive: deref(b.Sensitive), Transcript: deref(b.Transcript), Source: b.Source, CalledBy: b.CalledBy,
 		Patch: ProfilePatch{
 			IndustrySelections: choicesFromAPI(b.IndustrySelections),
 			Nationality:        change(b.Nationality, identity[string]),

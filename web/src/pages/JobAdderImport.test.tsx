@@ -24,9 +24,19 @@ const transfer = (over: Partial<Schemas["JobadderTransfer"]> = {}): Schemas["Job
   runs: [run()], ...over,
 });
 
+type Buckets = Schemas["JobadderWaitingList"]["buckets"];
+const NONE: Buckets = { keep: 0, check: 0, moved: 0, dead: 0, unsorted: 0 };
+
+/** Answers the page as it is, and how many contacts wait in each bucket. */
+const serve = (t: Schemas["JobadderTransfer"], buckets = NONE) => {
+  const contacts = Object.values(buckets).reduce((a, b) => a + b, 0);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobadder/transfer" ? t
+    : { counts: { companies: 0, contacts, jobs: 0, placements: 0 }, buckets, items: [], matched: 0, next: null }))) as never);
+};
+
 describe("Settings › JobAdder import", () => {
   it("makes a code to paste into MigratorX, shown once", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(transfer({ codes: [], runs: [], parts: 0, manifests: 0, partsBytes: 0, newestExport: null })));
+    serve(transfer({ codes: [], runs: [], parts: 0, manifests: 0, partsBytes: 0, newestExport: null }));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ code: "hpjx_" + "a".repeat(48), item: transfer().codes[0] }));
     renderWithClient(<JobAdderImport />);
     const send = await screen.findByRole("region", { name: "Send from MigratorX" });
@@ -39,7 +49,7 @@ describe("Settings › JobAdder import", () => {
   });
 
   it("shows what was sent and what the last import did", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(transfer()));
+    serve(transfer());
     renderWithClient(<JobAdderImport />);
     const holds = await screen.findByRole("region", { name: "What HyPlug holds" });
     expect(within(holds).getByText("12 parts, 3.00 GB")).toBeTruthy();
@@ -49,7 +59,7 @@ describe("Settings › JobAdder import", () => {
   });
 
   it("sorts the contacts and makes live the buckets ticked", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(transfer()));
+    serve(transfer());
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
     renderWithClient(<JobAdderImport />);
@@ -63,8 +73,42 @@ describe("Settings › JobAdder import", () => {
     expect(sentBody(post, 1)).toEqual({ action: "release", buckets: ["keep", "check", "moved"] });
   });
 
+  it("makes live the contacts an earlier Make live left in the archive", async () => {
+    serve(transfer({ holding: false }), { ...NONE, moved: 2, dead: 3 });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
+    renderWithClient(<JobAdderImport />);
+    const live = await screen.findByRole("region", { name: "Make it live" });
+    expect(await within(live).findByText(/5 contacts from JobAdder stayed in the archive at an earlier Make live/)).toBeTruthy();
+    expect(within(live).queryByText(/Nothing is waiting/)).toBeNull();
+    const make = within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" });
+    expect(make.disabled).toBe(true); // no contact is in the buckets ticked at first
+    fireEvent.click(within(live).getByRole("checkbox", { name: /Moved on 2/ }));
+    expect(make.disabled).toBe(false);
+    fireEvent.click(make);
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(sentBody(post, 0)).toEqual({ action: "release", buckets: ["keep", "check", "moved"] });
+  });
+
+  it("says nothing is waiting once all of it is live", async () => {
+    serve(transfer({ holding: false }));
+    renderWithClient(<JobAdderImport />);
+    expect(await screen.findByText(/Nothing is waiting: what was imported is live/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Make live" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Waiting list" })).toBeNull();
+  });
+
+  it("says what a Make live left in the archive, and why", () => {
+    expect(runSummary(run({ action: "release", summary: { companies: { added: 3, inBin: 1 }, contacts: { added: 2, triaged: 4, noCompany: 5, inBin: 1 },
+      jobs: { added: 1, noCompany: 2 }, placements: { added: 1, noJob: 3, noStartDate: 6 } } }))).toBe(
+      "Companies: 3 made, 1 left in the archive (in HyPlug’s Bin) · " +
+      "Contacts: 2 made, 4 left in the archive, 5 left in the archive with no company, 1 left in the archive (in HyPlug’s Bin) · " +
+      "Jobs: 1 made, 2 left in the archive with no company · " +
+      "Placements: 1 made, 3 left in the archive with no job, 6 left in the archive with no start date");
+  });
+
   it("waits while a run goes, saying where it is", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(transfer({ runs: [run({ status: "running", progress: "Importing people… 40,000 of 79,747", finishedAt: null })] })));
+    serve(transfer({ runs: [run({ status: "running", progress: "Importing people… 40,000 of 79,747", finishedAt: null })] }));
     renderWithClient(<JobAdderImport />);
     expect(await screen.findByText("Importing people… 40,000 of 79,747")).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Import again" }).disabled).toBe(true);
@@ -72,7 +116,7 @@ describe("Settings › JobAdder import", () => {
   });
 
   it("says when the server keeps no folder for exports", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(transfer({ enabled: false })));
+    serve(transfer({ enabled: false }));
     renderWithClient(<JobAdderImport />);
     expect(await screen.findByText(/HP_JOBADDER_TRANSFER_DIR/)).toBeTruthy();
   });

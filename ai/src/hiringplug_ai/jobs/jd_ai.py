@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..contracts import JdAiDetails
+from ..currencies import AMOUNT, CURRENCY, MARKS
 from ..cvstudio import answer_json
 from ..providers import Provider, ProviderError
 
@@ -36,13 +37,17 @@ TASK = """Read these details from the job description:
 }"""
 
 _PAY_TERM = r"\b(?:salary|salaries|remuneration|compensation|package|pay|budget|allowance|bonus|ctc|gaji)\b"
-_CURRENCY = r"(?:rm|myr|sgd|usd|idr|eur|gbp|s\$|\$|€|£)"
-_PAY = re.compile(rf"(?i){_CURRENCY}\s*\d|{_PAY_TERM}.*\d")
+# With these any figure is pay, with every other currency an amount is (currencies.AMOUNT):
+# "Sek 7, Shah Alam", "AED 2 day course" and "PHP 8" are not.
+_CURRENCY = r"(?:rm|myr|sgd|usd|idr|eur|gbp|\$|€|£)"
+_PAY = re.compile(rf"(?i){_CURRENCY}\s*\d|{AMOUNT}|{_PAY_TERM}.*\d")
 _PAY_HEADING = re.compile(
-    rf"(?i){_PAY_TERM}(?:[\s\W]*(?:range|offered|details|per|month|year|annual|monthly|{_CURRENCY})\b)*[\s():|/-]*$"
+    # Read once from left to right (*+ never goes back), however many signs a line has.
+    rf"(?i){_PAY_TERM}(?:{MARKS}*+(?:(?:range|offered|details|per|month|year|annual|monthly)\b|{CURRENCY}))*+"
+    r"[\s():|/-]*$"
 )
 _PAY_VALUE = re.compile(r"(?i)^\s*(?:(?:from|up to|between|to|and|[-\u2013\u2014|])\s*)*\d")
-_PAY_COLUMNS = re.compile(rf"(?i)(?:[\s()|/:-]|{_CURRENCY}|minimum|maximum|min|max)+")
+_PAY_COLUMNS = re.compile(rf"(?i)(?:[\s()|/:-]|{CURRENCY}|minimum|maximum|min|max)++")
 _SPACES = re.compile(r"\s+")
 _TYPES = {"full_time", "part_time", "contract", "temporary", "internship"}
 _ARRANGEMENTS = {"onsite", "hybrid", "remote"}
@@ -71,8 +76,8 @@ def without_pay(text: str) -> str:
 
 # Only money or a salary word with a figure is pay in what a job needs:
 # "Compensation and benefits experience of 5+ years", "annual budget for 12
-# business units" are requirements (1.252.0).
-_MONEY = re.compile(rf"(?i)(?<![a-z]){_CURRENCY}\s?\d")
+# business units" are requirements (1.252.0). A "$" counts after a letter too ("S$6,000").
+_MONEY = re.compile(rf"(?i)(?<![a-z]){_CURRENCY}\s?\d|\$\s?\d|{AMOUNT}")
 _SALARY_FIGURE = re.compile(r"(?i)\b(?:salary|salaries|remuneration|gaji|ctc|pay range|pay scale)\b.*\d")
 
 

@@ -65,6 +65,27 @@ func (a cvApplications) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (ma
 // client (documents module).
 type cvFiles struct{ documents *documents.Module }
 
+func (a cvFiles) CandidateCVs(ctx context.Context, tx pgx.Tx, candidateID, onlyID string) ([]cvformats.CandidateCV, error) {
+	cvs, err := a.documents.CVsForClient(ctx, tx, candidateID, onlyID)
+	out := make([]cvformats.CandidateCV, len(cvs))
+	for i, d := range cvs {
+		out[i] = cvformats.CandidateCV{
+			ID: d.ID, Source: d.Source, FileName: d.FileName, ContentType: d.ContentType, PdfStatus: d.PdfStatus, Main: d.Main, CreatedAt: d.CreatedAt,
+			Text: d.Text, ReadWhole: d.ReadWhole, File: d.File,
+		}
+	}
+	return out, err
+}
+
+func (a cvFiles) ContactsInOwnCVs(ctx context.Context, tx pgx.Tx, candidateID string) ([]cvformats.Contact, error) {
+	found, err := a.documents.ContactsInOwnCVs(ctx, tx, candidateID)
+	out := make([]cvformats.Contact, len(found))
+	for i, c := range found {
+		out[i] = cvformats.Contact(c)
+	}
+	return out, err
+}
+
 func (a cvFiles) FormattedFile(ctx context.Context, tx pgx.Tx, id string) (cvformats.FormattedFile, error) {
 	d, data, err := a.documents.CVFile(ctx, tx, id, false)
 	return cvformats.FormattedFile{CandidateID: d.CandidateID, Source: d.Source, FileName: d.FileName, Data: data}, err

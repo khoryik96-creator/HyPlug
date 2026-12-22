@@ -19,6 +19,31 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.0
+
+- Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
+- Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there. Records that would stay in the archive say so, and why. After a Make live, contacts left behind can still be made live by ticking their bucket.
+
+## 1.253.21
+
+- Salaries said or typed in Swiss francs, yen, dirhams, won, Canadian dollars and about 50 more currencies are now read, by code, sign or name ("15,000 swiss francs"). If a word fits several, like "dollars", the call asks which one.
+- The same currencies are in every currency menu, and are read in job descriptions, receipts and searches ("under 8,000 CHF").
+
+## 1.253.20
+
+- Your WhatsApp templates are now yours alone: colleagues no longer see them, and you no longer see theirs. Everyone can change and delete their own, in Settings › WhatsApp templates or from the WhatsApp window.
+- If you used a template a colleague had saved, ask them for its words and save it as your own. Anyone with none starts with three.
+
+## 1.253.19
+
+- A client link can carry any of a candidate's CVs: made or edited in HyPlug, or uploaded, their own included. If the one you choose shows their email, phone or salary, it says so beside it before you send, and Look at it opens it.
+- Hide their name shows the client a reference in place of the name with any CV, ticked for you when the CV does not show the name. If a CV is deleted or replaced later, only that candidate says it is no longer available; the rest of the link works.
+
+## 1.253.18
+
+- Save on any call saves it once: Save turns off and says what it is doing, then you are back at the top of the candidate's or contact's profile, which says the call is saved. The call page no longer comes back empty. If you moved to another page meanwhile, you stay there.
+- If the connection drops or the page is reloaded while a call is being saved, press Save again: it is never saved twice.
+
 ## 1.253.17
 
 - Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.

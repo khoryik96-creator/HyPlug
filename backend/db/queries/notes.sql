@@ -6,11 +6,19 @@
 -- JobAdder) keeps the date it was written there, if it had one and it is not
 -- still to come, with an id made from that date (new_id_at) so it sorts there.
 -- name: InsertNote :one
-INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, created_at)
+INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, save_key, save_print, created_at)
 VALUES (CASE WHEN sqlc.narg(written_at)::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least(sqlc.narg(written_at)::timestamptz, now())) END,
   app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, app_current_user(), @author_name, sqlc.narg(outcome),
-  sqlc.narg(imported_from), least(sqlc.narg(written_at)::timestamptz, now()))
+  sqlc.narg(imported_from), sqlc.narg(save_key), sqlc.narg(save_print), least(sqlc.narg(written_at)::timestamptz, now()))
 RETURNING *;
+
+-- A call's form names each call it saves (save_key, 00337), so one sent again
+-- is kept once: saves under one name take turns, and the one kept is found.
+-- name: TakeNoteSaveKey :exec
+SELECT pg_advisory_xact_lock(hashtextextended('note save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || @save_key::text, 0));
+
+-- name: NoteSavedUnder :one
+SELECT * FROM note WHERE save_key = @save_key::text AND author_id = app_current_user();
 
 -- name: ListNotes :many
 SELECT * FROM note WHERE subject_type = @subject_type AND subject_id = @subject_id ORDER BY id DESC LIMIT 500;

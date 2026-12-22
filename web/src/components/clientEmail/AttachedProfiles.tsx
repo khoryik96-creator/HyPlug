@@ -4,7 +4,7 @@
 import { useState } from "react";
 
 import type { Document } from "../../api/client";
-import { downloadDocument, downloadDocumentPdf, pdfName } from "../../api/files";
+import { downloadDocument, downloadDocumentPdf, pdfName, previewOf } from "../../api/files";
 import { PaperclipIcon } from "../ActionIcons";
 import { FileViewer } from "../FileViewer";
 
@@ -19,11 +19,7 @@ export function sentName({ doc, asPdf }: AttachedProfile): string {
 }
 
 /** Where it is seen in the app: the PDF itself, or a Word file's PDF copy once made (else nothing to show). */
-function preview({ doc, asPdf }: AttachedProfile): { path: string; type: string } | null {
-  if (!asPdf && doc.contentType === "application/pdf") return { path: `/v1/documents/${doc.id}/file`, type: doc.contentType };
-  if (!asPdf && doc.contentType.startsWith("image/")) return { path: `/v1/documents/${doc.id}/file`, type: doc.contentType };
-  return doc.pdfStatus === "ready" ? { path: `/v1/documents/${doc.id}/pdf`, type: "application/pdf" } : null;
-}
+const preview = ({ doc }: AttachedProfile) => previewOf(doc.id, doc.contentType, doc.pdfStatus);
 
 export function AttachedProfiles({ profiles }: { profiles: AttachedProfile[] }) {
   const [viewing, setViewing] = useState<AttachedProfile | null>(null);

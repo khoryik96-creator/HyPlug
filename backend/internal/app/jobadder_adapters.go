@@ -81,21 +81,63 @@ type jobadderClients struct {
 	ct *contacts.Module
 }
 
-func (j jobadderClients) Company(ctx context.Context, tx pgx.Tx, in jobadder.CompanyIn) (string, string, error) {
-	id, by, err := j.co.ImportCompany(ctx, tx, companies.ImportedCompany{Name: in.Name, Website: in.Website, Phone: in.Phone, CreatedAt: in.CreatedAt})
-	if by == companies.MatchedInBin {
-		by = jobadder.InBin
+func importedCompany(in jobadder.CompanyIn) companies.ImportedCompany {
+	return companies.ImportedCompany{Name: in.Name, Website: in.Website, Phone: in.Phone, CreatedAt: in.CreatedAt}
+}
+
+func importedContact(in jobadder.ContactIn) contacts.ImportedContact {
+	return contacts.ImportedContact{CompanyID: in.CompanyID, FirstName: in.FirstName, LastName: in.LastName,
+		Title: in.Title, Email: in.Email, Phone: in.Phone, Mobile: in.Mobile, CreatedAt: in.CreatedAt}
+}
+
+// matchedBy is what matched, in the archive's words (the Bin above all).
+func matchedBy(by string) string {
+	if by == companies.MatchedInBin || by == contacts.MatchedInBin {
+		return jobadder.InBin
 	}
-	return id, by, err
+	return by
+}
+
+func (j jobadderClients) Company(ctx context.Context, tx pgx.Tx, in jobadder.CompanyIn) (string, string, error) {
+	id, by, err := j.co.ImportCompany(ctx, tx, importedCompany(in))
+	return id, matchedBy(by), err
 }
 
 func (j jobadderClients) Contact(ctx context.Context, tx pgx.Tx, in jobadder.ContactIn) (string, string, error) {
-	id, by, err := j.ct.ImportContact(ctx, tx, contacts.ImportedContact{CompanyID: in.CompanyID, FirstName: in.FirstName, LastName: in.LastName,
-		Title: in.Title, Email: in.Email, Phone: in.Phone, Mobile: in.Mobile, CreatedAt: in.CreatedAt})
-	if by == contacts.MatchedInBin {
-		by = jobadder.InBin
+	id, by, err := j.ct.ImportContact(ctx, tx, importedContact(in))
+	return id, matchedBy(by), err
+}
+
+func (j jobadderClients) FindCompanies(ctx context.Context, tx pgx.Tx, ins []jobadder.CompanyIn) ([]jobadder.InPlace, error) {
+	if len(ins) == 0 {
+		return nil, nil
 	}
-	return id, by, err
+	in := make([]companies.ImportedCompany, len(ins))
+	for i, c := range ins {
+		in[i] = importedCompany(c)
+	}
+	found, err := j.co.MatchImportedCompanies(ctx, tx, in)
+	out := make([]jobadder.InPlace, len(found))
+	for i, f := range found {
+		out[i] = jobadder.InPlace{ID: f.ID, By: matchedBy(f.By)}
+	}
+	return out, err
+}
+
+func (j jobadderClients) FindContacts(ctx context.Context, tx pgx.Tx, ins []jobadder.ContactIn) ([]jobadder.InPlace, error) {
+	if len(ins) == 0 {
+		return nil, nil
+	}
+	in := make([]contacts.ImportedContact, len(ins))
+	for i, c := range ins {
+		in[i] = importedContact(c)
+	}
+	found, err := j.ct.MatchImportedContacts(ctx, tx, in)
+	out := make([]jobadder.InPlace, len(found))
+	for i, f := range found {
+		out[i] = jobadder.InPlace{ID: f.ID, By: matchedBy(f.By)}
+	}
+	return out, err
 }
 
 // jobadderBin says which companies, contacts and jobs are in HyPlug's Bin.

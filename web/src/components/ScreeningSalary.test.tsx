@@ -102,6 +102,44 @@ it("reads currency and period from the wording, and each can be changed by hand"
   expect(body()).toContain('"currency":"JPY"');
 });
 
+const KRONER = '"kroner" can be more than one currency: choose it beside the figure.';
+const choose = (label: string, code: string) => { fireEvent.change(screen.getByRole("combobox",{name:label}),{target:{value:code}}); };
+
+it("choosing the currency the receipt asks for answers it, for both salaries at once (1.253.21)", async () => {
+  const read = { base:"25000", monthly:"25000", expectedMin:"30000" };
+  const post = vi.spyOn(api,"POST").mockResolvedValueOnce(calc({ ...read, currentCurrency:"MYR", reviewRequired:true, warnings:[KRONER] }))
+    .mockResolvedValueOnce(calc({ ...read, currentCurrency:"DKK", expectedCurrency:"DKK" }));
+  renderWithClient(<Harness />);
+  type("Current salary breakdown", "25,000 kroner");
+  type("Expected salary", "30,000 kroner");
+  await worked(post);
+  expect(screen.getByText(KRONER)).toBeTruthy();
+  expect(problems()).toContain("Check the salary figures");
+  choose("Current salary currency", "DKK");
+  await worked(post, 2);
+  expect(sentBody(post, 1)).toMatchObject({ current:"25,000 kroner", expected:"30,000 kroner", currentCurrency:"DKK" });
+  await waitFor(() => { expect(problems()).toBe("{}"); });
+  expect(screen.queryByText(KRONER)).toBeNull();
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount:"25000", currency:"DKK" }, expectedSalary: { min:"30000", currency:"DKK" } });
+});
+
+it("a currency chosen while something else is to be checked settles nothing and keeps the figures and the choice", async () => {
+  const other = { base:"8000", monthly:"8000", expectedMin:"30000", currentCurrency:"MYR", reviewRequired:true };
+  const post = vi.spyOn(api,"POST").mockResolvedValueOnce(calc({ ...other, warnings:["Choose one fixed salary.", KRONER] }))
+    .mockResolvedValueOnce(calc({ ...other, expectedCurrency:"NOK", warnings:["Choose one fixed salary."] }));
+  renderWithClient(<Harness />);
+  type("Current salary breakdown", "RM 8,000 + 2-4 months bonus");
+  type("Expected salary", "30,000 kroner");
+  await worked(post);
+  type("Expected salary to", "35000");
+  choose("Expected salary currency", "NOK");
+  await worked(post, 2);
+  expect(sentBody(post, 1)).toMatchObject({ currentCurrency:"MYR", expectedCurrency:"NOK" });
+  expect(problems()).toContain("Check the salary figures");
+  expect(screen.queryByText(KRONER)).toBeNull();
+  expect(JSON.parse(body()) as unknown).toMatchObject({ expectedSalary: { min:"30000", max:"35000", currency:"NOK" } });
+});
+
 it("highlights what needs review, with the figures in to change", async () => {
   const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"15000",allowances:"500",bonus:"1875",monthly:"17375",annualMonths:13.5,reviewRequired:true,
     expectedMin:"19113",expectedMax:"20850",warnings:["Choose one fixed salary or guaranteed bonus figure, not a range."],excluded:["rsu"] }));

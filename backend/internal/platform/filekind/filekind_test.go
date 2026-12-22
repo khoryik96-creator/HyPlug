@@ -171,3 +171,14 @@ func TestATextFileStartingWithBMIsNotAPicture(t *testing.T) {
 	got, _ = Detect("scan.bmp", bmp)
 	assert.Equal(t, BMP, got)
 }
+
+func TestEveryAcceptedTypeHasItsOwnEnding(t *testing.T) {
+	seen := map[string]bool{}
+	for _, ct := range []string{PDF, DOCX, DOC, ODT, RTF, TXT, PNG, JPEG, TIFF, BMP, WEBP, HEIC} {
+		ext := Ext(ct)
+		assert.Regexp(t, `^\.[a-z]+$`, ext, ct)
+		assert.False(t, seen[ext], "%s: %s twice", ct, ext)
+		seen[ext] = true
+	}
+	assert.Empty(t, Ext("application/zip"))
+}

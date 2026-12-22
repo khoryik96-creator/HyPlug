@@ -1024,6 +1024,8 @@ const listWhatsAppTemplates = `-- name: ListWhatsAppTemplates :many
 SELECT id, tenant_id, version, name, body, created_by, created_at, updated_at FROM whatsapp_template ORDER BY lower(name) LIMIT 200
 `
 
+// WhatsApp templates are each person's own: the database shows and changes
+// only the asker's (its own_template policy), so these need no other filter.
 func (q *Queries) ListWhatsAppTemplates(ctx context.Context) ([]WhatsappTemplate, error) {
 	rows, err := q.db.Query(ctx, listWhatsAppTemplates)
 	if err != nil {
@@ -1560,7 +1562,8 @@ type SeedWhatsAppTemplateParams struct {
 	Body string
 }
 
-// The starter WhatsApp templates, added the first time a company opens them.
+// The starter WhatsApp templates, added when a person with none opens their
+// list. Two of their requests at once: the second waits, then adds nothing.
 func (q *Queries) SeedWhatsAppTemplate(ctx context.Context, arg SeedWhatsAppTemplateParams) error {
 	_, err := q.db.Exec(ctx, seedWhatsAppTemplate, arg.Name, arg.Body)
 	return err

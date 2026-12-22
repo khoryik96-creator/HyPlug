@@ -2524,11 +2524,26 @@ _CV_PAY_TERM = (
     r"(?:salary|pay|remuneration)\s+package|wages?|(?:monthly|annual|yearly)\s+(?:gross|nett?|basic))"
 )
 # Letter codes are words: "Form 16" holds no "RM 16" and "PHP 8" is a language.
-_CV_PAY_CURRENCY_CODE = r"(?:rm|myr|sgd|usd|inr|rs\.?|aud|hkd|idr|rp|php|thb|cny|rmb|jpy|eur|gbp)"
-_CV_PAY_CURRENCY_SYMBOL = r"(?:s\$|us\$|a\$|hk\$|\$|€|£|₹|₱|฿|¥)"
+# Every currency the server reads (backend/internal/platform/currencies, whose test
+# checks these three); "Contoh Sdn Bhd 2019" is a company.
+_CV_PAY_CURRENCY_CODE = (
+    r"(?:rm|rs\.?|rp|rmb|ntd|sfr|dhs?|ksh|"
+    r"myr|sgd|usd|idr|thb|php|vnd|inr|cny|hkd|aud|gbp|eur|jpy|chf|aed|ars|bdt|(?<!sdn )(?<!sdn\. )bhd|bnd|brl|"
+    r"cad|clp|cop|czk|dkk|egp|fjd|ghs|huf|ils|isk|jod|kes|khr|krw|kwd|kzt|lak|lkr|mad|mmk|mnt|mop|mur|mvr|mxn|"
+    r"ngn|nok|npr|nzd|omr|pen|pgk|pkr|pln|qar|ron|rub|sar|sek|try|twd|uah|uzs|xof|zar)"
+)
+_CV_PAY_CURRENCY_SYMBOL = (
+    r"(?:(?:s|us|a|au|hk|nt|nz|c|ca|r|b|mop|mx|fj)?\$|€|£|₹|₱|฿|(?:jp|cn)?¥|₩|₫|₺|"
+    r"៛|₭|₪|৳|₸|₮|₴|₽|₦|gh₵|zł|kč)"
+)
 _CV_PAY_CURRENCY = r"(?:" + _CV_PAY_CURRENCY_CODE + r"|" + _CV_PAY_CURRENCY_SYMBOL + r")"
 _CV_PAY_CURRENCY_WORD = (
-    r"(?:ringgit|dollars?|rupees?|pesos?|baht|yuan|yen|euros?|pounds?|dirhams?|riyals?|rupiah)"
+    r"(?:(?:(?:(?:new|south|hong|sri|united)\s+)?[a-z]+\s+)?"
+    r"(?:ringgit|dollars?|euros?|pounds?|sterling|francs?|yen|yuan|renminbi|rupees?|rupiah|baht|pesos?|dong|đồng|"
+    r"dirhams?|riyals?|rials?|dinars?|liras?|kron(?:a|e|er|or)|króna|zloty|złoty|koruna|forints?|"
+    r"hryvnia|ro?ubles?|taka|kyat|riel|pataca|rufiyaa|tenge|tugrik|togrog|naira|shillings?|cedis?|shekels?)"
+    r"|(?:(?:south\s+)?korean\s+)?won|(?:south\s+african\s+)?rand|(?:lao\s+)?kip|czech\s+crowns?|romanian\s+le[ui]|"
+    r"uzbek(?:istani)?\s+som|brazilian\s+(?:real|reais)|peruvian\s+sol|(?:png|papua\s+new\s+guinean)\s+kina)"
 )
 _CV_PAY_UNIT = r"(?:k|mil|million|m|lakhs?|lpa|crores?)"
 _CV_PAY_PERIOD = (

@@ -160,6 +160,7 @@ class ErrorCode(StrEnum):
     BOOKING_TOO_MANY_TRIES = "BOOKING_TOO_MANY_TRIES"
     CALENDAR_EVENT_READ_ONLY = "CALENDAR_EVENT_READ_ONLY"
     CALENDAR_NOT_CONNECTED = "CALENDAR_NOT_CONNECTED"
+    CALL_SAVED_ALREADY = "CALL_SAVED_ALREADY"
     CALL_SUMMARY_AI_OFF = "CALL_SUMMARY_AI_OFF"
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
@@ -2397,8 +2398,19 @@ class SalaryCalculationInput(BaseModel):
         extra="forbid",
     )
     current: Annotated[str, Field(max_length=2000)]
-    currentCurrency: CurrencyCode | None = None
+    currentCurrency: Annotated[
+        CurrencyCode | None,
+        Field(
+            description="The currency chosen for the current salary: used when its wording names none, or one several countries use (dollars, kroner)."
+        ),
+    ] = None
     expected: Annotated[str, Field(max_length=2000)]
+    expectedCurrency: Annotated[
+        CurrencyCode | None,
+        Field(
+            description="The currency chosen for the expected salary: used when its wording names one several countries use and the current salary's does not fit."
+        ),
+    ] = None
 
 
 class SalaryCalculation(BaseModel):
@@ -7487,6 +7499,114 @@ class JobadderTransfer(BaseModel):
     runs: Annotated[list[JobadderTransferRun], Field(description="The newest runs first (at most 10).")]
 
 
+class JobadderRecordId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jar_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderWaitingEntity(StrEnum):
+    companies = "companies"
+    contacts = "contacts"
+    jobs = "jobs"
+    placements = "placements"
+
+
+class JobadderWaitingBucket(StrEnum):
+    keep = "keep"
+    check = "check"
+    moved = "moved"
+    dead = "dead"
+    unsorted = "unsorted"
+
+
+class JobadderWaitingCounts(BaseModel):
+    companies: int
+    contacts: int
+    jobs: int
+    placements: int
+
+
+class JobadderWaitingBuckets(BaseModel):
+    keep: int
+    check: int
+    moved: int
+    dead: int
+    unsorted: int
+
+
+class JobadderWaitingStays(StrEnum):
+    in_bin = "in_bin"
+    no_company = "no_company"
+    no_job = "no_job"
+    no_start_date = "no_start_date"
+
+
+class JobadderWaitingItem(BaseModel):
+    id: JobadderRecordId
+    jobadderId: Annotated[str, Field(description="Its id in JobAdder.")]
+    entity: JobadderWaitingEntity
+    name: Annotated[
+        str,
+        Field(
+            description="A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."
+        ),
+    ]
+    company: Annotated[str | None, Field(description="A contact's, job's or placement's company.")]
+    position: Annotated[str | None, Field(description="A contact's position.")]
+    email: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(description="A contact's mobile, else phone; a company's phone.")]
+    website: Annotated[str | None, Field(...)]
+    industry: Annotated[str | None, Field(...)]
+    location: Annotated[str | None, Field(description="A company's town and state, a job's location.")]
+    status: Annotated[str | None, Field(description="Its status in JobAdder, as written.")]
+    date: Annotated[
+        AwareDatetime | None, Field(description="A job's or company's date made, a placement's start date.")
+    ]
+    job: Annotated[str | None, Field(description="A placement's job title.")]
+    lastActive: Annotated[
+        date_aliased | None,
+        Field(description="A contact's last activity (as sorted, else their record's last change)."),
+    ]
+    jobs: Annotated[int | None, Field(description="A sorted contact's jobs given.")]
+    placements: Annotated[int | None, Field(description="A sorted contact's placements on those jobs.")]
+    bucket: Annotated[
+        JobadderContactBucket | None, Field(description="A contact's bucket (null: not sorted yet).")
+    ]
+    score: Annotated[int | None, Field(...)]
+    reasons: Annotated[list[str], Field(description="Why the contact is in its bucket, the strongest first.")]
+    keptBack: Annotated[
+        bool,
+        Field(description="A contact an earlier Make live left in the archive (its bucket was not ticked)."),
+    ]
+    stays: Annotated[
+        JobadderWaitingStays | None,
+        Field(description="Why Make live would leave it in the archive (null: it goes live)."),
+    ]
+    forgotten: Annotated[
+        bool,
+        Field(
+            description="A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."
+        ),
+    ]
+
+
+class JobadderWaitingList(BaseModel):
+    counts: JobadderWaitingCounts
+    buckets: JobadderWaitingBuckets
+    items: list[JobadderWaitingItem]
+    matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
+    next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
+
+
+class JobadderWaitingRecord(BaseModel):
+    item: JobadderWaitingItem
+    fields: Annotated[
+        list[JobadderField],
+        Field(
+            description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
+        ),
+    ]
+
+
 class BlindRewriteId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["jbr_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^jbr_[0-9a-hjkmnp-tv-z]{26}$")
@@ -9547,10 +9667,21 @@ class MentionableList(BaseModel):
     items: list[Mentionable]
 
 
+class SaveKey(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Names one call for every try at saving it, made up by the form it is written in: sent again under it (its answer never came, or the page was reloaded meanwhile), what was kept the first time is answered, never a second one kept; with something changed since, CALL_SAVED_ALREADY. Yours only: another person's is another call.\n",
+            pattern="^[0-9a-zA-Z-]{16,64}$",
+        ),
+    ]
+
+
 class NoteCreate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    saveKey: SaveKey | None = None
     subjectType: NoteSubjectType
     subjectId: Annotated[str, Field(max_length=40, min_length=1)]
     kind: Annotated[NoteKind | None, Field(description="Defaults to general.")] = None
@@ -11792,8 +11923,14 @@ class ClientShortlistPick(BaseModel):
     )
     applicationId: ApplicationId
     documentId: Annotated[
-        DocumentId, Field(description="One of the candidate's formatted CVs (blind or with the name).")
+        DocumentId, Field(description="One of the candidate's CVs that listClientCvs gives.")
     ]
+    hideName: Annotated[
+        bool | None,
+        Field(
+            description='Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate\'s name beside the CV; the file the client gets then has its own title and author taken out. Left out: hidden unless the CV itself shows the name. A blind CV made by HyPlug always has the reference, whatever this says.\n'
+        ),
+    ] = None
     note: Annotated[
         str | None, Field(description="Your words about the candidate, shown to the client.", max_length=1000)
     ] = None
@@ -11805,6 +11942,68 @@ class ClientShortlistPick(BaseModel):
     ] = None
 
 
+class ClientCvKind(StrEnum):
+    blind = "blind"
+    formatted = "formatted"
+    edited = "edited"
+    uploaded = "uploaded"
+
+
+class ClientCvShows(BaseModel):
+    name: bool
+    email: bool
+    phone: bool
+    linkedIn: Annotated[bool, Field(description="Their LinkedIn profile.")]
+    salary: Annotated[
+        bool,
+        Field(
+            description="Their salary: made with it by HyPlug, or a figure beside a word for their pay in the text."
+        ),
+    ]
+
+
+class ClientCv(BaseModel):
+    documentId: DocumentId
+    fileName: str
+    kind: ClientCvKind
+    source: DocumentSource
+    contentType: str
+    pdfStatus: Annotated[
+        PdfStatus | None,
+        Field(
+            description="A Word file's PDF copy, which the client gets once it is ready; null when there is none."
+        ),
+    ]
+    main: Annotated[bool, Field(description="The candidate's main CV.")]
+    createdAt: AwareDatetime
+    shows: ClientCvShows
+    checked: Annotated[
+        bool,
+        Field(
+            description="False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan), or the file has parts that cannot be looked into (a locked PDF, the page footers and text boxes of an old Word .doc).\n"
+        ),
+    ]
+    hidesName: Annotated[
+        bool,
+        Field(
+            description="Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV itself does not show the name.\n"
+        ),
+    ]
+
+
+class ClientCvList(BaseModel):
+    reference: Annotated[
+        str, Field(description='What the client sees instead of the name: "Candidate C-4F2K9Q".')
+    ]
+    suggestedId: Annotated[
+        DocumentId | None,
+        Field(
+            description="The one to choose unless the recruiter picks another: the best formatted one, else their main or newest CV; null when they have none.\n"
+        ),
+    ]
+    items: list[ClientCv]
+
+
 class ClientShortlistCandidate(BaseModel):
     id: ClientShortlistCandidateId
     applicationId: ApplicationId
@@ -11812,10 +12011,26 @@ class ClientShortlistCandidate(BaseModel):
     candidateName: str
     label: Annotated[
         str,
-        Field(description='The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'),
+        Field(
+            description='The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV, or when their name is hidden.'
+        ),
     ]
-    blind: bool
-    documentId: DocumentId
+    blind: Annotated[bool, Field(description="A blind CV made by HyPlug.")]
+    documentId: Annotated[
+        DocumentId | None, Field(description="The CV the client sees; null once it was deleted for good.")
+    ]
+    cvFileName: Annotated[
+        str | None,
+        Field(
+            description="The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).\n"
+        ),
+    ]
+    cvCreatedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When that CV was added or made: two can have one file name. Null with cvFileName."
+        ),
+    ]
     note: Annotated[
         str | None, Field(description="Null when there is none, or when it is hidden from you (noteHidden).")
     ]
@@ -11851,10 +12066,13 @@ class ClientShortlistAnswer(BaseModel):
 class PublicShortlistCandidate(BaseModel):
     id: ClientShortlistCandidateId
     label: str
-    blind: bool
+    blind: Annotated[bool, Field(description="A blind CV made by HyPlug.")]
     note: Annotated[str | None, Field(...)]
     cvFileName: Annotated[
-        str | None, Field(description="The name the CV downloads as (the label, never the stored file name).")
+        str | None,
+        Field(
+            description="The name the CV downloads as (the label with the file's ending, never the stored file name); null when the CV is no longer available (deleted or moved to the Bin since).\n"
+        ),
     ]
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
@@ -12727,6 +12945,7 @@ class ScreeningCallInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    saveKey: SaveKey | None = None
     industrySelections: IndustrySelections | None = None
     version: Annotated[int, Field(description="The candidate's version you loaded.", ge=1)]
     notes: Annotated[str | None, Field(description="What was said; empty for no note.", max_length=10000)] = (

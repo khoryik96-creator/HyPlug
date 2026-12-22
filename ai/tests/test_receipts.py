@@ -130,6 +130,48 @@ def test_grabfood_is_a_meal_not_a_ride() -> None:
     assert (r.merchant, r.receipt_type, r.amount) == ("GrabFood", "food", "35.60")
 
 
+@pytest.mark.parametrize(
+    ("total", "currency", "amount"),
+    [
+        ("TOTAL CHF 42.50", "CHF", "42.50"),
+        ("TOTAL NT$ 880.00", "TWD", "880.00"),
+        ("TOTAL AED 120.00", "AED", "120.00"),
+        ("TOTAL NZ$ 33.00", "NZD", "33.00"),
+        ("TOTAL US$ 18.00", "USD", "18.00"),
+        ("TOTAL KRW 52000", "KRW", "52000.00"),
+        ("TOTAL 1,250.00 SEK", "SEK", "1250.00"),
+        ("TOTAL CHF 42.50\nCHARGED MYR 210.35", "CHF", "42.50"),
+        ("TRY OUR NEW MENU\nTOTAL RM 18.00", "MYR", "18.00"),
+        ("TOTAL MOP 120.00", "MOP", "120.00"),
+        ("COFFEE CAD 5.00\nBAGEL CAD 4.50\nTOTAL 9.50", "CAD", "9.50"),
+    ],
+)
+def test_a_receipt_from_abroad_keeps_its_currency(total: str, currency: str, amount: str) -> None:
+    r = read_receipt(f"Contoh Cafe\nNov 15, 2026\n{total}\nThank you", TYPES, TODAY)
+    assert (r.currency, r.amount) == (currency, amount)
+
+
+@pytest.mark.parametrize(
+    ("text", "currency", "amount"),
+    [
+        ("NO 5 JLN PLUMBUM SEK 7 SHAH ALAM\nITEM RM\nNASI LEMAK 8.50\nTOTAL 8.50", "MYR", "8.50"),
+        ("NO 5 JLN PLUMBUM SEK 7 SHAH ALAM\nNASI LEMAK 8.50\nTOTAL 8.50", None, "8.50"),
+        ("TOTAL 18.00\nMOP: CASH", None, "18.00"),
+        ("MOP REFILL 9.90\nMOP 12.90\nTOTAL 22.80\nALL PRICES IN RM", "MYR", "22.80"),
+        ("AMOUNT PAID SEK 52 3.00", None, "3.00"),
+        ("PLN PREPAID Rp 100.000", "IDR", None),
+        ("1 MOP 9.90\n2 PAIL 12.00\nTOTAL 21.90", None, "21.90"),
+        ("MOP 9.90\nMOP 12.90\nTOTAL 22.80", None, "22.80"),
+        ("CAD 25.00 PRINT\nTOTAL 25.00", None, "25.00"),
+    ],
+)
+def test_a_word_that_is_also_a_code_does_not_change_the_currency(
+    text: str, currency: str | None, amount: str | None
+) -> None:
+    r = read_receipt(f"Kedai Contoh\nNov 15, 2026\n{text}\nThank you", TYPES, TODAY)
+    assert (r.currency, r.amount) == (currency, amount)
+
+
 def test_currencies_and_date_forms() -> None:
     sg = read_receipt("Ya Kun Kaya Toast\nNov 15, 2026\nGRAND TOTAL S$ 18.50\nThank you", TYPES, TODAY)
     assert (sg.receipt_date, sg.amount, sg.currency) == (date(2026, 11, 15), "18.50", "SGD")

@@ -46,6 +46,15 @@ func TestPayWithoutACurrencyOrSalaryWordIsLeftOut(t *testing.T) {
 	assert.Contains(t, text, "Monthly reporting to the CFO since 2019", "a year is not pay")
 }
 
+func TestPayInAnyCurrencyIsLeftOut(t *testing.T) {
+	for _, line := range []string{"CHF 9,000 to 10,000 a month", "AED 25,000 a month plus housing", "€5,000 a month", "₱45,000 a month", "OMR 850 a month"} {
+		assert.Equal(t, "Lead the audit team.", JobText("Lead the audit team.\n"+line, ""), line)
+	}
+	for _, line := range []string{"Knows PHP 8 and RS232", "Starts after CNY 2027", "AED 2 day course"} {
+		assert.Equal(t, line, JobText(line, ""))
+	}
+}
+
 func TestTodayIsTheCompanysDate(t *testing.T) {
 	kl, err := time.LoadLocation("Asia/Kuala_Lumpur")
 	assert.NoError(t, err)

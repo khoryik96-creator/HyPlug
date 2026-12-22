@@ -128,28 +128,11 @@ func (s *Service) MakePdf(ctx context.Context, p authz.Principal, id string, aga
 		if _, err := s.salaryCV(ctx, tx, row); err != nil {
 			return err
 		}
-		var key string
-		switch failed := row.PdfStatus != nil && *row.PdfStatus == string(api.PdfStatusFailed); {
-		case !filekind.Office(row.ContentType):
-		case row.PdfStatus == nil:
-			key, err = q.QueuePdfIfNone(ctx, id) // two asking at once: one queues it
-		case failed && again:
-			key, err = q.QueuePdfAgain(ctx, id)
-		}
-		switch {
-		case database.IsNoRows(err), key == "" && err == nil:
-		case err != nil:
+		queued, err := s.pdfCopy(ctx, tx, p.TenantID, row, again)
+		if err != nil {
 			return err
-		default:
-			if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindDocumentRenderPdf, api.DocumentRenderPdfJob{
-				DocumentId: id, DownloadUrl: s.files.SignedURL(key, downloadLinkTTL),
-			}); err != nil {
-				return err
-			}
-			if err := audit.Record(ctx, tx, audit.Entry{Action: "document.pdf_requested", EntityType: "document", EntityID: id,
-				Changes: map[string]any{"again": again}}); err != nil {
-				return err
-			}
+		}
+		if queued {
 			if row, err = q.GetDocument(ctx, id); err != nil {
 				return err
 			}
@@ -158,6 +141,33 @@ func (s *Service) MakePdf(ctx context.Context, p authz.Principal, id string, aga
 		return nil
 	})
 	return out, err
+}
+
+// pdfCopy queues an Office document's PDF copy when it has none, or, again,
+// when it failed; queued says whether it did.
+func (s *Service) pdfCopy(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document, again bool) (queued bool, err error) {
+	var key string
+	q := store.New(tx)
+	switch failed := row.PdfStatus != nil && *row.PdfStatus == string(api.PdfStatusFailed); {
+	case !filekind.Office(row.ContentType):
+	case row.PdfStatus == nil:
+		key, err = q.QueuePdfIfNone(ctx, row.ID) // two asking at once: one queues it
+	case failed && again:
+		key, err = q.QueuePdfAgain(ctx, row.ID)
+	}
+	if database.IsNoRows(err) || (key == "" && err == nil) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindDocumentRenderPdf, api.DocumentRenderPdfJob{
+		DocumentId: row.ID, DownloadUrl: s.files.SignedURL(key, downloadLinkTTL),
+	}); err != nil {
+		return false, err
+	}
+	return true, audit.Record(ctx, tx, audit.Entry{Action: "document.pdf_requested", EntityType: "document", EntityID: row.ID,
+		Changes: map[string]any{"again": again}})
 }
 
 // MakeDocumentPdf handles POST /v1/documents/{documentId}/pdf.

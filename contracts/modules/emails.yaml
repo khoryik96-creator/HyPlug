@@ -19,10 +19,10 @@ x-module:
       description: Send email from the app.
       roles: [owner, admin, recruiter, sourcer]
     emails.templates:create:
-      description: "Add new email templates, e.g. save an email being written as one (changing or deleting templates needs emails.templates:manage)."
+      description: "Add new email templates, e.g. save an email being written as one (changing or deleting the company's needs emails.templates:manage); and add, change and delete your own WhatsApp templates, which only you see."
       roles: [owner, admin, recruiter, sourcer]
     emails.templates:manage:
-      description: "Change and delete the company's email templates, and add banners (admins: give it to the people you trust)."
+      description: "Change and delete the company's email templates, and add banners (admins: give it to the people you trust). WhatsApp templates are each person's own: nobody else changes them."
       roles: [owner, admin]
     emails.apps:manage:
       description: "Enter the agency's Microsoft and Google app details (client ID and secret) that let people connect their mailbox."
@@ -1499,7 +1499,12 @@ paths:
     get:
       operationId: listWhatsAppTemplates
       tags: [emails]
-      summary: The company's WhatsApp message templates (starter templates are added the first time)
+      summary: Your own WhatsApp message templates (three starters are added the first time, when you have none)
+      description: >
+        A WhatsApp template belongs to the person who saved it: only they list
+        it, fill a message from it, change it or delete it. Nobody else in the
+        company does, owners and admins included (the database enforces it);
+        someone else's template is NOT_FOUND.
       x-permission: emails:send
       responses:
         '200':
@@ -1512,7 +1517,7 @@ paths:
     post:
       operationId: createWhatsAppTemplate
       tags: [emails]
-      summary: Add a WhatsApp template
+      summary: Add a WhatsApp template of your own (its name is unique among yours)
       x-permission: emails.templates:create
       requestBody:
         required: true
@@ -1535,8 +1540,8 @@ paths:
     put:
       operationId: updateWhatsAppTemplate
       tags: [emails]
-      summary: Change a WhatsApp template
-      x-permission: emails.templates:manage
+      summary: Change a WhatsApp template of your own
+      x-permission: emails.templates:create
       requestBody:
         required: true
         content:
@@ -1556,8 +1561,8 @@ paths:
     delete:
       operationId: deleteWhatsAppTemplate
       tags: [emails]
-      summary: Delete a WhatsApp template
-      x-permission: emails.templates:manage
+      summary: Delete a WhatsApp template of your own
+      x-permission: emails.templates:create
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -1570,7 +1575,7 @@ paths:
       tags: [emails]
       summary: A WhatsApp message for a candidate or a contact, and their numbers to open the chat with
       description: >
-        Fills a template (or starts blank) with the person's details, as email
+        Fills a template of your own (or starts blank) with the person's details, as email
         templates are filled; salary fields are never filled (the message is
         kept as a note, which may be read without salary access) and stay in
         brackets, listed in `missing`. `numbers` are the person's phone

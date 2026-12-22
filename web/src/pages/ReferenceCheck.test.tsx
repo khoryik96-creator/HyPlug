@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
-import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CandidateCall, ReferenceCheck } from "./ReferenceCheck";
 
 // Who may keep a whole call: sensitive notes, and salaries (the salary talk is in it).
@@ -26,7 +26,7 @@ function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): unknown 
 
 /** The save button, once enabled (it waits while the call is recorded or sorted). */
 async function saveEnabled(name: string): Promise<HTMLButtonElement> {
-  const save = screen.getByRole<HTMLButtonElement>("button", { name });
+  const save = await screen.findByRole<HTMLButtonElement>("button", { name }); // "Sorting the call…" meanwhile
   await waitFor(() => { expect(save.disabled).toBe(false); });
   return save;
 }
@@ -54,11 +54,11 @@ describe("reference check", () => {
     expect(screen.queryByLabelText("Hidden question")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({
+    expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY,
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Referee: Ahmad, Finance Manager at Contoh\nWould you rehire them?: Yes, without a doubt",
     });
-    await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${c.id}?tab=activity`); });
+    await waitFor(() => { expect(window.location.hash, "back to the candidate's profile").toBe(`#/candidates/${c.id}`); });
   });
 
   it("sorts a call spoken in any order into its questions, and keeps what could not be sorted", async () => {
@@ -125,11 +125,11 @@ describe("reference check", () => {
     expect(screen.getByText(/2-min call sorted/)).toBeTruthy();
     fireEvent.click(await saveEnabled("Save the reference check"));
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
-    expect(bodyFor(post, "/v1/notes")).toEqual({
+    expect(bodyFor(post, "/v1/notes")).toEqual({ saveKey: A_SAVE_KEY,
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Would you rehire them?: Yes, without a doubt.", transcript: call,
     });
-    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}?tab=activity`); }); // saved: back to the candidate
+    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}`); }); // saved: back to the candidate
   });
 
   it("saves a kept call on its own when nothing could be sorted from it", async () => {

@@ -24,7 +24,7 @@ const (
 	Screening     = "screening"      // a screening call's salary
 	Offer         = "offer"          // an offer's salary
 	Placement     = "placement"      // a placement's salary
-	ClientLink    = "client_link"    // a client link sent with the salary in a candidate's note
+	ClientLink    = "client_link"    // a client link sent with the salary, in a candidate's note or CV
 	JobAdder      = "jobadder"       // a JobAdder archive person's page with their pay (the id is theirs, jap_...)
 )
 

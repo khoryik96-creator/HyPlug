@@ -1,6 +1,7 @@
-// The company's WhatsApp templates and the changes to them, shared by
-// Settings › WhatsApp templates and the WhatsApp window. After any change the
-// lists (and the Template dropdown) load again.
+// The signed-in person's own WhatsApp templates (nobody else sees them) and
+// the changes to them, shared by Settings › WhatsApp templates and the
+// WhatsApp window. After any change the lists (and the Template dropdown) load
+// again. The next person to sign in here starts with an empty cache (App).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";

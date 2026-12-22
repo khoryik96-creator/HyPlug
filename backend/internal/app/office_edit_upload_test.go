@@ -126,13 +126,24 @@ func TestAnUploadedWordCVOpensInTheWordEditorAndItsEditIsSavedInItsPlace(t *test
 		   AND changes::text NOT LIKE '%Regional Logistics%'`, c.Id, saved, up.Id).Scan(&audited))
 	assert.Equal(t, 1, audited, "audited, with no CV text")
 
-	// Still not one HyPlug made: it does not go to a client as one.
-	res := a.request(http.MethodPost, "/v1/jobs/"+sj.job.Id+"/client-shortlists", token, map[string]any{"candidates": []any{
+	// It goes to a client like any CV of theirs (1.253.19; before, it was
+	// refused as "not a formatted CV made by HyPlug"), and is said to be an
+	// edit of an uploaded one.
+	created, link := a.makeShortlist(token, sj.job.Id, map[string]any{"candidates": []any{
 		map[string]any{"applicationId": sj.apps["Dana"].Id, "documentId": saved},
-	}})
-	require.Equal(t, http.StatusUnprocessableEntity, res.Status, "%s", res.Body)
-	assert.Equal(t, api.ErrorCodeSHORTLISTCVNOTSHAREABLE, res.Error().Error.Code)
-	assert.Contains(t, res.Error().Error.Message, "not a formatted CV made by HyPlug")
+	}}, http.StatusCreated)
+	item := created.Shortlist.Candidates[0]
+	assert.Equal(t, "Dana Tan", item.Label, "HyPlug's record of them; the CV shows the first name")
+	assert.False(t, item.Blind)
+	cv := a.request(http.MethodGet, "/v1/public/client-shortlists/"+link+"/candidates/"+item.Id+"/cv", "", nil)
+	require.Equal(t, http.StatusOK, cv.Status, "%s", cv.Body)
+	assert.Equal(t, edited, cv.Body, "the edited CV itself")
+	assert.Contains(t, cv.Header.Get("Content-Disposition"), "Dana Tan CV.docx")
+	kinds := map[string]api.ClientCvKind{}
+	for _, x := range a.clientCvs(token, c.Id).Items {
+		kinds[x.DocumentId] = x.Kind
+	}
+	assert.Equal(t, map[string]api.ClientCvKind{sj.cvs["Dana"]: api.ClientCvKindFormatted, saved: api.ClientCvKindEdited}, kinds)
 
 	// Edited again: in its place again, under the same name, still an uploaded CV's edit.
 	_, editor = a.openOffice(token, saved)

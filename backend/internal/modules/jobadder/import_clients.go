@@ -73,11 +73,7 @@ func (im *importer) writeCompanies(ctx context.Context, tx pgx.Tx, batch []rec) 
 
 // company finds or makes the company (and counts it).
 func (im *importer) company(ctx context.Context, tx pgx.Tx, c Company, jobadderID string) (string, string, error) {
-	name := "JobAdder company " + jobadderID // a company must have a name
-	if c.Name != nil {
-		name = cut(*c.Name, 200)
-	}
-	id, by, err := im.s.deps.Clients.Company(ctx, tx, CompanyIn{Name: name, Website: c.Website, Phone: c.Phone, CreatedAt: c.CreatedAt})
+	id, by, err := im.s.deps.Clients.Company(ctx, tx, companyIn(c, jobadderID))
 	if err != nil {
 		return "", "", fmt.Errorf("company %s: %w", jobadderID, err)
 	}
@@ -90,6 +86,15 @@ func (im *importer) company(ctx context.Context, tx pgx.Tx, c Company, jobadderI
 		im.counts.Companies.Matched++
 	}
 	return id, by, nil
+}
+
+// companyIn is a company as the companies module takes it.
+func companyIn(c Company, jobadderID string) CompanyIn {
+	name := "JobAdder company " + jobadderID // a company must have a name
+	if c.Name != nil {
+		name = cut(*c.Name, 200)
+	}
+	return CompanyIn{Name: name, Website: c.Website, Phone: c.Phone, CreatedAt: c.CreatedAt}
 }
 
 // companyOf is the HyPlug company of a reference (a contact's, a job's):
@@ -207,7 +212,7 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 				out.leftOut = InBin
 				c.InBin++
 			case id == "":
-				out.leftOut = "no_company"
+				out.leftOut = NoCompany
 				c.NoCompany++
 			case by == "":
 				out.target = &id
@@ -235,12 +240,7 @@ func (im *importer) writeContacts(ctx context.Context, tx pgx.Tx, batch []rec) e
 // contact finds or makes the contact at their company ("" when the company
 // is no longer in HyPlug).
 func (im *importer) contact(ctx context.Context, tx pgx.Tx, companyID string, ct Contact, jobadderID string) (string, string, error) {
-	first, last := ct.FirstName, ct.LastName
-	if first == "" && last == "" {
-		first = "JobAdder contact " + jobadderID // a contact must have a name
-	}
-	in := ContactIn{CompanyID: companyID, FirstName: first, LastName: last, Title: ct.Title, Email: ct.Email, Phone: ct.Phone,
-		Mobile: ct.Mobile, CreatedAt: ct.CreatedAt}
+	in := contactIn(companyID, ct, jobadderID)
 	var id, by string
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error { // a company merged or deleted since: left out, not the run
 		var err error
@@ -254,6 +254,16 @@ func (im *importer) contact(ctx context.Context, tx pgx.Tx, companyID string, ct
 		return "", "", fmt.Errorf("contact %s: %w", jobadderID, err)
 	}
 	return id, by, nil
+}
+
+// contactIn is a contact as the contacts module takes them.
+func contactIn(companyID string, ct Contact, jobadderID string) ContactIn {
+	first, last := ct.FirstName, ct.LastName
+	if first == "" && last == "" {
+		first = "JobAdder contact " + jobadderID // a contact must have a name
+	}
+	return ContactIn{CompanyID: companyID, FirstName: first, LastName: last, Title: ct.Title, Email: ct.Email, Phone: ct.Phone,
+		Mobile: ct.Mobile, CreatedAt: ct.CreatedAt}
 }
 
 // isGone reports a write refused because a record it names is gone.

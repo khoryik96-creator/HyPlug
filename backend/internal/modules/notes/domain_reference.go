@@ -25,6 +25,7 @@ type File struct {
 // ReferenceFromFile is what is said with a reference file: all optional.
 type ReferenceFromFile struct {
 	RefereeName, RefereeRole, Note string
+	SaveKey                        string // names it for every try at saving it (save_once.go)
 }
 
 // Longest referee name or role, and note, in characters.

@@ -45,26 +45,18 @@ const MatchedInBin = "in_bin"
 // "email" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContact) (id, matchedBy string, err error) {
 	q := store.New(tx)
-	email := fits(in.Email, 254)
-	if email != nil {
-		lower := strings.ToLower(strings.TrimSpace(*email)) // HyPlug keeps addresses in lower case
-		email = &lower
-	}
+	email := importedEmail(in)
 	if err := q.ShowBinnedContactsForImport(ctx); err != nil { // one in the Bin is seen: none is made beside them
 		return "", "", err
 	}
-	match, err := q.MatchImportedContact(ctx, store.MatchImportedContactParams{Email: email, CompanyID: in.CompanyID,
-		FullName: in.FirstName + " " + in.LastName})
+	match, err := q.MatchImportedContact(ctx, store.MatchImportedContactParams{Email: email, CompanyID: in.CompanyID, FullName: in.FirstName + " " + in.LastName})
 	if herr := q.HideBinnedContactsAfterImport(ctx); err == nil {
 		err = herr
 	}
 	switch {
-	case err == nil && match.Binned:
-		return "", MatchedInBin, nil
-	case err == nil && match.ByEmail:
-		return match.ID, "email", nil
 	case err == nil:
-		return match.ID, "name", nil
+		found := importMatch(match.ID, match.Binned, match.ByEmail)
+		return found.ID, found.By, nil
 	case !database.IsNoRows(err):
 		return "", "", err
 	}
@@ -85,6 +77,61 @@ func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContac
 	}
 	id, err = q.InsertImportedContact(ctx, params)
 	return id, "", err
+}
+
+// importedEmail is a JobAdder contact's email as HyPlug keeps one (nil: none it can hold).
+func importedEmail(in ImportedContact) *string {
+	email := fits(in.Email, 254)
+	if email == nil {
+		return nil
+	}
+	lower := strings.ToLower(strings.TrimSpace(*email)) // HyPlug keeps addresses in lower case
+	return &lower
+}
+
+// ImportMatch is who a JobAdder contact already is here: By "email" or
+// "name", MatchedInBin (ID ""), or "" (no one: an import would make them).
+type ImportMatch struct{ ID, By string }
+
+func importMatch(id string, binned, byEmail bool) ImportMatch {
+	switch {
+	case binned:
+		return ImportMatch{By: MatchedInBin}
+	case byEmail:
+		return ImportMatch{id, "email"}
+	}
+	return ImportMatch{id, "name"}
+}
+
+// MatchImportedContacts says who each of some JobAdder contacts already is
+// here, by the rules ImportContact finds them by (CompanyID "": at no company here yet),
+// making none.
+func (m *Module) MatchImportedContacts(ctx context.Context, tx pgx.Tx, ins []ImportedContact) (out []ImportMatch, err error) {
+	q := store.New(tx)
+	out = make([]ImportMatch, len(ins))
+	if err := q.ShowBinnedContactsForImport(ctx); err != nil { // one in the Bin is seen: none is made beside them
+		return out, err
+	}
+	defer func() {
+		if herr := q.HideBinnedContactsAfterImport(ctx); err == nil {
+			err = herr
+		}
+	}()
+	want := store.MatchImportedContactsParams{Emails: make([]string, len(ins)), CompanyIds: make([]string, len(ins)), FullNames: make([]string, len(ins))}
+	for i, in := range ins {
+		if email := importedEmail(in); email != nil {
+			want.Emails[i] = *email
+		}
+		want.CompanyIds[i], want.FullNames[i] = in.CompanyID, in.FirstName+" "+in.LastName
+	}
+	rows, err := q.MatchImportedContacts(ctx, want)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range rows {
+		out[r.N-1] = importMatch(r.ID, r.Binned, r.ByEmail)
+	}
+	return out, nil
 }
 
 func cutTo(s string, n int) string {

@@ -47,6 +47,9 @@ type Draft struct {
 	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
 	Attendees   []string    // who else joined a client meeting or internal interview (CheckAttendees)
 	Outcome     string      // how a call ended (CheckOutcome); "" for none
+	// SaveKey names the call for every try at saving it ("" for none), and
+	// savePrint says what was sent (save_once.go; 1.253.18).
+	SaveKey, savePrint string
 	// ImportedFrom marks a note copied from elsewhere ("jobadder"; ImportNote),
 	// dated WrittenAt (nil: now); "" for one written here.
 	ImportedFrom string
