@@ -89,6 +89,22 @@ test('a fix made for HyPlug\'s newer file is used over it; one made for the comp
   assert.deepEqual(t.find['company.cardSubtitle'], ['.newer-line'], 'the newer file stands where the fix is stale');
 });
 
+test('a tab told to use the companion\'s own places keeps them when HyPlug\'s table changes meanwhile, until it is given one', async () => {
+  const stored = {hyplugFindTable: {find: {'company.cardName': ['.served-name']}, served: {}}}, heard = [];
+  const F = bundlePage('<main></main>', {before: w => {
+    w.chrome = {storage: {local: {get: async () => structuredClone(stored)}, onChanged: {addListener: f => { heard.push(f); }}}};
+  }}).HyplugFind;
+  const change = async () => { heard.forEach(f => f({hyplugFindTable: {}}, 'local')); await settle(10); };
+  await settle(10);
+  assert.deepEqual(plain(F.list('company.cardName')), ['.served-name']);
+  F.use({builtin: true});
+  await change();
+  assert.deepEqual(plain(F.list('company.cardName')), plain(F.DEFAULTS['company.cardName']), 'a read tried again without fixes gets none');
+  F.use({...F.DEFAULTS});
+  await change();
+  assert.deepEqual(plain(F.list('company.cardName')), ['.served-name'], 'given a table again: HyPlug\'s are followed again');
+});
+
 test('a recipe is taken only where one element (or a pair) is read; a list of cards takes selectors', async () => {
   const F = bundlePage('<main></main>').HyplugFind;
   const kept = plain(F.validHeal(answer({fixed: [fixOf('jobs.card'), fixOf('jobs.card', FIX2, {selectors: ['.job']}), fixOf('company.cardName')]}))).fixed;
