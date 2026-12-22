@@ -6,6 +6,8 @@ import (
 	"math/big"
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
 // Rules are the company's fixed-cash calculation choices.
@@ -131,7 +133,9 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	if len(currency) > 0 {
 		fallback = strings.ToUpper(strings.TrimSpace(currency[0]))
 	}
+	current, expected = lira(current), lira(expected)
 	rawCurrency := Currency(current)
+	unclearCurrency(&out, current)
 	baseFound := false
 	parts := strings.FieldsFunc(clean(current), func(r rune) bool { return r == '+' || r == ';' || r == ',' || r == '\n' })
 	parts = preferBase(preferGross(parts))
@@ -412,7 +416,7 @@ var (
 	bareDecimalRE     = regexp.MustCompile(`(^|[^0-9])\.(\d)`)
 	letterDigitRE     = regexp.MustCompile(`([A-Za-z])(\d)`)
 	indianWordFirstRE = regexp.MustCompile(`(?i)\b(lpa|lakhs?|lacs?|crores?|cr)\s+(\d+(?:\.\d+)?)`)
-	gluedCodeRE       = regexp.MustCompile(`(?i)(\d[kml]?)(BND|KHR|IDR|LAK|MYR|MMK|PHP|SGD|THB|VND|CNY|HKD|AUD|GBP|EUR|USD|INR|RM)\b`)
+	gluedCodeRE       = regexp.MustCompile(`(?i)(\d[kml]?)(RM|` + currencies.CodesRead() + `)\b`)
 	bonuRE            = regexp.MustCompile(`(?i)\bbonu\b`)
 	notFixedRE        = regexp.MustCompile(`not\s+fixed|non[- ]fixed|not\s+guaranteed`)
 	knownAllowanceRE  = regexp.MustCompile(`(?i)allowance|fixed|guaranteed|transport|housing|meal|phone|mobile|internet|parking|petrol|fuel|travel|living`)

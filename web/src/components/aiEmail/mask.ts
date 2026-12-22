@@ -4,6 +4,7 @@
 // are put back, as they were, in what the AI writes. So the AI never sees
 // pay or contact details, and the email keeps its fields and links.
 import { escapeHtml } from "../clientEmail/richText";
+import { CURRENCIES } from "../currencies";
 
 export interface Names {
   /** The person it is to (their full name). */
@@ -19,10 +20,14 @@ export interface Names {
 /** What each ⟦n⟧ stands for, as HTML. */
 export type Held = Map<string, string>;
 
+// "TRY" is a word as well ("try 100"): Turkish amounts are held by their figures.
+const CODES = CURRENCIES.filter((c) => c !== "TRY").join("|");
+
 const PATTERNS = [
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, // email addresses
   /\bhttps?:\/\/[^\s<>"']+/gi, // links
-  /(?:\b(?:RM|MYR|SGD|USD|IDR|S\$)|\$)\s?\d[\d,]*(?:\.\d+)?\s?k?\b/gi, // money
+  /(?:\b(?:RM|MYR|SGD|USD|IDR|S\$)|[$€£¥₩₹₱฿₫])\s?\d[\d,]*(?:\.\d+)?\s?k?\b/gi, // money
+  new RegExp(`\\b(?:${CODES})\\s?\\d[\\d,]*\\d\\d(?:\\.\\d+)?\\s?k?\\b`, "gi"), // ...in any currency, three figures or more ("PHP 8" is a language)
   /\+?\d[\d\s-]{7,}\d/g, // phone numbers
   /\b\d[\d,.]*\s?k\b|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b|\b(?!(?:19|20)\d\d\b)\d{4,}\b/gi, // amounts (not years)
 ];

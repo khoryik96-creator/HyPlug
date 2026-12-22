@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -66,9 +67,9 @@ func SummaryOf(status string, sections []SummarySection, why string, aiOn bool) 
 // moneyTalk is a sentence about pay: every number in it is hidden, however
 // small or said in words ("8.5 basic", "2 months bonus", "gaji lapan").
 var moneyTalk = regexp.MustCompile(`(?i)\b(?:salary|salaries|gaji|pay|paid|package|earn\w*|income|basic|allowances?|bonus(?:es)?|increments?|` +
-	`ctc|take[- ]home|remuneration|compensation|ringgit|commissions?|wages?|epf|kwsp|rm|myr|sgd|usd|money|cash|duit|wang|elaun|` +
+	`ctc|take[- ]home|remuneration|compensation|commissions?|wages?|epf|kwsp|rm|dollars?|money|cash|duit|wang|elaun|` +
 	`bayaran|fees?|payslips?|overtime|lakhs?|crores?|drawn|drawing|sebulan|setahun|per\s+(?:month|annum|year|week|day|hour)|` +
-	`(?:hourly|daily|day)\s+rate)\b`)
+	`(?:hourly|daily|day)\s+rate|` + currencies.Said() + `)\b`)
 
 // sentenceEnd ends a sentence: a full stop, question or exclamation mark and a space.
 var sentenceEnd = regexp.MustCompile(`[.!?]+\s+`)

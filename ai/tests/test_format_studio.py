@@ -187,6 +187,9 @@ def test_the_answers_json_is_found_inside_fences_and_chatter() -> None:
     [
         ("Expected salary: RM 9,000", True),
         ("Current salary RM8k per month", True),
+        ("Expected salary: CHF 9,000", True),
+        ("Current salary 15,000 swiss francs", True),
+        ("Expected salary: NT$ 80,000", True),
         ("Managed payroll of RM 2 million for 300 staff", False),
         ("Revenue grew from RM 5m to RM 8m", False),
         ("Notice period: 1 month", False),

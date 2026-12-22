@@ -46,4 +46,4 @@ export function sameBody(a: unknown, b: unknown): boolean {
 }
 
 export const COUNTRIES = ["MY", "SG", "ID", "TH", "PH", "VN", "IN", "CN", "HK", "TW", "JP", "KR", "AU", "NZ", "GB", "US"];
-export const CURRENCIES = ["MYR", "SGD", "USD", "IDR", "THB", "PHP", "VND", "INR", "CNY", "HKD", "AUD", "GBP", "EUR"];
+export { CURRENCIES } from "./currencies";

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
 // JDDetails are an ad's details read from a job description ("" or nil when it does not say).
@@ -27,6 +29,8 @@ var (
 	spaceRe    = regexp.MustCompile(`[ \t\x{00a0}]+`)
 	headingRe  = regexp.MustCompile(`(?i)^(job description|jd|position description|about (us|the (company|role|job))|overview|summary|(key |job |main )?(responsibilities|requirements|qualifications|duties)|what you will do|who you are|what we offer|benefits|the role|role)\s*:?$`)
 	salaryRe   = regexp.MustCompile(`(?i)(?:RM|MYR|SGD|S\$|USD|US\$)\s?\d[\d,]*(?:\.\d+)?\s?[kK]?(?:\s?(?:-|–|to)\s?(?:RM|MYR|SGD|S\$|USD|US\$)?\s?\d[\d,]*(?:\.\d+)?\s?[kK]?)?(?:\s?(?:per|/|a|an)\s?(?:month|mth|annum|year|yr|hour|hr))?`)
+	// Any other currency in the text is pay only when it says how often: "CHF 9,000 to 10,000 a month".
+	otherPayRe = regexp.MustCompile(`(?i)` + currencies.PlainBefore() + `\s?\d[\d,]*(?:\.\d+)?\s?k?(?:\s?(?:-|–|to)\s?` + currencies.PlainBefore() + `?\s?\d[\d,]*(?:\.\d+)?\s?k?)?\s?(?:per|/|a|an)\s?(?:month|mth|annum|year|yr|hour|hr)\b`)
 	dateDMYRe  = regexp.MustCompile(`\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b`)
 	dateISORe  = regexp.MustCompile(`\b(\d{4})-(\d{2})-(\d{2})\b`)
 	contractRe = regexp.MustCompile(`\bcontract(ual|or)?\b`)
@@ -173,6 +177,9 @@ func ReadJD(text string, today time.Time) JDDetails {
 	whole := strings.Join(lines, "\n")
 	if d.SalaryText == "" {
 		d.SalaryText = strings.TrimSpace(salaryRe.FindString(whole))
+	}
+	if d.SalaryText == "" {
+		d.SalaryText = strings.TrimSpace(otherPayRe.FindString(whole))
 	}
 	if d.WorkType == "" {
 		d.WorkType = workTypeIn(whole)

@@ -3,13 +3,19 @@ package redact
 import (
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
 var (
 	salaryWord = regexp.MustCompile(`(?i)\b(?:salary|salaries|gaji|remuneration|compensation|ctc|take[- ]home|(?:expected|current|last[- ]drawn|basic)\s+pay|pay\s*:)`)
-	amount     = regexp.MustCompile(`(?i)(?:rm|myr|sgd|usd|idr|s\$|\$)\s?\d|\d[\d,.]*\s?k\b|\d{1,3}(?:,\d{3})+|\d{4,}`)
+	amount     = regexp.MustCompile(`(?i)(?:rm|myr|sgd|usd|idr|s\$|\$)\s?\d|\d[\d,.]*\s?k\b|\d{1,3}(?:,\d{3})+|\d{4,}|` + written)
 	year       = regexp.MustCompile(`^(?:19|20)\d\d$`)
 )
+
+// written is an amount beside any currency HyPlug reads, before or after it:
+// three figures or more, so "PHP 8" (a language) stays.
+var written = currencies.PlainBefore() + `\s?\d[\d,.]*\d\d(?:\s?k\b)?|\b\d[\d,.]*\d\d\s?` + currencies.PlainAfter()
 
 // WithoutSalary takes salary figures out of free text (a CV, a job
 // description) before it goes to the AI: on each line, from a salary word to
@@ -41,7 +47,7 @@ func hasAmount(text string) bool {
 	return false
 }
 
-var money = regexp.MustCompile(`(?i)(?:\b(?:rm|myr|sgd|usd|idr|eur|gbp)|s\$|\$)\s?\d[\d,.]*(?:\s?k\b)?|\b\d[\d,.]*\s?k\b|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b`)
+var money = regexp.MustCompile(`(?i)(?:\b(?:rm|myr|sgd|usd|idr|eur|gbp)|s\$|\$)\s?\d[\d,.]*(?:\s?k\b)?|\b\d[\d,.]*\s?k\b|` + written + `|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b`)
 
 // WithoutMoney takes every amount of money out of a short free text (a
 // question someone typed), salary word or not: "RM 8,765", "$5k", "9k",

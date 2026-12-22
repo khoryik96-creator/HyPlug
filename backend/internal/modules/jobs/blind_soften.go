@@ -9,6 +9,8 @@ package jobs
 import (
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
 type softening struct {
@@ -31,7 +33,7 @@ var softenings = []softening{
 	{regexp.MustCompile(`(?i)\blisted on (?:the )?(?:main market of )?(?:bursa malaysia|bursa|sgx|singapore exchange|nyse|nasdaq|hkex|hong kong stock exchange|idx|set|pse|asx|lse|london stock exchange)\b`), "publicly listed"},
 	{regexp.MustCompile(`(?i)\b(?:bursa(?: malaysia)?|sgx|nyse|nasdaq|hkex|asx|idx|lse)[- ]listed\b`), "publicly listed"},
 	// "revenue of RM 2.5 billion", "USD 300 million in assets"
-	{regexp.MustCompile(`(?i)\b(?:rm|usd|us\$|s\$|sgd|myr|idr|\$|€|£)\s?[\d.,]+\s?(?:billion|bn|million|mil|m|trillion|tn)\b`), "a significant amount"},
+	{regexp.MustCompile(`(?i)(?:` + currencies.PlainBefore() + `|\$)\s?[\d.,]+\s?(?:billion|bn|million|mil|m|trillion|tn)\b`), "a significant amount"},
 	// "the leading", "the largest", "number one", "No. 1", "#1", "market-leading", "the biggest"
 	{regexp.MustCompile(`(?i)\b(?:number one|no\.\s?1)\b|#1\b`), "an established"},
 	{regexp.MustCompile(`(?i)\b(?:the\s+)?(?:largest|biggest|leading|market-leading|foremost|premier|most established)\b`), "established"},

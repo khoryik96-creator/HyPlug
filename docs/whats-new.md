@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.21
+
+- Salaries said or typed in Swiss francs, yen, dirhams, won, Canadian dollars and about 50 more currencies are now read, by code, sign or name ("15,000 swiss francs"). If a word fits several, like "dollars", the call asks which one.
+- The same currencies are in every currency menu, and are read in job descriptions, receipts and searches ("under 8,000 CHF").
+
 ## 1.253.15
 
 - Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.

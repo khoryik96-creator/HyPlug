@@ -18,7 +18,7 @@ export const FIELD_LABEL: Record<ClaimField, string> = {
 };
 
 /** Currencies offered (a receipt read in another keeps its own). */
-export const CURRENCIES = ["MYR", "SGD", "USD", "IDR", "THB", "PHP", "VND", "EUR", "GBP", "AUD", "HKD", "CNY", "JPY", "INR"];
+export { CURRENCIES } from "../currencies";
 
 /** "23.50" as whole cents (no floating point). */
 export function cents(amount: string): number {

@@ -3631,8 +3631,12 @@ allowances and bonus, then the expected salary, in the same type. They go into
 the form by themselves; any figure, its currency or its period can be changed on
 the receipt, and a change by hand stays until the wording changes again (figures
 saved earlier are not replaced when a call opens). Currency and period are read
-from the wording ("INR 30k", "12 lakhs every year"); a currency the menu does
-not list is typed under **Other…**. Wording put in for the recruiter is worked
+from the wording ("INR 30k", "12 lakhs every year", "15,000 swiss francs"): about
+65 currencies are known by code, sign or name (1.253.21; one list,
+`backend/internal/platform/currencies`, which the menus, job descriptions,
+receipts, spoken searches and the amounts kept from the AI follow). A word
+several countries use ("dollars", "kroner") is a point to check: the receipt asks
+which one. A currency the menu does not list is typed under **Other…**. Wording put in for the recruiter is worked
 out the same way. Removing all the salary
 wording clears the salary. A figure in another currency shows about how much it
 is in ringgit beside it, small and grey, for the same period ("≈ RM 15,928";

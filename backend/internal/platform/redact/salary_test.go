@@ -16,6 +16,8 @@ func TestSalaryFiguresAreTakenOut(t *testing.T) {
 		"Managed compensation and benefits for 300 staff":           "Managed compensation and benefits for 300 staff",
 		"Processed salary for staff, cut errors by half since 2019": "Processed salary for staff, cut errors by half since 2019",
 		"Expected salary: 2000":                                     "Expected [salary removed]",
+		"Expected salary: 900 francs":                               "Expected [salary removed]",
+		"Current pay CHF 9,500":                                     "[salary removed]",
 		"Saved RM 1.2 million on audit fees":                        "Saved RM 1.2 million on audit fees",
 	} {
 		assert.Equal(t, want, WithoutSalary(in), in)
@@ -44,4 +46,13 @@ func TestWithoutNumbersHidesEveryNumberAsCallSortingDoes(t *testing.T) {
 func TestWithoutAmountsTakesOutFiguresSaidWithAScale(t *testing.T) {
 	got := WithoutAmounts("Expecting 9 thousand, or 1.2 juta, or 12 lakh; 5 years since 2019, 1 month notice.")
 	assert.Equal(t, "Expecting [amount removed], or [amount removed], or [amount removed]; 5 years since 2019, 1 month notice.", got)
+}
+
+func TestWithoutMoneyTakesOutEveryCurrency(t *testing.T) {
+	got := WithoutMoney("Paid CHF 950 a day, 800 swiss francs before, AED 700, JPY 500,000 and ₩900; knows PHP 8.1 and built 3 sites.")
+	for _, leak := range []string{"950", "800", "700", "500,000", "900"} {
+		assert.NotContains(t, got, leak)
+	}
+	assert.Contains(t, got, "PHP 8.1")
+	assert.Contains(t, got, "3 sites")
 }
