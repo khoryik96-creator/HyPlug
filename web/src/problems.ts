@@ -102,10 +102,10 @@ export function companionFailure(message: string): CompanionFailure | null {
   return null;
 }
 
-/** Sends a companion read that failed: its action, the companion's version and how, never what the page said. */
+/** Sends a companion read that failed: its action, the companion's version and how, never what the page said. A stop it did not answer is no read. */
 export function reportCompanionFailure(action: string, message: string, companionVersion: string | null): void {
   const failure = companionFailure(message);
-  if (!failure || !/^[A-Za-z][A-Za-z_.-]{0,59}$/.test(action)) return;
+  if (!failure || action === "cancel" || !/^[A-Za-z][A-Za-z_.-]{0,59}$/.test(action)) return;
   const version = companionVersion && /^\d{1,4}(\.\d{1,4}){0,3}$/.test(companionVersion) ? companionVersion : "0";
   send(`companion ${action} ${failure}`, { kind: "companion", companion: { action, version, failure } });
 }

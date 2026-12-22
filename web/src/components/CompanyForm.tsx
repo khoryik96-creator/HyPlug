@@ -142,6 +142,12 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
     void ownerOf(page).catch(() => undefined); // checked again on saving
     readPage(page);
   };
+  // By hand, after a name LinkedIn could not find: it goes into an empty Name, and a page given later may still correct it.
+  const nameByHand = (name: string) => {
+    if (!name || form.name.trim()) return;
+    fromPage.current = { ...fromPage.current, name };
+    setForm((f) => ({ ...f, name }));
+  };
   const save = useMutation({
     mutationFn: async () => {
       const typed = await phonesRead(form, opened.form, ["phone"]); // a number typed without its "+": saved with it
@@ -209,7 +215,7 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
       </select>
     </Field>
   );
-  const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} disabled={save.isPending} first={quick} top={!quick} />;
+  const linkedinFind = isNew && <CompanyLinkedinFind name={form.name} value={form.linkedinUrl} onPick={pick} onHand={nameByHand} disabled={save.isPending} first={quick} top={!quick} />;
   // Quick (the job form's dialog): these fold away under More details, shown open when one of them is mandatory
   // (Settings) or has a problem, so a save it stops says why where it can be seen.
   const foldedOpen = FOLDED.some((k) => fs.mandatory("company", k) || errors[COMPANY_PATHS[k]] !== undefined);

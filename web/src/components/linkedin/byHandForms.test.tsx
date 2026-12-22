@@ -86,6 +86,23 @@ describe("Add company, when LinkedIn does not help", () => {
     expect([value("Find on LinkedIn"), value("Name")]).toEqual(["Contoh", "Contoh Logistik Sdn Bhd"]);
   });
 
+  it("by hand after a search takes the name looked for along, and their page given later still corrects it", async () => {
+    serve();
+    const fake = fakeCompanion((action) => (action === "companySearch" ? { result: { companies: [] } } : action === "companyAbout"
+      ? { result: { company_url: contoh, name: "Contoh Logistik Sdn Bhd", industry: "", size: "", website: "", headquarters: "", about: "" } } : { result: true }), "1.20.0");
+    stopCompanion = fake.stop;
+    renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("Find on LinkedIn"), { target: { value: " Contoh Logistic " } });
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    await waitFor(() => { expect(messages()).toEqual(["LinkedIn found no company by this name."]); });
+    expect(value("Name")).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Fill it in by hand" }));
+    expect(value("Name"), "not typed twice").toBe("Contoh Logistic");
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+    change("LinkedIn page", contoh);
+    await waitFor(() => { expect(value("Name")).toBe("Contoh Logistik Sdn Bhd"); }, { timeout: 3000 });
+  });
+
   it("a page read in time while they type fills only the boxes still empty", async () => {
     serve();
     const fake = silent();

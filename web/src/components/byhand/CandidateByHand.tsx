@@ -10,15 +10,16 @@ import { api, ApiError, type Candidate, unwrap } from "../../api/client";
 import { candidateKey, candidatesKey } from "../../api/keys";
 import { keepSaved } from "../../api/keepSaved";
 import { useCandidateFields } from "../candidateFields";
-import { type CandidateFormState, candidateProblems, emptyCandidateForm, FIELD_PATHS, toCreateBody } from "../candidateFormState";
-import { FormInvalid } from "../forms";
+import { type CandidateFormState, candidateProblems, emptyCandidateForm, FIELD_PATHS, SHOWN_FIELDS, toCreateBody } from "../candidateFormState";
+import { fieldErrors, FormInvalid } from "../forms";
 import { QuickAddDialog } from "../QuickAddDialog";
 import { notAllowed } from "../refused";
 import { SaveError } from "../SaveError";
 import { useCan } from "../useCan";
 import { nameFromProfile } from "./profileName";
+import "./candidateByHand.css";
 
-/** Shown always; the rest of a candidate's boxes only when Settings makes them mandatory. */
+/** The boxes shown only when Settings makes them mandatory, beside those always here. */
 const EXTRA = [["nationality", "nationality"], ["residenceCountry", "residence"], ["workAuthorization", "workAuthorization"],
   ["noticePeriod", "notice"], ["industry", "industry"]] as const;
 
@@ -39,6 +40,7 @@ export function CandidateByHand({ linkedin, onClose, onAdded }: { linkedin: stri
   const queryClient = useQueryClient();
   const [form, setForm] = useState(() => emptyCandidateForm(linkedin ? { ...nameFromProfile(linkedin), linkedinUrl: linkedin, source: "linkedin" } : {}));
   const change = (patch: Partial<CandidateFormState>) => { setForm((f) => ({ ...f, ...patch })); };
+  const [asked, setAsked] = useState<string[]>([]); // named by a save: a role that may not read Settings has no other way to know
   const save = useMutation({
     mutationFn: async () => {
       const problems = { ...candidateProblems(form), ...(form.firstName.trim() ? {} : { [FIELD_PATHS.firstName]: "Type their first name." }) };
@@ -51,11 +53,12 @@ export function CandidateByHand({ linkedin, onClose, onAdded }: { linkedin: stri
       void queryClient.invalidateQueries({ queryKey: candidatesKey });
       onAdded(candidate);
     },
+    onError: (error) => { setAsked((fields) => [...fields, ...Object.keys(fieldErrors(error))]); },
   });
   const boxes = useCandidateFields(form, change, save.error);
   const here = alreadyHere(save.error);
   return (
-    <form className="panel form-grid" aria-label="Add a candidate by hand" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>
+    <form className="panel form-grid candidate-by-hand" aria-label="Add a candidate by hand" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>
       <p className="muted small full">Fill in what you know. You can drop their CV on their page later, and it fills in the rest.</p>
       {boxes.firstName()}
       {boxes.lastName()}
@@ -65,7 +68,7 @@ export function CandidateByHand({ linkedin, onClose, onAdded }: { linkedin: stri
       {boxes.currentTitle()}
       {boxes.currentCompany()}
       {boxes.location()}
-      {EXTRA.filter(([field]) => boxes.fs.mandatory("candidate", field)).map(([field, box]) => <Fragment key={field}>{boxes[box]()}</Fragment>)}
+      {EXTRA.filter(([field]) => boxes.fs.mandatory("candidate", field) || asked.includes(field)).map(([field, box]) => <Fragment key={field}>{boxes[box]()}</Fragment>)}
       {boxes.source()}
       <div className="row full">
         <button type="submit" disabled={save.isPending}>{save.isPending ? "Adding…" : "Add candidate"}</button>
@@ -78,7 +81,7 @@ export function CandidateByHand({ linkedin, onClose, onAdded }: { linkedin: stri
             <a href={`#/candidates/${here.id}`} target="_blank" rel="noreferrer">Open {here.name} ↗</a>
           </p>
         </div>
-      ) : <SaveError error={save.error} shown={Object.values(FIELD_PATHS)} onReload={onClose} />}
+      ) : <SaveError error={save.error} shown={SHOWN_FIELDS} onReload={onClose} />}
     </form>
   );
 }

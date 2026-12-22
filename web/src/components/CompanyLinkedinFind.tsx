@@ -16,9 +16,11 @@ import { type LinkedinCompanyFound, LinkedinFoundList, SEARCH_NEEDS, useLinkedin
  * here; value: its LinkedIn page. `first` (the job form's Add company): the
  * form's leading search bar, which searches the name once as it opens.
  * `top`: Add company's own form, where it leads the form on a row of its own.
+ * onHand: gone on by hand, with the name looked for here (not typed twice).
  */
-export function CompanyLinkedinFind({ name, value, onPick, disabled = false, first = false, top = false }: {
-  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; disabled?: boolean; first?: boolean; top?: boolean;
+export function CompanyLinkedinFind({ name, value, onPick, onHand, disabled = false, first = false, top = false }: {
+  name: string; value: string; onPick: (company: LinkedinCompanyFound) => void; onHand: (name: string) => void;
+  disabled?: boolean; first?: boolean; top?: boolean;
 }) {
   const companion = useCompanion();
   const id = useId();
@@ -73,7 +75,7 @@ export function CompanyLinkedinFind({ name, value, onPick, disabled = false, fir
           )}
         </div>
       )}
-      <LinkedinByHand what="find" why={say} error={search.error} onHand={byHand} onStop={stop} onRetry={find} />
+      <LinkedinByHand what="find" why={say} error={search.error} onHand={() => { byHand(); onHand(query.trim()); }} onStop={stop} onRetry={find} />
       {canSearch && found && found.length > 0 && (
         <div className="full company-linkedin-results">
           <p className="muted small">Found on LinkedIn for “{query.trim()}”: pick the right one.</p>

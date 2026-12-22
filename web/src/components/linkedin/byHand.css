@@ -1,5 +1,6 @@
 /* LinkedIn could not do it: the way on by hand (LinkedinByHand.tsx). Calm, not red: nothing is wrong with what was typed. */
-.by-hand { display: grid; gap: 0.5rem; padding: 0.65rem 0.85rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--soft); font-size: 0.9rem; }
+.by-hand { flex: 1 1 100%; justify-self: stretch; box-sizing: border-box; display: grid; gap: 0.5rem; padding: 0.65rem 0.85rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--soft); font-size: 0.9rem; }
 .by-hand p { margin: 0; overflow-wrap: anywhere; }
 .by-hand strong { color: var(--ink); font-weight: 600; }
+.linkedin-import > .by-hand { margin-top: 0.6rem; }
 .by-hand-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }

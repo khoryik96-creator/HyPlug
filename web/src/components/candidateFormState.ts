@@ -57,6 +57,9 @@ export const FIELD_PATHS: Record<keyof CandidateFormState, string> = {
   certifications: "certifications",
 };
 
+/** The problems a box shows beside itself: each input's, and the two the API names whole when a mandatory one is left empty. */
+export const SHOWN_FIELDS: readonly string[] = [...Object.values(FIELD_PATHS), "workAuthorization", "noticePeriod"];
+
 export function formFromCandidate(c: Candidate): CandidateFormState {
   return {
     firstName: c.firstName,

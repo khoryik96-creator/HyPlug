@@ -7,9 +7,9 @@ import { useCandidateFields } from "./candidateFields";
 import {
   type CandidateFormState,
   candidateProblems,
-  FIELD_PATHS,
   formFromCandidate,
   rebased,
+  SHOWN_FIELDS,
   toUpdateBody,
 } from "./candidateFormState";
 import { Field } from "./Field";
@@ -126,7 +126,7 @@ export function CandidateForm({ candidate, onDone, canMerge = false, filling = f
       </div>
       <SaveError
         error={save.error}
-        shown={Object.values(FIELD_PATHS)}
+        shown={SHOWN_FIELDS}
         onReload={() => { void queryClient.invalidateQueries({ queryKey: candidateKey(opened.id) }); onDone(); }}
       />
       <div className="full"><DuplicateEmail error={save.error} merge={canMerge ? { id: candidate.id, name: candidate.fullName } : undefined} /></div>

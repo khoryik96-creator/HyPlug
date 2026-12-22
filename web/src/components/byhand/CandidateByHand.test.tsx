@@ -119,6 +119,33 @@ describe("a candidate added by hand from the import box", () => {
     expect(sentBody(post)).toMatchObject({ nationality: "MY", noticePeriod: { value: 1, unit: "month" } });
   });
 
+  it("a role that may not read Settings: a save says what is missing, and its box comes with the reason under it", async () => {
+    const get = serve();
+    const answers = get.getMockImplementation();
+    get.mockImplementation(((path: string) => (path === "/v1/settings/fields"
+      ? Promise.resolve(failure("FORBIDDEN", "You do not have permission to do this.", {}, 403)) : (answers as (p: string) => unknown)(path))) as never);
+    companionIs(null, false);
+    const said = "is mandatory in your company's settings";
+    const post = vi.spyOn(api, "POST").mockResolvedValueOnce(failure("VALIDATION_FAILED", "Some fields are invalid.",
+      { fields: ["residenceCountry", "workAuthorization", "noticePeriod", "industry"].map((field) => ({ field, message: said })) }));
+    renderWithClient(<CvImports />);
+    paste();
+    fireEvent.click(await screen.findByRole("button", { name: "Add them by hand" }));
+    await form();
+    expect(screen.queryByLabelText("Notice period")).toBeNull();
+    add();
+    expect((await screen.findAllByText(said)).map((e) => e.closest(".field")?.querySelector("label, span")?.textContent))
+      .toEqual(["Country of residence", "Work authorization", "Notice period"]);
+    expect(screen.getByText(`Industry ${said}`)).toBeTruthy();
+    expect(document.querySelector(".error li"), "each said once, in words").toBeNull();
+    fireEvent.change(screen.getByLabelText("Notice period"), { target: { value: "1_month" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Local" }));
+    post.mockResolvedValue(ok(dana));
+    add();
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_dana"); });
+    expect(post.mock.lastCall?.[1]).toMatchObject({ body: { noticePeriod: { value: 1, unit: "month" }, workAuthorization: { status: "local" } } });
+  });
+
   it("while LinkedIn is slow: the PDF is stopped, and a late one adds no file", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     serve();

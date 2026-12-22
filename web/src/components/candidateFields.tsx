@@ -52,15 +52,19 @@ export function useCandidateFields(form: CandidateFormState, change: (patch: Par
     ),
     workAuthorization: () => <>
       <WorkAuthFields form={form} onChange={change} label={req("Work authorization", "workAuthorization")}
-        errors={{ status: errorFor("waStatus"), basis: errorFor("waBasis") }} />
+        errors={{ status: errorFor("waStatus") ?? errors.workAuthorization, basis: errorFor("waBasis") }} />
       {form.waStatus !== "" && text("waNote", "Work authorization note")}
     </>,
-    notice: () => <NoticeField form={form} onChange={change} label={req("Notice period", "noticePeriod")} error={errorFor("noticeValue") ?? errorFor("noticeUnit")} />,
+    notice: () => (
+      <NoticeField form={form} onChange={change} label={req("Notice period", "noticePeriod")}
+        error={errorFor("noticeValue") ?? errorFor("noticeUnit") ?? errors.noticePeriod} />
+    ),
     /** candidate: one in HyPlug, whose employer suggests theirs. */
-    industry: (candidate?: Candidate, sourceChanged = false) => (
+    industry: (candidate?: Candidate, sourceChanged = false) => <>
       <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry} candidate={candidate}
         sourceChanged={sourceChanged} onChange={(industrySelections, industry) => { change({ industrySelections, industry }); }} />
-    ),
+      {errorFor("industry") && <small className="full error">Industry {errorFor("industry")}</small>}
+    </>,
     currentTitle: () => text("currentTitle", req("Current title", "currentTitle")),
     currentCompany: () => text("currentCompany", req("Current company", "currentCompany")),
     location: () => text("location", req("Location", "location")),

@@ -2003,9 +2003,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   reads LinkedIn; with the HyPlug LinkedIn companion in the recruiter's
   browser, the company's About page there is read by itself as soon as its
   LinkedIn page is in the form (name, size, website, overview; CV Studio's
-  access rules stop it at any sign-in, check or restriction), and a company in HyPlug with a LinkedIn page has **Update from
-  LinkedIn** (1.212.1): what LinkedIn says replaces what differs, the name
-  staying, until Save. LinkedIn's industry is kept only as a hint.
+  access rules stop it at any sign-in, check or restriction), and a company in
+  HyPlug with a LinkedIn page has **Update from LinkedIn** (1.212.1): what
+  LinkedIn says replaces what differs, the name staying, until Save. LinkedIn's
+  industry is kept only as a hint.
   On Add company, **Find on LinkedIn** (the form's first row since 1.212.1) searches LinkedIn by the name typed
   (through the companion) and lists up to 5 companies with a ↗ link to each;
   picking one fills the LinkedIn page and Name and then reads its About page
@@ -2016,8 +2017,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
   one calm message says what happened, that nothing typed is lost, and offers
   the way on: **Fill it in by hand** puts the cursor in the form's first empty
-  box (opening More details only when every box in sight is filled); **Try
-  again** comes second. A reason is given only when the person can do
+  box (opening More details only when every box in sight is filled), with the
+  name looked for on LinkedIn already in an empty Name; **Try again** comes
+  second. A reason is given only when the person can do
   something about it (sign in to LinkedIn, refresh the page, wait for another
   check). The same message covers no company found by the name, and a
   companion that is missing or too old (setting it up comes second). The form
@@ -4449,7 +4451,9 @@ offers **Add them by hand** to those who may add candidates
 (`candidates:create`; others are told who can allow it): a short form with the
 link in it, the first and last name when the link's own words are plainly a
 name (`dana-lim-4b7a2191` is Dana Lim), email, phone, current title and
-company, location, the source (LinkedIn) and whatever Settings makes mandatory.
+company, location, the source (LinkedIn) and whatever Settings makes mandatory
+(for a role that may not read Settings, what a save says is missing). As on
+Edit profile, what is missing is said under its own box.
 It saves as any candidate does (`POST /v1/candidates`): someone already in
 HyPlug by email, LinkedIn profile, or phone and name is named with a link, the
 form kept; then their page opens, where a CV can be dropped later (with files
