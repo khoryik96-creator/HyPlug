@@ -13,7 +13,7 @@ import (
 )
 
 // PlaceReminder puts the placeholder of a reminder Bola set on p's calendar,
-// in the caller's transaction (1.253.11). It is made once for offer: asked
+// in the caller's transaction (1.253.13). It is made once for offer: asked
 // again while it is there, it makes no second one (made is false). noteID is
 // the note that reminds of it ("": none), which it leaves the calendar with
 // (NotesDeleted); the caller makes sure that note is there and stays until

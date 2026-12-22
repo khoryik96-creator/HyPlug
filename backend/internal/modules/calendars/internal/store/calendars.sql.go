@@ -1698,7 +1698,7 @@ const releaseReminderOffer = `-- name: ReleaseReminderOffer :exec
 UPDATE calendar_event SET offer_key=NULL WHERE user_id=app_current_user() AND offer_key= $1 AND status<>'active'
 `
 
-// The placeholders of reminders Bola sets (1.253.11): one on the calendar for
+// The placeholders of reminders Bola sets (1.253.13): one on the calendar for
 // an offer. One no longer there (cancelled) gives the offer up, so asking
 // again puts it back.
 func (q *Queries) ReleaseReminderOffer(ctx context.Context, offerKey *string) error {

@@ -16,7 +16,8 @@ import { api, unwrap } from "../../api/client";
 import type { ImportCheckAsk, LinkedInImportAsk } from "../../companion";
 import { profilePage } from "../contactLinkedin";
 import { importCvFile } from "../outlook/outlookCvImports";
-import { fieldHelpers } from "../useFieldSettings";
+import { notAllowed } from "../refused";
+import { readFieldHelpers } from "../useFieldSettings";
 import { fileFrom, followImport, type ImportAnswer, link } from "../whatsapp/whatsappImports";
 import { type JobOutcome, putOnJob } from "./companionAsks";
 
@@ -26,7 +27,6 @@ export type CheckAnswer = { ready: true } | Imported | { error: string };
 type Imported = Extract<ImportAnswer, { status: string }> & { job?: JobOutcome };
 
 const NOT_A_PROFILE = "This is not a person's LinkedIn profile.";
-const NOT_ALLOWED = "Your role cannot import CVs in HyPlug.";
 const COLLEAGUES = "Already in HyPlug: a colleague's candidate has this LinkedIn profile (ask who owns them).";
 const STILL_READING = "HyPlug is still reading the CV: put them on the job from their page once it is read.";
 
@@ -60,7 +60,7 @@ export async function checkLinkedIn(ask: ImportCheckAsk): Promise<CheckAnswer> {
   const page = profilePage(ask.linkedinUrl);
   if (!page) return { error: NOT_A_PROFILE };
   const me = unwrap(await api.GET("/v1/me"));
-  if (!me.permissions.includes("intake:create")) return { error: NOT_ALLOWED };
+  if (!me.permissions.includes("intake:create")) return { error: notAllowed("intake:create") };
   const found = await already(page);
   return found ? onJob(found, ask.jobId) : { ready: true }; // already here: put on the job chosen
 }
@@ -72,11 +72,10 @@ export async function answerLinkedInImport(client: QueryClient, ask: LinkedInImp
   const file = fileFrom(ask, "LinkedIn profile.pdf");
   if (!file) return { error: "LinkedIn's PDF could not be read, or it is over 20 MB." };
   const me = unwrap(await api.GET("/v1/me"));
-  if (!me.permissions.includes("intake:create")) return { error: NOT_ALLOWED };
+  if (!me.permissions.includes("intake:create")) return { error: notAllowed("intake:create") };
   const found = await already(page); // added meanwhile (another tab): said at once
   if (found) return onJob(found, ask.jobId);
-  const settings = unwrap(await api.GET("/v1/settings/fields"));
-  const source = linkedinSource(fieldHelpers(settings).options("candidate_source", "linkedin"));
+  const source = linkedinSource((await readFieldHelpers()).options("candidate_source", "linkedin"));
   const entry = await importCvFile(client, {
     userId: me.user.id, messageId: `linkedin:${page}`, attachmentId: file.name, fileName: file.name, source,
     file: () => Promise.resolve(file), linkedinUrl: page,

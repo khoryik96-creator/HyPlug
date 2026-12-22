@@ -39,7 +39,7 @@ func TestRemindMeKeepsADayWordsAndATimeOfDay(t *testing.T) {
 	}
 }
 
-// A reminder about a candidate keeps its time of day too (1.253.11), when it is
+// A reminder about a candidate keeps its time of day too (1.253.13), when it is
 // one: without it the reminder is for the whole day.
 func TestACandidatesReminderKeepsItsTimeOfDay(t *testing.T) {
 	day := &openapi_types.Date{Time: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)}

@@ -39,7 +39,7 @@ export function useMarkOffer(answerId: string | undefined, index: number) {
 }
 
 /**
- * Puts the reminder offer index of an answer set on the calendar and marks it there, both or neither (1.253.11).
+ * Puts the reminder offer index of an answer set on the calendar and marks it there, both or neither (1.253.13).
  * Asked again (the answer was lost, or the card is open on another device), the server makes no second one.
  * When it fails, the chat is read again: only the answer may have been lost, and the card then says it is there.
  */

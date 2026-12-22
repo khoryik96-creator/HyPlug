@@ -100,10 +100,13 @@ class Permission(StrEnum):
     matching_manage = "matching:manage"
     matching_read = "matching:read"
     notes_activity_read = "notes.activity:read"
+    notes_any_delete = "notes.any:delete"
+    notes_any_update = "notes.any:update"
     notes_sensitive_read = "notes.sensitive:read"
     notes_create = "notes:create"
-    notes_manage = "notes:manage"
+    notes_delete = "notes:delete"
     notes_read = "notes:read"
+    notes_update = "notes:update"
     notifications_read = "notifications:read"
     offers_salary_read = "offers.salary:read"
     offers_salary_update = "offers.salary:update"
@@ -405,7 +408,10 @@ class Error1(BaseModel):
     message: Annotated[str, Field(description="Human-readable explanation. Do not parse it; use `code`.")]
     requestId: Annotated[str, Field(description="Quote this when reporting a problem.")]
     details: Annotated[
-        dict[str, Any] | None, Field(description="Extra context, e.g. `fields` for VALIDATION_FAILED.")
+        dict[str, Any] | None,
+        Field(
+            description="Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list."
+        ),
     ] = None
 
 
@@ -1129,7 +1135,7 @@ class AssistantAction(BaseModel):
     onCalendar: Annotated[
         bool | None,
         Field(
-            description="remind, remind_me, once done (1.253.11): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
+            description="remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
         ),
     ] = None
     folderId: Annotated[
@@ -1762,7 +1768,7 @@ class CalendarEventInput(BaseModel):
     free: Annotated[
         bool | None,
         Field(
-            description="Shown as Free (1.253.11), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
+            description="Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
         ),
     ] = None
 
@@ -12152,13 +12158,13 @@ class AssistantActionDone(BaseModel):
     onCalendar: Annotated[
         bool | None,
         Field(
-            description="A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.11). Ignored for other offers."
+            description="A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers."
         ),
     ] = None
     noteId: Annotated[
         NoteId | None,
         Field(
-            description="A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.11). Ignored for other offers."
+            description="A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers."
         ),
     ] = None
 

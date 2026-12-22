@@ -3,7 +3,7 @@ package assistant
 // What Bola offers to do for a candidate in a chat answer (1.232.0): add a
 // note, a reminder (a note with a date: a task that day) or a move to a stage;
 // and for the recruiter alone, a reminder about anything (remind_me, 1.234.0:
-// a task of their own). Either reminder goes on their calendar too (1.253.11).
+// a task of their own). Either reminder goes on their calendar too (1.253.13).
 // The AI names candidates by their labels; only proposals for a candidate in
 // the answer's people are kept, each with that candidate's id. Nothing is
 // done here: the recruiter confirms each one in the app, which calls the

@@ -118,7 +118,7 @@ func TestEveryoneWhoJoinedAMeetingIsCreditedOnce(t *testing.T) {
 	assert.Equal(t, []any{sourcer.ID}, entry.Changes["removed"])
 	assert.NotContains(t, fmt.Sprint(entry.Changes), "Agenda", "never the note's words")
 	res = a.setAttendees(owner.Token, meeting.Id, []string{})
-	require.Equal(t, http.StatusOK, res.Status, "an owner may (notes:manage): %s", res.Body)
+	require.Equal(t, http.StatusOK, res.Status, "an owner may (notes.any:update): %s", res.Body)
 	assert.Equal(t, 0, rowOf(t, a.activity(owner.Token, today), recruiter.ID).Done.ClientMeetings)
 
 	// Only a client meeting or an internal interview has people who joined it.

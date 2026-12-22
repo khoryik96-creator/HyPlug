@@ -194,7 +194,7 @@ type DeleteSubjectNotesParams struct {
 }
 
 // A record deleted for good (the Bin) takes its notes with it. Which they
-// were: a reminder's placeholder on the calendar goes too (1.253.11).
+// were: a reminder's placeholder on the calendar goes too (1.253.13).
 func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, deleteSubjectNotes, arg.SubjectType, arg.SubjectIds)
 	if err != nil {

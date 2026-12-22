@@ -26,12 +26,12 @@ func useNoteReminders(m *Modules) {
 	m.Notes.RetitleWith(m.Automations.RetitleNote)
 	m.Notes.WhenDeleted(m.Automations.ForgetNote)
 	m.Notes.WhenDeleted(func(ctx context.Context, tx pgx.Tx, noteID string) error {
-		return m.Calendars.NotesDeleted(ctx, tx, noteID) // and its placeholder on the calendar, if Bola set it (1.253.11)
+		return m.Calendars.NotesDeleted(ctx, tx, noteID) // and its placeholder on the calendar, if Bola set it (1.253.13)
 	})
 }
 
 // assistantReminders puts a reminder Bola set on the recruiter's calendar
-// (1.253.11), tied to the note that reminds of it when it has one.
+// (1.253.13), tied to the note that reminds of it when it has one.
 type assistantReminders struct{ m *Modules }
 
 func (r assistantReminders) PutOnCalendar(ctx context.Context, tx pgx.Tx, p authz.Principal, offer, noteID string, event api.CalendarEventInput) (bool, error) {

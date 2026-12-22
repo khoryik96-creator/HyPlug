@@ -2,7 +2,7 @@
 // Thursday to talk about the Q1 plan" is a task of the recruiter's own on that
 // day; one about a candidate is a note on them that reminds of itself that
 // day. Either then gets a placeholder on the recruiter's calendar, when they
-// may use it (1.253.11): at the time they said (30 minutes), else the whole
+// may use it (1.253.13): at the time they said (30 minutes), else the whole
 // day, shown as free so it never takes their booking slots.
 import { api, type Schemas, unwrap } from "../../api/client";
 import { nextDay, wallTime } from "../calendar/dates";

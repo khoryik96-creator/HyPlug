@@ -50,7 +50,7 @@ RETURNING *;
 DELETE FROM note WHERE id = @id;
 
 -- A record deleted for good (the Bin) takes its notes with it. Which they
--- were: a reminder's placeholder on the calendar goes too (1.253.11).
+-- were: a reminder's placeholder on the calendar goes too (1.253.13).
 -- name: DeleteSubjectNotes :many
 DELETE FROM note WHERE subject_type = @subject_type AND subject_id = ANY(@subject_ids::text[]) RETURNING id;
 

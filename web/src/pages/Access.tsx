@@ -112,7 +112,8 @@ export function AccessFields({ name, role, catalog, perms, setPerms, scope, setS
       {modules.map((m) => (
         <fieldset key={m} className="access-perms">
           <legend>{MODULE[m] ?? m}</legend>
-          {catalog.filter((p) => p.module === m).map((p) => (
+          {/* By their words, not their code names: Edit notes beside Edit anyone's notes. */}
+          {catalog.filter((p) => p.module === m).sort((a, b) => a.description.localeCompare(b.description)).map((p) => (
             <label key={p.permission} title={p.permission}>
               <input type="checkbox" checked={perms.has(p.permission)} disabled={p.permission === "identity.roles:manage"}
                 onChange={(e) => { toggle(p.permission, e.target.checked); }} />{" "}

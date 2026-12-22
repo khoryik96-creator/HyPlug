@@ -425,7 +425,7 @@ SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status,
 
 // A reminder's placeholder is made with this row locked, in one transaction
 // with its mark: two presses (or two devices) take turns, and the answer
-// never says other than what is on the calendar (1.253.11).
+// never says other than what is on the calendar (1.253.13).
 func (q *Queries) LockOwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, lockOwnChatAnswer, id)
 	var i AssistantAnswer
@@ -480,7 +480,7 @@ type MarkActionDoneParams struct {
 // One of Bola's offers on your own chat answer, marked done once (1.232.0),
 // with the folder a search or folder offer saved to (1.250.0), and, for a
 // reminder, that its placeholder on the calendar is still to come and the
-// note (of a candidate's) that it goes with (1.253.11).
+// note (of a candidate's) that it goes with (1.253.13).
 func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, markActionDone,
 		arg.Idx,

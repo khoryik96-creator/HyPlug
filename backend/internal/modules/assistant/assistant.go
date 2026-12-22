@@ -114,7 +114,7 @@ type Deps struct {
 		Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question, onScreen string) (Found, error)
 	}
 	// Reminders puts the placeholder of a reminder set from offer on the
-	// recruiter's calendar (1.253.11), in the caller's transaction, once:
+	// recruiter's calendar (1.253.13), in the caller's transaction, once:
 	// asked again while it is there it makes none (made false). noteID is
 	// the note that reminds of it ("": none), which it goes with.
 	Reminders interface {

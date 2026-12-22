@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { reportCompanionFailure } from "./problems";
 import type { Schemas } from "./api/client";
+import { errorText } from "./components/refused";
 
 const APP = "hiringplug-app";
 const COMPANION = "hiringplug-companion";
@@ -157,7 +158,7 @@ const isImportCheck = (a: unknown): a is ImportCheckAsk => {
 const isImportReady = (a: unknown): a is { step: "importReady" } =>
   typeof a === "object" && a !== null && (a as { step?: unknown }).step === "importReady";
 
-const failedWith = (fallback: string) => (e: unknown) => ({ error: e instanceof Error ? e.message : fallback });
+const failedWith = (fallback: string) => (e: unknown) => ({ error: e instanceof Error ? errorText(e) : fallback });
 
 /**
  * Answers the companion's imports (a WhatsApp chat's file, a LinkedIn

@@ -83,7 +83,7 @@ SELECT subject_type, people, question FROM assistant_answer WHERE id = @id AND s
 -- One of Bola's offers on your own chat answer, marked done once (1.232.0),
 -- with the folder a search or folder offer saved to (1.250.0), and, for a
 -- reminder, that its placeholder on the calendar is still to come and the
--- note (of a candidate's) that it goes with (1.253.11).
+-- note (of a candidate's) that it goes with (1.253.13).
 -- name: MarkActionDone :one
 UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],
@@ -96,7 +96,7 @@ RETURNING *;
 
 -- A reminder's placeholder is made with this row locked, in one transaction
 -- with its mark: two presses (or two devices) take turns, and the answer
--- never says other than what is on the calendar (1.253.11).
+-- never says other than what is on the calendar (1.253.13).
 -- name: LockOwnChatAnswer :one
 SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE;
 

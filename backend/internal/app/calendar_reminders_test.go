@@ -15,7 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// Bola's reminders on the calendar (1.253.11): one placeholder an offer,
+// Bola's reminders on the calendar (1.253.13): one placeholder an offer,
 // however often it is asked for, gone with the note it reminds of.
 
 // offeredChat is a chat answer of user's whose offers are these, as Bola made them.

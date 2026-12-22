@@ -1,4 +1,4 @@
--- calendars: the placeholders of reminders Bola sets (1.253.11).
+-- calendars: the placeholders of reminders Bola sets (1.253.13).
 --
 -- offer_key: the offer the event was made for (the answer and its place in
 -- it), so one press never puts two on the calendar, however often it is asked.

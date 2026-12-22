@@ -79,7 +79,7 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindNote, Label: danaLabel, CandidateId: dana.Id, Text: "Passed the first interview."}, got[0])
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindMove, Label: danaLabel, CandidateId: dana.Id, Text: "", Stage: &offer, Job: &title}, got[1])
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemind, Label: arifLabel, CandidateId: arif.Id, Text: "Chase for documents.", Due: &due, At: &at}, got[2],
-		"with the time of day said (1.253.11)")
+		"with the time of day said (1.253.13)")
 	assert.Equal(t, api.AssistantAction{Kind: api.AssistantActionKindRemindMe, Text: "Talk to the team about the Q1 plan", Due: &due, At: &at}, got[3],
 		"on no candidate, whatever label")
 
@@ -111,7 +111,7 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	assert.Equal(t, http.StatusNotFound, res.Status, "someone else's answer: %s", res.Body)
 
 	// A reminder set whose calendar placeholder is still to come is done, never
-	// offered again (1.253.11; putting it there: calendar_reminders_test.go).
+	// offered again (1.253.13; putting it there: calendar_reminders_test.go).
 	mark := func(index string, body map[string]any) int {
 		t.Helper()
 		return a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/"+index+"/done", token, body).Status

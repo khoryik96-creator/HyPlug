@@ -121,7 +121,7 @@ func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string
 	if err != nil {
 		return err
 	}
-	return a.modules.Calendars.NotesDeleted(ctx, tx, deleted...) // the placeholders of Bola's reminders on them (1.253.11)
+	return a.modules.Calendars.NotesDeleted(ctx, tx, deleted...) // the placeholders of Bola's reminders on them (1.253.13)
 }
 
 // binAuditLog reaches the audit log module, made after the Bin.

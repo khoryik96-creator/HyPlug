@@ -932,7 +932,7 @@ paths:
       tags: [assistant]
       summary: Mark one of Bola's offers on your answer as done (1.232.0)
       description: >
-        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.11).
+        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.13).
 
       x-permission: assistant:use
       parameters:
@@ -958,7 +958,7 @@ paths:
     post:
       operationId: putAssistantReminderOnCalendar
       tags: [assistant]
-      summary: Put the reminder one of Bola's offers set on your calendar, once (1.253.11)
+      summary: Put the reminder one of Bola's offers set on your calendar, once (1.253.13)
       description: >
         Makes the reminder's placeholder on your calendar (and in Outlook when it is connected) and marks the offer as on the calendar, both or neither. Asked again for the same offer (the answer was lost, or a card left open on another device), it makes no second one while the first is still there, and answers the same. Only for a reminder on your own chat answers (else 404). One about a candidate is tied to the note that reminds of it: it leaves the calendar when that note is deleted, on its own or with the candidate.
 
@@ -10912,11 +10912,11 @@ paths:
     patch:
       operationId: updateNote
       tags: [notes]
-      summary: Edit a saved note in place (your own, or any with notes:manage)
+      summary: Edit a saved note in place (your own with notes:update; anyone's with notes.any:update too)
       description: >
         Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
 
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -10936,11 +10936,11 @@ paths:
     delete:
       operationId: deleteNote
       tags: [notes]
-      summary: Delete a note (your own, or any with notes:manage)
+      summary: Delete a note (your own with notes:delete; anyone's with notes.any:delete too)
       description: >
         A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
 
-      x-permission: notes:create
+      x-permission: notes:delete
       responses:
         '204': {description: Deleted}
         '401': {$ref: '#/components/responses/Unauthenticated'}
@@ -10998,11 +10998,11 @@ paths:
     put:
       operationId: setNoteAttendees
       tags: [notes]
-      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+      summary: Change who joined a client meeting or internal interview (its writer with notes:update; anyone with notes.any:update too)
       description: >
         Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words). It is an edit of the note: its version goes up, and when someone else saves the note at the same moment it is refused with 409 CONFLICT_STALE_VERSION (read the note again and retry).
 
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -13503,10 +13503,13 @@ components:
         - matching:manage
         - matching:read
         - notes.activity:read
+        - notes.any:delete
+        - notes.any:update
         - notes.sensitive:read
         - notes:create
-        - notes:manage
+        - notes:delete
         - notes:read
+        - notes:update
         - notifications:read
         - offers.salary:read
         - offers.salary:update
@@ -13819,7 +13822,8 @@ components:
             details:
               type: object
               additionalProperties: true
-              description: Extra context, e.g. `fields` for VALIDATION_FAILED.
+              description: >-
+                Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list.
     TenantId:
       type: string
       pattern: '^tnt_[0-9a-hjkmnp-tv-z]{26}$'
@@ -14389,7 +14393,7 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.11). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
 
       enum: [note, remind, move, remind_me, search, folder]
     AssistantSearch:
@@ -14417,7 +14421,7 @@ components:
         search: {$ref: '#/components/schemas/AssistantSearch'}
         folder: {type: string, maxLength: 100, description: "search, folder: a folder of theirs the recruiter named (\"my Q1 Finance folder\"); left out: none named."}
         done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
-        onCalendar: {type: boolean, description: "remind, remind_me, once done (1.253.11): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."}
+        onCalendar: {type: boolean, description: "remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."}
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "search, folder: the folder they were saved to, once done (1.250.0): \"that folder\" in this chat."}
     AssistantActionDone:
       type: object
@@ -14426,9 +14430,9 @@ components:
       properties:
         said: {type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it."}
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "A search or folder offer: the folder saved to (1.250.0); ignored for other offers."}
-        onCalendar: {type: boolean, description: "A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.11). Ignored for other offers."}
+        onCalendar: {type: boolean, description: "A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers."}
         noteId:
-          description: "A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.11). Ignored for other offers."
+          description: "A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers."
           allOf: [{$ref: '#/components/schemas/NoteId'}]
     AssistantReminderPlaceholder:
       type: object
@@ -15189,7 +15193,7 @@ components:
           type: boolean
         free:
           type: boolean
-          description: Shown as Free (1.253.11), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again.
+          description: Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again.
       additionalProperties: false
     CalendarEventUpdate:
       type: object
@@ -27836,7 +27840,7 @@ x-permissions:
     roles: [owner, admin]
   intake:create:
     module: intake
-    description: Import CVs and LinkedIn PDFs as candidates, and follow your imports.
+    description: 'Import CVs: from a file, Outlook, WhatsApp and LinkedIn (a message or a profile), as candidates, and follow your imports.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   integrations:manage:
@@ -27956,29 +27960,44 @@ x-permissions:
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   notes.activity:read:
     module: notes
-    description: See the history of changes on a record.
+    description: 'See activity: the history of changes on a record.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes.any:delete:
+    module: notes
+    description: 'Delete anyone''s notes: with Delete notes, also notes and calls others wrote. It cannot be undone.'
+    sensitive: false
+    roles: [owner, admin]
+  notes.any:update:
+    module: notes
+    description: 'Edit anyone''s notes: with Edit notes, also notes and calls others wrote.'
+    sensitive: false
+    roles: [owner, admin]
   notes.sensitive:read:
     module: notes
-    description: Read notes marked sensitive (e.g. salary talks), and mark notes sensitive.
+    description: 'Read sensitive notes: read notes marked sensitive (e.g. salary talks), and mark notes sensitive.'
     sensitive: true
     roles: [owner, admin, recruiter]
   notes:create:
     module: notes
-    description: Write notes, and edit or delete your own.
+    description: 'Write notes: write notes and log calls on the records you can see.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
-  notes:manage:
+  notes:delete:
     module: notes
-    description: Edit or delete anyone's notes.
+    description: 'Delete notes: delete your own notes and calls. It cannot be undone.'
     sensitive: false
-    roles: [owner, admin]
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notes:read:
     module: notes
-    description: Read notes (sensitive ones need notes.sensitive:read).
+    description: 'Read notes: the notes and calls on the records you can see (sensitive ones need Read sensitive notes).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes:update:
+    module: notes
+    description: 'Edit notes: change your own notes and calls after saving them (who joined a meeting or interview too).'
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notifications:read:
     module: notifications
     description: See your own notifications and choose whether to get the morning email.
@@ -28123,7 +28142,7 @@ x-permissions:
     roles: [owner, admin]
   settings:read:
     module: settings
-    description: See the company's dropdown options and mandatory fields (every form needs them).
+    description: 'See dropdowns and fields: the company''s own dropdown options, industries, call sections and mandatory fields (without it, forms show HyPlug''s own).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   shortlists:share:

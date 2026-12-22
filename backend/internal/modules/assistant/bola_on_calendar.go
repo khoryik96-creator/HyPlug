@@ -1,6 +1,6 @@
 package assistant
 
-// A reminder Bola set, put on the recruiter's calendar (1.253.11): its
+// A reminder Bola set, put on the recruiter's calendar (1.253.13): its
 // placeholder and the answer's mark in one transaction, so the card never says
 // other than what is there, and an offer never has two.
 

@@ -268,7 +268,7 @@ WHERE id= @id AND version= @expected_version AND version=sent_version AND sync_s
 UPDATE calendar_event SET sync_status = 'failed', sync_error = @sync_error, updated_at = now()
 WHERE id = @id AND sync_status = 'pending';
 
--- The placeholders of reminders Bola sets (1.253.11): one on the calendar for
+-- The placeholders of reminders Bola sets (1.253.13): one on the calendar for
 -- an offer. One no longer there (cancelled) gives the offer up, so asking
 -- again puts it back.
 -- name: ReleaseReminderOffer :exec
