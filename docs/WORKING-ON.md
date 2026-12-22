@@ -36,6 +36,14 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
 
+### Emails in Outlook look as they do in Outlook (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/email-looks-like-outlook
+- Touches: emails module (outlook_reading.go, html.go, drafts of replies and forwards), web/src/components/outlook/OutlookMessageFrame.tsx
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: keep an email's own colours, borders, fonts and spacing (style blocks in comments, background shorthand, windowtext borders and quoted fonts are dropped today), still nothing that runs or loads. Tests, screenshots, review, PR, merge when green.
+
 ### After a call is saved, back to the candidate's profile (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/call-save-returns
