@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.13
+## 1.253.16
 
 - Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.
 - If the calendar fails, the reminder stays and the card offers Add to calendar. Deleting the candidate's note, or the candidate for good, takes the reminder off the calendar, in Outlook too.
+
+## 1.253.15
+
+- Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.
+- A new key the provider refuses no longer switches the AI on: it goes back to what you had. A provider that was only busy stays, and works once it answers. When the key in use is refused, Bola and the other AI features say so plainly, with a link to Settings › AI provider.
 
 ## 1.253.12
 

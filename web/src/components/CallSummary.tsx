@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { callSummaryKey } from "../api/keys";
+import { AiError } from "./AiError";
 import { ErrorMessage } from "./ErrorMessage";
 import "./call-summary.css";
 
@@ -62,7 +63,7 @@ export function CallSummary({ noteId, summary, permissions, inEditor = false }: 
       {shown.status === "writing" && <p className="muted" role="status">The AI is writing the summary…</p>}
       {shown.status === "failed" && (
         <div className="call-summary-row">
-          <p className="call-summary-failed">The summary could not be written{shown.error ? `: ${shown.error}` : "."}</p>
+          <p className="call-summary-failed">The summary could not be written{shown.error ? <>: <AiError text={shown.error} /></> : "."}</p>
           {askButton("Try again")}
         </div>
       )}
