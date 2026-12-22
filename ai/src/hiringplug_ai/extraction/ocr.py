@@ -19,13 +19,15 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .limits import DocumentRejectedError, Limits
+from .ocr_grid import ReadWord, read_tables
 
 
 @dataclass
 class OcrPages:
     texts: dict[int, str] = field(default_factory=dict)  # page number (1-based) -> text
     blank: set[int] = field(default_factory=set)
-    skipped: list[int] = field(default_factory=list)  # not attempted: page or time limits
+    skipped: list[int] = field(default_factory=list)  # not attempted, or not in time
+    slow: bool = False  # Tesseract ran out of time on a page
 
 
 class OcrEngine(Protocol):
@@ -34,9 +36,11 @@ class OcrEngine(Protocol):
 
     def available(self) -> bool: ...
 
-    def read_pdf_pages(self, data: bytes, pages: list[int], limits: Limits) -> OcrPages: ...
+    def read_pdf_pages(
+        self, data: bytes, pages: list[int], limits: Limits, *, grid: bool = False
+    ) -> OcrPages: ...
 
-    def read_image(self, data: bytes, limits: Limits) -> str | None: ...
+    def read_image(self, data: bytes, limits: Limits, *, grid: bool = False) -> str | None: ...
 
 
 # Pictures taken are these (Pillow's names); others are refused.
@@ -44,6 +48,29 @@ IMAGE_FORMATS = frozenset({"PNG", "JPEG", "MPO", "TIFF", "BMP", "WEBP", "HEIF"})
 # A picture narrower than this is enlarged first: Tesseract reads small text
 # badly (a phone screenshot of a CV is often under 1,000 pixels wide).
 MIN_OCR_WIDTH = 1600
+
+
+# What a file says when Tesseract ran out of time on it: the file is fine, the server was busy.
+TOOK_TOO_LONG = "Reading this scan or picture took too long. Try again in a few minutes."
+# The share of a page's words its reading by cells must keep to stand for the plain one.
+KEPT = 0.75
+
+
+class OcrTimeoutError(RuntimeError):
+    """Tesseract did not finish a page in its time."""
+
+
+def _on_white(image: Any) -> Any:
+    """A picture with see-through parts laid on white, as it is seen: turned to greys as it is, what
+    shows through is black and hides the words."""
+    if image.mode not in ("RGBA", "LA", "PA") and "transparency" not in image.info:
+        return image
+    from PIL import Image  # noqa: PLC0415
+
+    seen = image.convert("RGBA")
+    page = Image.new("RGBA", seen.size, "white")
+    page.alpha_composite(seen)
+    return page.convert("RGB")
 
 
 class TesseractOcr:
@@ -70,7 +97,11 @@ class TesseractOcr:
     def available(self) -> bool:
         return shutil.which(self.binary) is not None
 
-    def read_pdf_pages(self, data: bytes, pages: list[int], limits: Limits) -> OcrPages:
+    def read_pdf_pages(
+        self, data: bytes, pages: list[int], limits: Limits, *, grid: bool = False
+    ) -> OcrPages:
+        """The pages' text; a page that takes too long is among the skipped, the others kept. grid: a
+        table with lines drawn round its cells is read cell by cell (ocr_grid.py)."""
         import pypdfium2  # noqa: PLC0415
         import pytesseract  # noqa: PLC0415
 
@@ -90,12 +121,16 @@ class TesseractOcr:
                 if _visually_blank(image):
                     result.blank.add(number)
                     continue
-                result.texts[number] = self._read_upright(pytesseract, image, limits, deadline)
+                try:
+                    result.texts[number] = self._read_upright(image, limits, deadline, grid=grid)
+                except OcrTimeoutError:
+                    result.skipped.append(number)
+                    result.slow = True
         finally:
             document.close()
         return result
 
-    def read_image(self, data: bytes, limits: Limits) -> str | None:
+    def read_image(self, data: bytes, limits: Limits, *, grid: bool = False) -> str | None:
         """A picture's text; None when it is blank. Turned upright as the
         camera recorded (EXIF), in greys, enlarged when small; a sideways
         picture is also read turned. Raises DocumentRejectedError for a
@@ -117,7 +152,7 @@ class TesseractOcr:
             if width * height > limits.max_image_pixels:
                 raise DocumentRejectedError("The picture is too large to read.")
             opened.seek(0)  # a multi-page TIFF: its first page
-            image = ImageOps.exif_transpose(opened).convert("L")
+            image = _on_white(ImageOps.exif_transpose(opened)).convert("L")
         except (Image.DecompressionBombError, OSError) as exc:
             raise DocumentRejectedError("The picture is damaged or too large to read.") from exc
         if image.width < MIN_OCR_WIDTH:
@@ -127,26 +162,77 @@ class TesseractOcr:
         if _visually_blank(image):
             return None
         deadline = time.monotonic() + limits.ocr_total_deadline_seconds
-        return self._read_upright(pytesseract, image, limits, deadline)
+        try:
+            return self._read_upright(image, limits, deadline, grid=grid)
+        except OcrTimeoutError as exc:
+            raise DocumentRejectedError(TOOK_TOO_LONG) from exc
 
-    def _read_upright(self, pytesseract: Any, image: Any, limits: Limits, deadline: float) -> str:
+    def _read_upright(self, image: Any, limits: Limits, deadline: float, *, grid: bool = False) -> str:
         def read(img: Any) -> str:
-            return str(
-                pytesseract.image_to_string(img, lang=self.languages, timeout=limits.ocr_page_timeout_seconds)
-            )
+            return self._text(img, limits)
 
         best = read(image)
         best_score = word_score(best)
         if best_score >= ROTATION_RETRY_BELOW:
-            return best
+            return self._with_tables(image, best, limits) if grid else best
         for angle in (90, 180, 270):
             if time.monotonic() > deadline:
                 break
-            text = read(image.rotate(angle, expand=True, fillcolor=255))
+            try:
+                text = read(image.rotate(angle, expand=True, fillcolor=255))
+            except OcrTimeoutError:
+                break
             score = word_score(text)
             if score >= max(ROTATION_RETRY_BELOW, best_score * 2):
                 best, best_score = text, score
         return best
+
+    def _text(self, image: Any, limits: Limits) -> str:
+        import pytesseract  # noqa: PLC0415
+
+        try:
+            return str(
+                pytesseract.image_to_string(
+                    image, lang=self.languages, timeout=limits.ocr_page_timeout_seconds
+                )
+            )
+        except pytesseract.TesseractError:
+            raise
+        except RuntimeError as exc:  # pytesseract's own way to say its time is up
+            raise OcrTimeoutError from exc
+
+    def _words(self, image: Any, limits: Limits) -> list[ReadWord]:
+        """Each word wherever it stands (Tesseract's sparse mode), with its confidence and place."""
+        import pytesseract  # noqa: PLC0415
+
+        try:
+            d = pytesseract.image_to_data(
+                image,
+                lang=self.languages,
+                config="--psm 11",
+                timeout=limits.ocr_page_timeout_seconds,
+                output_type=pytesseract.Output.DICT,
+            )
+        except pytesseract.TesseractError:
+            raise
+        except RuntimeError as exc:
+            raise OcrTimeoutError from exc
+        return [
+            (str(text), float(conf), (left, top, left + width, top + height))
+            for text, conf, left, top, width, height in zip(
+                d["text"], d["conf"], d["left"], d["top"], d["width"], d["height"], strict=True
+            )
+            if str(text).strip()
+        ]
+
+    def _with_tables(self, image: Any, plain: str, limits: Limits) -> str:
+        """The page with its ruled tables read cell by cell, when that loses nothing the plain reading
+        has (a picture whose lines are no table's keeps its plain reading)."""
+        try:
+            read = read_tables(image, lambda i: self._text(i, limits), lambda i: self._words(i, limits))
+        except OcrTimeoutError:
+            return plain
+        return read if read is not None and word_score(read) >= word_score(plain) * KEPT else plain
 
 
 # A page reading as fewer real-looking words than this is retried rotated.

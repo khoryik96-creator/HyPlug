@@ -1,0 +1,64 @@
+"""The text of a client's benefits as the AI is given it (benefits_text.py):
+the file read with its tables, a long one in parts. Made-up files only."""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+
+from hiringplug_ai.extraction import DEFAULT_LIMITS, Extraction
+from hiringplug_ai.jobs import benefits_text
+from hiringplug_ai.jobs.benefits_text import FROM_PICTURE, MAX_CHARS, NO_TEXT, PART_CHARS, in_parts, source_of
+
+
+def test_a_long_table_cut_in_two_keeps_its_heading_in_both() -> None:
+    table = ["Cover | Plan 1 | Plan 2", *(f"Cover number {i} | RM {i}00 | RM {i}50" for i in range(1, 800))]
+    parts, notes = in_parts("Benefits\n\n" + "\n".join(table))
+    assert len(parts) > 1
+    assert all(p.startswith("Cover | Plan 1 | Plan 2\nCover number ") for p in parts[1:])
+    assert sum(p.count("Cover number") for p in parts) == 799
+    assert notes == []
+
+
+def test_parts_are_cut_where_a_section_ends() -> None:
+    section = "Allowance {}\n" + "Paid monthly with the salary of that month.\n" * 40
+    parts, _ = in_parts("\n".join(section.format(i) for i in range(20)))
+    assert len(parts) > 1
+    assert all(p.startswith("Allowance ") for p in parts)
+    assert all(len(p) <= PART_CHARS * 1.3 for p in parts)
+
+
+def test_a_file_too_long_keeps_what_says_most_of_benefits() -> None:
+    chapters = [
+        f"Chapter {i}\n" + "Keep the workshop floor clean and dry at all times.\n" * 60 for i in range(60)
+    ]
+    chapters[40] = "Chapter 40\n" + "Medical leave is 15 days and outpatient claims are RM 900.\n" * 60
+    parts, notes = in_parts("\n".join(chapters))
+    assert sum(len(p) for p in parts) <= MAX_CHARS
+    assert any("outpatient claims are RM 900" in p for p in parts)
+    assert notes == [benefits_text.TOO_LONG]
+
+
+@pytest.mark.parametrize(
+    ("extractor", "text", "error", "notes"),
+    [
+        ("pdfplumber@1", "Annual leave: 15 days", None, []),
+        ("tesseract@5", "Annual leave: 15 days a year", None, [FROM_PICTURE]),
+        ("tesseract@5", "|| ~ a i", NO_TEXT, []),  # a photo of anything else reads as a few marks
+    ],
+)
+def test_a_picture_is_said_to_be_one(
+    extractor: str, text: str, error: str | None, notes: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = Extraction("extracted", text, 1, extractor, ["Little text was read from the picture."])
+    asked: list[bool] = []
+
+    def extract(data: bytes, **options: object) -> Extraction:
+        asked.append(options["grid"] is True)
+        return dataclasses.replace(result)
+
+    monkeypatch.setattr(benefits_text, "extract", extract)
+    source = source_of("image/png", b"made up", None, DEFAULT_LIMITS)
+    assert asked == [True], "its tables are read cell by cell"
+    assert (source.error, source.notes) == (error, notes)

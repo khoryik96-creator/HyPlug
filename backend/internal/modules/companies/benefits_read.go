@@ -73,7 +73,7 @@ func whatToRead(in ReadInput) (source, contentType, name string, data []byte, er
 			return "", "", "", nil, unreadable("There is no text to read: paste the client's benefits.")
 		}
 		if !utf8.ValidString(t) || utf8.RuneCountInString(t) > ReadTextMax {
-			return "", "", "", nil, unreadable("The text is too long for Bola to read at once: paste at most 20,000 characters.")
+			return "", "", "", nil, unreadable("The text is too long for Bola to read at once: paste at most 60,000 characters.")
 		}
 		return "text", filekind.TXT, "benefits.txt", []byte(t), nil
 	case len(in.Data) == 0:

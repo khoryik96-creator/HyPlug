@@ -87,7 +87,7 @@ def test_what_did_not_fit_comes_first_and_the_list_stays_short() -> None:
 
 def test_a_range_summing_up_tiers_does_not_count_as_reading_the_last_tier() -> None:
     # Northwind's annual leave: "14 to 20 days, by length of service" with only two tiers in the
-    # remarks; the top tier, 20 days above 5 years, was dropped and the range hid it (1.253.2).
+    # remarks; the top tier, 20 days above 5 years, was dropped and the range hid it (1.254.1).
     text = "Annual leave:\n- Below 2 yrs: 14 days\n- 2 to 5 yrs: 16 days\n- Above 5 yrs: 20 days"
     leave = {"key": "annual_leave", "value": "14 to 20 days, by length of service", "remarks": None}
     leave["remarks"] = "Below 2 years: 14 days; 2 to 5 years: 16 days"
@@ -95,3 +95,8 @@ def test_a_range_summing_up_tiers_does_not_count_as_reading_the_last_tier() -> N
     assert got == ["20 days in \u201c- Above 5 yrs: 20 days\u201d"]
     leave["remarks"] = "Below 2 years: 14 days; 2 to 5 years: 16 days; above 5 years: 20 days"
     assert missing(text, {"benefits": [leave], "preOffer": [], "notPlaced": []}) == []
+
+
+def test_a_share_plan_read_under_its_short_name_is_not_listed() -> None:
+    text = "* Stock options: ESOP grant after a year's service for the senior team"
+    assert missing(text, reading("ESOP grant after a year's service for the senior team")) == []

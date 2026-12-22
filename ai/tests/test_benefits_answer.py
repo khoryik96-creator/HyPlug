@@ -233,23 +233,66 @@ def test_many_facts_not_placed_are_all_kept_and_more_than_the_form_shows_are_sai
 
 
 def test_a_value_too_long_for_the_form_moves_its_end_to_the_remarks() -> None:
-    parts = [f"Cover {i}: RM {i},000 a year for the employee and family" for i in range(40)]
+    parts = [f"Cover {i}: RM {i},000 a year for the employee and family" for i in range(90)]
     got, notes = read({"benefits": [{"key": "medical", "value": "; ".join(parts), "remarks": "Panel only"}]})
     medical = item(got, "medical")
     assert len(medical["value"]) <= VALUE_MAX
     assert medical["remarks"].endswith("Panel only")
-    assert "Cover 39" in medical["remarks"], "nothing cut: the rest is in the remarks"
+    assert "Cover 89" in medical["remarks"], "nothing cut: the rest is in the remarks"
     assert notes == []
 
 
 def test_what_runs_past_the_form_is_cut_and_said() -> None:
+    clauses = [f"Clause {i}: made-up condition number {i}" for i in range(260)]
     got, notes = read(
-        {"benefits": [{"key": "special", "value": "Perks", "remarks": "x" * (REMARKS_MAX + 9)}]}
+        {"benefits": [{"key": "special", "value": "Perks", "remarks": "; ".join(clauses)}]},
     )
-    assert len(item(got, "special")["remarks"]) == REMARKS_MAX
-    assert notes == [
-        "Special benefits: the remarks ran past the 2,000 characters the form takes, so its end was cut"
-    ]
+    remarks = item(got, "special")["remarks"]
+    assert len(remarks) <= REMARKS_MAX
+    last = int(remarks.rsplit(" ", 1)[1])
+    assert remarks.endswith(clauses[last]), "cut between two clauses"
+    assert len(notes) == 1
+    assert notes[0].startswith("Special benefits: the remarks ran past the 8,000 characters the form takes")
+    assert f"from \u201cClause {last + 1}: made-up" in notes[0], "where the missing part starts"
+
+
+def test_the_form_takes_a_long_schedule_whole() -> None:
+    # An insurance schedule of six plans ran past the 1,000 characters a value took, and its last plans
+    # were cut (1.254.1).
+    plans = "; ".join(
+        f"Plan {p}: " + ", ".join(f"cover {c} RM {p}{c}00" for c in range(1, 12)) for p in range(1, 7)
+    )
+    assert 1000 < len(plans) <= VALUE_MAX
+    got, notes = read({"benefits": [{"key": "medical", "value": plans}]})
+    assert (item(got, "medical")["value"], notes) == (plans, [])
+
+
+def test_a_figure_two_plans_share_stays_under_both() -> None:
+    # The second plan's "ward RM 200 a day" was dropped as said already.
+    value = "Plan 1: ward RM 200 a day; surgery RM 9,000; Plan 2: ward RM 200 a day; surgery RM 6,000"
+    remarks = "Plan 2: accident RM 400; ward RM 200 a day"
+    got, _ = read({"benefits": [{"key": "medical", "value": value, "remarks": remarks}]})
+    assert item(got, "medical")["value"] == value
+    assert item(got, "medical")["remarks"] == remarks
+
+
+def test_a_step_the_text_never_denies_is_not_a_no() -> None:
+    answer = {
+        "preOffer": [{"key": "background_check", "applies": False}, {"key": "payslips", "applies": False}]
+    }
+    got, _ = mapped(answer, job(benefits=TEMPLATE), "Payslips are not needed. Annual leave: 15 days.")
+    assert got["preOffer"] == [{"key": "payslips", "applies": False, "remarks": None}]
+
+
+def test_what_only_says_nothing_is_said_is_not_filled_in() -> None:
+    answer = {
+        "benefits": [
+            {"key": "special", "value": "Not stated"},
+            {"key": "medical", "value": "Group cover", "remarks": "Limit not specified"},
+        ]
+    }
+    got, _ = read(answer)
+    assert got["benefits"] == [{"key": "medical", "value": "Group cover", "remarks": None}]
 
 
 def test_remarks_naming_a_grade_go_when_that_grades_own_value_says_it() -> None:
@@ -276,3 +319,21 @@ def test_remarks_naming_a_grade_go_when_that_grades_own_value_says_it() -> None:
         "max 18 days (Manager); carry forward 5 days (all grades); "
         "forfeited if not taken by 31 Mar (Senior); pro-rated in the year of joining"
     ), "only what the named grade's own value says goes: the rest is kept, never lost"
+
+
+def test_a_value_written_grade_by_grade_is_shown_by_grade() -> None:
+    # A matrix with three benefits by grade had medical in one long value, each grade's covers in a row.
+    answer = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {"key": "medical", "value": "EXECUTIVE: clinic RM900 a year. MANAGER: clinic RM1,400 a year"},
+        ],
+    }
+    got = read(answer)[0]
+    assert got["grades"] == ["Executive", "Manager"]
+    medical = item(got, "medical")
+    assert medical["value"] is None
+    assert medical["byGrade"] == [
+        {"grade": "Executive", "value": "clinic RM900 a year"},
+        {"grade": "Manager", "value": "clinic RM1,400 a year"},
+    ]

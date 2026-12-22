@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
 import pytest
@@ -15,6 +15,7 @@ from hiringplug_ai.contracts import CompanyBenefitsReadJob, CompanyReadBenefitsJ
 from hiringplug_ai.download import DownloadError, FileMissingError, FileTooLargeError
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, read_benefits
+from hiringplug_ai.jobs.benefits_text import NO_TEXT, TOO_LONG
 from hiringplug_ai.providers import Completion, ProviderError
 
 from .test_contract_wiring import x_jobs
@@ -28,6 +29,7 @@ PASTED = (
     "Background check before the offer."
 )
 PASTED_BYTES = PASTED.encode()
+LONG = (PASTED + "\n\n") * 95  # read in two parts
 
 
 def job(**over: object) -> CompanyReadBenefitsJob:
@@ -58,12 +60,14 @@ def job(**over: object) -> CompanyReadBenefitsJob:
 class FakeProvider:
     reply: str | ProviderError
     calls: list[tuple[str, str]] = field(default_factory=list)
+    replies: list[str | ProviderError] = field(default_factory=list)  # one a call, when given
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         self.calls.append((system, user))
-        if isinstance(self.reply, ProviderError):
-            raise self.reply
-        return Completion(text=self.reply, model="fake-model", input_tokens=900, output_tokens=200)
+        reply = self.replies[len(self.calls) - 1] if self.replies else self.reply
+        if isinstance(reply, ProviderError):
+            raise reply
+        return Completion(text=reply, model="fake-model", input_tokens=900, output_tokens=200)
 
 
 def deps(ai: FakeProvider | None, data: bytes | Exception = PASTED_BYTES) -> Deps:
@@ -144,7 +148,7 @@ def test_a_file_is_read_with_the_repositorys_extraction() -> None:
 def test_no_text_is_a_clear_message() -> None:
     got = read(FakeProvider(json.dumps(ANSWER)), data=b"   \n ")
     assert got.status.value == "failed"
-    assert got.error == read_benefits.NO_TEXT
+    assert got.error == NO_TEXT
 
 
 def test_the_ai_off_or_failing_is_said_plainly() -> None:
@@ -205,12 +209,65 @@ def test_an_unexpected_failure_is_reported_with_a_plain_message(monkeypatch: pyt
     assert got.inputTokens == 900
 
 
-def test_a_paste_as_long_as_the_api_takes_reaches_the_ai_whole() -> None:
-    long = (PASTED + "\n") * 200
-    long = long[:19980].rstrip() + " LAST-LINE"
-    ai = FakeProvider(json.dumps(ANSWER))
-    read(ai, data=long.encode())
-    assert "LAST-LINE" in ai.calls[0][1]
+def test_a_long_paste_is_read_in_parts_and_none_of_it_is_left_out() -> None:
+    # 60,000 characters, as much as the API takes: its end was never read (1.254.1).
+    line = "Allowance {}: RM {} a month for the staff of that office, with a receipt\n"
+    long = "".join(line.format(i, 1000 + i) for i in range(780))[:59_980] + "\nLAST: RM 9"
+    ai = FakeProvider(json.dumps({"benefits": [{"key": "medical", "value": "x"}]}))
+    got = read(ai, data=long.encode())
+    texts = [user.split("TEXT:\n", 1)[1] for _, user in ai.calls]
+    assert len(texts) == 5
+    assert "\n".join(texts) == long, "each line once, in order"
+    assert "this is part 2 of 5" in ai.calls[1][1]
+    assert (got.inputTokens, got.outputTokens) == (4500, 1000)
+    assert TOO_LONG not in (got.checkThese or [])
+
+
+def test_what_each_part_says_is_joined_and_grades_keep_their_spelling() -> None:
+    first = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {"key": "medical", "value": "Outpatient: RM 1,100 a year"},
+            {
+                "key": "annual_leave",
+                "byGrade": [
+                    {"grade": "Executive", "value": "15 days"},
+                    {"grade": "Manager", "value": "19 days"},
+                ],
+            },
+        ],
+    }
+    second = {
+        "benefits": [{"key": "medical", "value": "Ward: RM 160 a day"}],
+        "notPlaced": ["Probation: 4 months"],
+    }
+    ai = FakeProvider("", replies=[json.dumps(first), json.dumps(second)])
+    got = read(ai, data=LONG.encode())
+    assert "known so far: Executive, Manager" in ai.calls[1][1]
+    medical = next(b for b in got.benefits if b.key == "medical")
+    assert medical.value == "Outpatient: RM 1,100 a year; Ward: RM 160 a day"
+    assert got.grades == ["Executive", "Manager"]
+    assert got.notPlaced == ["Probation: 4 months"]
+
+
+def test_a_part_the_ai_does_not_answer_is_said_and_the_rest_kept() -> None:
+    answer = json.dumps({"benefits": [{"key": "medical", "value": "Outpatient"}]})
+    ai = FakeProvider("", replies=[answer, ProviderError("The AI took too long to answer.")])
+    got = read(ai, data=LONG.encode())
+    assert got.status.value == "done"
+    assert [b.value for b in got.benefits] == ["Outpatient"]
+    assert (got.checkThese or [""])[0].startswith(
+        "Part 2 of 2 of the text was not read (The AI took too long to answer), from \u201c"
+    )
+    none = read(FakeProvider(ProviderError("The AI took too long to answer.")), data=LONG.encode())
+    assert (none.status.value, none.error) == ("failed", "The AI took too long to answer.")
+
+
+def test_the_job_stays_this_workers_between_the_calls() -> None:
+    kept: list[int] = []
+    d = replace(deps(FakeProvider(json.dumps(ANSWER)), LONG.encode()), keep_alive=lambda: kept.append(1))
+    read_benefits.run(job(), d)
+    assert kept == [1], "before the second call"
 
 
 def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() -> None:
@@ -225,13 +282,13 @@ def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() 
     assert "by length of" in user
     assert "remarks list every tier" in user
     assert "nowhere else: never repeat it in a broader item" in user
-    assert "group personal accident" in user
-    assert "ends up in an item or in" in user
+    assert "personal accident" in user
+    assert "ends up in an item," in user
     assert "Copy facts as the text gives them, shortly" not in system
 
 
 def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
-    # Judged on made-up lists (1.253.2): an item split over several entries, a range across grades,
+    # Judged on made-up lists (1.254.1): an item split over several entries, a range across grades,
     # hospitalisation days read as a cover, ESOS and EPF left unplaced, probation made a step.
     ai = FakeProvider(json.dumps(ANSWER))
     read(ai)
@@ -240,14 +297,15 @@ def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
     assert "never a range across grades" in user
     assert "Days of hospitalisation leave are leave, never an insurance cover" in user
     assert "ESOS" in user
-    assert "statutory contribution (EPF, CPF, SOCSO)" in user
-    assert "probation are never steps" in user
+    assert "statutory or retirement contribution (EPF, CPF" in user
+    assert "Not steps:" in user
+    assert "a yearly health screening for staff, and probation" in user
     assert "Never repeat the value in the remarks" in user
 
 
 def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
     # Full tiers and covers make a longer answer: a grade matrix answers 3,000 tokens or more, and at
-    # 4,000 the JSON came back cut off (1.253.2).
+    # 4,000 the JSON came back cut off (1.254.1).
     assert read_benefits.MAX_ANSWER_TOKENS >= 8000
 
 
@@ -265,27 +323,37 @@ def test_the_reader_lists_what_it_left_out_for_the_recruiter_to_check() -> None:
     assert failed.checkThese == []
 
 
-def test_a_file_longer_than_the_ai_reads_is_said_once_not_fact_by_fact() -> None:
-    # A long handbook dropped as a text file: the AI is given its start, so the facts after that
-    # are one line to check, not twenty lines of amounts it never saw.
-    extra = "".join(f"Allowance {i}: RM {100 + i} a month\n" for i in range(40))
-    long = (PASTED + "\n") * 300
-    long = long[: read_benefits.MAX_GIVEN_CHARS - 10] + "\n" + extra
+def test_the_ai_is_told_what_real_lists_taught() -> None:
+    # Read from published lists of every kind (1.254.1): what was misplaced, dropped or made up there.
     ai = FakeProvider(json.dumps(ANSWER))
-    got = read(ai, data=long.encode())
-    assert "Allowance 0" not in ai.calls[0][1]
-    assert got.checkThese == [read_benefits.TOO_LONG]
+    read(ai)
+    user = ai.calls[0][1]
+    assert "Benefits that differ by plan, class, type of staff" in user
+    assert "never move one to the next" in user
+    assert "One phrase naming several things is split" in user
+    assert "is still filled in, as named" in user
+    assert "never in notPlaced: a whole policy" in user
+    assert '"cuti rehat" and "cuti tahunan"' in user
+    assert "an office address does not" in user
 
 
-def test_a_pasted_spreadsheet_as_long_as_the_api_takes_reaches_the_ai_whole_in_cells() -> None:
-    # Tabs become " | ", so the paste grows past 20,000 characters: none of it may be cut.
-    row = "Outpatient\tRM1,200\tRM1,800\tRM2,400\tRM3,000\n"
-    paste = row * (read_benefits.MAX_TEXT_CHARS // len(row))
-    paste = paste[: read_benefits.MAX_TEXT_CHARS - 12] + "\nLAST\tROW-END"
+def test_the_ai_is_given_the_benefits_the_text_names_to_look_for() -> None:
+    # "bonuses, medical coverage and the provident fund", in the middle of a paragraph on something else,
+    # were passed over.
     ai = FakeProvider(json.dumps(ANSWER))
-    got = read(ai, data=paste.encode())
-    assert "LAST | ROW-END" in ai.calls[0][1]
-    assert read_benefits.TOO_LONG not in (got.checkThese or [])
+    read(ai, data=b"We care: staff enjoy yearly bonuses, medical coverage and the provident fund scheme.")
+    line = next(x for x in ai.calls[0][1].splitlines() if x.startswith("Words of these were seen"))
+    assert line.endswith(": Medical insurance, Bonus, EPF")
+
+
+def test_a_very_long_file_is_read_where_it_speaks_of_benefits_and_that_is_said() -> None:
+    history = "Our founders met at the harbour and opened a small shop, which their children run now.\n"
+    text = history * 900 + "Annual leave: 17 days a year.\nDental claims: RM 240 a year.\n" + history * 100
+    ai = FakeProvider(json.dumps(ANSWER))
+    got = read(ai, data=text.encode())
+    assert len(ai.calls) <= 5
+    assert any("Dental claims: RM 240" in user for _, user in ai.calls), "the start alone was read before"
+    assert (got.checkThese or [""])[0] == TOO_LONG
 
 
 def test_what_to_check_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:

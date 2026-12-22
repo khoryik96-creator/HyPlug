@@ -3,7 +3,7 @@ package companies
 // What Bola read of a client's benefits (1.249.0), cleaned before it is kept:
 // only the agency's template items, each once, within the form's limits, and
 // a value per grade only for the grades read; with what the reader's own
-// check of its answer found for the recruiter to look at (1.253.2). Pure:
+// check of its answer found for the recruiter to look at (1.254.1). Pure:
 // unit tested.
 
 import (
@@ -12,16 +12,16 @@ import (
 
 // The limits of what a reading keeps (as the Benefits form takes them).
 const (
-	readValueMax   = 1000
-	readRemarksMax = 2000
+	readValueMax   = benefitValueMax
+	readRemarksMax = benefitRemarksMax
 	readGradeMax   = 60
 	readGradesMax  = 12
-	notPlacedMax   = 30 // as many as the AI worker keeps (1.253.2: 10 dropped facts quietly)
-	notPlacedChars = 500
+	notPlacedMax   = 30 // as many as the AI worker keeps (1.254.1: 10 dropped facts quietly)
+	notPlacedChars = 1000
 	checksMax      = 20
-	checkChars     = 400
+	checkChars     = 500
 	// ReadTextMax is the most pasted text Bola reads, in characters.
-	ReadTextMax = 20000
+	ReadTextMax = 60000
 )
 
 // FoundBenefit is what the text says of one benefits item.
@@ -114,7 +114,7 @@ func CleanBenefitsRead(in BenefitsRead, benefitKeys, stepKeys map[string]bool) B
 		if !stepKeys[s.Key] || seenStep[s.Key] {
 			continue
 		}
-		x := FoundStep{Key: s.Key, Applies: s.Applies, Remarks: readText(s.Remarks, readRemarksMax, true)}
+		x := FoundStep{Key: s.Key, Applies: s.Applies, Remarks: readText(s.Remarks, stepRemarksMax, true)}
 		if x.Applies == nil && x.Remarks == nil {
 			continue
 		}

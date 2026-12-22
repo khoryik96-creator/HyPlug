@@ -1,4 +1,4 @@
-// What a benefits reading leaves to look at (1.253.2): Check these beside Not placed.
+// What a benefits reading leaves to look at (1.254.1): Check these beside Not placed.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -16,7 +16,7 @@ describe("what a reading leaves for the recruiter to look at", () => {
     expect(within(notPlaced as HTMLElement).getByText("Probation: 3 months")).toBeTruthy();
   });
 
-  it("shows nothing when there is nothing to look at, and a reading from before 1.253.2 has no list to check", () => {
+  it("shows nothing when there is nothing to look at, and a reading from before 1.254.1 has no list to check", () => {
     const { container } = render(<ReadingLists checkThese={[]} notPlaced={[]} />);
     expect(container.textContent).toBe("");
     render(<ReadingLists notPlaced={["Free parking"]} />);

@@ -21,6 +21,15 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/simpledoc"
 )
 
+// How long a benefit's value (for all, or for one grade) and its remarks may
+// be, in characters: a client with a dozen allowances by grade has them all
+// under one item. The contract and the Benefits form say the same.
+const (
+	benefitValueMax   = 4000
+	benefitRemarksMax = 8000
+	stepRemarksMax    = 2000
+)
+
 // Benefit is one item of a client's benefits.
 type Benefit struct {
 	Key     string  `json:"key"`
@@ -77,7 +86,7 @@ func tidyByGrade(in []GradeValue, grades map[string]string, field string, errs *
 	for j, gv := range in {
 		f := fmt.Sprintf("%s.byGrade[%d]", field, j)
 		g := strings.Join(strings.Fields(gv.Grade), " ")
-		v := tidyText(&gv.Value, 1000, f+".value", errs)
+		v := tidyText(&gv.Value, benefitValueMax, f+".value", errs)
 		canonical, known := grades[strings.ToLower(g)]
 		switch {
 		case !known:
@@ -137,8 +146,8 @@ func NormalizeBenefits(b Benefits) (Benefits, apperr.FieldErrors) {
 		f := fmt.Sprintf("benefits[%d]", i)
 		x := &b.Benefits[i]
 		x.Key, x.Label = item(f, x.Key, x.Label, seen)
-		x.Value = tidyText(x.Value, 1000, f+".value", &errs)
-		x.Remarks = tidyText(x.Remarks, 2000, f+".remarks", &errs)
+		x.Value = tidyText(x.Value, benefitValueMax, f+".value", &errs)
+		x.Remarks = tidyText(x.Remarks, benefitRemarksMax, f+".remarks", &errs)
 		x.ByGrade = tidyByGrade(x.ByGrade, grades, f, &errs)
 		if len(x.ByGrade) > 0 {
 			x.Value = nil // a value per grade replaces the one for all (as the contract says)
@@ -149,7 +158,7 @@ func NormalizeBenefits(b Benefits) (Benefits, apperr.FieldErrors) {
 		f := fmt.Sprintf("preOffer[%d]", i)
 		x := &b.PreOffer[i]
 		x.Key, x.Label = item(f, x.Key, x.Label, seen)
-		x.Remarks = tidyText(x.Remarks, 2000, f+".remarks", &errs)
+		x.Remarks = tidyText(x.Remarks, stepRemarksMax, f+".remarks", &errs)
 	}
 	return b, errs
 }

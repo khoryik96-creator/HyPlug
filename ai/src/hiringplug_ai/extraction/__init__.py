@@ -37,15 +37,23 @@ UNSUPPORTED = (
 def extract(
     data: bytes, *, ocr: OcrEngine | None, limits: Limits = DEFAULT_LIMITS, grid: bool = False
 ) -> Extraction:
-    """The document's text. grid: a Word table read as a grid, each row one
-    line of its columns (a merged cell under each column it spans), for a
-    table of values such as benefits by grade, never a CV's layout."""
+    """The document's text. grid: a table read as a grid, each row one line
+    of its columns (a merged cell under each column it spans), for a table of
+    values such as benefits by grade, never a CV's layout: one in a Word file,
+    or with its lines drawn in a PDF, a scan or a picture. Then the links behind
+    the words are left out too: a CV's LinkedIn page, no benefit."""
     kind = sniff(data)
     readers: dict[str, Callable[[], Extraction]] = {
-        "pdf": lambda: _add_links(extract_pdf(data, limits, ocr)),  # links read with the text
-        "docx": lambda: _add_links(extract_docx(data, limits, grid=grid), lambda: docx_links(data)),
+        "pdf": lambda: (
+            extract_pdf(data, limits, ocr, grid=True) if grid else _add_links(extract_pdf(data, limits, ocr))
+        ),  # links read with the text
+        "docx": lambda: (
+            extract_docx(data, limits, grid=True)
+            if grid
+            else _add_links(extract_docx(data, limits), lambda: docx_links(data))
+        ),
         "doc": lambda: extract_doc(data, limits),
-        "image": lambda: extract_image(data, limits, ocr),
+        "image": lambda: extract_image(data, limits, ocr, grid=grid),
     }
     read = readers.get(kind)
     if read is None:

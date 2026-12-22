@@ -1,7 +1,7 @@
-// What a benefits reading leaves for the recruiter to look at (1.253.2): what
+// What a benefits reading leaves for the recruiter to look at (1.254.1): what
 // Bola's own check of its reading found in the client's text but not in what it
-// read, or cut short ("Check these"), beside the facts that fit no item ("Not
-// placed"). Shown in Bola's answer and under a benefits file dropped on
+// read, or cut short, and whether it read a picture ("Check these"), beside the
+// facts that fit no item ("Not placed"). Shown in Bola's answer and under a benefits file dropped on
 // Documents. Neither is saved anywhere.
 
 export function ReadingLists({ checkThese = [], notPlaced }: { checkThese?: readonly string[]; notPlaced: readonly string[] }) {
@@ -11,7 +11,7 @@ export function ReadingLists({ checkThese = [], notPlaced }: { checkThese?: read
       {checkThese.length > 0 && (
         <section className="reading-check" aria-label="Check these">
           <strong>Check these</strong>
-          <span className="muted"> (in the client&apos;s text, but missing or cut short in what Bola read: compare them with the form before you save):</span>
+          <span className="muted"> (in the client&apos;s text but not found whole in what Bola read, or hard to read: compare them with the form before you save):</span>
           <ul>{checkThese.map((c) => <li key={c}>{c}</li>)}</ul>
         </section>
       )}

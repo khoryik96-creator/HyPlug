@@ -1,140 +1,156 @@
-"""The benefits reader checks its own answer (1.253.2), in code, with no
-second AI call: every amount, percentage, multiple of salary and number of
-days, weeks, months or years in the client's text should be somewhere in
-what was read (an item's value, remarks or a grade's value, a step, or not
-placed). What is not, and a single/married pair read without one of its
-figures, is listed for the recruiter as "Check these", beside "Not placed",
-so nothing is lost quietly. Pure: unit tested.
+"""The benefits reader checks its own answer (1.254.1), in code, with no
+second AI call: every figure in the client's text (benefits_facts.py) and
+every benefit it names should be somewhere in what was read (an item's
+value, remarks or a grade's value, a step, or not placed). What is not, and a
+single/married pair read without one of its figures, is listed for the
+recruiter as "Check these", beside "Not placed", so nothing is lost quietly.
+Pure: unit tested.
 
 A false alarm costs a glance; a fact lost costs a candidate a wrong offer.
-So the check errs towards listing, but stays quiet on small numbers alone
-(a "2" is everywhere: it needs its unit) and on a salary: a sentence about
-salary is checked for its percentages and days only, and its amounts are
-never repeated in what is listed.
+So the check errs towards listing, but stays quiet on what is no benefit: the
+job's pay, the years of experience it asks for, an address or a link. A
+salary's amounts are never repeated in what is listed. What was lost in one
+table is one line, not one a row.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
+
+from .benefits_facts import MONEY, Fact, Figures, facts_in, figures, given, in_digits, number, numbers_in
+from .benefits_names import names_missing
 
 MAX_CHECKS = 20
 SNIPPET = 160
 PARAGRAPH = 240  # a line longer than this is a paragraph, checked sentence by sentence
+CLAUSE = 90  # a line shorter than this may say a benefit without its name ("14 days after 2 years")
+SHOWN = 6  # as many lost figures are named in one line
 
-_NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-_K = r"(?:\s?[kK]\b)?"
-_CURRENCY = (
-    r"(?:RM|MYR|SGD|S\$|USD|US\$|HKD|HK\$|AUD|A\$|NZD|NZ\$|IDR|Rp\.?|PHP|₱|THB|฿|VND|INR|₹|Rs\.?|"
-    r"CNY|RMB|JPY|¥|EUR|€|GBP|£|\$)"
+_NOISE = re.compile(  # links, addresses, phone numbers, dates and weights to lift: no figures of a benefit
+    r"https?://\S+|www\.\S+|\S+@\S+|\b\d{4}-\d{2}-\d{2}\b|\b\d+\s*(?:pounds|lbs)\b|(?i:tahun\s+(?:19|20)\d\d\b)|"
+    r"(?<![\w.,])\+?\d[\d-]*(?:[ -]\d{3,})+\b(?!\s*(?:%|days|hari))",
 )
-_MONEY = re.compile(
-    rf"(?<![A-Za-z]){_CURRENCY}\s?(?:{_NUM}){_K}"
-    rf"|(?:{_NUM}){_K}\s?(?:MYR|SGD|USD|HKD|AUD|IDR|PHP|THB|INR|EUR|GBP|ringgit|dollars?)\b",
+_BENEFIT = re.compile(
+    r"\b(?:allowances?|subsid\w*|claims?|reimburs\w*|insur\w*|coverage|covers?|leaves?|cuti|elaun|bonus\w*|"
+    r"incentives?|commissions?|epf|kwsp|socso|cpf|contribut\w*|medical|dental|copay|coinsurance|deductible|"
+    r"pension|gratuity|loans?|discounts?|limits?|per diem|mileage|benefits?|faedah|kemudahan|had|entitle\w*|"
+    r"holidays?|vacation|time off|days? off|pto|sick\w*|overtime|shifts?|working hours|hours (?:a|per) \w+|"
+    r"probation|notice|rest days?|insured|dependants?|dependents?|spouse|maternity|paternity)\b",
     re.IGNORECASE,
 )
-_PERCENT = re.compile(rf"(?:{_NUM})\s?(?:%|per\s?cent\b|percent\b)", re.IGNORECASE)
-_MULTIPLE = re.compile(rf"\b(?:{_NUM})\s?[x\u00d7]\s*(?=[A-Za-z(])", re.IGNORECASE)
-_SMALL = r"\d+(?:\.\d+)?"
-_COUNT = re.compile(
-    rf"((?:{_SMALL})(?:\s*(?:/|,|or|to|-|\u2013|and)\s*(?:{_SMALL}))*)\s*"
-    r"(?:(?:working|calendar|consecutive|paid|unpaid|clear|business|full)\s+){0,2}"
-    r"(days?|d|weeks?|wks?|months?|mths?|mos?|years?|yrs?)(?![A-Za-z])",
-    re.IGNORECASE,
-)
-_NUMBER = re.compile(rf"({_NUM})(\s?[kK]\b)?")
-_UNIT = {"d": "day", "w": "week", "m": "month", "y": "year"}
 _SALARY = re.compile(
-    r"\b(?:salary|salaries|wages?|basic pay|remuneration|compensation|ctc|gross pay|take[- ]home)\b",
+    r"\b(?:salary|salaries|wages?|basic pay|remuneration|compensation|ctc|gross pay|take[- ]home|"
+    r"gaji|upah)\b",
     re.IGNORECASE,
 )
-_SINGLE = re.compile(r"\bsingle\b", re.IGNORECASE)
-_MARRIED = re.compile(r"\bmarried\b", re.IGNORECASE)
-_SENTENCE = re.compile(r"(?<=[.!?;])\s+(?=[A-Z(])")
-_SUMMED_UP = re.compile(  # the range a reading writes over tiers it lists in its remarks
-    rf"(?:{_SMALL})\s*(?:to|-|\u2013)\s*(?:{_SMALL})\s+[a-z]+(?:\s+[a-z.]+)?,\s*by\b[^;:(]*", re.IGNORECASE
+_PAY_RANGE = re.compile(  # "RM 3,000 - RM 4,500 per month": the job's pay
+    rf"(?:{MONEY.pattern})\s*(?:-|\u2013|\u2014|to|~|hingga)\s*(?:{MONEY.pattern}|\d[\d,.]*\s?[kK]?)",
+    re.IGNORECASE,
 )
+_ASKED = re.compile(  # what the job asks of a candidate
+    r"\b(?:experiences?|experienced|pengalaman|years old|berumur|cgpa|proven track|working knowledge)\b",
+    re.IGNORECASE,
+)
+_REPLY = re.compile(
+    r"\b(?:shortlisted|respond|reply|applications? (?:will|are|must)|closing date)\b", re.IGNORECASE
+)
+_DUTY = re.compile(r"^\W*\(?\d{1,3}\s?%\)?\W")  # "30% Prepares...": how much of the job a duty is
+_ADVANCE = re.compile(  # when to apply: "at least 30 days before the leave starts"
+    r"\b\d+(?:\.\d+)?\s*-?\s*(?:working |calendar |business )?(?:days?|weeks?|months?|hours?)['\u2019]?\s+"
+    r"(?:before|prior to|in advance|advance)\b",
+    re.IGNORECASE,
+)
+_SINGLE = re.compile(r"\bsingle\b|\bbujang\b", re.IGNORECASE)
+_MARRIED = re.compile(r"\bmarried\b|\bberkahwin\b", re.IGNORECASE)
+_SENTENCE = re.compile(r"(?<=[.!?;])\s+(?=[A-Z(])")
+_RANGE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:to|-|\u2013|hingga)\s*(\d+(?:\.\d+)?)\s+[a-z]+", re.IGNORECASE)
+_SUMMED_UP = re.compile(  # the range a reading writes over tiers it lists in its remarks
+    r"(\d+(?:\.\d+)?)\s*(?:to|-|\u2013)\s*(\d+(?:\.\d+)?)\s+[a-z]+(?:\s+[a-z.]+)?,\s*by\b[^;:(]*",
+    re.IGNORECASE,
+)
+_CELL = re.compile(r"\d[\d,]*(?:\.\d+)?")  # a table's cell that is a figure alone: its heading says of what
+_YEAR = re.compile(r"(?:19|20)\d\d")
+_TABLE = " | "
 
 
-def _number(text: str) -> float:
-    m = _NUMBER.search(text)
-    if m is None:
-        return -1.0
-    n = float(m.group(1).replace(",", ""))
-    return round(n * 1000 if m.group(2) else n, 4)
+@dataclass(frozen=True)
+class _Segment:
+    text: str
+    shown: str  # with the line it is carried on from
+    table: int | None  # which table it is a row of
+    salary: bool
 
 
-def _unit(word: str) -> str:
-    w = word.lower()
-    return "month" if w.startswith("mo") or w.startswith("mth") else _UNIT[w[0]]
+@dataclass(frozen=True)
+class _Lost:
+    segment: _Segment
+    said: list[str]
 
 
-def _counts(text: str) -> set[tuple[float, str]]:
-    """Every number of days, weeks, months or years: "14 / 18 / 22 days" is three."""
-    return {
-        (round(float(n), 4), _unit(m.group(2)))
-        for m in _COUNT.finditer(text)
-        for n in re.findall(_SMALL, m.group(1))
-    }
-
-
-def numbers_in(text: str) -> set[float]:
-    """Every number in the text ("RM1,500" and "RM1.5k" are both 1500)."""
-    return {_number(m.group(0)) for m in _NUMBER.finditer(text)}
-
-
-def _segments(text: str) -> list[tuple[str, str]]:
+def _segments(text: str) -> list[_Segment]:
     """The text in pieces to check, each with what to show of where it is: a line (a table's row is
     one), a long paragraph in sentences, and a line carried on from the one above (a wrapped cell,
     starting in small letters) shown after it."""
-    out: list[tuple[str, str]] = []
-    before = ""
+    out: list[_Segment] = []
+    before, table = "", 0
     for raw in text.splitlines():
         line = " ".join(raw.split())
         if not line:
             before = ""
             continue
-        pieces = [line] if len(line) <= PARAGRAPH or " | " in line else _SENTENCE.split(line)
+        row = _TABLE in line
+        table += 1 if row and _TABLE not in before else 0
+        pieces = [line] if len(line) <= PARAGRAPH or row else _SENTENCE.split(line)
         for piece in (p.strip() for p in pieces):
             if piece:
-                shown = f"{before} {piece}" if before and piece[0].islower() and len(pieces) == 1 else piece
-                out.append((piece, shown))
+                carried = bool(before) and piece[0].islower() and len(pieces) == 1 and not row
+                shown = f"{before} {piece}" if carried else piece
+                salary = bool(_SALARY.search(shown))
+                out.append(_Segment(piece, shown, table if row else None, salary))
         before = line
     return out
 
 
-def _facts(segment: str, salary: bool) -> list[tuple[str, float, str | None]]:
-    """The facts a segment gives: as written, the number, and the unit for a count."""
-    found: list[tuple[int, str, float, str | None]] = []
-    for pattern in (_PERCENT, _MULTIPLE) if salary else (_MONEY, _PERCENT, _MULTIPLE):
-        found += [
-            (m.start(), m.group(0).strip(), _number(m.group(0)), None) for m in pattern.finditer(segment)
-        ]
-    for m in _COUNT.finditer(segment):
-        unit, word = _unit(m.group(2)), m.group(2)
-        found += [
-            (m.start(), f"{n} {word}", round(float(n), 4), unit) for n in re.findall(_SMALL, m.group(1))
-        ]
-    found.sort(key=lambda f: f[0])
-    out: list[tuple[str, float, str | None]] = []
-    for _, said, n, kind in found:
-        if n >= 0 and (said, n, kind) not in out:
-            out.append((said, n, kind))
-    return out
+def _pay(segment: _Segment) -> bool:
+    """Whether the segment's amounts are the job's pay, never a benefit's."""
+    return segment.salary or (bool(_PAY_RANGE.search(segment.text)) and not _BENEFIT.search(segment.shown))
 
 
-def _snippet(segment: str, near: str, salary: bool) -> str:
-    """The segment, cut around a fact when long; a salary's amounts never shown."""
-    text = _MONEY.sub("…", segment) if salary else segment
+def _facts(segment: _Segment) -> list[Fact]:
+    """The figures of a segment worth looking for: none of the job's pay or what it asks for."""
+    text = _ADVANCE.sub(" ", in_digits(_NOISE.sub(" ", segment.text)))
+    found = facts_in(text)
+    if len(segment.text) > CLAUSE and not _BENEFIT.search(segment.shown):  # prose of something else
+        found = [f for f in found if f.kind in ("money", "percent")]
+    found = [f for f in found if f.number > 0 and (f.kind, f.number) != ("times", 1)]  # "$0.00", "once"
+    if _pay(segment):
+        found = [f for f in found if f.kind != "money"]
+    if _ASKED.search(segment.shown) or _REPLY.search(segment.shown):
+        found = [f for f in found if f.kind in ("money", "percent")]
+    if _DUTY.match(segment.text) and not _BENEFIT.search(segment.text):
+        found = [f for f in found if f.kind != "percent"]
+    if segment.table is not None and not segment.salary:
+        known = {f.number for f in found}
+        for cell in (c.strip() for c in text.split("|")):
+            if _CELL.fullmatch(cell) and not _YEAR.fullmatch(cell) and number(cell) >= 10:
+                found += [Fact(cell, "bare", number(cell))] if number(cell) not in known else []
+    return found
+
+
+def _snippet(segment: _Segment, near: str) -> str:
+    """The segment, cut around a fact when long; pay never shown."""
+    text = MONEY.sub("\u2026", segment.shown) if _pay(segment) else segment.shown
     if len(text) <= SNIPPET:
         return text
     at = max(text.find(near), 0)
     start = max(at - SNIPPET // 3, 0)
     piece = text[start : start + SNIPPET].strip()
-    return ("…" if start > 0 else "") + piece + ("…" if start + SNIPPET < len(text) else "")
+    return ("\u2026" if start > 0 else "") + piece + ("\u2026" if start + SNIPPET < len(text) else "")
 
 
-def _texts(reading: dict[str, Any]) -> list[str]:
+def texts(reading: dict[str, Any]) -> list[str]:
     """What was read, item by item (each item's value, remarks and grades' values together)."""
     out = [
         " ; ".join(
@@ -147,39 +163,79 @@ def _texts(reading: dict[str, Any]) -> list[str]:
     return [t for t in out if t.strip()]
 
 
+def _read(text: str, items: list[str]) -> Figures:
+    """The figures read, without a range the reading itself put over the tiers it lists ("14 to 20
+    days, by length of service" reads no tier), but for one the text gives as a range."""
+    ranges = {(m.group(1), m.group(2)) for m in _RANGE.finditer(in_digits(text))}
+
+    def own(m: re.Match[str]) -> str:
+        return m.group(0) if (m.group(1), m.group(2)) in ranges else " "
+
+    return figures(_SUMMED_UP.sub(own, " ; ".join(items)))
+
+
+def _named(said: list[str]) -> str:
+    more = f" and {len(said) - SHOWN} more figures" if len(said) > SHOWN + 1 else ""
+    return ", ".join(said if not more else said[:SHOWN]) + more
+
+
+def _line(lost: list[_Lost], places: int) -> str:
+    """One line for what was lost in a segment (and the same again in others), or in the rows of a table."""
+    first = lost[0]
+    said = list(dict.fromkeys(s for one in lost for s in one.said))
+    where = f"\u201c{_snippet(first.segment, first.said[0])}\u201d"
+    if len(lost) == 1:
+        more = f" and {places - 1} more place{'s' if places > 2 else ''}" if places > 1 else ""
+        return f"{_named(said)} in {where}{more}"
+    return f"{_named(said)} in {len(lost)} rows of a table, from {where}"
+
+
 def missing(text: str, reading: dict[str, Any]) -> list[str]:
     """The facts in the text that what was read leaves out, each with where the text says it."""
-    items = _texts(reading)
-    said = _SUMMED_UP.sub(" ", " ; ".join(items))  # "14 to 20 days, by length of service" reads no tier
-    numbers = numbers_in(said)
-    counts = _counts(said)
-
-    def read(n: float, unit: str | None) -> bool:
-        if unit is None:
-            return n in numbers
-        return (n, unit) in counts or (n >= 10 and n in numbers)  # a small number alone proves nothing
-
-    out: list[str] = []
-    for segment, shown in _segments(text):
-        salary = bool(_SALARY.search(shown))
-        facts = _facts(segment, salary)
-        lost = [said for said, n, unit in facts if not read(n, unit)]
-        if lost:
-            out.append(f"{', '.join(lost)} in “{_snippet(shown, lost[0], salary)}”")
+    items = texts(reading)
+    read = _read(text, items)
+    lost: list[list[_Lost]] = []
+    apart: list[str] = []
+    for segment in _segments(text):
+        facts = _facts(segment)
+        gone = [f.said for f in facts if not given(f, read)]
+        if gone:
+            same = lost and segment.table is not None and lost[-1][0].segment.table == segment.table
+            if same:
+                lost[-1].append(_Lost(segment, gone))
+            else:
+                lost.append([_Lost(segment, gone)])
             continue
-        money = [(said, n) for said, n, unit in facts if unit is None and _MONEY.fullmatch(said)]
-        pair = len(_SINGLE.findall(segment)) == 1 and len(_MARRIED.findall(segment)) == 1 and len(money) == 2
-        if pair and not any(all(n in numbers_in(t) for _, n in money) for t in items):
-            (first, _), (second, _) = money
-            where = _snippet(shown, first, salary)
-            out.append(f"{second} is not beside {first} in what was read: “{where}”")
-    return out
+        money = [f for f in facts if f.kind == "money"]
+        if len(money) == 2 and len(_SINGLE.findall(segment.text)) == len(_MARRIED.findall(segment.text)) == 1:
+            pair = [f.number for f in money]
+            if not any(set(pair) <= numbers_in(t) for t in items):
+                where = _snippet(segment, money[0].said)
+                apart.append(
+                    f"{money[1].said} is not beside {money[0].said} in what was read: \u201c{where}\u201d"
+                )
+    again: dict[tuple[str, ...], list[list[_Lost]]] = {}  # the same figure lost in several places
+    for i, group in enumerate(lost):
+        key = (str(i),) if len(group) > 1 else tuple(s.lower().rstrip("s") for s in group[0].said)
+        again.setdefault(key, []).append(group)
+    lines = [(groups[0], len(groups)) for groups in again.values()]
+    lines.sort(key=lambda one: -min(sum(len(x.said) for x in one[0]), SHOWN))  # the most lost first
+    return [_line(group, places) for group, places in lines] + apart
 
 
-def checks(text: str, reading: dict[str, Any], notes: list[str]) -> list[str]:
-    """What the recruiter should check: what did not fit the form, then facts left out."""
-    said = [*notes, *missing(text, reading)]
+def checks(
+    text: str, reading: dict[str, Any], notes: list[str], labels: list[str] | None = None
+) -> list[str]:
+    """What the recruiter should check: what did not fit the form, benefits the text names and nothing
+    read does, then figures left out; each once, the last ones only counted when there are many."""
+    figures_lost = missing(text, reading)
+    names = [
+        n
+        for n in names_missing(_NOISE.sub(" ", text), texts(reading) + (labels or []))
+        if not any(n.where in line for line in figures_lost)
+    ]
+    said = list(dict.fromkeys([*notes, *(n.line for n in names), *figures_lost]))
     if len(said) > MAX_CHECKS:
         rest = len(said) - (MAX_CHECKS - 1)
-        said = [*said[: MAX_CHECKS - 1], f"…and {rest} more: compare the reading with the text"]
+        said = [*said[: MAX_CHECKS - 1], f"\u2026and {rest} more: compare the reading with the text"]
     return said
