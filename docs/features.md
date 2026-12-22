@@ -1963,12 +1963,24 @@ for each of their jobs, with **Score fit** / **Score again**.
   grades. Words typed with a paste that are not a benefits request, a paste
   away from any client, or No, send the paste to Bola as a question. A
   reading whose job is given up ends failed (its file deleted); the chat
-  stops waiting after five minutes. Each reading is its asker's own (the database
+  stops waiting after fifteen minutes. Each reading is its asker's own (the database
   shows it to no one else); the text is never kept, logged or audited (the
   audit log says that Bola read a benefits document, and the file's name).
   With the AI off or its allowance used up, Bola says so plainly
   (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
   `web/src/components/bola/BolaBenefits.tsx`).
+  **The reading checks itself (1.254.1):** up to 60,000 characters are read,
+  a long text in parts. Tables keep their columns (PDF, Word, pasted, and a
+  scan or picture with lines round its cells). The AI's answer is then put
+  right by plain rules, not by a second opinion: a fact goes to the row of its
+  kind (dental and optical, leave other than annual, statutory
+  contributions), and a figure two groups share stands under both. Then it is compared with the text: an
+  amount, percentage, number of days or benefit that is in no item, a single
+  and married pair split apart, a pay period changed, a part of the text the
+  AI's answer broke off in, and every scan or picture is listed under **Check
+  these**, for the recruiter to compare; nothing doubtful is moved or dropped
+  by a guess. Salaries in the text are "Not placed", never in an item or in
+  Check these (`ai/.../jobs/benefits_*.py`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
