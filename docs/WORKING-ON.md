@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Today list: Done on every row, and an archive of what was done, kept 30 days (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/today-done-archive
+- Touches: today module (contract, service, a new table), web/src/components/today, Bola's Needs you now rows (same marks), the hourly upkeep
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: Done on interviews, approvals, chasers and waiting rows too; done rows listed by day in the archive with Put back; gone from the archive after 30 days. Tests, screenshots, review, PR, merge when green.
+
 ### Bola's candidate search ranks like Possible candidates (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-search-level
