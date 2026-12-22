@@ -12205,7 +12205,6 @@ class TodayKind(StrEnum):
     feedback_due = "feedback_due"
     automation_approval = "automation_approval"
     lead_follow_up = "lead_follow_up"
-    waiting = "waiting"
     possible_match = "possible_match"
 
 

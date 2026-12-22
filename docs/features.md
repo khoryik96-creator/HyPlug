@@ -2223,6 +2223,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   agency uses it within the hour; **Undo** takes it back. When no selector
   can fix it (every place is still found, or nothing safe was suggested), it
   says *No safe fix found — copy the page sample for a developer*.
+  The latest failure comes first, marked **Latest** (1.254.1). Those of
+  companions older than the newest one in use are folded under *From older
+  companions*, as updating comes before copying them, but never one with a
+  fix in force or waiting to be decided on.
 - **LinkedIn reads heal by themselves** ✅ (1.255.0, companion 1.26.0): the
   companion finds places on a page in more than one way (**find recipes**:
   "the paragraph saying Industry, then the first paragraph of the part after
@@ -4560,9 +4564,10 @@ yours. In order:
   them who may approve emails; only when neither may, every approver's),
   follow-ups due of the leads you follow up (you marked the lead contacted
   or following up, or sent its last follow-up; with their own Done, Later and Stop, as on
-  Leads › Today, which still lists everyone's) and your open jobs where
-  someone has waited over 7 days (how many and at which stage; Submitted is
-  its chaser row above).
+  Leads › Today, which still lists everyone's).
+
+Who has waited over 7 days on a job has no row (it had until 1.254.1): the
+Open jobs table on the same page marks it with an amber ring at its stage.
 
 Your notes, applicants, interviews, links and tasks were already yours: a
 note tags you (written by someone else, or you tagging yourself as a

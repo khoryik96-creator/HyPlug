@@ -143,3 +143,74 @@ test('the saved number still has to match, and a sign-in wall still says sign in
   assert.throws(() => reader.readHRCompany(OWN, '', false, '2002'), /different company/);
   assert.throws(() => companyPage({url: 'https://www.linkedin.com/authwall?trk=northwind'}).readHRCompany(OWN, '', true), /sign in/);
 });
+
+// LinkedIn's newer company pages (December 2026, companion 1.25.3), as a private sample of one showed them: no h1
+// anywhere; the name is an h2 in the page's top card, the company's size and "works here" lines are links in it, and
+// one section around it holds the whole page, its members card included.
+const newer = ({number = '1001', size = '', here = '', main = '', name = 'Northwind Trading', side = aside} = {}) => {
+  const page = `<main id="workspace"><section aria-label="Primary content">
+    <div componentkey="pages.topCard.${number}"><div><div><h2>${name}</h2><a href="https://www.linkedin.com/"><svg aria-label="Verified page."></svg></a></div>
+      <div><p>Software Development</p><p aria-hidden="true">·</p><p>Riverton</p><p aria-hidden="true">·</p><p>143K followers</p><p aria-hidden="true">·</p><p>${size || '501-1K employees'}</p></div>
+      <div><p><span>${here}</span></p></div><button aria-label="Follow ${name}">Follow</button></div></div>
+    <nav><ul>${['Home', 'About', 'Posts', 'Jobs', 'Life', 'People', 'Insights'].map(tab => `<li><a href="${OWN}">${tab}</a></li>`).join('')}</ul></nav>
+    <div data-testid="lazy-column">${main}</div></section>${side}</main>`;
+  const dom = new JSDOM(page, {url: OWN + 'people/', runScripts: 'outside-only'});
+  const {window} = dom;
+  window.Element.prototype.getClientRects = function () { return [{}]; };
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', {get() { return this.textContent; }});
+  window.eval(source);
+  return window.SourcerReader;
+};
+const readNewer = options => JSON.parse(JSON.stringify(newer(options).readHRCompany(OWN, '', true)));
+const link = (label, list, more = '') => `<a href="https://www.linkedin.com/search/results/people/?currentCompany=${ids(list)}${more}">${label}</a>`;
+const card = '<div><h2>People highlights</h2><p>22 connections</p></div><div><h2>862 associated members</h2><input placeholder="Search associated members by keyword"></div>';
+
+test("LinkedIn's newer People page, with no page heading, gives the company's name and number from its top card (companion 1.25.3)", () => {
+  const northwind = {company_name: 'Northwind Trading', company_id: '1001'};
+  assert.deepEqual(readNewer({size: members('501-1K employees', ['1001']), main: card}), northwind, 'its size links to its people');
+  assert.deepEqual(readNewer({here: connections('https', ['1001']), main: card}), northwind, 'or only who works there does');
+  assert.deepEqual(readNewer({here: connections('http', ['1001']), main: card}), northwind);
+  assert.deepEqual(readNewer({main: `<div><h2>${members('862 associated members', ['1001'])}</h2></div>`}), northwind, 'or its members card');
+  assert.deepEqual(readNewer({size: members('501-1K employees', ['1001'])}), northwind, 'before the rest is drawn');
+});
+
+test("a company LinkedIn shows with its related pages is told from them by its own top card (companion 1.25.3)", () => {
+  const together = {size: members('501-1K employees', ['2002', '1001']), here: connections('https', ['2002', '1001']), main: card};
+  assert.deepEqual(readNewer(together), {company_name: 'Northwind Trading', company_id: '1001'});
+  assert.deepEqual(readNewer({...together, number: '7007'}), {company_name: 'Northwind Trading', loading: true, company_ids: ['2002', '1001'], no_number: true},
+    "a card numbered as none of them does not say which: a group, as before");
+  assert.deepEqual(readNewer({main: card}), {loading: true, no_number: true}, "the card's number alone is never taken for the company's");
+});
+
+test("in the newer top card every people link is the company's, however LinkedIn marks where it is from (companion 1.25.3)", () => {
+  const northwind = {company_name: 'Northwind Trading', company_id: '1001'};
+  const both = ['2002', '1001'];
+  assert.deepEqual(readNewer({size: link('501-1K employees', both, '&origin=TOP_CARD'), main: card}), northwind);
+  assert.deepEqual(readNewer({here: link('Ana Example &amp; 21 other connections work here', both), main: card}), northwind);
+  assert.deepEqual(readNewer({main: card + link('Ana Example works here', ['1001'])}), {loading: true, no_number: true}, 'below the card, only as before');
+  assert.deepEqual(readNewer({size: link('501-1K employees', ['1001']), here: link('Ana Example works here', ['2002']), main: card}), {loading: true, conflict: true, no_number: true});
+});
+
+test('on the newer People page only its own top card names the company, and what disagrees with it is refused (companion 1.25.3)', () => {
+  const size = members('501-1K employees', ['1001']), group = members('501-1K employees', ['2002', '1001']);
+  const dialog = '<div role="dialog"><h1>Contoh Logistik</h1><a href="https://www.linkedin.com/company/contoh-logistik/">See page</a></div>';
+  const other = `<div componentkey="pages.topCard.2002"><h2>Contoh Logistik</h2>${members('51-200 employees', ['2002'])}</div>`;
+  assert.deepEqual(readNewer({size, main: card + dialog}), {company_name: 'Northwind Trading', company_id: '1001'}, "never a dialog's heading");
+  assert.deepEqual(readNewer({name: '', size, main: other + card}), {loading: true, changed: true}, "nor another company's card while its own shows no name");
+  assert.deepEqual(readNewer({size: group, here: link('Ana Example works here', ['2002']), main: card}),
+    {loading: true, conflict: true, no_number: true}, "a related page's link is not the company's");
+  const pinned = id => { try { return JSON.parse(JSON.stringify(newer({size: group, main: card}).readHRCompany(OWN, '', true, id))); } catch (e) { return e.message; } };
+  assert.equal(pinned('1001').company_id, '1001');
+  assert.equal(pinned('2002').company_id, undefined, 'the number known before is not swapped for the card\'s');
+});
+
+test('on the newer People page the side column still never gives the name or the number (companion 1.25.3)', () => {
+  const side = `<aside><div componentkey="pages.topCard.3003"><h2>Bluewater Logistics</h2><p>${members('1,200 employees', ['3003'])}</p></div></aside>`;
+  assert.deepEqual(readNewer({size: members('501-1K employees', ['1001']), main: card, side}), {company_name: 'Northwind Trading', company_id: '1001'});
+  assert.deepEqual(readNewer({name: '', main: card, side}), {loading: true, changed: true});
+});
+
+test('a People page that loaded with the name nowhere HyPlug knows is a page LinkedIn changed, not one still loading (companion 1.25.3)', () => {
+  assert.deepEqual(readNewer({name: '', main: card}), {loading: true, changed: true});
+  assert.deepEqual(readNewer({name: ''}), {loading: true}, 'nothing but its frame so far');
+});
