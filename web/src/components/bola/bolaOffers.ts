@@ -72,5 +72,5 @@ export function offerWords(a: Schemas["AssistantAction"], people: Schemas["Assis
   if (a.kind === "folder") return `Add ${name} to ${a.folder ?? "that folder"}`;
   if (a.kind === "move") return `Move ${name} to ${a.stage ?? ""}${a.job ? ` on ${a.job}` : ""}`;
   const text = withNames(a.text, people);
-  return a.kind === "remind" ? `Remind you on ${a.due ?? ""} about ${name}: ${text}` : `Add a note to ${name}: ${text}`;
+  return a.kind === "remind" ? `Remind you on ${a.due ?? ""}${a.at ? ` at ${a.at}` : ""} about ${name}: ${text}` : `Add a note to ${name}: ${text}`;
 }

@@ -81,7 +81,7 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 		}
 		// A HyPlug appointment cancelled here (a panel member taken off, say)
 		// no longer counts while its Outlook copy waits to be deleted.
-		if !e.IsCancelled && e.ShowAs != "free" && start.Before(to) && end.After(from) && (unknown || row.Status == "active") {
+		if !e.IsCancelled && e.ShowAs != showFree && start.Before(to) && end.After(from) && (unknown || row.Status == "active") {
 			busy.Starts = append(busy.Starts, start)
 			busy.Ends = append(busy.Ends, end)
 			busy.Sources = append(busy.Sources, source)
@@ -199,7 +199,11 @@ func (s *Service) mergeRemote(ctx context.Context, tx pgx.Tx, c store.CalendarCo
 	if e.IsCancelled {
 		status = "cancelled"
 	}
-	if err := q.UpdateManagedFromOutlook(ctx, store.UpdateManagedFromOutlookParams{ID: row.ID, Title: title, Notes: notes, PlainBody: e.Body.ContentType == "text" && bodyChanged, Location: bounded(e.Location.DisplayName, 500), StartsAt: start, EndsAt: end, AllDay: e.IsAllDay, Attendees: attendees, Status: status, RemoteKey: e.key(), WebUrl: safeWebURL(e.WebLink), JoinUrl: e.join(), RemoteSnapshot: snapshot}); err != nil {
+	free := row.Free
+	if e.ShowAs != "" { // Free or busy as Outlook shows it now: a person may have changed it there
+		free = e.ShowAs == showFree
+	}
+	if err := q.UpdateManagedFromOutlook(ctx, store.UpdateManagedFromOutlookParams{ID: row.ID, Title: title, Notes: notes, PlainBody: e.Body.ContentType == "text" && bodyChanged, Location: bounded(e.Location.DisplayName, 500), StartsAt: start, EndsAt: end, AllDay: e.IsAllDay, Free: free, Attendees: attendees, Status: status, RemoteKey: e.key(), WebUrl: safeWebURL(e.WebLink), JoinUrl: e.join(), RemoteSnapshot: snapshot}); err != nil {
 		return err
 	}
 	updated, err := q.CalendarEvent(ctx, row.ID)
