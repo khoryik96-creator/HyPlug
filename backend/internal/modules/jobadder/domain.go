@@ -121,16 +121,6 @@ func RawAt(doc []byte, pointer string) (json.RawMessage, error) {
 	return cur, nil
 }
 
-// payWords are the words of a field's name (or a custom field's label) that
-// say it holds pay: those fields go to their own table, shown only to roles
-// that may see salaries. Better one field too many than a salary shown.
-var payWords = map[string]bool{
-	"salary": true, "salaries": true, "compensation": true, "remuneration": true, "wage": true, "wages": true,
-	"pay": true, "payrate": true, "rate": true, "rates": true, "bonus": true, "bonuses": true, "commission": true,
-	"commissions": true, "allowance": true, "allowances": true, "package": true, "income": true, "earnings": true,
-	"ctc": true, "ote": true, "fee": true, "fees": true, "margin": true, "stipend": true, "emolument": true, "emoluments": true,
-}
-
 // words splits a name into lower-case words: camelCase, snake_case and
 // spaced alike ("expectedSalaryPer" -> expected, salary, per).
 func words(name string) []string {
@@ -156,33 +146,6 @@ func words(name string) []string {
 	}
 	flush()
 	return out
-}
-
-// isPay reports a name that says it holds pay.
-func isPay(name string) bool {
-	return slices.ContainsFunc(words(name), func(w string) bool { return payWords[w] })
-}
-
-// payItem reports an array item that is a custom field (or the like) whose
-// name says it holds pay: {"name": "Expected salary", "value": "9k"}.
-func payItem(raw json.RawMessage) bool {
-	if kindOf(raw) != '{' {
-		return false
-	}
-	ms, err := members(raw)
-	if err != nil {
-		return false
-	}
-	for _, m := range ms {
-		switch m.key {
-		case "name", "label", "fieldName", "title":
-			var s string
-			if json.Unmarshal(m.raw, &s) == nil && isPay(s) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // PayField is a field that holds pay, where it was and its value as written.
@@ -213,7 +176,7 @@ func splitPay(raw json.RawMessage, path []string, pay *[]PayField) (json.RawMess
 		n := 0
 		for _, m := range ms {
 			at := append(slices.Clone(path), m.key)
-			if isPay(m.key) {
+			if payMember(m.key, m.raw) {
 				*pay = append(*pay, PayField{at, m.raw})
 				changed = true
 				continue

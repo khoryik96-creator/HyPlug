@@ -439,6 +439,25 @@ WHERE (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::te
 ORDER BY (sqlc.narg(email)::text IS NOT NULL AND email = lower(sqlc.narg(email)::text)) DESC, binned_at IS NULL DESC, id
 LIMIT 1;
 
+-- The same for a page of them at once (the Waiting list, 1.254.0): what
+-- MatchImportedContact would find for each (their n from 1; none: no row; '':
+-- they have no email). One pass over the contacts, the keys of those
+-- looked for worked out once; an import looks for one at a time, which the
+-- query above does in less.
+-- name: MatchImportedContacts :many
+WITH wanted AS MATERIALIZED (
+  SELECT n, lower(NULLIF((@emails::text[])[n], '')) AS email, (@company_ids::text[])[n] AS company_id,
+    app_person_name_words((@full_names::text[])[n]) AS name_words
+  FROM generate_subscripts(@full_names::text[], 1) AS n
+), found AS (
+  SELECT w.n, c.id, true AS by_email, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN contact c ON c.email = w.email
+  UNION ALL
+  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN contact c ON c.company_id = w.company_id AND c.name_words = w.name_words
+  WHERE cardinality(w.name_words) >= 2
+)
+SELECT DISTINCT ON (n) n::int AS n, id, by_email::boolean AS by_email, binned::boolean AS binned
+FROM found ORDER BY n, by_email DESC, binned, id;
+
 -- Which of these contacts are in the Bin (with app.show_binned on): the
 -- JobAdder import puts nothing on one.
 -- name: ContactsInBin :many

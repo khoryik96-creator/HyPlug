@@ -7488,6 +7488,114 @@ class JobadderTransfer(BaseModel):
     runs: Annotated[list[JobadderTransferRun], Field(description="The newest runs first (at most 10).")]
 
 
+class JobadderRecordId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jar_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderWaitingEntity(StrEnum):
+    companies = "companies"
+    contacts = "contacts"
+    jobs = "jobs"
+    placements = "placements"
+
+
+class JobadderWaitingBucket(StrEnum):
+    keep = "keep"
+    check = "check"
+    moved = "moved"
+    dead = "dead"
+    unsorted = "unsorted"
+
+
+class JobadderWaitingCounts(BaseModel):
+    companies: int
+    contacts: int
+    jobs: int
+    placements: int
+
+
+class JobadderWaitingBuckets(BaseModel):
+    keep: int
+    check: int
+    moved: int
+    dead: int
+    unsorted: int
+
+
+class JobadderWaitingStays(StrEnum):
+    in_bin = "in_bin"
+    no_company = "no_company"
+    no_job = "no_job"
+    no_start_date = "no_start_date"
+
+
+class JobadderWaitingItem(BaseModel):
+    id: JobadderRecordId
+    jobadderId: Annotated[str, Field(description="Its id in JobAdder.")]
+    entity: JobadderWaitingEntity
+    name: Annotated[
+        str,
+        Field(
+            description="A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."
+        ),
+    ]
+    company: Annotated[str | None, Field(description="A contact's, job's or placement's company.")]
+    position: Annotated[str | None, Field(description="A contact's position.")]
+    email: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(description="A contact's mobile, else phone; a company's phone.")]
+    website: Annotated[str | None, Field(...)]
+    industry: Annotated[str | None, Field(...)]
+    location: Annotated[str | None, Field(description="A company's town and state, a job's location.")]
+    status: Annotated[str | None, Field(description="Its status in JobAdder, as written.")]
+    date: Annotated[
+        AwareDatetime | None, Field(description="A job's or company's date made, a placement's start date.")
+    ]
+    job: Annotated[str | None, Field(description="A placement's job title.")]
+    lastActive: Annotated[
+        date_aliased | None,
+        Field(description="A contact's last activity (as sorted, else their record's last change)."),
+    ]
+    jobs: Annotated[int | None, Field(description="A sorted contact's jobs given.")]
+    placements: Annotated[int | None, Field(description="A sorted contact's placements on those jobs.")]
+    bucket: Annotated[
+        JobadderContactBucket | None, Field(description="A contact's bucket (null: not sorted yet).")
+    ]
+    score: Annotated[int | None, Field(...)]
+    reasons: Annotated[list[str], Field(description="Why the contact is in its bucket, the strongest first.")]
+    keptBack: Annotated[
+        bool,
+        Field(description="A contact an earlier Make live left in the archive (its bucket was not ticked)."),
+    ]
+    stays: Annotated[
+        JobadderWaitingStays | None,
+        Field(description="Why Make live would leave it in the archive (null: it goes live)."),
+    ]
+    forgotten: Annotated[
+        bool,
+        Field(
+            description="A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."
+        ),
+    ]
+
+
+class JobadderWaitingList(BaseModel):
+    counts: JobadderWaitingCounts
+    buckets: JobadderWaitingBuckets
+    items: list[JobadderWaitingItem]
+    matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
+    next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
+
+
+class JobadderWaitingRecord(BaseModel):
+    item: JobadderWaitingItem
+    fields: Annotated[
+        list[JobadderField],
+        Field(
+            description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
+        ),
+    ]
+
+
 class BlindRewriteId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["jbr_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^jbr_[0-9a-hjkmnp-tv-z]{26}$")

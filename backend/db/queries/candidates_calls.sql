@@ -18,7 +18,7 @@ VALUES (app_current_tenant(), @candidate_id, @called_on, @called_by, sqlc.narg(n
   sqlc.narg(save_key), sqlc.narg(save_print))
 RETURNING *;
 
--- A call sent again under the name its form gave it (save_key, 00334) is kept
+-- A call sent again under the name its form gave it (save_key, 00337) is kept
 -- once: saves under one name take turns, and the one kept is found.
 -- name: TakeScreeningSaveKey :exec
 SELECT pg_advisory_xact_lock(hashtextextended('screening save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || @save_key::text, 0));

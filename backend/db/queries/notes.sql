@@ -12,7 +12,7 @@ VALUES (CASE WHEN sqlc.narg(written_at)::timestamptz IS NULL THEN new_id('note')
   sqlc.narg(imported_from), sqlc.narg(save_key), sqlc.narg(save_print), least(sqlc.narg(written_at)::timestamptz, now()))
 RETURNING *;
 
--- A call's form names each call it saves (save_key, 00334), so one sent again
+-- A call's form names each call it saves (save_key, 00337), so one sent again
 -- is kept once: saves under one name take turns, and the one kept is found.
 -- name: TakeNoteSaveKey :exec
 SELECT pg_advisory_xact_lock(hashtextextended('note save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || @save_key::text, 0));

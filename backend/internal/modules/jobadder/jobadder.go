@@ -20,6 +20,7 @@
 //	clear.go        hp jobadder-clear
 //	list.go         the archive's list, with who is in HyPlug already (alike.go: JobAdder's own duplicates)
 //	cv*.go          the CV check (1.206.0): the archive's résumés read before anyone is brought in
+//	waiting*.go     the Waiting list (1.254.0): what a release would make live, and what it would leave in the archive
 //	transfer*.go    Send to HyPlug (1.250.0): MigratorX's export uploaded, then imported, sorted and released on the job queue
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store  generated SQL (db/queries/jobadder.sql); private to this module
@@ -146,10 +147,18 @@ type ContactIn struct {
 // else makes it, marked as from JobAdder, in the caller's transaction (the
 // companies and contacts modules). Nothing is queued. One found in HyPlug's
 // Bin is matchedBy InBin (id ""): it is not used, and none is made beside it.
+// FindCompanies and FindContacts only look: what Company and Contact would
+// find for each, in order, making none (the Waiting list).
 type Clients interface {
 	Company(ctx context.Context, tx pgx.Tx, in CompanyIn) (id, matchedBy string, err error)
 	Contact(ctx context.Context, tx pgx.Tx, in ContactIn) (id, matchedBy string, err error)
+	FindCompanies(ctx context.Context, tx pgx.Tx, ins []CompanyIn) ([]InPlace, error)
+	FindContacts(ctx context.Context, tx pgx.Tx, ins []ContactIn) ([]InPlace, error)
 }
+
+// InPlace is what HyPlug has for a JobAdder company or contact: its id and
+// what matched (By InBin and no id: in HyPlug's Bin; "" and no id: nothing).
+type InPlace struct{ ID, By string }
 
 // InBin is a company or contact found in HyPlug's Bin (Clients' matchedBy),
 // and why a record is only in the archive: it, or the company, contact or

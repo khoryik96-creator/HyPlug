@@ -1077,7 +1077,7 @@ const takeNoteSaveKey = `-- name: TakeNoteSaveKey :exec
 SELECT pg_advisory_xact_lock(hashtextextended('note save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || $1::text, 0))
 `
 
-// A call's form names each call it saves (save_key, 00334), so one sent again
+// A call's form names each call it saves (save_key, 00337), so one sent again
 // is kept once: saves under one name take turns, and the one kept is found.
 func (q *Queries) TakeNoteSaveKey(ctx context.Context, saveKey string) error {
 	_, err := q.db.Exec(ctx, takeNoteSaveKey, saveKey)

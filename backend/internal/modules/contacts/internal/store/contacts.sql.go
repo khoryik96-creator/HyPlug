@@ -1368,6 +1368,64 @@ func (q *Queries) MatchImportedContact(ctx context.Context, arg MatchImportedCon
 	return i, err
 }
 
+const matchImportedContacts = `-- name: MatchImportedContacts :many
+WITH wanted AS MATERIALIZED (
+  SELECT n, lower(NULLIF(($1::text[])[n], '')) AS email, ($2::text[])[n] AS company_id,
+    app_person_name_words(($3::text[])[n]) AS name_words
+  FROM generate_subscripts($3::text[], 1) AS n
+), found AS (
+  SELECT w.n, c.id, true AS by_email, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN contact c ON c.email = w.email
+  UNION ALL
+  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN contact c ON c.company_id = w.company_id AND c.name_words = w.name_words
+  WHERE cardinality(w.name_words) >= 2
+)
+SELECT DISTINCT ON (n) n::int AS n, id, by_email::boolean AS by_email, binned::boolean AS binned
+FROM found ORDER BY n, by_email DESC, binned, id
+`
+
+type MatchImportedContactsParams struct {
+	Emails     []string
+	CompanyIds []string
+	FullNames  []string
+}
+
+type MatchImportedContactsRow struct {
+	N       int32
+	ID      string
+	ByEmail bool
+	Binned  bool
+}
+
+// The same for a page of them at once (the Waiting list, 1.254.0): what
+// MatchImportedContact would find for each (their n from 1; none: no row; ”:
+// they have no email). One pass over the contacts, the keys of those
+// looked for worked out once; an import looks for one at a time, which the
+// query above does in less.
+func (q *Queries) MatchImportedContacts(ctx context.Context, arg MatchImportedContactsParams) ([]MatchImportedContactsRow, error) {
+	rows, err := q.db.Query(ctx, matchImportedContacts, arg.Emails, arg.CompanyIds, arg.FullNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MatchImportedContactsRow
+	for rows.Next() {
+		var i MatchImportedContactsRow
+		if err := rows.Scan(
+			&i.N,
+			&i.ID,
+			&i.ByEmail,
+			&i.Binned,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveCompanyContacts = `-- name: MoveCompanyContacts :execrows
 UPDATE contact SET company_id = $1 WHERE company_id = $2
 `

@@ -591,6 +591,14 @@ and HyPlug imports it by itself. The same page shows what HyPlug holds, the
 runs with their counts, and buttons to **Import again**, **Sort contacts** and
 **Make live** with the contact buckets ticked (keep and check to start with).
 A code can only send the export, lasts 30 days and can be revoked.
+Its **Waiting list** (1.254.0) shows, read-only, what Make live would bring:
+the companies, contacts, jobs and placements waiting, a tab each with its count,
+searched by what the row shows, 50 a page; the contacts by bucket with why each
+landed there; which records would stay in the archive and why (no company, no
+job, no start date, or in HyPlug's Bin); and a record's every field on a click,
+never pay or fees, nor anything about a candidate deleted for good in HyPlug.
+After a Make live it lists the contacts left in the archive, and **Make it
+live** can bring in their buckets.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its

@@ -122,6 +122,8 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         points: [
           "Settings › JobAdder import: Make a code, then paste it with the address shown into MigratorX's Send to HyPlug. MigratorX sends only what HyPlug does not have yet, and HyPlug imports it by itself; its progress shows under Runs.",
           "Make it live: press Sort contacts first, tick the contacts to bring (Keep and Check to start with), then Make live. A code can only send the export, works 30 days and can be revoked.",
+          "Waiting list: before Make live, look through the companies, contacts, jobs and placements waiting, a tab each. List the contacts of one bucket to see why each landed there, and click a row to see every field JobAdder sent (never pay or fees). One that would stay in the archive (no company, no job, no start date, or in HyPlug's Bin) says so.",
+          "Contacts whose bucket you did not tick stay in the Waiting list after Make live: tick their bucket and press Make live again to bring them in.",
         ],
       },
     ],
