@@ -14,15 +14,15 @@ import (
 
 // Waiting is one record of the Waiting list (nil: not in the record).
 type Waiting struct {
-	ID, JobadderID, Entity, Name                                       string
+	ID, JobadderID, Entity, Name                                      string
 	Company, Position, Email, Phone, Website, Industry, Location, Job *string
-	Status                                                             *string
-	Date                                                               *time.Time // a company's or job's date made, a placement's start
-	LastActive                                                         *time.Time // a contact's (as sorted, else their record's last change)
-	Jobs, Placements, Score                                            *int       // a sorted contact's
-	Bucket                                                             *string
-	Reasons                                                            []string
-	KeptBack                                                           bool // a contact an earlier triage left in the archive
+	Status                                                            *string
+	Date                                                              *time.Time // a company's or job's date made, a placement's start
+	LastActive                                                        *time.Time // a contact's (as sorted, else their record's last change)
+	Jobs, Placements, Score                                           *int       // a sorted contact's
+	Bucket                                                            *string
+	Reasons                                                           []string
+	KeptBack                                                          bool // a contact an earlier triage left in the archive
 
 	// JobAdder ids of the records it names, to read their names from when it does not give them.
 	companyRef, jobRef, personRef string
