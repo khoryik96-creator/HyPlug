@@ -2,6 +2,7 @@ package companion
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -63,36 +64,25 @@ func TestAPageLocationsFileWithAnInconsistentPlaceIsRefused(t *testing.T) {
 	}
 }
 
+// The values the companion's validHeal and the AI worker's unusable answer
+// too (testdata/healcases.json): a fix kept here is never one they refuse.
 func TestAFixMayOnlyGiveAPlaceWhatTheCompanionTakes(t *testing.T) {
 	f := serversFile(t)
-	h1 := recipe(t, `{"v": 1, "from": "main", "steps": [{"find": "h1"}]}`)
-	pairs := recipe(t, `{"v": 1, "from": "main", "steps": [{"find": "dt"}], "value": [{"next": "dd"}]}`)
-	assert.Empty(t, f.CheckValue("hr.card", PlaceValue{Selectors: []string{"[role=listitem]"}}))
-	assert.Empty(t, f.CheckValue("about.name", PlaceValue{Recipes: []Recipe{h1}}))
-	assert.Empty(t, f.CheckValue("about.name", PlaceValue{Selectors: []string{"main h1"}}), "a place read by recipes may be given selectors")
-	assert.Empty(t, f.CheckValue("about.facts", PlaceValue{Recipes: []Recipe{pairs}}))
-	thirteen := make([]string, 13)
-	for i := range thirteen {
-		thirteen[i] = "li"
+	data, err := os.ReadFile("testdata/healcases.json")
+	require.NoError(t, err)
+	var shared struct {
+		Values []struct {
+			Name  string     `json:"name"`
+			Key   string     `json:"key"`
+			Value PlaceValue `json:"value"`
+			OK    bool       `json:"ok"`
+		} `json:"values"`
 	}
-	for name, c := range map[string]struct {
-		key string
-		v   PlaceValue
-	}{
-		"what is clicked":              {"messages.fileButton", PlaceValue{Selectors: []string{"button"}}},
-		"no place":                     {"made.up", PlaceValue{Selectors: []string{"button"}}},
-		"nothing":                      {"hr.card", PlaceValue{}},
-		"selectors and recipes":        {"about.name", PlaceValue{Selectors: []string{"h1"}, Recipes: []Recipe{h1}}},
-		"13 selectors":                 {"hr.card", PlaceValue{Selectors: thirteen}},
-		"5 recipes":                    {"about.name", PlaceValue{Recipes: []Recipe{h1, h1, h1, h1, h1}}},
-		"a selector with a block":      {"hr.card", PlaceValue{Selectors: []string{"li { x }"}}},
-		"a selector never closed":      {"hr.card", PlaceValue{Selectors: []string{"li[role"}}},
-		"a selector for hidden ones":   {"hr.card", PlaceValue{Selectors: []string{"li[hidden]"}}},
-		"labels by selectors":          {"about.facts", PlaceValue{Selectors: []string{"dt"}}},
-		"labels without their values":  {"about.facts", PlaceValue{Recipes: []Recipe{h1}}},
-		"recipes where many are found": {"hr.card", PlaceValue{Recipes: []Recipe{h1}}},
-	} {
-		assert.NotEmpty(t, f.CheckValue(c.key, c.v), name)
+	require.NoError(t, json.Unmarshal(data, &shared))
+	require.GreaterOrEqual(t, len(shared.Values), 30)
+	for _, c := range shared.Values {
+		why := f.CheckValue(c.Key, c.Value)
+		assert.Equal(t, c.OK, why == "", "%s: %q", c.Name, why)
 	}
 }
 

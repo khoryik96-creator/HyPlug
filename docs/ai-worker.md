@@ -866,6 +866,31 @@ after), `no_safe_fix` or `failed`; Go
 the fix for the owner to apply or dismiss. Logs and the audit log hold keys
 and counts, never the sample's words.
 
+**Since 1.255.0** the job carries several pages (up to 5 the read failed on, 3
+it only coped with, 3 it worked on, those with the elements each place
+found), the places the read owns with what they use now, and whether the AI
+may be asked (`aiReady`). HyPlug also queues it by itself when a read keeps
+failing (`domain_heal.go` HealDue). The worker's parts:
+
+| File (`jobs/`) | What it does |
+|---|---|
+| `companion_fix.py` | the job: which places are gone, candidates without the AI first, then the AI (2 rounds at most, the second told what was wrong with its first answer) |
+| `companion_fix_table.py` | the place table and LinkedIn's words: copies of the server's `pagelocations.json` and `samplewords.json` (a test keeps them equal) |
+| `companion_fix_page.py` | a sample as a tree, and which selectors may be offered (none of a class name a build made up) |
+| `companion_fix_recipe.py` | runs **find recipes** as the companion's `findrecipe.js` does (the same cases: `testdata/recipecases.json`) |
+| `companion_fix_seed.py` | candidates without the AI: where a working page's answer is on the failing ones, by its label, its place or its own attributes |
+| `companion_fix_expect.py`, `companion_fix_kinds.py` | what each place must find: its kind, how many, inside which card, and on a page that worked the same elements as then |
+| `companion_fix_score.py` | scores a candidate over every page: one wrong find on a page that worked refuses it; **high** confidence needs every failing page right and a working page unchanged |
+| `companion_fix_prompt.py` | what the AI is asked: the places gone, trimmed pages, and the form of its answer (selectors or recipes) |
+
+What may be a value of a place at all (selectors or recipes, how many, for
+which places) is the same on all three sides: `testdata/healcases.json` is
+checked by Go (`CheckValue`), the companion (`validHeal`) and the worker
+(`unusable`). A place that chooses what the companion clicks, types in or
+scrolls to is never offered. With no provider the job still runs, without the
+AI; a refused or missing key is the fix's reason, with its link to Settings ›
+AI provider.
+
 ## Shared AI allowance
 
 Every result that used the AI is recorded once in the AI use ledger

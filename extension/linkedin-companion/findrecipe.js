@@ -50,13 +50,27 @@
 
   /**
    * A selector as a served place or recipe may hold it: today's rules (linkedinfind.js selector: plain CSS, at most 300
-   * characters, no markup or code), never about hidden (a sample marks what is not drawn so), and one the browser reads
-   * (in a page; the worker has no page, and the page checks it again).
+   * characters, no markup or code), never about hidden (a sample marks what is not drawn so), its brackets and quotes
+   * closed (a browser would close them itself; the server refuses it), and one the browser reads (in a page; the worker
+   * has no page, and the page checks it again).
    */
   function selectorOk(s) {
-    if (!globalThis.HyplugFind?.selector?.(s) || /\[\s*hidden/i.test(s)) return false;
+    if (!globalThis.HyplugFind?.selector?.(s) || /\[\s*hidden/i.test(s) || /^\s*[,>+~]|[,>+~]\s*$/.test(s) || !closed(s)) return false;
     if (typeof document !== 'object' || !document || typeof document.createDocumentFragment !== 'function') return true;
     try { document.createDocumentFragment().querySelector(s.replaceAll('{id}', '0')); return true; } catch { return false; }
+  }
+
+  /** Whether every bracket and quote of a selector is closed (as the server's domain_recipe.go closed). */
+  function closed(s) {
+    const open = [];
+    let quote = '';
+    for (const c of s) {
+      if (quote) { if (c === quote) quote = ''; }
+      else if (c === '"' || c === "'") quote = c;
+      else if (c === '[' || c === '(') open.push(c);
+      else if ((c === ']' && open.pop() !== '[') || (c === ')' && open.pop() !== '(')) return false;
+    }
+    return !quote && !open.length;
   }
 
   /** Why one step breaks the rules, or ''. */

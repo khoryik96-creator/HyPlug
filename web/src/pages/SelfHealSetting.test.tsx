@@ -26,10 +26,10 @@ describe("When LinkedIn changes a page", () => {
 
   it("reads the choice again when someone else changed it", async () => {
     const get = vi.spyOn(api, "GET").mockResolvedValueOnce(ok(setting())).mockResolvedValue(ok(setting({ mode: "off", version: 4 })));
-    vi.spyOn(api, "PUT").mockResolvedValue(failure("Someone else changed this. Look again.", 409));
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("COMPANION_SELF_HEAL_CHANGED", "Someone else changed this setting. Look at it again, then choose.", undefined, 409));
     renderWithClient(<SelfHealSetting />);
     fireEvent.click(await screen.findByRole("radio", { name: /Only suggest/ }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Someone else changed this");
+    expect((await screen.findByRole("alert")).textContent).toContain("Someone else changed this setting");
     await waitFor(() => { expect(chosen()).toBe("off"); });
     expect(get).toHaveBeenCalledTimes(2);
   });

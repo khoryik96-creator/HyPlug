@@ -1,0 +1,269 @@
+{
+  "v": 1,
+  "about": "What the LinkedIn companion and HyPlug's server (and AI worker) must agree on (1.255.0, companion 1.26.0): values = what a fix may give a place, checked by domain_places.go CheckValue, linkedinfind.js validHeal and companion_fix_score.py unusable; report = a companion's report with every field it may have, taken by the real API and compared with the companion's own. Made-up pages only.",
+  "values": [
+    {"name": "selectors for a list of cards", "key": "hr.card", "value": {"selectors": ["[role=listitem]"]}, "ok": true},
+    {"name": "12 selectors", "key": "jobs.card", "value": {"selectors": ["li.card-0", "li.card-1", "li.card-2", "li.card-3", "li.card-4", "li.card-5", "li.card-6", "li.card-7", "li.card-8", "li.card-9", "li.card-10", "li.card-11"]}, "ok": true},
+    {"name": "an {id} placeholder", "key": "job.about", "value": {"selectors": ["[componentkey=\"JobDetails_AboutTheJob_{id}\"]"]}, "ok": true},
+    {"name": "a recipe for a place one element is read from", "key": "about.name", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "h1"}]}]}, "ok": true},
+    {"name": "4 recipes", "key": "about.name", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}]}, "ok": true},
+    {"name": "selectors for a place read by recipes", "key": "about.name", "value": {"selectors": ["main h1"]}, "ok": true},
+    {"name": "a recipe for a place found by selectors, of one element", "key": "company.cardName", "value": {"recipes": [{"v": 1, "from": "scope", "steps": [{"find": "a"}, {"nth": 0}]}]}, "ok": true},
+    {"name": "labels with their values", "key": "about.facts", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "dt"}], "value": [{"next": "dd"}]}]}, "ok": true},
+    {"name": "who a result is: an owner may apply it", "key": "hr.person.name", "value": {"recipes": [{"v": 1, "from": "scope", "steps": [{"find": "h3"}, {"named": true}]}]}, "ok": true},
+    {"name": "what is pressed", "key": "messages.fileButton", "value": {"selectors": ["button"]}, "ok": false},
+    {"name": "what is typed in", "key": "hr.locationField", "value": {"selectors": ["input"]}, "ok": false},
+    {"name": "what is scrolled to", "key": "experience.section", "value": {"selectors": ["section"]}, "ok": false},
+    {"name": "what a page is turned with", "key": "search.next", "value": {"selectors": ["button"]}, "ok": false},
+    {"name": "no place", "key": "made.up", "value": {"selectors": ["button"]}, "ok": false},
+    {"name": "nothing", "key": "hr.card", "value": {}, "ok": false},
+    {"name": "an empty list", "key": "hr.card", "value": {"selectors": []}, "ok": false},
+    {"name": "selectors and recipes", "key": "about.name", "value": {"selectors": ["h1"], "recipes": [{"v": 1, "from": "main", "steps": [{"find": "h1"}]}]}, "ok": false},
+    {"name": "13 selectors", "key": "hr.card", "value": {"selectors": ["li", "li", "li", "li", "li", "li", "li", "li", "li", "li", "li", "li", "li"]}, "ok": false},
+    {"name": "5 recipes", "key": "about.name", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}, {"v": 1, "from": "main", "steps": [{"find": "h1"}]}]}, "ok": false},
+    {"name": "a blank selector", "key": "hr.card", "value": {"selectors": ["  "]}, "ok": false},
+    {"name": "a selector of 301 characters", "key": "hr.card", "value": {"selectors": ["li.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}, "ok": false},
+    {"name": "a selector with a block", "key": "hr.card", "value": {"selectors": ["li { x }"]}, "ok": false},
+    {"name": "a selector with markup", "key": "hr.card", "value": {"selectors": ["li<b>"]}, "ok": false},
+    {"name": "a selector with an escape", "key": "hr.card", "value": {"selectors": ["h\\31"]}, "ok": false},
+    {"name": "a selector with an address", "key": "hr.card", "value": {"selectors": ["a[style*=\"url(x)\"]"]}, "ok": false},
+    {"name": "a selector with code", "key": "hr.card", "value": {"selectors": ["a[href^=\"javascript:\"]"]}, "ok": false},
+    {"name": "a selector never closed", "key": "hr.card", "value": {"selectors": ["li[role"]}, "ok": false},
+    {"name": "a selector for hidden elements", "key": "hr.card", "value": {"selectors": ["li[hidden]"]}, "ok": false},
+    {"name": "labels by selectors", "key": "about.facts", "value": {"selectors": ["dt"]}, "ok": false},
+    {"name": "labels without their values", "key": "about.facts", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "h1"}]}]}, "ok": false},
+    {"name": "values where there are no labels", "key": "about.name", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "dt"}], "value": [{"next": "dd"}]}]}, "ok": false},
+    {"name": "recipes where many are found", "key": "hr.card", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "h1"}]}]}, "ok": false},
+    {"name": "a recipe that presses", "key": "about.name", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"click": "h1"}]}]}, "ok": false},
+    {"name": "a recipe naming someone", "key": "about.name", "value": {"recipes": [{"v": 1, "from": "main", "steps": [{"find": "h2"}, {"text": ["dana lim"]}]}]}, "ok": false}
+  ],
+  "report": {
+    "companionVersion": "1.26.0",
+    "reads": [
+      {
+        "read": "company_about",
+        "worked": 7,
+        "failed": 4,
+        "rescued": 2,
+        "doubted": 1
+      },
+      {
+        "read": "profile",
+        "worked": 3,
+        "failed": 0
+      }
+    ],
+    "samples": [
+      {
+        "read": "company_about",
+        "kind": "failed",
+        "nodes": [
+          {
+            "tag": "main",
+            "depth": 0
+          },
+          {
+            "tag": "div",
+            "depth": 1,
+            "attrs": {
+              "componentkey": "pages.topCard.0"
+            }
+          },
+          {
+            "tag": "h2",
+            "depth": 2,
+            "text": "{{company}} Aa·3"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "Industry"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "attrs": {
+              "hidden": ""
+            },
+            "text": "Aa·5 Aa·14"
+          },
+          {
+            "tag": "a",
+            "depth": 1,
+            "attrs": {
+              "href": "/company/*"
+            },
+            "text": "Home"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "a·4 a·9"
+          }
+        ],
+        "keys": [
+          "about.name",
+          "about.facts"
+        ],
+        "cut": false
+      },
+      {
+        "read": "company_about",
+        "kind": "rescued",
+        "nodes": [
+          {
+            "tag": "main",
+            "depth": 0
+          },
+          {
+            "tag": "div",
+            "depth": 1,
+            "attrs": {
+              "componentkey": "pages.topCard.0"
+            }
+          },
+          {
+            "tag": "h2",
+            "depth": 2,
+            "text": "{{company}} Aa·3"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "Industry"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "attrs": {
+              "hidden": ""
+            },
+            "text": "Aa·5 Aa·14"
+          },
+          {
+            "tag": "a",
+            "depth": 1,
+            "attrs": {
+              "href": "/company/*"
+            },
+            "text": "Home"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "a·4 a·9"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "a·4 a·9"
+          }
+        ],
+        "keys": [
+          "about.name",
+          "about.facts"
+        ],
+        "cut": false,
+        "found": {
+          "about.name": [
+            2
+          ],
+          "about.facts": [
+            3,
+            4
+          ]
+        }
+      },
+      {
+        "read": "company_about",
+        "kind": "worked",
+        "nodes": [
+          {
+            "tag": "main",
+            "depth": 0
+          },
+          {
+            "tag": "div",
+            "depth": 1,
+            "attrs": {
+              "componentkey": "pages.topCard.0"
+            }
+          },
+          {
+            "tag": "h2",
+            "depth": 2,
+            "text": "{{company}} Aa·3"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "Industry"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "attrs": {
+              "hidden": ""
+            },
+            "text": "Aa·5 Aa·14"
+          },
+          {
+            "tag": "a",
+            "depth": 1,
+            "attrs": {
+              "href": "/company/*"
+            },
+            "text": "Home"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "a·4 a·9"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "a·4 a·9"
+          },
+          {
+            "tag": "p",
+            "depth": 1,
+            "text": "a·4 a·9"
+          }
+        ],
+        "keys": [
+          "about.name",
+          "about.facts"
+        ],
+        "cut": false,
+        "found": {
+          "about.name": [
+            2
+          ],
+          "about.facts": [
+            3,
+            4
+          ]
+        }
+      }
+    ],
+    "fixes": [
+      {
+        "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2w",
+        "reads": [
+          {
+            "read": "company_about",
+            "worked": 3,
+            "failed": 1,
+            "fellBack": 2
+          }
+        ],
+        "dropped": true
+      },
+      {
+        "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2x",
+        "reads": []
+      }
+    ]
+  }
+}

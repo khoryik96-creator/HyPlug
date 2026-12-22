@@ -13,6 +13,7 @@ from hiringplug_ai.contracts import CompanionFindRecipe, CompanionSampleNode
 from hiringplug_ai.jobs import companion_fix_recipe as recipe
 from hiringplug_ai.jobs import companion_fix_table as table
 from hiringplug_ai.jobs.companion_fix_page import Page, allowed, real
+from hiringplug_ai.jobs.companion_fix_score import ONLY_A_SAMPLE, unusable
 
 ROOT = Path(__file__).parents[2]
 SERVER = ROOT / "backend/internal/modules/companion"
@@ -46,6 +47,21 @@ def test_each_operation_finds_what_it_says(case: dict[str, Any]) -> None:
 @pytest.mark.parametrize("case", [c for c in CASES if "expected" not in c], ids=lambda c: c["name"])
 def test_a_recipe_the_companion_cannot_take_is_refused_with_why(case: dict[str, Any]) -> None:
     assert recipe.valid(case["recipe"]) == ("skip" if case.get("skip") else case["invalid"])
+
+
+def test_the_worker_offers_only_values_the_server_and_the_companion_take() -> None:
+    shared = json.loads((SERVER / "testdata/healcases.json").read_text(encoding="utf-8"))["values"]
+    tested = 0
+    for case in shared:
+        value, key = case["value"], case["key"]
+        # A worker's own answer is of one kind and never that long (companion_fix_score.py cuts it).
+        if key not in table.PLACES or len(value) > 1 or len(value.get("selectors", ())) > 12:
+            continue
+        new = value.get("recipes") or value.get("selectors") or []
+        why = unusable(key, new)
+        assert (why in ("", ONLY_A_SAMPLE)) == case["ok"], f"{case['name']}: {why}"
+        tested += 1
+    assert tested >= 28
 
 
 def test_the_shared_cases_cover_every_operation() -> None:

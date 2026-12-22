@@ -662,7 +662,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   `test/pagesample.test.mjs`: a failed page's private sample,
   `test/findrecipe.test.mjs`, `test/healing.test.mjs`, `test/readchecks.test.mjs`: recipes, healing and
   read checks, `test/healingtab.test.mjs`: healing with the worker reading a real page (`test/livetab.mjs`;
-  1.26.0), and
+  1.26.0), `test/healshared.test.mjs`: what the server and the companion must agree on for healing (the server's
+  own test files), and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
 

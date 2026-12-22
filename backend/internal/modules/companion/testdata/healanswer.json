@@ -1,0 +1,735 @@
+{
+  "find": {
+    "access.captcha": [
+      "iframe[src*=\"captcha\" i]",
+      "[data-test-id=\"captcha-internal\"]",
+      "#captcha-internal"
+    ],
+    "company.card": [
+      "[componentkey^=\"SearchResults_\"] [role=\"listitem\"]",
+      "li.reusable-search__result-container",
+      ".entity-result"
+    ],
+    "company.cardName": [
+      ".entity-result__title-text a[href]"
+    ],
+    "company.cardNested": [
+      "[role=\"list\"] \u003e [role=\"listitem\"]",
+      "[role=\"list\"] \u003e * \u003e [role=\"listitem\"]"
+    ],
+    "company.cardSubtitle": [
+      ".entity-result__primary-subtitle"
+    ],
+    "company.header": [
+      "section",
+      ".org-top-card"
+    ],
+    "company.notResults": [
+      "aside",
+      ".scaffold-layout__aside",
+      "nav",
+      "header"
+    ],
+    "company.primary": [
+      "[aria-label=\"Primary content\"]"
+    ],
+    "experience.caption": [
+      "p",
+      ".pvs-entity__caption-wrapper",
+      "span[aria-hidden=\"true\"]",
+      "time"
+    ],
+    "experience.card": [
+      "[componentkey^=\"entity-collection-item-\"]",
+      "li.artdeco-list__item"
+    ],
+    "experience.details": [
+      "[componentkey$=\"ExperienceDetailsSection\"]"
+    ],
+    "experience.detailsTop": [
+      "[componentkey=\"profileExperienceDetails_top_anchor\"]"
+    ],
+    "experience.emptyAnchor": [
+      "[componentkey=\"ProfileNullStateCardAnchor_Experience\"]"
+    ],
+    "experience.legacy": [
+      "#experience"
+    ],
+    "experience.legacyCaption": [
+      ".pvs-entity__caption-wrapper"
+    ],
+    "experience.legacyCard": [
+      "li.artdeco-list__item"
+    ],
+    "experience.roleDates": [
+      "a[href*=\"/company/\"] p",
+      "a[href*=\"/company/\"] span[aria-hidden=\"true\"]",
+      ".pvs-entity__caption-wrapper"
+    ],
+    "experience.section": [
+      "[componentkey^=\"profileCardsExperienceOnly\"]",
+      "#experience"
+    ],
+    "hr.card": [
+      "[componentkey^=\"SearchResults_\"] [role=\"listitem\"]",
+      "[role=\"list\"] \u003e [role=\"listitem\"]",
+      "li.reusable-search__result-container",
+      ".entity-result"
+    ],
+    "hr.cardName": [
+      ".entity-result__title-text a[href*=\"/in/\"]"
+    ],
+    "hr.cardNested": [
+      "[role=\"list\"] \u003e * \u003e [role=\"listitem\"]"
+    ],
+    "hr.cardPlace": [
+      ".entity-result__secondary-subtitle"
+    ],
+    "hr.cardTitle": [
+      ".entity-result__primary-subtitle"
+    ],
+    "hr.locationField": [
+      "input[placeholder=\"Add a location\"]",
+      "input[aria-label=\"Add a location\"]"
+    ],
+    "hr.popover": [
+      "[popover]",
+      "[role=\"dialog\"]"
+    ],
+    "hr.toolbar": [
+      "[componentkey=\"SearchResults_SearchResultsFilterBar\"]",
+      "[role=\"toolbar\"]",
+      ".search-reusables__filters-bar"
+    ],
+    "job.about": [
+      "[componentkey=\"JobDetails_AboutTheJob_{id}\"]"
+    ],
+    "job.company": [
+      ".job-details-jobs-unified-top-card__company-name",
+      ".jobs-unified-top-card__company-name",
+      ".topcard__org-name-link"
+    ],
+    "job.description": [
+      "#job-details",
+      ".jobs-description__content",
+      ".description__text"
+    ],
+    "job.descriptionAnywhere": [
+      ".description__text"
+    ],
+    "job.location": [
+      ".job-details-jobs-unified-top-card__primary-description-container .tvm__text",
+      ".jobs-unified-top-card__bullet",
+      ".topcard__flavor--bullet"
+    ],
+    "job.notHeader": [
+      "aside",
+      "nav",
+      "[role=\"complementary\"]",
+      "[role=\"navigation\"]",
+      "[componentkey^=\"job-card-component-ref-\"]",
+      ".job-card-container"
+    ],
+    "job.panel": [
+      ".jobs-search__job-details--container",
+      ".jobs-details",
+      ".job-view-layout",
+      ".top-card-layout"
+    ],
+    "job.posted": [
+      "time[itemprop=\"datePosted\"]",
+      "meta[itemprop=\"datePosted\"]",
+      "time[data-test-job-posted-date]"
+    ],
+    "job.postedAgo": [
+      ".job-details-jobs-unified-top-card__primary-description-container",
+      ".jobs-unified-top-card__primary-description",
+      ".topcard__flavor-row"
+    ],
+    "job.title": [
+      ".job-details-jobs-unified-top-card__job-title",
+      ".jobs-unified-top-card__job-title",
+      ".top-card-layout__title"
+    ],
+    "job.verified": [
+      "[role=\"img\"][aria-label=\"Verified job\"]"
+    ],
+    "job.workspace": [
+      "main#workspace",
+      "main"
+    ],
+    "jobs.activePage": [
+      ".jobs-search-pagination__indicator-button--active",
+      ".artdeco-pagination__indicator--number.active button"
+    ],
+    "jobs.card": [
+      "[data-view-name=\"job-card\"]",
+      ".jobs-search-results__list-item"
+    ],
+    "jobs.cardCompany": [
+      ".job-card-container__primary-description",
+      ".artdeco-entity-lockup__subtitle",
+      ".base-search-card__subtitle",
+      ".job-card-container__company-name"
+    ],
+    "jobs.cardLocation": [
+      ".job-card-container__metadata-item",
+      ".artdeco-entity-lockup__caption",
+      ".job-search-card__location"
+    ],
+    "jobs.cardTitle": [
+      ".job-card-list__title--link",
+      ".job-card-list__title",
+      ".base-search-card__title",
+      ".job-search-card__title",
+      ".job-card-container__link"
+    ],
+    "jobs.header": [
+      "[componentkey=\"searchResultsHeaderComponent\"]"
+    ],
+    "jobs.list": [
+      ".jobs-search-results-list",
+      ".jobs-search__results-list",
+      ".scaffold-layout__list",
+      "[componentkey=\"SearchResultsMainContent\"]"
+    ],
+    "jobs.locationField": [
+      ".jobs-search-box__location input",
+      "input[aria-label*=\"location\" i]",
+      "input[aria-label*=\"City\" i]"
+    ],
+    "jobs.modernCard": [
+      "[role=\"button\"][componentkey^=\"job-card-component-ref-\"]"
+    ],
+    "jobs.modernCardFor": [
+      "[role=\"button\"][componentkey=\"job-card-component-ref-{id}\"]"
+    ],
+    "jobs.nextButton": [
+      ".jobs-search-pagination__button--next",
+      ".artdeco-pagination__button--next"
+    ],
+    "jobs.pagination": [
+      ".jobs-search-pagination",
+      ".jobs-search-results-list .artdeco-pagination",
+      ".scaffold-layout__list .artdeco-pagination"
+    ],
+    "jobs.scroller": [
+      ".jobs-search-results-list",
+      ".scaffold-layout__list"
+    ],
+    "messages.bubble": [
+      ".msg-overlay-conversation-bubble",
+      "[class*=\"msg-overlay-conversation\"]"
+    ],
+    "messages.bubbleTitle": [
+      ".msg-overlay-bubble-header__title",
+      "h2"
+    ],
+    "messages.card": [
+      ".msg-s-event-listitem__attachment-item",
+      ".ui-attachment",
+      "[class*=\"attachment-item\"]",
+      "[class*=\"ui-attachment\"]"
+    ],
+    "messages.fileButton": [
+      "button.msg-s-event-listitem__download-attachment-button",
+      "button[class*=\"download-attachment\"]"
+    ],
+    "messages.fileName": [
+      ".ui-attachment__filename",
+      "[class*=\"attachment__filename\"]",
+      "[class*=\"filename\"]",
+      "[title]"
+    ],
+    "messages.link": [
+      "a.ui-attachment__download-button",
+      "a[download]",
+      "a[href*=\"/dms/\"]",
+      "a[href*=\"messaging-attachment\"]"
+    ],
+    "messages.thread": [
+      ".msg-convo-wrapper",
+      ".msg-thread"
+    ],
+    "messages.title": [
+      ".msg-entity-lockup__entity-title",
+      ".msg-thread__link-to-profile",
+      "h2"
+    ],
+    "pdf.clickable": [
+      "[role=\"menuitem\"]",
+      "[role=\"button\"]",
+      "button",
+      "a",
+      "[componentkey]",
+      "[aria-haspopup]",
+      "[tabindex]"
+    ],
+    "pdf.elsewhere": [
+      "nav",
+      "[role=\"banner\"]",
+      "[role=\"navigation\"]",
+      ".global-nav",
+      "aside",
+      ".scaffold-layout__aside",
+      ".feed-shared-update-v2",
+      ".update-components-actor",
+      "[data-urn*=\"activity\"]"
+    ],
+    "pdf.menuItem": [
+      "[role=\"menuitem\"]",
+      "[role=\"button\"]",
+      "button",
+      "a"
+    ],
+    "profile.name": [
+      "h1",
+      "[data-test-profile-name]"
+    ],
+    "profile.publicLink": [
+      "[data-test-public-profile-link]",
+      "[data-test-profile-public-url]",
+      "a[aria-label*=\"public profile\" i]"
+    ],
+    "profile.topCard": [
+      "[data-test-profile-topcard]",
+      "[data-test-candidate-profile-header]",
+      ".profile-topcard",
+      "header"
+    ],
+    "recruiter.keywords": [
+      "input[placeholder*=\"keyword\" i]",
+      "input[aria-label*=\"keyword\" i]",
+      "textarea[placeholder*=\"keyword\" i]",
+      "input[data-test-keywords-input]"
+    ],
+    "search.card.lite": [
+      "[data-test-search-result]",
+      "[data-test-candidate-card]",
+      "[data-live-test-candidate-card]",
+      ".candidate-card",
+      ".artdeco-list__item"
+    ],
+    "search.card.recruiter": [
+      "[data-test-candidate-card]",
+      "[data-test-search-result]",
+      "[data-live-test-candidate-card]",
+      ".candidate-card",
+      ".artdeco-list__item"
+    ],
+    "search.card.standard": [
+      "li.reusable-search__result-container",
+      "[data-view-name=\"search-entity-result-universal-template\"]",
+      ".entity-result"
+    ],
+    "search.cardName": [
+      "[data-test-candidate-name]",
+      "[data-test-search-result-name]"
+    ],
+    "search.next": [
+      ".artdeco-pagination__button--next",
+      "[data-test-pagination-next]",
+      "[data-test-pagination-page-btn=\"next\"]"
+    ],
+    "search.pageButton": [
+      "ul button[aria-label^=\"Page \"]"
+    ],
+    "search.pageList": [
+      "main [aria-label=\"Primary content\"] [data-testid=\"pagination-controls-list\"]"
+    ],
+    "search.pagination": [
+      ".artdeco-pagination",
+      ".pagination",
+      "[data-test-pagination]",
+      "nav[aria-label*=\"pagination\" i]"
+    ],
+    "search.primary": [
+      "main [aria-label=\"Primary content\"]"
+    ]
+  },
+  "heal": {
+    "baseline": [
+      "company_about",
+      "people_search"
+    ],
+    "fileVersion": 1,
+    "fixed": [
+      {
+        "base": {
+          "recipes": [
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "dl \u003e dt"
+                }
+              ],
+              "v": 1,
+              "value": [
+                {
+                  "next": "dd"
+                },
+                {
+                  "keep": "visible"
+                }
+              ]
+            },
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "p"
+                },
+                {
+                  "text": [
+                    "industry",
+                    "industries",
+                    "company size",
+                    "website",
+                    "headquarters"
+                  ]
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+                }
+              ],
+              "v": 1,
+              "value": [
+                {
+                  "part": 3
+                },
+                {
+                  "next": "*"
+                },
+                {
+                  "find": "p"
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "nth": 0
+                }
+              ]
+            },
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "dt, p, span, h3, [role=\"term\"]"
+                },
+                {
+                  "text": [
+                    "industry",
+                    "industries",
+                    "company size",
+                    "website",
+                    "headquarters"
+                  ]
+                },
+                {
+                  "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+                },
+                {
+                  "keep": "visible"
+                }
+              ],
+              "v": 1,
+              "value": [
+                {
+                  "part": 3
+                },
+                {
+                  "next": "dd, [role=\"definition\"], p, a, span"
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "nth": 0
+                }
+              ]
+            }
+          ]
+        },
+        "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2w",
+        "key": "about.facts",
+        "value": {
+          "recipes": [
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "dt"
+                },
+                {
+                  "text": [
+                    "industry",
+                    "company size",
+                    "website"
+                  ]
+                },
+                {
+                  "outside": "aside, nav"
+                }
+              ],
+              "v": 1,
+              "value": [
+                {
+                  "part": 3
+                },
+                {
+                  "next": "dd \u003e p"
+                },
+                {
+                  "nth": 0
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "base": {
+          "recipes": [
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "h1"
+                },
+                {
+                  "keep": "visible"
+                }
+              ],
+              "v": 1
+            },
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "[componentkey^=\"pages.topCard\"] h2"
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+                }
+              ],
+              "v": 1
+            },
+            {
+              "from": "main",
+              "steps": [
+                {
+                  "find": "h1, h2, [role=\"heading\"]"
+                },
+                {
+                  "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "named": true
+                },
+                {
+                  "nth": 0
+                }
+              ],
+              "v": 1
+            }
+          ]
+        },
+        "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2w",
+        "key": "about.name",
+        "value": {
+          "selectors": [
+            "main h2"
+          ]
+        }
+      },
+      {
+        "base": {
+          "recipes": [
+            {
+              "from": "scope",
+              "steps": [
+                {
+                  "find": "p"
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "nth": 0
+                },
+                {
+                  "find": "[role=\"link\"]"
+                },
+                {
+                  "keep": "visible"
+                },
+                {
+                  "nth": 0
+                }
+              ],
+              "v": 1
+            }
+          ]
+        },
+        "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2w",
+        "key": "hr.person.name",
+        "value": {
+          "recipes": [
+            {
+              "from": "scope",
+              "steps": [
+                {
+                  "find": "h3"
+                },
+                {
+                  "named": true
+                },
+                {
+                  "max": 2,
+                  "up": "div"
+                },
+                {
+                  "has": "a[href*=\"/in/\"]"
+                },
+                {
+                  "links": "in"
+                }
+              ],
+              "v": 1
+            }
+          ]
+        }
+      },
+      {
+        "base": {
+          "selectors": [
+            ".jobs-search-results__list-item",
+            ".job-card-container",
+            ".job-card-list",
+            ".base-search-card",
+            "li"
+          ]
+        },
+        "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2w",
+        "key": "jobs.card",
+        "value": {
+          "selectors": [
+            "[data-view-name=\"job-card\"]",
+            ".jobs-search-results__list-item"
+          ]
+        }
+      }
+    ],
+    "trial": {
+      "fixed": [
+        {
+          "base": {
+            "recipes": [
+              {
+                "from": "main",
+                "steps": [
+                  {
+                    "find": "h1"
+                  },
+                  {
+                    "keep": "visible"
+                  }
+                ],
+                "v": 1
+              },
+              {
+                "from": "main",
+                "steps": [
+                  {
+                    "find": "[componentkey^=\"pages.topCard\"] h2"
+                  },
+                  {
+                    "keep": "visible"
+                  },
+                  {
+                    "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+                  }
+                ],
+                "v": 1
+              },
+              {
+                "from": "main",
+                "steps": [
+                  {
+                    "find": "h1, h2, [role=\"heading\"]"
+                  },
+                  {
+                    "outside": "aside, nav, header, [role=\"complementary\"], [role=\"navigation\"]"
+                  },
+                  {
+                    "keep": "visible"
+                  },
+                  {
+                    "named": true
+                  },
+                  {
+                    "nth": 0
+                  }
+                ],
+                "v": 1
+              }
+            ]
+          },
+          "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2x",
+          "key": "about.name",
+          "value": {
+            "recipes": [
+              {
+                "from": "main",
+                "steps": [
+                  {
+                    "find": "[componentkey^=\"org.header\"] h2"
+                  },
+                  {
+                    "keep": "visible"
+                  },
+                  {
+                    "nth": 0
+                  }
+                ],
+                "v": 1
+              }
+            ]
+          }
+        },
+        {
+          "base": {
+            "selectors": [
+              ".entity-result__title-text a[href]"
+            ]
+          },
+          "fix": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2x",
+          "key": "company.cardName",
+          "value": {
+            "selectors": [
+              "h3 a"
+            ]
+          }
+        }
+      ],
+      "id": "cfx_01jf8z3k4m5n6p7q8r9s0t1v2x",
+      "until": "2026-12-24T09:00:00Z"
+    },
+    "v": 1
+  },
+  "off": [
+    "connect"
+  ],
+  "version": 1001
+}

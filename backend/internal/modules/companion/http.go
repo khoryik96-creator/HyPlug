@@ -20,11 +20,18 @@ func (h *HTTP) GetCompanionPageLocations(ctx context.Context, _ api.GetCompanion
 	if err != nil {
 		return nil, err
 	}
+	out, err := toPageLocations(file, heal, off)
+	return api.GetCompanionPageLocations200JSONResponse(out), err
+}
+
+// toPageLocations is the answer a companion is given: what every one reads,
+// and what one from 1.26.0 heals with.
+func toPageLocations(file PageLocations, heal Heal, off []string) (api.CompanionPageLocations, error) {
 	served, err := toHeal(heal)
 	if err != nil {
-		return nil, err
+		return api.CompanionPageLocations{}, err
 	}
-	out := api.GetCompanionPageLocations200JSONResponse{Version: file.Version, Find: file.Find, Off: make([]api.CompanionAction, len(off)), Heal: served}
+	out := api.CompanionPageLocations{Version: file.Version, Find: file.Find, Off: make([]api.CompanionAction, len(off)), Heal: served}
 	for i, a := range off {
 		out.Off[i] = api.CompanionAction(a)
 	}

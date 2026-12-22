@@ -111,8 +111,8 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
       evidence: { failingPages: 2, rescuedPages: 0, workingPages: 0, reporters: 1 },
       changes: [{
         key: "about.name", before: [], after: [], foundBefore: 0, foundAfter: 1,
-        recipesBefore: [{ from: "main", steps: [{ find: "h1" }, { nth: 0 }] }],
-        recipesAfter: [{ from: "main", steps: [{ find: "p" }, { text: ["industry", "website"] }, { prev: "p" }] }],
+        recipesBefore: [{ v: 1, from: "main", steps: [{ find: "h1" }, { nth: 0 }] }],
+        recipesAfter: [{ v: 1, from: "main", steps: [{ find: "p" }, { text: ["industry", "website"] }, { prev: "p" }] }],
         results: [{ sample: "csm_1", kind: "failed", passed: true, found: 1 }, { sample: "csm_2", kind: "failed", passed: false, found: 0, check: "found nothing" }],
       }],
     })])));
@@ -159,7 +159,7 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
 
   it("writes every step of a recipe in plain words", () => {
     const all = recipeWords({
-      from: "scope",
+      v: 1, from: "scope",
       steps: [{ find: "span" }, { up: "li" }, { next: "div" }, { part: 1 }, { is: "p" }, { not: ".x" }, { inside: "main" }, { outside: "aside" }, { has: "a" },
         { textStarts: ["Current"] }, { links: "company" }, { keep: "visible" }, { named: true }, { outer: true }, { nth: -1 }, { nth: 2 }],
       value: [{ find: "p" }],
