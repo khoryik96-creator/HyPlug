@@ -8,13 +8,16 @@ import io
 from collections.abc import Sequence
 from typing import Any
 
-from PIL import Image, ImageDraw
+import pytest
+from PIL import Image, ImageDraw, ImageFont
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from hiringplug_ai.extraction import extract
+from hiringplug_ai.extraction import DEFAULT_LIMITS, extract, ocr
 from hiringplug_ai.extraction.grid_cells import Box, Word, grid
-from hiringplug_ai.extraction.ocr_grid import ReadWord, read_tables
+from hiringplug_ai.extraction.ocr import TesseractOcr
+from hiringplug_ai.extraction.ocr_grid import LARGER, ReadWord, read_tables
+from hiringplug_ai.extraction.ocr_ground import on_white
 
 ROWS = [
     ("Cover", "Executive", "Manager"),
@@ -119,9 +122,18 @@ def scan(
     return page, words
 
 
+def in_table(words: list[ReadWord]) -> list[ReadWord]:
+    """The words where Tesseract finds them: it is given the table alone, enlarged, 20 pixels of white
+    round it."""
+
+    def at(v: int, edge: int) -> int:
+        return round((v - edge) * LARGER) + 20
+
+    return [(w, sure, (at(a, 100), at(t, 200), at(b, 100), at(u, 200))) for w, sure, (a, t, b, u) in words]
+
+
 def read_scan(page: Image.Image, words: list[ReadWord], angle: float = 0) -> str | None:
-    # Tesseract is given the table alone, 20 pixels of white round it: its places are from there.
-    placed = [(w, sure, (a - 80, t - 180, b - 80, u - 180)) for w, sure, (a, t, b, u) in words]
+    placed = in_table(words)
     return read_tables(
         page.rotate(angle, fillcolor=255),
         lambda _: "Text beside the table",
@@ -169,7 +181,7 @@ def test_a_five_read_as_a_dollar_sign_is_put_right_but_not_among_dollars() -> No
 def test_a_columns_heading_is_read_again_on_its_own() -> None:
     # Among a whole table's words "Plan C" was read as "Plan": its figures were then taken for Plan J's.
     page, words = scan([("Cover", "Plan", "Plan J"), ("Clinic", "$20", "$40")])
-    placed = [(w, sure, (a - 80, t - 180, b - 80, u - 180)) for w, sure, (a, t, b, u) in words]
+    placed = in_table(words)
 
     def read(image: Any) -> list[ReadWord]:
         if image.width > 600:
@@ -179,3 +191,70 @@ def test_a_columns_heading_is_read_again_on_its_own() -> None:
     got = read_tables(page, lambda _: "", read)
     assert got is not None
     assert got.splitlines()[0] == "Cover | Plan C | Plan J"
+
+
+GRADES = [
+    ("Benefit", "Clerical", "Officer", "Manager"),
+    ("Annual leave", "12 days", "16 days", "21 days"),
+    ("Outpatient", "RM 800", "RM 1,200", "Unlimited"),
+    ("Child education", "60%", "60%", "80%"),
+]
+
+
+def picture(ground: str, ink: str, line: str = "black") -> bytes:
+    """A screenshot of a table by grade, its headings on a colour."""
+    font = ImageFont.load_default(size=16)
+    page = Image.new("RGB", (900, 240), "white")
+    draw = ImageDraw.Draw(page)
+    for r, row in enumerate(GRADES):
+        for i, cell in enumerate(row):
+            x, y = 20 + 210 * i, 20 + 44 * r
+            draw.rectangle((x, y, x + 210, y + 44), fill=ground if r == 0 else "white", outline=line)
+            draw.text((x + 12, y + 12), cell, font=font, fill=ink if r == 0 else "black")
+    out = io.BytesIO()
+    page.save(out, "PNG")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("ground", "ink", "line"),
+    [("#ffc000", "black", "black"), ("#1f4e79", "white", "black"), ("#5b9bd5", "black", "black")],
+)
+def test_the_grades_on_a_coloured_heading_row_are_read(ground: str, ink: str, line: str) -> None:
+    # The whole row was one dark patch: no cells, and the names of the grades lost. With as few words as
+    # this, the picture was not looked at for a table at all.
+    read = extract(picture(ground, ink, line), ocr=TesseractOcr(), limits=DEFAULT_LIMITS, grid=True)
+    assert (read.text or "").splitlines() == [" | ".join(row) for row in GRADES]
+
+
+def test_a_picture_with_no_colour_is_left_as_it_is() -> None:
+    page, _ = scan(ROWS)
+    assert on_white(page) is page
+
+
+def test_a_tables_words_are_read_enlarged() -> None:
+    # At their own size the first figure of a small "60%" was lost: "0%".
+    page, words = scan(ROWS)
+    asked: list[int] = []
+
+    def read(image: Any) -> list[ReadWord]:
+        asked.append(image.width)
+        return in_table(words) if len(asked) == 1 else []
+
+    assert "RM 9,000" in (read_tables(page, lambda _: "", read) or "")
+    assert asked[0] > 900 * 1.4, "the table is 900 pixels wide"
+
+
+def test_a_drawing_read_as_a_table_keeps_its_plain_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    # An infographic: its circles gave "cells" with as many words, but not the ones on it.
+    plain = "Maternity leave, marriage leave and flexible hours for every employee"
+    page = Image.new("L", (900, 600), 255)
+
+    def with_tables(cells: str) -> str:
+        monkeypatch.setattr(ocr, "read_tables", lambda *_: cells)
+        return TesseractOcr()._with_tables(page, plain, DEFAULT_LIMITS)
+
+    assert with_tables("farnity ehealth passes | enriched gifts atrer luliminy intfit caostocu") == plain
+    assert with_tables("[mark] | [mark]") == plain
+    table = "Maternity leave | marriage leave | flexible hours\nfor every employee | yes | yes"
+    assert with_tables(table) == table

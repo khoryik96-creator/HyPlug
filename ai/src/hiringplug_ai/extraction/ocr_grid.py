@@ -20,6 +20,7 @@ import numpy as np
 import numpy.typing as npt
 
 from .grid_cells import Box, Grid, Word, grid
+from .ocr_ground import on_white, runs
 
 PAGE = 595.0  # a page's width in points: pixels are measured by it
 RUN = 0.05  # a drawn line runs unbroken at least this share of the page's width
@@ -30,6 +31,7 @@ OPEN = 10  # times a line's own play: a column with no line on its outer side is
 SKEW = 3.0  # degrees a page may lie turned and still be put straight
 MARK = 60  # this many dark pixels in an empty cell are a mark, not dust
 READ_AGAIN = 20  # cells of a table read again on their own, at most: each is another run of Tesseract
+LARGER = 1.5  # times: a table's words are read enlarged, or a small "60%" is read "0%"
 UNREAD = "[mark]"  # what stands in a cell that is not a word: a tick, mostly (the AI is told)
 WORDS_SURE = 50.0  # Tesseract's confidence, of 100, that a letter or two are a word and no scrap of a line
 _QUOTED = re.compile(r"['\"\u2018\u2019\u201c\u201d]+[A-Z]")  # a grade: 'B'
@@ -40,28 +42,14 @@ ReadWord = tuple[str, float, tuple[int, int, int, int]]  # text, confidence, lef
 ReadWords = Callable[[Any], list[ReadWord]]
 
 
-def _runs(dark: Bits, length: int) -> Bits:
-    """The pixels in a row of at least `length` dark ones side by side."""
-    height, width = dark.shape
-    padded = np.zeros((height, width + 2), dtype=np.int8)
-    padded[:, 1:-1] = dark
-    steps = np.diff(padded, axis=1)
-    (rows, starts), (_, ends) = np.nonzero(steps == 1), np.nonzero(steps == -1)
-    long = (ends - starts) >= length
-    marks = np.zeros((height, width + 1), dtype=np.int32)
-    np.add.at(marks, (rows[long], starts[long]), 1)
-    np.add.at(marks, (rows[long], ends[long]), -1)
-    return np.asarray(np.cumsum(marks, axis=1)[:, :width] > 0)
-
-
 def _drawn(grey: npt.NDArray[np.uint8]) -> tuple[Bits, Bits]:
     """The lines drawn across and down the page."""
     paper = float(np.median(grey))
     dark = grey < max(min(paper - 40.0, 190.0), 60.0)
     width = grey.shape[1]
-    across, down = _runs(dark, int(width * RUN)), _runs(dark.T, int(width * RUN_DOWN)).T
+    across, down = runs(dark, int(width * RUN)), runs(dark.T, int(width * RUN_DOWN)).T
     thick = int(width / PAGE * THICK)  # a cell filled with a colour is dark both ways, and no line
-    return across & ~_runs(across.T, thick).T, down & ~_runs(down, thick)
+    return across & ~runs(across.T, thick).T, down & ~runs(down, thick)
 
 
 def _skew(across: Bits) -> float:
@@ -160,6 +148,7 @@ def read_tables(image: Any, read: Read, read_words: ReadWords) -> str | None:
     """The picture's text with its ruled tables as grids, or None when none is drawn in it."""
     from PIL import Image  # noqa: PLC0415
 
+    image = on_white(image)
     across, down = _drawn(np.asarray(image, dtype=np.uint8))
     if not _cells(across, down) and not across.any():
         return None
@@ -205,14 +194,17 @@ def _words_of(page: npt.NDArray[np.uint8], box: Pixels, read_words: ReadWords) -
 
     x0, y0, x1, y1 = box
     margin = 20  # white round it: Tesseract reads a word against the edge badly
-    piece = np.full((y1 - y0 + 2 * margin, x1 - x0 + 2 * margin), 255, dtype=np.uint8)
-    piece[margin:-margin, margin:-margin] = page[y0:y1, x0:x1]
+    larger = Image.fromarray(page[y0:y1, x0:x1]).resize(
+        (round((x1 - x0) * LARGER), round((y1 - y0) * LARGER)), Image.Resampling.LANCZOS
+    )
+    piece = Image.new("L", (larger.width + 2 * margin, larger.height + 2 * margin), 255)
+    piece.paste(larger, (margin, margin))
     words = []
-    for text, confidence, (a, t, b, u) in read_words(Image.fromarray(piece)):
+    for text, confidence, (a, t, b, u) in read_words(piece):
         said = _word(text, confidence)
         if said is not None:
-            left, top = a - margin + x0, t - margin + y0
-            words.append(Word(said, (left, top, left + b - a, top + u - t)))
+            left, top, right, bottom = ((v - margin) / LARGER for v in (a, t, b, u))
+            words.append(Word(said, (left + x0, top + y0, right + x0, bottom + y0)))
     return words
 
 

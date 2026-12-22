@@ -171,21 +171,22 @@ class TesseractOcr:
         def read(img: Any) -> str:
             return self._text(img, limits)
 
-        best = read(image)
+        best, upright = read(image), image
         best_score = word_score(best)
         if best_score >= ROTATION_RETRY_BELOW:
             return self._with_tables(image, best, limits) if grid else best
         for angle in (90, 180, 270):
             if time.monotonic() > deadline:
                 break
+            turned = image.rotate(angle, expand=True, fillcolor=255)
             try:
-                text = read(image.rotate(angle, expand=True, fillcolor=255))
+                text = read(turned)
             except OcrTimeoutError:
                 break
             score = word_score(text)
             if score >= max(ROTATION_RETRY_BELOW, best_score * 2):
-                best, best_score = text, score
-        return best
+                best, best_score, upright = text, score, turned
+        return self._with_tables(upright, best, limits) if grid else best  # a small table has few words
 
     def _text(self, image: Any, limits: Limits) -> str:
         import pytesseract  # noqa: PLC0415
@@ -232,7 +233,11 @@ class TesseractOcr:
             read = read_tables(image, lambda i: self._text(i, limits), lambda i: self._words(i, limits))
         except OcrTimeoutError:
             return plain
-        return read if read is not None and word_score(read) >= word_score(plain) * KEPT else plain
+        if read is None:
+            return plain
+        said, again = _said(plain), _said(read)
+        # The words themselves, not how many: an infographic read as a table gives as many others.
+        return read if again and len(said & again) >= len(said) * KEPT else plain
 
 
 # A page reading as fewer real-looking words than this is retried rotated.
@@ -243,6 +248,11 @@ _WORD = re.compile(r"^[A-Za-z][a-z]{2,}[,.:;]?$")
 def word_score(text: str) -> int:
     """How many tokens look like real words; OCR of a sideways page scores near zero."""
     return sum(1 for token in text.split() if _WORD.match(token))
+
+
+def _said(text: str) -> set[str]:
+    """The real-looking words of a text, small."""
+    return {token.lower().rstrip(",.:;") for token in text.split() if _WORD.match(token)}
 
 
 def _render(document: Any, number: int, limits: Limits) -> Any | None:

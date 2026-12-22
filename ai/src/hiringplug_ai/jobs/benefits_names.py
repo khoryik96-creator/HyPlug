@@ -149,6 +149,9 @@ _ALSO = {  # how a reading may say one in other words ("12 weeks, 4 of them unpa
     "Uniform": re.compile(r"\buniforms?\b", re.IGNORECASE),
     "Share options": re.compile(r"\b(?:ESOP|ESOS|RSUs?|shares?|stocks?|equity)\b", re.IGNORECASE),
     "Meals": re.compile(r"\b(?:meals?|lunch|snacks?|food|cafeteria|canteen)\b", re.IGNORECASE),
+    "Transport or travel": re.compile(
+        r"\b(?:travel\w*|transport\w*|vehicles?|petrol|fuel|taxis?|airfares?|km|kilomet\w+)\b", re.IGNORECASE
+    ),
     "Phone": re.compile(r"\b(?:tele|hand)?phones?\b", re.IGNORECASE),
     "Education support": re.compile(r"\b(?:education\w*|tuition|scholar\w*|study)\b", re.IGNORECASE),
     "Training support": re.compile(r"\b(?:training|courses?|learning)\b", re.IGNORECASE),

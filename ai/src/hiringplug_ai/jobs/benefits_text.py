@@ -41,6 +41,9 @@ _BENEFIT = re.compile(
     re.IGNORECASE,
 )
 _RUPEE = re.compile(r"`(?=\s?\d)")  # the rupee sign of a font from before it had one of its own
+# The ticks and crosses of Word's Wingdings fonts, which a file gives as characters of no meaning
+_TICKED = dict.fromkeys((0xF0FC, 0xF0FE, 0xF050, 0xF052), "\u2713")
+_SIGNS = _TICKED | dict.fromkeys((0xF0FB, 0xF0FD, 0xF04F, 0xF051), "\u2717")
 _TABLE = " | "
 _FIGURE = re.compile(r"\d")
 
@@ -56,12 +59,14 @@ class Source:
 
 def source_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Limits) -> Source:
     if content_type == "text/plain":
-        text = clean_text(as_cells(data.decode("utf-8", errors="replace")))  # a pasted table kept a table
+        text = clean_text(
+            as_cells(data.decode("utf-8", errors="replace").translate(_SIGNS))
+        )  # a pasted table kept a table
         return Source(text) if text.strip() else Source(error=NO_TEXT)
     result = extract(data, ocr=ocr, limits=limits, grid=True)  # a table: a row a line, its cells apart
     if result.status != "extracted":
         return Source(error=result.error or NO_TEXT)
-    text = _RUPEE.sub("\u20b9", result.text or "")
+    text = _RUPEE.sub("\u20b9", (result.text or "").translate(_SIGNS))
     pictured = _OCR in result.extractor
     if not text.strip() or (pictured and len(_WORD.findall(text)) < WORDS_LEAST):
         return Source(error=NO_TEXT)

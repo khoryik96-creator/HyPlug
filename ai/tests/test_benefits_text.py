@@ -12,6 +12,23 @@ from hiringplug_ai.jobs import benefits_text
 from hiringplug_ai.jobs.benefits_text import FROM_PICTURE, MAX_CHARS, NO_TEXT, PART_CHARS, in_parts, source_of
 
 
+def test_the_ticks_of_words_symbol_fonts_are_ticks(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A table of who gets which allowance: every tick came out as a character that means nothing.
+    table = "Unpaid leave | \uf050 | \uf04f\nStudy course | \uf0fc | \uf0fb"
+    read = "Unpaid leave | \u2713 | \u2717\nStudy course | \u2713 | \u2717"
+    assert source_of("text/plain", table.encode(), None, DEFAULT_LIMITS).text == read
+    result = Extraction("extracted", table, 1, "pdfplumber@1", [])
+    monkeypatch.setattr(benefits_text, "extract", lambda data, **options: result)
+    assert source_of("application/pdf", b"made up", None, DEFAULT_LIMITS).text == read
+
+
+def test_the_rupee_sign_of_an_old_font_is_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = Extraction("extracted", "Phone: up to ` 1,400 a month", 1, "pdfplumber@1", [])
+    monkeypatch.setattr(benefits_text, "extract", lambda data, **options: result)
+    read = source_of("application/pdf", b"made up", None, DEFAULT_LIMITS).text
+    assert read == "Phone: up to \u20b9 1,400 a month"
+
+
 def test_a_long_table_cut_in_two_keeps_its_heading_in_both() -> None:
     table = ["Cover | Plan 1 | Plan 2", *(f"Cover number {i} | RM {i}00 | RM {i}50" for i in range(1, 800))]
     parts, notes = in_parts("Benefits\n\n" + "\n".join(table))

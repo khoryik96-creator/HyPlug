@@ -89,3 +89,9 @@ def test_a_figure_is_read_where_it_stands_though_it_counts_days_elsewhere() -> N
     read = figures("At most 30 days; ages 26-30: RM50.00, 31-35: RM63.00")
     assert given(Fact("30 tahun", "year", 30), read)
     assert not given(Fact("40 tahun", "year", 40), read)
+
+
+def test_a_travel_claim_said_in_other_words_is_not_missing() -> None:
+    text = "Staff may claim mileage for client visits"
+    assert names_missing(text, ["Motor vehicle allowance: RM0.70 per kilometre"]) == []
+    assert [m.name for m in names_missing(text, ["Parking"])] == ["Transport or travel"]
