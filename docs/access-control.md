@@ -328,7 +328,8 @@ details get their own permissions.
 | `interviews:feedback` (on interviews you are on) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `emails:read` (emails sent about a candidate; one that shows salary only with `candidates.compensation:read`, unless Settings say everyone) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `emails:send` | ✓ | ✓ | ✓ | ✓ | | |
-| `emails.templates:manage` | ✓ | ✓ | ✓ | | | |
+| `emails.templates:create` (add email templates; add, change and delete their own WhatsApp templates, which nobody else sees, owners included) | ✓ | ✓ | ✓ | ✓ | | |
+| `emails.templates:manage` (change and delete the company's email templates) | ✓ | ✓ | | | | |
 | `placements:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `placements:manage` (record and change) | ✓ | ✓ | ✓ | | | |
 | `placements.fees:read`, `placements.fees:update` (salary and fee) | ✓ | ✓ | ✓ | | | |

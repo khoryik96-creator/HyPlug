@@ -9,7 +9,7 @@ import { allowDialogs, mockWhatsAppApi } from "./whatsAppTestApi";
 beforeAll(allowDialogs);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const all = ["emails:send", "notes:create", "pipeline:read", "emails.templates:create", "emails.templates:manage"];
+const all = ["emails:send", "notes:create", "pipeline:read", "emails.templates:create"];
 const siti = { kind: "candidate" as const, id: "cand_1", name: "Siti Aminah" };
 
 async function openWindow() {
@@ -106,10 +106,10 @@ describe("WhatsApp window: Save as template", () => {
     expect(text.value).toBe("Hi {{candidate.fullName}}! {{candidate.firstName}}, the {{job.title}} role at {{company.name}} near Sitiawan. {{sender.name}}");
     fireEvent.change(text, { target: { value: `${text.value} Thanks!` } });
 
-    // A name already used: the server says so, and the form stays.
+    // A name they already use: the form says so, and stays.
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Introduce a role" } });
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("already exists");
+    expect((await screen.findByRole("alert")).textContent).toContain("Name: you already have a WhatsApp template with this name");
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Role near home" } });
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
@@ -133,21 +133,28 @@ describe("WhatsApp window: Save as template", () => {
     expect(text.value).toBe("Hi {{candidate.firstName}}, I have a {{job.title}} role at {{company.name}}.");
   });
 
-  it("has no Save as template or Templates buttons without the template permissions", async () => {
-    mockWhatsAppApi(["emails:send", "notes:create", "pipeline:read"]);
+  it("says the template saved is one's own, for any candidate or contact", async () => {
+    mockWhatsAppApi(all);
+    fireEvent.change(await openWindow(), { target: { value: "Hi Siti" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as template" }));
+    const pane = await screen.findByRole("region", { name: "Save as template" });
+    expect(pane.textContent).toContain("so you can send it to any candidate or contact. It is your own template: only you see it.");
+    expect(pane.textContent).not.toContain("anyone");
+  });
+
+  // Their templates are their own, so changing the company's email templates
+  // (emails.templates:manage) gives nothing here: without emails.templates:create
+  // they still start from the starters.
+  it("has no Save as template or Templates buttons without emails.templates:create, and still offers the templates", async () => {
+    mockWhatsAppApi(["emails:send", "notes:create", "pipeline:read", "emails.templates:manage"]);
     await openWindow();
     await screen.findByLabelText("Job"); // permissions are loaded
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi Siti" } });
     expect(screen.queryByRole("button", { name: "Save as template" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Templates" })).toBeNull();
     expect(screen.getByLabelText("Insert field")).toBeTruthy();
-  });
-
-  it("offers Templates but not Save as template to someone who may only manage", async () => {
-    mockWhatsAppApi(["emails:send", "notes:create", "pipeline:read", "emails.templates:manage"]);
-    await openWindow();
-    expect(await screen.findByRole("button", { name: "Templates" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save as template" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Template"), { target: { value: "wtpl_1" } });
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Introduce a role"); });
   });
 });
 
@@ -159,7 +166,7 @@ describe("WhatsApp window: what the message still has", () => {
     fireEvent.change(screen.getByLabelText("Template"), { target: { value: "wtpl_1" } });
     expect(await screen.findByText(/Not filled in: \[job.title\]/)).toBeTruthy();
 
-    store.splice(0, 1); // deleted by someone else
+    store.splice(0, 1); // deleted in another tab
     await act(() => client.invalidateQueries({ queryKey: whatsAppTemplatesKey }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLSelectElement>("Template").value).toBe(""); });
     await waitFor(() => { expect(screen.getByLabelText("Message").hasAttribute("disabled")).toBe(false); });

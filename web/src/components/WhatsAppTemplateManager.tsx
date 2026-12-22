@@ -1,6 +1,6 @@
-// "Templates" in the WhatsApp window: add, change or rename, and delete the
-// company's WhatsApp templates without leaving the message (the same rights
-// as Settings › WhatsApp templates). The Template dropdown follows the changes.
+// "Templates" in the WhatsApp window: add, change or rename, and delete your
+// own WhatsApp templates without leaving the message (shown to those who may,
+// as in Settings › WhatsApp templates). The Template dropdown follows the changes.
 import { useState } from "react";
 
 import type { Schemas } from "../api/client";
@@ -14,11 +14,11 @@ type Template = Schemas["WhatsAppTemplate"];
 // Whether an open form is the one for this template.
 const formOf = (t: Template) => (e: Template | "new") => e !== "new" && e.id === t.id;
 
-export function WhatsAppTemplateManager({ canCreate, canManage, onBack }: { canCreate: boolean; canManage: boolean; onBack: () => void }) {
+export function WhatsAppTemplateManager({ onBack }: { onBack: () => void }) {
   const list = useWhatsAppTemplates();
   const { create, update, remove } = useWhatsAppTemplateChanges();
   // "new", or the template as it was when its form opened: its version goes
-  // with the change, so a change made meanwhile by someone else is not lost.
+  // with the change, so one made meanwhile in another tab is not lost.
   const [editing, setEditing] = useState<Template | "new" | null>(null);
   // A change done closes its own form only: another opened meanwhile keeps what is typed in it.
   const close = (which: (e: Template | "new") => boolean) => ({ onSuccess: () => { setEditing((e) => (e !== null && which(e) ? null : e)); } });
@@ -34,8 +34,9 @@ export function WhatsAppTemplateManager({ canCreate, canManage, onBack }: { canC
     <section className="whatsapp-pane" aria-label="Templates">
       <div className="row spread">
         <h4 tabIndex={-1}>Templates</h4>
-        {canCreate && editing !== "new" && <button type="button" onClick={() => { create.reset(); setEditing("new"); }}>Add a template</button>}
+        {editing !== "new" && <button type="button" onClick={() => { create.reset(); setEditing("new"); }}>Add a template</button>}
       </div>
+      <p className="muted small">Your own templates: only you see them.</p>
       <ErrorMessage error={list.error ?? remove.error} />
       {editing === "new" && (
         <div className="whatsapp-template" role="group" aria-label="New template">
@@ -53,12 +54,10 @@ export function WhatsAppTemplateManager({ canCreate, canManage, onBack }: { canC
             <>
               <div className="row spread">
                 <strong>{t.name}</strong>
-                {canManage && (
-                  <span className="row">
-                    <IconButton label="Change or rename" icon={<EditIcon />} className="icon-outline" disabled={busy} onClick={() => { update.reset(); setEditing(t); }} />
-                    <IconButton label="Delete" tip="Delete template" icon={<TrashIcon />} className="icon-outline" danger disabled={busy} onClick={() => { del(t); }} />
-                  </span>
-                )}
+                <span className="row">
+                  <IconButton label="Change or rename" icon={<EditIcon />} className="icon-outline" disabled={busy} onClick={() => { update.reset(); setEditing(t); }} />
+                  <IconButton label="Delete" tip="Delete template" icon={<TrashIcon />} className="icon-outline" danger disabled={busy} onClick={() => { del(t); }} />
+                </span>
               </div>
               <p className="whatsapp-bubble">{t.body}</p>
             </>

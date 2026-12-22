@@ -24,6 +24,11 @@ number is not the top one here.
 - Salaries said or typed in Swiss francs, yen, dirhams, won, Canadian dollars and about 50 more currencies are now read, by code, sign or name ("15,000 swiss francs"). If a word fits several, like "dollars", the call asks which one.
 - The same currencies are in every currency menu, and are read in job descriptions, receipts and searches ("under 8,000 CHF").
 
+## 1.253.20
+
+- Your WhatsApp templates are now yours alone: colleagues no longer see them, and you no longer see theirs. Everyone can change and delete their own, in Settings › WhatsApp templates or from the WhatsApp window.
+- If you used a template a colleague had saved, ask them for its words and save it as your own. Anyone with none starts with three.
+
 ## 1.253.18
 
 - Save on any call saves it once: Save turns off and says what it is doing, then you are back at the top of the candidate's or contact's profile, which says the call is saved. The call page no longer comes back empty. If you moved to another page meanwhile, you stay there.

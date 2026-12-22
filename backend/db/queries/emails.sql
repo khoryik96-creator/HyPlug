@@ -179,6 +179,8 @@ WHERE id = @id AND status = 'queued' AND delivery_attempted_at IS NULL;
 -- name: ReleaseEmailDelivery :exec
 UPDATE email SET delivery_attempted_at = NULL WHERE id = @id AND status = 'queued';
 
+-- WhatsApp templates are each person's own: the database shows and changes
+-- only the asker's (its own_template policy), so these need no other filter.
 -- name: ListWhatsAppTemplates :many
 SELECT * FROM whatsapp_template ORDER BY lower(name) LIMIT 200;
 
@@ -190,7 +192,8 @@ INSERT INTO whatsapp_template (tenant_id, name, body, created_by)
 VALUES (app_current_tenant(), @name, @body, app_current_user())
 RETURNING *;
 
--- The starter WhatsApp templates, added the first time a company opens them.
+-- The starter WhatsApp templates, added when a person with none opens their
+-- list. Two of their requests at once: the second waits, then adds nothing.
 -- name: SeedWhatsAppTemplate :exec
 INSERT INTO whatsapp_template (tenant_id, name, body, created_by)
 VALUES (app_current_tenant(), @name, @body, app_current_user())

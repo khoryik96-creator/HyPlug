@@ -1,8 +1,9 @@
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import type { Permission } from "./api/client";
 import { menu, resolve, ROUTES } from "./routes";
-import { RECRUITER } from "./test-utils";
+import { RECRUITER, testMe } from "./test-utils";
 
 const OWNERISH: Permission[] = [...RECRUITER, "pipeline:read", "settings:manage", "aiproviders:manage", "reports:read", "emails:send"];
 
@@ -42,6 +43,15 @@ describe("the route table", () => {
     const forOwner = resolve("#/ai-provider", OWNERISH).route;
     expect([forOwner.section, forOwner.permission]).toEqual(["ai-provider", "aiproviders:manage"]);
     expect(menu("settings", OWNERISH).filter((r) => r.section === "ai-provider")).toHaveLength(1);
+  });
+
+  it("lets whoever may add templates change their own WhatsApp ones; managing the company's email templates does not", () => {
+    const canEdit = (...permissions: Permission[]) => {
+      const { route, id } = resolve("#/whatsapp-templates", permissions);
+      return (route.render({ permissions, me: testMe(permissions), id }) as ReactElement<{ canEdit: boolean }>).props.canEdit;
+    };
+    expect(canEdit("emails:send", "emails.templates:create")).toBe(true);
+    expect(canEdit("emails:send", "emails.templates:manage")).toBe(false);
   });
 
   it("opens Settings › Pipeline stages with either of its rights (templates, or the categories alone)", () => {

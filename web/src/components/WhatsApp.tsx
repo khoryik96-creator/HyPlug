@@ -2,7 +2,8 @@
 // opened in the recruiter's own WhatsApp (a wa.me chat link) and kept as a
 // WhatsApp note on their timeline. Their details can be put in at the cursor,
 // a private link to a job's original JD or blind JD (WhatsApp carries no
-// files), the message saved as a template, and templates managed from the window.
+// files), the message saved as a template, and templates changed from the
+// window. The templates are the recruiter's own: nobody else sees them.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
@@ -76,8 +77,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
 }) {
   const cache = useQueryClient();
   const canPipeline = useCan("pipeline:read");
-  const canCreate = useCan("emails.templates:create");
-  const canManage = useCan("emails.templates:manage");
+  const canEditTemplates = useCan("emails.templates:create"); // their own: without it they use their starters
   const [view, setView] = useState<"message" | "save" | "templates">("message");
   const [saved, setSaved] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
@@ -105,7 +105,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
   });
   const text = edited ?? draft.data?.text ?? "";
   const source = templates.data?.items.find((t) => t.id === templateId);
-  // A template deleted (here or by someone else) sets the dropdown back to
+  // A template deleted (here or in another tab) sets the dropdown back to
   // Blank message once the list loads without it; the message stays as it is.
   if (templateId && templates.data && !source) {
     setTemplateId("");
@@ -164,7 +164,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
               // Saved after the pane was left: the confirmation still shows, without changing the pane.
               onSaved={(name) => { setSaved(name); setView((v) => (v === "save" ? "message" : v)); }} />
           ) : (
-            <WhatsAppTemplateManager canCreate={canCreate} canManage={canManage} onBack={back} />
+            <WhatsAppTemplateManager onBack={back} />
           )}
         </div>
       </Dialog>
@@ -201,8 +201,8 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
         </label>
         <div className="row full whatsapp-tools">
           <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={insert} />
-          {canCreate && <button ref={saveButton} type="button" className="doc-btn" disabled={!text.trim()} onClick={() => { open("save"); }}><PlusIcon /> Save as template</button>}
-          {(canCreate || canManage) && <button ref={templatesButton} type="button" className="doc-btn" onClick={() => { open("templates"); }}><TextIcon /> Templates</button>}
+          {canEditTemplates && <button ref={saveButton} type="button" className="doc-btn" disabled={!text.trim()} onClick={() => { open("save"); }}><PlusIcon /> Save as template</button>}
+          {canEditTemplates && <button ref={templatesButton} type="button" className="doc-btn" onClick={() => { open("templates"); }}><TextIcon /> Templates</button>}
           <button type="button" className="doc-btn" aria-expanded={pickingJd} disabled={draft.isPending} onClick={() => { setPickingJd(!pickingJd); }}><LinkIcon /> JD link</button>
         </div>
         {pickingJd && <div className="full"><JobFilePicker jobId={appJob} action="Link to" busy={jdLink.isPending} error={jdLink.error}

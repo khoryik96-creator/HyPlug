@@ -9,7 +9,7 @@ import { allowDialogs, hold, mockWhatsAppApi } from "./whatsAppTestApi";
 beforeAll(allowDialogs);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const all = ["emails:send", "notes:create", "pipeline:read", "emails.templates:create", "emails.templates:manage"];
+const all = ["emails:send", "notes:create", "pipeline:read", "emails.templates:create"];
 const siti = { kind: "candidate" as const, id: "cand_1", name: "Siti Aminah" };
 const templateNames = () => within(screen.getByLabelText("Template")).getAllByRole("option").map((o) => o.textContent);
 
@@ -66,11 +66,11 @@ describe("WhatsApp window: Templates", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Change or rename" }));
     fireEvent.change(within(row).getByLabelText("Message"), { target: { value: "Hello {{candidate.firstName}}" } });
 
-    // Someone else changes it in Settings; coming back to the tab loads the list again.
-    store.splice(0, 1, { id: "wtpl_1", version: 2, name: "Introduce a role", body: "Their change", createdAt: "", updatedAt: "" });
-    store.push({ id: "wtpl_2", version: 1, name: "Theirs", body: "Hello", createdAt: "", updatedAt: "" });
+    // They change it in Settings in another tab; coming back to this one loads the list again.
+    store.splice(0, 1, { id: "wtpl_1", version: 2, name: "Introduce a role", body: "Changed in another tab", createdAt: "", updatedAt: "" });
+    store.push({ id: "wtpl_2", version: 1, name: "Added since", body: "Hello", createdAt: "", updatedAt: "" });
     await act(() => client.invalidateQueries({ queryKey: whatsAppTemplatesKey }));
-    expect(await screen.findByRole("group", { name: "Theirs" })).toBeTruthy(); // the list has loaded again
+    expect(await screen.findByRole("group", { name: "Added since" })).toBeTruthy(); // the list has loaded again
 
     fireEvent.click(within(row).getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
@@ -132,19 +132,14 @@ describe("WhatsApp window: Templates", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Introduce a role");
   });
 
-  it("shows no Change or Delete without emails.templates:manage, and no Add without emails.templates:create", async () => {
+  it("says the templates are one's own, and adds, changes and deletes with emails.templates:create alone", async () => {
     mockWhatsAppApi(["emails:send", "notes:create", "emails.templates:create"]);
     const pane = await openTemplates();
+    expect(within(pane).getByText("Your own templates: only you see them.")).toBeTruthy();
     const row = await within(pane).findByRole("group", { name: "Introduce a role" });
-    expect(within(row).queryByRole("button", { name: "Change or rename" })).toBeNull();
-    expect(within(row).queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(within(row).getByRole("button", { name: "Change or rename" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Delete" })).toBeTruthy();
     expect(within(pane).getByRole("button", { name: "Add a template" })).toBeTruthy();
-    cleanup();
-
-    mockWhatsAppApi(["emails:send", "notes:create", "emails.templates:manage"]);
-    const managing = await openTemplates();
-    expect(await within(managing).findByRole("button", { name: "Change or rename" })).toBeTruthy();
-    expect(within(managing).queryByRole("button", { name: "Add a template" })).toBeNull();
   });
 
   it("closes only the form a change belonged to, keeping what is typed in another", async () => {
@@ -176,7 +171,7 @@ describe("WhatsApp window: Templates", () => {
     expect(within(row).getByLabelText<HTMLTextAreaElement>("Message").value).toBe("Typed again");
   });
 
-  it("sets the dropdown back to Blank message when the chosen template is deleted after leaving the pane, or by someone else", async () => {
+  it("sets the dropdown back to Blank message when the chosen template is deleted after leaving the pane, or in another tab", async () => {
     const { post, del, store } = mockWhatsAppApi(all);
     const { client } = renderWithClient(<WhatsAppDialog subject={siti} onClose={vi.fn()} />);
     expect(await screen.findByText("To phone +60123456789")).toBeTruthy();
@@ -194,16 +189,16 @@ describe("WhatsApp window: Templates", () => {
     await waitFor(() => { expect(lastDraft()?.templateId).toBeUndefined(); }); // no later draft asks for the deleted template
     expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Introduce a role");
 
-    // Someone else deletes the chosen template; the list loads again.
-    store.push({ id: "wtpl_9", version: 1, name: "Theirs", body: "Hello", createdAt: "", updatedAt: "" });
+    // The chosen template is deleted in another tab; the list loads again.
+    store.push({ id: "wtpl_9", version: 1, name: "Added since", body: "Hello", createdAt: "", updatedAt: "" });
     await act(() => client.invalidateQueries({ queryKey: whatsAppTemplatesKey }));
-    await waitFor(() => { expect(templateNames()).toEqual(["Blank message", "Theirs"]); });
+    await waitFor(() => { expect(templateNames()).toEqual(["Blank message", "Added since"]); });
     fireEvent.change(screen.getByLabelText("Template"), { target: { value: "wtpl_9" } });
-    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Theirs"); });
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Added since"); });
     store.splice(0, store.length);
     await act(() => client.invalidateQueries({ queryKey: whatsAppTemplatesKey }));
     await waitFor(() => { expect(lastDraft()?.templateId).toBeUndefined(); });
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Theirs");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("From Added since");
   });
 
   it("still says a template was saved when the pane was left while it was saving", async () => {
