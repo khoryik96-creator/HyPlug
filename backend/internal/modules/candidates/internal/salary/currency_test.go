@@ -151,3 +151,14 @@ func TestAFigureIsReadWithItsSignAndGroupsAsWritten(t *testing.T) {
 		assert.Equal(t, "MYR", Calculate(raw, "", DefaultRules(), "MYR").CurrentCurrency, raw)
 	}
 }
+
+func TestThePartsAfterTheBasicSalaryAreShownInItsCurrency(t *testing.T) {
+	for in, want := range map[string]string{
+		"200k pakistani rupees + 20k rupees allowance": "PKR 200,000 + PKR 20,000 fixed allowance per month",
+		"SGD 16k + 400 allowance":                      "SGD 16,000 + SGD 400 fixed allowance per month",
+		"SGD 16,000 + 400 allowance, 2 months notice":  "SGD 16,000 per month + SGD 400 fixed allowance, 2 months notice",
+		"SGD 16k + RM 400 allowance":                   "SGD 16,000 + RM 400 fixed allowance per month",
+	} {
+		assert.Equal(t, want, FormatBreakdown(in, "MYR", "month"), in)
+	}
+}

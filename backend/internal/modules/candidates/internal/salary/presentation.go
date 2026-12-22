@@ -83,6 +83,9 @@ func breakdown(raw, currency, period string) string {
 	parts := strings.FieldsFunc(componentPlus(withPluses(raw)), separator)
 	for i, part := range parts {
 		parts[i] = displayComponent(strings.TrimSpace(part), currency, i == 0)
+		if i == 0 {
+			currency = partsCurrency(part, currency)
+		}
 	}
 	result := strings.Join(parts, " + ")
 	base := ""
@@ -144,6 +147,7 @@ func withRemark(raw, currency, period string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	currency = partsCurrency(fields[0], currency)
 	first := []string{amount + rest}
 	for _, part := range fields[1:] {
 		if part = strings.TrimSpace(part); part != "" {

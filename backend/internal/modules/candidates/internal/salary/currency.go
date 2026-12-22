@@ -96,6 +96,15 @@ func withFigure(t string, first int, f currencies.Found) bool {
 	return f.From < first || !strings.ContainsAny(t[first:f.From], "+;\n") && !ownFigureRE.MatchString(t[f.To:])
 }
 
+// partsCurrency is the currency of the parts after the basic salary that name
+// none of their own: the basic salary's, as they are added up.
+func partsCurrency(base, chosen string) string {
+	if code := Currency(base, chosen); code != "" {
+		return code
+	}
+	return chosen
+}
+
 // unclearCurrency asks which currency is meant by a word several countries use
 // ("kroner", "dollars"), rather than leave the figure in ringgit unsaid.
 func unclearCurrency(out *Result, word string) {
