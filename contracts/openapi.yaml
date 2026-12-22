@@ -550,7 +550,7 @@ x-error-codes:
     module: shortlists
     status: 422
     description: |
-      The CV chosen for a candidate cannot go to a client: it is not a formatted CV made by HyPlug, it includes the salary, or it shows the candidate's email or phone. `details.candidateId` names them.
+      The CV chosen for a candidate cannot go to a client: it is not one of their CVs (or no longer: it was deleted or moved to the Bin), or it was made with the salary, which the user may not see. `details.candidateId` names them.
   SHORTLIST_DO_NOT_CONTACT:
     module: shortlists
     status: 422
@@ -12926,7 +12926,7 @@ paths:
       tags: [shortlists]
       summary: Make a link to some of the job's candidates for the client (the address is in the answer only)
       description: >
-        Each candidate must be on this job (not rejected or withdrawn), must not have withdrawn consent, and comes with one of their formatted CVs that has no salary and shows no email or phone. With `emailHiringContact` the link is also emailed to the job's hiring contact (needs emails:send).
+        Each candidate must be on this job (not rejected or withdrawn), must not have withdrawn consent, and comes with any one of their CVs that listClientCvs gives. With `emailHiringContact` the link is also emailed to the job's hiring contact (needs emails:send).
 
       x-permission: shortlists:share
       requestBody:
@@ -12949,6 +12949,26 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/candidates/{candidateId}/client-cvs:
+    parameters:
+      - $ref: '#/components/parameters/CandidateIdPath'
+    get:
+      operationId: listClientCvs
+      tags: [shortlists]
+      summary: The candidate's CVs that may go on a client link, with what each one itself shows
+      description: >
+        Every CV of theirs, in the order to offer them: made by HyPlug blind, then with the name, then edited in HyPlug, then uploaded (the main CV first, then the newest). Never a reference file, one in the Bin, or one the user may not open (made with the salary, for those who may not see salaries). Making a link takes exactly these.
+
+      x-permission: shortlists:share
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientCvList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/client-shortlists/{shortlistId}/revoke:
     parameters:
       - $ref: '#/components/parameters/ClientShortlistIdPath'
@@ -13052,7 +13072,10 @@ paths:
     get:
       operationId: getPublicClientShortlistCv
       tags: [shortlists]
-      summary: The candidate's CV as the recruiter chose it (PDF when there is one, else the Word file)
+      summary: The candidate's CV as the recruiter chose it (a Word file's PDF copy when there is one, else the file itself)
+      description: >
+        Always an attachment, named after the label with the real file's ending. Not found once the CV was deleted or moved to the Bin.
+
       x-permission: public
       security: []
       responses:
@@ -14759,7 +14782,7 @@ components:
     SalaryViewKind:
       type: string
       description: >
-        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note), jobadder (a JobAdder archive person's page with their pay).
+        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
 
       enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link, jobadder]
     SalaryView:
@@ -27037,13 +27060,76 @@ components:
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
         documentId:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]
-          description: One of the candidate's formatted CVs (blind or with the name).
+          description: One of the candidate's CVs that listClientCvs gives.
+        hideName:
+          type: boolean
+          description: >
+            Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate's name beside the CV. Left out: hidden unless the CV's own text shows the name. A blind CV made by HyPlug always has the reference, whatever this says.
+
         note: {type: string, maxLength: 1000, description: "Your words about the candidate, shown to the client."}
         noteHasSalary:
           type: boolean
           description: >
             Whether the note holds the candidate's salary (added with "Add a detail"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link).
 
+    ClientCvKind:
+      type: string
+      description: >
+        How the CV came to be: blind or formatted (made by HyPlug, without or with the name), edited (an uploaded one, edited in HyPlug) or uploaded.
+
+      enum: [blind, formatted, edited, uploaded]
+    ClientCvShows:
+      type: object
+      description: >
+        What the CV's own text shows of the candidate. A false is only sure when the CV could be checked (`checked`).
+
+      required: [name, email, phone, linkedIn, salary]
+      properties:
+        name: {type: boolean}
+        email: {type: boolean}
+        phone: {type: boolean}
+        linkedIn: {type: boolean, description: Their LinkedIn profile.}
+        salary: {type: boolean, description: "Their salary: made with it by HyPlug, or an amount beside a salary word in the text."}
+    ClientCv:
+      type: object
+      required: [documentId, fileName, kind, source, contentType, pdfStatus, main, createdAt, shows, checked, hidesName]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        fileName: {type: string}
+        kind: {$ref: '#/components/schemas/ClientCvKind'}
+        source: {$ref: '#/components/schemas/DocumentSource'}
+        contentType: {type: string}
+        pdfStatus:
+          description: A Word file's PDF copy, which the client gets once it is ready; null when there is none.
+          allOf: [{$ref: '#/components/schemas/PdfStatus'}]
+          nullable: true
+        main: {type: boolean, description: "The candidate's main CV."}
+        createdAt: {type: string, format: date-time}
+        shows: {$ref: '#/components/schemas/ClientCvShows'}
+        checked:
+          type: boolean
+          description: >
+            False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan). A Word upload's page footers and its links' addresses are not in its text.
+
+        hidesName:
+          type: boolean
+          description: >
+            Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV's own text does not show the name.
+
+    ClientCvList:
+      type: object
+      required: [reference, suggestedId, items]
+      properties:
+        reference: {type: string, description: 'What the client sees instead of the name: "Candidate C-4F2K9Q".'}
+        suggestedId:
+          description: >
+            The one to choose unless the recruiter picks another: the best formatted one, else their main or newest CV; null when they have none.
+
+          allOf: [{$ref: '#/components/schemas/DocumentId'}]
+          nullable: true
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ClientCv'}
     ClientShortlistCreated:
       type: object
       required: [shortlist, url]
@@ -27070,15 +27156,24 @@ components:
           items: {$ref: '#/components/schemas/ClientShortlistCandidate'}
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt, changedFrom]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, cvFileName, note, noteHidden, decision, comment, answeredAt, changedFrom]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         candidateName: {type: string}
-        label: {type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'}
-        blind: {type: boolean}
-        documentId: {$ref: '#/components/schemas/DocumentId'}
+        label: {type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV, or when their name is hidden.'}
+        blind: {type: boolean, description: A blind CV made by HyPlug.}
+        documentId:
+          description: The CV the client sees; null once it was deleted for good.
+          allOf: [{$ref: '#/components/schemas/DocumentId'}]
+          nullable: true
+        cvFileName:
+          type: string
+          nullable: true
+          description: >
+            The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).
+
         note: {type: string, nullable: true, description: "Null when there is none, or when it is hidden from you (noteHidden)."}
         noteHidden: {type: boolean, description: "The note holds the candidate's salary, which you may not see: it is left out."}
         decision:
@@ -27126,9 +27221,14 @@ components:
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         label: {type: string}
-        blind: {type: boolean}
+        blind: {type: boolean, description: A blind CV made by HyPlug.}
         note: {type: string, nullable: true}
-        cvFileName: {type: string, nullable: true, description: "The name the CV downloads as (the label, never the stored file name)."}
+        cvFileName:
+          type: string
+          nullable: true
+          description: >
+            The name the CV downloads as (the label with the file's ending, never the stored file name); null when the CV is no longer available (deleted or moved to the Bin since).
+
         decision:
           allOf: [{$ref: '#/components/schemas/ClientShortlistDecision'}]
           nullable: true
@@ -28848,6 +28948,6 @@ x-modules:
   - name: settings
     description: 'Main settings. Dropdown lists a company can change (owners and admins): every option can be renamed, reordered, hidden and deleted, those that come with the app too; open lists (candidate source, notice period, the calls'' questions...) take new options, fixed lists (work type, work arrangement) do not, because other systems (job boards, Google for Jobs) need their values. An option deleted that comes with the app or that records still have is kept, marked removed: not offered, but the records show its name, and it can be brought back. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
-    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
+    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with any one of their CVs (one HyPlug made, blind or with the name, one edited in HyPlug, or one uploaded, their own included), and gets a link to send the client (copied, or emailed to the job''s hiring contact). Before the link is made the recruiter is told what each CV itself shows: the name, email, phone, LinkedIn profile or salary (listClientCvs). The client needs no account: the link opens a page with only those candidates and CVs. The page itself never has the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links. A salary in a note, or in a CV made with it, counts as a salary shown when the link is made. The client approves or rejects each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
   - name: today
     description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item).'

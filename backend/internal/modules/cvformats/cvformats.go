@@ -76,6 +76,9 @@ type Deps struct {
 	// Files reads a document's file, to check it before it goes to a client
 	// (documents module; NOT_FOUND when the user may not see it).
 	Files interface {
+		// CandidateCVs are a candidate's CVs that are not in the Bin, newest
+		// first, with their text; with onlyID, only that one of theirs.
+		CandidateCVs(ctx context.Context, tx pgx.Tx, candidateID, onlyID string) ([]CandidateCV, error)
 		FormattedFile(ctx context.Context, tx pgx.Tx, documentID string) (FormattedFile, error)
 		// FormattedOwner is whose a document is and its source, without its file.
 		FormattedOwner(ctx context.Context, tx pgx.Tx, documentID string) (candidateID, source string, err error)

@@ -33,7 +33,8 @@ type Page struct {
 
 // PublicCandidate is a candidate as the client sees them.
 type PublicCandidate struct {
-	ID, Label, CVFileName   string
+	ID, Label               string
+	CVFileName              *string // nil: the CV was deleted or binned since
 	Blind                   bool
 	Note, Decision, Comment *string
 	AnsweredAt              *time.Time
@@ -71,6 +72,10 @@ func (s *Service) page(ctx context.Context, tx pgx.Tx, agency string, row store.
 	if err != nil {
 		return Page{}, err
 	}
+	cvs, err := s.cvNames(ctx, tx, items)
+	if err != nil {
+		return Page{}, err
+	}
 	for _, it := range items {
 		no, err := s.deps.Consent.DoNotContact(ctx, tx, it.CandidateID)
 		if err != nil {
@@ -79,14 +84,15 @@ func (s *Service) page(ctx context.Context, tx pgx.Tx, agency string, row store.
 		if no {
 			continue
 		}
-		stored, err := s.deps.CVs.FileName(ctx, tx, it.DocumentID) // the PDF, or the Word file while it has none
-		if err != nil {
-			return Page{}, err
-		}
-		out.Candidates = append(out.Candidates, PublicCandidate{
-			ID: it.ID, Label: it.Label, CVFileName: CVFileName(it.Label, stored), Blind: it.Blind, Note: it.Note,
+		c := PublicCandidate{
+			ID: it.ID, Label: it.Label, Blind: it.Blind, Note: it.Note,
 			Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt, ChangeableUntil: ChangeableUntil(it.AnsweredAt, now),
-		})
+		}
+		if cv, ok := cvs[deref(it.DocumentID)]; ok { // else gone since: only this candidate says so
+			name := CVFileName(it.Label, cv.ClientType)
+			c.CVFileName = &name
+		}
+		out.Candidates = append(out.Candidates, c)
 	}
 	return out, nil
 }
@@ -167,7 +173,8 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, hash, itemID string) (sto
 	return row, it, err
 }
 
-// CV returns a candidate's CV for the client, named by the label.
+// CV returns a candidate's CV for the client, named by the label; not found
+// once it was deleted or moved to the Bin.
 func (s *Service) CV(ctx context.Context, token, itemID, client string) (CVFile, error) {
 	if !s.limiter.Allow(client) {
 		return CVFile{}, tooMany()
@@ -182,12 +189,12 @@ func (s *Service) CV(ctx context.Context, token, itemID, client string) (CVFile,
 		if err != nil {
 			return err
 		}
-		f, err := s.deps.CVs.File(ctx, tx, it.DocumentID)
-		if err != nil {
-			return err
+		if it.DocumentID == nil {
+			return apperr.NotFound("CV")
 		}
-		out = CVFile{FileName: CVFileName(it.Label, f.FileName), Data: f.Data}
-		return nil
+		out, err = s.deps.CVs.File(ctx, tx, *it.DocumentID)
+		out.Name = CVFileName(it.Label, out.ContentType)
+		return err
 	})
 	return out, err
 }

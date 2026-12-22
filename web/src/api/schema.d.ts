@@ -8435,9 +8435,31 @@ export interface paths {
         put?: never;
         /**
          * Make a link to some of the job's candidates for the client (the address is in the answer only)
-         * @description Each candidate must be on this job (not rejected or withdrawn), must not have withdrawn consent, and comes with one of their formatted CVs that has no salary and shows no email or phone. With `emailHiringContact` the link is also emailed to the job's hiring contact (needs emails:send).
+         * @description Each candidate must be on this job (not rejected or withdrawn), must not have withdrawn consent, and comes with any one of their CVs that listClientCvs gives. With `emailHiringContact` the link is also emailed to the job's hiring contact (needs emails:send).
          */
         post: operations["createClientShortlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/candidates/{candidateId}/client-cvs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidateId: components["parameters"]["CandidateIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The candidate's CVs that may go on a client link, with what each one itself shows
+         * @description Every CV of theirs, in the order to offer them: made by HyPlug blind, then with the name, then edited in HyPlug, then uploaded (the main CV first, then the newest). Never a reference file, one in the Bin, or one the user may not open (made with the salary, for those who may not see salaries). Making a link takes exactly these.
+         */
+        get: operations["listClientCvs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8522,7 +8544,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The candidate's CV as the recruiter chose it (PDF when there is one, else the Word file) */
+        /**
+         * The candidate's CV as the recruiter chose it (a Word file's PDF copy when there is one, else the file itself)
+         * @description Always an attachment, named after the label with the real file's ending. Not found once the CV was deleted or moved to the Bin.
+         */
         get: operations["getPublicClientShortlistCv"];
         put?: never;
         post?: never;
@@ -9428,7 +9453,7 @@ export interface components {
             to?: string;
         };
         /**
-         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note), jobadder (a JobAdder archive person's page with their pay).
+         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
          * @enum {string}
          */
         SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link" | "jobadder";
@@ -18552,12 +18577,54 @@ export interface components {
         };
         ClientShortlistPick: {
             applicationId: components["schemas"]["ApplicationId"];
-            /** @description One of the candidate's formatted CVs (blind or with the name). */
+            /** @description One of the candidate's CVs that listClientCvs gives. */
             documentId: components["schemas"]["DocumentId"];
+            /** @description Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate's name beside the CV. Left out: hidden unless the CV's own text shows the name. A blind CV made by HyPlug always has the reference, whatever this says. */
+            hideName?: boolean;
             /** @description Your words about the candidate, shown to the client. */
             note?: string;
             /** @description Whether the note holds the candidate's salary (added with "Add a detail"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link). */
             noteHasSalary?: boolean;
+        };
+        /**
+         * @description How the CV came to be: blind or formatted (made by HyPlug, without or with the name), edited (an uploaded one, edited in HyPlug) or uploaded.
+         * @enum {string}
+         */
+        ClientCvKind: "blind" | "formatted" | "edited" | "uploaded";
+        /** @description What the CV's own text shows of the candidate. A false is only sure when the CV could be checked (`checked`). */
+        ClientCvShows: {
+            name: boolean;
+            email: boolean;
+            phone: boolean;
+            /** @description Their LinkedIn profile. */
+            linkedIn: boolean;
+            /** @description Their salary: made with it by HyPlug, or an amount beside a salary word in the text. */
+            salary: boolean;
+        };
+        ClientCv: {
+            documentId: components["schemas"]["DocumentId"];
+            fileName: string;
+            kind: components["schemas"]["ClientCvKind"];
+            source: components["schemas"]["DocumentSource"];
+            contentType: string;
+            /** @description A Word file's PDF copy, which the client gets once it is ready; null when there is none. */
+            pdfStatus: components["schemas"]["PdfStatus"] | null;
+            /** @description The candidate's main CV. */
+            main: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            shows: components["schemas"]["ClientCvShows"];
+            /** @description False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan). A Word upload's page footers and its links' addresses are not in its text. */
+            checked: boolean;
+            /** @description Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV's own text does not show the name. */
+            hidesName: boolean;
+        };
+        ClientCvList: {
+            /** @description What the client sees instead of the name: "Candidate C-4F2K9Q". */
+            reference: string;
+            /** @description The one to choose unless the recruiter picks another: the best formatted one, else their main or newest CV; null when they have none. */
+            suggestedId: components["schemas"]["DocumentId"] | null;
+            items: components["schemas"]["ClientCv"][];
         };
         ClientShortlistCreated: {
             shortlist: components["schemas"]["ClientShortlist"];
@@ -18592,10 +18659,14 @@ export interface components {
             applicationId: components["schemas"]["ApplicationId"];
             candidateId: components["schemas"]["CandidateId"];
             candidateName: string;
-            /** @description The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV. */
+            /** @description The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV, or when their name is hidden. */
             label: string;
+            /** @description A blind CV made by HyPlug. */
             blind: boolean;
-            documentId: components["schemas"]["DocumentId"];
+            /** @description The CV the client sees; null once it was deleted for good. */
+            documentId: components["schemas"]["DocumentId"] | null;
+            /** @description The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available). */
+            cvFileName: string | null;
             /** @description Null when there is none, or when it is hidden from you (noteHidden). */
             note: string | null;
             /** @description The note holds the candidate's salary, which you may not see: it is left out. */
@@ -18633,9 +18704,10 @@ export interface components {
         PublicShortlistCandidate: {
             id: components["schemas"]["ClientShortlistCandidateId"];
             label: string;
+            /** @description A blind CV made by HyPlug. */
             blind: boolean;
             note: string | null;
-            /** @description The name the CV downloads as (the label, never the stored file name). */
+            /** @description The name the CV downloads as (the label with the file's ending, never the stored file name); null when the CV is no longer available (deleted or moved to the Bin since). */
             cvFileName: string | null;
             decision: components["schemas"]["ClientShortlistDecision"] | null;
             comment: string | null;
@@ -34965,6 +35037,31 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listClientCvs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidateId: components["parameters"]["CandidateIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCvList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     revokeClientShortlist: {

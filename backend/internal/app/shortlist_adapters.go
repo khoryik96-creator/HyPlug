@@ -5,8 +5,6 @@ package app
 
 import (
 	"context"
-	"path/filepath"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -92,30 +90,38 @@ type shortlistCVs struct {
 	documents *documents.Module
 }
 
-func (a shortlistCVs) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID, documentID string) (shortlists.ClientCV, string, error) {
-	cv, reason, err := a.cvformats.ForClient(ctx, tx, p, candidateID, documentID)
-	return shortlists.ClientCV{Blind: cv.Blind, Reference: cv.Reference}, reason, err
+func (a shortlistCVs) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID, onlyID string) (shortlists.ClientCVs, error) {
+	cvs, err := a.cvformats.ForClient(ctx, tx, p, candidateID, onlyID)
+	out := shortlists.ClientCVs{Reference: cvs.Reference, SalaryHeld: cvs.SalaryHeld, Items: make([]shortlists.ClientCV, len(cvs.Items))}
+	for i, cv := range cvs.Items {
+		out.Items[i] = shortlists.ClientCV{
+			ID: cv.ID, Kind: cv.Kind, Source: cv.Source, FileName: cv.FileName, ContentType: cv.ContentType, PdfStatus: cv.PdfStatus,
+			Main: cv.Main, CreatedAt: cv.CreatedAt, Shows: shortlists.Shows(cv.Shows), WithSalary: cv.WithSalary, Checked: cv.Checked,
+		}
+	}
+	return out, err
 }
 
-// File is the CV's PDF when it has one, else the Word file.
+func (a shortlistCVs) EnsurePDF(ctx context.Context, tx pgx.Tx, tenantID, documentID string) error {
+	return a.documents.EnsurePDF(ctx, tx, tenantID, documentID)
+}
+
+// File is the CV's PDF copy when it has one, else its file.
 func (a shortlistCVs) File(ctx context.Context, tx pgx.Tx, documentID string) (shortlists.CVFile, error) {
 	d, data, err := a.documents.CVFile(ctx, tx, documentID, true)
 	if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND {
 		d, data, err = a.documents.CVFile(ctx, tx, documentID, false)
 	}
-	return shortlists.CVFile{FileName: d.FileName, Data: data}, err
+	return shortlists.CVFile{ContentType: d.ContentType, Data: data}, err
 }
 
-// FileName is the name File would give: the PDF's when it is made.
-func (a shortlistCVs) FileName(ctx context.Context, tx pgx.Tx, documentID string) (string, error) {
-	d, _, err := a.documents.SourceCV(ctx, tx, documentID)
-	if err != nil {
-		return "", err
+func (a shortlistCVs) Names(ctx context.Context, tx pgx.Tx, documentIDs []string) (map[string]shortlists.CVName, error) {
+	names, err := a.documents.CVNames(ctx, tx, documentIDs)
+	out := make(map[string]shortlists.CVName, len(names))
+	for id, n := range names {
+		out[id] = shortlists.CVName(n)
 	}
-	if d.PdfStatus != nil && *d.PdfStatus == "ready" {
-		return strings.TrimSuffix(d.FileName, filepath.Ext(d.FileName)) + ".pdf", nil
-	}
-	return d.FileName, nil
+	return out, err
 }
 
 // shortlistMailer queues the email with the link to the hiring contact.

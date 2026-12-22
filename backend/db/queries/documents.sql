@@ -471,3 +471,22 @@ UPDATE document SET is_main = false, updated_at = now() WHERE candidate_id = @ca
 UPDATE document SET is_main = true, updated_at = now()
 WHERE id = @id AND binned_at IS NULL AND source <> 'reference'
 RETURNING *;
+
+-- A candidate's CVs that may go on a client link (never a reference file nor
+-- one in the Bin), newest first, or only one of them: each with its text and
+-- the candidate's contact details its reading gave.
+-- name: CVsForClient :many
+SELECT id, source, file_name, content_type, status, pdf_status, is_main, created_at,
+  coalesce(extracted_text, '')::text AS extracted_text, (extraction_warnings <> '{}')::boolean AS read_in_part,
+  coalesce(parsed_profile->'email'->>'value', '')::text AS read_email,
+  coalesce(parsed_profile->'phone'->>'value', '')::text AS read_phone,
+  coalesce(parsed_profile->'linkedinUrl'->>'value', '')::text AS read_linkedin
+FROM document
+WHERE candidate_id = @candidate_id AND source <> 'reference' AND binned_at IS NULL
+  AND (sqlc.narg(only_id)::text IS NULL OR id = sqlc.narg(only_id)::text)
+ORDER BY id DESC;
+
+-- What some CVs are now, by id: those deleted, or in the Bin, are not there.
+-- name: CVsStillThere :many
+SELECT id, file_name, content_type, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
+FROM document WHERE id = ANY(@ids::text[]) AND source <> 'reference' AND binned_at IS NULL;

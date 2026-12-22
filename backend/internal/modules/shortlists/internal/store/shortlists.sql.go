@@ -288,7 +288,7 @@ type InsertShortlistCandidateParams struct {
 	Position      int16
 	ApplicationID string
 	CandidateID   string
-	DocumentID    string
+	DocumentID    *string
 	Blind         bool
 	Label         string
 	Note          *string

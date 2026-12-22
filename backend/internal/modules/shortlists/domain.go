@@ -10,11 +10,11 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
 )
 
 // Limits of a link.
@@ -62,21 +62,26 @@ type Candidate struct {
 	ID, ApplicationID, CandidateID string
 	CandidateName                  string // the real name, for the recruiter
 	Label                          string // the name the client sees
-	DocumentID                     string
-	Blind                          bool
+	DocumentID                     string // the CV the client gets; "" once deleted for good
+	CVFileName                     string // its name in HyPlug; "" once deleted or in the Bin
+	Blind                          bool   // a blind CV made by HyPlug
 	Note, Decision, Comment        *string
 	AnsweredAt                     *time.Time
 	ChangedFrom                    *string // the answer the client last took back
 	// NoteHasSalary: the note holds the candidate's salary; NoteHidden: it
 	// is left out (Note nil) for someone who may not see salaries.
 	NoteHasSalary, NoteHidden bool
+	// CVHasSalary: HyPlug made the CV with the salary (only known while
+	// the link is made: it counts as a salary shown).
+	CVHasSalary bool
 }
 
 // Pick is a candidate chosen for a link, with their CV.
 type Pick struct {
 	ApplicationID, DocumentID string
 	Note                      *string
-	NoteHasSalary             bool // the note holds the candidate's salary ("Add a detail")
+	NoteHasSalary             bool  // the note holds the candidate's salary ("Add a detail")
+	HideName                  *bool // the client sees the reference; nil: as HidesName says
 }
 
 // Input is a new link.
@@ -175,29 +180,17 @@ func ChangeableUntil(answeredAt *time.Time, now time.Time) *time.Time {
 	return &until
 }
 
-// Label is the name the client sees: the reference with a blind CV, else the
-// candidate's name.
-func Label(cv ClientCV, name string) string {
-	if cv.Blind || strings.TrimSpace(name) == "" {
-		return cv.Reference
-	}
-	return strings.TrimSpace(name)
-}
-
 // CVFileName is the name the client's download gets: the label, never the
-// stored file's name (which may name the candidate).
-func CVFileName(label, stored string) string {
-	ext := strings.ToLower(filepath.Ext(stored))
-	if ext != ".pdf" && ext != ".docx" && ext != ".doc" {
-		ext = ".pdf"
-	}
+// stored file's name (which may name the candidate), with the ending of what
+// the file is.
+func CVFileName(label, contentType string) string {
 	name := strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`/\:*?"<>|`, r) {
 			return '-'
 		}
 		return r
 	}, label)
-	return name + " CV" + ext
+	return name + " CV" + filekind.Ext(contentType)
 }
 
 // NewToken is a link's secret: 32 random bytes, URL-safe. Only its hash is stored.

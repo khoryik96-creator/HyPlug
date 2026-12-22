@@ -32,13 +32,31 @@ func (h *HTTP) CreateClientShortlist(ctx context.Context, req api.CreateClientSh
 	b := req.Body
 	in := Input{ExpiresInDays: b.ExpiresInDays, Message: b.Message, EmailHiringContact: b.EmailHiringContact != nil && *b.EmailHiringContact}
 	for _, p := range b.Candidates {
-		in.Picks = append(in.Picks, Pick{ApplicationID: p.ApplicationId, DocumentID: p.DocumentId, Note: p.Note, NoteHasSalary: p.NoteHasSalary != nil && *p.NoteHasSalary})
+		in.Picks = append(in.Picks, Pick{ApplicationID: p.ApplicationId, DocumentID: p.DocumentId, Note: p.Note, NoteHasSalary: p.NoteHasSalary != nil && *p.NoteHasSalary, HideName: p.HideName})
 	}
 	s, url, err := h.svc.Create(ctx, authz.MustFromContext(ctx), req.JobId, in)
 	if err != nil {
 		return nil, err
 	}
 	return api.CreateClientShortlist201JSONResponse{Shortlist: toAPI(s), Url: url}, nil
+}
+
+// ListClientCvs handles GET /v1/candidates/{candidateId}/client-cvs.
+func (h *HTTP) ListClientCvs(ctx context.Context, req api.ListClientCvsRequestObject) (api.ListClientCvsResponseObject, error) {
+	cvs, err := h.svc.ClientCVs(ctx, authz.MustFromContext(ctx), req.CandidateId)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ListClientCvs200JSONResponse{Reference: cvs.Reference, SuggestedId: c.OrNull(Suggested(cvs.Items)), Items: make([]api.ClientCv, len(cvs.Items))}
+	for i, x := range cvs.Items {
+		out.Items[i] = api.ClientCv{
+			DocumentId: x.ID, FileName: x.FileName, Kind: api.ClientCvKind(x.Kind), Source: api.DocumentSource(x.Source), ContentType: x.ContentType,
+			PdfStatus: c.OrNull(c.Convert[api.PdfStatus](x.PdfStatus)), Main: x.Main, CreatedAt: x.CreatedAt,
+			Shows:   api.ClientCvShows{Name: x.Shows.Name, Email: x.Shows.Email, Phone: x.Shows.Phone, LinkedIn: x.Shows.LinkedIn, Salary: x.Shows.Salary},
+			Checked: x.Checked, HidesName: HidesName(x, nil),
+		}
+	}
+	return out, nil
 }
 
 // RevokeClientShortlist handles POST /v1/client-shortlists/{shortlistId}/revoke.
@@ -83,7 +101,7 @@ func (h *HTTP) GetPublicClientShortlistCv(ctx context.Context, req api.GetPublic
 	if err != nil {
 		return nil, err
 	}
-	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": f.FileName})
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": f.Name})
 	return api.GetPublicClientShortlistCv200ApplicationoctetStreamResponse{
 		Body: bytes.NewReader(f.Data), ContentLength: int64(len(f.Data)),
 		Headers: api.GetPublicClientShortlistCv200ResponseHeaders{ContentDisposition: &disposition},
@@ -100,7 +118,7 @@ func toAPI(s Shortlist) api.ClientShortlist {
 	for i, x := range s.Candidates {
 		out.Candidates[i] = api.ClientShortlistCandidate{
 			Id: x.ID, ApplicationId: x.ApplicationID, CandidateId: x.CandidateID, CandidateName: x.CandidateName, Label: x.Label,
-			Blind: x.Blind, DocumentId: x.DocumentID, Note: c.OrNull(x.Note), NoteHidden: x.NoteHidden, Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
+			Blind: x.Blind, DocumentId: c.OrNull(Tidy(&x.DocumentID)), CvFileName: c.OrNull(Tidy(&x.CVFileName)), Note: c.OrNull(x.Note), NoteHidden: x.NoteHidden, Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
 			Decision:    c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
 			ChangedFrom: c.OrNull(c.Convert[api.ClientShortlistDecision](x.ChangedFrom)),
 		}
@@ -115,9 +133,8 @@ func pageToAPI(p Page) api.PublicClientShortlist {
 		Status: api.ClientShortlistStatus(p.Status), ExpiresAt: p.ExpiresAt, Candidates: make([]api.PublicShortlistCandidate, len(p.Candidates)),
 	}
 	for i, x := range p.Candidates {
-		name := x.CVFileName
 		out.Candidates[i] = api.PublicShortlistCandidate{
-			Id: x.ID, Label: x.Label, Blind: x.Blind, Note: c.OrNull(x.Note), CvFileName: c.OrNull(&name),
+			Id: x.ID, Label: x.Label, Blind: x.Blind, Note: c.OrNull(x.Note), CvFileName: c.OrNull(x.CVFileName),
 			Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt), Decision: c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
 			ChangeableUntil: c.OrNull(x.ChangeableUntil),
 		}

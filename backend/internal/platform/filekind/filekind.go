@@ -146,6 +146,15 @@ func Short(contentType string) string {
 	return "File"
 }
 
+// Ext is the ending a file of this type is named with (".pdf"), whatever it
+// was uploaded as: a name's own ending is not trusted. "" for a type not accepted.
+func Ext(contentType string) string {
+	return map[string]string{
+		PDF: ".pdf", DOCX: ".docx", DOC: ".doc", ODT: ".odt", RTF: ".rtf", TXT: ".txt",
+		PNG: ".png", JPEG: ".jpg", TIFF: ".tiff", BMP: ".bmp", WEBP: ".webp", HEIC: ".heic",
+	}[contentType]
+}
+
 // clean keeps text PostgreSQL can store, with tidy line ends and no runs of
 // blank lines.
 func clean(s string) string {
