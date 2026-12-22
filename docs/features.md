@@ -2247,9 +2247,9 @@ for each of their jobs, with **Score fit** / **Score again**.
     it. Two taken back in a week pause that read for a week.
   - *Only suggest a fix*: made and checked, applied by an owner or admin.
   - *Do nothing until I ask*: as before 1.255.0.
-  The panel shows each fix with its **checks** ("Right on 3 of 3 pages this
-  read failed on, and the same as before on 2 that worked"), and **Keep now** /
-  **Stop** during a trial, **Apply** / **Dismiss** when it waits (and why it
+  The panel shows each fix with its **checks** ("Right on all 3 pages the
+  read failed on from 2 people · 2 pages it worked on read the same"), and
+  **Keep it now** / **Stop** during a trial, **Apply** / **Dismiss** when it waits (and why it
   does), **Undo** once kept. Owners and admins are told in the bell when a fix
   was kept, taken back, waits for them or needs a developer, and the server's
   alert email says so too. An applied fix the companions keep falling back

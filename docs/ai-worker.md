@@ -878,7 +878,7 @@ failing (`domain_heal.go` HealDue). The worker's parts:
 | `companion_fix_table.py` | the place table and LinkedIn's words: copies of the server's `pagelocations.json` and `samplewords.json` (a test keeps them equal) |
 | `companion_fix_page.py` | a sample as a tree, and which selectors may be offered (none of a class name a build made up) |
 | `companion_fix_recipe.py` | runs **find recipes** as the companion's `findrecipe.js` does (the same cases: `testdata/recipecases.json`) |
-| `companion_fix_seed.py` | candidates without the AI: where a working page's answer is on the failing ones, by its label, its place or its own attributes |
+| `companion_fix_seed.py` | candidates without the AI: the element a rescued or working page's read found; on a failing page, the one that says the same (the company asked for, LinkedIn's own words) or each known label and the words after it; found again by its lasting marks |
 | `companion_fix_expect.py`, `companion_fix_kinds.py` | what each place must find: its kind, how many, inside which card, and on a page that worked the same elements as then |
 | `companion_fix_score.py` | scores a candidate over every page: one wrong find on a page that worked refuses it; **high** confidence needs every failing page right and a working page unchanged |
 | `companion_fix_prompt.py` | what the AI is asked: the places gone, trimmed pages, and the form of its answer (selectors or recipes) |

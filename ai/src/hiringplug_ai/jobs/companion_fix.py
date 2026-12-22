@@ -59,12 +59,17 @@ def plain(recipe: CompanionFindRecipe) -> dict[str, Any]:
 
 
 def values_of(payload: CompanionSuggestFixJob) -> dict[str, list[Value]]:
-    """What each place a fix may change uses now: its recipes first, then its selectors."""
+    """What each place a fix may change uses now: its recipes first, then its selectors, then the companion's
+    own recipes (which it tries after those of a fix in use)."""
     out: dict[str, list[Value]] = {}
     for r in payload.recipePlaces or ():
         out[r.key] = [{"recipes": [plain(x) for x in r.recipes]}]
     for p in payload.places:
         out.setdefault(p.key, []).append({"selectors": [s.root for s in p.selectors]})
+    for key, values in out.items():
+        used = [r for v in values for r in v.get("recipes", ())]
+        if own := [r for r in table.RECIPES.get(key, ()) if r not in used]:
+            values.append({"recipes": own})
     return {key: values for key, values in out.items() if not table.pinned(key)}
 
 

@@ -20,6 +20,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companion"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/alerts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -206,6 +207,13 @@ func TestThePagesAReadFailedOnAreKeptOnceAFewAtMostAndWithoutAClientsName(t *tes
 	n, all := kept("people_search", "failed")
 	assert.Equal(t, 1, n, "the same page once")
 	assert.NotContains(t, all, "bluewater")
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE companion_heal_sample SET kept_at = now() - interval '3 days' WHERE tenant_id = $1`, tenant.ID)
+	require.NoError(t, err)
+	reportSample(t, a, recruiter, "1.26.0", nodes)
+	var today bool
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) = 1 AND bool_and(kept_at > now() - interval '1 hour' AND companion_version = '1.26.0')
+		FROM companion_heal_sample WHERE tenant_id = $1`, tenant.ID).Scan(&today))
+	assert.True(t, today, "a page it still fails on counts from the last time, or the read would not be fixed")
 
 	for i := range 8 {
 		for _, kind := range []string{"failed", "rescued", "worked"} {
@@ -224,12 +232,12 @@ func TestThePagesAReadFailedOnAreKeptOnceAFewAtMostAndWithoutAClientsName(t *tes
 	_, all = kept("company_about", "worked")
 	assert.Equal(t, 1, strings.Count(all, strings.Repeat(`{"tag": "p", "text": "a·4 a·9", "depth": 1}, `, 90)), "the others of the report are")
 
-	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE companion_heal_sample SET kept_at = now() - interval '15 days' WHERE tenant_id = $1`, tenant.ID)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE companion_heal_sample SET kept_at = now() - interval '15 days' WHERE tenant_id = $1`, tenant.ID)
 	require.NoError(t, err)
 	_, err = a.modules.Companion.ForgetOldReads(ctx)
 	require.NoError(t, err)
 	n, _ = kept("company_about", "worked")
-	assert.Zero(t, n, "14 days at most")
+	assert.Zero(t, n, "14 days after they were last seen")
 }
 
 // The report with every field a companion sends (testdata/healcases.json; its
@@ -329,6 +337,14 @@ func TestAnAppliedFixTheCompanionsFallBackFromIsUndone(t *testing.T) {
 	require.Len(t, bell, 1, "the owner applied it: they hear that it no longer is")
 	assert.Equal(t, "LinkedIn fix taken back: company page", bell[0].Title)
 	assert.Equal(t, companion.ReasonStopped, bell[0].Detail)
+	// And the server's alert email (of a read no other test has fixes of: it counts every agency's).
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE companion_fix SET read = 'recruiter' WHERE id = $1`, fix.Id)
+	require.NoError(t, err)
+	problems, err := a.modules.Companion.HealProblems(context.Background())
+	require.NoError(t, err)
+	i := slices.IndexFunc(problems, func(p alerts.Problem) bool { return p.Key == "companion-fix-stopped-recruiter" })
+	require.GreaterOrEqual(t, i, 0)
+	assert.Contains(t, problems[i].Text, "did not work and was taken back at 1 company")
 }
 
 func TestTwoFixesTakenBackInAWeekPauseHealingOfTheRead(t *testing.T) {

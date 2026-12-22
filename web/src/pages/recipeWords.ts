@@ -43,13 +43,13 @@ function step(s: Step): RecipePart[] {
   return s.outer ? ["the outermost ones"] : [];
 }
 
-const steps = (list: Step[]): RecipePart[] => list.flatMap((s, i) => {
-  const [first, ...more] = step(s);
-  if (first === undefined) return [];
-  return i === 0 || typeof first !== "string" ? [first, ...more] : [`, ${first}`, ...more];
+/** Parts with their own spaces: one before each selector and between steps, none before a comma. */
+const steps = (list: Step[]): RecipePart[] => list.map(step).filter((words) => words.length > 0).flatMap(([first, css], i) => {
+  const words = `${i === 0 ? " " : ", "}${first as string}`;
+  return css === undefined ? [words] : [`${words} `, css];
 });
 
-/** The recipe in words and selectors, in order. */
+/** The recipe in words and selectors, in order: to be shown one after the other as they are. */
 export function recipeWords(r: Recipe): RecipePart[] {
   return [`${FROM[r.from]}:`, ...steps(r.steps), ...(r.value ? ["; its value:", ...steps(r.value)] : []), "."];
 }

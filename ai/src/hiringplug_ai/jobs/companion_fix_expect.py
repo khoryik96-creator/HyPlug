@@ -195,6 +195,25 @@ def read_value(
     return by_selectors(page, key, value.get("selectors", ()), cards or (), old)
 
 
+def manner(el: Tag) -> set[str]:
+    """How an element's words look in a sample: what was asked for ("{{company}}"), LinkedIn's words, and the
+    shapes of the others without their length ("Aa")."""
+    return {w.split("·")[0] if table.SHAPE.search(w) else w for w in text_of(el).split()}
+
+
+def asked(els: Iterable[Tag]) -> set[str]:
+    """What the read asked for that every one of these says ({{company}})."""
+    said = [set(table.ASKED.findall(text_of(el))) for el in els]
+    return set.intersection(*said) if said else set()
+
+
+def says_the_same(el: Tag, read: Sequence[Tag]) -> bool:
+    """Whether it says what these said: the company asked for, and nothing they never held (the first words of
+    a text about the company are written otherwise than its name)."""
+    want = asked(read)
+    return bool(want) and want <= manner(el) and manner(el) <= set[str]().union(*map(manner, read))
+
+
 def _same(a: Tag, b: Tag) -> bool:
     """One element, or one around the other holding nothing more (a name's heading, and the span in it)."""
     if a is b:

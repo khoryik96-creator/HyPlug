@@ -132,7 +132,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         points: [
           "Settings › LinkedIn companion shows how its LinkedIn reads went in the last 7 days: Worked and Failed, with how many of those that worked only Coped with a changed page or were Unsure. You can also turn an action, like Connect + note, off for everyone.",
           "When LinkedIn changes a page: choose Try a fix by itself, Only suggest a fix, or Do nothing until I ask. Tried by itself, a fix is kept only if the read works again, and taken back if not; you are told in the bell either way.",
-          "Each fix shows how it was checked. During a trial press Keep now or Stop; one that waits for you has Apply and Dismiss; one in use has Undo. A fix only changes where the companion looks, never what it clicks or sends.",
+          "Each fix shows how it was checked. During a trial press Keep it now or Stop; one that waits for you has Apply and Dismiss; one in use has Undo. A fix only changes where the companion looks, never what it clicks or sends.",
           "Fixes are tried by companions from version 1.26.0: ask your team to update theirs on the same page.",
         ],
       },

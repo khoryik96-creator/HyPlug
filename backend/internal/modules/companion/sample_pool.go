@@ -44,7 +44,8 @@ func pageHash(nodes []SampleNode) (string, []byte, error) {
 	return hex.EncodeToString(sum[:]), data, err
 }
 
-// keepPool adds a checked sample to its read's pool, once, and trims the pool.
+// keepPool adds a checked sample to its read's pool and trims the pool; a page
+// kept already is kept from now on instead, as it was read this time.
 func keepPool(ctx context.Context, tx pgx.Tx, version string, sample Sample) error {
 	hash, nodes, err := pageHash(sample.Nodes)
 	if err != nil {
@@ -58,10 +59,14 @@ func keepPool(ctx context.Context, tx pgx.Tx, version string, sample Sample) err
 	if err != nil {
 		return err
 	}
-	q := store.New(tx)
-	n, err := q.PoolSample(ctx, store.PoolSampleParams{Read: sample.Read, CompanionVersion: version, Kind: sample.Kind, Nodes: nodes,
-		Keys: append([]string{}, sample.Keys...), Found: where, Cut: sample.Cut, PageHash: hash})
-	if err != nil || n == 0 {
+	q, keys := store.New(tx), append([]string{}, sample.Keys...)
+	again, err := q.PoolSampleAgain(ctx, store.PoolSampleAgainParams{Read: sample.Read, CompanionVersion: version, Kind: sample.Kind,
+		Keys: keys, Found: where, Cut: sample.Cut, PageHash: hash})
+	if err != nil || again > 0 {
+		return err
+	}
+	if err := q.PoolSample(ctx, store.PoolSampleParams{Read: sample.Read, CompanionVersion: version, Kind: sample.Kind, Nodes: nodes,
+		Keys: keys, Found: where, Cut: sample.Cut, PageHash: hash}); err != nil {
 		return err
 	}
 	if err := q.TrimPool(ctx, sample.Read); err != nil {

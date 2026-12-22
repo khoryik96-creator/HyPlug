@@ -32,8 +32,11 @@ def fixed(
     *replies: Any,
     use_ai: bool = True,
     read: str = "company_about",
+    used: dict[str, Any] | None = None,
 ) -> tuple[CompanionFixSuggestedJob, FakeProvider]:
-    """The answer for these pages (the first is asked for) and places, each with the companion's own value."""
+    """The answer for these pages (the first is asked for) and places, each with the companion's own value
+    (used: the recipes of a fix in use instead)."""
+    recipes = {**table.RECIPES, **(used or {})}
     samples[0]["primary"] = True
     texts = [r if isinstance(r, str) else json.dumps({"fixes": r}) for r in replies]
 
@@ -49,7 +52,7 @@ def fixed(
         "nodes": samples[0]["nodes"],
         "samples": samples,
         "places": [{"key": k, "selectors": table.FIND[k]} for k in keys if k in table.FIND],
-        "recipePlaces": [{"key": k, "recipes": table.RECIPES[k]} for k in keys if k in table.RECIPES],
+        "recipePlaces": [{"key": k, "recipes": recipes[k]} for k in keys if k in recipes],
         "useAi": use_ai,
     }
     out = companion_fix.run(CompanionSuggestFixJob.model_validate(payload), deps(ai))[0].payload
@@ -193,8 +196,9 @@ def test_the_ai_failing_keeps_what_the_pages_show() -> None:
     assert got.error is None
 
 
-# The facts: from a list of terms to labels and values in parts of their own.
-def facts(new: bool, extra: int = 0) -> list[dict[str, Any]]:
+# The facts: from a list of terms to labels and values in parts of their own (above: each value over
+# its label).
+def facts(new: bool, extra: int = 0, *, above: bool = False) -> list[dict[str, Any]]:
     if not new:
         return [
             node("main", 0),
@@ -213,7 +217,12 @@ def facts(new: bool, extra: int = 0) -> list[dict[str, Any]]:
         *[
             n
             for label, value in (("Industry", "Aa·9 Aa·7"), ("Company size", "0·2 employees"))
-            for n in (node("li", 2), node("strong", 3, label), node("em", 3, value))
+            for n in (
+                node("li", 2),
+                *[node("em", 3, value)] * above,
+                node("strong", 3, label),
+                *[node("em", 3, value)] * (not above),
+            )
         ],
         *[node("p", 1, "a·4")] * extra,
     ]
@@ -221,28 +230,121 @@ def facts(new: bool, extra: int = 0) -> list[dict[str, Any]]:
 
 def test_labels_and_their_values_get_steps_from_each_label_to_its_value() -> None:
     steps = [{"find": "strong"}, {"text": ["industry", "company size"]}]
-    right = {"recipe": {"v": 1, "from": "main", "steps": steps, "value": [{"next": "em"}]}}
+    right = {"recipe": {"v": 1, "from": "main", "steps": steps, "value": [{"prev": "em"}]}}
     wrong = {"recipe": {**right["recipe"], "value": [{"up": "ul"}]}}
+    # Each value over its label: the words after a label are the next one's, which no fix may take for its
+    # own (a company size says employees, where it was read).
+    worked = sample("worked", facts(False), "d", found={"about.facts": [3, 4, 5, 6]})
     pages = [
-        sample("failed", facts(True, 1), "a"),
-        sample("failed", facts(True, 2), "b"),
-        sample("worked", facts(False), "d", found={"about.facts": [3, 4, 5, 6]}),
+        sample("failed", facts(True, 1, above=True), "a"),
+        sample("failed", facts(True, 2, above=True), "b"),
     ]
-    got, _ = fixed(pages, ["about.facts", NAME], {"about.facts": [wrong, {"selectors": ["em"]}, right]})
+    alone, _ = fixed([*pages, worked], ["about.facts", NAME], use_ai=False)
+    assert alone.outcome == CompanionFixOutcome.no_safe_fix
+    answer = {"about.facts": [wrong, {"selectors": ["em"]}, right]}
+    got, _ = fixed([*pages, worked], ["about.facts", NAME], answer)
     assert summary(got) == {"about.facts": ("ai", "high")}, "its labels say it is the right thing"
     fix = got.proposals[0]
     assert fix.foundAfter == 2, "two labels with their values"
     assert companion_fix.plain((fix.recipes or [])[0]) == right["recipe"]
-    # Read on a rescued page: the pages alone show it.
-    pages.append(sample("rescued", facts(True, 3), "c", found={"about.facts": [4, 5, 7, 8]}))
-    got, ai = fixed(pages, ["about.facts"])
-    assert ai.calls == []
-    assert summary(got) == {"about.facts": ("seed", "high")}
+    # Each label with its value after it, read on a rescued page or not: the pages alone show it.
+    pages = [sample("failed", facts(True, 1), "a"), sample("failed", facts(True, 2), "b"), worked]
+    rescued = sample("rescued", facts(True, 3), "c", found={"about.facts": [4, 5, 7, 8]})
+    for shown in ([*pages, rescued], pages):
+        got, ai = fixed(shown, ["about.facts"])
+        assert ai.calls == []
+        assert summary(got) == {"about.facts": ("seed", "high")}
     # Back to the server in the contract's own names (Python's from_ would be dropped there).
     claimed = ClaimedJob("job_1", "ten_1", "companion.suggest_fix", {}, 1, 5, None)
     sent = json.loads(_enqueue_args(claimed, FollowUp("core", JobKind.companion_fix_suggested, got))[3])
     assert sent["proposals"][0]["recipes"][0]["from"] == "main"
     assert CompanionFixSuggestedJob.model_validate(sent) == got
+
+
+# LinkedIn's About page redrawn with nothing left of it: the name in a span of a header of its own, the facts
+# in spans and strong text. The pages it worked on say what the name says: the company the read asked for.
+def redrawn(extra: int = 0) -> list[dict[str, Any]]:
+    return [
+        node("main", 0),
+        node("div", 1, **{"data-view-name": "organization-header"}),
+        node("div", 2),
+        node("span", 3, "{{company}} Aa·3", **{"class": "_k7"}),
+        node("p", 2, "Aa·5 Aa·14"),
+        node("h2", 1, "Overview"),
+        node("p", 1, "{{company}} Aa·3 a·5 a·5 a·6 the a·9."),
+        *[
+            n
+            for label, value in (("Industry", "Aa·5 Aa·14"), ("Company size", "0·2 employees"))
+            for n in (node("div", 1), node("span", 2, label), node("strong", 2, value))
+        ],
+        *[node("p", 1, "a·4 a·9")] * extra,
+        node("aside", 1),
+        node("span", 2, "{{company}} Aa·3"),
+    ]
+
+
+def drawn_before() -> list[dict[str, Any]]:
+    return [
+        node("main", 0),
+        node("div", 1, componentkey="pages.topCard.00000"),
+        node("h2", 2, "{{company}} Aa·3"),
+        node("dl", 1),
+        node("dt", 2, "Industry"),
+        node("dd", 2, "Aa·5 Aa·14"),
+        node("dt", 2, "Company size"),
+        node("dd", 2, "0·2 employees"),
+    ]
+
+
+def test_a_page_redrawn_altogether_is_fixed_from_what_it_says_without_the_ai() -> None:
+    keys = [NAME, "about.facts"]
+    got, _ = fixed(
+        [
+            sample("failed", redrawn(1), "a", keys=keys),
+            sample("failed", redrawn(2), "b", keys=keys),
+            sample("worked", drawn_before(), "d", keys=keys, found={NAME: [2], "about.facts": [4, 5, 6, 7]}),
+        ],
+        keys,
+        use_ai=False,
+    )
+    assert summary(got) == {NAME: ("seed", "high"), "about.facts": ("seed", "high")}
+    name = json.dumps(companion_fix.plain((got.proposals[0].recipes or [])[0]))
+    assert "organization-header" in name, "by the header's own mark, not a class a build made up"
+
+
+def test_a_page_changed_again_is_fixed_beside_the_fix_in_use_and_the_companions_own_way() -> None:
+    steps = [{"find": '[data-view-name="organization-header"] span'}, {"nth": 0}]
+    fix = {"v": 1, "from": "main", "steps": steps}
+    again = [node("div", 1, **{"data-view-name": "org-top-card"}), node("strong", 2, "{{company}}")]
+    got, _ = fixed(
+        [
+            sample("failed", [node("main", 0), *again, node("p", 1, "a·4")], "a", **KEYS),
+            sample("failed", [node("main", 0), *again, node("p", 1, "a·6")], "b", **KEYS),
+            sample("worked", redrawn(), "c", **KEYS, found={NAME: [3]}),
+            sample("worked", drawn_before(), "d", **KEYS, found={NAME: [2]}),
+        ],
+        [NAME],
+        use_ai=False,
+        used={NAME: [fix]},
+    )
+    assert summary(got) == {NAME: ("seed", "high")}, "the companion's own way still reads the oldest page"
+    recipes = [companion_fix.plain(r) for r in got.proposals[0].recipes or []]
+    assert "org-top-card" in json.dumps(recipes[0])
+    assert recipes[1:] == [fix], "people still shown the page before are read as they were"
+
+
+def test_new_selectors_for_a_place_read_by_recipe_leave_the_companions_own_after_them() -> None:
+    # They find nothing on a page drawn as before: the companion reads that one its own way.
+    pages = [
+        sample("failed", now(1), "a", **KEYS),
+        sample("failed", now(2), "b", **KEYS),
+        sample("worked", before(4), "d", **KEYS, found={NAME: [2]}),
+    ]
+    got, _ = fixed(pages, [NAME], {NAME: [{"selectors": ['main [componentkey="pages.about.header.name"]']}]})
+    assert summary(got) == {NAME: ("ai", "medium")}, (
+        "no page it finds by itself what was read on says it is sure"
+    )
+    assert [r.passed for r in got.proposals[0].results or []] == [True, True, True]
 
 
 # A people search whose cards and names both changed: the names are looked for in the cards as fixed.

@@ -242,8 +242,13 @@ func (q *Queries) HealFixes(ctx context.Context) ([]HealFixesRow, error) {
 
 const healOutcomes = `-- name: HealOutcomes :many
 SELECT o.read::text AS read, o.outcome::text AS outcome, o.agencies::integer AS agencies
-  FROM companion_heal_outcomes($1::interval) AS o
+  FROM companion_heal_outcomes($1::interval, $2::text) AS o
 `
+
+type HealOutcomesParams struct {
+	Since   pgtype.Interval
+	Stopped string
+}
 
 type HealOutcomesRow struct {
 	Read     string
@@ -251,8 +256,8 @@ type HealOutcomesRow struct {
 	Agencies int32
 }
 
-func (q *Queries) HealOutcomes(ctx context.Context, since pgtype.Interval) ([]HealOutcomesRow, error) {
-	rows, err := q.db.Query(ctx, healOutcomes, since)
+func (q *Queries) HealOutcomes(ctx context.Context, arg HealOutcomesParams) ([]HealOutcomesRow, error) {
+	rows, err := q.db.Query(ctx, healOutcomes, arg.Since, arg.Stopped)
 	if err != nil {
 		return nil, err
 	}
@@ -282,10 +287,9 @@ func (q *Queries) LockHealing(ctx context.Context) error {
 	return err
 }
 
-const poolSample = `-- name: PoolSample :execrows
+const poolSample = `-- name: PoolSample :exec
 INSERT INTO companion_heal_sample (tenant_id, read, companion_version, kind, nodes, keys, found, cut, reported_by, page_hash)
 VALUES (app_current_tenant(), $1, $2, $3, $4::jsonb, $5::text[], $6::jsonb, $7, app_current_user(), $8)
-ON CONFLICT (tenant_id, read, page_hash) DO NOTHING
 `
 
 type PoolSampleParams struct {
@@ -299,9 +303,9 @@ type PoolSampleParams struct {
 	PageHash         string
 }
 
-// A checked page sample; the same page of a read is kept once.
-func (q *Queries) PoolSample(ctx context.Context, arg PoolSampleParams) (int64, error) {
-	result, err := q.db.Exec(ctx, poolSample,
+// A checked page sample.
+func (q *Queries) PoolSample(ctx context.Context, arg PoolSampleParams) error {
+	_, err := q.db.Exec(ctx, poolSample,
 		arg.Read,
 		arg.CompanionVersion,
 		arg.Kind,
@@ -309,6 +313,36 @@ func (q *Queries) PoolSample(ctx context.Context, arg PoolSampleParams) (int64, 
 		arg.Keys,
 		arg.Found,
 		arg.Cut,
+		arg.PageHash,
+	)
+	return err
+}
+
+const poolSampleAgain = `-- name: PoolSampleAgain :execrows
+UPDATE companion_heal_sample
+   SET companion_version = $1, kind = $2, keys = $3::text[], found = $4::jsonb, cut = $5, kept_at = now()
+ WHERE read = $6 AND page_hash = $7
+`
+
+type PoolSampleAgainParams struct {
+	CompanionVersion string
+	Kind             string
+	Keys             []string
+	Found            []byte
+	Cut              bool
+	Read             string
+	PageHash         string
+}
+
+// The same page of a read is kept once: seen again, it counts from now, with how it was read this time.
+func (q *Queries) PoolSampleAgain(ctx context.Context, arg PoolSampleAgainParams) (int64, error) {
+	result, err := q.db.Exec(ctx, poolSampleAgain,
+		arg.CompanionVersion,
+		arg.Kind,
+		arg.Keys,
+		arg.Found,
+		arg.Cut,
+		arg.Read,
 		arg.PageHash,
 	)
 	if err != nil {

@@ -122,8 +122,8 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(screen.getByText(/^Company page name: 0 found →/)).toBeTruthy();
     const words = document.querySelectorAll(".linkedin-fix-recipe");
     expect([...words].map((w) => w.textContent)).toEqual([
-      "In the page's main part: find h1, the first one . ",
-      "In the page's main part: find p, saying “industry” or “website” , go back to the one before p. ",
+      "In the page's main part: find h1, the first one.",
+      "In the page's main part: find p, saying “industry” or “website”, go back to the one before p.",
     ]);
     expect(screen.getByText(/✗ a page that failed: found nothing/)).toBeTruthy();
   });
@@ -163,10 +163,10 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
       steps: [{ find: "span" }, { up: "li" }, { next: "div" }, { part: 1 }, { is: "p" }, { not: ".x" }, { inside: "main" }, { outside: "aside" }, { has: "a" },
         { textStarts: ["Current"] }, { links: "company" }, { keep: "visible" }, { named: true }, { outer: true }, { nth: -1 }, { nth: 2 }],
       value: [{ find: "p" }],
-    }).map((p) => (typeof p === "string" ? p : `<${p.css}>`)).join(" ");
-    expect(all).toBe("In each result: find <span> , go up to <li> , go on to the next <div> , take the part around it , that is <p> , that is not <.x> "
-      + ", inside <main> , not inside <aside> , holding <a> , beginning with “Current” , linking to a company page , shown on the page "
-      + ", naming something (not only LinkedIn's words) , the outermost ones , the last one , number 3 ; its value: find <p> .");
+    }).map((p) => (typeof p === "string" ? p : `<${p.css}>`)).join("");
+    expect(all).toBe("In each result: find <span>, go up to <li>, go on to the next <div>, take the part around it, that is <p>, that is not <.x>"
+      + ", inside <main>, not inside <aside>, holding <a>, beginning with “Current”, linking to a company page, shown on the page"
+      + ", naming something (not only LinkedIn's words), the outermost ones, the last one, number 3; its value: find <p>.");
   });
 
   it("shows nothing when LinkedIn changed nothing, and only to owners and admins on Problems", async () => {

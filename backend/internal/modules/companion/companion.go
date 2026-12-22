@@ -129,7 +129,8 @@ func (m *Module) ForgetOldReads(ctx context.Context) (int, error) {
 // back or a page only a developer can follow is one to look at; one kept is
 // worth putting in the companion and the server's file for everyone.
 func (m *Module) HealProblems(ctx context.Context) ([]alerts.Problem, error) {
-	rows, err := store.New(m.pool).HealOutcomes(ctx, pgtype.Interval{Microseconds: alertSince.Microseconds(), Valid: true})
+	rows, err := store.New(m.pool).HealOutcomes(ctx, store.HealOutcomesParams{
+		Since: pgtype.Interval{Microseconds: alertSince.Microseconds(), Valid: true}, Stopped: ReasonStopped})
 	if err != nil {
 		return nil, err
 	}

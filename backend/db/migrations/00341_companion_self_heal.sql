@@ -118,10 +118,11 @@ REVOKE ALL ON FUNCTION companion_heal_due() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION companion_heal_due() TO hiringplug_app;
 
 -- For the server's alert email: what became of HyPlug's own fixes since then,
--- by read, across every agency (counts only, no agency's data): kept, stopped,
--- or one for a developer.
+-- by read, across every agency (counts only, no agency's data): kept, stopped
+-- (tried, or in use and undone because it stopped working, the reason
+-- p_stopped), or one for a developer.
 -- +goose StatementBegin
-CREATE FUNCTION companion_heal_outcomes(p_since interval)
+CREATE FUNCTION companion_heal_outcomes(p_since interval, p_stopped text)
 RETURNS TABLE (read text, outcome text, agencies integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT x.read, x.outcome, count(DISTINCT x.tenant_id)::integer
@@ -130,13 +131,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
             FROM companion_fix f
            WHERE coalesce(f.decided_at, f.asked_at) >= now() - p_since
              AND ((f.origin = 'auto' AND f.status = 'no_fix')
-                  OR (f.decided_by = 'system' AND (f.status = 'rolled_back' OR (f.origin = 'auto' AND f.status = 'applied'))))) AS x
+                  OR (f.decided_by = 'system' AND (f.status = 'rolled_back' OR (f.status = 'undone' AND f.reason = p_stopped)
+                                                   OR (f.origin = 'auto' AND f.status = 'applied'))))) AS x
    GROUP BY x.read, x.outcome
    ORDER BY x.read, x.outcome
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION companion_heal_outcomes(interval) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION companion_heal_outcomes(interval) TO hiringplug_app;
+REVOKE ALL ON FUNCTION companion_heal_outcomes(interval, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION companion_heal_outcomes(interval, text) TO hiringplug_app;
 
 -- The bell: a fix HyPlug kept, stopped or has waiting (linkedin_fix).
 ALTER TABLE notification_state DROP CONSTRAINT notification_state_muted_kinds_check;
@@ -152,7 +154,7 @@ ALTER TABLE notification_state ADD CONSTRAINT notification_state_muted_kinds_che
   CHECK (muted_kinds <@ ARRAY['applicant', 'task', 'offer_approval', 'interview', 'cv_formatted', 'profile_created', 'job_created',
                               'company_created', 'client_answer', 'ai_limit', 'stale_records', 'mention', 'blind_ad', 'ad_published',
                               'security']);
-DROP FUNCTION IF EXISTS companion_heal_outcomes(interval);
+DROP FUNCTION IF EXISTS companion_heal_outcomes(interval, text);
 DROP FUNCTION IF EXISTS companion_heal_due();
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION companion_forget_old_reads()

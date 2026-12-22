@@ -3,11 +3,16 @@
 -- and alerts, across every company). One at a time per agency: reports, answers, decisions and the hourly round.
 SELECT pg_advisory_xact_lock(hashtextextended('companion_heal:' || app_current_tenant(), 0));
 
--- name: PoolSample :execrows
--- A checked page sample; the same page of a read is kept once.
+-- name: PoolSample :exec
+-- A checked page sample.
 INSERT INTO companion_heal_sample (tenant_id, read, companion_version, kind, nodes, keys, found, cut, reported_by, page_hash)
-VALUES (app_current_tenant(), @read, @companion_version, @kind, @nodes::jsonb, @keys::text[], @found::jsonb, @cut, app_current_user(), @page_hash)
-ON CONFLICT (tenant_id, read, page_hash) DO NOTHING;
+VALUES (app_current_tenant(), @read, @companion_version, @kind, @nodes::jsonb, @keys::text[], @found::jsonb, @cut, app_current_user(), @page_hash);
+
+-- name: PoolSampleAgain :execrows
+-- The same page of a read is kept once: seen again, it counts from now, with how it was read this time.
+UPDATE companion_heal_sample
+   SET companion_version = @companion_version, kind = @kind, keys = @keys::text[], found = @found::jsonb, cut = @cut, kept_at = now()
+ WHERE read = @read AND page_hash = @page_hash;
 
 -- name: TrimPool :exec
 -- The newest of a read: 5 it failed on (per companion version), 3 it was rescued on, 3 it worked on.
@@ -127,4 +132,4 @@ SELECT d.tenant_id::text AS tenant_id FROM companion_heal_due() AS d ORDER BY d.
 
 -- name: HealOutcomes :many
 SELECT o.read::text AS read, o.outcome::text AS outcome, o.agencies::integer AS agencies
-  FROM companion_heal_outcomes(sqlc.arg(since)::interval) AS o;
+  FROM companion_heal_outcomes(sqlc.arg(since)::interval, sqlc.arg(stopped)::text) AS o;

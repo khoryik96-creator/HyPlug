@@ -27,11 +27,21 @@ from bs4 import Tag
 from . import companion_fix_kinds as kinds
 from . import companion_fix_recipe as recipe
 from . import companion_fix_table as table
-from .companion_fix_expect import ELSE, Read, Value, agrees, by_selectors, problem, read_value
-from .companion_fix_page import MAX_LIST, Page, readable, real
+from .companion_fix_expect import (
+    ELSE,
+    Read,
+    Value,
+    agrees,
+    by_selectors,
+    problem,
+    read_value,
+    says_the_same,
+)
+from .companion_fix_page import MAX_LIST, Page, norm, readable, real
 
 HIGH, MEDIUM = "high", "medium"
 MIXED = 4  # the best candidates tried together, when none is right on every page
+OTHER_FACTS = "it found other facts than their labels say"
 ONLY_A_SAMPLE = "it looked for a word or number only the page sample has"
 TELLS = frozenset(
     {"labels", "link", "date", "starts"}
@@ -67,6 +77,22 @@ def stability(value: Value) -> float:
         score += 5 * bool(STABLE.search(s)) - 15 * generated(s)
         score -= 3 * s.count(":nth-") + len(re.findall(r"[ >+~]+", re.sub(r"\[[^\]]*\]", "", s).strip()))
     return score / max(1, len(value.get("recipes", ())) or len(sels))
+
+
+@dataclass(frozen=True)
+class Fact:
+    """What a label's value looks like in a sample: LinkedIn's words in it, whether it is a web address."""
+
+    words: frozenset[str]
+    address: bool
+
+    @classmethod
+    def of(cls, value: Tag) -> Fact:
+        words = norm(value).split()
+        return cls(frozenset(w for w in words if w in table.WORDS), len(words) == 1 and "#" in words[0])
+
+    def common(self, other: Fact) -> Fact:
+        return Fact(self.words & other.words, self.address and other.address)
 
 
 @dataclass
@@ -197,9 +223,14 @@ class Readings:
         worked = [p for p in self.pages if p.kind == "worked"]
         return not worked or any(p.truth(key) or self.works(p, key) for p in worked)
 
+    def _after(self, key: str, value: Value) -> list[Value]:
+        """The values in use the companion tries after a new one: its own recipes, whatever the new one is.
+        New selectors for a place read by selectors are served with those in use among them (_selectors)."""
+        return self.current.get(key, []) if value.get("recipes") or key in table.RECIPES else []
+
     def take(self, key: str, value: Value) -> None:
-        """Reads with the place's new value from here on (the companion's own recipes after new ones)."""
-        self.current[key] = [value, *(self.current.get(key, ()) if value.get("recipes") else ())]
+        """Reads with the place's new value from here on."""
+        self.current[key] = [value, *self._after(key, value)]
         self._cards.clear()
 
     # ---- candidates
@@ -293,25 +324,60 @@ class Readings:
             truth = truth or (now.els if now.right else [])
             if alone.nothing and (page.cut or (now.right and value.get("recipes"))):
                 return None, 0, ""
-            if alone.right and truth and not agrees(key, alone.els, truth):
-                return False, alone.count, ELSE
+            if alone.right and (else_ := self._else(key, alone.els, truth)):
+                return False, alone.count, else_
             # Still found there without it: nothing to learn, as long as it does no harm.
             return None if alone.right and now.right else alone.right, alone.count, alone.wrong
         if not truth:
             return None, 0, ""
-        # A recipe is tried first, the companion's own after it; selectors are served with those in use.
-        got = self.read(page, key, [value, *self.current.get(key, ())]) if value.get("recipes") else alone
+        after = self._after(key, value)
+        got = self.read(page, key, [value, *after]) if after else alone
         same = got.right and agrees(key, got.els, truth)
         return same, got.count, "" if same else ELSE
 
+    def _facts(self, key: str) -> dict[str, Fact]:
+        """What each label's value looked like on the pages the facts were read on."""
+        out: dict[str, Fact] = {}
+        for page in self.pages:
+            truth = self._truth(page, key)
+            for label, value in zip(truth[::2], truth[1::2], strict=False):
+                got, name = Fact.of(value), norm(label)
+                out[name] = out[name].common(got) if name in out else got
+        return out
+
+    def _else(self, key: str, els: Sequence[Tag], truth: Sequence[Tag]) -> str:
+        """Why what a value found where the read failed is not what the place finds ("": it is)."""
+        if truth and not agrees(key, els, truth):
+            return ELSE
+        return OTHER_FACTS if self._mixed_up(key, els) else ""
+
+    def _mixed_up(self, key: str, els: Sequence[Tag]) -> bool:
+        """Whether a label got another's value (the next one's, say): a company size without "employees", an
+        industry with it, a website that is no address."""
+        if table.place(key).get("mode") != "pairs":
+            return False
+        known = self._facts(key)
+        for label, value in zip(els[::2], els[1::2], strict=False):
+            got, mine = Fact.of(value), known.get(norm(label))
+            others = {w for name, fact in known.items() if name != norm(label) for w in fact.words}
+            if mine and (not mine.words <= got.words or (mine.address and not got.address)):
+                return True
+            if got.words & (others - (mine.words if mine else set())):
+                return True
+        return False
+
     def _confirmed(self, key: str, mine: Value) -> int:
-        """On how many pages the new part by itself finds what was read there."""
+        """On how many pages the new part by itself finds what was read there, or on one the read failed on,
+        what says the same as was read on the others (the company asked for)."""
+        others = [el for p in self.pages for el in self._truth(p, key)[:1]]
         read = 0
         for page in self.pages:
             truth = self._truth(page, key)
-            if truth and not self._blind(page, key, [mine]):
-                got = self.read(page, key, [mine])
-                read += got.right and agrees(key, got.els, truth)
+            if self._blind(page, key, [mine]) or not page.looked(key):
+                continue
+            got = self.read(page, key, [mine])
+            if got.right:
+                read += agrees(key, got.els, truth) if truth else says_the_same(got.els[0], others)
         return read
 
     def best(self, tried: Sequence[Scored]) -> Scored | None:

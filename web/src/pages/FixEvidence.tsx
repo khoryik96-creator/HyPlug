@@ -3,7 +3,7 @@
 // failed · 2 pages that worked still read the same". Where each place looks
 // (selectors, or a recipe's steps) and how it did on each page are folded, for
 // a developer.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import type { Schemas } from "../api/client";
 import { placeName } from "./companionReads";
@@ -43,10 +43,10 @@ export function FixEvidence({ fix }: { fix: Schemas["CompanionFix"] }) {
 function Looks({ selectors, recipes = [] }: { selectors: string[]; recipes?: Schemas["CompanionFindRecipe"][] }) {
   return (
     <>
-      {selectors.map((s) => <code key={s}>{s}</code>)}
+      {selectors.map((s) => <Fragment key={s}><code>{s}</code> </Fragment>)}
       {recipes.map((r) => (
         <span key={JSON.stringify(r)} className="linkedin-fix-recipe">
-          {recipeWords(r).map((p, i): ReactNode => typeof p === "string" ? `${p} ` : <code key={i}>{p.css}</code>)}
+          {recipeWords(r).map((p, i): ReactNode => typeof p === "string" ? p : <code key={i}>{p.css}</code>)}
         </span>
       ))}
     </>
