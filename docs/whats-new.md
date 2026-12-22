@@ -24,6 +24,11 @@ number is not the top one here.
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
 - Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there. Records that would stay in the archive say so, and why. After a Make live, contacts left behind can still be made live by ticking their bucket.
 
+## 1.253.17
+
+- Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
+- Numbered lists keep their own numbers (3, 4, 5 stays so), a signature's small icons stay small, and lines pasted from a chat stay on their own lines, also in what a reply quotes.
+
 ## 1.253.16
 
 - Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.

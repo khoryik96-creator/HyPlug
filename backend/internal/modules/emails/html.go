@@ -27,7 +27,6 @@ var backgroundColour = regexp.MustCompile(`^(?i:#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\
 // (by their id: an image's address is never kept, so a message loads nothing
 // from elsewhere).
 var policy = messageHTMLPolicy(false)
-var outlookHTMLPolicy = messageHTMLPolicy(true)
 
 func messageHTMLPolicy(keepInline bool) *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
@@ -81,11 +80,7 @@ func SanitizeHTML(s string) string {
 	return strings.TrimSpace(imgWithoutBanner.ReplaceAllString(clean, ""))
 }
 
-func sanitizeOutlookHTML(s string) string {
-	return strings.TrimSpace(imgWithoutBanner.ReplaceAllString(outlookHTMLPolicy.Sanitize(s), ""))
-}
-
-var imgWithoutBanner = regexp.MustCompile(`<img(?:\s+(?:alt|style)="[^"]*")*\s*/?>`)
+var imgWithoutBanner = regexp.MustCompile(`<img(?:\s+(?:alt|style|width|height)="[^"]*")*\s*/?>`)
 
 // BannerIDs are the banners a message shows, once each.
 func BannerIDs(s string) []string {
