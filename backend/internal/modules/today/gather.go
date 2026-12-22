@@ -166,16 +166,10 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 		if in.Submitted, err = s.src.AtStage(ctx, tx, yours, "submitted", now.Add(-SubmittedDays*day)); err != nil {
 			return err
 		}
-		if in.Waiting, err = s.src.Waiting(ctx, tx, yours); err != nil {
-			return err
-		}
 	}
 	for _, a := range append(append([]Sitting{}, in.Applicants...), in.Submitted...) {
 		apps.add(a.ID)
 		jobs.add(a.JobID)
-	}
-	for _, w := range in.Waiting {
-		jobs.add(w.JobID)
 	}
 	if p.Can(api.PermissionCandidatesRead) && p.Can(api.PermissionDocumentsRead) { // as the job's possible candidates are found
 		if in.Matches, err = s.src.PossibleMatches(ctx, tx, p.UserID, now.Add(-MatchDays*day)); err != nil {

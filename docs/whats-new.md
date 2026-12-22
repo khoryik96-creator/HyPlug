@@ -19,6 +19,12 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.1
+
+- Find HR people and Job leads work again on LinkedIn's newer company pages: they said LinkedIn "did not finish loading" on a page that had loaded. Update the LinkedIn companion to 1.25.3 (Settings › LinkedIn companion); from the Chrome Web Store it updates itself.
+- Problems puts the latest LinkedIn problem first, marked Latest, with when it last failed. Those from older companions are folded away: update the companion first, as they may be fixed already.
+- Your Today list no longer shows "candidates waiting over 7 days" for each job: it was repeating the Open jobs box under it, where an amber ring still marks a stage in which someone has waited over 7 days.
+
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.

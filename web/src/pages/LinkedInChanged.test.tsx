@@ -35,7 +35,7 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(fix("suggesting")));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    renderWithClient(<LinkedInChanged />);
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
     const card = await screen.findByRole("article", { name: "LinkedIn changed People search (Find HR)" });
     expect(within(card).getByText(/9 of the last 10 reads failed/)).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Copy page sample" }));
@@ -47,10 +47,37 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(sentBody(post)).toEqual({ read: "people_search", companionVersion: "1.23.0" });
   });
 
+  it("puts the latest failure first, marked, and folds away those an update of the companion comes before", async () => {
+    const at = (day: number, read: string, companionVersion: string, failed: number): Schemas["CompanionReadCount"] =>
+      ({ ...failing, read, companionVersion, failed, lastFailedAt: `2026-12-${String(day)}T04:12:00Z`, sampleAt: `2026-12-${String(day)}T04:12:00Z` });
+    // As the server sends them: the most failed first.
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [
+      at(21, "company_about", "1.9.0", 15), at(20, "people_search", "1.25.2", 5), at(22, "company_people", "1.25.2", 3), at(21, "company_people", "1.25.0", 3),
+    ])));
+    renderWithClient(<LinkedInChanged latest="1.25.2" />);
+    const [first] = await screen.findAllByRole("article");
+    expect(within(first as HTMLElement).getByText("Latest")).toBeTruthy();
+    expect(within(first as HTMLElement).getByText(/the last on Tue,? 22 Dec 2026/)).toBeTruthy();
+    const old = screen.getByText("From older companions (2)").closest("details") as HTMLElement;
+    expect(old.hasAttribute("open")).toBe(false);
+    const shown = [...document.querySelectorAll("article")].map((a) => `${a.getAttribute("aria-label") ?? ""}${old.contains(a) ? " (folded)" : ""}`);
+    expect(shown).toEqual(["LinkedIn changed Company people", "LinkedIn changed People search (Find HR)",
+      "LinkedIn changed Company page (folded)", "LinkedIn changed Company people (folded)"]);
+    expect(screen.getAllByText("Latest")).toHaveLength(1);
+    expect(within(old).getByText(/Update the companion to 1.25.2 first/)).toBeTruthy();
+  });
+
+  it("says when nothing failed on the newest companion", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview()));
+    renderWithClient(<LinkedInChanged latest="1.25.3" />);
+    expect(await screen.findByText("Nothing has failed on the newest companion (1.25.3).")).toBeTruthy();
+    expect(screen.queryByText("Latest")).toBeNull();
+  });
+
   it("shows the checked fix in plain words, and applies it", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("ready")])));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(fix("applied")));
-    renderWithClient(<LinkedInChanged />);
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
     expect(await screen.findByText(/Find HR result cards: 0 found →/)).toBeTruthy();
     expect(screen.getByText("10 found")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Suggest/ })).toBeNull(); // one fix at a time
@@ -63,7 +90,7 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
   it("offers Undo once applied, even when the read works again", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("applied")], [{ ...failing, worked: 30, failed: 0, sampleAt: null }])));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(fix("undone")));
-    renderWithClient(<LinkedInChanged />);
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
     expect(await screen.findByText(/every companion of the agency uses it within the hour/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy page sample" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -72,7 +99,7 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
 
   it("says so honestly when no selector can fix it", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix("no_fix", { reason: "Every place this read looks for is still on the page." })])));
-    renderWithClient(<LinkedInChanged />);
+    renderWithClient(<LinkedInChanged latest="1.23.0" />);
     expect(await screen.findByText("No safe fix found — copy the page sample for a developer.")).toBeTruthy();
     expect(screen.getByText(/still on the page/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy page sample" })).toBeTruthy();
