@@ -64,14 +64,46 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
     expect(shown).toEqual(["LinkedIn changed Company people", "LinkedIn changed People search (Find HR)",
       "LinkedIn changed Company page (folded)", "LinkedIn changed Company people (folded)"]);
     expect(screen.getAllByText("Latest")).toHaveLength(1);
-    expect(within(old).getByText(/Update the companion to 1.25.2 first/)).toBeTruthy();
+    expect(within(old).getByText(/Update these companions to 1.25.2 first/)).toBeTruthy();
+    expect(screen.queryByText(/is out\./)).toBeNull();
   });
 
-  it("says when nothing failed on the newest companion", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(overview()));
+  it("shows the latest failure open while nobody uses the newest companion yet, and says to update first", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [
+      { ...failing, companionVersion: "1.25.2" }, { ...failing, read: "company_about", companionVersion: "1.9.0" },
+    ])));
     renderWithClient(<LinkedInChanged latest="1.25.3" />);
-    expect(await screen.findByText("Nothing has failed on the newest companion (1.25.3).")).toBeTruthy();
+    const card = await screen.findByRole("article", { name: "LinkedIn changed People search (Find HR)" });
+    expect(within(card).getByText("Latest")).toBeTruthy();
+    expect(card.closest("details")).toBeNull();
+    expect(screen.getByText("Companion 1.25.3 is out.")).toBeTruthy();
+    expect(screen.queryByText(/Nothing has failed/)).toBeNull();
+    expect(screen.getByText("From older companions (1)")).toBeTruthy();
+  });
+
+  it("says when nothing failed on the newest companion in use, and when it did with no page sample kept", async () => {
+    const newest = { ...failing, companionVersion: "1.25.3", worked: 5, failed: 0, lastFailedAt: null, sampleAt: null };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [failing, newest])));
+    renderWithClient(<LinkedInChanged latest="1.25.3" />);
+    expect(await screen.findByText("Nothing has failed on companion 1.25.3, the newest in use, in the last 7 days.")).toBeTruthy();
     expect(screen.queryByText("Latest")).toBeNull();
+    cleanup();
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([], [failing, { ...newest, worked: 0, failed: 5, lastFailedAt: now }])));
+    renderWithClient(<LinkedInChanged latest="1.25.3" />);
+    expect(await screen.findByText(/Reads failed on companion 1.25.3 too, the newest in use, with no page sample kept/)).toBeTruthy();
+    expect(screen.queryByText(/Nothing has failed/)).toBeNull();
+  });
+
+  it.each(["applied", "ready"] as const)("never folds away a fix that is %s: it works on every companion", async (status) => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(overview([fix(status, { companionVersion: "1.25.2" })], [
+      { ...failing, companionVersion: "1.25.2" }, { ...failing, read: "company_people", companionVersion: "1.25.2" },
+      { ...failing, companionVersion: "1.25.3", lastFailedAt: "2030-01-01T00:00:00Z" },
+    ])));
+    renderWithClient(<LinkedInChanged latest="1.25.3" />);
+    const button = await screen.findByRole("button", { name: status === "applied" ? "Undo" : "Apply" });
+    expect(button.closest("details")).toBeNull();
+    expect(screen.getByText("From older companions (1)")).toBeTruthy();
+    expect(within(screen.getAllByRole("article")[0] as HTMLElement).getByText("companion 1.25.3")).toBeTruthy();
   });
 
   it("shows the checked fix in plain words, and applies it", async () => {

@@ -2235,6 +2235,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   agency uses it within the hour; **Undo** takes it back. When no selector
   can fix it (every place is still found, or nothing safe was suggested), it
   says *No safe fix found — copy the page sample for a developer*.
+  The latest failure comes first, marked **Latest** (1.254.1). Those of
+  companions older than the newest one in use are folded under *From older
+  companions*, as updating comes before copying them, but never one with a
+  fix in force or waiting to be decided on.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the

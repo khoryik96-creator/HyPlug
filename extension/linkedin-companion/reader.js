@@ -646,11 +646,13 @@
   }
   // A company page's name and its own header (companion 1.25.3). The older pages head the page with an h1; LinkedIn's
   // newer ones have none: the name is an h2 in the page's top card (componentkey "pages.topCard.<number>"), and the
-  // section around it holds the whole page, so the header is the card alone. Never a heading in the side column.
+  // section around it holds the whole page, so the header is the card alone. Never a card in the side column; and with
+  // a top card drawn, its own heading or none yet, never one elsewhere (a dialog's, another company's card).
   const topCard = '[componentkey^="pages.topCard"]';
   function companyHeading() {
-    return [...document.querySelectorAll('main h1, h1')].find(visible) ||
-      [...document.querySelectorAll(topCard + ' h2')].find(node=>visible(node) && text(node) && !node.closest('aside, nav, header, [role="complementary"], [role="navigation"]'));
+    const card = [...document.querySelectorAll(topCard)].find(node=>visible(node) && !node.closest('aside, nav, header, [role="complementary"], [role="navigation"]'));
+    if (card) return [...card.querySelectorAll('h1, h2')].find(node=>visible(node) && text(node));
+    return [...document.querySelectorAll('main h1, h1')].find(visible);
   }
   const companyHeader = heading => heading.closest(topCard) || heading.closest(css('company.header')) || heading.parentElement?.parentElement;
   // The number in the top card's own key. LinkedIn does not say what it numbers, so it never stands alone: it only
@@ -820,10 +822,11 @@
     if(pinned && (ids.length===1 && ids[0]!==expectedId || !ids.length && groups.length && groups.some(group=>!group.ids.includes(expectedId)))){
       const error=Error('The company link points to a different company.');error.cvstudioHRIdentity=true;throw error;
     }
-    if (ids.length === 1 && (ids === header.ids || groups.every(group=>group.ids.includes(ids[0])))) return {...identity,company_id:ids[0]};
+    // Its own top card's number is among a group's, yet one link names another company alone: a related page's link.
+    const own = topCardNumber(scope), related = own && ids.length === 1 && ids[0] !== own && groups.some(group=>group.ids.includes(own));
+    if (!related && ids.length === 1 && (ids === header.ids || groups.every(group=>group.ids.includes(ids[0])))) return {...identity,company_id:ids[0]};
     // Every people link is for the company with its related pages: the one its own top card is numbered as.
-    const own = topCardNumber(scope);
-    if (own && !ids.length && groups.length && groups.every(group=>group.ids.includes(own))) return {...identity,company_id:own};
+    if (own && (!pinned || own === expectedId) && !ids.length && groups.length && groups.every(group=>group.ids.includes(own))) return {...identity,company_id:own};
     // With its members card drawn, the page shows all it will: no number there is said as such (the worker stops once
     // it stays so), not as a page that did not load (companion 1.25.1).
     const drawn = peoplePageDrawn(scope) ? {no_number:true} : {};
