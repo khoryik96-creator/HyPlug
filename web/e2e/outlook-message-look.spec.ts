@@ -1,5 +1,5 @@
 // A received email and the reply to it, as a real browser lays them out
-// (1.253.13): nothing of the email is cut off, squeezed or blown up. The
+// (1.253.17): nothing of the email is cut off, squeezed or blown up. The
 // mailbox and the email are invented; its HTML is what the server makes of it.
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";

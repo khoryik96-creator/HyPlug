@@ -5,7 +5,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { actorOf, describe } from "./activityText";
 import { JOINABLE, myUserId } from "./AttendeePicker";
-import { EditIcon, IconButton } from "./ActionIcons";
+import { EditIcon, IconButton, TrashIcon } from "./ActionIcons";
 import { DeleteNote } from "./DeleteNote";
 import { ErrorMessage } from "./ErrorMessage";
 import { ScreeningCalls } from "./ScreeningCalls";
@@ -13,7 +13,7 @@ import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
 import { NoteAttendees } from "./NoteAttendees";
 import { NoteEdit } from "./NoteEdit";
-import { mayEdit } from "./noteEditing";
+import { lacks, mayDelete, mayEdit, refusedTip } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import { mergeAction, useUndoableMerges } from "./UndoMerge";
@@ -50,10 +50,11 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   const canWrite = permissions.includes("notes:create");
   const canSensitive = permissions.includes("notes.sensitive:read");
   const canSpeak = permissions.includes("dictations:create");
-  const canDelete = permissions.includes("notes:manage"); // owners and admins: any note, a call's too (1.127.0)
-  // Who joined a meeting or interview: its writer changes it, or an owner or admin (1.155.0).
+  // Edit and Delete each follow their own permission (noteEditing.lacks): your own notes with Edit notes and
+  // Delete notes, anyone's with Edit anyone's notes and Delete anyone's notes too (owners and admins by default).
   const [meId] = useState(myUserId);
-  const mayChangeJoined = (n: Note) => canWrite && JOINABLE.has(n.kind) && (canDelete || n.authorId === meId);
+  // Who joined a meeting or interview is an edit of it (1.155.0).
+  const mayChangeJoined = (n: Note) => JOINABLE.has(n.kind) && lacks("edit", n, meId, permissions) === null;
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.
@@ -170,14 +171,29 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
           </ul>
           {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")} found={q} permissions={permissions}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
-            editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} /> : undefined}
-            actions={chosen && (canDelete || mayEdit(chosen, meId, permissions)) ? <>
-              {mayEdit(chosen, meId, permissions) && editing !== chosen.id
-                && <IconButton label="Edit" tip="Edit what was written" icon={<EditIcon />} onClick={() => { setEditing(chosen.id); }} />}
-              {canDelete && <DeleteNote key={chosen.id} note={chosen} onDeleted={() => { setChosenId(""); setEditing(null); }} />}
-            </> : undefined} /></div>}
+            editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} permissions={permissions} /> : undefined}
+            actions={chosen && noteActions({ note: chosen, me: meId, permissions, editing: editing === chosen.id,
+              onEdit: () => { setEditing(chosen.id); }, onDeleted: () => { setChosenId(""); setEditing(null); } })} /></div>}
         </div>
       )}
     </section>
   );
+}
+
+/**
+ * The open note's Edit and Delete: each offered when the role may (its own permission, noteEditing.lacks);
+ * on a note that would be theirs to change but for Edit notes or Delete notes, shown greyed with a tip
+ * naming it in Roles & access; otherwise none. Undefined when there is nothing to show.
+ */
+function noteActions({ note, me, permissions, editing, onEdit, onDeleted }: {
+  note: Note; me: string | null; permissions: readonly Permission[]; editing: boolean; onEdit: () => void; onDeleted: () => void;
+}): ReactNode {
+  const noEdit = refusedTip("edit", note, me, permissions);
+  const noDelete = refusedTip("delete", note, me, permissions);
+  const edit = mayEdit(note, me, permissions)
+    ? !editing && <IconButton label="Edit" tip="Edit what was written" icon={<EditIcon />} onClick={onEdit} />
+    : noEdit && <IconButton label="Edit" tip={noEdit} icon={<EditIcon />} disabled onClick={() => undefined} />;
+  const remove = mayDelete(note, me, permissions) ? <DeleteNote key={note.id} note={note} onDeleted={onDeleted} />
+    : noDelete && <IconButton label="Delete note" tip={noDelete} icon={<TrashIcon />} danger disabled onClick={() => undefined} />;
+  return edit || remove ? <>{edit}{remove}</> : undefined;
 }

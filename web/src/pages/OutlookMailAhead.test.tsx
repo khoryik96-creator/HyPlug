@@ -72,7 +72,7 @@ it("reads again once an email kept before invitations showed their meeting, and 
   expect(kept).not.toHaveBeenCalled(); // its answer changes: read each time
 });
 
-it("reads again once an email kept before it showed as it was written (1.253.13)", async () => {
+it("reads again once an email kept before it showed as it was written (1.253.17)", async () => {
   const answer = { text: "Hi", truncated: false, html: "<p>Hi</p>", blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const, messageKey: "cab1@mail.test" };
   const now = { ...answer, html: `<style>p.MsoNormal { margin: 0cm }</style><p class="MsoNormal">Hi</p>` };
   vi.spyOn(localMail, "keep").mockResolvedValue(undefined);

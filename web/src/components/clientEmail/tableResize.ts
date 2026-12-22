@@ -45,7 +45,7 @@ function keepShownWidths(cell: HTMLTableCellElement) {
 
 /**
  * The columns' widths kept on the cells alone: those a quoted table (from Excel or Google Sheets) says beside its
- * rows (<col width>) outweigh a cell's, so a drag would not show (1.253.13).
+ * rows (<col width>) outweigh a cell's, so a drag would not show (1.253.17).
  */
 function widthsOnCells(cell: HTMLTableCellElement) {
   const cols = cell.closest("table")?.querySelectorAll(":scope > colgroup, :scope > col");

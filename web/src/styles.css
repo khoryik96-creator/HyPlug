@@ -225,7 +225,7 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich-box img { max-width: 100% !important; object-fit: contain; }
 /* One given its height alone (an icon) keeps it. */
 .rich-box img:not(:is([height], [style^="height:"], [style*=" height:"]):not([width], [style^="width:"], [style*=" width:"])) { height: auto !important; }
-/* A quoted heading looks as its email says, not as HyPlug's own: dark ink on a navy email could not be read (1.253.13). */
+/* A quoted heading looks as its email says, not as HyPlug's own: dark ink on a navy email could not be read (1.253.17). */
 .rich-box :is(h1, h2) { font-family: inherit; color: inherit; line-height: normal; letter-spacing: normal; }
 .rich-box table { max-width: 100% !important; }
 /* A table column's right edge drags to resize it (1.141.0). */
@@ -1033,7 +1033,7 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .rich-box table, .email-preview table { width: auto; border-collapse: collapse; box-shadow: none; border-radius: 0; margin: 0.4rem 0; }
 .rich-box th, .email-preview th { font-size: inherit; font-weight: 700; letter-spacing: normal; text-transform: none; color: inherit; white-space: normal; }
 .rich-box td, .email-preview td { border-bottom: 0; }
-/* A quoted table keeps its words whole (a wide one scrolls in the box) and its cells' own top and bottom (1.253.13). */
+/* A quoted table keeps its words whole (a wide one scrolls in the box) and its cells' own top and bottom (1.253.17). */
 .rich-box td, .rich-box th { overflow-wrap: break-word; }
 .rich-box td[valign="top"] { vertical-align: top; }
 .rich-box td[valign="bottom"] { vertical-align: bottom; }

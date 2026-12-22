@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import type { LinkedInImportAsk } from "../../companion";
-import { ok } from "../../test-utils";
+import { failure, ok } from "../../test-utils";
 import { resetCvImports } from "../outlook/outlookCvImports";
 import { answerLinkedInImport, checkLinkedIn, linkedinSource } from "./linkedinImports";
 
@@ -74,12 +74,23 @@ describe("Add to HyPlug on a LinkedIn profile", () => {
 
   it("is refused to a role that cannot import, before LinkedIn's PDF is saved", async () => {
     const { post } = serve(["candidates:read"]);
-    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual({ error: "Your role cannot import CVs in HyPlug." });
-    expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toEqual({ error: "Your role cannot import CVs in HyPlug." });
+    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual({ error: "Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs)." });
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toEqual({ error: "Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs)." });
     expect(post).not.toHaveBeenCalled();
     vi.restoreAllMocks();
     serve(["intake:create"]);
     expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual({ ready: true });
+  });
+
+  it.each([
+    ["is refused for the role (no settings:read)", () => Promise.resolve(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403))],
+    ["fails", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("still imports the profile's PDF, as LinkedIn, when the read of the company's sources %s", async (_why, answer) => {
+    const { get, post } = serve(["intake:create", "candidates:read"], { statuses: [{ status: "created", candidateId: "cand_1", candidateName: "Dana Lim" }] });
+    const usual = get.getMockImplementation() as unknown as (path: string) => Promise<unknown>;
+    get.mockImplementation(((path: string) => (path === "/v1/settings/fields" ? answer() : usual(path))) as never);
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toMatchObject({ status: "created", candidateName: "Dana Lim" });
+    expect(post).toHaveBeenCalledWith("/v1/cv-imports", { body: { source: "linkedin" } });
   });
 
   it("refuses an address that is not a person's profile, and a file that is not one", async () => {

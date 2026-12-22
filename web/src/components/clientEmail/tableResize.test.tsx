@@ -61,7 +61,7 @@ describe("resizing a table's column in the message", () => {
     expect(remark.getAttribute("style"), "its least width gives way to it").not.toContain("min-width");
   });
 
-  it("takes over the widths a quoted table from Excel or Google Sheets says beside its rows, which outweigh a cell's (1.253.13)", () => {
+  it("takes over the widths a quoted table from Excel or Google Sheets says beside its rows, which outweigh a cell's (1.253.17)", () => {
     const quoted = TABLE.replace("<thead>", `<colgroup><col width="170"><col width="100"><col width="230"></colgroup><thead>`);
     const onChange = vi.fn();
     const box = render(<RichEditor compact html={quoted} resetKey={0} onChange={onChange} />).getByRole("textbox", { name: "Message" });

@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { formatWhen } from "../labels";
+import { AiError, fixedInSettings } from "./AiError";
 
 export const aiStatusKey = ["ai-status"] as const;
 const HIDDEN_KEY = "hiringplug.ai-notice.hidden";
@@ -37,13 +38,17 @@ export function AiNotice({ permissions }: { permissions: Permission[] }) {
     setHidden(since);
     try { sessionStorage.setItem(HIDDEN_KEY, since); } catch { /* private window: closed for now only */ }
   };
+  // A refused key (or a model not offered) is fixed in Settings > AI provider, not by waiting.
+  const settings = fixedInSettings(s.message);
   return (
     <div className="ai-notice" role="alert">
       <div>
-        <strong>{s.provider ?? "The AI"} is not answering{since ? ` (since ${formatWhen(since)})` : ""}.</strong>{" "}
-        {s.message ? `${sentence(s.message)} ` : ""}
-        Reading CVs with AI, fit scores, CV formatting and the assistant will not work until it is back; nothing is lost, try again later.
-        {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Check the AI provider</a></>}
+        <strong>{s.provider ?? "The AI"} is {settings ? "not working" : "not answering"}{since ? ` (since ${formatWhen(since)})` : ""}.</strong>{" "}
+        {s.message && <><AiError text={sentence(s.message)} />{" "}</>}
+        {settings
+          ? "Reading CVs with AI, fit scores, CV formatting and the assistant will not work until it is fixed."
+          : "Reading CVs with AI, fit scores, CV formatting and the assistant will not work until it is back; nothing is lost, try again later."}
+        {!settings && permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Check the AI provider</a></>}
       </div>
       <button type="button" className="link" onClick={close} aria-label="Close the AI notice">Close</button>
     </div>

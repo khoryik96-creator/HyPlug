@@ -27,6 +27,13 @@ export function fieldErrors(error: unknown): Record<string, string> {
   return out;
 }
 
+/** The words of a field the server refused (skills not in the company's list), from VALIDATION_FAILED; none otherwise. */
+export function refusedValues(error: unknown, field: string): string[] {
+  if (!(error instanceof ApiError) || error.code !== "VALIDATION_FAILED" || !Array.isArray(error.details.fields)) return [];
+  return (error.details.fields as { field?: unknown; values?: unknown }[]).flatMap((f) => (
+    f.field === field && Array.isArray(f.values) ? f.values.map(String) : []));
+}
+
 /** "" becomes null, so clearing an input clears the field. */
 export function orNull(value: string): string | null {
   const v = value.trim();

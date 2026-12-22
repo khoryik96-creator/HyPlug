@@ -92,16 +92,21 @@ export function suggestions(p: Profile, c: Candidate): Suggestion[] {
   return out;
 }
 
+/** The longest a candidate's skill (and so one in the company's list) may be. */
+const MAX_SKILL = 60;
+
 /**
  * Skills in the CV that the profile does not have yet. With the company's IT
  * skills list, only those in it (ignoring case), in the list's words: a
- * candidate's skills come from the list.
+ * candidate's skills come from the list. Without it (not read: no
+ * settings:read), all that could be in it, as the CV says them; the server
+ * says which are not when they are saved.
  */
 export function newSkills(p: Profile, c: Candidate, list?: readonly string[]): Sourced[] {
   const have = new Set(c.skills.map((s) => s.toLowerCase()));
   const words = list && new Map(list.map((w) => [w.toLowerCase(), w]));
   return p.skills.filter((s) => !have.has(s.value.toLowerCase())).flatMap((s) => {
-    if (!words) return [s];
+    if (!words) return s.value.length <= MAX_SKILL ? [s] : [];
     const word = words.get(s.value.toLowerCase());
     return word && !have.has(word.toLowerCase()) ? [{ ...s, value: word }] : [];
   });

@@ -100,10 +100,13 @@ class Permission(StrEnum):
     matching_manage = "matching:manage"
     matching_read = "matching:read"
     notes_activity_read = "notes.activity:read"
+    notes_any_delete = "notes.any:delete"
+    notes_any_update = "notes.any:update"
     notes_sensitive_read = "notes.sensitive:read"
     notes_create = "notes:create"
-    notes_manage = "notes:manage"
+    notes_delete = "notes:delete"
     notes_read = "notes:read"
+    notes_update = "notes:update"
     notifications_read = "notifications:read"
     offers_salary_read = "offers.salary:read"
     offers_salary_update = "offers.salary:update"
@@ -140,6 +143,8 @@ class Permission(StrEnum):
 class ErrorCode(StrEnum):
     AI_KEYS_NOT_SET_UP = "AI_KEYS_NOT_SET_UP"
     AI_PAID_PAUSED = "AI_PAID_PAUSED"
+    AI_PROVIDER_CHECK_FAILED = "AI_PROVIDER_CHECK_FAILED"
+    AI_PROVIDER_KEY_FORMAT = "AI_PROVIDER_KEY_FORMAT"
     AI_PROVIDER_NO_KEY = "AI_PROVIDER_NO_KEY"
     APOLLO_BROKER_UNAVAILABLE = "APOLLO_BROKER_UNAVAILABLE"
     APPLICATIONS_OVERLAP = "APPLICATIONS_OVERLAP"
@@ -405,7 +410,10 @@ class Error1(BaseModel):
     message: Annotated[str, Field(description="Human-readable explanation. Do not parse it; use `code`.")]
     requestId: Annotated[str, Field(description="Quote this when reporting a problem.")]
     details: Annotated[
-        dict[str, Any] | None, Field(description="Extra context, e.g. `fields` for VALIDATION_FAILED.")
+        dict[str, Any] | None,
+        Field(
+            description="Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list."
+        ),
     ] = None
 
 
@@ -525,7 +533,12 @@ class AiProviderInput(BaseModel):
         ),
     ]
     apiKey: Annotated[
-        str | None, Field(description="Leave out to keep the saved key.", max_length=500, min_length=8)
+        str | None,
+        Field(
+            description="Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT).",
+            max_length=500,
+            min_length=1,
+        ),
     ] = None
 
 
@@ -610,7 +623,11 @@ class AiProviderCheckedJob(BaseModel):
         ),
     ] = None
     checkId: Annotated[
-        str | None, Field(description="The check job's checkId, unchanged.", max_length=200)
+        str | None,
+        Field(
+            description="The check job's checkId, unchanged: only the check asked last changes the provider's status.",
+            max_length=200,
+        ),
     ] = None
     askedBy: Annotated[
         str | None, Field(description="The check job's askedBy, unchanged.", max_length=200)

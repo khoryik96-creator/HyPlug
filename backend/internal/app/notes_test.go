@@ -62,7 +62,7 @@ func TestNotesOnRecordsWithSensitiveOnesProtected(t *testing.T) {
 	}))
 	assert.Zero(t, n)
 
-	// Viewers read but do not write; nobody deletes another person's note without notes:manage.
+	// Viewers read but do not write; nobody deletes another person's note without notes.any:delete.
 	res = a.request(http.MethodPost, "/v1/notes", tenant.Users[api.RoleViewer].Token, map[string]any{"subjectType": "candidate", "subjectId": siti.Id, "body": "x"})
 	assert.Equal(t, http.StatusForbidden, res.Status)
 	res = a.request(http.MethodDelete, "/v1/notes/"+screening.Id, manager, nil)

@@ -60,9 +60,11 @@ func TestCandidateWordsComeFromTheCompanysLists(t *testing.T) {
 	res = a.request(http.MethodPatch, "/v1/candidates/"+c.Id, recruiter, map[string]any{"version": c.Version, "skills": []string{"PHP", "python", "Java"}})
 	require.Equal(t, http.StatusOK, res.Status, "her own PHP stays: %s", res.Body)
 	res.JSON(&c)
-	res = a.request(http.MethodPatch, "/v1/candidates/"+c.Id, recruiter, map[string]any{"version": c.Version, "skills": []string{"PHP", "Rust"}})
+	res = a.request(http.MethodPatch, "/v1/candidates/"+c.Id, recruiter, map[string]any{"version": c.Version, "skills": []string{"PHP", "Rust", "Java", "Excel"}})
 	require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
-	assert.Contains(t, string(res.Body), "Rust")
+	// Every one not in the list at once: the CV review takes them out for a role that may not read the list.
+	assert.Equal(t, []any{map[string]any{"field": "skills", "message": `"Rust", "Excel" are not in your company's IT skills list (Settings)`,
+		"values": []any{"Rust", "Excel"}}}, (*res.Error().Error.Details)["fields"])
 	other := a.request(http.MethodPost, "/v1/candidates", recruiter, map[string]any{"firstName": "Wei", "skills": []string{"PHP"}})
 	assert.Equal(t, http.StatusBadRequest, other.Status, "no longer in the list: %s", other.Body)
 }

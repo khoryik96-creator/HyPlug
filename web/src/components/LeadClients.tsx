@@ -49,7 +49,9 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
   const all = fs.options("company_category");
   const [chosen, setChosen] = useState<string[] | null>(() => kept(CATEGORIES));
   // Until some are chosen here: the categories that say "client" (Signed client, VIP client…), not a prospect.
-  const categories = chosen ?? (!fs.loaded ? [] : all).filter((o) => /client/i.test(`${o.key} ${o.label}`) && !/prospect/i.test(`${o.key} ${o.label}`)).map((o) => o.key);
+  // (HyPlug's own categories for a role that may not read the company's: it listed nobody for ever.)
+  const listsRead = fs.loaded || fs.failed;
+  const categories = chosen ?? (listsRead ? all : []).filter((o) => /client/i.test(`${o.key} ${o.label}`) && !/prospect/i.test(`${o.key} ${o.label}`)).map((o) => o.key);
   const listed = useQuery({ queryKey: ["companies", "clients", categories], queryFn: () => clientsIn(categories), enabled: categories.length > 0 });
   const follows = useQuery({ queryKey: followsKey, queryFn: async () => unwrap(await api.GET("/v1/lead-follows")).items });
   const followed = new Map((follows.data ?? []).map((f) => [f.companyId, f]));
@@ -153,7 +155,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
         <span className="muted small">{followed.size} followed</span>
       </div>
       <ErrorMessage error={companies.error ?? follows.error ?? problem} />
-      {categories.length === 0 && (chosen !== null || fs.loaded) && <p className="muted">Choose the categories your clients are in.</p>}
+      {categories.length === 0 && (chosen !== null || listsRead) && <p className="muted">Choose the categories your clients are in.</p>}
       {companies.data && list.length === 0 && <p className="muted">No company here{q.trim() ? " by that name" : ""}.</p>}
       {list.length > 0 && (
         <div className="lead-table">

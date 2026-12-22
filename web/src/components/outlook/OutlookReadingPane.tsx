@@ -37,7 +37,7 @@ export function outlookBodyQuery(messageId: string) {
       const kept = await localMail.read("body", messageId);
       // A copy kept before 1.182.2 has no messageKey (before 1.182.0), or one the server never kept on
       // this mailbox's copy (1.182.0), so its reactions would not open; one kept before 1.247.0 never
-      // says it is a meeting invitation, and before 1.253.13 lacks most of its formatting: read again once.
+      // says it is a meeting invitation, and before 1.253.17 lacks most of its formatting: read again once.
       if (kept && "body" in kept && kept.keyKept && kept.meetingRead && kept.asWritten) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
       // One missing a picture is read again, as is an invitation (its answer changes) and one whose

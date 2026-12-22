@@ -19,10 +19,20 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.13
+## 1.253.17
 
 - Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
 - Numbered lists keep their own numbers (3, 4, 5 stays so), a signature's small icons stay small, and lines pasted from a chat stay on their own lines, also in what a reply quotes.
+
+## 1.253.15
+
+- Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.
+- A new key the provider refuses no longer switches the AI on: it goes back to what you had. A provider that was only busy stays, and works once it answers. When the key in use is refused, Bola and the other AI features say so plainly, with a link to Settings › AI provider.
+
+## 1.253.12
+
+- Recruiters can edit their own call notes again, with no endless loading, and Import CV from WhatsApp, LinkedIn, Outlook or Bola works for a role that can't see the company's dropdowns. If your role isn't allowed something, HyPlug now says which permission to ask an admin for.
+- In Settings › Roles & access, Edit notes and Delete notes are now separate ticks, for your own notes and for anyone's. Roles keep what they could do; Delete now shows on your own notes too, so untick Delete notes for a role that shouldn't. Every group has a plain heading (Import CVs: CV imports).
 
 ## 1.253.8
 
