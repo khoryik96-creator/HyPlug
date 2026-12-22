@@ -3530,10 +3530,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The company's WhatsApp message templates (starter templates are added the first time) */
+        /**
+         * Your own WhatsApp message templates (three starters are added the first time, when you have none)
+         * @description A WhatsApp template belongs to the person who saved it: only they list it, fill a message from it, change it or delete it. Nobody else in the company does, owners and admins included (the database enforces it); someone else's template is NOT_FOUND.
+         */
         get: operations["listWhatsAppTemplates"];
         put?: never;
-        /** Add a WhatsApp template */
+        /** Add a WhatsApp template of your own (its name is unique among yours) */
         post: operations["createWhatsAppTemplate"];
         delete?: never;
         options?: never;
@@ -3551,10 +3554,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a WhatsApp template */
+        /** Change a WhatsApp template of your own */
         put: operations["updateWhatsAppTemplate"];
         post?: never;
-        /** Delete a WhatsApp template */
+        /** Delete a WhatsApp template of your own */
         delete: operations["deleteWhatsAppTemplate"];
         options?: never;
         head?: never;
@@ -3572,7 +3575,7 @@ export interface paths {
         put?: never;
         /**
          * A WhatsApp message for a candidate or a contact, and their numbers to open the chat with
-         * @description Fills a template (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's.
+         * @description Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's.
          */
         post: operations["draftWhatsApp"];
         delete?: never;

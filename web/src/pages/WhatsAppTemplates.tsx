@@ -1,6 +1,6 @@
-// Settings › WhatsApp templates: the messages recruiters start from on a
+// Settings › WhatsApp templates: your own messages to start from on a
 // candidate's or contact's WhatsApp button, with fields such as
-// {{candidate.firstName}} filled for them (never salary).
+// {{candidate.firstName}} filled for them (never salary). Only you see them.
 import { useState } from "react";
 
 import type { Schemas } from "../api/client";
@@ -11,11 +11,12 @@ import { useWhatsAppTemplateChanges, useWhatsAppTemplates } from "../components/
 
 type Template = Schemas["WhatsAppTemplate"];
 
-export function WhatsAppTemplates({ canCreate, canManage }: { canCreate: boolean; canManage: boolean }) {
+/** `canEdit`: may add, change and delete their own (emails.templates:create). */
+export function WhatsAppTemplates({ canEdit }: { canEdit: boolean }) {
   const list = useWhatsAppTemplates();
   const { create, update, remove } = useWhatsAppTemplateChanges();
   // "new", or the template as it was when its form opened: its version goes
-  // with the change, so a change made meanwhile by someone else is not lost.
+  // with the change, so one made meanwhile in another tab is not lost.
   const [editing, setEditing] = useState<Template | "new" | null>(null);
   // A finished change closes only its own form: another opened meanwhile keeps what is typed in it.
   const close = (which: (e: Template | "new") => boolean) => ({ onSuccess: () => { setEditing((e) => (e !== null && which(e) ? null : e)); } });
@@ -25,9 +26,9 @@ export function WhatsAppTemplates({ canCreate, canManage }: { canCreate: boolean
     <main className="page">
       <div className="row spread">
         <h2>WhatsApp templates</h2>
-        {canCreate && editing !== "new" && <button type="button" onClick={() => { create.reset(); setEditing("new"); }}>Add a template</button>}
+        {canEdit && editing !== "new" && <button type="button" onClick={() => { create.reset(); setEditing("new"); }}>Add a template</button>}
       </div>
-      <p className="muted">Start a WhatsApp message from a candidate's or contact's page. Fields are filled for them; salary is never filled.</p>
+      <p className="muted">These are your own templates: only you see them, and your colleagues have theirs. Start a WhatsApp message with one from a candidate's or contact's page: fields are filled for them; salary is never filled.</p>
       <ErrorMessage error={list.error ?? remove.error} />
       {editing === "new" && (
         <section className="panel" aria-label="New template">
@@ -45,7 +46,7 @@ export function WhatsAppTemplates({ canCreate, canManage }: { canCreate: boolean
             <>
               <div className="row spread">
                 <h3>{t.name}</h3>
-                {canManage && <IconButton label={`Change or rename ${t.name}`} tip="Change or rename" icon={<EditIcon />} className="icon-outline"
+                {canEdit && <IconButton label={`Change or rename ${t.name}`} tip="Change or rename" icon={<EditIcon />} className="icon-outline"
                   onClick={() => { update.reset(); setEditing(t); }} />}
               </div>
               <p className="whatsapp-bubble">{t.body}</p>

@@ -4,7 +4,7 @@
 import { type MockInstance, vi } from "vitest";
 
 import { api } from "../api/client";
-import { failure, ok } from "../test-utils";
+import { failure, invalidField, ok } from "../test-utils";
 
 type Template = { id: string; version: number; name: string; body: string; createdAt: string; updatedAt: string };
 
@@ -42,7 +42,7 @@ export function mockWhatsAppApi(permissions: string[], { takenName, values: own 
   ))) as never);
   const post = vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: Record<string, string> }) => {
     if (path === "/v1/whatsapp-templates") {
-      if (init.body.name === takenName) return Promise.resolve(failure("VALIDATION_FAILED", "A WhatsApp template with this name already exists."));
+      if (init.body.name === takenName) return Promise.resolve(invalidField("name", "you already have a WhatsApp template with this name"));
       const t = { id: `wtpl_${String(store.length + 1)}`, version: 1, name: init.body.name ?? "", body: init.body.body ?? "", createdAt: "", updatedAt: "" };
       store.push(t);
       return Promise.resolve(ok(t));

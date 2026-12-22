@@ -36,6 +36,7 @@ tenant ─┬─ app_user (role)
 | `interview` | application, title, starts/ends at, length, mode (in person/video/phone), location or link, instructions, interviewers (user ids), status (scheduled/completed/cancelled/no show), the start time interviewers were last reminded of, `version` |
 | `interview_feedback` | interview, interviewer, recommendation (strong yes/yes/no/strong no), comments, when; one per interviewer |
 | `email_template` | name (unique per company, any case), subject, body (plain text) and formatted body (HTML with its signature and banner) with fields (`[Expected salary]`, `{{candidate.firstName}}`, ...), `version`; four starters added the first time a company opens its templates |
+| `whatsapp_template` | a person's own WhatsApp message template (`created_by`): name (unique among theirs, any case), body with fields (never salary), `version`; three starters added when a person with none opens their list; row-level security: only the person who saved it (the `own_template` policy) |
 | `email_banner` | a company's banner image: name, type (PNG/JPEG/GIF), size, stored file; deleted ones kept for emails already sent |
 | `email_attachment` | a file sent with an email (an upload, or a copy of the candidate's CV): name, type, size, stored file; uploads not sent within a day are removed |
 | `tenant_policy` | a company's choices on sensitive information: who sees emails that show salary |

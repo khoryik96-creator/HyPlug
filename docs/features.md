@@ -2772,7 +2772,8 @@ the ad you are viewing, and AI-suggested titles.
   both composers); a template's fields show the candidate's values in the
   subject as in the message.
 - **Who changes templates** ✅: changing and deleting the company's email
-  templates is for owners and admins (`emails.templates:manage`); anyone who
+  templates is for owners and admins (`emails.templates:manage`; WhatsApp
+  templates are each person's own, see WhatsApp); anyone who
   writes emails may add new ones (`emails.templates:create`), e.g. **Save as
   a new template** under an email being written (its values go back in as
   fields, so a template never keeps a candidate's details).
@@ -5031,19 +5032,27 @@ bin (`job_shared_file`, `POST /v1/jobs/{jobId}/shared-files`,
 
 **WhatsApp** ✅: a chat button beside a candidate's phone and a contact's
 mobile, WhatsApp green when there is a number (grey, saying what it needs, when
-there is none; 1.39.0), opens a message: blank, or from a **WhatsApp template** (Settings ›
-WhatsApp templates; three to start with) filled with their name, the job
-chosen and yours. Salary fields are never filled. "Open in WhatsApp" opens the
+there is none; 1.39.0), opens a message: blank, or from one of your
+**WhatsApp templates** (Settings › WhatsApp templates; three to start with)
+filled with their name, the job
+chosen and yours. A WhatsApp template belongs to whoever saved it (1.253.15):
+only they see it, use it, change it and delete it, owners and admins included
+(row-level security on `whatsapp_template`; someone else's is not found), and
+two people may use the same name. Everyone gets the three starters as their
+own the first time they open the list (and again if they have none left).
+Email templates stay the company's. Salary fields are never filled. "Open in WhatsApp" opens the
 recruiter's own WhatsApp (app or web, a wa.me chat link) with the message
 typed in (a blank message just opens the chat, 1.41.0), and keeps it on their
 timeline as a **WhatsApp** note. In the window (1.42.0): **Insert field** puts
 the person's own value (their name, the job and client chosen, your name and
 more; never salary) where the cursor is; **Save as template** saves the
-message as a template for anyone, their name, job and company (and any field
+message as a template of your own, to send to any candidate or contact: this
+person's name, job and company (and any field
 a template filled) turned back into fields, to check and name first; and
-**Templates** adds, changes or renames, and deletes templates without leaving
-the window (adding needs permission to add templates, changing or deleting to
-manage them). In Settings › WhatsApp templates the fields go in where the
+**Templates** adds, changes or renames, and deletes your templates without
+leaving the window. Changing one's own templates in any way needs
+`emails.templates:create`; without it a person sees and uses their starters.
+In Settings › WhatsApp templates the fields go in where the
 cursor is. Numbers saved
 without a country code are read as `HP_DEFAULT_PHONE_REGION`'s. A phone
 typed with its country code but no "+" (65 9123 4567) is saved with it, and
