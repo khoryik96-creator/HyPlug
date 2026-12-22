@@ -1,0 +1,22 @@
+/* Settings › JobAdder import's Waiting list (1.253.0). */
+.jobadder-waiting > p { margin: 0; }
+.jobadder-waiting .candidate-tabs { width: 100%; }
+.jobadder-waiting-kind { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.6rem; width: 100%; }
+.jobadder-waiting-buckets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.jobadder-waiting-buckets button { border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.88rem; }
+.jobadder-waiting-buckets button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
+.jobadder-waiting-search { display: flex; gap: 0.4rem; width: 100%; max-width: 32rem; }
+.jobadder-waiting-search input { flex: 1; min-width: 0; }
+.jobadder-waiting-table tbody tr { cursor: pointer; }
+.jobadder-waiting-table tbody tr:hover { background: var(--accent-soft); }
+.jobadder-waiting-table td { vertical-align: top; overflow-wrap: anywhere; }
+.jobadder-waiting-why { display: block; color: var(--muted); margin-top: 0.2rem; max-width: 22rem; }
+.jobadder-waiting-pages { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; width: 100%; }
+.jobadder-waiting-pages > span { margin-right: auto; }
+.jobadder-waiting-details { display: flex; flex-direction: column; gap: 0.6rem; }
+.jobadder-waiting-details h4 { margin: 0.4rem 0 0; }
+.jobadder-waiting-details p { margin: 0; }
+.badge.jobadder-bucket.keep { background: #dcfce7; color: #166534; }
+.badge.jobadder-bucket.check { background: #fef3c7; color: #92400e; }
+.badge.jobadder-bucket.moved { background: #e0e7ff; color: #3730a3; }
+.badge.jobadder-bucket.dead { background: #e5e7eb; color: #374151; }

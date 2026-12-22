@@ -3,7 +3,8 @@
 // MigratorX sends only the files HyPlug does not hold yet, and HyPlug
 // imports them by itself (into the JobAdder archive, held until made live).
 // The contacts' sorting and the release run from here too, on the job
-// queue, with their progress. jobadder.transfer:manage (owners and admins).
+// queue, with their progress, and the Waiting list (1.253.0) shows what a
+// release would make live. jobadder.transfer:manage (owners and admins).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -11,12 +12,13 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { IconButton, NotForThisIcon } from "../components/ActionIcons";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { BUCKET, BUCKETS, type Bucket } from "../components/jobadder/buckets";
+import { WaitingList } from "../components/jobadder/WaitingList";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
 import "./jobadder-import.css";
 
 type Run = Schemas["JobadderTransferRun"];
-type Bucket = Schemas["JobadderContactBucket"];
 const transferKey = ["jobadder", "transfer"] as const;
 
 export const RUN_ACTION: Record<Schemas["JobadderTransferAction"], string> = {
@@ -25,13 +27,6 @@ export const RUN_ACTION: Record<Schemas["JobadderTransferAction"], string> = {
 const RUN_STATUS: Record<Schemas["JobadderTransferRunStatus"], string> = {
   queued: "Waiting to start", running: "Running", done: "Done", failed: "Failed",
 };
-export const BUCKET: Record<Bucket, { label: string; hint: string }> = {
-  keep: { label: "Keep", hint: "recent, a good work email, a real name" },
-  check: { label: "Check", hint: "something to look at first: a shared mailbox, an odd name, a duplicate" },
-  moved: { label: "Moved on", hint: "gave you jobs, but their email no longer works or they went quiet" },
-  dead: { label: "Dead", hint: "no history with you, old or no usable email" },
-};
-const BUCKETS = Object.keys(BUCKET) as Bucket[];
 
 const active = (runs: Run[] | undefined) => runs?.some((r) => r.status === "queued" || r.status === "running") ?? false;
 
@@ -127,6 +122,8 @@ export function JobAdderImport() {
               </button>
             </div>
           </section>
+
+          <WaitingList running={running} />
 
           <section className="panel" aria-label="Make it live">
             <h3>Make it live</h3>
