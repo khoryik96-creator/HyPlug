@@ -17,7 +17,7 @@ import { notAllowed } from "../refused";
 import { SaveError } from "../SaveError";
 import { useCan } from "../useCan";
 import { nameFromProfile } from "./profileName";
-import "./candidateByHand.css";
+import "./byHandForm.css";
 
 /** The boxes shown only when Settings makes them mandatory, beside those always here. */
 const EXTRA = [["nationality", "nationality"], ["residenceCountry", "residence"], ["workAuthorization", "workAuthorization"],

@@ -19,6 +19,15 @@ import type { PickedCompany } from "./CompanyPicker";
 /** The companion that reads a contact's name and roles. */
 const PROFILE_NEEDS = "1.3.0";
 
+/** A company's LinkedIn page in HyPlug; null when it has none, or HyPlug cannot look it up just now. */
+async function linkedinOf(companyId: string): Promise<string | null> {
+  try {
+    return unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId } } })).linkedinUrl ?? null;
+  } catch {
+    return null; // as for a company without one: what LinkedIn gave is used all the same, not called its failure
+  }
+}
+
 export function ContactFromLinkedin({ url, company, onRead, onCompany, update = false }: {
   url: string;
   /** A contact in HyPlug: Update from LinkedIn, on a click (a new contact's profile is read by itself). */
@@ -42,10 +51,7 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
       const profile = await asked.ask<ProfileRead>("profile", { url: link });
       if (!profile) return null; // stopped
       // Opened at a company: their role there (they may hold several).
-      const linkedin = company
-        ? unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: company.id } } })).linkedinUrl
-        : null;
-      return { profile, linkedin: linkedin ?? null };
+      return { profile, linkedin: company ? await linkedinOf(company.id) : null };
     },
     onSuccess: (done, link) => {
       if (!done || link !== page) return; // stopped, or another link is there now

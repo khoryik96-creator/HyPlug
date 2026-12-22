@@ -185,15 +185,21 @@ describe("a candidate added by hand from the import box", () => {
     expect(screen.queryByRole("form", { name: "Add a candidate by hand" })).toBeNull();
   });
 
-  it("a role that may not add candidates is told who can allow it, and can still try LinkedIn again", async () => {
+  it("a role that imports CVs but may not add candidates: waits or stops while it is slow, then is told who can allow it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     serve(["candidates:read", "intake:create"]);
     companionIs("1.20.0");
-    vi.spyOn(companion, "companionCall").mockRejectedValue(new Error("LinkedIn did not finish loading. Check again."));
+    let fail: (e: Error) => void = () => undefined;
+    vi.spyOn(companion, "companionCall").mockImplementation(() => new Promise((_, reject) => { fail = reject; }));
     renderWithClient(<CvImports />);
     paste();
     fireEvent.click(screen.getByRole("button", { name: /Get PDF/ }));
+    await vi.advanceTimersByTimeAsync(10_500);
+    expect((await screen.findByText(/LinkedIn is still at it/)).closest("p")?.textContent, "their import goes on").toMatch(/You can wait, or stop it\.$/);
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+    fail(new Error("LinkedIn did not finish loading. Check again."));
     expect((await screen.findByText("LinkedIn did not give us their profile just now.")).closest("p")?.textContent)
-      .toContain("Your role can't add candidates. An admin can allow it in Settings › Roles & access (Add candidates).");
+      .toContain("Your role can't add candidates by hand. An admin can allow it in Settings › Roles & access (Add candidates).");
     expect(screen.queryByRole("button", { name: "Add them by hand" })).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });

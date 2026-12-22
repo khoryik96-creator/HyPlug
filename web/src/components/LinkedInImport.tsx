@@ -92,6 +92,9 @@ export function LinkedInImport({ disabled, onFile, stay = false }: { disabled: b
   const stop = () => { asked.stop(); setRunning(false); };
   // Nothing to say before there is a profile's link: a box with none keeps its one quiet line below.
   const why: LinkedinWhy | null = !page || already || adding ? null : lacks ?? (asked.slow ? "slow" : failed ? "failed" : null);
+  // A role with Import CVs and not Add candidates imports the PDF all the same: only typing someone in is closed to it.
+  const way = why === "slow" ? `You can wait, or ${canAdd ? "add them by hand: their link is kept" : "stop it"}.`
+    : canAdd ? "You can add them by hand: their link is kept." : notAllowed("candidates:create", "add candidates by hand");
   const saved = (candidate: Candidate) => {
     setAdding(false);
     clear();
@@ -139,8 +142,7 @@ export function LinkedInImport({ disabled, onFile, stay = false }: { disabled: b
           </span>
         )}
       </div>
-      <LinkedinByHand what="candidate" why={why} error={failed} button="Add them by hand" canHand={canAdd}
-        way={!canAdd ? notAllowed("candidates:create") : why === "slow" ? "You can wait, or add them by hand: their link is kept." : "You can add them by hand: their link is kept."}
+      <LinkedinByHand what="candidate" why={why} error={failed} button="Add them by hand" canHand={canAdd} way={way}
         onHand={() => { stop(); setAdding(true); }} onStop={stop} onRetry={() => { void get(anywayNow.current); }} />
       {adding && <CandidateByHandDialog linkedin={page} onClose={() => { setAdding(false); }} onAdded={saved} />}
     </div>
