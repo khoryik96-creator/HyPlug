@@ -225,6 +225,7 @@ describe("reviewing a CV", () => {
       expect(onDone).not.toHaveBeenCalled();
       expect(screen.queryByLabelText("Excel")).toBeNull();
       expect(screen.getByText("2 skills not in your IT skills list")).toBeTruthy();
+      expect(screen.queryByText(/could not be read here/), "Java is in it: the server said which are not").toBeNull();
       expect(screen.getByLabelText<HTMLInputElement>("Use Phone").checked, "the rest stays ticked").toBe(true);
       use();
       await waitFor(() => { expect(onDone).toHaveBeenCalled(); });

@@ -121,11 +121,12 @@ function Review({ documentId, profile, candidate, skillList, onDone, onReread, c
       onDone();
     },
     onError: (error) => {
-      // Skills the server says are not in the company's list are offered no more: the rest saves on the next press.
+      // Skills the server says are not in the company's list (it names every one) are offered no more: the rest saves
+      // on the next press.
       const out = new Set(refusedValues(error, "skills").map(asWord));
       const refused = (value: string) => out.has(asWord(value));
       if (out.size > 0) {
-        setOpened((o) => ({ ...o, skills: o.skills.filter((s) => !refused(s.value)),
+        setOpened((o) => ({ ...o, listRead: true, skills: o.skills.filter((s) => !refused(s.value)),
           unlisted: [...o.unlisted, ...o.skills.map((s) => s.value).filter(refused)] }));
         setSkills((had) => new Set([...had].filter((v) => !refused(v))));
       }
