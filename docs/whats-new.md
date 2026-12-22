@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.252.3
+
+- Bola reads a client's benefits better: each amount in full (single or married, a year, reimbursed), tiers in the remarks, an item with its own row filled only there (dental and optical), and covers such as hospitalisation and life cover kept under medical and insurance.
+- A benefits document dropped under the company's Documents is now read too: the Benefits form opens filled in for you to check, and nothing is saved until you press Save.
+
 ## 1.252.2
 
 - Adding or updating a company from LinkedIn works again on LinkedIn's newer About page: HyPlug reads the company's name, industry, size, website, headquarters and overview from it, instead of saying the page could not be read.
