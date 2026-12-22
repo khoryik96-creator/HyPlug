@@ -40,6 +40,14 @@ x-error-codes:
     module: aiproviders
     status: 409
     description: Paid AI is paused on this server (Settings > System, or HP_AI_PAID=off); no key is checked until it is back on.
+  AI_PROVIDER_CHECK_FAILED:
+    module: aiproviders
+    status: 409
+    description: That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it cannot be chosen until a check passes. The message says why and what to do (1.253.15).
+  AI_PROVIDER_KEY_FORMAT:
+    module: aiproviders
+    status: 422
+    description: 'The API key cannot be one of this provider''s: digits only, spaces in it, far too short, not starting as its keys do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider''s key, or a key that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved and no AI is asked (1.253.15).'
   AI_PROVIDER_NO_KEY:
     module: aiproviders
     status: 409
@@ -102,6 +110,11 @@ x-error-codes:
     module: calendars
     status: 409
     description: Connect Outlook before requesting a refresh or a Teams meeting.
+  CALL_SAVED_ALREADY:
+    module: notes
+    status: 409
+    description: |
+      This call was kept already under its saveKey (its answer did not come), and what is sent now is not what was kept: nothing is kept twice, and nothing is changed. Edit its note instead.
   CALL_SUMMARY_AI_OFF:
     module: notes
     status: 409
@@ -550,7 +563,7 @@ x-error-codes:
     module: shortlists
     status: 422
     description: |
-      The CV chosen for a candidate cannot go to a client: it is not a formatted CV made by HyPlug, it includes the salary, or it shows the candidate's email or phone. `details.candidateId` names them.
+      The CV chosen for a candidate cannot go to a client: it is not one of their CVs (or no longer: it was deleted or moved to the Bin), or it was made with the salary, which the user may not see. `details.candidateId` names them.
   SHORTLIST_DO_NOT_CONTACT:
     module: shortlists
     status: 422
@@ -650,6 +663,7 @@ paths:
       operationId: chooseAiProvider
       tags: [aiproviders]
       summary: Switch the AI provider the company uses
+      description: A provider needs a saved key (AI_PROVIDER_NO_KEY) whose latest check did not fail (AI_PROVIDER_CHECK_FAILED).
       x-permission: aiproviders:manage
       requestBody:
         required: true
@@ -673,6 +687,9 @@ paths:
       operationId: saveAiProvider
       tags: [aiproviders]
       summary: Save a provider's model and (new) API key, and check them
+      description: >
+        A key that cannot be one of the provider's (AI_PROVIDER_KEY_FORMAT) is refused at once, without asking the AI, and so is a key in place of the model. A company with no AI in use switches to the provider saved; if the provider then refuses that key, it switches back (an aiprovider.chosen audit entry says so). Any other failed check (busy, no answer in time, an unknown model) switches nothing.
+
       x-permission: aiproviders:manage
       requestBody:
         required: true
@@ -689,6 +706,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/AiProviderConflict'}
+        '422': {$ref: '#/components/responses/AiProviderKeyFormat'}
     delete:
       operationId: removeAiProviderKey
       tags: [aiproviders]
@@ -709,6 +727,7 @@ paths:
       operationId: checkAiProvider
       tags: [aiproviders]
       summary: Check a provider's saved key and model again
+      description: A company with no AI in use (that did not switch it off) starts using a provider whose check passes.
       x-permission: aiproviders:manage
       responses:
         '202':
@@ -932,7 +951,7 @@ paths:
       tags: [assistant]
       summary: Mark one of Bola's offers on your answer as done (1.232.0)
       description: >
-        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+        Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.13).
 
       x-permission: assistant:use
       parameters:
@@ -954,6 +973,33 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /v1/assistant/answers/{answerId}/actions/{index}/calendar:
+    post:
+      operationId: putAssistantReminderOnCalendar
+      tags: [assistant]
+      summary: Put the reminder one of Bola's offers set on your calendar, once (1.253.13)
+      description: >
+        Makes the reminder's placeholder on your calendar (and in Outlook when it is connected) and marks the offer as on the calendar, both or neither. Asked again for the same offer (the answer was lost, or a card left open on another device), it makes no second one while the first is still there, and answers the same. Only for a reminder on your own chat answers (else 404). One about a candidate is tied to the note that reminds of it: it leaves the calendar when that note is deleted, on its own or with the candidate.
+
+      x-permission: calendars:use
+      parameters:
+        - {name: answerId, in: path, required: true, schema: {$ref: '#/components/schemas/AssistantAnswerId'}}
+        - {name: index, in: path, required: true, schema: {type: integer, minimum: 0, maximum: 4}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistantReminderPlaceholder'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantAnswer'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/assistant/answers/{answerId}/feedback:
     put:
       operationId: rateAssistantAnswer
@@ -2298,7 +2344,7 @@ paths:
       tags: [candidates]
       summary: Record a screening call, updating the candidate from it
       description: >
-        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false).
+        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false). With a saveKey sent before, the call kept then is answered, not a second one kept.
 
       x-permission: candidates:update
       requestBody:
@@ -3255,7 +3301,7 @@ paths:
             schema:
               type: object
               properties:
-                text: {type: string, maxLength: 20000, description: The benefits as pasted.}
+                text: {type: string, maxLength: 60000, description: The benefits as pasted.}
                 file: {type: string, format: binary}
       responses:
         '201':
@@ -6293,7 +6339,10 @@ paths:
     get:
       operationId: listWhatsAppTemplates
       tags: [emails]
-      summary: The company's WhatsApp message templates (starter templates are added the first time)
+      summary: Your own WhatsApp message templates (three starters are added the first time, when you have none)
+      description: >
+        A WhatsApp template belongs to the person who saved it: only they list it, fill a message from it, change it or delete it. Nobody else in the company does, owners and admins included (the database enforces it); someone else's template is NOT_FOUND.
+
       x-permission: emails:send
       responses:
         '200':
@@ -6306,7 +6355,7 @@ paths:
     post:
       operationId: createWhatsAppTemplate
       tags: [emails]
-      summary: Add a WhatsApp template
+      summary: Add a WhatsApp template of your own (its name is unique among yours)
       x-permission: emails.templates:create
       requestBody:
         required: true
@@ -6328,8 +6377,8 @@ paths:
     put:
       operationId: updateWhatsAppTemplate
       tags: [emails]
-      summary: Change a WhatsApp template
-      x-permission: emails.templates:manage
+      summary: Change a WhatsApp template of your own
+      x-permission: emails.templates:create
       requestBody:
         required: true
         content:
@@ -6349,8 +6398,8 @@ paths:
     delete:
       operationId: deleteWhatsAppTemplate
       tags: [emails]
-      summary: Delete a WhatsApp template
-      x-permission: emails.templates:manage
+      summary: Delete a WhatsApp template of your own
+      x-permission: emails.templates:create
       responses:
         '204': {description: Deleted}
         '401': {$ref: '#/components/responses/Unauthenticated'}
@@ -6362,7 +6411,7 @@ paths:
       tags: [emails]
       summary: A WhatsApp message for a candidate or a contact, and their numbers to open the chat with
       description: >
-        Fills a template (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's.
+        Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's.
 
       x-permission: emails:send
       requestBody:
@@ -9013,6 +9062,60 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/waiting:
+    get:
+      operationId: listJobadderWaiting
+      tags: ["jobadder"]
+      summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)"
+      description: >
+        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+
+      x-permission: jobadder.transfer:manage
+      parameters:
+        - name: entity
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        - name: bucket
+          in: query
+          description: "contacts only: those of this bucket, or not sorted yet (unsorted)."
+          schema: {$ref: '#/components/schemas/JobadderWaitingBucket'}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 200}
+        - name: after
+          in: query
+          description: "How many of this list (in its order) were shown already: the last page's next."
+          schema: {type: integer, minimum: 0, maximum: 10000000, default: 0}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingList'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/waiting/{recordId}:
+    parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/JobadderRecordId'}
+    get:
+      operationId: getJobadderWaiting
+      tags: ["jobadder"]
+      summary: "One record of the Waiting list: what is shown in the list, and every field of the record as extracted (never pay or fee)"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderWaitingRecord'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/jobs/export:
     get:
       operationId: exportJobs
@@ -10755,6 +10858,7 @@ paths:
       operationId: createNote
       tags: [notes]
       summary: Write a note on a record
+      description: With a saveKey sent before, the note kept then is answered, not a second one written.
       x-permission: notes:create
       requestBody:
         required: true
@@ -10770,6 +10874,7 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/notes/reference-file:
     post:
       operationId: createReferenceFromFile
@@ -10794,6 +10899,7 @@ paths:
                 refereeName: {type: string, maxLength: 200, description: Who gave the reference (optional).}
                 refereeRole: {type: string, maxLength: 200, description: "Their role, e.g. former manager at Acme (optional)."}
                 note: {type: string, maxLength: 10000, description: "A short note of your own (optional). It is kept below a line naming the referee: together at most 10,000 characters (else 400 on note)."}
+                saveKey: {$ref: '#/components/schemas/SaveKey'}
       responses:
         '201':
           description: Created
@@ -10804,6 +10910,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
   /v1/notes/mentionable:
@@ -10885,11 +10992,11 @@ paths:
     patch:
       operationId: updateNote
       tags: [notes]
-      summary: Edit a saved note in place (your own, or any with notes:manage)
+      summary: Edit a saved note in place (your own with notes:update; anyone's with notes.any:update too)
       description: >
         Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
 
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -10909,11 +11016,11 @@ paths:
     delete:
       operationId: deleteNote
       tags: [notes]
-      summary: Delete a note (your own, or any with notes:manage)
+      summary: Delete a note (your own with notes:delete; anyone's with notes.any:delete too)
       description: >
         A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
 
-      x-permission: notes:create
+      x-permission: notes:delete
       responses:
         '204': {description: Deleted}
         '401': {$ref: '#/components/responses/Unauthenticated'}
@@ -10971,11 +11078,11 @@ paths:
     put:
       operationId: setNoteAttendees
       tags: [notes]
-      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+      summary: Change who joined a client meeting or internal interview (its writer with notes:update; anyone with notes.any:update too)
       description: >
         Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words). It is an edit of the note: its version goes up, and when someone else saves the note at the same moment it is refused with 409 CONFLICT_STALE_VERSION (read the note again and retry).
 
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -12926,7 +13033,7 @@ paths:
       tags: [shortlists]
       summary: Make a link to some of the job's candidates for the client (the address is in the answer only)
       description: >
-        Each candidate must be on this job (not rejected or withdrawn), must not have withdrawn consent, and comes with one of their formatted CVs that has no salary and shows no email or phone. With `emailHiringContact` the link is also emailed to the job's hiring contact (needs emails:send).
+        Each candidate must be on this job (not rejected or withdrawn), must not have withdrawn consent, and comes with any one of their CVs that listClientCvs gives. With `emailHiringContact` the link is also emailed to the job's hiring contact (needs emails:send).
 
       x-permission: shortlists:share
       requestBody:
@@ -12949,6 +13056,26 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/candidates/{candidateId}/client-cvs:
+    parameters:
+      - $ref: '#/components/parameters/CandidateIdPath'
+    get:
+      operationId: listClientCvs
+      tags: [shortlists]
+      summary: The candidate's CVs that may go on a client link, with what each one itself shows
+      description: >
+        Every CV of theirs, in the order to offer them: made by HyPlug blind, then with the name, then edited in HyPlug, then uploaded (the main CV first, then the newest). Never a reference file, one in the Bin, or one the user may not open (made with the salary, for those who may not see salaries; any at all without documents:read, FORBIDDEN then). Making a link takes exactly these.
+
+      x-permission: shortlists:share
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientCvList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/client-shortlists/{shortlistId}/revoke:
     parameters:
       - $ref: '#/components/parameters/ClientShortlistIdPath'
@@ -13052,7 +13179,10 @@ paths:
     get:
       operationId: getPublicClientShortlistCv
       tags: [shortlists]
-      summary: The candidate's CV as the recruiter chose it (PDF when there is one, else the Word file)
+      summary: The candidate's CV as the recruiter chose it (a Word file's PDF copy when there is one, else the file itself)
+      description: >
+        Always an attachment, named after the label with the real file's ending. With the candidate's name hidden, without the file's own title and author. Not found once the CV was deleted or moved to the Bin.
+
       x-permission: public
       security: []
       responses:
@@ -13191,7 +13321,13 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     AiProviderConflict:
-      description: Keys cannot be stored (AI_KEYS_NOT_SET_UP), or the provider has no key (AI_PROVIDER_NO_KEY).
+      description: >-
+        Keys cannot be stored (AI_KEYS_NOT_SET_UP), the provider has no key (AI_PROVIDER_NO_KEY), its latest check failed (AI_PROVIDER_CHECK_FAILED, when choosing it) or paid AI is paused (AI_PAID_PAUSED, when checking).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    AiProviderKeyFormat:
+      description: The API key cannot be one of this provider's (AI_PROVIDER_KEY_FORMAT); `details.fields` names apiKey.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -13476,10 +13612,13 @@ components:
         - matching:manage
         - matching:read
         - notes.activity:read
+        - notes.any:delete
+        - notes.any:update
         - notes.sensitive:read
         - notes:create
-        - notes:manage
+        - notes:delete
         - notes:read
+        - notes:update
         - notifications:read
         - offers.salary:read
         - offers.salary:update
@@ -13516,6 +13655,8 @@ components:
       enum:
         - AI_KEYS_NOT_SET_UP
         - AI_PAID_PAUSED
+        - AI_PROVIDER_CHECK_FAILED
+        - AI_PROVIDER_KEY_FORMAT
         - AI_PROVIDER_NO_KEY
         - APOLLO_BROKER_UNAVAILABLE
         - APPLICATIONS_OVERLAP
@@ -13531,6 +13672,7 @@ components:
         - BOOKING_TOO_MANY_TRIES
         - CALENDAR_EVENT_READ_ONLY
         - CALENDAR_NOT_CONNECTED
+        - CALL_SAVED_ALREADY
         - CALL_SUMMARY_AI_OFF
         - CANDIDATE_DUPLICATE_EMAIL
         - CANDIDATE_DUPLICATE_LINKEDIN
@@ -13792,7 +13934,8 @@ components:
             details:
               type: object
               additionalProperties: true
-              description: Extra context, e.g. `fields` for VALIDATION_FAILED.
+              description: >-
+                Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list.
     TenantId:
       type: string
       pattern: '^tnt_[0-9a-hjkmnp-tv-z]{26}$'
@@ -13878,10 +14021,10 @@ components:
         model: {type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus'}
         apiKey:
           type: string
-          minLength: 8
+          minLength: 1
           maxLength: 500
           writeOnly: true
-          description: Leave out to keep the saved key.
+          description: Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT).
     AiAccess:
       type: object
       additionalProperties: false
@@ -13934,7 +14077,7 @@ components:
         ok: {type: boolean}
         message: {type: string, nullable: true}
         paused: {type: boolean, description: "The provider was not asked: paid AI is paused on the server (ok is false; the key is not failed)."}
-        checkId: {type: string, maxLength: 200, description: "The check job's checkId, unchanged."}
+        checkId: {type: string, maxLength: 200, description: "The check job's checkId, unchanged: only the check asked last changes the provider's status."}
         askedBy: {type: string, maxLength: 200, description: "The check job's askedBy, unchanged."}
         inputTokens: {type: integer, format: int64, minimum: 0, description: "Tokens the check's request took (counted in the monthly AI use)."}
         outputTokens: {type: integer, format: int64, minimum: 0, description: "Tokens of the provider's answer."}
@@ -14362,7 +14505,7 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
 
       enum: [note, remind, move, remind_me, search, folder]
     AssistantSearch:
@@ -14384,12 +14527,13 @@ components:
         candidateId: {type: string, maxLength: 40, description: "Empty for remind_me and search."}
         text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them (\"Data engineers – Snowflake\")."}
         due: {type: string, format: date, description: "remind, remind_me: the day of the reminder."}
-        at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
+        at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
         search: {$ref: '#/components/schemas/AssistantSearch'}
         folder: {type: string, maxLength: 100, description: "search, folder: a folder of theirs the recruiter named (\"my Q1 Finance folder\"); left out: none named."}
         done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
+        onCalendar: {type: boolean, description: "remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."}
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "search, folder: the folder they were saved to, once done (1.250.0): \"that folder\" in this chat."}
     AssistantActionDone:
       type: object
@@ -14398,6 +14542,19 @@ components:
       properties:
         said: {type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it."}
         folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "A search or folder offer: the folder saved to (1.250.0); ignored for other offers."}
+        onCalendar: {type: boolean, description: "A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers."}
+        noteId:
+          description: "A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers."
+          allOf: [{$ref: '#/components/schemas/NoteId'}]
+    AssistantReminderPlaceholder:
+      type: object
+      additionalProperties: false
+      required: [event]
+      properties:
+        event: {$ref: '#/components/schemas/CalendarEventInput'}
+        noteId:
+          description: "A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
+          allOf: [{$ref: '#/components/schemas/NoteId'}]
     AssistantProposal:
       type: object
       additionalProperties: false
@@ -14759,7 +14916,7 @@ components:
     SalaryViewKind:
       type: string
       description: >
-        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note), jobadder (a JobAdder archive person's page with their pay).
+        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note or CV), jobadder (a JobAdder archive person's page with their pay).
 
       enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link, jobadder]
     SalaryView:
@@ -15146,6 +15303,9 @@ components:
           type: boolean
         teams:
           type: boolean
+        free:
+          type: boolean
+          description: Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again.
       additionalProperties: false
     CalendarEventUpdate:
       type: object
@@ -16019,6 +16179,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        saveKey: {$ref: '#/components/schemas/SaveKey'}
         industrySelections: {$ref: '#/components/schemas/IndustrySelections'}
         version:
           type: integer
@@ -16256,8 +16417,13 @@ components:
       required: [current, expected]
       properties:
         current: {type: string, maxLength: 2000}
-        currentCurrency: {$ref: '#/components/schemas/CurrencyCode'}
+        currentCurrency:
+          description: "The currency chosen for the current salary: used when its wording names none, or one several countries use (dollars, kroner)."
+          allOf: [{$ref: '#/components/schemas/CurrencyCode'}]
         expected: {type: string, maxLength: 2000}
+        expectedCurrency:
+          description: "The currency chosen for the expected salary: used when its wording names one several countries use and the current salary's does not fit."
+          allOf: [{$ref: '#/components/schemas/CurrencyCode'}]
     SalaryCalculation:
       type: object
       required: [base, allowances, bonus, monthly, annualMonths, warnings, excluded, hasCurrent, reviewRequired, currentPeriod, expectedPeriod]
@@ -16780,7 +16946,7 @@ components:
         checkThese:
           type: array
           items: {type: string}
-          description: "What the reader's own check of its answer found to look at (1.253.2): an amount, percentage or number of days in the text that is in no item and not placed, a single/married pair read without one figure, or text cut at the form's limits. Shown beside notPlaced, never saved."
+          description: "What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         createdAt: {type: string, format: date-time}
     CompanyBenefitFound:
       type: object
@@ -16788,8 +16954,8 @@ components:
       required: [key]
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
-        value: {type: string, nullable: true, maxLength: 1000}
-        remarks: {type: string, nullable: true, maxLength: 2000}
+        value: {type: string, nullable: true, maxLength: 4000}
+        remarks: {type: string, nullable: true, maxLength: 8000}
         byGrade:
           type: array
           maxItems: 12
@@ -16856,8 +17022,8 @@ components:
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
         label: {type: string, minLength: 1, maxLength: 100}
-        value: {type: string, nullable: true, maxLength: 1000, description: "e.g. 18 days, rising to 21 after 3 years."}
-        remarks: {type: string, nullable: true, maxLength: 2000, description: Remarks or clauses.}
+        value: {type: string, nullable: true, maxLength: 4000, description: "e.g. 18 days, rising to 21 after 3 years."}
+        remarks: {type: string, nullable: true, maxLength: 8000, description: Remarks or clauses.}
         byGrade:
           type: array
           maxItems: 12
@@ -16869,7 +17035,7 @@ components:
       required: [grade, value]
       properties:
         grade: {type: string, minLength: 1, maxLength: 60}
-        value: {type: string, minLength: 1, maxLength: 1000, description: "e.g. 18 days."}
+        value: {type: string, minLength: 1, maxLength: 4000, description: "e.g. 18 days."}
     CompanyPreOfferStep:
       type: object
       additionalProperties: false
@@ -22414,6 +22580,90 @@ components:
           type: array
           description: The newest runs first (at most 10).
           items: {$ref: '#/components/schemas/JobadderTransferRun'}
+    JobadderRecordId:
+      type: string
+      pattern: '^jar_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderWaitingEntity:
+      type: string
+      enum: [companies, contacts, jobs, placements]
+    JobadderWaitingBucket:
+      type: string
+      enum: [keep, check, moved, dead, unsorted]
+    JobadderWaitingCounts:
+      type: object
+      required: [companies, contacts, jobs, placements]
+      properties:
+        companies: {type: integer}
+        contacts: {type: integer}
+        jobs: {type: integer}
+        placements: {type: integer}
+    JobadderWaitingBuckets:
+      type: object
+      description: "The contacts waiting in each bucket; unsorted: never sorted, or changed since."
+      required: [keep, check, moved, dead, unsorted]
+      properties:
+        keep: {type: integer}
+        check: {type: integer}
+        moved: {type: integer}
+        dead: {type: integer}
+        unsorted: {type: integer}
+    JobadderWaitingStays:
+      type: string
+      enum: [in_bin, no_company, no_job, no_start_date]
+      description: >
+        Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date.
+
+    JobadderWaitingItem:
+      type: object
+      description: "A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record)."
+      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten]
+      properties:
+        id: {$ref: '#/components/schemas/JobadderRecordId'}
+        jobadderId: {type: string, description: "Its id in JobAdder."}
+        entity: {$ref: '#/components/schemas/JobadderWaitingEntity'}
+        name: {type: string, description: "A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."}
+        company: {type: string, nullable: true, description: "A contact's, job's or placement's company."}
+        position: {type: string, nullable: true, description: "A contact's position."}
+        email: {type: string, nullable: true}
+        phone: {type: string, nullable: true, description: "A contact's mobile, else phone; a company's phone."}
+        website: {type: string, nullable: true}
+        industry: {type: string, nullable: true}
+        location: {type: string, nullable: true, description: "A company's town and state, a job's location."}
+        status: {type: string, nullable: true, description: "Its status in JobAdder, as written."}
+        date: {type: string, format: date-time, nullable: true, description: "A job's or company's date made, a placement's start date."}
+        job: {type: string, nullable: true, description: "A placement's job title."}
+        lastActive: {type: string, format: date, nullable: true, description: "A contact's last activity (as sorted, else their record's last change)."}
+        jobs: {type: integer, nullable: true, description: "A sorted contact's jobs given."}
+        placements: {type: integer, nullable: true, description: "A sorted contact's placements on those jobs."}
+        bucket: {allOf: [{$ref: '#/components/schemas/JobadderContactBucket'}], nullable: true, description: "A contact's bucket (null: not sorted yet)."}
+        score: {type: integer, nullable: true}
+        reasons:
+          type: array
+          description: "Why the contact is in its bucket, the strongest first."
+          items: {type: string}
+        keptBack: {type: boolean, description: "A contact an earlier Make live left in the archive (its bucket was not ticked)."}
+        stays: {allOf: [{$ref: '#/components/schemas/JobadderWaitingStays'}], nullable: true, description: "Why Make live would leave it in the archive (null: it goes live)."}
+        forgotten: {type: boolean, description: "A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."}
+    JobadderWaitingList:
+      type: object
+      required: [counts, buckets, items, matched, next]
+      properties:
+        counts: {$ref: '#/components/schemas/JobadderWaitingCounts'}
+        buckets: {$ref: '#/components/schemas/JobadderWaitingBuckets'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderWaitingItem'}
+        matched: {type: integer, description: "How many of this kind match the search and bucket."}
+        next: {type: integer, nullable: true, description: "The after that goes on from here (null at the end)."}
+    JobadderWaitingRecord:
+      type: object
+      required: [item, fields]
+      properties:
+        item: {$ref: '#/components/schemas/JobadderWaitingItem'}
+        fields:
+          type: array
+          description: "Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
+          items: {$ref: '#/components/schemas/JobadderField'}
     BlindRewriteId:
       type: string
       pattern: '^jbr_[0-9a-hjkmnp-tv-z]{26}$'
@@ -24675,11 +24925,18 @@ components:
         hiddenSensitive:
           type: integer
           description: How many sensitive notes were left out because you may not read them.
+    SaveKey:
+      type: string
+      pattern: '^[0-9a-zA-Z-]{16,64}$'
+      description: >
+        Names one call for every try at saving it, made up by the form it is written in: sent again under it (its answer never came, or the page was reloaded meanwhile), what was kept the first time is answered, never a second one kept; with something changed since, CALL_SAVED_ALREADY. Yours only: another person's is another call.
+
     NoteCreate:
       type: object
       additionalProperties: false
       required: [subjectType, subjectId, body]
       properties:
+        saveKey: {$ref: '#/components/schemas/SaveKey'}
         subjectType: {$ref: '#/components/schemas/NoteSubjectType'}
         subjectId: {type: string, minLength: 1, maxLength: 40}
         kind:
@@ -27045,13 +27302,76 @@ components:
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
         documentId:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]
-          description: One of the candidate's formatted CVs (blind or with the name).
+          description: One of the candidate's CVs that listClientCvs gives.
+        hideName:
+          type: boolean
+          description: >
+            Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate's name beside the CV; the file the client gets then has its own title and author taken out. Left out: hidden unless the CV itself shows the name. A blind CV made by HyPlug always has the reference, whatever this says.
+
         note: {type: string, maxLength: 1000, description: "Your words about the candidate, shown to the client."}
         noteHasSalary:
           type: boolean
           description: >
             Whether the note holds the candidate's salary (added with "Add a detail"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link).
 
+    ClientCvKind:
+      type: string
+      description: >
+        How the CV came to be: blind or formatted (made by HyPlug, without or with the name), edited (an uploaded one, edited in HyPlug) or uploaded.
+
+      enum: [blind, formatted, edited, uploaded]
+    ClientCvShows:
+      type: object
+      description: >
+        What the CV itself shows of the candidate: on its pages, headers and footers, behind its links ("Email me"), in a form's fields, in deleted words a Word file still holds. An email, phone or LinkedIn profile counts when it is on their profile or in any CV they sent; one only a formatted CV has may be the agency's own. A false is only sure when the CV could be checked (`checked`).
+
+      required: [name, email, phone, linkedIn, salary]
+      properties:
+        name: {type: boolean}
+        email: {type: boolean}
+        phone: {type: boolean}
+        linkedIn: {type: boolean, description: Their LinkedIn profile.}
+        salary: {type: boolean, description: "Their salary: made with it by HyPlug, or a figure beside a word for their pay in the text."}
+    ClientCv:
+      type: object
+      required: [documentId, fileName, kind, source, contentType, pdfStatus, main, createdAt, shows, checked, hidesName]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        fileName: {type: string}
+        kind: {$ref: '#/components/schemas/ClientCvKind'}
+        source: {$ref: '#/components/schemas/DocumentSource'}
+        contentType: {type: string}
+        pdfStatus:
+          description: A Word file's PDF copy, which the client gets once it is ready; null when there is none.
+          allOf: [{$ref: '#/components/schemas/PdfStatus'}]
+          nullable: true
+        main: {type: boolean, description: "The candidate's main CV."}
+        createdAt: {type: string, format: date-time}
+        shows: {$ref: '#/components/schemas/ClientCvShows'}
+        checked:
+          type: boolean
+          description: >
+            False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan), or the file has parts that cannot be looked into (a locked PDF, the page footers and text boxes of an old Word .doc).
+
+        hidesName:
+          type: boolean
+          description: >
+            Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV itself does not show the name.
+
+    ClientCvList:
+      type: object
+      required: [reference, suggestedId, items]
+      properties:
+        reference: {type: string, description: 'What the client sees instead of the name: "Candidate C-4F2K9Q".'}
+        suggestedId:
+          description: >
+            The one to choose unless the recruiter picks another: the best formatted one, else their main or newest CV; null when they have none.
+
+          allOf: [{$ref: '#/components/schemas/DocumentId'}]
+          nullable: true
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ClientCv'}
     ClientShortlistCreated:
       type: object
       required: [shortlist, url]
@@ -27078,15 +27398,25 @@ components:
           items: {$ref: '#/components/schemas/ClientShortlistCandidate'}
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt, changedFrom]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, cvFileName, cvCreatedAt, note, noteHidden, decision, comment, answeredAt, changedFrom]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         candidateName: {type: string}
-        label: {type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'}
-        blind: {type: boolean}
-        documentId: {$ref: '#/components/schemas/DocumentId'}
+        label: {type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV, or when their name is hidden.'}
+        blind: {type: boolean, description: A blind CV made by HyPlug.}
+        documentId:
+          description: The CV the client sees; null once it was deleted for good.
+          allOf: [{$ref: '#/components/schemas/DocumentId'}]
+          nullable: true
+        cvFileName:
+          type: string
+          nullable: true
+          description: >
+            The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).
+
+        cvCreatedAt: {type: string, format: date-time, nullable: true, description: "When that CV was added or made: two can have one file name. Null with cvFileName."}
         note: {type: string, nullable: true, description: "Null when there is none, or when it is hidden from you (noteHidden)."}
         noteHidden: {type: boolean, description: "The note holds the candidate's salary, which you may not see: it is left out."}
         decision:
@@ -27134,9 +27464,14 @@ components:
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         label: {type: string}
-        blind: {type: boolean}
+        blind: {type: boolean, description: A blind CV made by HyPlug.}
         note: {type: string, nullable: true}
-        cvFileName: {type: string, nullable: true, description: "The name the CV downloads as (the label, never the stored file name)."}
+        cvFileName:
+          type: string
+          nullable: true
+          description: >
+            The name the CV downloads as (the label with the file's ending, never the stored file name); null when the CV is no longer available (deleted or moved to the Bin since).
+
         decision:
           allOf: [{$ref: '#/components/schemas/ClientShortlistDecision'}]
           nullable: true
@@ -27765,12 +28100,12 @@ x-permissions:
     roles: [owner, admin]
   emails.templates:create:
     module: emails
-    description: Add new email templates, e.g. save an email being written as one (changing or deleting templates needs emails.templates:manage).
+    description: Add new email templates, e.g. save an email being written as one (changing or deleting the company's needs emails.templates:manage); and add, change and delete your own WhatsApp templates, which only you see.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   emails.templates:manage:
     module: emails
-    description: 'Change and delete the company''s email templates, and add banners (admins: give it to the people you trust).'
+    description: 'Change and delete the company''s email templates, and add banners (admins: give it to the people you trust). WhatsApp templates are each person''s own: nobody else changes them.'
     sensitive: false
     roles: [owner, admin]
   emails:read:
@@ -27800,7 +28135,7 @@ x-permissions:
     roles: [owner, admin]
   intake:create:
     module: intake
-    description: Import CVs and LinkedIn PDFs as candidates, and follow your imports.
+    description: 'Import CVs: from a file, Outlook, WhatsApp and LinkedIn (a message or a profile), as candidates, and follow your imports.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   integrations:manage:
@@ -27920,29 +28255,44 @@ x-permissions:
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   notes.activity:read:
     module: notes
-    description: See the history of changes on a record.
+    description: 'See activity: the history of changes on a record.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes.any:delete:
+    module: notes
+    description: 'Delete anyone''s notes: with Delete notes, also notes and calls others wrote. It cannot be undone.'
+    sensitive: false
+    roles: [owner, admin]
+  notes.any:update:
+    module: notes
+    description: 'Edit anyone''s notes: with Edit notes, also notes and calls others wrote.'
+    sensitive: false
+    roles: [owner, admin]
   notes.sensitive:read:
     module: notes
-    description: Read notes marked sensitive (e.g. salary talks), and mark notes sensitive.
+    description: 'Read sensitive notes: read notes marked sensitive (e.g. salary talks), and mark notes sensitive.'
     sensitive: true
     roles: [owner, admin, recruiter]
   notes:create:
     module: notes
-    description: Write notes, and edit or delete your own.
+    description: 'Write notes: write notes and log calls on the records you can see.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
-  notes:manage:
+  notes:delete:
     module: notes
-    description: Edit or delete anyone's notes.
+    description: 'Delete notes: delete your own notes and calls. It cannot be undone.'
     sensitive: false
-    roles: [owner, admin]
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notes:read:
     module: notes
-    description: Read notes (sensitive ones need notes.sensitive:read).
+    description: 'Read notes: the notes and calls on the records you can see (sensitive ones need Read sensitive notes).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes:update:
+    module: notes
+    description: 'Edit notes: change your own notes and calls after saving them (who joined a meeting or interview too).'
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notifications:read:
     module: notifications
     description: See your own notifications and choose whether to get the morning email.
@@ -28087,7 +28437,7 @@ x-permissions:
     roles: [owner, admin]
   settings:read:
     module: settings
-    description: See the company's dropdown options and mandatory fields (every form needs them).
+    description: 'See dropdowns and fields: the company''s own dropdown options, industries, call sections and mandatory fields (without it, forms show HyPlug''s own).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   shortlists:share:
@@ -28856,6 +29206,6 @@ x-modules:
   - name: settings
     description: 'Main settings. Dropdown lists a company can change (owners and admins): every option can be renamed, reordered, hidden and deleted, those that come with the app too; open lists (candidate source, notice period, the calls'' questions...) take new options, fixed lists (work type, work arrangement) do not, because other systems (job boards, Google for Jobs) need their values. An option deleted that comes with the app or that records still have is kept, marked removed: not offered, but the records show its name, and it can be brought back. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
-    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
+    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with any one of their CVs (one HyPlug made, blind or with the name, one edited in HyPlug, or one uploaded, their own included), and gets a link to send the client (copied, or emailed to the job''s hiring contact). Before the link is made the recruiter is told what each CV itself shows: the name, email, phone, LinkedIn profile or salary (listClientCvs). The client needs no account: the link opens a page with only those candidates and CVs. The page itself never has the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links. A salary in a note, or in a CV made with it, counts as a salary shown when the link is made. The client approves or rejects each one with an optional comment, or ask a question about them first (the stage does not move; they can still approve or reject later). Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). For 30 minutes after an answer the client can change it ("Change my answer"): the answer is taken back and the application goes back to the stage it was at, unless someone moved it since. The page shows the link maker''s name, email and phone (Settings > Your account) so the client can reach them. Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer, every answer taken back and revoking are on the job''s and the candidate''s activity.'
   - name: today
     description: 'The dashboard''s one Today list: what needs you, best first, worked out from the other modules'' records when asked (nothing is copied), as you may see them. It replaced the dashboard''s Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews, and adds new applicants to screen, the client''s answers on shortlist links, notes that tag you, and what has gone quiet (a client who opened a link and has not answered, candidates at Submitted with no answer, an interview with no feedback), each with a chaser drafted from a plain template. Nothing is sent from here: a chaser is a draft for the email composer. It holds only your own agenda and work (1.196.4), whatever your role: your jobs, the offers on them or that you sent, your links, interviews, tasks, notes that tag you and the leads you follow up, and the approvals asked of you; never a teammate''s, even one you may see. This module keeps only each person''s marks on the rows: done, later (until a time) and stop (no more chasers of that kind for that item).'

@@ -27,7 +27,7 @@ func TestMayDelete(t *testing.T) {
 	n := Note{AuthorID: "usr_a"}
 	assert.True(t, MayDelete(n, "usr_a", false), "your own")
 	assert.False(t, MayDelete(n, "usr_b", false), "someone else's")
-	assert.True(t, MayDelete(n, "usr_b", true), "with notes:manage")
+	assert.True(t, MayDelete(n, "usr_b", true), "with notes.any:delete")
 }
 
 func TestAWholeCallIsAlwaysSensitiveAndMayBeLonger(t *testing.T) {

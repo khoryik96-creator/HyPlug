@@ -9,6 +9,7 @@ import { candidatesKey, cvImportsKey } from "../api/keys";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
 import { LinkedInImport } from "./LinkedInImport";
+import { errorText } from "./refused";
 import { SourceButtons } from "./SourcePicker";
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -135,7 +136,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
           imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: group.source } }));
         } catch (e) {
           // This group stays to import again; the files of a group sent already are not sent twice.
-          const why = e instanceof Error ? e.message : String(e);
+          const why = errorText(e);
           failed.push(...group.files);
           setFailures((fl) => (fl.includes(why) ? fl : [...fl, why])); // said once: the import, not a file, failed
           processed += group.files.length;
@@ -149,7 +150,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
             fromLink.current.delete(f);
           } catch (e) {
             failed.push(f);
-            setFailures((fl) => [...fl, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]);
+            setFailures((fl) => [...fl, `${f.name}: ${errorText(e)}`]);
           }
           processed += 1;
           setProgress({ processed, total: request.files.length });

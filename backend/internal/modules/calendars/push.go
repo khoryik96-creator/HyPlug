@@ -119,6 +119,9 @@ func (s *Service) push(ctx context.Context, job jobqueue.Job) error {
 				key = *row.RemoteKey
 			}
 		}
+		if row.Forgotten {
+			key = "" // deleted there whatever was changed in Outlook since
+		}
 		if row.Status == "cancelled" {
 			if !same {
 				return s.receipt(ctx, conn, p, row, current, graphEvent{})

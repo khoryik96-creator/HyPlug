@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { AiError } from "./AiError";
 import { studioCvsKey } from "./FormatCv";
 import { notificationsKey } from "./Notifications";
 
@@ -100,7 +101,7 @@ export function StudioProgress({ run }: { run: StudioRun }) {
     <ProgressLine state={state} ariaLabel="CV formatting" pct={run.running ? fill(s, TYPICAL) : 100} seconds={s}
       label={run.running ? `Formatting${r.blind ? " (blind)" : ""}…` : r.status === "done" ? <>Saved <strong>{r.fileName}</strong></> : "Not formatted"}>
       {r.warning && <small className="warning">Compare with the CV before sending: {r.warning}</small>}
-      {r.status === "failed" && <small className="warning" role="alert">{r.error}</small>}
+      {r.status === "failed" && <small className="warning" role="alert"><AiError text={r.error} /></small>}
     </ProgressLine>
   );
 }

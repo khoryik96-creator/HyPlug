@@ -41,7 +41,7 @@ describe("Save at the top of a call", () => {
     fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
     expect(top.disabled).toBe(false);
     fireEvent.click(top);
-    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}?tab=activity`); });
+    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}`); });
     const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
     expect(notes, "one note").toHaveLength(1);
     expect((notes[0]?.[1] as { body: { body: string } } | undefined)?.body.body).toBe("Next steps: Call back on Monday");

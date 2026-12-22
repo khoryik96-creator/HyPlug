@@ -533,7 +533,7 @@ paths:
             schema:
               type: object
               properties:
-                text: { type: string, maxLength: 20000, description: The benefits as pasted. }
+                text: { type: string, maxLength: 60000, description: The benefits as pasted. }
                 file: { type: string, format: binary }
       responses:
         '201':
@@ -810,7 +810,7 @@ components:
         checkThese:
           type: array
           items: { type: string }
-          description: "What the reader's own check of its answer found to look at (1.253.2): an amount, percentage or number of days in the text that is in no item and not placed, a single/married pair read without one figure, or text cut at the form's limits. Shown beside notPlaced, never saved."
+          description: "What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         createdAt: { type: string, format: date-time }
     CompanyBenefitFound:
       type: object
@@ -818,8 +818,8 @@ components:
       required: [key]
       properties:
         key: { type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list. }
-        value: { type: string, nullable: true, maxLength: 1000 }
-        remarks: { type: string, nullable: true, maxLength: 2000 }
+        value: { type: string, nullable: true, maxLength: 4000 }
+        remarks: { type: string, nullable: true, maxLength: 8000 }
         byGrade:
           type: array
           maxItems: 12
@@ -886,8 +886,8 @@ components:
       properties:
         key: { type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list. }
         label: { type: string, minLength: 1, maxLength: 100 }
-        value: { type: string, nullable: true, maxLength: 1000, description: "e.g. 18 days, rising to 21 after 3 years." }
-        remarks: { type: string, nullable: true, maxLength: 2000, description: Remarks or clauses. }
+        value: { type: string, nullable: true, maxLength: 4000, description: "e.g. 18 days, rising to 21 after 3 years." }
+        remarks: { type: string, nullable: true, maxLength: 8000, description: Remarks or clauses. }
         byGrade:
           type: array
           maxItems: 12
@@ -899,7 +899,7 @@ components:
       required: [grade, value]
       properties:
         grade: { type: string, minLength: 1, maxLength: 60 }
-        value: { type: string, minLength: 1, maxLength: 1000, description: "e.g. 18 days." }
+        value: { type: string, minLength: 1, maxLength: 4000, description: "e.g. 18 days." }
     CompanyPreOfferStep:
       type: object
       additionalProperties: false

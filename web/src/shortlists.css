@@ -17,6 +17,7 @@
 .shortlist-item-head h2 { margin: 0; font-size: 1.05rem; font-family: inherit; overflow-wrap: anywhere; }
 .shortlist-n { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent-dark); font-weight: 700; font-size: 0.85rem; }
 .shortlist-cv { margin-left: auto; display: flex; gap: 0.4rem; }
+.shortlist-gone { margin: 0.4rem 0 0; color: #92400e; }
 .shortlist-note { margin: 0.5rem 0 0; white-space: pre-line; }
 .shortlist-frame { display: block; width: 100%; height: 70vh; min-height: 420px; margin-top: 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .shortlist-decide { margin-top: 0.6rem; }
@@ -44,13 +45,21 @@
 .client-link { border: 1px dashed var(--line-strong); background: var(--soft); }
 .client-link-table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 0.75rem; }
 .client-link-table th { text-align: left; font-weight: 600; font-size: 0.85rem; padding: 0.3rem 0.4rem; }
-.client-link-table td { padding: 0.35rem 0.4rem; vertical-align: middle; border-top: 1px solid var(--line); }
-.client-link-table select, .client-link-table input, .client-link-table textarea { width: 100%; box-sizing: border-box; }
+.client-link-table td { padding: 0.45rem 0.4rem; vertical-align: top; border-top: 1px solid var(--line); }
+.client-link-table select, .client-link-table textarea { width: 100%; box-sizing: border-box; }
+/* Which CV the client gets, what it shows, and whether the name goes with it */
+.client-cv { display: grid; gap: 0.3rem; min-width: 0; }
+.client-cv-pick { display: flex; align-items: center; gap: 0.5rem; }
+.client-cv-pick select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+.client-cv-pick button { flex: none; }
+.client-cv-warnings { list-style: none; margin: 0; padding: 0.3rem 0.55rem; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 0.85rem; }
+.client-cv-hide { display: flex; align-items: flex-start; gap: 0.4rem; margin: 0; font-weight: 400; }
+.client-cv-hide input { flex: none; width: auto; margin: 0.12rem 0 0; }
 .client-link-note textarea { resize: vertical; min-height: 2.6rem; }
 .note-fields { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .3rem; }
 .note-fields select { width: auto; min-width: 11rem; font-size: .85rem; padding-block: .25rem; }
 .client-link-options { gap: 1.25rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
-.client-link-options label.check { gap: 0.4rem; }
+.client-link-options label.check { gap: 0.4rem; flex-wrap: nowrap; }
 .client-link-url { display: flex; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
 .client-link-url input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .client-link-card { border-top: 1px solid var(--line); padding: 0.7rem 0 0.4rem; }
@@ -71,6 +80,9 @@
 @media (max-width: 700px) {
   .client-link-table thead { display: none; }
   .client-link-table tr { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
-  .client-link-table td { border: 0; padding: 0; grid-column: 1; }
+  .client-link-table td { border: 0; padding: 0; grid-column: 1 / -1; }
+  .client-link-table td:first-child { grid-column: 1; }
   .client-link-table td:last-child { grid-column: 2; grid-row: 1; }
+  .client-cv-pick { flex-wrap: wrap; }
+  .client-cv-pick select { flex-basis: 100%; }
 }

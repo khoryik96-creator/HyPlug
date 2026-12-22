@@ -11,7 +11,7 @@ from typing import Any
 import anthropic
 import httpx2
 
-from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
+from . import KEY_REFUSED, TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText
 
@@ -125,7 +125,7 @@ class Messages:
 def _input_tokens(usage: Any) -> int:
     """The whole prompt: input_tokens leaves out the part read from or written
     to the prompt cache (DeepSeek caches every prompt it has seen), which
-    counted too little of the AI's use (1.253.2)."""
+    counted too little of the AI's use (1.254.1)."""
     return sum(
         int(getattr(usage, name, 0) or 0)
         for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -144,7 +144,7 @@ def _status_error(exc: anthropic.APIStatusError, model: str) -> ProviderError:
     part of the key, so it is never passed on."""
     status = exc.status_code
     if status in (401, 403):
-        return ProviderError("the AI provider refused the API key: check it in Settings > AI provider")
+        return ProviderError(KEY_REFUSED)
     if _no_credit(exc):
         return ProviderError("the AI provider account has no credit left: top it up, or switch provider")
     if status == 404 or (status in (400, 422) and "model" in str(exc.body or "").lower()):

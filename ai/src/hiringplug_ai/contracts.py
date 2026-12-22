@@ -100,10 +100,13 @@ class Permission(StrEnum):
     matching_manage = "matching:manage"
     matching_read = "matching:read"
     notes_activity_read = "notes.activity:read"
+    notes_any_delete = "notes.any:delete"
+    notes_any_update = "notes.any:update"
     notes_sensitive_read = "notes.sensitive:read"
     notes_create = "notes:create"
-    notes_manage = "notes:manage"
+    notes_delete = "notes:delete"
     notes_read = "notes:read"
+    notes_update = "notes:update"
     notifications_read = "notifications:read"
     offers_salary_read = "offers.salary:read"
     offers_salary_update = "offers.salary:update"
@@ -140,6 +143,8 @@ class Permission(StrEnum):
 class ErrorCode(StrEnum):
     AI_KEYS_NOT_SET_UP = "AI_KEYS_NOT_SET_UP"
     AI_PAID_PAUSED = "AI_PAID_PAUSED"
+    AI_PROVIDER_CHECK_FAILED = "AI_PROVIDER_CHECK_FAILED"
+    AI_PROVIDER_KEY_FORMAT = "AI_PROVIDER_KEY_FORMAT"
     AI_PROVIDER_NO_KEY = "AI_PROVIDER_NO_KEY"
     APOLLO_BROKER_UNAVAILABLE = "APOLLO_BROKER_UNAVAILABLE"
     APPLICATIONS_OVERLAP = "APPLICATIONS_OVERLAP"
@@ -155,6 +160,7 @@ class ErrorCode(StrEnum):
     BOOKING_TOO_MANY_TRIES = "BOOKING_TOO_MANY_TRIES"
     CALENDAR_EVENT_READ_ONLY = "CALENDAR_EVENT_READ_ONLY"
     CALENDAR_NOT_CONNECTED = "CALENDAR_NOT_CONNECTED"
+    CALL_SAVED_ALREADY = "CALL_SAVED_ALREADY"
     CALL_SUMMARY_AI_OFF = "CALL_SUMMARY_AI_OFF"
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
     CANDIDATE_DUPLICATE_LINKEDIN = "CANDIDATE_DUPLICATE_LINKEDIN"
@@ -405,7 +411,10 @@ class Error1(BaseModel):
     message: Annotated[str, Field(description="Human-readable explanation. Do not parse it; use `code`.")]
     requestId: Annotated[str, Field(description="Quote this when reporting a problem.")]
     details: Annotated[
-        dict[str, Any] | None, Field(description="Extra context, e.g. `fields` for VALIDATION_FAILED.")
+        dict[str, Any] | None,
+        Field(
+            description="Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list."
+        ),
     ] = None
 
 
@@ -525,7 +534,12 @@ class AiProviderInput(BaseModel):
         ),
     ]
     apiKey: Annotated[
-        str | None, Field(description="Leave out to keep the saved key.", max_length=500, min_length=8)
+        str | None,
+        Field(
+            description="Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT).",
+            max_length=500,
+            min_length=1,
+        ),
     ] = None
 
 
@@ -610,7 +624,11 @@ class AiProviderCheckedJob(BaseModel):
         ),
     ] = None
     checkId: Annotated[
-        str | None, Field(description="The check job's checkId, unchanged.", max_length=200)
+        str | None,
+        Field(
+            description="The check job's checkId, unchanged: only the check asked last changes the provider's status.",
+            max_length=200,
+        ),
     ] = None
     askedBy: Annotated[
         str | None, Field(description="The check job's askedBy, unchanged.", max_length=200)
@@ -1093,7 +1111,7 @@ class AssistantAction(BaseModel):
     at: Annotated[
         str | None,
         Field(
-            description="remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
+            description="remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day.",
             pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$",
         ),
     ] = None
@@ -1126,26 +1144,16 @@ class AssistantAction(BaseModel):
             max_length=120,
         ),
     ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
+        ),
+    ] = None
     folderId: Annotated[
         str | None,
         Field(
             description='search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat.',
-            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
-        ),
-    ] = None
-
-
-class AssistantActionDone(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    said: Annotated[
-        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
-    ]
-    folderId: Annotated[
-        str | None,
-        Field(
-            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
             pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
         ),
     ] = None
@@ -1769,6 +1777,12 @@ class CalendarEventInput(BaseModel):
     attendees: Annotated[list[CalendarAttendee], Field(max_length=50)]
     allDay: bool
     teams: bool
+    free: Annotated[
+        bool | None,
+        Field(
+            description="Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
+        ),
+    ] = None
 
 
 class CalendarEventUpdate(BaseModel):
@@ -2384,8 +2398,19 @@ class SalaryCalculationInput(BaseModel):
         extra="forbid",
     )
     current: Annotated[str, Field(max_length=2000)]
-    currentCurrency: CurrencyCode | None = None
+    currentCurrency: Annotated[
+        CurrencyCode | None,
+        Field(
+            description="The currency chosen for the current salary: used when its wording names none, or one several countries use (dollars, kroner)."
+        ),
+    ] = None
     expected: Annotated[str, Field(max_length=2000)]
+    expectedCurrency: Annotated[
+        CurrencyCode | None,
+        Field(
+            description="The currency chosen for the expected salary: used when its wording names one several countries use and the current salary's does not fit."
+        ),
+    ] = None
 
 
 class SalaryCalculation(BaseModel):
@@ -2905,7 +2930,7 @@ class CompanyBenefitGrade(BaseModel):
         extra="forbid",
     )
     grade: Annotated[str, Field(max_length=60, min_length=1)]
-    value: Annotated[str, Field(description="e.g. 18 days.", max_length=1000, min_length=1)]
+    value: Annotated[str, Field(description="e.g. 18 days.", max_length=4000, min_length=1)]
 
 
 class CompanyPreOfferStep(BaseModel):
@@ -7474,6 +7499,114 @@ class JobadderTransfer(BaseModel):
     runs: Annotated[list[JobadderTransferRun], Field(description="The newest runs first (at most 10).")]
 
 
+class JobadderRecordId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jar_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderWaitingEntity(StrEnum):
+    companies = "companies"
+    contacts = "contacts"
+    jobs = "jobs"
+    placements = "placements"
+
+
+class JobadderWaitingBucket(StrEnum):
+    keep = "keep"
+    check = "check"
+    moved = "moved"
+    dead = "dead"
+    unsorted = "unsorted"
+
+
+class JobadderWaitingCounts(BaseModel):
+    companies: int
+    contacts: int
+    jobs: int
+    placements: int
+
+
+class JobadderWaitingBuckets(BaseModel):
+    keep: int
+    check: int
+    moved: int
+    dead: int
+    unsorted: int
+
+
+class JobadderWaitingStays(StrEnum):
+    in_bin = "in_bin"
+    no_company = "no_company"
+    no_job = "no_job"
+    no_start_date = "no_start_date"
+
+
+class JobadderWaitingItem(BaseModel):
+    id: JobadderRecordId
+    jobadderId: Annotated[str, Field(description="Its id in JobAdder.")]
+    entity: JobadderWaitingEntity
+    name: Annotated[
+        str,
+        Field(
+            description="A company's or contact's name, a job's title, a placement's candidate (\"JobAdder 7\" when none)."
+        ),
+    ]
+    company: Annotated[str | None, Field(description="A contact's, job's or placement's company.")]
+    position: Annotated[str | None, Field(description="A contact's position.")]
+    email: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(description="A contact's mobile, else phone; a company's phone.")]
+    website: Annotated[str | None, Field(...)]
+    industry: Annotated[str | None, Field(...)]
+    location: Annotated[str | None, Field(description="A company's town and state, a job's location.")]
+    status: Annotated[str | None, Field(description="Its status in JobAdder, as written.")]
+    date: Annotated[
+        AwareDatetime | None, Field(description="A job's or company's date made, a placement's start date.")
+    ]
+    job: Annotated[str | None, Field(description="A placement's job title.")]
+    lastActive: Annotated[
+        date_aliased | None,
+        Field(description="A contact's last activity (as sorted, else their record's last change)."),
+    ]
+    jobs: Annotated[int | None, Field(description="A sorted contact's jobs given.")]
+    placements: Annotated[int | None, Field(description="A sorted contact's placements on those jobs.")]
+    bucket: Annotated[
+        JobadderContactBucket | None, Field(description="A contact's bucket (null: not sorted yet).")
+    ]
+    score: Annotated[int | None, Field(...)]
+    reasons: Annotated[list[str], Field(description="Why the contact is in its bucket, the strongest first.")]
+    keptBack: Annotated[
+        bool,
+        Field(description="A contact an earlier Make live left in the archive (its bucket was not ticked)."),
+    ]
+    stays: Annotated[
+        JobadderWaitingStays | None,
+        Field(description="Why Make live would leave it in the archive (null: it goes live)."),
+    ]
+    forgotten: Annotated[
+        bool,
+        Field(
+            description="A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."
+        ),
+    ]
+
+
+class JobadderWaitingList(BaseModel):
+    counts: JobadderWaitingCounts
+    buckets: JobadderWaitingBuckets
+    items: list[JobadderWaitingItem]
+    matched: Annotated[int, Field(description="How many of this kind match the search and bucket.")]
+    next: Annotated[int | None, Field(description="The after that goes on from here (null at the end).")]
+
+
+class JobadderWaitingRecord(BaseModel):
+    item: JobadderWaitingItem
+    fields: Annotated[
+        list[JobadderField],
+        Field(
+            description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
+        ),
+    ]
+
+
 class BlindRewriteId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["jbr_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^jbr_[0-9a-hjkmnp-tv-z]{26}$")
@@ -9534,10 +9667,21 @@ class MentionableList(BaseModel):
     items: list[Mentionable]
 
 
+class SaveKey(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Names one call for every try at saving it, made up by the form it is written in: sent again under it (its answer never came, or the page was reloaded meanwhile), what was kept the first time is answered, never a second one kept; with something changed since, CALL_SAVED_ALREADY. Yours only: another person's is another call.\n",
+            pattern="^[0-9a-zA-Z-]{16,64}$",
+        ),
+    ]
+
+
 class NoteCreate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    saveKey: SaveKey | None = None
     subjectType: NoteSubjectType
     subjectId: Annotated[str, Field(max_length=40, min_length=1)]
     kind: Annotated[NoteKind | None, Field(description="Defaults to general.")] = None
@@ -11779,8 +11923,14 @@ class ClientShortlistPick(BaseModel):
     )
     applicationId: ApplicationId
     documentId: Annotated[
-        DocumentId, Field(description="One of the candidate's formatted CVs (blind or with the name).")
+        DocumentId, Field(description="One of the candidate's CVs that listClientCvs gives.")
     ]
+    hideName: Annotated[
+        bool | None,
+        Field(
+            description='Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate\'s name beside the CV; the file the client gets then has its own title and author taken out. Left out: hidden unless the CV itself shows the name. A blind CV made by HyPlug always has the reference, whatever this says.\n'
+        ),
+    ] = None
     note: Annotated[
         str | None, Field(description="Your words about the candidate, shown to the client.", max_length=1000)
     ] = None
@@ -11792,6 +11942,68 @@ class ClientShortlistPick(BaseModel):
     ] = None
 
 
+class ClientCvKind(StrEnum):
+    blind = "blind"
+    formatted = "formatted"
+    edited = "edited"
+    uploaded = "uploaded"
+
+
+class ClientCvShows(BaseModel):
+    name: bool
+    email: bool
+    phone: bool
+    linkedIn: Annotated[bool, Field(description="Their LinkedIn profile.")]
+    salary: Annotated[
+        bool,
+        Field(
+            description="Their salary: made with it by HyPlug, or a figure beside a word for their pay in the text."
+        ),
+    ]
+
+
+class ClientCv(BaseModel):
+    documentId: DocumentId
+    fileName: str
+    kind: ClientCvKind
+    source: DocumentSource
+    contentType: str
+    pdfStatus: Annotated[
+        PdfStatus | None,
+        Field(
+            description="A Word file's PDF copy, which the client gets once it is ready; null when there is none."
+        ),
+    ]
+    main: Annotated[bool, Field(description="The candidate's main CV.")]
+    createdAt: AwareDatetime
+    shows: ClientCvShows
+    checked: Annotated[
+        bool,
+        Field(
+            description="False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan), or the file has parts that cannot be looked into (a locked PDF, the page footers and text boxes of an old Word .doc).\n"
+        ),
+    ]
+    hidesName: Annotated[
+        bool,
+        Field(
+            description="Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV itself does not show the name.\n"
+        ),
+    ]
+
+
+class ClientCvList(BaseModel):
+    reference: Annotated[
+        str, Field(description='What the client sees instead of the name: "Candidate C-4F2K9Q".')
+    ]
+    suggestedId: Annotated[
+        DocumentId | None,
+        Field(
+            description="The one to choose unless the recruiter picks another: the best formatted one, else their main or newest CV; null when they have none.\n"
+        ),
+    ]
+    items: list[ClientCv]
+
+
 class ClientShortlistCandidate(BaseModel):
     id: ClientShortlistCandidateId
     applicationId: ApplicationId
@@ -11799,10 +12011,26 @@ class ClientShortlistCandidate(BaseModel):
     candidateName: str
     label: Annotated[
         str,
-        Field(description='The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'),
+        Field(
+            description='The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV, or when their name is hidden.'
+        ),
     ]
-    blind: bool
-    documentId: DocumentId
+    blind: Annotated[bool, Field(description="A blind CV made by HyPlug.")]
+    documentId: Annotated[
+        DocumentId | None, Field(description="The CV the client sees; null once it was deleted for good.")
+    ]
+    cvFileName: Annotated[
+        str | None,
+        Field(
+            description="The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).\n"
+        ),
+    ]
+    cvCreatedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When that CV was added or made: two can have one file name. Null with cvFileName."
+        ),
+    ]
     note: Annotated[
         str | None, Field(description="Null when there is none, or when it is hidden from you (noteHidden).")
     ]
@@ -11838,10 +12066,13 @@ class ClientShortlistAnswer(BaseModel):
 class PublicShortlistCandidate(BaseModel):
     id: ClientShortlistCandidateId
     label: str
-    blind: bool
+    blind: Annotated[bool, Field(description="A blind CV made by HyPlug.")]
     note: Annotated[str | None, Field(...)]
     cvFileName: Annotated[
-        str | None, Field(description="The name the CV downloads as (the label, never the stored file name).")
+        str | None,
+        Field(
+            description="The name the CV downloads as (the label with the file's ending, never the stored file name); null when the CV is no longer available (deleted or moved to the Bin since).\n"
+        ),
     ]
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
@@ -12137,6 +12368,47 @@ class AssistantAnswer(BaseModel):
     ] = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class AssistantActionDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    said: Annotated[
+        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
+    ]
+    folderId: Annotated[
+        str | None,
+        Field(
+            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers."
+        ),
+    ] = None
+    noteId: Annotated[
+        NoteId | None,
+        Field(
+            description="A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers."
+        ),
+    ] = None
+
+
+class AssistantReminderPlaceholder(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    event: CalendarEventInput
+    noteId: Annotated[
+        NoteId | None,
+        Field(
+            description="A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
+        ),
+    ] = None
 
 
 class AssistantAnswerList(BaseModel):
@@ -12673,6 +12945,7 @@ class ScreeningCallInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    saveKey: SaveKey | None = None
     industrySelections: IndustrySelections | None = None
     version: Annotated[int, Field(description="The candidate's version you loaded.", ge=1)]
     notes: Annotated[str | None, Field(description="What was said; empty for no note.", max_length=10000)] = (
@@ -12825,8 +13098,8 @@ class CompanyBenefitFound(BaseModel):
     key: Annotated[
         str, Field(description="The item's key in the company_benefits list.", max_length=100, min_length=1)
     ]
-    value: Annotated[str | None, Field(max_length=1000)] = None
-    remarks: Annotated[str | None, Field(max_length=2000)] = None
+    value: Annotated[str | None, Field(max_length=4000)] = None
+    remarks: Annotated[str | None, Field(max_length=8000)] = None
     byGrade: Annotated[list[CompanyBenefitGrade] | None, Field(max_length=12)] = None
 
 
@@ -12863,9 +13136,9 @@ class CompanyBenefit(BaseModel):
     ]
     label: Annotated[str, Field(max_length=100, min_length=1)]
     value: Annotated[
-        str | None, Field(description="e.g. 18 days, rising to 21 after 3 years.", max_length=1000)
+        str | None, Field(description="e.g. 18 days, rising to 21 after 3 years.", max_length=4000)
     ]
-    remarks: Annotated[str | None, Field(description="Remarks or clauses.", max_length=2000)]
+    remarks: Annotated[str | None, Field(description="Remarks or clauses.", max_length=8000)]
     byGrade: Annotated[
         list[CompanyBenefitGrade] | None,
         Field(
@@ -15493,7 +15766,7 @@ class CompanyBenefitsReading(BaseModel):
     checkThese: Annotated[
         list[str],
         Field(
-            description="What the reader's own check of its answer found to look at (1.253.2): an amount, percentage or number of days in the text that is in no item and not placed, a single/married pair read without one figure, or text cut at the form's limits. Shown beside notPlaced, never saved."
+            description="What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         ),
     ]
     createdAt: AwareDatetime

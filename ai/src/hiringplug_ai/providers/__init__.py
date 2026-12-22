@@ -10,7 +10,7 @@
   chat API of DeepSeek, a host running its open model, or your own server.
   On DeepSeek's own API thinking is off, as through its Anthropic endpoint:
   DeepSeek V4 thinks by default, and its thinking counted against the answer's
-  tokens until nothing was left for the answer (1.253.2).
+  tokens until nothing was left for the answer (1.254.1).
 
 A paid request is sent again only when the provider says it did no work
 (429 rate limit, 529 overloaded): anything else might bill twice. Keys are
@@ -50,6 +50,12 @@ class ProviderTimeoutError(ProviderError):
 
 
 TIMED_OUT = "the AI provider did not answer in time"
+
+# A provider refused the key a company saved (Claude, DeepSeek, ChatGPT, Qwen):
+# the same words wherever the AI is used, which the app turns into a link to
+# the page where it is fixed, and a recruiter learns who can fix it. The
+# provider is not named here (the notice numbers them, 1.148.0).
+KEY_REFUSED = "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)"
 
 # In every prompt whose answer a recruiter reads (or sends on): what comes
 # back never says which AI wrote it, the owner's call (1.148.0).

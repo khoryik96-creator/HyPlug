@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, type Permission, unwrap } from "../../api/client";
 import { keepCompanyDocument, readCompanyBenefits } from "../../api/files";
-import { companyKey, fieldSettingsKey } from "../../api/keys";
+import { companyKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
+import { AiError } from "../AiError";
 import { companyDocumentsKey } from "../CompanyDocuments";
+import { useFieldSettings } from "../useFieldSettings";
 import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
@@ -142,16 +144,15 @@ function ReadingAnswer({ company, readingId, file, permissions }: { company: Com
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits/readings/{readingId}", { params: { path: { companyId: company.id, readingId } } })),
     refetchInterval: (q) => (q.state.data?.status === "reading" && !gaveUp ? 1000 : false),
   });
-  const settings = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 60_000 });
+  const fs = useFieldSettings();
   const [kept, setKept] = useState<string | null>(null); // "keeping", "kept" or why not
   const r = reading.data;
   if (reading.error) return <p className="warning">{messageOf(reading.error)}</p>;
   if (gaveUp && (!r || r.status === "reading")) return <p className="warning">{TOO_LONG}</p>;
   if (!r || r.status === "reading") return <p className="bola-typing" role="status"><span className="visually-hidden">Reading…</span><i /><i /><i /></p>;
-  if (r.status === "failed") return <p className="warning">Bola could not read these benefits: {r.error}</p>;
+  if (r.status === "failed") return <p className="warning">Bola could not read these benefits: <AiError text={r.error} /></p>;
   const canSave = permissions.includes("companies:update");
-  const labelOf = (list: string, key: string) => settings.data?.lists.find((l) => l.name === list)?.options.find((o) => o.key === key)?.label ?? key;
-  const filled = [...r.benefits.map((b) => labelOf("company_benefits", b.key)), ...r.preOffer.map((s) => labelOf("pre_offer_process", s.key))];
+  const filled = [...r.benefits.map((b) => fs.label("company_benefits", b.key)), ...r.preOffer.map((s) => fs.label("pre_offer_process", s.key))];
   const keep = () => {
     if (!file) return;
     setKept("keeping");

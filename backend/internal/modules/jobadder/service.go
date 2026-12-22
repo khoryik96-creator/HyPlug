@@ -74,8 +74,12 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail
 		if err != nil {
 			return err
 		}
-		d.Row = row
-		if d.Fields, err = Fields([]byte(row.Record)); err != nil {
+		kept, late, err := SplitPay([]byte(row.Record)) // late: pay by a word known only since they were imported
+		if err != nil {
+			return err
+		}
+		d.Row, d.Row.Record = row, string(kept)
+		if d.Fields, err = Fields(kept); err != nil {
 			return err
 		}
 		if err := s.whoElse(ctx, tx, &d); err != nil {
@@ -85,6 +89,11 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Detail
 			if d.Compensation, err = s.pay(ctx, q, id); err != nil {
 				return err
 			}
+			more, err := PayFields(late)
+			if err != nil {
+				return err
+			}
+			d.Compensation = append(d.Compensation, more...)
 			if len(d.Compensation) > 0 { // their pay leaves the server for this person
 				if err := salaryview.In(ctx, tx, s.salaryViews, salaryview.JobAdder, id); err != nil {
 					return err

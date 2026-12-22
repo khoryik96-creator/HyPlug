@@ -471,3 +471,28 @@ UPDATE document SET is_main = false, updated_at = now() WHERE candidate_id = @ca
 UPDATE document SET is_main = true, updated_at = now()
 WHERE id = @id AND binned_at IS NULL AND source <> 'reference'
 RETURNING *;
+
+-- A candidate's CVs that may go on a client link (never a reference file nor
+-- one in the Bin), newest first, or only one of them, each with its text.
+-- name: CVsForClient :many
+SELECT id, source, file_name, content_type, status, pdf_status, is_main, created_at,
+  coalesce(extracted_text, '')::text AS extracted_text, (extraction_warnings <> '{}')::boolean AS read_in_part, storage_key
+FROM document
+WHERE candidate_id = @candidate_id AND source <> 'reference' AND binned_at IS NULL
+  AND (sqlc.narg(only_id)::text IS NULL OR id = sqlc.narg(only_id)::text)
+ORDER BY id DESC;
+
+-- The contact details read from the CVs a candidate sent, on their profile or
+-- not, whatever each is tagged since (first_source). A formatted CV's may be
+-- the agency's own.
+-- name: ContactsInOwnCVs :many
+SELECT DISTINCT coalesce(parsed_profile->'email'->>'value', '')::text AS email,
+  coalesce(parsed_profile->'phone'->>'value', '')::text AS phone,
+  coalesce(parsed_profile->'linkedinUrl'->>'value', '')::text AS linkedin
+FROM document
+WHERE candidate_id = @candidate_id AND coalesce(first_source, source) NOT IN ('formatted', 'reference') AND parsed_profile IS NOT NULL;
+
+-- What some CVs are now, by id: those deleted, or in the Bin, are not there.
+-- name: CVsStillThere :many
+SELECT id, file_name, content_type, created_at, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
+FROM document WHERE id = ANY(@ids::text[]) AND source <> 'reference' AND binned_at IS NULL;

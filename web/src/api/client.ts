@@ -49,13 +49,17 @@ export class ApiError extends Error {
   }
 }
 
+/** A failure without the API's own answer (a gateway gave up waiting, 5xx): what was asked may be done or not. */
+export class UnclearError extends Error {}
+
 /** Returns the data of a call, or throws ApiError for an error response. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.data !== undefined) return result.data;
   // 204 No Content (a delete): done, with nothing to return.
   if (result.response.status === 204) return undefined as T;
   if (isErrorBody(result.error)) throw new ApiError(result.error);
-  throw new Error(`Unexpected response ${String(result.response.status)}`);
+  const why = `Unexpected response ${String(result.response.status)}`;
+  throw result.response.status >= 500 ? new UnclearError(why) : new Error(why);
 }
 
 /**
@@ -71,7 +75,9 @@ export async function throwFor(res: Response): Promise<never> {
     body = undefined; // not JSON
   }
   if (isErrorBody(body)) throw new ApiError(body);
-  throw new Error(res.status === 413 ? "The file is too large to upload." : `The server answered ${String(res.status)}: try again in a moment.`);
+  if (res.status === 413) throw new Error("The file is too large to upload.");
+  const why = `The server answered ${String(res.status)}: try again in a moment.`;
+  throw res.status >= 500 ? new UnclearError(why) : new Error(why);
 }
 
 function isErrorBody(value: unknown): value is ErrorBody {

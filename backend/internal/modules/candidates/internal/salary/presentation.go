@@ -4,9 +4,11 @@ import (
 	"math/big"
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
-var displayMoney = regexp.MustCompile(`(?i)^\s*((?:RM|MYR|SGD|USD|HKD|AUD|GBP|EUR|INR|IDR|BND|THB|PHP|VND|CNY|S\$|US\$|HK\$|A\$|\$|£|€)\s*)?([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(k|mil|million|m)?\b(.*)$`)
+var displayMoney = regexp.MustCompile(`(?i)^\s*((?:` + currencies.Before() + `)\s*)?([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(k|mil|million|m)?\b(.*)$`)
 var displayMonths = regexp.MustCompile(`(?i)^\s*(\d+(?:\.\d+)?)(?:th|st|nd|rd)?\s*(?:months?|mths?)\b`)
 var displayPeriod = regexp.MustCompile(`(?i)\s*(?:per\s+month|monthly|/\s*(?:month|mth|mo))\b`)
 
@@ -81,13 +83,16 @@ func breakdown(raw, currency, period string) string {
 	parts := strings.FieldsFunc(componentPlus(withPluses(raw)), separator)
 	for i, part := range parts {
 		parts[i] = displayComponent(strings.TrimSpace(part), currency, i == 0)
+		if i == 0 {
+			currency = partsCurrency(part, currency)
+		}
 	}
 	result := strings.Join(parts, " + ")
 	base := ""
 	if len(parts) > 0 {
 		base = strings.ToLower(parts[0])
 	}
-	if period == "month" && displayedMoney.MatchString(result) && !annualRE.MatchString(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
+	if period == "month" && displayedMoney.MatchString(result) && !yearly(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
 		// After the last monthly amount, never after a bonus (1.228.2): "RM 37,500 per month
 		// + 2 months of performance bonus", not "... performance bonus per month".
 		at := monthlyAnchor(parts)
@@ -142,6 +147,7 @@ func withRemark(raw, currency, period string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	currency = partsCurrency(fields[0], currency)
 	first := []string{amount + rest}
 	for _, part := range fields[1:] {
 		if part = strings.TrimSpace(part); part != "" {
@@ -272,7 +278,7 @@ func lineItem(part, currency string) string {
 var (
 	afterAmount  = regexp.MustCompile(`^(?:,|\+|;|\(|[A-Za-z])`)
 	rangeWord    = regexp.MustCompile(`(?i)^(?:to|or|till|until)\b`)
-	currencyWord = regexp.MustCompile(`(?i)^(?:RM|MYR|SGD|USD|HKD|AUD|GBP|EUR|INR|IDR|BND|THB|PHP|VND|CNY|Rs)\b`)
+	currencyWord = regexp.MustCompile(`(?i)^(?:RM|Rs|` + currencies.CodesRead() + `)\b`)
 	periodWord   = regexp.MustCompile(`(?i)\b(?:a\s+)?(?:yr|year|annum|hr|hour|wk|week|diem)\b|\bp\.?\s?a\b|p/a|\bph\b|\bpd\b|every\s+\w+\s+weeks?|per\s+(?:shift|project|session)`)
 	monthShort   = regexp.MustCompile(`(?i)^(?:p\.?m\b|a\s+month\b|per\s+(?:calendar\s+)?(?:mo|mth|mnth|month)\b|m(?:o?n)?thly\b|/\s*m\b)`)
 )
@@ -306,7 +312,7 @@ func hasRemark(line string) bool {
 
 // saysPeriod: text that says how often it is paid.
 func saysPeriod(text string) bool {
-	return annualRE.MatchString(text) || nonMonthlyRE.MatchString(text) || displayPeriod.MatchString(text)
+	return yearly(text) || nonMonthlyRE.MatchString(text) || displayPeriod.MatchString(text)
 }
 
 // leadingAmount is text's first amount written as displayComponent writes a
@@ -315,6 +321,7 @@ func saysPeriod(text string) bool {
 // tenure, unreadable or small figure), or when the typed amount is not the one
 // it reads (other digit grouping).
 func leadingAmount(text, currency string) (amount, rest string, ok bool) {
+	text = figureOf(text)
 	head := commaParts.Split(text, 2)[0]
 	normalized := clean(head)
 	if tenureRE.MatchString(normalized) || variableRE.MatchString(normalized) && !allowanceRE.MatchString(normalized) &&
@@ -333,7 +340,7 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 		return "", "", false
 	}
 	tail := strings.TrimSpace(match[4])
-	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") {
+	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") || moreFigure.MatchString(tail) {
 		return "", "", false
 	}
 	n, ok := decimal(match[2])
@@ -344,23 +351,23 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 	if n.Cmp(maxMoney) > 0 || match[1] == "" && match[3] == "" && n.Cmp(hundred) < 0 {
 		return "", "", false
 	}
-	code := Currency(text)
+	code := Currency(text, currency)
 	if code == "" {
 		code = currency
 	}
 	if code == "" {
 		return "", "", false
 	}
-	if code == "MYR" {
-		code = "RM"
-	}
 	// The rest as typed, with the space before it that displayMoney reads
 	// with the amount ("RM 8,000 per month", "RM 8,000/month").
-	rest = typed[4]
+	rest = withoutCurrency(typed[1], typed[4], code)
 	if strings.HasPrefix(strings.TrimSpace(rest), ",") {
 		rest = strings.TrimSpace(rest)
 	} else if at := len(text) - len(rest); at > 0 && strings.TrimSpace(text[at-1:at]) == "" {
 		rest = " " + rest
+	}
+	if code == "MYR" {
+		code = "RM"
 	}
 	return code + " " + groupDisplayAmount(n), rest, true
 }
@@ -402,18 +409,19 @@ func displayComponent(raw, currency string, base bool) string {
 			return plain(months) + "th month fixed/contractual bonus"
 		}
 	}
-	for _, group := range groupedRE.FindAllString(text, -1) {
+	read := figureOf(text)
+	for _, group := range groupedRE.FindAllString(read, -1) {
 		if !westernGroupRE.MatchString(group) && !indianGroupRE.MatchString(group) {
 			return text + " (amount needs review)"
 		}
 	}
-	match := displayMoney.FindStringSubmatch(groupedNumbers(text))
+	match := displayMoney.FindStringSubmatch(groupedNumbers(read))
 	if match == nil {
 		return text
 	}
 	tail := strings.TrimSpace(match[4])
 	// A count, percentage, range, or an unexplained small number is not money.
-	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") {
+	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") || moreFigure.MatchString(tail) {
 		return text
 	}
 	n, ok := decimal(strings.ReplaceAll(match[2], ",", ""))
@@ -427,20 +435,21 @@ func displayComponent(raw, currency string, base bool) string {
 	if match[1] == "" && match[3] == "" && n.Cmp(hundred) < 0 && ((!base && tail == "") || bonusRE.MatchString(normalized)) {
 		return text + " (component needs review)"
 	}
-	code := Currency(text)
+	code := Currency(read, currency)
 	if code == "" {
 		code = currency
 	}
 	if code == "" {
 		return text
 	}
+	tail = strings.TrimSpace(withoutCurrency(match[1], tail, code))
 	if code == "MYR" {
 		code = "RM"
 	}
 	if allowanceRE.MatchString(normalized) && !variableRE.MatchString(normalized) && !conditionalRE.MatchString(normalized) && !strings.Contains(normalized, "fixed") && !strings.Contains(normalized, "guaranteed") {
 		tail = "fixed " + tail
 	}
-	if base && !annualRE.MatchString(normalized) && !nonMonthlyRE.MatchString(normalized) {
+	if base && !yearly(normalized) && !nonMonthlyRE.MatchString(normalized) {
 		tail = strings.TrimSpace(displayPeriod.ReplaceAllString(tail, ""))
 	}
 	if strings.HasPrefix(tail, ",") { // a remark after the amount: "RM 8,000, 2 months notice"

@@ -58,14 +58,16 @@ LIMIT 8;
 -- name: CalendarEvent :one
 SELECT * FROM calendar_event WHERE id= @id;
 -- name: InsertCalendarEvent :one
-INSERT INTO calendar_event(tenant_id,user_id,title,notes,notes_html,location,starts_at,ends_at,time_zone,all_day,teams,attendees,source,sync_status)
-VALUES(app_current_tenant(),app_current_user(),@title,@notes,sqlc.narg(notes_html),@location,@starts_at,@ends_at,@time_zone,@all_day,@teams,@attendees,'local',@sync_status) RETURNING *;
+INSERT INTO calendar_event(tenant_id,user_id,title,notes,notes_html,location,starts_at,ends_at,time_zone,all_day,teams,free,attendees,source,sync_status,offer_key,note_id)
+VALUES(app_current_tenant(),app_current_user(),@title,@notes,sqlc.narg(notes_html),@location,@starts_at,@ends_at,@time_zone,@all_day,@teams,@free,@attendees,'local',@sync_status,sqlc.narg(offer_key),sqlc.narg(note_id)) RETURNING *;
 -- name: UpdateCalendarEvent :one
 UPDATE calendar_event SET title= @title,notes= @notes,
  -- No formatted notes given: they stay as they are (and are not sent again).
  notes_html=CASE WHEN @keep_notes_html::boolean THEN notes_html ELSE sqlc.narg(notes_html) END,
  body_dirty=body_dirty OR notes <> @notes OR (NOT @keep_notes_html::boolean AND notes_html IS DISTINCT FROM sqlc.narg(notes_html)),
- location= @location,starts_at= @starts_at,ends_at= @ends_at,time_zone= @time_zone,all_day= @all_day,teams= @teams,attendees= @attendees,version=version+1,sync_status= @sync_status,sync_error=NULL,updated_at=now()
+ location= @location,starts_at= @starts_at,ends_at= @ends_at,time_zone= @time_zone,all_day= @all_day,teams= @teams,attendees= @attendees,version=version+1,sync_status= @sync_status,sync_error=NULL,updated_at=now(),
+ -- A free all-day one (a reminder) given a time is an appointment: busy.
+ free=free AND (@all_day::boolean OR NOT all_day)
 WHERE id= @id AND version= @expected_version AND source='local' AND status='active' RETURNING *;
 -- name: CancelCalendarEvent :one
 UPDATE calendar_event SET status='cancelled',version=version+1,sync_status= @sync_status,sync_error=NULL,updated_at=now() WHERE id= @id AND version= @expected_version AND source='local' RETURNING *;
@@ -138,7 +140,9 @@ UPDATE calendar_event SET join_url= @join_url
 WHERE id= @id AND source='interview_invitation' AND version= @expected_version AND status='active';
 -- name: SaveCalendarReceipt :execrows
 UPDATE calendar_event SET remote_id=sqlc.narg(remote_id),remote_key=sqlc.narg(remote_key),remote_connection= @connection_id,sent_version= @sent_version,
- body_dirty=CASE WHEN version= @sent_version THEN false ELSE body_dirty END,web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),remote_snapshot= @remote_snapshot,
+ body_dirty=CASE WHEN version= @sent_version THEN false ELSE body_dirty END,web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),
+ -- Forgotten while it was being sent: what Outlook has is not kept (it is deleted there next).
+ remote_snapshot=CASE WHEN forgotten THEN NULL ELSE @remote_snapshot::jsonb END,
  sync_status=CASE WHEN version= @sent_version THEN 'synced' ELSE 'pending' END,sync_error=NULL
 WHERE calendar_event.id= @id AND EXISTS(SELECT 1 FROM calendar_connection WHERE calendar_connection.id= @connection_id AND user_id=calendar_event.user_id AND calendar_connection.status<>'disconnected');
 -- name: CalendarPushFailed :exec
@@ -150,9 +154,9 @@ INSERT INTO calendar_event(tenant_id,user_id,title,notes,location,starts_at,ends
 VALUES(app_current_tenant(),@user_id,@title,@notes,@location,@starts_at,@ends_at,'UTC',@all_day,@attendees,'outlook',@source_id,'active','synced',@remote_id,@connection_id,sqlc.narg(remote_key),sqlc.narg(web_url),sqlc.narg(join_url))
 ON CONFLICT(tenant_id,user_id,source,source_id) DO UPDATE SET title=excluded.title,notes=excluded.notes,location=excluded.location,starts_at=excluded.starts_at,ends_at=excluded.ends_at,all_day=excluded.all_day,attendees=excluded.attendees,status='active',remote_key=excluded.remote_key,web_url=excluded.web_url,join_url=excluded.join_url,version=calendar_event.version+1,updated_at=now();
 -- name: UpdateManagedFromOutlook :exec
-UPDATE calendar_event SET title= @title,notes= @notes,notes_html=CASE WHEN @plain_body::boolean THEN NULL ELSE notes_html END,location= @location,starts_at= @starts_at,ends_at= @ends_at,all_day= @all_day,attendees= @attendees,status= @status,remote_key=sqlc.narg(remote_key),web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),version=version+1,sent_version=version+1,remote_snapshot= @remote_snapshot,sync_status='synced',sync_error=NULL WHERE id= @id AND version=sent_version;
+UPDATE calendar_event SET title= @title,notes= @notes,notes_html=CASE WHEN @plain_body::boolean THEN NULL ELSE notes_html END,location= @location,starts_at= @starts_at,ends_at= @ends_at,all_day= @all_day,free= @free,attendees= @attendees,status= @status,remote_key=sqlc.narg(remote_key),web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),version=version+1,sent_version=version+1,remote_snapshot= @remote_snapshot,sync_status='synced',sync_error=NULL WHERE id= @id AND version=sent_version;
 -- name: MarkCalendarConflict :exec
-UPDATE calendar_event SET sync_status='conflict',sync_error='Outlook changed this meeting. Manage its schedule in HyPlug, or explicitly keep the HyPlug schedule.',remote_key=sqlc.narg(remote_key),remote_snapshot= @remote_snapshot WHERE id= @id;
+UPDATE calendar_event SET sync_status='conflict',sync_error='Outlook changed this meeting. Manage its schedule in HyPlug, or explicitly keep the HyPlug schedule.',remote_key=sqlc.narg(remote_key),remote_snapshot= @remote_snapshot WHERE id= @id AND NOT forgotten;
 -- name: RemoteEventsInWindow :many
 SELECT * FROM calendar_event WHERE user_id= @user_id AND remote_connection= @connection_id AND remote_id IS NOT NULL AND starts_at< @to_time::timestamptz AND ends_at> @from_time::timestamptz;
 -- name: RemoveImportedCalendarEvent :exec
@@ -204,8 +208,9 @@ INSERT INTO outlook_busy(tenant_id,user_id,origin,source,source_id,starts_at,end
 -- name: PreviousCalendarConnection :one
 SELECT * FROM calendar_connection WHERE user_id= @user_id;
 
+-- A forgotten reminder Outlook could not delete is tried again once it is reconnected.
 -- name: PrepareCalendarTargets :exec
-UPDATE calendar_event SET sync_status='pending' WHERE user_id=app_current_user() AND source<>'outlook' AND sync_status='local';
+UPDATE calendar_event SET sync_status='pending' WHERE user_id=app_current_user() AND source<>'outlook' AND (sync_status='local' OR forgotten AND sync_status='failed');
 
 -- An Outlook event imported before its HyPlug receipt arrived (the create
 -- succeeded but its answer was lost) gives its identity back to the managed row.
@@ -262,3 +267,20 @@ WHERE id= @id AND version= @expected_version AND version=sent_version AND sync_s
 -- name: FailPendingPush :execrows
 UPDATE calendar_event SET sync_status = 'failed', sync_error = @sync_error, updated_at = now()
 WHERE id = @id AND sync_status = 'pending';
+
+-- The placeholders of reminders Bola sets (1.253.13): one on the calendar for
+-- an offer. One no longer there (cancelled) gives the offer up, so asking
+-- again puts it back.
+-- name: ReleaseReminderOffer :exec
+UPDATE calendar_event SET offer_key=NULL WHERE user_id=app_current_user() AND offer_key= @offer_key AND status<>'active';
+-- name: ReminderOfferPlaced :one
+SELECT EXISTS(SELECT 1 FROM calendar_event WHERE user_id=app_current_user() AND offer_key= @offer_key);
+-- The placeholders of reminders whose note is deleted (alone, or with its
+-- candidate for good): off the calendar, and nothing about anyone kept. The
+-- row stays, to delete its copy in Outlook, also one whose answer was lost or
+-- is still on its way (matched by its transaction ID, made from the row's id).
+-- name: ForgetNoteReminders :many
+UPDATE calendar_event e SET title='Deleted reminder',notes='',notes_html=NULL,location='',attendees='[]',remote_snapshot=NULL,remote_key=NULL,join_url=NULL,
+ status='cancelled',forgotten=true,offer_key=NULL,version=version+1,sync_error=NULL,updated_at=now(),
+ sync_status=CASE WHEN EXISTS(SELECT 1 FROM calendar_connection c WHERE c.user_id=e.user_id AND c.status<>'disconnected') THEN 'pending' ELSE 'local' END
+WHERE note_id=ANY(@note_ids::text[]) AND NOT forgotten RETURNING *;

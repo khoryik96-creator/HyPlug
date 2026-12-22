@@ -30,6 +30,7 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   const current = form.currentDescription ?? describeCurrent(form);
   const expected = form.expectedDescription ?? describeExpected(form);
   const hint = form.currentCurrency.trim().toUpperCase();
+  const expectedHint = form.expectedCurrency.trim().toUpperCase();
 
   const calculate = useMutation({
     mutationFn: async (body: Ask) => unwrap(await api.POST("/v1/salary-calculations", { body })),
@@ -88,10 +89,10 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     if (!current.trim() && !expected.trim()) return;
     if (asked && asked.current === current && asked.expected === expected) return;
     const t = window.setTimeout(() => {
-      mutate({ current, expected, ...(hint ? { currentCurrency: hint } : {}) }, { onSuccess: (r, v) => { latestFill.current(r, v); } });
+      mutate(ask(current, expected, hint, expectedHint), { onSuccess: (r, v) => { latestFill.current(r, v); } });
     }, AUTO_CALCULATE_MS);
     return () => { window.clearTimeout(t); };
-  }, [current, expected, hint, asked, mutate]);
+  }, [current, expected, hint, expectedHint, asked, mutate]);
 
   const edit = (value: Partial<SalaryFormState>) => {
     resumed.current = false; // new wording: read afresh
@@ -125,6 +126,27 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     patch({ calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false });
   };
 
+  // A currency chosen answers "which kroner?": the same wording is read again with it, and when nothing is
+  // left to check the figures are settled. The figures stay as they are; the other salary takes the currency
+  // too when its own word was the open one.
+  const chooseCurrency = (key: "currentCurrency" | "expectedCurrency", code: string) => {
+    if (!pending || !result?.reviewRequired || !CODE.test(code)) return;
+    const open = key === "currentCurrency" && !result.expectedCurrency;
+    mutate(ask(current, expected, key === "currentCurrency" ? code : hint, key === "expectedCurrency" ? code : expectedHint), {
+      onSuccess: (r, v) => { latestAnswer.current(r, v, open); },
+    });
+  };
+  const answer = (r: Calculation, v: Ask, open: boolean) => {
+    if (!pending || v.current !== current || v.expected !== expected) return;
+    const unread = (!!current.trim() && !r.hasCurrent) || (!!expected.trim() && !r.expectedMin);
+    patch({
+      ...(open && r.expectedCurrency ? { expectedCurrency: r.expectedCurrency } : {}),
+      ...(r.reviewRequired || unread ? {} : { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }),
+    });
+  };
+  const latestAnswer = useRef(answer);
+  useEffect(() => { latestAnswer.current = answer; });
+
   // A figure changed by hand: an expectation that depends on the current salary
   // ("10% increment") has to be checked again.
   const manual = <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => {
@@ -137,6 +159,8 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     }
     if ((key === "currentCurrency" || key === "currentPeriod") && relative) {
       patch({ expectedNeedsReview: true, calculationPending: true });
+    } else if (key === "currentCurrency" || key === "expectedCurrency") {
+      chooseCurrency(key, String(value).trim().toUpperCase());
     }
     if (key === "expectedMin" || key === "expectedMax") {
       patch({ expectedNeedsReview: false, calculationPending: !!form.currentNeedsReview });
@@ -180,6 +204,17 @@ export function ScreeningSalary({ form, patch, set, errors }: {
       </div>
     </section>
   );
+}
+
+const CODE = /^[A-Z]{3}$/;
+
+/** What the server is asked: the wording, and the currencies chosen for it. */
+function ask(current: string, expected: string, currentCurrency: string, expectedCurrency: string): Ask {
+  return {
+    current, expected,
+    ...(CODE.test(currentCurrency) ? { currentCurrency } : {}),
+    ...(CODE.test(expectedCurrency) ? { expectedCurrency } : {}),
+  };
 }
 
 /** Saved figures shown as wording when no breakdown was recorded: "MYR 8500 per month". */

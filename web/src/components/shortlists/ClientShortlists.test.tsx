@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Document, type Schemas } from "../../api/client";
+import { api, type Schemas } from "../../api/client";
+import { formatWhen } from "../../labels";
 import { ok, renderWithClient, sentBody } from "../../test-utils";
-import { ClientLinkForm, clientCvs } from "./ClientLinkForm";
+import { ClientLinkForm } from "./ClientLinkForm";
+import { clientCv, cvList } from "./testCvs";
 import { noteFields, withDetail } from "./NoteFields";
 import { answeredText, ClientShortlists } from "./ClientShortlists";
 
@@ -13,10 +15,9 @@ afterEach(() => {
 });
 
 const JOB = "jo_01jbz6w0m0k8q9x2r3s4t5v6w7";
-const doc = (id: string, fileName: string, source: Document["source"], createdAt: string) => ({ id, fileName, source, createdAt }) as Document;
 const person = (n: string, over: Partial<Schemas["ClientShortlistCandidate"]> = {}): Schemas["ClientShortlistCandidate"] => ({
   id: `cslc_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, applicationId: `appl_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, candidateId: `cand_01jbz6w0m0k8q9x2r3s4t5v6w${n}`,
-  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, changedFrom: null, ...over,
+  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", cvFileName: "cv.pdf", cvCreatedAt: "2026-12-03T02:00:00Z", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, changedFrom: null, ...over,
 });
 const link = (over: Partial<Schemas["ClientShortlist"]> = {}): Schemas["ClientShortlist"] => ({
   id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w7", jobId: JOB, status: "open", message: null, expiresAt: "2026-12-06T02:00:00Z", revokedAt: null,
@@ -24,14 +25,6 @@ const link = (over: Partial<Schemas["ClientShortlist"]> = {}): Schemas["ClientSh
 });
 
 describe("client links", () => {
-  it("offers the formatted CVs, blind first, newest first", () => {
-    const docs = [
-      doc("d1", "CV - Siti.pdf", "original", "2026-11-01"), doc("d2", "Agency CV - Siti Tan.docx", "formatted", "2026-11-03"),
-      doc("d3", "Agency CV - Candidate C-1 (Blinded).docx", "formatted", "2026-11-02"),
-    ];
-    expect(clientCvs(docs).map((d) => d.id)).toEqual(["d3", "d2"]);
-  });
-
   it("counts the client's answers", () => {
     expect(answeredText(link())).toBe("No answers yet");
     expect(answeredText(link({ candidates: [person("1", { decision: "approved" }), person("2", { decision: "rejected" }), person("3")] })))
@@ -56,7 +49,8 @@ describe("client links", () => {
   it("shows whether the client opened each link and their answers", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [link({
       openedAt: "2026-11-22T05:00:00Z", emailedTo: "aisyah@maju.test",
-      candidates: [person("1", { decision: "approved", comment: "Let's meet." }), person("2", { blind: true, label: "Candidate C-2" })],
+      candidates: [person("1", { decision: "approved", comment: "Let's meet." }), person("2", { blind: true, label: "Candidate C-2" }),
+        person("3", { label: "Candidate C-3", cvFileName: null, cvCreatedAt: null, documentId: null })],
     }), link({ id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w8", status: "revoked", revokedAt: "2026-11-21T02:00:00Z" })] }));
     renderWithClient(<ClientShortlists jobId={JOB} contactName="Aisyah Rahman" canEmail />);
     const [first] = await screen.findAllByRole("article", { name: "Link of 22 Nov 2026" });
@@ -65,16 +59,19 @@ describe("client links", () => {
     expect(within(first).getByText(/emailed to aisyah@maju.test/)).toBeTruthy();
     expect(within(first).getByText("“Let's meet.”")).toBeTruthy();
     expect(within(first).getByText("(blind: shown as Candidate C-2)")).toBeTruthy();
-    expect(within(first).getByText("Waiting")).toBeTruthy();
+    expect(within(first).getByText("(shown as Candidate C-3)"), "their name was hidden").toBeTruthy();
+    expect(within(first).getAllByText(`cv.pdf · ${formatWhen("2026-12-03T02:00:00Z")}`), "which CV was sent, of two with one name").toHaveLength(2);
+    expect(within(first).getByText("CV deleted or replaced since: the client cannot open it. Make a new link.")).toBeTruthy();
+    expect(within(first).getAllByText("Waiting")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Revoke" })).toHaveLength(1);
     expect(screen.getByText("Revoked")).toBeTruthy();
   });
 
   it("makes a link with the CV, note, days and email chosen, and shows it once", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [
-      doc("doc_01jbz6w0m0k8q9x2r3s4t5v6w1", "Agency CV - Siti Tan.docx", "formatted", "2026-11-03"),
-      doc("doc_01jbz6w0m0k8q9x2r3s4t5v6w2", "Agency CV - Candidate C-1 (Blinded).docx", "formatted", "2026-11-02"),
-    ] }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok(cvList([
+      clientCv("doc_01jbz6w0m0k8q9x2r3s4t5v6w2", { fileName: "Agency CV - Candidate C-1 (Blinded).docx", kind: "blind", hidesName: true }),
+      clientCv("doc_01jbz6w0m0k8q9x2r3s4t5v6w1", { fileName: "Agency CV - Siti Tan.docx", kind: "formatted" }),
+    ])));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ url: "https://ats.test/shortlist/abc", shortlist: link({ emailedTo: "aisyah@maju.test" }) }));
     const done = vi.fn();
     renderWithClient(<ClientLinkForm jobId={JOB} contactName="Aisyah Rahman" canEmail onClose={done}
@@ -116,11 +113,11 @@ describe("client links", () => {
     expect(await screen.findByRole("button", { name: "New link for those at Sent to client" })).toBeTruthy();
   });
 
-  it("asks for a formatted CV first", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [doc("d1", "CV - Siti.pdf", "original", "2026-11-01")] }));
+  it("asks for a CV when there is none at all", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(cvList([])));
     renderWithClient(<ClientLinkForm jobId={JOB} canEmail={false} onClose={() => undefined}
       people={[{ applicationId: "appl_1", candidateId: "cand_1", name: "Siti Tan", stage: "submitted" }]} />);
-    expect(await screen.findByText(/No formatted CV yet/)).toBeTruthy();
+    expect(await screen.findByText(/No CV to send yet: add one on/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make the link" })).toHaveProperty("disabled", true);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
@@ -134,7 +131,7 @@ describe("client links", () => {
     ];
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/email-templates"
       ? ok({ items: [], fields, placeholders: [] })
-      : ok({ items: [doc("doc_01jbz6w0m0k8q9x2r3s4t5v6w1", "Agency CV - Siti Tan.docx", "formatted", "2026-11-03")] }))) as never);
+      : ok(cvList([clientCv("doc_01jbz6w0m0k8q9x2r3s4t5v6w1", { kind: "formatted" })])))) as never);
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { includeSalary?: boolean } }) => Promise.resolve(
       path === "/v1/email-previews"
         ? ok({ subject: "", bodyHtml: "", missing: [], salary: false, clientEmail: null,
@@ -173,7 +170,7 @@ describe("client links", () => {
       { token: "[Current company]", key: "candidate.currentCompany", label: "Current company", salary: false }];
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/email-templates"
       ? ok({ items: [], fields, placeholders: [] })
-      : ok({ items: [doc("doc_01jbz6w0m0k8q9x2r3s4t5v6w2", "Agency CV - Candidate C-1 (Blinded).docx", "formatted", "2026-11-02")] }))) as never);
+      : ok(cvList([clientCv("doc_01jbz6w0m0k8q9x2r3s4t5v6w2", { kind: "blind", hidesName: true })])))) as never);
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/email-previews"
       ? ok({ subject: "", bodyHtml: "", missing: [], salary: true, clientEmail: null, fieldValues: { "[Expected salary]": "RM 15,000" } })
       : ok({ url: "https://ats.test/shortlist/abc", shortlist: link() }))) as never);

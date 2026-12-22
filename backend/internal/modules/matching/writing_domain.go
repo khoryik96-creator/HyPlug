@@ -14,6 +14,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/boolsearch"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -29,9 +30,9 @@ const (
 // amount (or a range's start), 4 its k, 5 a range's end, 6 its k, 7 a
 // currency after, 8 per year, 9 per month.
 var capSaid = regexp.MustCompile(`(?i)\b(under|below|less\s+than|lower\s+than|max(?:imum)?|up\s*to|not\s+more\s+than|no\s+more\s+than|within|budget(?:\s+(?:of|is|around|about|roughly))*|cap(?:ped)?\s+at)\s*:?\s*` +
-	`(RM|MYR|SGD|S\$|USD|US\$|\$)?\s*(\d(?:[\d,]*\d)?(?:\.\d+)?)\s*(k|thousand)?` +
-	`(?:\s*(?:-|–|to)\s*(?:RM|MYR|SGD|S\$|USD|US\$|\$)?\s*(\d(?:[\d,]*\d)?(?:\.\d+)?)\s*(k|thousand)?)?\b` +
-	`(?:\s*(RM|MYR|ringgit|SGD|S\$|sing(?:apore)?\s+dollars?|USD|US\$|US\s+dollars?))?` +
+	`(` + currencies.PlainBefore() + `|\$)?\s*(\d(?:[\d,]*\d)?(?:\.\d+)?)\s*(k|thousand)?` +
+	`(?:\s*(?:-|–|to)\s*(?:` + currencies.PlainBefore() + `|\$)?\s*(\d(?:[\d,]*\d)?(?:\.\d+)?)\s*(k|thousand)?)?\b` +
+	`(?:\s*(` + currencies.PlainAfter() + `))?` +
 	`(?:(\s*(?:a|per|/)\s*(?:year|yr|annum)|\s*p\.?\s?a\.?|\s+annual(?:ly)?)|(\s*(?:a|per|/)\s*(?:month|mth|mo)\b))?`)
 
 // moneySaid says a request is about money (a cap said bare, "under 8000", is a
@@ -99,11 +100,10 @@ func amountOf(s string) float64 {
 
 // currencyOf is the currency said before or after an amount (ringgit when none).
 func currencyOf(before, after string) string {
-	c := strings.ToUpper(strings.Join(strings.Fields(before+after), " "))
-	switch {
-	case strings.HasPrefix(c, "SGD"), strings.HasPrefix(c, "S$"), strings.HasPrefix(c, "SING"):
-		return "SGD"
-	case strings.HasPrefix(c, "USD"), strings.HasPrefix(c, "US"), c == "$":
+	if found := currencies.In(before + " " + after); len(found) > 0 {
+		return found[0].Code
+	}
+	if before == "$" {
 		return "USD"
 	}
 	return "MYR"

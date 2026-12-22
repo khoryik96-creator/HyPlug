@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
@@ -10,8 +9,8 @@ import { CallNoteForm } from "../components/CallNoteForm";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { LastScreeningCall } from "../components/LastScreeningCall";
 import { useTabName } from "../components/openRecords";
-import { ReferenceFileForm } from "../components/ReferenceFileForm";
-import { mayRecordReferenceFile } from "../components/referenceFiles";
+import { ReferenceWay } from "../components/ReferenceWay";
+import type { Beside } from "../components/useCallSave";
 
 /** The calls with a candidate written up in sections from Settings › Dropdowns (the screening call has its own form). */
 export const CANDIDATE_CALLS = {
@@ -33,10 +32,10 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
   useCallItems(call.list); // the company's sections load with the page, before a call can be sorted into them
   const c = candidate.data;
   if (!c) return candidate.error ? <ErrorMessage error={candidate.error} /> : <p className="muted">Loading…</p>;
-  const form = (
+  const form = (beside?: Beside) => (
     <CallNoteForm key={type} subjectType="candidate" subjectId={candidateId} kind={call.kind} list={call.list}
       label={call.label} saveLabel={`Save the ${call.label.toLowerCase()}`}
-      keptLine={`${call.kept}: the whole ${call.what} is kept as a sensitive note.`} permissions={permissions} />
+      keptLine={`${call.kept}: the whole ${call.what} is kept as a sensitive note.`} permissions={permissions} beside={beside} />
   );
   // An update call and an internal interview have the CV beside them, as the screening call does (1.125.0); a reference
   // check is about the referee's word.
@@ -50,7 +49,7 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
           <div className="screening-side">
             {/* What was said on the last screening call, to refer to (1.133.6). */}
             <LastScreeningCall candidateId={candidateId} permissions={permissions} />
-            {form}
+            {form()}
           </div>
         </div>
       </main>
@@ -62,28 +61,6 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
       <h2>{call.label}: {c.fullName}</h2>
       <ReferenceWay candidateId={candidateId} permissions={permissions} form={form} />
     </main>
-  );
-}
-
-/**
- * A reference check written up, or recorded from the file the referee sent instead (1.158.0). The write-up stays
- * open underneath (hidden), so going to the file and back keeps what was typed or recorded.
- */
-function ReferenceWay({ candidateId, permissions, form }: { candidateId: string; permissions: Permission[]; form: ReactNode }) {
-  const [way, setWay] = useState<"write" | "file">("write");
-  if (!mayRecordReferenceFile(permissions)) return form; // the file is a sensitive note: only for roles that read them
-  const choice = (to: typeof way, label: string) => (
-    <button type="button" aria-pressed={way === to} className={way === to ? "on" : undefined} onClick={() => { setWay(to); }}>{label}</button>
-  );
-  return (
-    <>
-      <div className="segmented reference-way" role="group" aria-label="How to record the reference check">
-        {choice("write", "Write it up")}
-        {choice("file", "Upload a file instead")}
-      </div>
-      {way === "file" && <ReferenceFileForm candidateId={candidateId} />}
-      <div hidden={way === "file"}>{form}</div>
-    </>
   );
 }
 

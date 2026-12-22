@@ -6,8 +6,8 @@ VALUES (app_current_tenant(), @token_hash, @job_id, sqlc.narg(message), @expires
 RETURNING *;
 
 -- name: InsertShortlistCandidate :one
-INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, note_has_salary)
-VALUES (app_current_tenant(), @shortlist_id, @position, @application_id, @candidate_id, @document_id, @blind, @label, sqlc.narg(note), @note_has_salary)
+INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, name_hidden, note, note_has_salary)
+VALUES (app_current_tenant(), @shortlist_id, @position, @application_id, @candidate_id, @document_id, @blind, @label, @name_hidden, sqlc.narg(note), @note_has_salary)
 RETURNING *;
 
 -- name: GetShortlist :one

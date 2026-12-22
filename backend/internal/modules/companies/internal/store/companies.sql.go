@@ -1270,6 +1270,61 @@ func (q *Queries) MarkCompanyTouched(ctx context.Context, id string) error {
 	return err
 }
 
+const matchImportedCompanies = `-- name: MatchImportedCompanies :many
+WITH wanted AS MATERIALIZED (
+  SELECT n, app_site_key(NULLIF(($1::text[])[n], '')) AS site_key, app_normalize_text(($2::text[])[n]) AS name_key
+  FROM generate_subscripts($2::text[], 1) AS n
+), found AS (
+  SELECT w.n, c.id, true AS by_website, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
+  UNION ALL
+  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
+)
+SELECT DISTINCT ON (n) n::int AS n, id, by_website::boolean AS by_website, binned::boolean AS binned
+FROM found ORDER BY n, by_website DESC, binned, id
+`
+
+type MatchImportedCompaniesParams struct {
+	Websites []string
+	Names    []string
+}
+
+type MatchImportedCompaniesRow struct {
+	N         int32
+	ID        string
+	ByWebsite bool
+	Binned    bool
+}
+
+// The same for a page of them at once (the Waiting list, 1.254.0): what
+// MatchImportedCompany would find for each (their n from 1; none: no row; ”:
+// they have no website). One pass over the companies, the keys of those
+// looked for worked out once; an import looks for one at a time, which the
+// query above does in less.
+func (q *Queries) MatchImportedCompanies(ctx context.Context, arg MatchImportedCompaniesParams) ([]MatchImportedCompaniesRow, error) {
+	rows, err := q.db.Query(ctx, matchImportedCompanies, arg.Websites, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MatchImportedCompaniesRow
+	for rows.Next() {
+		var i MatchImportedCompaniesRow
+		if err := rows.Scan(
+			&i.N,
+			&i.ID,
+			&i.ByWebsite,
+			&i.Binned,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const matchImportedCompany = `-- name: MatchImportedCompany :one
 SELECT id, (site_key IS NOT DISTINCT FROM app_site_key($1::text) AND $1::text IS NOT NULL)::boolean AS by_website,
   (binned_at IS NOT NULL)::boolean AS binned

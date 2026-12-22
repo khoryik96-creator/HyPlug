@@ -10,7 +10,7 @@ import { type ReactNode, Suspense, useEffect, useMemo, useRef } from "react";
 
 import { answerCompanionFiles } from "./companionImports";
 import { answerCallShortcuts } from "./dictation/callShortcuts";
-import { PageContext, showPage, useKeptPages } from "./keptPages";
+import { PageContext, pageClosed, showPage, useKeptPages } from "./keptPages";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 import { useTypedHold } from "./typedHold";
 
@@ -28,6 +28,7 @@ export function PageSlots({ shown, render }: { shown: string; render: (key: stri
 function PageSlot({ pageKey, hidden, children }: { pageKey: string; hidden: boolean; children: ReactNode }) {
   const page = useMemo(() => ({ key: pageKey, hidden }), [pageKey, hidden]);
   useEffect(() => { if (!hidden) showPage(pageKey); }, [pageKey, hidden]); // looked at: no longer kept once its work is done
+  useEffect(() => () => { pageClosed(pageKey); }, [pageKey]);
   const slot = useRef<HTMLDivElement>(null);
   useTypedHold(slot, pageKey, hidden); // typed into a form and not saved: kept too (1.125.0)
   return (

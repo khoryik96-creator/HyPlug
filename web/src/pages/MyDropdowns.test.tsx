@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { MyDropdowns } from "./MyDropdowns";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -63,5 +63,16 @@ describe("My dropdowns", () => {
     expect(within(section).queryByText("Education"), "the search narrows the industries").toBeNull();
     fireEvent.click(within(section).getByRole("switch", { name: "FSI – Banking" }));
     await waitFor(() => { expect(last(put)).toEqual({ favourites: { industry: ["industry_banking"] } }); });
+  });
+  it("says why a list is not shown to a role that may not read it (no settings:read), not that it is empty", async () => {
+    server({ itSkill: ["Python"] });
+    const get = vi.mocked(api.GET);
+    const usual = get.getMockImplementation() as unknown as (path: string) => Promise<unknown>;
+    get.mockImplementation(((path: string) => (path === "/v1/settings/fields"
+      ? Promise.resolve(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)) : usual(path))) as never);
+    renderWithClient(<MyDropdowns />);
+    const skills = await screen.findByRole("region", { name: "IT skills" });
+    expect(await within(skills).findByText("Your role can't see the company's dropdowns. An admin can allow it in Settings › Roles & access (See dropdowns and fields).")).toBeTruthy();
+    expect(within(skills).queryByText(/The list is empty/)).toBeNull();
   });
 });

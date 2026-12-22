@@ -13,7 +13,7 @@ export const FEATURE_HELP: Record<string, readonly string[] | { none: string }> 
   "Job ads puller": ["leads"],
   "Jobs, pipeline, interviews, matching": ["jobs-pipeline", "interviews-calendar"],
   "Booking links (a small Calendly of our own)": ["interviews-calendar"],
-  "Client shortlist links": { none: "not in Help yet: the client's answers show on Today (reports)" },
+  "Client shortlist links": ["jobs-pipeline"],
   "Offers": ["offers-placements"],
   "Placements and fees": ["offers-placements"],
   "Automations": ["automations"],

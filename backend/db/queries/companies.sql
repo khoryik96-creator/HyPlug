@@ -353,6 +353,23 @@ WHERE (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.nar
 ORDER BY (sqlc.narg(website)::text IS NOT NULL AND site_key = app_site_key(sqlc.narg(website)::text)) DESC, binned_at IS NULL DESC, id
 LIMIT 1;
 
+-- The same for a page of them at once (the Waiting list, 1.254.0): what
+-- MatchImportedCompany would find for each (their n from 1; none: no row; '':
+-- they have no website). One pass over the companies, the keys of those
+-- looked for worked out once; an import looks for one at a time, which the
+-- query above does in less.
+-- name: MatchImportedCompanies :many
+WITH wanted AS MATERIALIZED (
+  SELECT n, app_site_key(NULLIF((@websites::text[])[n], '')) AS site_key, app_normalize_text((@names::text[])[n]) AS name_key
+  FROM generate_subscripts(@names::text[], 1) AS n
+), found AS (
+  SELECT w.n, c.id, true AS by_website, c.binned_at IS NOT NULL AS binned FROM wanted w JOIN company c ON c.site_key = w.site_key
+  UNION ALL
+  SELECT w.n, c.id, false, c.binned_at IS NOT NULL FROM wanted w JOIN company c ON c.name_key = w.name_key
+)
+SELECT DISTINCT ON (n) n::int AS n, id, by_website::boolean AS by_website, binned::boolean AS binned
+FROM found ORDER BY n, by_website DESC, binned, id;
+
 -- Which of these companies are in the Bin (with app.show_binned on): the
 -- JobAdder import puts nothing on one.
 -- name: CompaniesInBin :many

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
@@ -41,6 +41,21 @@ function type(box: HTMLTextAreaElement, text: string) {
 }
 
 const options = (list: HTMLElement) => within(list).getAllByRole("option").map((o) => o.textContent);
+
+it("adds one note for two presses in the same moment, and another once the first is in (1.253.18)", async () => {
+  mockTeam();
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+  renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive canSpeak={false} />);
+  const form = screen.getByRole<HTMLFormElement>("form", { name: "Add a note" });
+  type(noteBox(), "Called: keen, wants a hybrid role.");
+  act(() => { fireEvent.submit(form); fireEvent.submit(form); });
+  await waitFor(() => { expect(noteBox().value).toBe(""); });
+  expect(post).toHaveBeenCalledTimes(1);
+  type(noteBox(), "Called again.");
+  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add note" }).disabled).toBe(false); });
+  fireEvent.submit(form);
+  await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+});
 
 describe("tagging a teammate with @", () => {
   it("offers yourself too, as a reminder (1.129.0)", async () => {

@@ -65,6 +65,10 @@ func TestOutlookIntervalsAndLocalAllDayPayload(t *testing.T) {
 	assert.Contains(t, string(raw), `"dateTime":"2026-11-18T00:00:00"`)
 	assert.Contains(t, string(raw), `"timeZone":"Asia/Kuala_Lumpur"`)
 	assert.NotContains(t, strings.ToLower(string(raw)), "candidate")
+	assert.NotContains(t, string(raw), "showAs", "a day off is Busy, as Outlook has it by default")
+	raw, err = eventBody(store.CalendarEvent{ID: "event", Title: "A reminder", StartsAt: start, EndsAt: start.Add(24 * time.Hour), TimeZone: loc.String(), AllDay: true, Free: true, Attendees: []byte(`[]`)})
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"showAs":"free"`)
 }
 
 func TestOutlookNetworkErrorsAreRetryableAndContainNoRequestURL(t *testing.T) {

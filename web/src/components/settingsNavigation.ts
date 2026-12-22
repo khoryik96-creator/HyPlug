@@ -22,7 +22,7 @@ const aliases: Record<string, string> = {
   "cv-templates": "format resume résumé CV Studio document styling",
   "email-connection": "connect outlook microsoft gmail google SMTP mailbox inbox sign in login OAuth Entra application registration",
   "email-templates": "candidate email messages banner canned replies",
-  "whatsapp-templates": "whatsapp chat message text phone ask for an updated CV follow up introduce a role",
+  "whatsapp-templates": "whatsapp chat message text phone ask for an updated CV follow up introduce a role my own personal private saved",
   "booking-calendars": "team interview availability scheduling bookings calendar",
   automations: "rules automatic workflow reminders email triggers",
   settings: "agency name branding required fields",

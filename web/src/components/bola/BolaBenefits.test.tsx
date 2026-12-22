@@ -77,7 +77,7 @@ describe("a client's benefits given to Bola", () => {
     expect(window.location.hash).toBe(`#/companies/${NORTHWIND.id}`);
   });
 
-  it("lists what Bola's own check of its reading found beside Not placed, so nothing is lost quietly (1.253.2)", async () => {
+  it("lists what Bola's own check of its reading found beside Not placed, so nothing is lost quietly (1.254.1)", async () => {
     const check = "RM 2,000 in \u201cMedical: RM 2,000 a year, family included\u201d";
     serve({ read: reading({ checkThese: [check] }) });
     posting();
@@ -202,6 +202,22 @@ describe("a client's benefits given to Bola", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(fetch, "not read again").toHaveBeenCalledTimes(1);
     expect(within(chat).queryByText("Dropped: benefits.pdf")).toBeNull();
+  });
+
+  // 1.253.15: the company's AI key refused: said plainly, with a link to where it is fixed.
+  it("says a refused AI key stopped the reading, linking Settings > AI provider", async () => {
+    serve({ read: reading({ status: "failed", found: 0, error: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)" }) });
+    posting();
+    window.location.hash = `#/companies/${NORTHWIND.id}`;
+    renderWithClient(<Bola permissions={EDITOR} />);
+    const chat = await openChat();
+    const box = within(chat).getByLabelText("Ask Bola");
+    paste(box, PASTED);
+    fireEvent.change(box, { target: { value: "fill these benefits" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Send" }));
+    const said = await within(chat).findByText(/Bola could not read these benefits/);
+    expect(said.textContent).toBe("Bola could not read these benefits: your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)");
+    expect(within(said).getByRole("link", { name: "Settings > AI provider" }).getAttribute("href")).toBe("#/ai-provider");
   });
 
   it("stops asking about a reading that never finishes, and says so", async () => {

@@ -22,6 +22,7 @@ import { PrivacyPanel } from "../components/PrivacyPanel";
 import { Chips } from "../components/LabelInput";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
+import { useCallSavedLine } from "../components/savedCalls";
 import { QuickIndustries, QuickSpecialization, QuickWords } from "../components/ProfileQuickEdit";
 import { History } from "../components/History";
 import { Owner } from "../components/Owner";
@@ -42,9 +43,10 @@ import { candidateShowsSalary } from "../api/salaryShown";
 export function CandidateDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
   const [editingSalary, setEditingSalary] = useState(false);
-  // A call just saved: there to see it; else the section last open on them (1.204.0).
+  // A section named in the address (a note from the bell); else the one last open on them (1.204.0).
   const [active, setActive] = useRememberedSection<CandidateTab>(`candidate:${id}`,
     (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv" : hashParam("tab") === "activity" ? "activity" : null, "details");
+  const callSaved = useCallSavedLine(`#/candidates/${id}`); // a call just saved, back from its page (1.253.18)
   const [writing, setWriting] = useState(false);
   const [besideOn, setBeside] = useCvBeside();
   const fs = useFieldSettings();
@@ -124,6 +126,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
     <main className="roomy">
       <a href="#/candidates">← Candidates</a>
       {hashParam("screeningSalary") === "kept" && <p role="status" className="panel muted">Call saved. A later call already set the salary, so the profile keeps that salary.</p>}
+      {callSaved && <p role="status" className="panel muted">{callSaved}</p>}
       {/* A failed background refresh keeps the page (and any open form) and says so. */}
       {candidate.error && (
         <ErrorMessage error={candidate.error}>

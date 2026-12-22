@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
+from . import KEY_REFUSED, TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText, json_events
 
@@ -175,7 +175,7 @@ def _status_error(response: httpx.Response, model: str) -> ProviderError:
     """A fixed message per kind of failure (OpenAI's own text can echo part of the key)."""
     status, code = response.status_code, _code(response)
     if status in (401, 403):
-        return ProviderError("the AI provider refused the API key: check it in Settings > AI provider")
+        return ProviderError(KEY_REFUSED)
     if _no_credit(response):
         return ProviderError("the AI provider account has no credit left: top it up, or switch provider")
     if status == 404 or code == "model_not_found":

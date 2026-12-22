@@ -19,10 +19,59 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.2
+## 1.254.1
 
-- Bola's benefits reading now checks itself: an amount, percentage or number of days in the client's text that it did not place, or cut short, is listed under Check these beside Not placed. Compare each with the form before you save.
-- Tables pasted from a spreadsheet, PDF or email keep their columns, so each grade gets its own figures, and long values show in full in the Benefits form. Check a client with grades: each grade's line has the right amounts.
+- Bola reads a client's benefits in full: single and married amounts, each grade's own figures, dental and optical in their own row, from pasted text, tables in PDF and Word files, scans and pictures. A long write-up (up to 60,000 characters) is read in parts.
+- What the text says but Bola did not place (an amount, a percentage, a number of days, a benefit) is listed under Check these, beside Not placed. Compare each with the form before you save, and every figure read from a scan or a picture.
+
+## 1.254.0
+
+- Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
+- Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there. Records that would stay in the archive say so, and why. After a Make live, contacts left behind can still be made live by ticking their bucket.
+
+## 1.253.21
+
+- Salaries said or typed in Swiss francs, yen, dirhams, won, Canadian dollars and about 50 more currencies are now read, by code, sign or name ("15,000 swiss francs"). If a word fits several, like "dollars", the call asks which one.
+- The same currencies are in every currency menu, and are read in job descriptions, receipts and searches ("under 8,000 CHF").
+
+## 1.253.20
+
+- Your WhatsApp templates are now yours alone: colleagues no longer see them, and you no longer see theirs. Everyone can change and delete their own, in Settings › WhatsApp templates or from the WhatsApp window.
+- If you used a template a colleague had saved, ask them for its words and save it as your own. Anyone with none starts with three.
+
+## 1.253.19
+
+- A client link can carry any of a candidate's CVs: made or edited in HyPlug, or uploaded, their own included. If the one you choose shows their email, phone or salary, it says so beside it before you send, and Look at it opens it.
+- Hide their name shows the client a reference in place of the name with any CV, ticked for you when the CV does not show the name. If a CV is deleted or replaced later, only that candidate says it is no longer available; the rest of the link works.
+
+## 1.253.18
+
+- Save on any call saves it once: Save turns off and says what it is doing, then you are back at the top of the candidate's or contact's profile, which says the call is saved. The call page no longer comes back empty. If you moved to another page meanwhile, you stay there.
+- If the connection drops or the page is reloaded while a call is being saved, press Save again: it is never saved twice.
+
+## 1.253.17
+
+- Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
+- Numbered lists keep their own numbers (3, 4, 5 stays so), a signature's small icons stay small, and lines pasted from a chat stay on their own lines, also in what a reply quotes.
+
+## 1.253.16
+
+- Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.
+- If the calendar fails, the reminder stays and the card offers Add to calendar. Deleting the candidate's note, or the candidate for good, takes the reminder off the calendar, in Outlook too.
+
+## 1.253.15
+
+- Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.
+- A new key the provider refuses no longer switches the AI on: it goes back to what you had. A provider that was only busy stays, and works once it answers. When the key in use is refused, Bola and the other AI features say so plainly, with a link to Settings › AI provider.
+
+## 1.253.12
+
+- Recruiters can edit their own call notes again, with no endless loading, and Import CV from WhatsApp, LinkedIn, Outlook or Bola works for a role that can't see the company's dropdowns. If your role isn't allowed something, HyPlug now says which permission to ask an admin for.
+- In Settings › Roles & access, Edit notes and Delete notes are now separate ticks, for your own notes and for anyone's. Roles keep what they could do; Delete now shows on your own notes too, so untick Delete notes for a role that shouldn't. Every group has a plain heading (Import CVs: CV imports).
+
+## 1.253.8
+
+- Publish on careers page is a button on a job ad's card again, for an ad that is not up yet. (It had moved into the ad's Draft label, where it was hard to find; it is still there too.)
 
 ## 1.253.1
 

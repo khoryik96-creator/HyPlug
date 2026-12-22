@@ -38,7 +38,7 @@ func (s *Service) calculateSalary(ctx context.Context, p authz.Principal, in api
 		return api.SalaryCalculation{}, err
 	}
 	rules := salary.Rules{Allowances: saved.Allowances, Bonus: saved.Bonus, BonusOnAllowances: saved.BonusOnAllowances, Cents: saved.Cents}
-	r := salary.Calculate(in.Current, in.Expected, rules, deref(in.CurrentCurrency))
+	r := salary.Calculate(in.Current, in.Expected, rules, deref(in.CurrentCurrency), deref(in.ExpectedCurrency))
 	out := api.SalaryCalculation{
 		HasCurrent: r.HasCurrent, ReviewRequired: r.ReviewRequired,
 		Base: r.Base.String(), Allowances: r.Allowances.String(), Bonus: r.Bonus.String(), Monthly: r.Monthly.String(),

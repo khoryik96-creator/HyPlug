@@ -46,13 +46,15 @@ type AiProvider struct {
 	CheckedAt    *time.Time
 	UpdatedBy    string
 	UpdatedAt    time.Time
+	CheckID      *string
 }
 
 type AiProviderChoice struct {
-	TenantID  string
-	Provider  string
-	UpdatedBy string
-	UpdatedAt time.Time
+	TenantID     string
+	Provider     string
+	UpdatedBy    string
+	UpdatedAt    time.Time
+	SwitchedFrom *string
 }
 
 type AiProviderStatus struct {
@@ -404,6 +406,10 @@ type CalendarEvent struct {
 	CandidateEmail             *string
 	OutlookBody                bool
 	OutlookChangedAt           *time.Time
+	Free                       bool
+	OfferKey                   *string
+	NoteID                     *string
+	Forgotten                  bool
 }
 
 type CalendarOauthState struct {
@@ -687,7 +693,7 @@ type ClientShortlistCandidate struct {
 	Position         int16
 	ApplicationID    string
 	CandidateID      string
-	DocumentID       string
+	DocumentID       *string
 	Blind            bool
 	Label            string
 	Note             *string
@@ -702,6 +708,7 @@ type ClientShortlistCandidate struct {
 	StageSinceBefore *time.Time
 	ChangedAt        *time.Time
 	ChangedFrom      *string
+	NameHidden       bool
 }
 
 type CompanionActionOff struct {
@@ -2057,6 +2064,13 @@ type JobadderRecord struct {
 	LeftOut       *string
 	ImportID      string
 	ImportedAt    time.Time
+	ListDate      *string
+	ListName      string
+	ListWords     string
+	PersonWords   string
+	CompanyRef    *string
+	JobRef        *string
+	PersonRef     *string
 }
 
 type JobadderRecordPay struct {
@@ -2443,6 +2457,8 @@ type Note struct {
 	EditedByName *string
 	Outcome      *string
 	ImportedFrom *string
+	SaveKey      *string
+	SavePrint    *string
 }
 
 type NoteAttendee struct {
@@ -2763,6 +2779,8 @@ type ScreeningCall struct {
 	CreatedAt        time.Time
 	TranscriptNoteID *string
 	RemovedAt        *time.Time
+	SaveKey          *string
+	SavePrint        *string
 }
 
 type ScreeningCallSalary struct {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import type { WhatsAppImportAsk } from "../../companion";
-import { ok } from "../../test-utils";
+import { failure, ok } from "../../test-utils";
 import { takeJd } from "../jdHandover";
 import { resetCvImports } from "../outlook/outlookCvImports";
 import { answerImport, fileFrom, nameOf, sourceFrom, whatsappSource } from "./whatsappImports";
@@ -61,7 +61,7 @@ describe("a CV from a WhatsApp chat", () => {
     expect(await answerImport(new QueryClient(), ask(), fast)).toEqual({ error: "No text could be read from this file." });
     vi.restoreAllMocks();
     serve(["candidates:read"], []);
-    expect(await answerImport(new QueryClient(), ask(), fast)).toEqual({ error: "Your role cannot import CVs in HyPlug." });
+    expect(await answerImport(new QueryClient(), ask(), fast)).toEqual({ error: "Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs)." });
   });
 
   it("refuses what is not a file, and keeps no folder in its name", () => {
@@ -116,6 +116,33 @@ describe("a CV from a LinkedIn message, or dropped on Owl (1.177.0)", () => {
   });
 });
 
+describe("a role that may import CVs but not read the company's dropdowns (no settings:read)", () => {
+  const refused = () => Promise.resolve(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403));
+  const offline = () => Promise.reject(new TypeError("Failed to fetch"));
+  const from = (where: WhatsAppImportAsk["from"]) => ({ ...ask(), from: where, ...(where === "owl" ? { chat: { name: "", number: "" } } : {}) });
+
+  it.each([
+    ["from a WhatsApp chat", undefined, "direct", refused],
+    ["from a LinkedIn message", "linkedin-message", "linkedin", refused],
+    ["dropped on Bola", "owl", "direct", refused],
+    ["from a WhatsApp chat, the read failing", undefined, "direct", offline],
+  ] as const)("still imports a CV %s, with HyPlug's own source", async (_what, where, source, answer) => {
+    const { post, sent } = serve(["intake:create"], [{ status: "created", candidateId: "cand_1", candidateName: "Dana Lim" }]);
+    const get = vi.mocked(api.GET);
+    const usual = get.getMockImplementation() as unknown as (path: string) => Promise<unknown>;
+    get.mockImplementation(((path: string) => (path === "/v1/settings/fields" ? answer() : usual(path))) as never);
+    expect(await answerImport(new QueryClient(), from(where), fast)).toMatchObject({ status: "created", candidateName: "Dana Lim" });
+    expect(post).toHaveBeenCalledWith("/v1/cv-imports", { body: { source } });
+    expect(sent, "the file went").toHaveBeenCalledTimes(1);
+  });
+
+  it("is told which permission to ask for when the server refuses the import itself (the role changed meanwhile)", async () => {
+    serve(["intake:create"], []);
+    vi.mocked(api.POST).mockResolvedValue(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "intake:create" }, 403));
+    expect(await answerImport(new QueryClient(), ask(), fast)).toEqual({ error: "Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs)." });
+  });
+});
+
 describe("a job description from a WhatsApp chat", () => {
   it("opens Add job with the file, as Outlook's Create job does", async () => {
     serve(["jobs:create"], []);
@@ -126,7 +153,7 @@ describe("a job description from a WhatsApp chat", () => {
 
   it("is refused to a role that cannot add jobs", async () => {
     serve(["candidates:read"], []);
-    expect(await answerImport(new QueryClient(), ask("job"))).toEqual({ error: "Your role cannot add jobs in HyPlug." });
+    expect(await answerImport(new QueryClient(), ask("job"))).toEqual({ error: "Your role can't add jobs. An admin can allow it in Settings › Roles & access (Add jobs)." });
     expect(takeJd()).toBeNull();
   });
 });

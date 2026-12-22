@@ -9,22 +9,26 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
-import { companyBenefitsKey, fieldSettingsKey } from "../api/keys";
+import { companyBenefitsKey } from "../api/keys";
 import { formatWhen } from "../labels";
 import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
-import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step } from "./benefitRows";
+import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step, templateOf } from "./benefitRows";
 import { fillFrom, type Marks } from "./benefitsFill";
 import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
 import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
+import { useFieldSettings } from "./useFieldSettings";
 
 const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
 const APPLIES: { value: boolean | null; label: string }[] = [{ value: true, label: "Yes" }, { value: false, label: "No" }, { value: null, label: "Not known" }];
 const appliesLabel = (a: boolean | null) => APPLIES.find((x) => x.value === a)?.label ?? "Not known";
 const textOrNull = (s: string) => (s.trim() === "" ? null : s);
-/** A grade's value longer than this has a line of its own in the Benefits view, not a pill (1.253.2). */
+/** A grade's value longer than this has a line of its own in the Benefits view, not a pill (1.254.1). */
 const LONG_GRADE_VALUE = 40;
+/** How long a benefit's value and its remarks may be (the contract's CompanyBenefit). */
+const VALUE_MAX = 4000;
+const REMARKS_MAX = 8000;
 
 export function CompanyBenefits({ companyId, companyName, permissions }: { companyId: string; companyName: string; permissions: Permission[] }) {
   const queryClient = useQueryClient();
@@ -48,14 +52,16 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   const stale = fill !== undefined && saved.dataUpdatedAt < fillAt;
   const { refetch, isFetching } = saved;
   useEffect(() => { if (stale && !isFetching) void refetch(); }, [stale, isFetching, refetch]);
-  const settings = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 60_000 });
-  const list = (name: "company_benefits" | "pre_offer_process") => settings.data?.lists.find((l) => l.name === name);
+  // The agency's template; HyPlug's own once that read was refused (a role without settings:read) or failed.
+  const fs = useFieldSettings();
+  const template = (name: "company_benefits" | "pre_offer_process", had: { key: string; label: string }[]) =>
+    (fs.loaded ? fs.list(name) : templateOf(fs.options(name), had));
   const data = saved.data;
-  if (!data || !settings.data) {
-    return <section className="panel" aria-label="Benefits"><h3>Benefits &amp; pre-offer process</h3><ErrorMessage error={saved.error ?? settings.error} /></section>;
+  if (!data || !(fs.loaded || fs.failed)) {
+    return <section className="panel" aria-label="Benefits"><h3>Benefits &amp; pre-offer process</h3><ErrorMessage error={saved.error} /></section>;
   }
-  const benefits = rowsFor(list("company_benefits"), data.benefits, blankBenefit);
-  const steps = rowsFor(list("pre_offer_process"), data.preOffer, blankStep);
+  const benefits = rowsFor(template("company_benefits", data.benefits), data.benefits, blankBenefit);
+  const steps = rowsFor(template("pre_offer_process", data.preOffer), data.preOffer, blankStep);
   const canEdit = permissions.includes("companies:update");
   if (fill && fill !== taken && canEdit && !stale && !isFetching) { setTaken(fill); setEditing(true); }
   const bola = taken ? fillFrom(taken, data.grades, benefits, steps) : null;
@@ -235,15 +241,15 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
                 }} /> : x.differs && grades.length > 0
                 ? grades.map((g) => (
                   <label key={g} className="grade-input"><i>{g}</i>
-                    <textarea aria-label={`${x.label}: ${g}`} rows={1} value={x.perGrade[g] ?? ""} maxLength={1000}
+                    <textarea aria-label={`${x.label}: ${g}`} rows={1} value={x.perGrade[g] ?? ""} maxLength={VALUE_MAX}
                       onChange={(e) => { setBenefit(i, { perGrade: { ...x.perGrade, [g]: e.target.value } }); }} /></label>
                 ))
-                : <textarea aria-label={`${x.label}: value`} rows={1} value={x.value} maxLength={1000} onChange={(e) => { setBenefit(i, { value: e.target.value }); }} />}
+                : <textarea aria-label={`${x.label}: value`} rows={1} value={x.value} maxLength={VALUE_MAX} onChange={(e) => { setBenefit(i, { value: e.target.value }); }} />}
               {grades.length > 0 && shownGrade === null && <button type="button" className="link small" aria-pressed={x.differs} onClick={() => { setBenefit(i, { differs: !x.differs }); }}>
                 {x.differs ? "Same for all grades" : "Differs by grade"}</button>}
             </span></Marked>
             <Marked mark={marks?.[`b:${x.key}:remarks`]} label={`${x.label}: remarks`}>
-              <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={2000} onChange={(e) => { setBenefit(i, { remarks: e.target.value }); }} /></Marked>
+              <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={REMARKS_MAX} onChange={(e) => { setBenefit(i, { remarks: e.target.value }); }} /></Marked>
           </BenefitLine>
         ))}
       </div>
@@ -279,7 +285,7 @@ function GradeValue({ grade, label, value, differs, onChange }: {
   return (
     <>
       <label className="grade-input"><i>{grade}</i>
-        <textarea aria-label={`${label}: ${grade}`} rows={1} value={value} maxLength={1000} placeholder={differs ? `Not for ${grade}` : undefined}
+        <textarea aria-label={`${label}: ${grade}`} rows={1} value={value} maxLength={VALUE_MAX} placeholder={differs ? `Not for ${grade}` : undefined}
           onChange={(e) => { onChange(e.target.value); }} /></label>
       <small className="muted">{differs ? `${grade}'s own value` : "Same for all grades: type to give this grade its own"}</small>
     </>

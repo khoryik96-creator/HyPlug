@@ -44,6 +44,23 @@ describe("what the AI sees of an email", () => {
     expect(unmask(text, held, names)).toBe("<p>I will call you. Will, does Thursday suit?</p>");
   });
 
+  it("holds back pay in any currency, and leaves a language's version", () => {
+    const text = maskText("She earns CHF 950 a day, was on AED 700 and wants €800; knows PHP 8.", new Map());
+    for (const leak of ["950", "700", "800"]) expect(text, leak).not.toContain(leak);
+    expect(text).toContain("knows PHP 8.");
+  });
+
+  it.each([
+    "The offer is 900 KWD monthly", "950 CHF a day", "950 francs a day", "850 dirhams", "₺950 a day", "₪950 a day", "₦950", "₽950",
+    "Dhs 950", "Rs 950 a day", "NTD 950", "RMB 950", "Rp 15.000.000 a month", "950 New Taiwan dollars", "12 000 zł", "KWD 900", "CHF 9'500",
+  ])("holds back pay under 1,000, before its currency or after it: %s", (said) => {
+    const held: Held = new Map();
+    const text = maskText(`${said}, from 2027.`, held);
+    expect(text.replace(/⟦\d+⟧/g, "").replace("2027", "")).not.toMatch(/\d/);
+    expect(text).toContain("2027");
+    expect(unmaskSubject(text, held)).toBe(`${said}, from 2027.`);
+  });
+
   it("keeps years, and gives the same thing the same placeholder", () => {
     const held: Held = new Map();
     const text = maskText("Since 2019, earning 8k; 8k is what she wants.", held);

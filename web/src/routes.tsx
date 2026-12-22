@@ -225,7 +225,7 @@ export const ROUTES: Route[] = [
   { section: "email-templates", path: /^#\/email-templates/, permission: "emails:send", menu: { in: "settings", label: "Email templates", href: "#/email-templates" },
     render: (c) => <EmailTemplates canManage={can(c, "emails.templates:manage")} canCreate={can(c, "emails.templates:create")} canPreview={can(c, "emails:send") && can(c, "candidates:read")} /> },
   { section: "whatsapp-templates", path: /^#\/whatsapp-templates/, permission: "emails:send", menu: { in: "settings", label: "WhatsApp templates", href: "#/whatsapp-templates" },
-    render: (c) => <WhatsAppTemplates canManage={can(c, "emails.templates:manage")} canCreate={can(c, "emails.templates:create")} /> },
+    render: (c) => <WhatsAppTemplates canEdit={can(c, "emails.templates:create")} /> },
   { section: "automations", path: /^#\/automations/, permission: "automations:read", menu: { in: "settings", label: "Automations", href: "#/automations" },
     render: (c) => <Automations permissions={c.permissions} /> },
   { section: "invoicing", path: /^#\/invoicing/, permission: "placements:read", menu: { in: "settings", label: "Invoicing", href: "#/invoicing" },

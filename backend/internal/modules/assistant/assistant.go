@@ -113,6 +113,13 @@ type Deps struct {
 		// onScreen is the job open on the recruiter's screen ("": none), for "find candidates for this job" (1.224.0).
 		Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question, onScreen string) (Found, error)
 	}
+	// Reminders puts the placeholder of a reminder set from offer on the
+	// recruiter's calendar (1.253.13), in the caller's transaction, once:
+	// asked again while it is there it makes none (made false). noteID is
+	// the note that reminds of it ("": none), which it goes with.
+	Reminders interface {
+		PutOnCalendar(ctx context.Context, tx pgx.Tx, p authz.Principal, offer, noteID string, event api.CalendarEventInput) (made bool, err error)
+	}
 	// Zone is the company's time zone, for the days Catch me up gives
 	// (nil: UTC).
 	Zone *time.Location

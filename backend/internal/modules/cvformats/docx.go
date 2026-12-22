@@ -49,6 +49,24 @@ const maxPart = 20 << 20
 
 // readParts opens a .docx and returns its files in order.
 func readParts(docx []byte) ([]*zip.File, map[string][]byte, error) {
+	return readSome(docx, func(string) bool { return true })
+}
+
+// readPages opens a .docx and returns only what a reader sees of it as text:
+// its pages, headers, footers and links; not its pictures (quick, however
+// large they are) nor its styles, which have no words (often nearly all of a
+// file), nor its properties (the author is whoever saved it).
+func readPages(docx []byte) (map[string][]byte, error) {
+	_, contents, err := readSome(docx, func(name string) bool {
+		return strings.HasPrefix(name, "word/") && (strings.HasSuffix(name, ".xml") || strings.HasSuffix(name, ".rels")) && !wordlessRe.MatchString(name)
+	})
+	return contents, err
+}
+
+var wordlessRe = regexp.MustCompile(`/(styles|stylesWithEffects|numbering|fontTable|settings|webSettings|theme\d*)\.xml$`)
+
+// readSome is readParts of the files a caller wants.
+func readSome(docx []byte, want func(name string) bool) ([]*zip.File, map[string][]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(docx), int64(len(docx)))
 	if err != nil {
 		return nil, nil, errors.New("not a Word (.docx) file")
@@ -56,6 +74,9 @@ func readParts(docx []byte) ([]*zip.File, map[string][]byte, error) {
 	contents := map[string][]byte{}
 	var total int64
 	for _, f := range zr.File {
+		if !want(f.Name) {
+			continue
+		}
 		total += int64(f.UncompressedSize64) //nolint:gosec // sizes of a few files
 		if total > 10*maxPart {
 			return nil, nil, errors.New("the file unpacks to too much data")

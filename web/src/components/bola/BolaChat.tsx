@@ -27,6 +27,7 @@ import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
+import { AiError } from "../AiError";
 
 const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text. If these are a client's benefits, say so, e.g. “fill these benefits”.";
 
@@ -247,7 +248,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <BolaSays>
               {m.status === "queued" && m.answer && <BolaFold text={withNames(m.answer, m.people)} />}
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">{m.answer ? "Still writing…" : "Thinking…"}</span><i /><i /><i /></p>}
-              {m.status === "failed" && <p className="warning">No answer: {m.error}</p>}
+              {m.status === "failed" && <p className="warning">No answer: <AiError text={m.error} /></p>}
               {m.status === "done" && <><BolaFold text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} /><BolaFeedback answer={m} /></>}
             </BolaSays>
           </div>
@@ -281,7 +282,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
               const t = e.clipboardData.getData("text/plain");
               if (!canRead || !isPastedBlock(t)) return; // a few words: typed in as usual
               e.preventDefault();
-              if (t.length > PASTE_MAX) { setPasteNote("That is too long for Bola to read at once: paste at most 20,000 characters."); return; }
+              if (t.length > PASTE_MAX) { setPasteNote("That is too long for Bola to read at once: paste at most 60,000 characters."); return; }
               setPasteNote(null); setPasted(t);
             }} />
           {permissions.includes("dictations:create") && <DictateButton what="your question to Bola" onText={(said) => { send(undefined, said); }} />}

@@ -1,5 +1,6 @@
-// Deleting a note (1.127.0): an owner or admin (notes:manage) may delete any
-// note on a record, a call's notes too (a call's whole recording is its own,
+// Deleting a note (1.127.0): your own with Delete notes (notes:delete), and
+// anyone's with Delete anyone's notes too (notes.any:delete; owners and admins
+// by default), a call's notes too (a call's whole recording is its own,
 // sensitive note, deleted on its own). Asked first: it cannot be undone. The
 // record's Activity says it was deleted (never what it said). The call no
 // longer counts on the dashboard and in reports (a screening call's own
@@ -36,6 +37,7 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
         // Its /date reminders go with it: out of your tasks, and today's out of the bell.
         client.invalidateQueries({ queryKey: ["tasks"] }),
         client.invalidateQueries({ queryKey: notificationsKey }),
+        client.invalidateQueries({ queryKey: ["calendar"] }), // and one Bola set, off your calendar (1.253.13)
         // A reference check from a file takes its file off CV and files (1.158.0).
         ...(note.file ? [client.invalidateQueries({ queryKey: ["documents", note.subjectId] }), client.invalidateQueries({ queryKey: ["bin"] })] : []),
       ]);

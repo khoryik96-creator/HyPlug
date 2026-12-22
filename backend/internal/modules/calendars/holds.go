@@ -272,5 +272,8 @@ func managedBusy(ctx context.Context, tx pgx.Tx, row store.CalendarEvent) error 
 	if row.Source == "local" && row.SyncStatus == "synced" && row.Version == row.SentVersion && row.RemoteID != nil {
 		return nil // in Outlook as it is: Outlook's busy time (or Free) governs
 	}
+	if row.Free {
+		return nil // an all-day reminder, say: on the calendar, not busy
+	}
 	return q.SaveManagedBusy(ctx, store.SaveManagedBusyParams{UserID: row.UserID, Source: row.Source, SourceID: sourceID, StartsAt: row.StartsAt, EndsAt: row.EndsAt})
 }

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
-import { ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CandidateCall } from "./ReferenceCheck";
 import { ScreeningCall } from "./ScreeningCall";
 
@@ -60,10 +60,10 @@ it("brings up End, lit red, when Save is pressed while recording, then saves the
   fireEvent.click(save);
   await endWhenAsked(post);
 
-  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}`); });
   const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
   expect(notes, "one note, not one more for the call").toHaveLength(1);
-  expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({
+  expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({ saveKey: A_SAVE_KEY,
     subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
     body: "Next steps: Call back on Monday", transcript: WORDS, // the salary talk only in the whole call, a sensitive note
   });
@@ -81,10 +81,10 @@ it("records again after End, and Save pressed during the second recording saves 
   fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
   fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));
   await endWhenAsked(post);
-  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}?tab=activity`); });
+  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${candidate.id}`); });
   const notes = post.mock.calls.filter((c) => c[0] === "/v1/notes");
   expect(notes).toHaveLength(1);
-  expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({
+  expect((notes[0]?.[1] as { body: unknown } | undefined)?.body).toEqual({ saveKey: A_SAVE_KEY,
     subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
     body: "Next steps: Call back on Monday", transcript: `${WORDS}\n\n${MORE}`, // both recordings, in order, only in the whole call
   });
