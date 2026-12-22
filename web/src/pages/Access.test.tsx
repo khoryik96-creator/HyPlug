@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { Owner } from "../components/Owner";
+import { MODULE } from "../labels";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { Access, scopeText } from "./Access";
 import { CandidateList } from "./CandidateList";
@@ -102,5 +105,36 @@ describe("owners of candidates and jobs", () => {
       const calls = get.mock.calls as unknown as [string, { params?: { query?: { owner?: string[] } } }][];
       expect(calls.some(([path, init]) => path === "/v1/candidates" && init.params?.query?.owner?.join() === "me")).toBe(true);
     });
+  });
+
+  it("gives every group of permissions a plain heading, never the module's code name", () => {
+    const schema = readFileSync(join(process.cwd(), "src", "api", "schema.d.ts"), "utf8");
+    const union = /\bPermission: ((?:"[^"]+"(?: \| )?)+);/.exec(schema)?.[1] ?? "";
+    const modules = [...new Set([...union.matchAll(/"([a-z_]+)[.:][^"]*"/g)].map((m) => m[1] ?? ""))];
+    expect(modules.length, "the contract's permissions were read").toBeGreaterThan(30);
+    expect(modules.filter((m) => !MODULE[m]), "modules with no heading in labels.ts MODULE").toEqual([]);
+  });
+
+  it("lists Edit notes and Delete notes apart, so a role may edit anyone's notes and delete none", async () => {
+    const notes: Schemas["AccessSettings"] = {
+      roles: [role({ role: "owner", editable: false }), role({ permissions: ["notes:read", "notes:create", "settings:read"] })],
+      permissions: [
+        { permission: "notes:create", module: "notes", description: "Write notes, and edit or delete your own.", sensitive: false, defaultRoles: ["owner", "recruiter"] },
+        { permission: "notes.any:update", module: "notes", description: "Edit notes: anyone's, not only your own.", sensitive: false, defaultRoles: ["owner", "admin"] },
+        { permission: "notes.any:delete", module: "notes", description: "Delete notes: anyone's. It cannot be undone.", sensitive: false, defaultRoles: ["owner", "admin"] },
+        { permission: "settings:read", module: "settings", description: "See the company's dropdown options.", sensitive: false, defaultRoles: ["owner", "recruiter"] },
+      ],
+    };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(notes));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(role({ version: 1, custom: true })));
+    renderWithClient(<Access />);
+    const recruiter = await screen.findByRole("region", { name: "Recruiter" });
+    expect(within(recruiter).getByRole("group", { name: "Notes" })).toBeTruthy();
+    expect(within(recruiter).getByRole("group", { name: "Settings (dropdowns and fields)" }), "a plain heading, not \"settings\"").toBeTruthy();
+    fireEvent.click(within(recruiter).getByLabelText(/Edit notes: anyone's/));
+    expect(within(recruiter).getByLabelText<HTMLInputElement>(/Delete notes: anyone's/).checked).toBe(false);
+    fireEvent.click(within(recruiter).getByRole("button", { name: "Save recruiter" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toEqual({ version: 0, permissions: ["notes.any:update", "notes:create", "notes:read", "settings:read"], candidateScope: "all", jobCandidates: true });
   });
 });

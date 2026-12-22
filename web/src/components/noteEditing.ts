@@ -3,7 +3,7 @@
 // "Edited 9 Dec by Aisyah" line. What was written, who is tagged and who
 // joined change; its kind, date, writer and sensitive mark stay as logged,
 // so the dashboard's counts never move.
-import type { Permission, Schemas } from "../api/client";
+import { ApiError, type Permission, type Schemas } from "../api/client";
 import type { CallAnswers, CallList } from "./CallItems";
 
 type Note = Schemas["Note"];
@@ -11,10 +11,49 @@ type Note = Schemas["Note"];
 /** A whole call as recorded, and WhatsApp messages brought in, stay as they were kept. */
 export const NOT_EDITABLE = new Set<Schemas["NoteKind"]>(["transcript", "whatsapp"]);
 
-/** Whether this person may edit the note: its writer, or an owner or admin (notes:manage), as deleting it. */
+/**
+ * Whether this person may edit the note: its writer (Write notes), or anyone whose role may edit
+ * anyone's (Edit notes, notes.any:update: owners and admins by default). Deleting is apart (mayDelete).
+ */
 export function mayEdit(note: Note, me: string | null, permissions: readonly Permission[]): boolean {
   if (NOT_EDITABLE.has(note.kind) || !permissions.includes("notes:create")) return false;
-  return permissions.includes("notes:manage") || (me !== null && note.authorId === me);
+  return permissions.includes("notes.any:update") || (me !== null && note.authorId === me);
+}
+
+/**
+ * Whether this person is offered Delete on a record's notes (1.127.0): a role that may delete anyone's
+ * (Delete notes, notes.any:delete: owners and admins by default), which may also write notes (the server
+ * asks for both). Apart from editing: an owner may let a role edit notes and delete none.
+ */
+export function mayDelete(permissions: readonly Permission[]): boolean {
+  return permissions.includes("notes:create") && permissions.includes("notes.any:delete");
+}
+
+/** The Roles & access permission an edit or delete refused for lack of it needs, as the screen names it. */
+const NOTE_PERMISSION: Partial<Record<Permission, string>> = {
+  "notes:create": "Write notes", "notes.any:update": "Edit notes", "notes.any:delete": "Delete notes",
+};
+
+/**
+ * What to say when the server refused to edit or delete a note for lack of a notes permission (403), naming
+ * it as Roles & access does; null for anything else (that error is shown as it is).
+ */
+export function notAllowedText(error: unknown, doing: "edit" | "delete"): string | null {
+  if (!(error instanceof ApiError) || error.code !== "FORBIDDEN") return null;
+  const asked = error.details.permission;
+  const name = typeof asked === "string" ? NOTE_PERMISSION[asked as Permission] : undefined;
+  return name ? `Your role can't ${doing} this note. An admin can allow it in Settings › Roles & access (${name}).` : null;
+}
+
+/**
+ * Why a call opens in HyPlug's own sections: the company's (Settings › Dropdowns) were not read, refused
+ * for the role (no settings:read) or gone wrong. Nothing in the note is lost: what does not fit a section
+ * stays in the one before it, or in the other notes.
+ */
+export function sectionsNotReadText(error: unknown): string {
+  return error instanceof ApiError && error.code === "FORBIDDEN"
+    ? "Your role can't see the company's call sections, so this call opens in HyPlug's own. Nothing in it is lost. An admin can allow it in Settings › Roles & access, under “Settings (dropdowns and fields)”."
+    : "The company's call sections did not load, so this call opens in HyPlug's own. Nothing in it is lost.";
 }
 
 /** The sections a note of this kind was written in (Settings › Dropdowns); null: written as plain text. */

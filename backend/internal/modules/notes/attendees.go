@@ -5,7 +5,7 @@ package notes
 // Only those who may read the note can be listed: each is checked as
 // themselves, as a teammate tagged with @ is (whyNot). Who joined is kept
 // beside the note (note_attendee) and goes with it; its writer, or anyone
-// with notes:manage, can change it later.
+// with notes.any:update, can change it later.
 
 import (
 	"context"
@@ -57,7 +57,7 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID
 }
 
 // SetAttendees replaces who joined a client meeting or internal interview:
-// its writer may, or anyone with notes:manage. It is an edit of the note
+// its writer may, or anyone with notes.any:update. It is an edit of the note
 // (edit.go): its version goes up and it says who changed it. The record's
 // Activity says who was added and who taken off.
 func (s *Service) SetAttendees(ctx context.Context, p authz.Principal, noteID string, ids []string) (Note, error) {

@@ -1,4 +1,5 @@
-// Deleting a note (1.127.0): an owner or admin (notes:manage) may delete any
+// Deleting a note (1.127.0): a role that may delete anyone's notes (Delete notes, notes.any:delete;
+// owners and admins by default) may delete any
 // note on a record, a call's notes too (a call's whole recording is its own,
 // sensitive note, deleted on its own). Asked first: it cannot be undone. The
 // record's Activity says it was deleted (never what it said). The call no
@@ -11,6 +12,7 @@ import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { notAllowedText } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 
 /** The kind of note, as the question says it ("this update call note"). */
@@ -45,7 +47,9 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
     <>
       <IconButton label="Delete note" tip="Delete this note" icon={<TrashIcon />} danger disabled={remove.isPending}
         onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)} It cannot be undone.`)) remove.mutate(); }} />
-      <ErrorMessage error={remove.error} />
+      {notAllowedText(remove.error, "delete") === null
+        ? <ErrorMessage error={remove.error} />
+        : <div role="alert" className="error"><p>{notAllowedText(remove.error, "delete")}</p></div>}
     </>
   );
 }

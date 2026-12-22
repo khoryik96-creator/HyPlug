@@ -2,7 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
-import { ok, renderWithClient } from "../test-utils";
+import { setToken } from "../auth";
+import { failure, ok, renderWithClient } from "../test-utils";
 import { notificationsKey } from "./Notifications";
 import { Timeline } from "./Timeline";
 
@@ -19,12 +20,12 @@ function serve(notes: Note[]) {
     path === "/v1/notes" ? ok({ items: notes, hiddenSensitive: 0 }) : ok({ items: [] }))) as never);
 }
 
-it("lets an owner or admin delete a call note from the reader, asking first (1.127.0)", async () => {
+it("lets a role that deletes anyone's notes (Delete notes) delete a call note from the reader, asking first (1.127.0)", async () => {
   let notes = [call];
   serve(notes);
   const del = vi.spyOn(api, "DELETE").mockImplementation((() => { notes = []; serve(notes); return Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) }); }) as never);
   const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes:manage"]} />);
+  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.any:delete"]} />);
   const reader = await screen.findByRole("article", { name: "Note" });
   const button = await within(reader).findByRole("button", { name: "Delete note" });
 
@@ -41,7 +42,7 @@ it("takes the note's /date reminders out of the tasks and the bell at once: they
   serve([call]);
   vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) });
   vi.spyOn(window, "confirm").mockReturnValue(true);
-  const { client } = renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:manage"]} />);
+  const { client } = renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.any:delete"]} />);
   const refreshed = vi.spyOn(client, "invalidateQueries");
   const reader = await screen.findByRole("article", { name: "Note" });
   fireEvent.click(await within(reader).findByRole("button", { name: "Delete note" }));
@@ -63,7 +64,7 @@ it("offers no Delete to those who may not delete others' notes", async () => {
 it("says a reference check from a file takes its file off CV and files (1.158.0)", async () => {
   serve([{ ...call, kind: "reference", sensitive: true, file: { documentId: "doc_1", fileName: "Reference.pdf", available: true } }]);
   const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
-  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes:manage", "notes.sensitive:read"]} />);
+  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.any:delete", "notes.sensitive:read"]} />);
   const reader = await screen.findByRole("article", { name: "Note" });
   expect(within(reader).getByText("Reference.pdf")).toBeTruthy(); // the file shows with its note
   fireEvent.click(await within(reader).findByRole("button", { name: "Delete note" }));
@@ -73,8 +74,27 @@ it("says a reference check from a file takes its file off CV and files (1.158.0)
 it("says a reference check whose file is in the Bin takes it out of the Bin too", async () => {
   serve([{ ...call, kind: "reference", sensitive: true, file: { documentId: "doc_1", fileName: "Reference.pdf", available: false } }]);
   const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
-  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes:manage", "notes.sensitive:read"]} />);
+  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.any:delete", "notes.sensitive:read"]} />);
   const reader = await screen.findByRole("article", { name: "Note" });
   fireEvent.click(await within(reader).findByRole("button", { name: "Delete note" }));
   expect(ask).toHaveBeenLastCalledWith("Delete this reference check note by Aina Rahman? Its file, Reference.pdf, is deleted from the Bin too if it is there. It cannot be undone.");
+});
+
+it("lets a role edit anyone's notes without deleting them: Edit notes and Delete notes are apart", async () => {
+  setToken(`h.${btoa(JSON.stringify({ tid: "tnt_1", sub: "usr_01dana", jti: "sess_1", exp: 4_000_000_000 })).replace(/=+$/, "")}.s`);
+  serve([call]); // Aina's, not theirs
+  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.any:update"]} />);
+  const reader = await screen.findByRole("article", { name: "Note" });
+  expect(await within(reader).findByRole("button", { name: "Edit" }), "Edit notes: anyone's").toBeTruthy();
+  expect(within(reader).queryByRole("button", { name: "Delete note" }), "no Delete notes").toBeNull();
+});
+
+it("says plainly which permission to ask for when the server refuses the delete for the role", async () => {
+  serve([call]);
+  vi.spyOn(api, "DELETE").mockResolvedValue(failure("FORBIDDEN", "Your role can't delete someone else's note.", { permission: "notes.any:delete" }, 403));
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes.any:delete"]} />);
+  const reader = await screen.findByRole("article", { name: "Note" });
+  fireEvent.click(await within(reader).findByRole("button", { name: "Delete note" }));
+  expect((await within(reader).findByRole("alert")).textContent).toBe("Your role can't delete this note. An admin can allow it in Settings › Roles & access (Delete notes).");
 });

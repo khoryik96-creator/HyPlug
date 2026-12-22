@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.3
+
+- Recruiters can edit their own call notes again: Edit opens the call at once, even for a role that can't see the company's call sections (it then opens in HyPlug's own sections and says why).
+- In Settings › Roles & access, Edit notes and Delete notes are now two separate ticks, so you can let a role edit anyone's notes without deleting them. Every role keeps what it could do before.
+
 ## 1.253.0
 
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.

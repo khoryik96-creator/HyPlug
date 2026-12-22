@@ -3381,7 +3381,7 @@ application.
 activities, update calls, normal calls, etc allow me to edit the activities
 too", "but after editing it shouldn't increase the kpi count"): the reader of
 *Notes and activity* has **Edit** (the pencil) on every note its writer may
-change; owners and admins (`notes:manage`) on anyone's, as for deleting. A
+change; owners and admins (Edit notes, `notes.any:update`) on anyone's. A
 call opens in place in the form it was written with, pre-filled: a screening
 call, reference check, update call (a candidate's or a contact's), business
 development call, internal interview or client meeting in its sections from
@@ -3417,6 +3417,21 @@ tagged. The record's Activity says "edited an update call (what was written,
 who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
 words. Editing never reads or writes a call page's draft of a new call.
+**Edit notes and Delete notes are apart** (the owner: "segregate to edit and
+delete separately, so i can choose to allow them to edit but not delete"):
+*Edit or delete anyone's notes* (`notes:manage`) became **Edit notes**
+(`notes.any:update`: anyone's, and who joined a meeting or interview) and
+**Delete notes** (`notes.any:delete`: anyone's), each its own tick in
+*Settings › Roles & access*; owners and admins have both by default, and
+every role or named role that had the old one got both. Your own notes stay
+with *Write notes* (`notes:create`), as before. The reader offers Delete only
+to a role with Delete notes (and Write notes); a refused edit or delete says
+which permission to ask an admin for. A call opens to edit even for a role
+without *See the company's dropdown options, call sections and mandatory
+fields* (`settings:read`): in HyPlug's own sections, as the call page logs it
+then, saying why (it said *Loading…* for ever before), and keeps the sections
+it opened with while the form is open. Every group of permissions in Roles &
+access has a plain heading.
 **/date** works in the editor as when writing a note (1.184.1; see *Remind
 yourself with /date*): a day picked reminds whoever edits it, and the days set
 before stay as set; the note's reminders not done yet take its first line as

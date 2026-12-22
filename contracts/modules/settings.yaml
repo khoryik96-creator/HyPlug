@@ -16,7 +16,7 @@ x-module:
     cannot be emptied later.
   permissions:
     settings:read:
-      description: See the company's dropdown options and mandatory fields (every form needs them).
+      description: See the company's dropdown options, call sections and mandatory fields (every form needs them; without it, calls open in HyPlug's own sections).
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
     settings:manage:
       description: Change dropdown options and mandatory fields.

@@ -10885,7 +10885,7 @@ paths:
     patch:
       operationId: updateNote
       tags: [notes]
-      summary: Edit a saved note in place (your own, or any with notes:manage)
+      summary: Edit a saved note in place (your own, or any with notes.any:update)
       description: >
         Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
 
@@ -10909,7 +10909,7 @@ paths:
     delete:
       operationId: deleteNote
       tags: [notes]
-      summary: Delete a note (your own, or any with notes:manage)
+      summary: Delete a note (your own, or any with notes.any:delete)
       description: >
         A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
 
@@ -10971,7 +10971,7 @@ paths:
     put:
       operationId: setNoteAttendees
       tags: [notes]
-      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes.any:update)
       description: >
         Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words). It is an edit of the note: its version goes up, and when someone else saves the note at the same moment it is refused with 409 CONFLICT_STALE_VERSION (read the note again and retry).
 
@@ -13476,9 +13476,10 @@ components:
         - matching:manage
         - matching:read
         - notes.activity:read
+        - notes.any:delete
+        - notes.any:update
         - notes.sensitive:read
         - notes:create
-        - notes:manage
         - notes:read
         - notifications:read
         - offers.salary:read
@@ -27915,6 +27916,16 @@ x-permissions:
     description: See the history of changes on a record.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes.any:delete:
+    module: notes
+    description: 'Delete notes: anyone''s, from a record''s Activity. It cannot be undone.'
+    sensitive: false
+    roles: [owner, admin]
+  notes.any:update:
+    module: notes
+    description: 'Edit notes: anyone''s, not only your own (who joined a meeting or interview too).'
+    sensitive: false
+    roles: [owner, admin]
   notes.sensitive:read:
     module: notes
     description: Read notes marked sensitive (e.g. salary talks), and mark notes sensitive.
@@ -27925,11 +27936,6 @@ x-permissions:
     description: Write notes, and edit or delete your own.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
-  notes:manage:
-    module: notes
-    description: Edit or delete anyone's notes.
-    sensitive: false
-    roles: [owner, admin]
   notes:read:
     module: notes
     description: Read notes (sensitive ones need notes.sensitive:read).
@@ -28079,7 +28085,7 @@ x-permissions:
     roles: [owner, admin]
   settings:read:
     module: settings
-    description: See the company's dropdown options and mandatory fields (every form needs them).
+    description: See the company's dropdown options, call sections and mandatory fields (every form needs them; without it, calls open in HyPlug's own sections).
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   shortlists:share:

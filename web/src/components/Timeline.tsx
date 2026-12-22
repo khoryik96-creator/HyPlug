@@ -13,7 +13,7 @@ import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
 import { NoteAttendees } from "./NoteAttendees";
 import { NoteEdit } from "./NoteEdit";
-import { mayEdit } from "./noteEditing";
+import { mayDelete, mayEdit } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import { mergeAction, useUndoableMerges } from "./UndoMerge";
@@ -50,10 +50,12 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   const canWrite = permissions.includes("notes:create");
   const canSensitive = permissions.includes("notes.sensitive:read");
   const canSpeak = permissions.includes("dictations:create");
-  const canDelete = permissions.includes("notes:manage"); // owners and admins: any note, a call's too (1.127.0)
-  // Who joined a meeting or interview: its writer changes it, or an owner or admin (1.155.0).
+  // Delete notes (notes.any:delete; owners and admins by default): any note, a call's too (1.127.0).
+  // Apart from editing: a role may edit notes and delete none.
+  const canDelete = mayDelete(permissions);
+  // Who joined a meeting or interview: its writer changes it, or a role that edits anyone's notes (1.155.0).
   const [meId] = useState(myUserId);
-  const mayChangeJoined = (n: Note) => canWrite && JOINABLE.has(n.kind) && (canDelete || n.authorId === meId);
+  const mayChangeJoined = (n: Note) => canWrite && JOINABLE.has(n.kind) && (permissions.includes("notes.any:update") || n.authorId === meId);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.

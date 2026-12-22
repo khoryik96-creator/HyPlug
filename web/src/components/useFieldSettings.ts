@@ -83,14 +83,18 @@ function noticeWords(key: string): string {
   return unit && unit in NOTICE_UNIT ? formatNotice({ value: Number(value), unit: unit as Schemas["NoticePeriodUnit"] }) : key;
 }
 
-/** The settings, and helpers that read them. */
+/**
+ * The settings, and helpers that read them. `failed` once the read was refused (a role without
+ * settings:read) or went wrong, with its `error`: a screen waiting for `loaded` stops waiting
+ * then and goes on with the built-in options (a refused read stays refused: it would wait for ever).
+ */
 export function useFieldSettings() {
-  const data = useQuery({
+  const read = useQuery({
     queryKey: fieldSettingsKey,
     queryFn: async () => unwrap(await api.GET("/v1/settings/fields")),
     staleTime: 60_000,
-  }).data;
-  return fieldHelpers(data);
+  });
+  return { ...fieldHelpers(read.data), failed: read.isError && read.data === undefined, error: read.error };
 }
 
 export function fieldHelpers(data: Settings | undefined) {

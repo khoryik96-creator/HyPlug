@@ -317,9 +317,10 @@ details get their own permissions.
 | `pipeline:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `pipeline:update` (add to jobs, move) | ✓ | ✓ | ✓ | ✓ | | |
 | `notes:read`, `notes.activity:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `notes:create` (and delete own) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `notes:create` (and edit or delete own) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `notes.sensitive:read` (sensitive notes) | ✓ | ✓ | ✓ | | | |
-| `notes:manage` (delete anyone's) | ✓ | ✓ | | | | |
+| `notes.any:update` (Edit notes: anyone's) | ✓ | ✓ | | | | |
+| `notes.any:delete` (Delete notes: anyone's) | ✓ | ✓ | | | | |
 | `interviews:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `interviews:schedule` (and see all feedback) | ✓ | ✓ | ✓ | | | |
 | `interviews:feedback` (on interviews you are on) | ✓ | ✓ | ✓ | ✓ | ✓ | |

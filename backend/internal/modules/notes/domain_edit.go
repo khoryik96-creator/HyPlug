@@ -36,9 +36,10 @@ func Editable(kind string) bool {
 }
 
 // MayEdit reports whether a user may edit a note: their own, or any with
-// notes:manage (as deleting one).
-func MayEdit(n Note, userID string, canManage bool) bool {
-	return MayDelete(n, userID, canManage)
+// notes.any:update ("Edit notes"). Deleting is its own permission
+// (MayDelete): a role may edit anyone's notes and delete none.
+func MayEdit(n Note, userID string, canEditAny bool) bool {
+	return canEditAny || n.AuthorID == userID
 }
 
 // heldLine is the first line the server writes on a call logged later or

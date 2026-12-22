@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { Note } from "../api/client";
+import { ApiError, type Note } from "../api/client";
 import { describe as sentence } from "./activityText";
 import { callNote } from "./CallItems";
-import { callListOf, callPartsOf, editedLine, mayEdit, writtenAsText } from "./noteEditing";
+import { callListOf, callPartsOf, editedLine, mayDelete, mayEdit, notAllowedText, sectionsNotReadText, writtenAsText } from "./noteEditing";
 
 const items = [{ key: "interest", label: "Interest and motivation" }, { key: "interviews", label: "Interviews and offers elsewhere" },
   { key: "next_steps", label: "Next steps" }];
@@ -38,13 +38,39 @@ const note = (over: Partial<Note>): Note => ({ id: "note_1", subjectType: "candi
   authorId: "usr_me", authorName: "Aina", createdAt: "2026-12-01T00:00:00Z", mentions: [], attendees: [], version: 1, ...over });
 
 describe("who may edit which note", () => {
-  it("is its writer, or an owner or admin; never a kept call or WhatsApp messages", () => {
+  it("is its writer, or a role that edits anyone's (Edit notes); never a kept call or WhatsApp messages", () => {
     expect(mayEdit(note({}), "usr_me", ["notes:create"])).toBe(true);
     expect(mayEdit(note({}), "usr_other", ["notes:create"])).toBe(false);
-    expect(mayEdit(note({}), "usr_other", ["notes:create", "notes:manage"])).toBe(true);
+    expect(mayEdit(note({}), "usr_other", ["notes:create", "notes.any:update"])).toBe(true);
+    expect(mayEdit(note({}), "usr_other", ["notes:create", "notes.any:delete"]), "deleting anyone's is not editing them").toBe(false);
     expect(mayEdit(note({}), "usr_me", ["notes:read"]), "a role that may not write notes").toBe(false);
-    expect(mayEdit(note({ kind: "transcript" }), "usr_me", ["notes:create", "notes:manage"])).toBe(false);
-    expect(mayEdit(note({ kind: "whatsapp" }), "usr_me", ["notes:create", "notes:manage"])).toBe(false);
+    expect(mayEdit(note({ kind: "transcript" }), "usr_me", ["notes:create", "notes.any:update"])).toBe(false);
+    expect(mayEdit(note({ kind: "whatsapp" }), "usr_me", ["notes:create", "notes.any:update"])).toBe(false);
+  });
+
+  it("offers Delete only to a role that deletes anyone's (Delete notes) and writes notes: editing is apart", () => {
+    expect(mayDelete(["notes:create", "notes.any:delete"])).toBe(true);
+    expect(mayDelete(["notes:create", "notes.any:update"]), "may edit anyone's, delete none").toBe(false);
+    expect(mayDelete(["notes:create"]), "a recruiter by default").toBe(false);
+    expect(mayDelete(["notes:read", "notes.any:delete"]), "the server asks for Write notes too").toBe(false);
+  });
+
+  it("names the permission to ask an admin for when the server refused for the role, and nothing else", () => {
+    const refused = (permission?: string) => new ApiError({ error: { code: "FORBIDDEN", message: "No", requestId: "req_1", ...(permission ? { details: { permission } } : {}) } });
+    expect(notAllowedText(refused("notes.any:update"), "edit")).toBe("Your role can't edit this note. An admin can allow it in Settings › Roles & access (Edit notes).");
+    expect(notAllowedText(refused("notes.any:delete"), "delete")).toBe("Your role can't delete this note. An admin can allow it in Settings › Roles & access (Delete notes).");
+    expect(notAllowedText(refused("notes:create"), "edit")).toBe("Your role can't edit this note. An admin can allow it in Settings › Roles & access (Write notes).");
+    expect(notAllowedText(refused(), "delete"), "another refusal: shown as the server says it").toBeNull();
+    expect(notAllowedText(refused("documents:delete"), "delete")).toBeNull();
+    expect(notAllowedText(new ApiError({ error: { code: "CONFLICT_STALE_VERSION", message: "x", requestId: "r" } }), "edit")).toBeNull();
+    expect(notAllowedText(null, "edit")).toBeNull();
+  });
+
+  it("says why a call opens in HyPlug's own sections: refused for the role, or not loaded", () => {
+    const refused = new ApiError({ error: { code: "FORBIDDEN", message: "No", requestId: "req_1", details: { permission: "settings:read" } } });
+    expect(sectionsNotReadText(refused)).toContain("Your role can't see the company's call sections");
+    expect(sectionsNotReadText(refused)).toContain("Settings › Roles & access");
+    expect(sectionsNotReadText(new Error("offline"))).toBe("The company's call sections did not load, so this call opens in HyPlug's own. Nothing in it is lost.");
   });
 
   it("opens each call in the sections it was written in", () => {

@@ -17,7 +17,7 @@ import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
-import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
+import { CallItems, type CallAnswers, type CallList, callNote } from "./CallItems";
 import { useCallOutcome } from "./CallOutcome";
 import { listenBoth, useDateShortcut } from "./DateShortcut";
 import { ErrorMessage } from "./ErrorMessage";
@@ -27,9 +27,9 @@ import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
 import { MAX_REMINDERS } from "./noteDates";
-import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED, writtenAsText } from "./noteEditing";
+import { callListOf, callPartsOf, heldText, notAllowedText, sectionsNotReadText, SOMEONE_ELSE_CHANGED, writtenAsText } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
-import { useFieldSettings } from "./useFieldSettings";
+import { type Option, useFieldSettings } from "./useFieldSettings";
 
 type Note = Schemas["Note"];
 type Change = Omit<Schemas["NoteUpdate"], "version">;
@@ -55,12 +55,13 @@ function useEditNote(note: Note, onDone: () => void) {
     },
   });
   const stale = save.error instanceof ApiError && save.error.code === "CONFLICT_STALE_VERSION";
+  const refused = notAllowedText(save.error, "edit"); // the role may not: which permission to ask an admin for
   const problem = stale ? (
     <div role="alert" className="error note-edit-stale">
       <p>{SOMEONE_ELSE_CHANGED}</p>
       <button type="button" onClick={() => { void refresh().then(onDone); }}>Reload</button>
     </div>
-  ) : <ErrorMessage error={save.error} fields />;
+  ) : refused ? <div role="alert" className="error"><p>{refused}</p></div> : <ErrorMessage error={save.error} fields />;
   return { save, problem };
 }
 
@@ -96,9 +97,15 @@ function Buttons({ busy, blocked = false, onCancel }: { busy: boolean; blocked?:
   );
 }
 
+/** Why the note opens as it does (the company's call sections not read), above the form; nothing when they were. */
+function Notice({ text }: { text?: string | null }) {
+  return text ? <p className="warning small full note-edit-notice" role="status">{text}</p> : null;
+}
+
 /** A call in its sections, pre-filled, with who joined a meeting or interview. */
-function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: () => void }) {
-  const items = useCallItems(list);
+function CallEdit({ note, list, items, onDone, notice }: {
+  note: Note; list: CallList; items: Option[]; onDone: () => void; notice?: string | null;
+}) {
   const [start] = useState(() => callPartsOf(note.body, items));
   const [answers, setAnswers] = useState<CallAnswers>(start.answers);
   const [other, setOther] = useState(start.other);
@@ -124,10 +131,11 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
       if (unchanged(send)) onDone(); // nothing changed
       else save.mutate(send);
     }}>
+      <Notice text={notice} />
       {start.held && <p className="muted small full">{heldText(start.held)} (stays as logged)</p>}
       {joinable && <AttendeePicker subjectType={note.subjectType} subjectId={note.subjectId} value={attendees} onChange={setAttendees}
         sensitive={note.sensitive} writerId={note.authorId} known={note.attendees} />}
-      <CallItems list={list} answers={answers} onChange={setAnswers} />
+      <CallItems list={list} items={items} answers={answers} onChange={setAnswers} />
       <div className="full mention-box">
         <Field label="Other notes" error={fieldErrors(save.error).body}>
           <KeepCaretTextarea rows={3} value={other} onValue={setOther} placeholder={dates.offered ? "Type /date for a reminder" : undefined} {...dates.boxProps} />
@@ -142,7 +150,7 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
 }
 
 /** Any other note as its text (general notes, notes of a call, interviews), inline; tags with @ as when writing. */
-function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
+function TextEdit({ note, onDone, notice }: { note: Note; onDone: () => void; notice?: string | null }) {
   const held = /^Call on \d{1,2} [A-Z][a-z]{2} \d{4} by [^\n]+\n\n/.exec(note.body)?.[0] ?? "";
   const [text, setText] = useState(note.body.slice(held.length));
   const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: setText, sensitive: note.sensitive });
@@ -173,6 +181,7 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       if (unchanged(send)) onDone();
       else save.mutate(send);
     }}>
+      <Notice text={notice} />
       {held && <p className="muted small full">{heldText(held)} (stays as logged)</p>}
       <div className="full mention-box">
         <Field label="Note" error={fieldErrors(save.error).body}>
@@ -200,9 +209,28 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
 export function NoteEdit({ note, onDone }: { note: Note; onDone: () => void }) {
   const [opened] = useState(note);
   const list = callListOf(opened);
-  const settings = useFieldSettings(); // a call's sections are the company's: read back once they load
+  const sections = useSectionsOnce(list);
   if (!list) return <TextEdit note={opened} onDone={onDone} />;
-  if (!settings.loaded) return <p className="muted">Loading…</p>;
-  if (writtenAsText(opened, settings.options(list))) return <TextEdit note={opened} onDone={onDone} />;
-  return <CallEdit note={opened} list={list} onDone={onDone} />;
+  if (!sections) return <p className="muted">Loading…</p>;
+  if (writtenAsText(opened, sections.items)) return <TextEdit note={opened} onDone={onDone} notice={sections.notice} />;
+  return <CallEdit note={opened} list={list} items={sections.items} onDone={onDone} notice={sections.notice} />;
+}
+
+/**
+ * The sections to edit a call in, as first settled: the company's once read (a call's sections are
+ * theirs), or HyPlug's own once that read failed, with why. Never waits on a failed read: a role
+ * without settings:read is refused it, and Loading… stayed for ever (the call page logs the call in
+ * HyPlug's own sections then, so it is read back in them). Kept while the form is open: a read tried
+ * again meanwhile (a part mounting, back to the tab) neither takes the form away nor changes its
+ * sections under what was typed.
+ */
+function useSectionsOnce(list: CallList | null): { items: Option[]; notice: string | null } | null {
+  const settings = useFieldSettings();
+  const [kept, setKept] = useState<{ items: Option[]; notice: string | null } | null>(null);
+  if (kept === null && list && (settings.loaded || settings.failed)) {
+    const now = { items: settings.options(list), notice: settings.loaded ? null : sectionsNotReadText(settings.error) };
+    setKept(now);
+    return now;
+  }
+  return kept;
 }
