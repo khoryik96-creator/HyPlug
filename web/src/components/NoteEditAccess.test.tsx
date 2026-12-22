@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Note, type Permission } from "../api/client";
 import { setToken } from "../auth";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { NoteEdit } from "./NoteEdit";
 import { Timeline } from "./Timeline";
 
 const ME = "usr_01dana00000000000000000000a"; // Dana Lim, a recruiter
@@ -110,19 +111,27 @@ describe("a role without Edit notes", () => {
     expect(within(reader).getByRole<HTMLButtonElement>("button", { name: "Delete note" }).disabled, "Delete notes: their own").toBe(false);
   });
 
-  it("is told the same in place of the editor when it is open as their role changes, never Loading…", async () => {
+  it("is told the same in place of the editor, were it opened anyway, never Loading…", () => {
+    serve([screening], new Promise(() => undefined)); // the company's sections still loading
+    const done = vi.fn();
+    renderWithClient(<NoteEdit note={screening} onDone={done} permissions={NO_EDIT} />);
+    expect(screen.getByRole("alert").textContent).toContain(TIP);
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByText("Loading…")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(done).toHaveBeenCalled();
+  });
+
+  it("is told so above an open form when their role changes, which keeps what was typed", async () => {
     serve([screening]);
-    const patch = vi.spyOn(api, "PATCH");
     const { rerender } = renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={RECRUITER} />);
     const reader = await editTheCall();
-    await within(reader).findByRole("form", { name: "Edit the screening" });
+    const form = await within(reader).findByRole("form", { name: "Edit the screening" });
+    fireEvent.change(within(form).getByLabelText("LF"), { target: { value: "payroll lead, wants a team" } });
     rerender(<Timeline subjectType="candidate" subjectId={candidateId} permissions={NO_EDIT} />);
-    expect((await within(reader).findByRole("alert")).textContent).toContain(TIP);
-    expect(within(reader).queryByRole("form")).toBeNull();
+    expect((await within(reader).findByRole("status")).textContent).toBe(TIP);
+    expect(within(reader).getByLabelText<HTMLTextAreaElement>("LF").value).toBe("payroll lead, wants a team");
     expect(within(reader).queryByText("Loading…")).toBeNull();
-    fireEvent.click(within(reader).getByRole("button", { name: "Close" }));
-    expect(within(reader).queryByRole("alert")).toBeNull();
-    expect(patch).not.toHaveBeenCalled();
   });
 
   it("is told which permission to ask for when the server refuses the save (the role changed since the page loaded)", async () => {

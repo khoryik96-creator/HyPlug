@@ -135,6 +135,8 @@ describe("owners of candidates and jobs", () => {
     const recruiter = await screen.findByRole("region", { name: "Recruiter" });
     const group = within(recruiter).getByRole("group", { name: "Notes" });
     expect(within(recruiter).getByRole("group", { name: "Settings (dropdowns and fields)" }), "a plain heading, not \"settings\"").toBeTruthy();
+    expect(within(group).getAllByRole("checkbox").map((c) => c.parentElement?.textContent.trim().split(":")[0]), "in the order of their names")
+      .toEqual(["Delete anyone's notes", "Delete notes", "Edit anyone's notes", "Edit notes", "Write notes"]);
     expect(within(group).getByLabelText<HTMLInputElement>(/^Edit notes: /).checked).toBe(true);
     fireEvent.click(within(group).getByLabelText(/^Delete notes: /)); // edit, but not delete
     expect(within(group).getByLabelText<HTMLInputElement>(/^Edit notes: /).checked).toBe(true);

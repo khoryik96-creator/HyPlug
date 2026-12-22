@@ -99,7 +99,10 @@ function Buttons({ busy, blocked = false, onCancel }: { busy: boolean; blocked?:
   );
 }
 
-/** Why a call shows the sections it was written in (the company's not read), above the form; nothing when they were read. */
+/**
+ * Above the form: that the role may no longer edit it, or why a call shows the sections it was written in
+ * (the company's not read); nothing otherwise.
+ */
 function Notice({ text }: { text?: string | null }) {
   return text ? <p className="muted small full note-edit-notice" role="status">{text}</p> : null;
 }
@@ -218,19 +221,23 @@ function NotAllowed({ text, onDone }: { text: string; onDone: () => void }) {
  * when Edit was pressed, its version too: the notes refetched meanwhile (back to the tab, another save)
  * do not change what Save is based on, so someone else's change is never overwritten (a 409 instead).
  * `permissions`: the viewer's; a role that may not edit it is told so, naming the permission, in place of
- * the form (the server refuses the save anyway).
+ * the form (the server refuses the save anyway). When the role changes while the form is open, the form
+ * says so and stays: what was typed is never taken away.
  */
 export function NoteEdit({ note, onDone, permissions }: { note: Note; onDone: () => void; permissions: readonly Permission[] }) {
   const [opened] = useState(note);
   const [me] = useState(myUserId);
   const missing = lacks("edit", opened, me, permissions);
-  const list = missing ? null : callListOf(opened);
+  const [allowed] = useState(missing === null); // when it was opened
+  const list = callListOf(opened);
   const sections = useSectionsOnce(list, opened.body);
-  if (missing) return <NotAllowed text={notAllowed(missing)} onDone={onDone} />;
-  if (!list) return <TextEdit note={opened} onDone={onDone} />;
+  const refused = missing && notAllowed(missing);
+  if (refused && !allowed) return <NotAllowed text={refused} onDone={onDone} />;
+  if (!list) return <TextEdit note={opened} onDone={onDone} notice={refused} />;
   if (!sections) return <p className="muted">Loading…</p>;
-  if (writtenAsText(opened, sections.items)) return <TextEdit note={opened} onDone={onDone} notice={sections.notice} />;
-  return <CallEdit note={opened} list={list} items={sections.items} onDone={onDone} notice={sections.notice} />;
+  const notice = refused ?? sections.notice;
+  if (writtenAsText(opened, sections.items)) return <TextEdit note={opened} onDone={onDone} notice={notice} />;
+  return <CallEdit note={opened} list={list} items={sections.items} onDone={onDone} notice={notice} />;
 }
 
 /**

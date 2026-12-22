@@ -3430,7 +3430,8 @@ got the first two, one with the old permission all four. The note's writer is
 offered both Edit and Delete (the reader offered Delete only to those who may
 delete anyone's); a role without Edit notes (or Delete notes) sees them
 greyed on its own notes, saying which permission to ask an admin for, and so
-does the editor if the role changes while it is open.
+does the editor were it opened anyway; if the role changes while it is open,
+the form says so and keeps what was typed.
 A call opens to edit even for a role without **See dropdowns and fields**
 (`settings:read`): in the sections it was written in, read off the note, then
 HyPlug's own, saying so (it said *Loading…* for ever before); it keeps the
