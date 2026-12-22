@@ -11,8 +11,10 @@ export interface Picked {
  * buttons, then the choice with a "Change" button. `id` labels the search
  * input (for Field). `queryKey` identifies the search in the cache. With
  * `add`, the last choice adds a record by what is typed (`add.label(text)`).
+ * `browse`: a few are listed before anything is typed (`search("")`), for a
+ * short list nobody knows by heart (a company's contacts).
  */
-export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, ...aria }: {
+export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, browse = false, ...aria }: {
   id?: string;
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
@@ -21,15 +23,17 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   placeholder: string;
   noMatch: string;
   add?: { label: (text: string) => string; onAdd: (text: string) => void } | undefined;
+  browse?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }) {
   const [q, setQ] = useState("");
   const text = q.trim();
+  const listed = text !== "" || browse;
   const results = useQuery({
     queryKey: [...queryKey, "picker", text],
     queryFn: () => search(text),
-    enabled: value === null && text !== "",
+    enabled: value === null && listed,
   });
 
   if (value) {
@@ -43,7 +47,7 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   return (
     <div>
       <input id={id} {...aria} placeholder={placeholder} value={q} onChange={(e) => { setQ(e.target.value); }} />
-      {text !== "" && (
+      {listed && (
         <div className="picker-results">
           {results.data?.map((r) => (
             <button key={r.id} type="button" className="link" onClick={() => { setQ(""); onChange({ id: r.id, name: r.name }); }}>

@@ -1,4 +1,5 @@
-// A Waiting list contact's bucket and why (1.254.0), and their history.
+// A Waiting list contact's bucket and why (1.254.0), their history, and what
+// a row says under its name (why it stays in the archive, who left it out).
 import type { Schemas } from "../../api/client";
 import { BUCKET } from "./buckets";
 
@@ -29,11 +30,18 @@ export function stays(it: Item): string {
   }
 }
 
-/** What a row says under its name: that it stays, or whose details are gone. */
+/** The day of something done here, where the reader is: 22 Dec 2026. */
+const doneDay = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** "Left out by Farah Aziz, 22 Dec 2026" ("Edited 22 Dec 2026": by someone no longer in HyPlug). */
+export const doneBy = (what: string, by: string | null, at: string) => (by ? `${what} by ${by}, ${doneDay(at)}` : `${what} ${doneDay(at)}`);
+
+/** What a row says under its name: who left it out, that it stays, or whose details are gone. */
 export function Notes({ item }: { item: Item }) {
   const why = stays(item);
   return (
     <>
+      {item.leftOut && <span className="jobadder-waiting-note small">{doneBy("Left out", item.leftOut.by, item.leftOut.at)}</span>}
       {item.forgotten && <span className="jobadder-waiting-note small">Candidate deleted for good in HyPlug</span>}
       {why && <span className="jobadder-waiting-note stays small">Stays in the archive: {why}</span>}
     </>
