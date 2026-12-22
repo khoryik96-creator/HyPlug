@@ -20,13 +20,29 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Find HR on LinkedIn's newer People page, and no waiting rows on Today (1.254.1)
+### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/today-no-waiting
-- Touches: extension/linkedin-companion reader.js, worker.js (companion 1.25.3); web/src/pages/LinkedInChanged.tsx; today module (its waiting rows removed)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in review
-- Next: PR, merge when green, server update.
+- Branch: claude/bola-benefits-ask
+- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; the reading itself is on main (1.254.2)
+- Started: 22 Dec 2026    Last update: 23 Dec 2026
+- State: built, reviewed and tested; PR 238 waiting on its checks
+- Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
+
+### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/company-number-kept
+- Touches: companies module (a small new table and two operations), Find HR (FindHR.tsx, findHrRun.ts), Job leads (clientPull.ts, LinkedInJobSearch.tsx), contacts' LinkedIn checks (LinkedinChecks.tsx, contactLinkedin.ts)
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: build, review, PR, merge when green.
+
+### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
+- Touches: extension/linkedin-companion (all its LinkedIn readers, a drill of made-up redesigns in its tests); remembering LinkedIn's number for a company (companies module, Find HR, Job leads, contact checks)
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
 
 ### A JobAdder migration never uses up the AI quota (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -84,14 +100,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: a 20 to 30 minute call still reads 14 minutes after End. Measure why (two calls at once, other work on the server), compare faster readers, then build; reviews, PR, merge when green.
 
-### Bola asks before reading benefits, and for which company (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-benefits-ask
-- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; reading itself stays with claude/benefits-reading-eval
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: whenever Bola sees benefits (pasted, typed, dropped, any wording, with or without a company name) it asks whether to put them into HyPlug and for which company, company picked for you when it can tell. Tests, screenshots, review, PR, merge when green.
-
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/companion-self-heal
@@ -99,12 +107,4 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
-
-### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/benefits-reading-eval
-- Touches: ai/src/hiringplug_ai/jobs/read_benefits.py (prompt, and a check that flags facts dropped or cut short), web/src/components/bola benefits reading display, company Benefits form
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: run varied made-up benefit lists through the real reader, screenshot the Benefits form, fix placement, and add the self-check. Tests, review, PR, merge when green.
 
