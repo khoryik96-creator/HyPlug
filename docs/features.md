@@ -2024,7 +2024,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   picking one fills the LinkedIn page and Name and then reads its About page
   as above (website, size, about, city, country). A LinkedIn page another
   company already has is named and blocks saving.
-- **When LinkedIn cannot do it, by hand** ✅ (1.254.1): wherever LinkedIn
+- **When LinkedIn cannot do it, by hand** ✅ (1.254.3): wherever LinkedIn
   helps to add someone or something (Add company and its quick form on a job
   or contact, Find HR's new company, a new contact, a profile's **Get PDF**),
   one calm message says what happened, that nothing typed is lost, and offers
@@ -4461,7 +4461,7 @@ recruiter may see), and shows them instead, with **Import anyway** (a LinkedIn
 PDF rarely has an email to join them by). At a sign-in or check page, on
 another profile, or when LinkedIn shows no Save to PDF, it stops and says so,
 and how to save the PDF by hand.
-**By hand, when LinkedIn cannot give the PDF (1.254.1):** the message then
+**By hand, when LinkedIn cannot give the PDF (1.254.3):** the message then
 (also when LinkedIn is slow, or there is no companion and a link is pasted)
 offers **Add them by hand** to those who may add candidates
 (`candidates:create`; others are told who can allow it): a short form with the
