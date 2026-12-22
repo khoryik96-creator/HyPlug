@@ -17,7 +17,7 @@ x-module:
     progress.
   permissions:
     intake:create:
-      description: Import CVs and LinkedIn PDFs as candidates, and follow your imports.
+      description: "Import CVs: from a file, Outlook, WhatsApp and LinkedIn (a message or a profile), as candidates, and follow your imports."
       roles: [owner, admin, recruiter, sourcer]
   errorCodes: {}
   jobs: {}

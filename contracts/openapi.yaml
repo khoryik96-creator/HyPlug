@@ -43,11 +43,11 @@ x-error-codes:
   AI_PROVIDER_CHECK_FAILED:
     module: aiproviders
     status: 409
-    description: That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it cannot be chosen until a check passes. The message says why and what to do (1.253.10).
+    description: That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it cannot be chosen until a check passes. The message says why and what to do (1.253.15).
   AI_PROVIDER_KEY_FORMAT:
     module: aiproviders
     status: 422
-    description: 'The API key cannot be one of this provider''s: digits only, spaces in it, far too short, not starting as its keys do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider''s key, or a key that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved and no AI is asked (1.253.10).'
+    description: 'The API key cannot be one of this provider''s: digits only, spaces in it, far too short, not starting as its keys do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider''s key, or a key that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved and no AI is asked (1.253.15).'
   AI_PROVIDER_NO_KEY:
     module: aiproviders
     status: 409
@@ -10899,11 +10899,11 @@ paths:
     patch:
       operationId: updateNote
       tags: [notes]
-      summary: Edit a saved note in place (your own, or any with notes:manage)
+      summary: Edit a saved note in place (your own with notes:update; anyone's with notes.any:update too)
       description: >
         Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
 
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -10923,11 +10923,11 @@ paths:
     delete:
       operationId: deleteNote
       tags: [notes]
-      summary: Delete a note (your own, or any with notes:manage)
+      summary: Delete a note (your own with notes:delete; anyone's with notes.any:delete too)
       description: >
         A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
 
-      x-permission: notes:create
+      x-permission: notes:delete
       responses:
         '204': {description: Deleted}
         '401': {$ref: '#/components/responses/Unauthenticated'}
@@ -10985,11 +10985,11 @@ paths:
     put:
       operationId: setNoteAttendees
       tags: [notes]
-      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+      summary: Change who joined a client meeting or internal interview (its writer with notes:update; anyone with notes.any:update too)
       description: >
         Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words). It is an edit of the note: its version goes up, and when someone else saves the note at the same moment it is refused with 409 CONFLICT_STALE_VERSION (read the note again and retry).
 
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -13496,10 +13496,13 @@ components:
         - matching:manage
         - matching:read
         - notes.activity:read
+        - notes.any:delete
+        - notes.any:update
         - notes.sensitive:read
         - notes:create
-        - notes:manage
+        - notes:delete
         - notes:read
+        - notes:update
         - notifications:read
         - offers.salary:read
         - offers.salary:update
@@ -13814,7 +13817,8 @@ components:
             details:
               type: object
               additionalProperties: true
-              description: Extra context, e.g. `fields` for VALIDATION_FAILED.
+              description: >-
+                Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list.
     TenantId:
       type: string
       pattern: '^tnt_[0-9a-hjkmnp-tv-z]{26}$'
@@ -27814,7 +27818,7 @@ x-permissions:
     roles: [owner, admin]
   intake:create:
     module: intake
-    description: Import CVs and LinkedIn PDFs as candidates, and follow your imports.
+    description: 'Import CVs: from a file, Outlook, WhatsApp and LinkedIn (a message or a profile), as candidates, and follow your imports.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   integrations:manage:
@@ -27934,29 +27938,44 @@ x-permissions:
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   notes.activity:read:
     module: notes
-    description: See the history of changes on a record.
+    description: 'See activity: the history of changes on a record.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes.any:delete:
+    module: notes
+    description: 'Delete anyone''s notes: with Delete notes, also notes and calls others wrote. It cannot be undone.'
+    sensitive: false
+    roles: [owner, admin]
+  notes.any:update:
+    module: notes
+    description: 'Edit anyone''s notes: with Edit notes, also notes and calls others wrote.'
+    sensitive: false
+    roles: [owner, admin]
   notes.sensitive:read:
     module: notes
-    description: Read notes marked sensitive (e.g. salary talks), and mark notes sensitive.
+    description: 'Read sensitive notes: read notes marked sensitive (e.g. salary talks), and mark notes sensitive.'
     sensitive: true
     roles: [owner, admin, recruiter]
   notes:create:
     module: notes
-    description: Write notes, and edit or delete your own.
+    description: 'Write notes: write notes and log calls on the records you can see.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
-  notes:manage:
+  notes:delete:
     module: notes
-    description: Edit or delete anyone's notes.
+    description: 'Delete notes: delete your own notes and calls. It cannot be undone.'
     sensitive: false
-    roles: [owner, admin]
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notes:read:
     module: notes
-    description: Read notes (sensitive ones need notes.sensitive:read).
+    description: 'Read notes: the notes and calls on the records you can see (sensitive ones need Read sensitive notes).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+  notes:update:
+    module: notes
+    description: 'Edit notes: change your own notes and calls after saving them (who joined a meeting or interview too).'
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notifications:read:
     module: notifications
     description: See your own notifications and choose whether to get the morning email.
@@ -28101,7 +28120,7 @@ x-permissions:
     roles: [owner, admin]
   settings:read:
     module: settings
-    description: See the company's dropdown options and mandatory fields (every form needs them).
+    description: 'See dropdowns and fields: the company''s own dropdown options, industries, call sections and mandatory fields (without it, forms show HyPlug''s own).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   shortlists:share:

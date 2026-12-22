@@ -11,6 +11,7 @@ import { api, type Schemas, throwFor, unwrap } from "../../api/client";
 import { fetchFile, outlookAttachmentFilePath } from "../../api/files";
 import { cvImportsKey } from "../../api/keys";
 import { getToken, signInChangedSince } from "../../auth";
+import { errorText } from "../refused";
 
 type ItemStatus = Schemas["CvImportItemStatus"];
 
@@ -179,7 +180,7 @@ export async function importCvFile(client: QueryClient, { userId, messageId, att
       importId: imp.id, itemId: item.id, status: item.status, candidateId: item.candidateId ?? undefined, error: item.error ?? undefined,
     });
   } catch (e) {
-    update(userId, messageId, attachmentId, { status: "error", error: e instanceof Error ? e.message : String(e) });
+    update(userId, messageId, attachmentId, { status: "error", error: errorText(e) });
   } finally {
     sending.delete(keyOf(entry));
   }

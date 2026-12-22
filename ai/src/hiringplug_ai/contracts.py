@@ -100,10 +100,13 @@ class Permission(StrEnum):
     matching_manage = "matching:manage"
     matching_read = "matching:read"
     notes_activity_read = "notes.activity:read"
+    notes_any_delete = "notes.any:delete"
+    notes_any_update = "notes.any:update"
     notes_sensitive_read = "notes.sensitive:read"
     notes_create = "notes:create"
-    notes_manage = "notes:manage"
+    notes_delete = "notes:delete"
     notes_read = "notes:read"
+    notes_update = "notes:update"
     notifications_read = "notifications:read"
     offers_salary_read = "offers.salary:read"
     offers_salary_update = "offers.salary:update"
@@ -407,7 +410,10 @@ class Error1(BaseModel):
     message: Annotated[str, Field(description="Human-readable explanation. Do not parse it; use `code`.")]
     requestId: Annotated[str, Field(description="Quote this when reporting a problem.")]
     details: Annotated[
-        dict[str, Any] | None, Field(description="Extra context, e.g. `fields` for VALIDATION_FAILED.")
+        dict[str, Any] | None,
+        Field(
+            description="Extra context, e.g. `fields` for VALIDATION_FAILED: [{field, message, values}]. `values` (when given) are the words of the field that were refused, e.g. skills not in the company's IT skills list."
+        ),
     ] = None
 
 

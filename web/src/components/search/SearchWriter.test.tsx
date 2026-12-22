@@ -6,7 +6,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../../api/client";
-import { ok, renderWithClient, sentBody, testMe } from "../../test-utils";
+import { failure, ok, renderWithClient, sentBody, testMe } from "../../test-utils";
 import { EMPTY, fromWritten, type SearchState } from "./candidateSearch";
 import { AdvancedSearch } from "./AdvancedSearch";
 import { SearchWriter } from "./SearchWriter";
@@ -210,5 +210,18 @@ describe("say who you want", () => {
     const boolean = await screen.findByRole<HTMLInputElement>("textbox", { name: /Boolean search/ });
     fireEvent.change(boolean, { target: { value: "" } });
     expect(screen.getAllByText(/any ending/)).toHaveLength(1);
+  });
+  it("writes the search for a role that may not read the company's lists (no settings:read), from what candidates have", async () => {
+    const post = server();
+    const usual = post.get.getMockImplementation() as unknown as (path: string) => Promise<unknown>;
+    post.get.mockImplementation(((path: string) => (path === "/v1/settings/fields" || path === "/v1/industries"
+      ? Promise.resolve(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)) : usual(path))) as never);
+    renderWithClient(<Page />);
+    fireEvent.change(await screen.findByLabelText("Who are you looking for?"), { target: { value: SAID } });
+    const make = screen.getByRole<HTMLButtonElement>("button", { name: /Make the search/ });
+    await waitFor(() => { expect(make.disabled, "not greyed out for ever").toBe(false); });
+    fireEvent.click(make);
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect((sentBody(post) as { options: Schemas["SearchWritingOptions"] }).options.skills).toEqual(["SAP FICO"]);
   });
 });

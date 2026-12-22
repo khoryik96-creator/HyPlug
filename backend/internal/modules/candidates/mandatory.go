@@ -89,9 +89,10 @@ func wordsOf(p *Profile, field string) []string {
 
 // NotInLists are the words a change adds to fields picked from the company's
 // lists (lists: list -> key -> label) that are not in them, ignoring case,
-// per field. A word the candidate already had may stay (it may have been
-// removed from the list since), and hidden words are in the list. Pure:
-// unit tested.
+// one problem per field with all of its words, so one save says every one
+// (a role that may not read the lists cannot tell which they are). A word
+// the candidate already had may stay (it may have been removed from the list
+// since), and hidden words are in the list. Pure: unit tested.
 func NotInLists(lists map[string]map[string]string, before *Profile, after Profile) apperr.FieldErrors {
 	var errs apperr.FieldErrors
 	for _, f := range listWords {
@@ -102,12 +103,23 @@ func NotInLists(lists map[string]map[string]string, before *Profile, after Profi
 		for _, w := range wordsOf(before, f.field) {
 			known[strings.ToLower(w)] = true
 		}
+		var unknown, quoted []string
 		for _, w := range wordsOf(&after, f.field) {
 			if !known[strings.ToLower(w)] {
-				errs.Add(f.field, fmt.Sprintf("%q is not in your company's %s list (Settings)", w, f.name))
-				break
+				unknown, quoted = append(unknown, w), append(quoted, fmt.Sprintf("%q", w))
 			}
 		}
+		if len(unknown) == 0 {
+			continue
+		}
+		are := "is"
+		if len(unknown) > 1 {
+			are = "are"
+		}
+		errs = append(errs, apperr.FieldError{
+			Field: f.field, Values: unknown,
+			Message: fmt.Sprintf("%s %s not in your company's %s list (Settings)", strings.Join(quoted, ", "), are, f.name),
+		})
 	}
 	return errs
 }

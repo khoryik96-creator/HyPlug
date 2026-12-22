@@ -143,7 +143,7 @@ func TestCheckFailedMessage(t *testing.T) {
 		"Copy a working key from platform.deepseek.com > API keys, save it, then choose DeepSeek again." {
 		t.Errorf("refused: %q", got)
 	}
-	old := "the AI provider refused the API key: check it in Settings > AI provider" // checked before 1.253.10
+	old := "the AI provider refused the API key: check it in Settings > AI provider" // checked before 1.253.15
 	if got := CheckFailedMessage("openai", &old); !strings.HasPrefix(got, "ChatGPT refused this key") {
 		t.Errorf("refused before: %q", got)
 	}
@@ -214,7 +214,7 @@ func TestProblemOfKnowsTheWorkersWords(t *testing.T) {
 		}
 	}
 	if got := ProblemOf("the AI provider refused the API key: check it in Settings > AI provider"); got != ProblemKey {
-		t.Errorf("a key refused before 1.253.10 reads as %d", got)
+		t.Errorf("a key refused before 1.253.15 reads as %d", got)
 	}
 }
 

@@ -102,10 +102,11 @@ func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 	return d, errs
 }
 
-// MayDelete reports whether a user may delete a note: their own, or any with
-// notes:manage.
-func MayDelete(n Note, userID string, canManage bool) bool {
-	return canManage || n.AuthorID == userID
+// MayDelete reports whether a user who may delete notes (notes:delete) may
+// delete this one: their own, or any with notes.any:delete ("Delete anyone's
+// notes"). Apart from editing: a role may edit notes and delete none.
+func MayDelete(n Note, userID string, canDeleteAny bool) bool {
+	return canDeleteAny || n.AuthorID == userID
 }
 
 // Activity is one entry of a record's history.

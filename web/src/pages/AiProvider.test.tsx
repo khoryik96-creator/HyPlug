@@ -93,7 +93,7 @@ describe("AI provider settings", () => {
     expect(within(card).getByText(/so no key is checked/)).toBeTruthy();
   });
 
-  // The owner asked whether a key "can be random digits" (1.253.10): no, and it is said at once, in words.
+  // The owner asked whether a key "can be random digits" (1.253.15): no, and it is said at once, in words.
   it("shows why a key that cannot be the provider's was refused, until it is changed", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
     const said = "This doesn't look like a DeepSeek API key: they start with sk-. Copy it again from platform.deepseek.com > API keys.";

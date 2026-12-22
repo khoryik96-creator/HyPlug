@@ -183,7 +183,7 @@ func ProblemOf(message string) Problem {
 	switch {
 	case has("does not offer the model"): // first: it quotes the model, which may be named anything
 		return ProblemModel
-	case has("key was refused"), has("refused the API key"): // the second: checked before 1.253.10
+	case has("key was refused"), has("refused the API key"): // the second: checked before 1.253.15
 		return ProblemKey
 	case has("enter it again"):
 		return ProblemSealed
