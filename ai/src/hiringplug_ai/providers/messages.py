@@ -11,7 +11,7 @@ from typing import Any
 import anthropic
 import httpx2
 
-from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
+from . import KEY_REFUSED, TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText
 
@@ -134,7 +134,7 @@ def _status_error(exc: anthropic.APIStatusError, model: str) -> ProviderError:
     part of the key, so it is never passed on."""
     status = exc.status_code
     if status in (401, 403):
-        return ProviderError("the AI provider refused the API key: check it in Settings > AI provider")
+        return ProviderError(KEY_REFUSED)
     if _no_credit(exc):
         return ProviderError("the AI provider account has no credit left: top it up, or switch provider")
     if status == 404 or (status in (400, 422) and "model" in str(exc.body or "").lower()):

@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { AiError, ended, fixedInSettings } from "../components/AiError";
+import { sentence } from "../components/AiNotice";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { JdDrop } from "../components/JdDrop";
 import { BooleanField, SearchFields } from "../components/search/AdvancedSearch";
@@ -126,7 +128,7 @@ function Shortlist({ s, job, canAdd, onUseBoolean }: { s: Search; job: Picked | 
   if (s.status === "queued") {
     return <p role="status" className="ai-wait">The AI is ranking {s.sent} of {s.considered} candidates found… this takes a minute.</p>;
   }
-  if (s.status === "failed") return <p className="warning" role="alert">{s.error ?? "It could not be ranked."}</p>;
+  if (s.status === "failed") return <p className="warning" role="alert"><AiError text={sentence(s.error ?? "It could not be ranked")} /></p>;
   const mark = s.boolean ?? s.suggestedBoolean ?? "";
   const newest = Math.max(1, ...s.results.map((r) => r.round));
   const rounds = s.rounds - (s.ranking > 0 ? 1 : 0); // those answered
@@ -186,7 +188,7 @@ function RankNext({ s }: { s: Search }) {
   if (s.left === 0 && !s.roundError) return null;
   return (
     <div className="ai-next">
-      {s.roundError && <p className="warning" role="alert">The next ones could not be ranked: {s.roundError} Try again.</p>}
+      {s.roundError && <p className="warning" role="alert">The next ones could not be ranked: <AiError text={ended(s.roundError)} />{!fixedInSettings(s.roundError) && " Try again."}</p>}
       <div className="ai-next-row">
         <span className="muted small">{s.left > 0 ? `About ${String(s.left)} more found, not ranked yet.` : "More may be found."}</span>
         <label className="row small">Next

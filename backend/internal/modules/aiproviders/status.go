@@ -79,7 +79,13 @@ func (s *Service) reported(ctx context.Context, tx pgx.Tx, job jobqueue.Job) err
 		}
 		problem = &m
 	}
-	return store.New(tx).ReportProvider(ctx, store.ReportProviderParams{Provider: r.Provider, Ok: r.Ok, At: r.At, Error: problem})
+	q := store.New(tx)
+	if r.Ok { // it answers: a switch to it made by itself is settled, whatever its check said or never could
+		if err := q.KeepSwitch(ctx, r.Provider); err != nil {
+			return err
+		}
+	}
+	return q.ReportProvider(ctx, store.ReportProviderParams{Provider: r.Provider, Ok: r.Ok, At: r.At, Error: problem})
 }
 
 // Status tells whether the AI the company uses is answering.

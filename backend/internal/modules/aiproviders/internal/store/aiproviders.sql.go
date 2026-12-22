@@ -65,6 +65,16 @@ func (q *Queries) GetProvider(ctx context.Context, provider string) (GetProvider
 	return i, err
 }
 
+const keepSwitch = `-- name: KeepSwitch :exec
+UPDATE ai_provider_choice SET switched_from = NULL WHERE provider = $1 AND switched_from IS NOT NULL
+`
+
+// A provider that answered (its check, or an AI job) keeps the switch to it.
+func (q *Queries) KeepSwitch(ctx context.Context, provider string) error {
+	_, err := q.db.Exec(ctx, keepSwitch, provider)
+	return err
+}
+
 const listProviders = `-- name: ListProviders :many
 
 SELECT provider, model, sealed_key, key_hint, check_status, check_message, checked_at, updated_at
@@ -110,6 +120,61 @@ func (q *Queries) ListProviders(ctx context.Context) ([]ListProvidersRow, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockChoice = `-- name: LockChoice :one
+SELECT provider, switched_from FROM ai_provider_choice FOR UPDATE
+`
+
+type LockChoiceRow struct {
+	Provider     string
+	SwitchedFrom *string
+}
+
+// What the company uses, and what it used before if it was switched to it
+// automatically and that is not settled yet. Held until the check's word is
+// kept, so a choice the company makes at the same moment is never
+// overwritten by a switch.
+func (q *Queries) LockChoice(ctx context.Context) (LockChoiceRow, error) {
+	row := q.db.QueryRow(ctx, lockChoice)
+	var i LockChoiceRow
+	err := row.Scan(&i.Provider, &i.SwitchedFrom)
+	return i, err
+}
+
+const lockProvider = `-- name: LockProvider :one
+SELECT provider, model, sealed_key, key_hint, check_status, check_message, checked_at, updated_at
+FROM ai_provider WHERE provider = $1 FOR UPDATE
+`
+
+type LockProviderRow struct {
+	Provider     string
+	Model        string
+	SealedKey    string
+	KeyHint      string
+	CheckStatus  *string
+	CheckMessage *string
+	CheckedAt    *time.Time
+	UpdatedAt    time.Time
+}
+
+// As GetProvider, held until the transaction ends: what Save, Check and
+// Choose read of a provider is what is still saved when they write, never a
+// key another person has just replaced.
+func (q *Queries) LockProvider(ctx context.Context, provider string) (LockProviderRow, error) {
+	row := q.db.QueryRow(ctx, lockProvider, provider)
+	var i LockProviderRow
+	err := row.Scan(
+		&i.Provider,
+		&i.Model,
+		&i.SealedKey,
+		&i.KeyHint,
+		&i.CheckStatus,
+		&i.CheckMessage,
+		&i.CheckedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const markChecking = `-- name: MarkChecking :exec
@@ -184,6 +249,7 @@ func (q *Queries) ReportProvider(ctx context.Context, arg ReportProviderParams) 
 const saveCheck = `-- name: SaveCheck :execrows
 UPDATE ai_provider SET check_status = $1, check_message = $2, checked_at = now()
 WHERE provider = $3 AND sealed_key = $4
+  AND (check_id IS NULL OR $5::text = '' OR check_id = $5)
 `
 
 type SaveCheckParams struct {
@@ -191,15 +257,19 @@ type SaveCheckParams struct {
 	CheckMessage *string
 	Provider     string
 	SealedKey    string
+	CheckID      string
 }
 
-// A check's result, kept only if the key checked is still the saved one.
+// A check's result, kept only if the key checked is still the saved one and
+// no check was asked since (of a corrected model, say). A check queued before
+// checks had IDs, or before they were kept here, has none to compare.
 func (q *Queries) SaveCheck(ctx context.Context, arg SaveCheckParams) (int64, error) {
 	result, err := q.db.Exec(ctx, saveCheck,
 		arg.CheckStatus,
 		arg.CheckMessage,
 		arg.Provider,
 		arg.SealedKey,
+		arg.CheckID,
 	)
 	if err != nil {
 		return 0, err
@@ -233,13 +303,37 @@ func (q *Queries) SaveProvider(ctx context.Context, arg SaveProviderParams) erro
 	return err
 }
 
-const setChoice = `-- name: SetChoice :exec
-INSERT INTO ai_provider_choice (tenant_id, provider, updated_by)
-VALUES (app_current_tenant(), $1, app_current_user())
-ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, updated_by = excluded.updated_by, updated_at = now()
+const setCheckID = `-- name: SetCheckID :exec
+UPDATE ai_provider SET check_id = $1 WHERE provider = $2
 `
 
-func (q *Queries) SetChoice(ctx context.Context, provider string) error {
-	_, err := q.db.Exec(ctx, setChoice, provider)
+type SetCheckIDParams struct {
+	CheckID  *string
+	Provider string
+}
+
+// The check asked last: only its result counts (SaveCheck).
+func (q *Queries) SetCheckID(ctx context.Context, arg SetCheckIDParams) error {
+	_, err := q.db.Exec(ctx, setCheckID, arg.CheckID, arg.Provider)
+	return err
+}
+
+const setChoice = `-- name: SetChoice :exec
+INSERT INTO ai_provider_choice (tenant_id, provider, switched_from, updated_by)
+VALUES (app_current_tenant(), $1, $2, app_current_user())
+ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, switched_from = excluded.switched_from,
+  updated_by = excluded.updated_by, updated_at = now()
+`
+
+type SetChoiceParams struct {
+	Provider     string
+	SwitchedFrom *string
+}
+
+// switched_from: what the company used before it was switched to a provider
+// automatically, until that one has answered (undone if it refuses the key);
+// NULL once it has, or when the company chose itself.
+func (q *Queries) SetChoice(ctx context.Context, arg SetChoiceParams) error {
+	_, err := q.db.Exec(ctx, setChoice, arg.Provider, arg.SwitchedFrom)
 	return err
 }

@@ -199,6 +199,13 @@ class ReportGate:
             self._last[tenant_id] = (provider, ok, now)
             return True
 
+    def forget(self, tenant_id: str) -> None:
+        """After a check of a key: its answer may have put the app's notice up
+        or down, which this gate did not see. The next AI job's outcome is
+        told whatever it is, so a notice never outlasts an AI that answers."""
+        with self._lock:
+            self._last.pop(tenant_id, None)
+
 
 @dataclass(frozen=True)
 class _Watched:

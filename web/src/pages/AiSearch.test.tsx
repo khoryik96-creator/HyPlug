@@ -83,4 +83,20 @@ describe("AI candidate search", () => {
     expect(screen.getByText(/the AI ranked 3 in 2 rounds/)).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("The next ones could not be ranked: busy. Try again.");
   });
+
+  it("links Settings > AI provider when the company's AI key was refused, instead of trying again", async () => {
+    const refused = "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)";
+    serve({ ...done, status: "failed", results: [], error: refused });
+    renderWithClient(<AiSearch canSeeSalary canReadJd={false} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Earlier searches" }), { target: { value: done.id } });
+    expect((await screen.findByRole("link", { name: "Settings > AI provider" })).getAttribute("href")).toBe("#/ai-provider");
+    expect(screen.getByRole("alert").textContent).toBe("Your company's AI key was refused (an owner or admin can fix it in Settings > AI provider).");
+    cleanup();
+
+    serve({ ...done, roundError: `${refused}.` });
+    renderWithClient(<AiSearch canSeeSalary canReadJd={false} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Earlier searches" }), { target: { value: done.id } });
+    expect((await screen.findByRole("link", { name: "Settings > AI provider" })).getAttribute("href")).toBe("#/ai-provider");
+    expect(screen.getByRole("alert").textContent).toBe(`The next ones could not be ranked: ${refused}.`);
+  });
 });

@@ -47,6 +47,12 @@ class ProviderTimeoutError(ProviderError):
 
 TIMED_OUT = "the AI provider did not answer in time"
 
+# A provider refused the key a company saved (Claude, DeepSeek, ChatGPT, Qwen):
+# the same words wherever the AI is used, which the app turns into a link to
+# the page where it is fixed, and a recruiter learns who can fix it. The
+# provider is not named here (the notice numbers them, 1.148.0).
+KEY_REFUSED = "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)"
+
 # In every prompt whose answer a recruiter reads (or sends on): what comes
 # back never says which AI wrote it, the owner's call (1.148.0).
 UNNAMED = "Never say which AI model or company you are, and never name the AI that wrote the answer."
