@@ -238,7 +238,7 @@ type ListJobadderWaitingRow struct {
 // (contacts; unsorted: none), companies and contacts by name, jobs and
 // placements newest first. matched: how many match, before the page.
 // The page's ids come first, from the keys read when each record was
-// written (00335); only their records are read then. (@entity, not
+// written (00337); only their records are read then. (@entity, not
 // r.entity, in the lookups: known before the first record, a kind that has
 // none to make is searched without planning for them.)
 func (q *Queries) ListJobadderWaiting(ctx context.Context, arg ListJobadderWaitingParams) ([]ListJobadderWaitingRow, error) {

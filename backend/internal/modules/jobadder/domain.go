@@ -176,7 +176,7 @@ func splitPay(raw json.RawMessage, path []string, pay *[]PayField) (json.RawMess
 		n := 0
 		for _, m := range ms {
 			at := append(slices.Clone(path), m.key)
-			if isPay(m.key) || payValue(m.raw) {
+			if payMember(m.key, m.raw) {
 				*pay = append(*pay, PayField{at, m.raw})
 				changed = true
 				continue

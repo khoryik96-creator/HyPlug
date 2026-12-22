@@ -15,7 +15,7 @@ func TestPayWordsAreReadFromCamelAndSnakeCase(t *testing.T) {
 		"charge": true, "chargeAmount": true, "clientCharge": true, "Billing amount": true, "markup": true, "Mark up (%)": true, "onCosts": true,
 		"superannuation": true, "invoiceAmount": true, "payment": true, "costToClient": true, "Placement charge": true, "Retainer": true,
 		"Basic (RM)": true, "Last drawn": true, "Deal value": true, "Budget": true,
-		"Person in charge": false, "personInCharge": false, "invoiceNumber": false, "billTo": false, "value": false, "jobTitle": false,
+		"Basic": true, "Person in charge": false, "Cost centre": false, "Basic information": false, "personInCharge": false, "invoiceNumber": false, "billTo": false, "value": false, "jobTitle": false,
 	} {
 		assert.Equal(t, want, isPay(name), name)
 	}
@@ -29,6 +29,8 @@ func TestSplitPayTakesOutACustomFieldInAnyShape(t *testing.T) {
 		{"a key and a value", `{"custom":[{"key":"Salary","value":98765},{"key":"Shift","value":"Night"}]}`, `{"custom":[{"key":"Shift","value":"Night"}]}`},
 		{"one custom field, not a list", `{"id":1,"customField":{"name":"Commission","value":24680.13}}`, `{"id":1}`},
 		{"a label under another name", `{"custom":[{"fieldId":3,"fieldLabel":"Retainer","answer":"5k"}]}`, `{"custom":[]}`},
+		{"the amount of a placement's billing, not who is billed", `{"billing":{"contact":{"firstName":"Mei"},"amount":70003,"terms":"30 days"}}`,
+			`{"billing":{"contact":{"firstName":"Mei"},"terms":"30 days"}}`},
 		{"a name beside its amount", `{"extras":[{"name":"Retainer","monthly":5000}]}`, `{"extras":[]}`},
 	} {
 		kept, pay, err := SplitPay([]byte(c.record))

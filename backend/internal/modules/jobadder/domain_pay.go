@@ -30,7 +30,8 @@ var payWords = wordSet(
 )
 
 // notPay are pairs of words that hold no pay, though one of them alone would.
-var notPay = wordSet("in charge", "payment terms", "payment term", "payment method")
+var notPay = wordSet("in charge", "payment terms", "payment term", "payment method", "cost centre", "cost center", "cost code",
+	"basic info", "basic information", "basic details", "basic skills")
 
 func wordSet(ws ...string) map[string]bool {
 	out := make(map[string]bool, len(ws))
@@ -56,6 +57,16 @@ func isPay(name string) bool {
 		}
 	}
 	return false
+}
+
+// payMember reports a record's member that holds pay, by its name or its
+// label. JobAdder's "billing" of a placement is who is billed and where: its
+// parts go by their own names.
+func payMember(key string, raw json.RawMessage) bool {
+	if key == "billing" && kindOf(raw) == '{' {
+		return false
+	}
+	return isPay(key) || payValue(raw)
 }
 
 // A labelled value: its label is under a key that ends in one of these

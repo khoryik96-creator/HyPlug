@@ -141,13 +141,13 @@ describe("the JobAdder Waiting list", () => {
     };
     serve((q) => list(rows[q.entity] ?? []));
     renderWithClient(<WaitingList running={false} holding />);
-    expect(await screen.findByText("Stays in the archive: they have no company")).toBeTruthy();
+    expect(await screen.findByText("Stays in the archive: they have no company that goes live")).toBeTruthy();
     expect(screen.getByText("Stays in the archive: they or their company are in HyPlug’s Bin")).toBeTruthy();
     expect(screen.getByText(/A row that says it stays in the archive is not brought in, whatever you tick/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Companies 2" }));
     expect(await screen.findByText("Stays in the archive: it is in HyPlug’s Bin")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Jobs 1" }));
-    expect(await screen.findByText("Stays in the archive: it has no company")).toBeTruthy();
+    expect(await screen.findByText("Stays in the archive: it has no company that goes live")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Placements 1" }));
     expect(await screen.findByText("Stays in the archive: it has no start date")).toBeTruthy();
     expect(screen.getByText("Stays in the archive: it has no job that goes live")).toBeTruthy();

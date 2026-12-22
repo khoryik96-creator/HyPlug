@@ -21,7 +21,7 @@ export function stays(it: Item): string {
   switch (it.stays) {
     case null: return "";
     case "in_bin": return IN_BIN[it.entity];
-    case "no_company": return it.entity === "contacts" ? "they have no company" : "it has no company";
+    case "no_company": return it.entity === "contacts" ? "they have no company that goes live" : "it has no company that goes live";
     case "no_job": return "it has no job that goes live";
     case "no_start_date": return "it has no start date";
   }
