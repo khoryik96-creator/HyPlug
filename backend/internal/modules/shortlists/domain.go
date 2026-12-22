@@ -60,11 +60,13 @@ type Shortlist struct {
 // Candidate is one candidate on a link, with the client's answer.
 type Candidate struct {
 	ID, ApplicationID, CandidateID string
-	CandidateName                  string // the real name, for the recruiter
-	Label                          string // the name the client sees
-	DocumentID                     string // the CV the client gets; "" once deleted for good
-	CVFileName                     string // its name in HyPlug; "" once deleted or in the Bin
-	Blind                          bool   // a blind CV made by HyPlug
+	CandidateName                  string     // the real name, for the recruiter
+	Label                          string     // the name the client sees
+	DocumentID                     string     // the CV the client gets; "" once deleted for good
+	CVFileName                     string     // its name in HyPlug; "" once deleted or in the Bin
+	CVCreatedAt                    *time.Time // when that CV was added or made (two may have one name); nil with it
+	NameHidden                     bool       // the client sees the reference, so the file goes without its title and author
+	Blind                          bool       // a blind CV made by HyPlug
 	Note, Decision, Comment        *string
 	AnsweredAt                     *time.Time
 	ChangedFrom                    *string // the answer the client last took back

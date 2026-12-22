@@ -1,6 +1,7 @@
 // Document files are fetched with the user's token (an <iframe> or a plain
 // link cannot send it) and handed to the browser as blob URLs.
 import { getToken } from "../auth";
+import { browserShows } from "../fileShown";
 import { type Document, type Schemas, throwFor } from "./client";
 
 export async function uploadCandidateDocument(candidateId: string, source: Schemas["DocumentSource"], file: Blob, fileName: string, replace: string[] = []): Promise<void> {
@@ -58,9 +59,10 @@ export async function fetchDocumentPdf(id: string): Promise<Blob> {
 }
 
 /** Where a document is seen in the app as it looks: the PDF or picture itself, or an Office file's PDF copy
- * once made; null when there is nothing to show (it is downloaded instead). */
+ * once made; null when there is nothing to show (it is downloaded instead), as with a picture browsers cannot
+ * draw (an iPhone's HEIC, a TIFF scan). */
 export function previewOf(id: string, contentType: string, pdfStatus: Document["pdfStatus"]): { path: string; type: string } | null {
-  if (contentType === "application/pdf" || contentType.startsWith("image/")) return { path: `/v1/documents/${id}/file`, type: contentType };
+  if (browserShows(contentType)) return { path: `/v1/documents/${id}/file`, type: contentType };
   return pdfStatus === "ready" ? { path: `/v1/documents/${id}/pdf`, type: "application/pdf" } : null;
 }
 

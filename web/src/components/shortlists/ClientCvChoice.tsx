@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { downloadDocument, previewOf } from "../../api/files";
+import { notShown } from "../../fileShown";
 import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { type ClientCv, cvGroups, cvOption, cvWarnings } from "./clientCvs";
@@ -22,10 +23,10 @@ export function ClientCvChoice({ name, reference, cvs, cv, hidden, onChoose, onH
       <div className="client-cv-pick">
         <select aria-label={`CV for ${name}`} title={cv.fileName} value={cv.documentId} onChange={(e) => { setError(null); onChoose(e.target.value); }}>
           {cvGroups(cvs).map((g) => (
-            <optgroup key={g.label} label={g.label}>{g.cvs.map((c) => <option key={c.documentId} value={c.documentId}>{cvOption(c)}</option>)}</optgroup>
+            <optgroup key={g.label} label={g.label}>{g.cvs.map((c) => <option key={c.documentId} value={c.documentId}>{cvOption(c, cvs)}</option>)}</optgroup>
           ))}
         </select>
-        <button type="button" className="link" aria-label={`Look at the CV for ${name}`} title={shown ? "Open it as the client will see it" : "Download it to look at it"}
+        <button type="button" className="link" aria-label={`Look at the CV for ${name}`} title={shown ? "Open it as the client will see it" : cv.contentType.startsWith("image/") ? notShown(cv.contentType) : "Download it to look at it"}
           onClick={() => { if (shown) setLooking(true); else save(); }}>{shown ? "Look at it" : "Download"}</button>
       </div>
       {warnings.length > 0 && <ul className="client-cv-warnings">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}

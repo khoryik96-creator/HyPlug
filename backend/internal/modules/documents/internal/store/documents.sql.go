@@ -115,10 +115,7 @@ func (q *Queries) CVTextOf(ctx context.Context, id string) (CVTextOfRow, error) 
 
 const cVsForClient = `-- name: CVsForClient :many
 SELECT id, source, file_name, content_type, status, pdf_status, is_main, created_at,
-  coalesce(extracted_text, '')::text AS extracted_text, (extraction_warnings <> '{}')::boolean AS read_in_part,
-  coalesce(parsed_profile->'email'->>'value', '')::text AS read_email,
-  coalesce(parsed_profile->'phone'->>'value', '')::text AS read_phone,
-  coalesce(parsed_profile->'linkedinUrl'->>'value', '')::text AS read_linkedin
+  coalesce(extracted_text, '')::text AS extracted_text, (extraction_warnings <> '{}')::boolean AS read_in_part, storage_key
 FROM document
 WHERE candidate_id = $1 AND source <> 'reference' AND binned_at IS NULL
   AND ($2::text IS NULL OR id = $2::text)
@@ -141,14 +138,11 @@ type CVsForClientRow struct {
 	CreatedAt     time.Time
 	ExtractedText string
 	ReadInPart    bool
-	ReadEmail     string
-	ReadPhone     string
-	ReadLinkedin  string
+	StorageKey    string
 }
 
 // A candidate's CVs that may go on a client link (never a reference file nor
-// one in the Bin), newest first, or only one of them: each with its text and
-// the candidate's contact details its reading gave.
+// one in the Bin), newest first, or only one of them, each with its text.
 func (q *Queries) CVsForClient(ctx context.Context, arg CVsForClientParams) ([]CVsForClientRow, error) {
 	rows, err := q.db.Query(ctx, cVsForClient, arg.CandidateID, arg.OnlyID)
 	if err != nil {
@@ -169,9 +163,7 @@ func (q *Queries) CVsForClient(ctx context.Context, arg CVsForClientParams) ([]C
 			&i.CreatedAt,
 			&i.ExtractedText,
 			&i.ReadInPart,
-			&i.ReadEmail,
-			&i.ReadPhone,
-			&i.ReadLinkedin,
+			&i.StorageKey,
 		); err != nil {
 			return nil, err
 		}
@@ -216,7 +208,7 @@ func (q *Queries) CVsInCategory(ctx context.Context, arg CVsInCategoryParams) ([
 }
 
 const cVsStillThere = `-- name: CVsStillThere :many
-SELECT id, file_name, content_type, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
+SELECT id, file_name, content_type, created_at, coalesce(pdf_status = 'ready', false)::boolean AS has_pdf
 FROM document WHERE id = ANY($1::text[]) AND source <> 'reference' AND binned_at IS NULL
 `
 
@@ -224,6 +216,7 @@ type CVsStillThereRow struct {
 	ID          string
 	FileName    string
 	ContentType string
+	CreatedAt   time.Time
 	HasPdf      bool
 }
 
@@ -241,6 +234,7 @@ func (q *Queries) CVsStillThere(ctx context.Context, ids []string) ([]CVsStillTh
 			&i.ID,
 			&i.FileName,
 			&i.ContentType,
+			&i.CreatedAt,
 			&i.HasPdf,
 		); err != nil {
 			return nil, err
@@ -309,6 +303,43 @@ UPDATE document SET is_main = false, updated_at = now() WHERE candidate_id = $1 
 func (q *Queries) ClearMainDocument(ctx context.Context, candidateID string) error {
 	_, err := q.db.Exec(ctx, clearMainDocument, candidateID)
 	return err
+}
+
+const contactsInOwnCVs = `-- name: ContactsInOwnCVs :many
+SELECT DISTINCT coalesce(parsed_profile->'email'->>'value', '')::text AS email,
+  coalesce(parsed_profile->'phone'->>'value', '')::text AS phone,
+  coalesce(parsed_profile->'linkedinUrl'->>'value', '')::text AS linkedin
+FROM document
+WHERE candidate_id = $1 AND coalesce(first_source, source) NOT IN ('formatted', 'reference') AND parsed_profile IS NOT NULL
+`
+
+type ContactsInOwnCVsRow struct {
+	Email    string
+	Phone    string
+	Linkedin string
+}
+
+// The contact details read from the CVs a candidate sent, on their profile or
+// not, whatever each is tagged since (first_source). A formatted CV's may be
+// the agency's own.
+func (q *Queries) ContactsInOwnCVs(ctx context.Context, candidateID string) ([]ContactsInOwnCVsRow, error) {
+	rows, err := q.db.Query(ctx, contactsInOwnCVs, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContactsInOwnCVsRow
+	for rows.Next() {
+		var i ContactsInOwnCVsRow
+		if err := rows.Scan(&i.Email, &i.Phone, &i.Linkedin); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const correctedCVs = `-- name: CorrectedCVs :many

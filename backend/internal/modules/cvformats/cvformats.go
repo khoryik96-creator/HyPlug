@@ -79,6 +79,9 @@ type Deps struct {
 		// CandidateCVs are a candidate's CVs that are not in the Bin, newest
 		// first, with their text; with onlyID, only that one of theirs.
 		CandidateCVs(ctx context.Context, tx pgx.Tx, candidateID, onlyID string) ([]CandidateCV, error)
+		// ContactsInOwnCVs are the contact details read from the CVs the
+		// candidate sent, on their profile or not.
+		ContactsInOwnCVs(ctx context.Context, tx pgx.Tx, candidateID string) ([]Contact, error)
 		FormattedFile(ctx context.Context, tx pgx.Tx, documentID string) (FormattedFile, error)
 		// FormattedOwner is whose a document is and its source, without its file.
 		FormattedOwner(ctx context.Context, tx pgx.Tx, documentID string) (candidateID, source string, err error)

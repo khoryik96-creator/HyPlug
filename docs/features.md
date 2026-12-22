@@ -3185,18 +3185,26 @@ answers on a page of their own (module `shortlists`, permission
 - **Any of their CVs ✅ (1.253.18; before, only one HyPlug made, with no
   contact details in it)**: blind ones made by HyPlug first, then those with
   the name, those edited in HyPlug, and the uploaded ones (the main CV first,
-  then the newest), each with its file name, kind and date. The best formatted
+  then the newest), each with its file name, kind and date (two of one name
+  made the same day: the time too, and what each shows, as "with salary";
+  the job's links say when the CV sent was made). The best formatted
   one is chosen for you; with none, their main or newest uploaded CV, so only
   someone with no CV at all stops the link. Never a reference file, one in the
-  Bin or another candidate's. **Look at it** opens the one chosen.
+  Bin or another candidate's. **Look at it** opens the one chosen (a picture
+  browsers cannot draw, HEIC or TIFF, downloads instead).
 - **What the CV shows is said beside it, before the link is made**: "Shows
   their email and phone: the client could contact them directly" (their
   LinkedIn profile too) and "Shows their salary". It is a warning, not a
-  refusal. The server works it out: from the file itself for a CV HyPlug made
-  or edited (`formatted_cv` keeps how each was made), from the text already read for an uploaded one. One not read yet,
-  or a scan no text could be read from, says that it could not be checked. In
-  an upload, a page header or a link's address that the reader did not take in
-  is not seen either: look at the CV. A CV HyPlug made with the salary is
+  refusal. The server works it out, never reading a page again: a Word CV from
+  the file as it is (its page headers and footers, links, notes, and words
+  deleted with changes tracked), any other from the text already read plus what
+  lies behind its pages (the address of "Email me", a form's fields; package
+  `fileprops`). It looks for the name, email, phone and LinkedIn profile on
+  their profile, and for those read from every CV they sent, however a phone is
+  written; what only a formatted CV has may be your agency's own, so it is not
+  said. One not read yet, a scan no text could be read from, a locked PDF or an
+  old Word .doc says that it, or part of it, could not be checked. A CV HyPlug
+  made with the salary is
   offered only to those who may see salaries (`candidates.compensation:read`),
   and sending it counts as shown (`client_link`). The list and the making of
   the link use one rule (cvformats, `ForClient`; `GET
@@ -3205,7 +3213,9 @@ answers on a page of their own (module `shortlists`, permission
   C-4F2K9Q". With any other a tickbox decides: ticked at first when the CV
   itself does not show their name (a blind CV made elsewhere) or could not be
   checked, else not. Ticked for a CV that shows it, "The CV itself shows their
-  name" says so.
+  name" says so. With the name hidden, the client's copy also goes without the
+  file's own title and author, where a CV made elsewhere often keeps it and a
+  PDF viewer shows it; your copy in HyPlug is never changed.
 - **Only what you chose reaches the client**: the label (the name, or the
   reference), your note and the CV, as a PDF when it has one or HyPlug can make
   one, else the Word file to download (named after the label, never the stored

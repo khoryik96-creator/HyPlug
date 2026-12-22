@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/fileprops"
 )
 
 // Page is what the client sees.
@@ -174,7 +175,10 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, hash, itemID string) (sto
 }
 
 // CV returns a candidate's CV for the client, named by the label; not found
-// once it was deleted or moved to the Bin.
+// once it was deleted or moved to the Bin. With the name hidden, the file
+// goes without its own title and author: a PDF viewer shows them above the
+// pages (one they could not be taken out of, the recruiter was told could
+// not be checked).
 func (s *Service) CV(ctx context.Context, token, itemID, client string) (CVFile, error) {
 	if !s.limiter.Allow(client) {
 		return CVFile{}, tooMany()
@@ -194,6 +198,9 @@ func (s *Service) CV(ctx context.Context, token, itemID, client string) (CVFile,
 		}
 		out, err = s.deps.CVs.File(ctx, tx, *it.DocumentID)
 		out.Name = CVFileName(it.Label, out.ContentType)
+		if it.NameHidden {
+			out.Data, _ = fileprops.Clear(out.ContentType, out.Data)
+		}
 		return err
 	})
 	return out, err

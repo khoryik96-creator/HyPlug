@@ -22,25 +22,6 @@ func TestSalaryFiguresAreTakenOut(t *testing.T) {
 	}
 }
 
-func TestACVShowsASalaryOnlyWithAnAmountBesideASalaryWord(t *testing.T) {
-	for in, want := range map[string]bool{
-		"Expected Salary: MYR 6,500":                        true,
-		"Expected Salary\nMYR 6500 per month":               true,
-		"Current salary | RM5k":                             true,
-		"Gaji diharapkan: 4500":                             true,
-		"Last drawn pay RM8.5k":                             true,
-		"Expected package (monthly): 9,000":                 true,
-		"Salary administration for 300 staff":               false,
-		"Processed salary for staff, cut errors since 2019": false,
-		"Managed compensation and benefits for 3000 staff":  false,
-		"Salary: negotiable":                                false,
-		"Saved RM 1.2 million on audit fees":                false,
-		"Salary benchmarking. Cut costs by RM 20,000":       false,
-	} {
-		assert.Equal(t, want, ShowsSalary(in), in)
-	}
-}
-
 func TestWithoutMoneyTakesOutEveryAmount(t *testing.T) {
 	got := WithoutMoney("She expects RM 8,765 a month, or $5k, or 9k, or MYR9500, or 12,500; 5 years since 2019.")
 	for _, leak := range []string{"8,765", "5k", "9k", "9500", "12,500"} {

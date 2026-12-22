@@ -118,7 +118,7 @@ func toAPI(s Shortlist) api.ClientShortlist {
 	for i, x := range s.Candidates {
 		out.Candidates[i] = api.ClientShortlistCandidate{
 			Id: x.ID, ApplicationId: x.ApplicationID, CandidateId: x.CandidateID, CandidateName: x.CandidateName, Label: x.Label,
-			Blind: x.Blind, DocumentId: c.OrNull(Tidy(&x.DocumentID)), CvFileName: c.OrNull(Tidy(&x.CVFileName)), Note: c.OrNull(x.Note), NoteHidden: x.NoteHidden, Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
+			Blind: x.Blind, DocumentId: c.OrNull(Tidy(&x.DocumentID)), CvFileName: c.OrNull(Tidy(&x.CVFileName)), CvCreatedAt: c.OrNull(x.CVCreatedAt), Note: c.OrNull(x.Note), NoteHidden: x.NoteHidden, Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
 			Decision:    c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
 			ChangedFrom: c.OrNull(c.Convert[api.ClientShortlistDecision](x.ChangedFrom)),
 		}

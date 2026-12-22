@@ -13115,7 +13115,7 @@ paths:
       tags: [shortlists]
       summary: The candidate's CV as the recruiter chose it (a Word file's PDF copy when there is one, else the file itself)
       description: >
-        Always an attachment, named after the label with the real file's ending. Not found once the CV was deleted or moved to the Bin.
+        Always an attachment, named after the label with the real file's ending. With the candidate's name hidden, without the file's own title and author. Not found once the CV was deleted or moved to the Bin.
 
       x-permission: public
       security: []
@@ -27134,7 +27134,7 @@ components:
         hideName:
           type: boolean
           description: >
-            Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate's name beside the CV. Left out: hidden unless the CV's own text shows the name. A blind CV made by HyPlug always has the reference, whatever this says.
+            Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate's name beside the CV; the file the client gets then has its own title and author taken out. Left out: hidden unless the CV itself shows the name. A blind CV made by HyPlug always has the reference, whatever this says.
 
         note: {type: string, maxLength: 1000, description: "Your words about the candidate, shown to the client."}
         noteHasSalary:
@@ -27151,7 +27151,7 @@ components:
     ClientCvShows:
       type: object
       description: >
-        What the CV's own text shows of the candidate. A false is only sure when the CV could be checked (`checked`).
+        What the CV itself shows of the candidate: on its pages, headers and footers, behind its links ("Email me"), in a form's fields, in deleted words a Word file still holds. An email, phone or LinkedIn profile counts when it is on their profile or in any CV they sent; one only a formatted CV has may be the agency's own. A false is only sure when the CV could be checked (`checked`).
 
       required: [name, email, phone, linkedIn, salary]
       properties:
@@ -27159,7 +27159,7 @@ components:
         email: {type: boolean}
         phone: {type: boolean}
         linkedIn: {type: boolean, description: Their LinkedIn profile.}
-        salary: {type: boolean, description: "Their salary: made with it by HyPlug, or an amount beside a salary word in the text."}
+        salary: {type: boolean, description: "Their salary: made with it by HyPlug, or a figure beside a word for their pay in the text."}
     ClientCv:
       type: object
       required: [documentId, fileName, kind, source, contentType, pdfStatus, main, createdAt, shows, checked, hidesName]
@@ -27179,12 +27179,12 @@ components:
         checked:
           type: boolean
           description: >
-            False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan). A Word upload's page footers and its links' addresses are not in its text.
+            False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan), or the file has parts that cannot be looked into (a locked PDF, the page footers and text boxes of an old Word .doc).
 
         hidesName:
           type: boolean
           description: >
-            Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV's own text does not show the name.
+            Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV itself does not show the name.
 
     ClientCvList:
       type: object
@@ -27226,7 +27226,7 @@ components:
           items: {$ref: '#/components/schemas/ClientShortlistCandidate'}
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, cvFileName, note, noteHidden, decision, comment, answeredAt, changedFrom]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, cvFileName, cvCreatedAt, note, noteHidden, decision, comment, answeredAt, changedFrom]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
@@ -27244,6 +27244,7 @@ components:
           description: >
             The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).
 
+        cvCreatedAt: {type: string, format: date-time, nullable: true, description: "When that CV was added or made: two can have one file name. Null with cvFileName."}
         note: {type: string, nullable: true, description: "Null when there is none, or when it is hidden from you (noteHidden)."}
         noteHidden: {type: boolean, description: "The note holds the candidate's salary, which you may not see: it is left out."}
         decision:

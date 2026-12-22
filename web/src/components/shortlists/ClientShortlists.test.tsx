@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
+import { formatWhen } from "../../labels";
 import { ok, renderWithClient, sentBody } from "../../test-utils";
 import { ClientLinkForm } from "./ClientLinkForm";
 import { clientCv, cvList } from "./testCvs";
@@ -16,7 +17,7 @@ afterEach(() => {
 const JOB = "jo_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const person = (n: string, over: Partial<Schemas["ClientShortlistCandidate"]> = {}): Schemas["ClientShortlistCandidate"] => ({
   id: `cslc_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, applicationId: `appl_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, candidateId: `cand_01jbz6w0m0k8q9x2r3s4t5v6w${n}`,
-  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", cvFileName: "cv.pdf", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, changedFrom: null, ...over,
+  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", cvFileName: "cv.pdf", cvCreatedAt: "2026-12-03T02:00:00Z", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, changedFrom: null, ...over,
 });
 const link = (over: Partial<Schemas["ClientShortlist"]> = {}): Schemas["ClientShortlist"] => ({
   id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w7", jobId: JOB, status: "open", message: null, expiresAt: "2026-12-06T02:00:00Z", revokedAt: null,
@@ -49,7 +50,7 @@ describe("client links", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [link({
       openedAt: "2026-11-22T05:00:00Z", emailedTo: "aisyah@maju.test",
       candidates: [person("1", { decision: "approved", comment: "Let's meet." }), person("2", { blind: true, label: "Candidate C-2" }),
-        person("3", { label: "Candidate C-3", cvFileName: null, documentId: null })],
+        person("3", { label: "Candidate C-3", cvFileName: null, cvCreatedAt: null, documentId: null })],
     }), link({ id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w8", status: "revoked", revokedAt: "2026-11-21T02:00:00Z" })] }));
     renderWithClient(<ClientShortlists jobId={JOB} contactName="Aisyah Rahman" canEmail />);
     const [first] = await screen.findAllByRole("article", { name: "Link of 22 Nov 2026" });
@@ -59,7 +60,7 @@ describe("client links", () => {
     expect(within(first).getByText("“Let's meet.”")).toBeTruthy();
     expect(within(first).getByText("(blind: shown as Candidate C-2)")).toBeTruthy();
     expect(within(first).getByText("(shown as Candidate C-3)"), "their name was hidden").toBeTruthy();
-    expect(within(first).getAllByText("cv.pdf"), "which CV was sent").toHaveLength(2);
+    expect(within(first).getAllByText(`cv.pdf · ${formatWhen("2026-12-03T02:00:00Z")}`), "which CV was sent, of two with one name").toHaveLength(2);
     expect(within(first).getByText("CV deleted or replaced since: the client cannot open it. Make a new link.")).toBeTruthy();
     expect(within(first).getAllByText("Waiting")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Revoke" })).toHaveLength(1);

@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -25,6 +26,23 @@ func TestAnAlternateEmailAndPhoneAreTakenOutToo(t *testing.T) {
 	assert.Equal(t, []string{"60123456789", "6591234567"}, id.Phones, "too short to be a phone: left out")
 	clean := Scrub("Personal: ahmad@home.example, or WhatsApp +65 9123 4567.", id)
 	assert.Equal(t, "Personal: [email removed], or WhatsApp [phone removed].", clean)
+}
+
+// Word turns a typed " - " into an en dash and keeps some spaces and hyphens
+// from breaking; people write a slash, and a number copied from a phone has
+// marks around it that do not show. It is the same number.
+func TestAKnownPhoneIsFoundHoweverItIsWritten(t *testing.T) {
+	id := IdentityOf("Dana Lim", "", "+60 12-345 6789")
+	for _, written := range []string{
+		"012-345 6789", "0123456789", "+60 (12) 345 6789", "012 – 345 6789", "+6012 – 345 6789", "012–3456789", "012\u2011345\u20116789", "012\u00a0345\u00a06789",
+		"012/345 6789", "012/3456789", "012 — 345 6789", "012\u2212345 6789", "012\u202f345\u202f6789", "\u202a+60 12\u2011345 6789\u202c", "012\u00ad345 6789", "012 · 345 · 6789",
+	} {
+		assert.Equal(t, []string{"phone"}, Found("Call "+written+" any time", id), "%q", written)
+		assert.Equal(t, "Call [phone removed] any time", strings.Trim(strings.NewReplacer("\u202a", "", "\u202c", "").Replace(Scrub("Call "+written+" any time", id)), " "), "%q", written)
+	}
+	dates := "Finance Manager, 03/2019 – 05/2021; 2015 – 2019"
+	assert.Empty(t, Found(dates, id))
+	assert.Equal(t, dates, Scrub(dates, id), "dates stay")
 }
 
 // A single name word that is also a month, a noun, a place, a lineage word

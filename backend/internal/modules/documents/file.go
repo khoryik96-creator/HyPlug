@@ -127,16 +127,24 @@ func (m *Module) CVFile(ctx context.Context, tx pgx.Tx, id string, asPDF bool) (
 		doc.FileName = strings.TrimSuffix(doc.FileName, filepath.Ext(doc.FileName)) + ".pdf"
 		doc.ContentType = "application/pdf"
 	}
+	data, err := m.stored(ctx, key)
+	if err != nil {
+		return Document{}, nil, err
+	}
+	return doc, data, nil
+}
+
+// stored reads a stored file; NOT_FOUND when it is not there.
+func (m *Module) stored(ctx context.Context, key string) ([]byte, error) {
 	f, err := m.service.files.Open(key)
 	if errors.Is(err, os.ErrNotExist) {
-		return Document{}, nil, apperr.NotFound("document file")
+		return nil, apperr.NotFound("document file")
 	}
 	if err != nil {
-		return Document{}, nil, unreadable(ctx, err)
+		return nil, unreadable(ctx, err)
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(f)
-	return doc, data, err
+	return io.ReadAll(f)
 }
 
 // SourceCV returns one of a candidate's documents and a signed link to its

@@ -76,9 +76,12 @@ type CVFile struct {
 	Data        []byte
 }
 
-// CVName is what a CV on a link is now: its file name in HyPlug, and the
-// type of the file the client gets.
-type CVName struct{ FileName, ClientType string }
+// CVName is what a CV on a link is now: its file name in HyPlug, the type of
+// the file the client gets, and when it was added or made.
+type CVName struct {
+	FileName, ClientType string
+	CreatedAt            time.Time
+}
 
 // Mail is the email with the link to the hiring contact.
 type Mail struct {

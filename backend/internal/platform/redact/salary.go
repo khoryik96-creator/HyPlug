@@ -41,24 +41,6 @@ func hasAmount(text string) bool {
 	return false
 }
 
-// salaryShown is an amount right beside a word for the person's own pay
-// ("Expected Salary: MYR 6,500", "Current salary | RM 5k", "Gaji: 4500"): a
-// currency, thousands with a comma, a k, or four figures.
-var salaryShown = regexp.MustCompile(`(?i)\b(?:salary|gaji|(?:expected|current|last[- ]drawn|basic|asking)\s+(?:pay|package|remuneration|compensation|ctc))\b` +
-	`[^\d;.]{0,30}?(?:(?:rm|myr|sgd|usd|idr|s\$|\$)\s?\d|\d{1,3}(?:,\d{3})+|\d[\d.]*\s?k\b|(\d{4,}))`)
-
-// ShowsSalary reports whether text (a CV) says what the person earns or
-// asks for: an amount right beside a salary word. Duties ("salary
-// administration for 300 staff", "payroll since 2019") are not it.
-func ShowsSalary(text string) bool {
-	for _, m := range salaryShown.FindAllStringSubmatch(text, -1) {
-		if m[1] == "" || !year.MatchString(m[1]) {
-			return true
-		}
-	}
-	return false
-}
-
 var money = regexp.MustCompile(`(?i)(?:\b(?:rm|myr|sgd|usd|idr|eur|gbp)|s\$|\$)\s?\d[\d,.]*(?:\s?k\b)?|\b\d[\d,.]*\s?k\b|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b`)
 
 // WithoutMoney takes every amount of money out of a short free text (a

@@ -708,6 +708,7 @@ type ClientShortlistCandidate struct {
 	StageSinceBefore *time.Time
 	ChangedAt        *time.Time
 	ChangedFrom      *string
+	NameHidden       bool
 }
 
 type CompanionActionOff struct {

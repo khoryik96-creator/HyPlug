@@ -11797,7 +11797,7 @@ class ClientShortlistPick(BaseModel):
     hideName: Annotated[
         bool | None,
         Field(
-            description="Whether the client sees the reference (\"Candidate C-4F2K9Q\") instead of the candidate's name beside the CV. Left out: hidden unless the CV's own text shows the name. A blind CV made by HyPlug always has the reference, whatever this says.\n"
+            description='Whether the client sees the reference ("Candidate C-4F2K9Q") instead of the candidate\'s name beside the CV; the file the client gets then has its own title and author taken out. Left out: hidden unless the CV itself shows the name. A blind CV made by HyPlug always has the reference, whatever this says.\n'
         ),
     ] = None
     note: Annotated[
@@ -11826,7 +11826,7 @@ class ClientCvShows(BaseModel):
     salary: Annotated[
         bool,
         Field(
-            description="Their salary: made with it by HyPlug, or an amount beside a salary word in the text."
+            description="Their salary: made with it by HyPlug, or a figure beside a word for their pay in the text."
         ),
     ]
 
@@ -11849,13 +11849,13 @@ class ClientCv(BaseModel):
     checked: Annotated[
         bool,
         Field(
-            description="False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan). A Word upload's page footers and its links' addresses are not in its text.\n"
+            description="False when what the CV shows could not be checked, or only in part: its text is not read yet, or could not be (a scan), or the file has parts that cannot be looked into (a locked PDF, the page footers and text boxes of an old Word .doc).\n"
         ),
     ]
     hidesName: Annotated[
         bool,
         Field(
-            description="Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV's own text does not show the name.\n"
+            description="Whether the client sees the reference instead of the name unless the recruiter says otherwise (`hideName`): always with a blind CV made by HyPlug, else when the CV itself does not show the name.\n"
         ),
     ]
 
@@ -11892,6 +11892,12 @@ class ClientShortlistCandidate(BaseModel):
         str | None,
         Field(
             description="The CV's file name in HyPlug; null once it was deleted or moved to the Bin (the client's page then says that the CV is no longer available).\n"
+        ),
+    ]
+    cvCreatedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When that CV was added or made: two can have one file name. Null with cvFileName."
         ),
     ]
     note: Annotated[

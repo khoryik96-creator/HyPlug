@@ -23,9 +23,23 @@ type ClientCV struct {
 	CreatedAt                         time.Time
 	Text                              string // as read when it was uploaded; "" when it was not
 	ReadWhole                         bool   // all of it was read: false for a scan not read, or read in part
-	// The contact details its reading found ("" none): with a CV the
-	// candidate sent, theirs, on their profile or not.
-	Email, Phone, LinkedIn string
+	// File reads its file, when asked. It checks nothing (these are the user's
+	// to see, but for one with a salary: the caller's to leave out first).
+	File func() ([]byte, error)
+}
+
+// Contact is an email, phone and LinkedIn profile read from a CV ("" none).
+type Contact struct{ Email, Phone, LinkedIn string }
+
+// ContactsInOwnCVs returns the contact details read from the CVs a candidate
+// sent, on their profile or not, in the caller's transaction.
+func (m *Module) ContactsInOwnCVs(ctx context.Context, tx pgx.Tx, candidateID string) ([]Contact, error) {
+	rows, err := store.New(tx).ContactsInOwnCVs(ctx, candidateID)
+	out := make([]Contact, len(rows))
+	for i, r := range rows {
+		out[i] = Contact{Email: r.Email, Phone: r.Phone, LinkedIn: r.Linkedin}
+	}
+	return out, err
 }
 
 // CVsForClient returns a candidate's CVs, newest first (never a reference
@@ -43,15 +57,18 @@ func (m *Module) CVsForClient(ctx context.Context, tx pgx.Tx, candidateID, onlyI
 		out[i] = ClientCV{
 			ID: r.ID, Source: r.Source, FileName: r.FileName, ContentType: r.ContentType,
 			PdfStatus: r.PdfStatus, Main: r.IsMain, CreatedAt: r.CreatedAt, Text: r.ExtractedText,
-			ReadWhole: r.Status == "extracted" && !r.ReadInPart, Email: r.ReadEmail, Phone: r.ReadPhone, LinkedIn: r.ReadLinkedin,
+			ReadWhole: r.Status == "extracted" && !r.ReadInPart, File: func() ([]byte, error) { return m.stored(ctx, r.StorageKey) },
 		}
 	}
 	return out, err
 }
 
-// CVName is a CV's file name in HyPlug, and the type of file a client gets
-// of it: its PDF copy's once that is made.
-type CVName struct{ FileName, ClientType string }
+// CVName is a CV's file name in HyPlug, the type of file a client gets of
+// it (its PDF copy's once that is made), and when it was added or made.
+type CVName struct {
+	FileName, ClientType string
+	CreatedAt            time.Time
+}
 
 // CVNames returns the names of the CVs of ids that are still there, in the
 // caller's transaction: those deleted or in the Bin are left out.
@@ -62,7 +79,7 @@ func (m *Module) CVNames(ctx context.Context, tx pgx.Tx, ids []string) (map[stri
 	}
 	rows, err := store.New(tx).CVsStillThere(ctx, ids)
 	for _, r := range rows {
-		n := CVName{FileName: r.FileName, ClientType: r.ContentType}
+		n := CVName{FileName: r.FileName, ClientType: r.ContentType, CreatedAt: r.CreatedAt}
 		if r.HasPdf {
 			n.ClientType = filekind.PDF
 		}

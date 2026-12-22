@@ -83,7 +83,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, jobID string, i
 		for i, c := range picked {
 			if _, err := q.InsertShortlistCandidate(ctx, store.InsertShortlistCandidateParams{
 				ShortlistID: row.ID, Position: int16(i + 1), //nolint:gosec // at most 20
-				ApplicationID: c.ApplicationID, CandidateID: c.CandidateID, DocumentID: &c.DocumentID, Blind: c.Blind, Label: c.Label, Note: c.Note,
+				ApplicationID: c.ApplicationID, CandidateID: c.CandidateID, DocumentID: &c.DocumentID, Blind: c.Blind, Label: c.Label, NameHidden: c.NameHidden, Note: c.Note,
 				NoteHasSalary: c.NoteHasSalary,
 			}); err != nil {
 				return err
@@ -171,9 +171,10 @@ func (s *Service) checkPicks(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		if err := s.deps.CVs.EnsurePDF(ctx, tx, p.TenantID, cv.ID); err != nil {
 			return nil, err
 		}
+		label := Label(cv, pk.HideName, app.CandidateName, cvs.Reference)
 		out[i] = Candidate{
 			ApplicationID: pk.ApplicationID, CandidateID: app.CandidateID, CandidateName: app.CandidateName, DocumentID: cv.ID,
-			Blind: cv.Kind == Blind, Label: Label(cv, pk.HideName, app.CandidateName, cvs.Reference), Note: pk.Note, NoteHasSalary: pk.NoteHasSalary,
+			Blind: cv.Kind == Blind, Label: label, NameHidden: label == cvs.Reference, Note: pk.Note, NoteHasSalary: pk.NoteHasSalary,
 			CVHasSalary: cv.WithSalary,
 		}
 	}
@@ -295,8 +296,11 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 	for _, it := range items {
 		c := Candidate{
 			ID: it.ID, ApplicationID: it.ApplicationID, CandidateID: it.CandidateID, CandidateName: names[it.CandidateID],
-			Label: it.Label, DocumentID: deref(it.DocumentID), CVFileName: cvs[deref(it.DocumentID)].FileName, Blind: it.Blind, Note: it.Note, Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt,
+			Label: it.Label, DocumentID: deref(it.DocumentID), Blind: it.Blind, Note: it.Note, Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt,
 			NoteHasSalary: it.NoteHasSalary, ChangedFrom: it.ChangedFrom,
+		}
+		if cv, ok := cvs[c.DocumentID]; ok {
+			c.CVFileName, c.CVCreatedAt = cv.FileName, &cv.CreatedAt
 		}
 		if c.NoteHasSalary && !seesSalary {
 			c.Note, c.NoteHidden = nil, true

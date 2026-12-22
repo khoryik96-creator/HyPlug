@@ -70,6 +70,12 @@ var (
 	linkRe  = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+|\b(?:linkedin\.com|facebook\.com|instagram\.com|github\.com|x\.com|twitter\.com)/\S*`)
 	phoneRe = regexp.MustCompile(`\+?\d[\d\s().\-]{6,}\d`)
 	groupRe = regexp.MustCompile(`\d+`)
+	// writtenRe is a number however it is written, to look in for one that is
+	// known: phoneRe, and the dashes and spaces Word puts in by itself ("012 –
+	// 345 6789", non-breaking ones), a slash ("012/345 6789") and the marks
+	// that do not show of a number copied from a phone. Too wide to call any
+	// such run a phone number: dates are written so ("03/2019 – 05/2021").
+	writtenRe = regexp.MustCompile(`\+?\d[\d\s\p{Z}\p{Pd}\p{Cf}\x{2212}().·/\-]{5,}\d`)
 )
 
 // isPhone tells a phone number (8 digits or more) from runs of years such as
@@ -108,7 +114,25 @@ func scrub(text string, id Identity, name string, typed bool) string {
 		}
 		return m
 	})
+	if len(id.Phones) > 0 { // the person's own, however it is written
+		text = writtenRe.ReplaceAllStringFunc(text, func(m string) string {
+			if id.isTheirs(m) {
+				return "[phone removed]"
+			}
+			return m
+		})
+	}
 	return id.replaceNames(text, name, typed)
+}
+
+// isTheirs says whether a written number holds one of the person's phones.
+func (id Identity) isTheirs(number string) bool {
+	return isPhone(number) && slices.ContainsFunc(id.Phones, func(p string) bool {
+		if len(p) > 8 {
+			p = p[len(p)-8:] // without the country code it is still the number
+		}
+		return strings.Contains(digits(number), p)
+	})
 }
 
 // Found returns what kinds of the person's details text still holds:
@@ -127,16 +151,8 @@ func Found(text string, id Identity) []string {
 	}
 	// Each number written in the text (not all digits run together: years
 	// next to each other would look like anything).
-	numbers := phoneRe.FindAllString(text, -1)
-	for _, p := range id.Phones {
-		tail := p
-		if len(tail) > 8 {
-			tail = tail[len(tail)-8:] // without the country code it is still the number
-		}
-		if slices.ContainsFunc(numbers, func(n string) bool { return isPhone(n) && strings.Contains(digits(n), tail) }) {
-			kinds = append(kinds, "phone")
-			break
-		}
+	if len(id.Phones) > 0 && slices.ContainsFunc(writtenRe.FindAllString(text, -1), id.isTheirs) {
+		kinds = append(kinds, "phone")
 	}
 	return kinds
 }

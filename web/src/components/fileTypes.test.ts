@@ -15,4 +15,9 @@ it("shows a PDF or a picture in the page, but not an iPhone picture (HEIC) nor a
   expect(browserShows("image/heic")).toBe(false);
   expect(browserShows("image/tiff")).toBe(false);
   expect(browserShows("application/msword")).toBe(false);
+  const { previewOf } = await import("../api/files");
+  expect(previewOf("doc_1", "image/jpeg", null)).toEqual({ path: "/v1/documents/doc_1/file", type: "image/jpeg" });
+  expect(previewOf("doc_1", "image/heic", null), "offered to download, not opened broken").toBeNull();
+  expect(previewOf("doc_1", "image/tiff", null)).toBeNull();
+  expect(previewOf("doc_1", "application/msword", "ready")).toEqual({ path: "/v1/documents/doc_1/pdf", type: "application/pdf" });
 });

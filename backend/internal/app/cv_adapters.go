@@ -71,8 +71,17 @@ func (a cvFiles) CandidateCVs(ctx context.Context, tx pgx.Tx, candidateID, onlyI
 	for i, d := range cvs {
 		out[i] = cvformats.CandidateCV{
 			ID: d.ID, Source: d.Source, FileName: d.FileName, ContentType: d.ContentType, PdfStatus: d.PdfStatus, Main: d.Main, CreatedAt: d.CreatedAt,
-			Text: d.Text, ReadWhole: d.ReadWhole, Email: d.Email, Phone: d.Phone, LinkedIn: d.LinkedIn,
+			Text: d.Text, ReadWhole: d.ReadWhole, File: d.File,
 		}
+	}
+	return out, err
+}
+
+func (a cvFiles) ContactsInOwnCVs(ctx context.Context, tx pgx.Tx, candidateID string) ([]cvformats.Contact, error) {
+	found, err := a.documents.ContactsInOwnCVs(ctx, tx, candidateID)
+	out := make([]cvformats.Contact, len(found))
+	for i, c := range found {
+		out[i] = cvformats.Contact(c)
 	}
 	return out, err
 }

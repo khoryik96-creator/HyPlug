@@ -98,6 +98,23 @@ describe("choosing the CV for a client link", () => {
     expect(await screen.findByRole("dialog", { name: "Dana.docx" })).toBeTruthy();
     expect(fetched.mock.calls[0]?.[0], "a Word file's PDF copy, as the client gets it").toBe("/v1/documents/doc_word/pdf");
   });
+
+  it("downloads a picture browsers cannot draw (an iPhone's HEIC, a TIFF scan) instead of opening it broken", async () => {
+    for (const contentType of ["image/heic", "image/tiff"]) {
+      form({ cand_1: cvList([clientCv("doc_photo", { fileName: "photo of my CV", contentType })]) });
+      const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("picture"));
+      URL.createObjectURL = () => "blob:photo";
+      URL.revokeObjectURL = () => undefined;
+      const look = await screen.findByRole("button", { name: "Look at the CV for Dana Lim" });
+      expect(look.textContent).toBe("Download");
+      expect(look.title).toMatch(/browsers cannot show it here/);
+      fireEvent.click(look);
+      await waitFor(() => { expect(fetched).toHaveBeenCalled(); });
+      expect(screen.queryByRole("dialog", { name: "photo of my CV" })).toBeNull();
+      cleanup();
+      vi.restoreAllMocks();
+    }
+  });
 });
 
 describe("what a CV shows, in words", () => {
@@ -111,7 +128,24 @@ describe("what a CV shows, in words", () => {
   });
 
   it("tells two CVs of the same name apart", () => {
-    expect(cvOption(clientCv("a", { fileName: "CV.pdf", source: "linkedin" }))).toBe("CV.pdf · LinkedIn, 3 Dec 2026");
-    expect(cvOption(clientCv("b", { fileName: "CV.pdf", source: "formatted" }))).toBe("CV.pdf · Formatted CV, 3 Dec 2026");
+    const a = clientCv("a", { fileName: "CV.pdf", source: "linkedin" });
+    const b = clientCv("b", { fileName: "CV.pdf", source: "formatted" });
+    expect([a, b].map((c) => cvOption(c, [a, b]))).toEqual(["CV.pdf · LinkedIn, 3 Dec 2026", "CV.pdf · Formatted CV, 3 Dec 2026"]);
+  });
+
+  it("tells two made on the same day apart: by the time, and by what each shows", () => {
+    const made = (id: string, createdAt: string, shows = {}) => clientCv(id, { fileName: "Agency CV - Dana Lim.docx", kind: "formatted", createdAt, shows });
+    const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const plain = made("a", "2026-12-03T02:00:00Z");
+    const paid = made("b", "2026-12-03T02:07:00Z", { salary: true, email: true, phone: true });
+    const other = made("c", "2026-12-04T02:00:00Z");
+    const all = [plain, paid, other];
+    expect(all.map((c) => cvOption(c, all))).toEqual([
+      `Agency CV - Dana Lim.docx · 3 Dec 2026, ${time(plain.createdAt)}`,
+      `Agency CV - Dana Lim.docx · 3 Dec 2026, ${time(paid.createdAt)} · with salary, email and phone`,
+      "Agency CV - Dana Lim.docx · 4 Dec 2026",
+    ]);
+    const twins = [made("d", "2026-12-03T02:00:05Z"), made("e", "2026-12-03T02:00:41Z")];
+    expect(new Set(twins.map((c) => cvOption(c, twins))).size, "within a minute: to the second").toBe(2);
   });
 });

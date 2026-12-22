@@ -7,6 +7,7 @@ package cvformats
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,8 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/filekind"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/fileprops"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -34,8 +37,11 @@ type CandidateCV struct {
 	CreatedAt                         time.Time
 	Text                              string // "" when it was not read
 	ReadWhole                         bool   // all of it was read
-	Email, Phone, LinkedIn            string // the contact details its reading found
+	File                              func() ([]byte, error)
 }
+
+// Contact is an email, phone and LinkedIn profile ("" none).
+type Contact struct{ Email, Phone, LinkedIn string }
 
 // How a CV came to be, as the contract spells it.
 const (
@@ -53,11 +59,12 @@ type ClientCV struct {
 	// WithSalary: HyPlug made it with the salary (only for who may see salaries).
 	WithSalary bool
 	// Checked is false when what it shows could not be checked, or only in
-	// part: its text is not read yet, or could not be (a scan).
+	// part: its text is not read yet, or could not be (a scan), or the file
+	// has parts that cannot be looked into (a locked PDF, an old Word file).
 	Checked bool
 }
 
-// ClientShows is what a CV's own text shows of the candidate.
+// ClientShows is what a CV itself shows of the candidate.
 type ClientShows struct{ Name, Email, Phone, LinkedIn, Salary bool }
 
 // ClientCVs are a candidate's CVs that may go to a client.
@@ -98,6 +105,11 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 	for _, r := range rows {
 		made[r.DocumentID] = r
 	}
+	sent, err := m.svc.deps.Files.ContactsInOwnCVs(ctx, tx, candidateID)
+	if err != nil {
+		return out, err
+	}
+	who := theirsOf(cand, sent)
 	for _, cv := range cvs {
 		row, here := made[cv.ID]
 		if row.IncludeSalary && !p.Can(api.PermissionCandidatesCompensationRead) { // said before its file is read (refused to them)
@@ -107,13 +119,10 @@ func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, ca
 		item := ClientCV{CandidateCV: cv, Kind: KindUploaded, WithSalary: row.IncludeSalary}
 		if here {
 			item.Kind = kindOf(row)
-			if item.Text, item.ReadWhole, err = m.savedText(ctx, tx, cv); err != nil {
-				return out, err
-			}
 		}
-		item.Shows = showsOf(item.CandidateCV, cand)
+		item.Text, item.Checked = allText(cv)
+		item.Shows = showsOf(item.Text, who)
 		item.Shows.Salary = item.Shows.Salary || row.IncludeSalary
-		item.Checked = item.ReadWhole && strings.TrimSpace(item.Text) != ""
 		out.Items = append(out.Items, item)
 	}
 	return out, nil
@@ -130,36 +139,57 @@ func kindOf(row store.FormattedCv) string {
 	return KindFormatted
 }
 
-// savedText is the text of a CV HyPlug wrote the file of, from the file
-// itself (its headers, footers and links with it), and whether all of it
-// was read: the text read from it earlier when the file cannot be.
-func (m *Module) savedText(ctx context.Context, tx pgx.Tx, cv CandidateCV) (string, bool, error) {
-	f, err := m.svc.deps.Files.FormattedFile(ctx, tx, cv.ID)
-	if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND {
-		return cv.Text, false, nil
+// allText is everything a CV says, and whether all of it was looked at: the
+// text read from it when it came in, with what that leaves out. A Word file
+// is read here as it is now (its page footers, links, notes and deleted
+// words, which its PDF copy still prints, are not in its text; one written by
+// HyPlug may not have been read yet); of another, what lies behind its pages:
+// the address of "Email me", a form's fields. No page is read again, so it is
+// quick: a few thousandths of a second a file.
+func allText(cv CandidateCV) (string, bool) {
+	data, err := cv.File()
+	if err != nil { // not there, or not to be opened (logged where it is read)
+		return cv.Text, false
 	}
-	if err != nil {
-		return "", false, err
+	if cv.ContentType != filekind.DOCX {
+		beyond, whole := fileprops.Beyond(cv.ContentType, data)
+		return cv.Text + "\n" + beyond, cv.ReadWhole && strings.TrimSpace(cv.Text) != "" && whole
 	}
-	contents, err := readPages(f.Data)
-	if err != nil {
-		return cv.Text, false, nil //nolint:nilerr // not a Word file that opens
+	contents, err := readPages(data)
+	if err != nil { // not a Word file that opens
+		return cv.Text, false
 	}
-	return fileText(contents), true, nil
+	text := fileText(contents)
+	return text, strings.TrimSpace(text) != ""
 }
 
-// showsOf is what a CV's text shows of the candidate: their name, emails,
-// phones and LinkedIn profile as on their profile or, in a CV they sent,
-// as read from it; and an amount beside a salary word.
-func showsOf(cv CandidateCV, c Candidate) ClientShows {
-	id := IdentityOf(c)
-	links := []string{val(c.LinkedIn)}
-	if cv.Source != "formatted" { // what the agency put in a formatted CV may be the agency's own
-		id = id.With(cv.Email, cv.Phone)
-		links = append(links, cv.LinkedIn)
+// theirs is what to look for in a candidate's CVs: their name, and every
+// email, phone and LinkedIn profile known to be theirs.
+type theirs struct {
+	id      Identity
+	handles []string // of their LinkedIn profiles
+}
+
+// theirsOf gathers it: from their profile, and from the CVs they sent, which
+// often have an address or a number the profile does not (an agency's own
+// version of such a CV shows it too). What only a formatted CV has may be the
+// agency's own.
+func theirsOf(c Candidate, sent []Contact) theirs {
+	out := theirs{id: IdentityOf(c)}
+	for _, s := range append([]Contact{{LinkedIn: val(c.LinkedIn)}}, sent...) {
+		out.id = out.id.With(s.Email, s.Phone)
+		if handle := linkedInHandle(s.LinkedIn); handle != "" {
+			out.handles = append(out.handles, handle)
+		}
 	}
+	return out
+}
+
+// showsOf is what a CV's text shows of the candidate: anything of theirs, and
+// their pay (a figure beside a word for it).
+func showsOf(text string, who theirs) ClientShows {
 	var out ClientShows
-	for _, kind := range redact.Found(cv.Text, id) {
+	for _, kind := range redact.Found(text, who.id) {
 		switch kind {
 		case "name":
 			out.Name = true
@@ -169,12 +199,8 @@ func showsOf(cv CandidateCV, c Candidate) ClientShows {
 			out.Phone = true
 		}
 	}
-	lower := strings.ToLower(cv.Text)
-	for _, link := range links {
-		if handle := linkedInHandle(link); handle != "" && strings.Contains(lower, "/in/"+handle) {
-			out.LinkedIn = true
-		}
-	}
-	out.Salary = redact.ShowsSalary(cv.Text)
+	lower := strings.ToLower(text)
+	out.LinkedIn = slices.ContainsFunc(who.handles, func(h string) bool { return strings.Contains(lower, "/in/"+h) })
+	out.Salary = redact.ShowsSalary(text)
 	return out
 }
