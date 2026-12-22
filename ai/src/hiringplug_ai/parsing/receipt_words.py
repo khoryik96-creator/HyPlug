@@ -32,48 +32,29 @@ CURRENCIES = [  # marker (as written), ISO code; longer markers first
     (r"₹", "INR"),
     (r"VND", "VND"),
     (r"₫", "VND"),
-    (r"CHF", "CHF"),
-    (r"SFr", "CHF"),
     (r"NT\$", "TWD"),
-    (r"NTD", "TWD"),
-    (r"TWD", "TWD"),
-    (r"KRW", "KRW"),
     (r"₩", "KRW"),
     (r"NZ\$", "NZD"),
-    (r"NZD", "NZD"),
     (r"CA\$", "CAD"),
     (r"C\$", "CAD"),
-    (r"CAD", "CAD"),
-    (r"AED", "AED"),
-    (r"SAR", "SAR"),
-    (r"QAR", "QAR"),
-    (r"KWD", "KWD"),
-    (r"OMR", "OMR"),
-    (r"JOD", "JOD"),
-    (r"BND", "BND"),
-    (r"KHR", "KHR"),
-    (r"LAK", "LAK"),
-    (r"MMK", "MMK"),
-    (r"MOP\$?", "MOP"),
-    (r"PKR", "PKR"),
-    (r"BDT", "BDT"),
-    (r"LKR", "LKR"),
-    (r"NPR", "NPR"),
-    (r"SEK", "SEK"),
-    (r"NOK", "NOK"),
-    (r"DKK", "DKK"),
-    (r"PLN", "PLN"),
+    (r"MOP\$", "MOP"),
     (r"zł", "PLN"),
-    (r"CZK", "CZK"),
     (r"Kč", "CZK"),
-    (r"HUF", "HUF"),
     (r"₺", "TRY"),  # not "TRY": a receipt says "TRY OUR ..."
-    (r"EGP", "EGP"),
-    (r"ZAR", "ZAR"),
-    (r"BRL", "BRL"),
     (r"R\$", "BRL"),
-    (r"MXN", "MXN"),
 ]
+
+# Codes that are words on a receipt here too ("SEK 7 SHAH ALAM", "MOP: CASH", "PLN PREPAID"): a currency
+# only right beside an amount.
+CURRENCY_CODES = {"SFr": "CHF", "NTD": "TWD"}
+for _code in [
+    "CHF", "TWD", "KRW", "NZD", "CAD", "AED", "SAR", "QAR", "KWD", "OMR", "JOD", "BND", "KHR", "LAK", "MMK",
+    "MOP", "PKR", "BDT", "LKR", "NPR", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "EGP", "ZAR", "BRL", "MXN",
+]:  # fmt: skip
+    CURRENCY_CODES[_code] = _code
+
+# Said anywhere on a receipt, it is in this money, but for a total written in another.
+HOME = {"MYR", "IDR"}
 
 # (word in the text, merchant's name), checked in order.
 BRANDS = [

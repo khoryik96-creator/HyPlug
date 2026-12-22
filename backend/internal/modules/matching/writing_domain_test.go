@@ -57,6 +57,7 @@ func TestNoAmountOfMoneyReachesTheAIButCountsAndWhatWasAskedDo(t *testing.T) {
 		"budget 8-9k, SAP FICO":                            {"8-", "9k"},
 		"head of finance, gaji lapan ribu":                 {"lapan ribu"},
 		"finance manager, RM 8,765 max":                    {"8,765"},
+		"finance manager, budget OMR 850 a month":          {"850"},
 	} {
 		got := ForTheAI(said)
 		for _, g := range gone {

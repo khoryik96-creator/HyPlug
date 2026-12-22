@@ -10401,8 +10401,11 @@ export interface components {
         /** @description The company's saved salary calculation rules apply; the browser does not choose them. */
         SalaryCalculationInput: {
             current: string;
+            /** @description The currency chosen for the current salary: used when its wording names none, or one several countries use (dollars, kroner). */
             currentCurrency?: components["schemas"]["CurrencyCode"];
             expected: string;
+            /** @description The currency chosen for the expected salary: used when its wording names one several countries use and the current salary's does not fit. */
+            expectedCurrency?: components["schemas"]["CurrencyCode"];
         };
         SalaryCalculation: {
             /** @description What the current figures are per: month, unless the pay was said as a daily or hourly rate (kept as that rate: monthly is then the rate itself, with no monthly equivalent). */

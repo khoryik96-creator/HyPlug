@@ -2401,8 +2401,19 @@ class SalaryCalculationInput(BaseModel):
         extra="forbid",
     )
     current: Annotated[str, Field(max_length=2000)]
-    currentCurrency: CurrencyCode | None = None
+    currentCurrency: Annotated[
+        CurrencyCode | None,
+        Field(
+            description="The currency chosen for the current salary: used when its wording names none, or one several countries use (dollars, kroner)."
+        ),
+    ] = None
     expected: Annotated[str, Field(max_length=2000)]
+    expectedCurrency: Annotated[
+        CurrencyCode | None,
+        Field(
+            description="The currency chosen for the expected salary: used when its wording names one several countries use and the current salary's does not fit."
+        ),
+    ] = None
 
 
 class SalaryCalculation(BaseModel):

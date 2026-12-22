@@ -3634,10 +3634,14 @@ saved earlier are not replaced when a call opens). Currency and period are read
 from the wording ("INR 30k", "12 lakhs every year", "15,000 swiss francs"): about
 65 currencies are known by code, sign or name (1.253.21; one list,
 `backend/internal/platform/currencies`, which the menus, job descriptions,
-receipts, spoken searches and the amounts kept from the AI follow). A word
+receipts, spoken searches and the amounts kept from the AI follow; the web app's
+and the AI worker's own lists are checked against it by a test). A word
 several countries use ("dollars", "kroner") is a point to check: the receipt asks
-which one. A currency the menu does not list is typed under **Other…**. Wording put in for the recruiter is worked
-out the same way. Removing all the salary
+which one, unless a code, a country's name ("¥30,000 RMB", "20,000 riyals (QAR)"),
+the currency already chosen or the current salary's says it. Choosing it beside
+the figure answers the question, for both salaries when both used the word. A
+currency the menu does not list is typed under **Other…**. Wording put in for the
+recruiter is worked out the same way. Removing all the salary
 wording clears the salary. A figure in another currency shows about how much it
 is in ringgit beside it, small and grey, for the same period ("≈ RM 15,928";
 for a range, "≈ RM 12,000 – 14,500"), worked out again as the figure, currency

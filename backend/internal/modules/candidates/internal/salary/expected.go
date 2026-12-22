@@ -8,7 +8,9 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
-func calculateExpected(out *Result, text string, rules Rules) {
+// calculateExpected reads the expected salary. A currency several countries
+// use is the current salary's when it fits, else the one chosen.
+func calculateExpected(out *Result, text string, rules Rules, chosen ...string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
@@ -29,8 +31,10 @@ func calculateExpected(out *Result, text string, rules Rules) {
 		return
 	}
 	raw := strings.TrimSpace(primary[0])
-	out.ExpectedCurrency = currencyHint(percentWords(raw), true)
-	unclearCurrency(out, raw)
+	chosen = append([]string{out.CurrentCurrency}, chosen...)
+	currency, ask := currencyHint(percentWords(raw), true, chosen...)
+	out.ExpectedCurrency = currency
+	unclearCurrency(out, ask)
 	s := clean(raw)
 	if nonMonthlyRE.MatchString(s) {
 		period := ratePeriod(s)
@@ -60,7 +64,7 @@ func calculateExpected(out *Result, text string, rules Rules) {
 	// Another currency there ("RM 25k - SGD 30k") stays, and goes to review.
 	literal = rangeCurrencyRE.ReplaceAllStringFunc(literal, func(m string) string {
 		p := rangeCurrencyRE.FindStringSubmatch(m)
-		if currencyHint(p[2]+" "+p[3], true) != out.ExpectedCurrency {
+		if again, _ := currencyHint(p[2]+" "+p[3], true, out.ExpectedCurrency); again != out.ExpectedCurrency {
 			return m
 		}
 		return p[1] + " " + p[3]

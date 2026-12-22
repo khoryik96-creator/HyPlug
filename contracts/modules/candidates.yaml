@@ -1583,8 +1583,13 @@ components:
       required: [current, expected]
       properties:
         current: { type: string, maxLength: 2000 }
-        currentCurrency: { $ref: '#/components/schemas/CurrencyCode' }
+        currentCurrency:
+          description: "The currency chosen for the current salary: used when its wording names none, or one several countries use (dollars, kroner)."
+          allOf: [{ $ref: '#/components/schemas/CurrencyCode' }]
         expected: { type: string, maxLength: 2000 }
+        expectedCurrency:
+          description: "The currency chosen for the expected salary: used when its wording names one several countries use and the current salary's does not fit."
+          allOf: [{ $ref: '#/components/schemas/CurrencyCode' }]
     SalaryCalculation:
       type: object
       required: [base, allowances, bonus, monthly, annualMonths, warnings, excluded, hasCurrent, reviewRequired, currentPeriod, expectedPeriod]
