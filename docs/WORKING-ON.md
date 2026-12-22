@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Companion reads LinkedIn's newer company About page (next free patch at merge)
+
+- Who: Claude (session_01YVRGF2PLWLP4scbQx8dEbz)
+- Branch: claude/linkedin-about-new-layout (on top of claude/find-hr-people-header)
+- Touches: extension/linkedin-companion/company.js readAbout, companion 1.25.2
+- State: fix and tests written; verifying
+- Next: open the PR after PR 225 merges; merge when green
+
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-survive-updates
