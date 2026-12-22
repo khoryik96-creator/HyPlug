@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola asks before reading benefits, and for which company (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-benefits-ask
+- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; reading itself stays with claude/benefits-reading-eval
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: whenever Bola sees benefits (pasted, typed, dropped, any wording, with or without a company name) it asks whether to put them into HyPlug and for which company, company picked for you when it can tell. Tests, screenshots, review, PR, merge when green.
+
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/companion-self-heal
