@@ -354,13 +354,13 @@ func TestWhatsAppTemplatesSavedBeforeStayWithWhoSavedThem(t *testing.T) {
 		return rows
 	}
 	before := kept()
-	// What a person sees as the app reads it: hp_api, held by row-level security.
+	// What a person sees as the app reads it: held by row-level security.
 	sees := func(user string) string {
 		t.Helper()
 		tx, err := sqlDB.BeginTx(ctx, nil)
 		require.NoError(t, err)
 		defer func() { _ = tx.Rollback() }()
-		_, err = tx.ExecContext(ctx, `SET LOCAL ROLE hp_api`)
+		_, err = tx.ExecContext(ctx, `SET LOCAL ROLE hiringplug_app`)
 		require.NoError(t, err)
 		_, err = tx.ExecContext(ctx, `SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)`, tenant, user)
 		require.NoError(t, err)
