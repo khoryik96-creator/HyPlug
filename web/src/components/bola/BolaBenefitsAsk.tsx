@@ -3,7 +3,7 @@ import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import { CompanyPicker } from "../CompanyPicker";
 import type { BenefitsOn, BenefitsTurn } from "./BolaBenefits";
 import type { Company } from "./benefitsCompany";
-import "./bolaBenefitsAsk.css";
+import "./benefitsCard.css";
 
 /** A button pressed with the keyboard goes when it is pressed: back to the chat's box (a click or a tap leaves the focus, and a phone's keyboard, alone). */
 const backToBox = (e: MouseEvent<HTMLElement>) => { if (e.detail === 0) e.currentTarget.closest("#bola-chat")?.querySelector("textarea")?.focus(); };
