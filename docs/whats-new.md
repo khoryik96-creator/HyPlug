@@ -24,6 +24,10 @@ number is not the top one here.
 - The LinkedIn companion (1.26.0) keeps reading a company's About page and Find HR's results when LinkedIn redraws them, and checks what it read looks right first: a company is never saved as "Overview", a person's name is never their whole card.
 - When a read looks wrong after a fix from HyPlug, nothing is saved: the companion reads the page again its own way, and HyPlug hears how each fix did. Update the companion to 1.26.0 to get this.
 
+## 1.253.1
+
+- A company's Terms of business card is tidier: the two explanation lines under its title are gone, so it shows just the terms (or the + to add them) and the documents.
+
 ## 1.253.0
 
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
