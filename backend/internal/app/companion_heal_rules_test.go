@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,6 +232,31 @@ func TestThePagesAReadFailedOnAreKeptOnceAFewAtMostAndWithoutAClientsName(t *tes
 	assert.Zero(t, n, "14 days at most")
 }
 
+// The report with every field a companion sends (testdata/healcases.json; its
+// own test sends exactly these): one it did not know would refuse it whole.
+func TestAReportWithEveryFieldACompanionSendsIsTakenWhole(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	data, err := os.ReadFile("../modules/companion/testdata/healcases.json")
+	require.NoError(t, err)
+	var shared struct {
+		Report map[string]any `json:"report"`
+	}
+	require.NoError(t, json.Unmarshal(data, &shared))
+	res := a.request(http.MethodPost, "/v1/companion/reads", tenant.Users[api.RoleRecruiter].Token, shared.Report)
+	require.Equal(t, http.StatusNoContent, res.Status, "%s", res.Body)
+	overview := companionOverview(t, a, tenant.Users[api.RoleOwner].Token)
+	i := slices.IndexFunc(overview.Reads, func(r api.CompanionReadCount) bool { return r.Read == "company_about" })
+	require.GreaterOrEqual(t, i, 0)
+	got := overview.Reads[i]
+	assert.Equal(t, []int{7, 4, 2, 1}, []int{got.Worked, got.Failed, got.Rescued, got.Doubted})
+	var kinds []string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT array_agg(kind ORDER BY kind) FROM companion_heal_sample WHERE tenant_id = $1`, tenant.ID).Scan(&kinds))
+	assert.Equal(t, []string{"failed", "rescued", "worked"}, kinds, "each page is kept")
+}
+
 // Before 1.255.0 a fix could change what the companion clicks (the messages'
 // Download button): such a fix is no longer served, and is set aside.
 func TestAnEarlierFixOfWhatTheCompanionClicksIsNoLongerUsed(t *testing.T) {
@@ -298,6 +325,10 @@ func TestAnAppliedFixTheCompanionsFallBackFromIsUndone(t *testing.T) {
 	assert.Empty(t, servedLocations(t, a, recruiter).Heal.Fixed)
 	actions, _ := companionAudit(t, tenant.ID)
 	assert.Equal(t, "companion_fix.undone_auto", actions[len(actions)-1])
+	bell := a.bellOf(t, owner, api.NotificationKindLinkedinFix)
+	require.Len(t, bell, 1, "the owner applied it: they hear that it no longer is")
+	assert.Equal(t, "LinkedIn fix taken back: company page", bell[0].Title)
+	assert.Equal(t, companion.ReasonStopped, bell[0].Detail)
 }
 
 func TestTwoFixesTakenBackInAWeekPauseHealingOfTheRead(t *testing.T) {

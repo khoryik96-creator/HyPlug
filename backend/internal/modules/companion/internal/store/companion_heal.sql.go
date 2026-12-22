@@ -96,10 +96,16 @@ const fixEvents = `-- name: FixEvents :many
 SELECT id, read, status, note, reason, coalesce(decided_at, asked_at)::timestamptz AS at FROM companion_fix
  WHERE coalesce(decided_at, asked_at) >= $1::timestamptz
    AND ((origin = 'auto' AND (status IN ('ready', 'no_fix') OR (status = 'applied' AND decided_by = 'system')))
-        OR (status = 'rolled_back' AND decided_by = 'system'))
+        OR (status = 'rolled_back' AND decided_by = 'system')
+        OR (status = 'undone' AND decided_by = 'system' AND reason = $2::text))
  ORDER BY coalesce(decided_at, asked_at) DESC, id
  LIMIT 20
 `
+
+type FixEventsParams struct {
+	Since   time.Time
+	Stopped string
+}
 
 type FixEventsRow struct {
 	ID     string
@@ -110,9 +116,10 @@ type FixEventsRow struct {
 	At     time.Time
 }
 
-// What became of the fixes HyPlug asked for by itself, for the bell: kept, stopped, waiting, or one for a developer.
-func (q *Queries) FixEvents(ctx context.Context, since time.Time) ([]FixEventsRow, error) {
-	rows, err := q.db.Query(ctx, fixEvents, since)
+// What became of the fixes HyPlug asked for by itself, for the bell: kept, stopped (tried, or applied and undone once it
+// stopped working, whoever asked for it), waiting, or one for a developer.
+func (q *Queries) FixEvents(ctx context.Context, arg FixEventsParams) ([]FixEventsRow, error) {
+	rows, err := q.db.Query(ctx, fixEvents, arg.Since, arg.Stopped)
 	if err != nil {
 		return nil, err
 	}

@@ -29,7 +29,7 @@
 //	                sample*.go the page samples, fix*.go the fixes, heal*.go and
 //	                trial.go healing by itself
 //	http.go         HTTP handlers: contract types <-> service calls; no business rules
-//	internal/store  generated SQL (db/queries/companion.sql); private to this module
+//	internal/store  generated SQL (db/queries/companion.sql, companion_heal.sql); private to this module
 package companion
 
 import (
@@ -54,8 +54,8 @@ import (
 // linkedinfind.js), raise "version" above the companion's own table, and
 // update the server. Its places, recipes and reads are the companion's
 // linkedinplaces.js: change both together (the companion's
-// pagelocations.test.mjs keeps them equal), and the AI worker's copy
-// (ai/src/hiringplug_ai/jobs/companion_places.json).
+// healshared.test.mjs keeps them equal), and the AI worker's copy
+// (ai/src/hiringplug_ai/jobs/companion_pagelocations.json).
 //
 //go:embed pagelocations.json
 var pageLocationsFile []byte
@@ -160,7 +160,7 @@ type FixEvent struct {
 
 // FixEvents are the newest since then, newest first, in the caller's transaction.
 func (m *Module) FixEvents(ctx context.Context, tx pgx.Tx, since time.Time) ([]FixEvent, error) {
-	rows, err := store.New(tx).FixEvents(ctx, since)
+	rows, err := store.New(tx).FixEvents(ctx, store.FixEventsParams{Since: since, Stopped: ReasonStopped})
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (m *Module) FixEvents(ctx context.Context, tx pgx.Tx, since time.Time) ([]F
 		switch r.Status {
 		case FixApplied:
 			out[i].Outcome = FixKept
-		case FixRolledBack:
+		case FixRolledBack, FixUndone:
 			out[i].Outcome, out[i].Note = FixStopped, orZero(r.Reason)
 		case FixReady:
 			out[i].Outcome, out[i].Note = FixWaits, orZero(r.Note)

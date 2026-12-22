@@ -32,7 +32,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
     id: "team-roles",
     title: "Settings, team and roles",
     summary: "Invite your team, choose what each role may see and do, and set up the agency.",
-    words: "settings team invite user users staff role roles access permission permissions admin owner recruiter sourcer viewer salary visible mandatory fields dropdowns bin backup privacy pdpa audit log history who changed teammate colleague",
+    words: "settings team invite user users staff role roles access permission permissions admin owner recruiter sourcer viewer salary visible mandatory fields dropdowns bin backup privacy pdpa audit log history who changed teammate colleague linkedin companion fix trial",
     links: [
       { label: "Team", href: "#/team" },
       { label: "Roles and access", href: "#/access" },
@@ -124,6 +124,16 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Make it live: press Sort contacts first, tick the contacts to bring (Keep and Check to start with), then Make live. A code can only send the export, works 30 days and can be revoked.",
           "Waiting list: before Make live, look through the companies, contacts, jobs and placements waiting, a tab each. List the contacts of one bucket to see why each landed there, and click a row to see every field JobAdder sent (never pay or fees). One that would stay in the archive (no company, no job, no start date, or in HyPlug's Bin) says so.",
           "Contacts whose bucket you did not tick stay in the Waiting list after Make live: tick their bucket and press Make live again to bring them in.",
+        ],
+      },
+      { // last, so the parts before keep their numbers
+        heading: "LinkedIn companion",
+        needs: ["companion.actions:manage"],
+        points: [
+          "Settings › LinkedIn companion shows how its LinkedIn reads went in the last 7 days: Worked and Failed, with how many of those that worked only Coped with a changed page or were Unsure. You can also turn an action, like Connect + note, off for everyone.",
+          "When LinkedIn changes a page: choose Try a fix by itself, Only suggest a fix, or Do nothing until I ask. Tried by itself, a fix is kept only if the read works again, and taken back if not; you are told in the bell either way.",
+          "Each fix shows how it was checked. During a trial press Keep now or Stop; one that waits for you has Apply and Dismiss; one in use has Undo. A fix only changes where the companion looks, never what it clicks or sends.",
+          "Fixes are tried by companions from version 1.26.0: ask your team to update theirs on the same page.",
         ],
       },
     ],
