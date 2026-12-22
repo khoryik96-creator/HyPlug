@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
+from typing import Any, cast
 
 import pytest
 
@@ -252,7 +253,8 @@ def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
 
 def test_the_reader_lists_what_it_left_out_for_the_recruiter_to_check() -> None:
     # The AI read annual leave and steps but left medical out: its RM 2,000 is in no item.
-    answer = {**ANSWER, "benefits": [b for b in ANSWER["benefits"] if b["key"] != "medical"]}
+    benefits = cast("list[dict[str, Any]]", ANSWER["benefits"])
+    answer = {**ANSWER, "benefits": [b for b in benefits if b["key"] != "medical"]}
     got = read(FakeProvider(json.dumps(answer)))
     assert got.status.value == "done"
     assert got.checkThese == [
@@ -283,7 +285,7 @@ def test_a_pasted_spreadsheet_as_long_as_the_api_takes_reaches_the_ai_whole_in_c
     ai = FakeProvider(json.dumps(ANSWER))
     got = read(ai, data=paste.encode())
     assert "LAST | ROW-END" in ai.calls[0][1]
-    assert read_benefits.TOO_LONG not in got.checkThese
+    assert read_benefits.TOO_LONG not in (got.checkThese or [])
 
 
 def test_what_to_check_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:

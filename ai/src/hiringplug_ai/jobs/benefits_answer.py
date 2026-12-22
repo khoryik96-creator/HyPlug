@@ -163,10 +163,11 @@ def _without_repeats(
             continue
         if any(_says(part, s) for s in said if s):
             continue
-        end = _GRADE_NAMED.search(part)
-        named = _named(end.group(1), list(grades)) if end and grades else []
-        if named and all(_says(part[: end.start()], grades[g]) for g in named):
-            continue
+        end = _GRADE_NAMED.search(part) if grades else None
+        if end is not None:
+            core, named = part[: end.start()], _named(end.group(1), list(grades))
+            if named and all(_says(core, grades[g]) for g in named):
+                continue
         kept.append(part)
     return _joined(kept)
 
@@ -240,7 +241,7 @@ def _benefit(
     value = notes.cut(value, VALUE_MAX, f"{label}: the value")
     remark = notes.cut(remark, REMARKS_MAX, f"{label}: the remarks")
     for x in by_grade:
-        x["value"] = notes.cut(x["value"], VALUE_MAX, f"{label}: {x['grade']}'s value")
+        x["value"] = notes.cut(x["value"], VALUE_MAX, f"{label}: {x['grade']}'s value") or ""
     if value is None and remark is None and not by_grade:
         return None
     found: dict[str, Any] = {"key": key, "value": value, "remarks": remark}
@@ -283,13 +284,13 @@ def mapped(answer: dict[str, Any], payload: CompanyReadBenefitsJob) -> tuple[dic
     if not any("byGrade" in b for b in benefits):
         grades = []  # no value differs by grade: no grades to add to the company's
     steps = [
-        s
+        step
         for key, entries in _gathered(answer.get("preOffer") or [], step_keys).items()
-        if (s := _step(key, labels[key], entries, notes)) is not None
+        if (step := _step(key, labels[key], entries, notes)) is not None
     ]
     placed = [t for b in benefits for t in (b["value"] or "", b["remarks"] or "")]
     placed += [x["value"] for b in benefits for x in b.get("byGrade", [])]
-    placed += [s["remarks"] or "" for s in steps]
+    placed += [step["remarks"] or "" for step in steps]
     not_placed: list[str] = []
     for said in answer.get("notPlaced") or []:
         n = _one_line(said) if isinstance(said, str) else ""

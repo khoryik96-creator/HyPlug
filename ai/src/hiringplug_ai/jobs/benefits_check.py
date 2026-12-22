@@ -117,9 +117,9 @@ def _facts(segment: str, salary: bool) -> list[tuple[str, float, str | None]]:
         ]
     found.sort(key=lambda f: f[0])
     out: list[tuple[str, float, str | None]] = []
-    for _, said, n, unit in found:
-        if n >= 0 and (said, n, unit) not in out:
-            out.append((said, n, unit))
+    for _, said, n, kind in found:
+        if n >= 0 and (said, n, kind) not in out:
+            out.append((said, n, kind))
     return out
 
 

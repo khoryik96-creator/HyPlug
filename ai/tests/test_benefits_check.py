@@ -93,5 +93,5 @@ def test_a_range_summing_up_tiers_does_not_count_as_reading_the_last_tier() -> N
     leave["remarks"] = "Below 2 years: 14 days; 2 to 5 years: 16 days"
     got = missing(text, {"benefits": [leave], "preOffer": [], "notPlaced": []})
     assert got == ["20 days in \u201c- Above 5 yrs: 20 days\u201d"]
-    leave["remarks"] += "; above 5 years: 20 days"
+    leave["remarks"] = "Below 2 years: 14 days; 2 to 5 years: 16 days; above 5 years: 20 days"
     assert missing(text, {"benefits": [leave], "preOffer": [], "notPlaced": []}) == []
