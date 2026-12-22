@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JobAdder Waiting list: edit a record, leave some out (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/waiting-list-edit (its web half first on claude/waiting-list-edit-web)
+- Touches: jobadder module (waiting list, release rules, a new migration), contracts/modules/jobadder.yaml, web/src/components/jobadder/Waiting*, MakeLive, Settings › JobAdder import
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: on the Waiting list, edit what a company, contact, job or placement comes in with, and take records out one by one or many at once (kept in the archive, can be put back), respected by Make live and hp jobadder-release and by a newer JobAdder upload. Tests, review, PR, merge when green.
+
 ### Recorded calls read faster (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/faster-calls
