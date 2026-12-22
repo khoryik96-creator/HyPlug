@@ -2,9 +2,9 @@ package companion
 
 // The pool of page samples a fix is made from and checked on (1.255.0): for
 // each read a few pages it failed on, was rescued on by the companion's own
-// fallback, and worked on, 14 days at most, the same page once. One page is
-// how the 19 December 2026 suggestion went wrong; several, and one that
-// works, show what a fix would do.
+// fallback, and worked on, the same page once, for 14 days after it was last
+// seen. One page is how the 19 December 2026 suggestion went wrong; several,
+// and one that works, show what a fix would do.
 
 import (
 	"context"

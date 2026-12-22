@@ -84,13 +84,30 @@ func (s *Service) decide(ctx context.Context, tx pgx.Tx, fix Fix, decision strin
 		if fix.Status != FixApplied {
 			return refuse("Only an applied fix, or one being tried, can be undone.")
 		}
-		n, err := store.New(tx).RemoveOverrides(ctx, fix.ID)
+		n, err := s.undo(ctx, tx, fix)
 		if err != nil {
 			return err
 		}
 		return s.finish(ctx, tx, fix, FixUndone, "", "companion_fix.undone", map[string]any{"places": n})
 	}
 	return apperr.Validation(apperr.FieldErrors{{Field: "decision", Message: "is apply, dismiss or undo"}})
+}
+
+// undo takes an applied fix's places back (how many), and forgets the pages
+// read with it: what it read there may be wrong, and the next fix is checked
+// on what the pages that worked were read as.
+func (s *Service) undo(ctx context.Context, tx pgx.Tx, fix Fix) (int64, error) {
+	q := store.New(tx)
+	places := make([]string, len(fix.Changes))
+	for i, c := range fix.Changes {
+		places[i] = c.Key
+	}
+	if fix.DecidedAt != nil {
+		if err := q.ForgetReadWith(ctx, store.ForgetReadWithParams{Since: *fix.DecidedAt, Places: places}); err != nil {
+			return 0, err
+		}
+	}
+	return q.RemoveOverrides(ctx, fix.ID)
 }
 
 // finish gives a fix its decided status, as the transaction's user, audited.

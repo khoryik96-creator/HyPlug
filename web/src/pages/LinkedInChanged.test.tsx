@@ -153,6 +153,7 @@ describe("LinkedIn changed <read>, for owners and admins", () => {
 
   it("is about a read that keeps failing, not one that failed once", () => {
     expect(changedReads(overview([], [{ ...failing, worked: 40, failed: 4 }]))).toEqual([]);
+    expect(changedReads(overview([], [{ ...failing, worked: 16, failed: 4 }]))).toHaveLength(1); // LinkedIn changes a page for some people first
     expect(changedReads(overview([], [{ ...failing, worked: 0, failed: 2 }]))).toEqual([]);
     expect(changedReads(overview([], [{ ...failing, worked: 3, failed: 3 }]))).toHaveLength(1);
   });

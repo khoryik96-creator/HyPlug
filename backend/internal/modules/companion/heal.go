@@ -114,23 +114,22 @@ func (s *Service) setAside(ctx context.Context, tx pgx.Tx) error {
 
 // undoStopped undoes the applied fixes the companions kept falling back from.
 func (s *Service) undoStopped(ctx context.Context, tx pgx.Tx) error {
-	q := store.New(tx)
-	rows, err := q.AppliedOutcomes(ctx)
+	rows, err := store.New(tx).AppliedFixes(ctx)
 	if err != nil {
 		return err
 	}
 	for _, r := range rows {
-		var out Outcome
-		if err := json.Unmarshal(r.Outcome, &out); err != nil {
+		fix, err := fixOf(r)
+		if err != nil {
 			return err
 		}
-		if !StoppedWorking(out) {
+		if !StoppedWorking(fix.Outcome) {
 			continue
 		}
-		if _, err := q.RemoveOverrides(ctx, r.ID); err != nil {
+		if _, err := s.undo(ctx, tx, fix); err != nil {
 			return err
 		}
-		if err := s.finish(ctx, tx, Fix{ID: r.ID, Read: r.Read}, FixUndone, ReasonStopped, "companion_fix.undone_auto", outcomeCounts(out)); err != nil {
+		if err := s.finish(ctx, tx, fix, FixUndone, ReasonStopped, "companion_fix.undone_auto", outcomeCounts(fix.Outcome)); err != nil {
 			return err
 		}
 	}
@@ -161,7 +160,7 @@ func (s *Service) askFailing(ctx context.Context, tx pgx.Tx, tenantID string) er
 	fixes := make([]FixBrief, len(rows))
 	for i, r := range rows {
 		fixes[i] = FixBrief{Read: r.Read, Origin: r.Origin, Status: r.Status, AskedAt: r.AskedAt, DecidedAt: r.DecidedAt,
-			ByOwner: r.DecidedBy != nil && *r.DecidedBy != authz.SystemUserID}
+			ByOwner: r.DecidedBy != nil && *r.DecidedBy != authz.SystemUserID && (r.Reason == nil || *r.Reason != ReasonReplaced)}
 	}
 	for _, r := range failing {
 		if !HealDue(FailingRead{Read: r.Read, Worked: int(r.Worked), Failed: int(r.Failed), LastFailedAt: r.LastFailedAt, Pages: int(r.Pages)}, fixes, s.now()) {

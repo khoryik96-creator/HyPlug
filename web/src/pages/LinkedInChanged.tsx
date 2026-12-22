@@ -33,8 +33,8 @@ function shown(f: Fix): boolean {
   return takenBack && Boolean(f.decidedAt) && Date.now() - new Date(f.decidedAt ?? "").getTime() < SAID_FOR;
 }
 
-/** A read LinkedIn's change broke: failed 3 times or more, at least as often as it worked, with a sample kept. */
-const broken = (r: Read) => Boolean(r.sampleAt) && r.failed >= 3 && r.failed >= r.worked;
+/** A read LinkedIn's change broke: failed 3 times or more, at least one time in 5 (some people see it first), with a sample kept. */
+const broken = (r: Read) => Boolean(r.sampleAt) && r.failed >= 3 && r.failed * 5 >= r.worked + r.failed;
 
 const NO_SAFE_FIX = "No safe fix found — copy the page sample for a developer.";
 

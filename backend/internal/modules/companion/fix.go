@@ -294,7 +294,7 @@ func (s *Service) fixSuggested(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		sure, unsure := fix.Evidence.Settle(fix.Changes)
 		params.Confidence, note = &sure, unsure
 		if fix.Origin == OriginAuto {
-			if note, err = s.waitsFor(ctx, tx, fix.Changes, unsure); err != nil {
+			if note, err = s.waitsFor(ctx, tx, fix, unsure); err != nil {
 				return err
 			}
 		}

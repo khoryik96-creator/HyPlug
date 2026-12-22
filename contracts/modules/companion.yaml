@@ -627,7 +627,7 @@ components:
         read: { type: string, pattern: '^[a-z][a-z_]{1,39}$' }
         worked: { type: integer, minimum: 0, maximum: 1000000000 }
         failed: { type: integer, minimum: 0, maximum: 1000000000 }
-        fellBack: { type: integer, minimum: 0, maximum: 1000000000, description: The companion's own way worked where the fix did not. }
+        fellBack: { type: integer, minimum: 0, maximum: 1000000000, description: "Wrong with the fix, right the companion's own way. A page that did not need the fix counts in none of these." }
     CompanionPageSample:
       type: object
       required: [read, companionVersion, keys, nodes, cut, keptAt]

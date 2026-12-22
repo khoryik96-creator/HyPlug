@@ -26,14 +26,20 @@ DELETE FROM companion_heal_sample WHERE id IN (
 -- name: ForgetOldPool :exec
 DELETE FROM companion_heal_sample WHERE kept_at < now() - interval '14 days';
 
+-- name: ForgetReadWith :exec
+-- Pages read since a fix now taken back was applied: what its places found there may be wrong, and the next fix would be
+-- checked on it.
+DELETE FROM companion_heal_sample
+ WHERE kind <> 'failed' AND kept_at >= sqlc.arg(since)::timestamptz AND found ?| @places::text[];
+
 -- name: PoolSamples :many
 SELECT id, companion_version, kind, nodes, keys, found, cut, reported_by, kept_at FROM companion_heal_sample
  WHERE read = @read AND kept_at >= now() - interval '14 days'
  ORDER BY kept_at DESC, id DESC;
 
 -- name: FailingReads :many
--- Today's and yesterday's reads by companion version that failed 3 times or more and at least as often as they worked,
--- with how many different pages kept in the last day show it.
+-- Today's and yesterday's reads by companion version that failed 3 times or more and at least one time in 5 (domain_heal.go,
+-- healShare), with how many different pages kept in the last day show it.
 SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed,
        max(r.last_failed_at)::timestamptz AS last_failed_at,
        (SELECT count(*) FROM companion_heal_sample s
@@ -41,7 +47,7 @@ SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.fail
   FROM companion_read r
  WHERE r.day >= current_date - 1
  GROUP BY r.read, r.companion_version
-HAVING sum(r.failed) >= 3 AND sum(r.failed) >= sum(r.worked) AND max(r.last_failed_at) IS NOT NULL
+HAVING sum(r.failed) >= 3 AND sum(r.failed) * 5 >= sum(r.worked) + sum(r.failed) AND max(r.last_failed_at) IS NOT NULL
  ORDER BY sum(r.failed) DESC, r.read, r.companion_version DESC;
 
 -- name: ReadRates :many
@@ -77,7 +83,7 @@ RETURNING mode, version;
 
 -- name: HealFixes :many
 -- What the rules look at: every fix being made, ready or tried, and those of the last 8 days.
-SELECT id, read, origin, status, asked_at, decided_at, decided_by FROM companion_fix
+SELECT id, read, origin, status, asked_at, decided_at, decided_by, reason FROM companion_fix
  WHERE status IN ('suggesting', 'ready', 'trial') AND asked_at >= now() - interval '30 days'
     OR asked_at >= now() - interval '8 days' OR decided_at >= now() - interval '8 days'
  ORDER BY asked_at DESC, id;
@@ -107,8 +113,16 @@ SELECT id, status, outcome FROM companion_fix WHERE id = ANY(@ids::text[]) AND s
 -- name: SetOutcome :exec
 UPDATE companion_fix SET outcome = @outcome::jsonb WHERE id = @id;
 
--- name: AppliedOutcomes :many
-SELECT id, read, outcome FROM companion_fix WHERE status = 'applied' ORDER BY id;
+-- name: AppliedFixes :many
+SELECT * FROM companion_fix WHERE status = 'applied' ORDER BY id;
+
+-- name: RefusedChanges :many
+-- What the fixes of a read changed that an owner or admin dismissed, stopped or undid in the last 30 days (not one
+-- a newer fix they applied replaced).
+SELECT changes FROM companion_fix
+ WHERE read = @read AND status IN ('dismissed', 'rolled_back', 'undone') AND decided_by <> sqlc.arg(system)::text
+   AND reason IS DISTINCT FROM sqlc.arg(replaced)::text AND decided_at >= now() - interval '30 days'
+ ORDER BY decided_at DESC, id LIMIT 20;
 
 -- name: StampBase :exec
 UPDATE companion_page_override SET base = @base::jsonb WHERE key = @key AND base IS NULL;

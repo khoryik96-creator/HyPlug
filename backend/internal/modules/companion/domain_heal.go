@@ -25,7 +25,8 @@ const (
 
 // The limits of healing by itself.
 const (
-	healFailures   = 3                  // a read failed this often today and yesterday, at least as often as it worked,
+	healFailures   = 3                  // a read failed this often today and yesterday,
+	healShare      = 5                  // at least one read in so many (LinkedIn often changes a page for some people first),
 	healRecent     = 2 * time.Hour      // the last time within this,
 	healPages      = 2                  // and this many different pages show it (kept in the last day)
 	healAskEvery   = 24 * time.Hour     // one ask a day for a read, and none within a day of one taken back
@@ -46,6 +47,7 @@ const (
 	NoteOneDay     = "One person saw this on one day only."
 	NoteNoWorking  = "No page where this read worked was there to check it on."
 	NoteUnsure     = "Not sure enough to try by itself."
+	NoteRefused    = "An owner or admin said no to this same fix before: apply it yourself or dismiss it."
 	NoteOther      = "Another fix is being tried."
 	NoteCompanion  = "Update the companion to 1.26.0 to let HyPlug try fixes."
 	NoteSuggest    = "HyPlug is set not to try fixes by itself."
@@ -186,6 +188,14 @@ func WaitsFor(file PageLocations, changes []FixChange, unsure, mode string, capa
 	return ""
 }
 
+// SaidNoTo reports whether a fix gives a place exactly what one an owner or
+// admin dismissed, stopped or undid gave it.
+func SaidNoTo(changes, refused []FixChange) bool {
+	return slices.ContainsFunc(changes, func(c FixChange) bool {
+		return slices.ContainsFunc(refused, func(r FixChange) bool { return r.Key == c.Key && r.Value().Same(c.Value()) })
+	})
+}
+
 // FailingRead is a read that failed lately: today's and yesterday's counts,
 // when last, and how many different pages show it.
 type FailingRead struct {
@@ -200,7 +210,7 @@ type FixBrief struct {
 	Read, Origin, Status string
 	AskedAt              time.Time
 	DecidedAt            *time.Time
-	ByOwner              bool // an owner or admin decided it
+	ByOwner              bool // an owner or admin decided it (not one a newer fix they applied replaced)
 }
 
 func (f FixBrief) decidedWithin(d time.Duration, now time.Time) bool {
@@ -211,7 +221,7 @@ func (f FixBrief) decidedWithin(d time.Duration, now time.Time) bool {
 // it keeps failing, on more than one page, and nothing is being done about
 // it, was just tried, or was said no to. The agency's choice is checked first.
 func HealDue(r FailingRead, fixes []FixBrief, now time.Time) bool {
-	if r.Failed < healFailures || r.Failed < r.Worked || now.Sub(r.LastFailedAt) > healRecent || r.Pages < healPages {
+	if r.Failed < healFailures || r.Failed*healShare < r.Worked+r.Failed || now.Sub(r.LastFailedAt) > healRecent || r.Pages < healPages {
 		return false
 	}
 	asked := 0
@@ -248,7 +258,8 @@ func Paused(read string, fixes []FixBrief, now time.Time) bool {
 }
 
 // ReadOutcome is how a read went with a fix: worked with it, failed, or fell
-// back to the companion's own way (the fix did not work, its own did).
+// back to the companion's own way (wrong with the fix, right without it). A
+// page that did not need the fix counts in none of them.
 type ReadOutcome struct {
 	Worked   int `json:"worked"`
 	Failed   int `json:"failed"`
