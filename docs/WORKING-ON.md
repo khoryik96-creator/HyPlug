@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### A client link can carry any of the candidate's CVs (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/client-link-any-cv
+- Touches: shortlists module, cvformats/client.go, internal/app/shortlist_adapters.go, web/src/components/shortlists, web/src/pages/ClientShortlistPage.tsx
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: the picker on Share with client offers every CV (made by HyPlug, edited, uploaded), says what each one shows (name, email, phone, salary), and the client's page opens it. Tests, screenshots, review, PR, merge when green.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
