@@ -15,7 +15,7 @@ from typing import Any
 
 import httpx
 
-from . import KEY_REFUSED, TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
+from . import KEY_REFUSED, TIMED_OUT, Completion, CutOffError, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText, chat_chunks
 
@@ -76,14 +76,15 @@ class Qwen:
             usage = data.get("usage") or {}
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ProviderError("the AI provider's answer could not be read") from exc
-        if choice.get("finish_reason") == "length":
-            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
-        return Completion(
+        done = Completion(
             text=str(text or "").strip(),
             model=str(data.get("model") or self.model),
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
         )
+        if choice.get("finish_reason") == "length":
+            raise CutOffError(done)
+        return done
 
     def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
         """As complete, the text handed to on_text as it is written (stream.py)."""
@@ -126,14 +127,15 @@ class Qwen:
             ),
             self.sleep,
         )
-        if finish == "length":
-            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
-        return Completion(
+        done = Completion(
             text=text.strip(),
             model=model or self.model,
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
         )
+        if finish == "length":
+            raise CutOffError(done)
+        return done
 
 
 def _code(response: httpx.Response) -> str:

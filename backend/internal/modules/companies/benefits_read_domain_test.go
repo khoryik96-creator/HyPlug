@@ -1,6 +1,7 @@
 package companies
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestCleanBenefitsReadKeepsOnlyTheTemplatesItems(t *testing.T) {
 			{Key: "dental_optical", Value: ptr("   "), Remarks: nil},
 		},
 		PreOffer:  []FoundStep{{Key: "background_check", Applies: &yes}, {Key: "payslips"}, {Key: "nope", Applies: &yes}},
-		NotPlaced: []string{"Free parking", "free  parking", " ", strings.Repeat("x", 300)},
+		NotPlaced: []string{"Free parking", "free  parking", " ", strings.Repeat("x", notPlacedChars+100)},
 	}
 	got := CleanBenefitsRead(in, map[string]bool{"annual_leave": true, "medical": true, "dental_optical": true}, map[string]bool{"background_check": true, "payslips": true})
 	assert.Equal(t, []string{"Executive", "Manager"}, got.Grades, "each grade once, as read first")
@@ -44,5 +45,41 @@ func TestCleanBenefitsReadOfNothingIsEmptyLists(t *testing.T) {
 	assert.NotNil(t, got.Benefits)
 	assert.NotNil(t, got.PreOffer)
 	assert.NotNil(t, got.NotPlaced)
+	assert.NotNil(t, got.CheckThese)
 	assert.Zero(t, got.Found())
+}
+
+// A handbook's probation, notice and statutory notes are more than ten:
+// the eleventh and later were dropped without a word (1.254.1).
+func TestCleanBenefitsReadKeepsEveryFactNotPlacedTheWorkerKept(t *testing.T) {
+	var many []string
+	for i := range 25 {
+		many = append(many, fmt.Sprintf("Fact %d not placed", i+1))
+	}
+	got := CleanBenefitsRead(BenefitsRead{NotPlaced: many}, nil, nil)
+	assert.Len(t, got.NotPlaced, 25)
+	long := "Notice period after confirmation: 1 month (Executive), 2 months (Manager), 3 months (Senior Manager); " +
+		"during probation 2 weeks' written notice or salary in lieu, by either party"
+	got = CleanBenefitsRead(BenefitsRead{NotPlaced: []string{long + "; " + long}}, nil, nil)
+	assert.Equal(t, long+"; "+long, got.NotPlaced[0], "a fact of 300 characters is kept whole")
+}
+
+// What the reader's own check found is kept for the recruiter: on one line,
+// each once, within limits.
+func TestCleanBenefitsReadKeepsWhatToCheck(t *testing.T) {
+	in := BenefitsRead{CheckThese: []string{
+		"RM600 in \u201cDental: RM400 p.a. single / RM600 p.a. married\u201d", "rm600  in \u201cdental: rm400 p.a. single / rm600 p.a. married\u201d",
+		"  ", "13% in\n\u201cEPF: employer 13%\u201d", strings.Repeat("y", checkChars+50),
+	}}
+	got := CleanBenefitsRead(in, nil, nil)
+	if assert.Len(t, got.CheckThese, 3) {
+		assert.Equal(t, "RM600 in \u201cDental: RM400 p.a. single / RM600 p.a. married\u201d", got.CheckThese[0])
+		assert.Equal(t, "13% in \u201cEPF: employer 13%\u201d", got.CheckThese[1])
+		assert.Len(t, []rune(got.CheckThese[2]), checkChars)
+	}
+	var lots []string
+	for i := range checksMax + 5 {
+		lots = append(lots, fmt.Sprintf("RM%d in a line", i))
+	}
+	assert.Len(t, CleanBenefitsRead(BenefitsRead{CheckThese: lots}, nil, nil).CheckThese, checksMax)
 }

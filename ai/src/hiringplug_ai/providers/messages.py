@@ -11,7 +11,7 @@ from typing import Any
 import anthropic
 import httpx2
 
-from . import KEY_REFUSED, TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
+from . import KEY_REFUSED, TIMED_OUT, Completion, CutOffError, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText
 
@@ -110,16 +110,27 @@ class Messages:
             )
         if message.stop_reason == "refusal":
             raise ProviderError("the AI declined to answer this request")
-        if message.stop_reason == "max_tokens":
-            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
         text = "".join(block.text for block in message.content if block.type == "text")
         usage = message.usage
-        return Completion(
+        done = Completion(
             text=text.strip(),
             model=str(message.model or model),
-            input_tokens=int(usage.input_tokens or 0),
+            input_tokens=_input_tokens(usage),
             output_tokens=int(usage.output_tokens or 0),
         )
+        if message.stop_reason == "max_tokens":
+            raise CutOffError(done)
+        return done
+
+
+def _input_tokens(usage: Any) -> int:
+    """The whole prompt: input_tokens leaves out the part read from or written
+    to the prompt cache (DeepSeek caches every prompt it has seen), which
+    counted too little of the AI's use (1.254.1)."""
+    return sum(
+        int(getattr(usage, name, 0) or 0)
+        for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    )
 
 
 def _no_credit(exc: anthropic.APIStatusError) -> bool:

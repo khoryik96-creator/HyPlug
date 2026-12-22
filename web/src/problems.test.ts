@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 import { api, ApiError } from "./api/client";
@@ -91,6 +93,10 @@ describe("problems people hit", () => {
     reportCompanionFailure("cancel", "The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.", "1.20.1"); // the read it stops is told already
     expect(post).toHaveBeenCalledTimes(1);
     expect(companionFailure("LinkedIn did not finish loading. Check again.")).toBe("not_loaded");
+    // The companion's own words for a page LinkedIn changed (Find HR, Job leads).
+    const worker = readFileSync("../extension/linkedin-companion/worker.js", "utf8"); // tests run in web/
+    const changed = /"(The page loaded, but LinkedIn has changed [^"]+)"/.exec(worker)?.[1] ?? "";
+    expect(companionFailure(changed)).toBe("not_read");
     expect(companionFailure("The companion stopped. Try again.")).toBe("stopped");
     expect(companionFailure("The LinkedIn companion did not answer. Check the LinkedIn tab, then try again.")).toBe("no_answer");
   });

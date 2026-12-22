@@ -95,7 +95,7 @@ export function reportProblem(kind: ProblemKind, error: unknown, componentStack?
 
 /** How a companion read failed, from its message; null when it is no failure (a sign-in page, the person stopped it, a choice to make). */
 export function companionFailure(message: string): CompanionFailure | null {
-  if (/could not be read/i.test(message)) return "not_read";
+  if (/could not be read|LinkedIn has changed how it shows/i.test(message)) return "not_read";
   if (/did not finish loading/i.test(message)) return "not_loaded";
   if (/^The companion stopped/i.test(message)) return "stopped";
   if (/did not answer/i.test(message)) return "no_answer";

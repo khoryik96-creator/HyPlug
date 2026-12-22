@@ -2930,7 +2930,7 @@ class CompanyBenefitGrade(BaseModel):
         extra="forbid",
     )
     grade: Annotated[str, Field(max_length=60, min_length=1)]
-    value: Annotated[str, Field(description="e.g. 18 days.", max_length=1000, min_length=1)]
+    value: Annotated[str, Field(description="e.g. 18 days.", max_length=4000, min_length=1)]
 
 
 class CompanyPreOfferStep(BaseModel):
@@ -12111,7 +12111,6 @@ class TodayKind(StrEnum):
     feedback_due = "feedback_due"
     automation_approval = "automation_approval"
     lead_follow_up = "lead_follow_up"
-    waiting = "waiting"
     possible_match = "possible_match"
 
 
@@ -13098,8 +13097,8 @@ class CompanyBenefitFound(BaseModel):
     key: Annotated[
         str, Field(description="The item's key in the company_benefits list.", max_length=100, min_length=1)
     ]
-    value: Annotated[str | None, Field(max_length=1000)] = None
-    remarks: Annotated[str | None, Field(max_length=2000)] = None
+    value: Annotated[str | None, Field(max_length=4000)] = None
+    remarks: Annotated[str | None, Field(max_length=8000)] = None
     byGrade: Annotated[list[CompanyBenefitGrade] | None, Field(max_length=12)] = None
 
 
@@ -13116,6 +13115,12 @@ class CompanyBenefitsReadJob(BaseModel):
     benefits: list[CompanyBenefitFound]
     preOffer: list[CompanyPreOfferFound]
     notPlaced: list[str]
+    checkThese: Annotated[
+        list[str] | None,
+        Field(
+            description="What the worker's check of the AI's answer against the text found to look at (left out: nothing)."
+        ),
+    ] = None
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
@@ -13130,9 +13135,9 @@ class CompanyBenefit(BaseModel):
     ]
     label: Annotated[str, Field(max_length=100, min_length=1)]
     value: Annotated[
-        str | None, Field(description="e.g. 18 days, rising to 21 after 3 years.", max_length=1000)
+        str | None, Field(description="e.g. 18 days, rising to 21 after 3 years.", max_length=4000)
     ]
-    remarks: Annotated[str | None, Field(description="Remarks or clauses.", max_length=2000)]
+    remarks: Annotated[str | None, Field(description="Remarks or clauses.", max_length=8000)]
     byGrade: Annotated[
         list[CompanyBenefitGrade] | None,
         Field(
@@ -15755,6 +15760,12 @@ class CompanyBenefitsReading(BaseModel):
         list[str],
         Field(
             description="Things the text says that fit no item of the template, to show the recruiter (never saved)."
+        ),
+    ]
+    checkThese: Annotated[
+        list[str],
+        Field(
+            description="What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         ),
     ]
     createdAt: AwareDatetime
