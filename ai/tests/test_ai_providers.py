@@ -165,7 +165,7 @@ def test_busy_after_three_tries() -> None:
 @pytest.mark.parametrize(
     ("response", "wanted"),
     [
-        (error(401), "refused the API key"),
+        (error(401), "AI key was refused"),
         (
             error(
                 400, {"type": "error", "error": {"type": "x", "message": "Your credit balance is too low"}}
@@ -252,7 +252,7 @@ def test_chatgpt_without_credit_is_not_tried_again() -> None:
 @pytest.mark.parametrize(
     ("response", "wanted"),
     [
-        (httpx.Response(401, json={"error": {"message": KEY}}), "refused the API key"),
+        (httpx.Response(401, json={"error": {"message": KEY}}), "AI key was refused"),
         (httpx.Response(404, json={"error": {"code": "model_not_found"}}), "does not offer the model"),
         (httpx.Response(200, json={"status": "incomplete", "output": []}), "cut off"),
     ],

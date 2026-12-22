@@ -112,7 +112,7 @@ def test_a_server_error_is_never_sent_twice() -> None:
     [
         (
             httpx.Response(401, json={"error": {"code": "invalid_api_key", "message": KEY}}),
-            "refused the API key",
+            "AI key was refused",
         ),
         (httpx.Response(400, json={"error": {"code": "Arrearage", "message": KEY}}), "no credit"),
         (

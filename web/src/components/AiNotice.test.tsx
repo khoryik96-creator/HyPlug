@@ -40,6 +40,19 @@ describe("the notice when the AI is not answering", () => {
     expect(screen.queryByRole("link", { name: "Check the AI provider" }), "only for those who manage it").toBeNull();
   });
 
+  // 1.252.5: a refused key is not fixed by waiting; everyone is told who fixes it, and where.
+  it("says a refused key stops the AI until it is fixed, linking where", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ ...down, message: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)" }));
+    renderWithClient(<AiNotice permissions={["aiproviders:manage"]} />);
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("AI 1 is not working");
+    expect(notice.textContent).toContain("Your company's AI key was refused (an owner or admin can fix it in Settings > AI provider).");
+    expect(notice.textContent).toContain("will not work until it is fixed.");
+    expect(notice.textContent).not.toContain("try again later");
+    expect(screen.getByRole("link", { name: "Settings > AI provider" }).getAttribute("href")).toBe("#/ai-provider");
+    expect(screen.queryByRole("link", { name: "Check the AI provider" }), "said once").toBeNull();
+  });
+
   it("gives those who manage the AI provider a link to it", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(down));
     renderWithClient(<AiNotice permissions={["aiproviders:manage"]} />);

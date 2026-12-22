@@ -31,10 +31,23 @@ DELETE FROM ai_provider WHERE provider = @provider;
 -- name: GetChoice :one
 SELECT provider FROM ai_provider_choice;
 
+-- switched_from: what the company used before it was switched to a newly
+-- saved provider automatically (undone if that key's check fails); NULL when
+-- it chose itself.
 -- name: SetChoice :exec
-INSERT INTO ai_provider_choice (tenant_id, provider, updated_by)
-VALUES (app_current_tenant(), @provider, app_current_user())
-ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, updated_by = excluded.updated_by, updated_at = now();
+INSERT INTO ai_provider_choice (tenant_id, provider, switched_from, updated_by)
+VALUES (app_current_tenant(), @provider, sqlc.narg(switched_from), app_current_user())
+ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, switched_from = excluded.switched_from,
+  updated_by = excluded.updated_by, updated_at = now();
+
+-- What the company used before it was switched to @provider automatically,
+-- if it still uses it and has not confirmed it (no row: it uses another).
+-- name: GetSwitchedFrom :one
+SELECT switched_from FROM ai_provider_choice WHERE provider = @provider;
+
+-- A key that passed its check keeps the switch to it.
+-- name: KeepSwitch :exec
+UPDATE ai_provider_choice SET switched_from = NULL WHERE provider = @provider AND switched_from IS NOT NULL;
 
 -- The AI worker's word on the provider: it answered, or why it did not.
 -- failing_since is when the failures began (cleared by an answer).

@@ -65,6 +65,29 @@ func (q *Queries) GetProvider(ctx context.Context, provider string) (GetProvider
 	return i, err
 }
 
+const getSwitchedFrom = `-- name: GetSwitchedFrom :one
+SELECT switched_from FROM ai_provider_choice WHERE provider = $1
+`
+
+// What the company used before it was switched to @provider automatically,
+// if it still uses it and has not confirmed it (no row: it uses another).
+func (q *Queries) GetSwitchedFrom(ctx context.Context, provider string) (*string, error) {
+	row := q.db.QueryRow(ctx, getSwitchedFrom, provider)
+	var switched_from *string
+	err := row.Scan(&switched_from)
+	return switched_from, err
+}
+
+const keepSwitch = `-- name: KeepSwitch :exec
+UPDATE ai_provider_choice SET switched_from = NULL WHERE provider = $1 AND switched_from IS NOT NULL
+`
+
+// A key that passed its check keeps the switch to it.
+func (q *Queries) KeepSwitch(ctx context.Context, provider string) error {
+	_, err := q.db.Exec(ctx, keepSwitch, provider)
+	return err
+}
+
 const listProviders = `-- name: ListProviders :many
 
 SELECT provider, model, sealed_key, key_hint, check_status, check_message, checked_at, updated_at
@@ -234,12 +257,21 @@ func (q *Queries) SaveProvider(ctx context.Context, arg SaveProviderParams) erro
 }
 
 const setChoice = `-- name: SetChoice :exec
-INSERT INTO ai_provider_choice (tenant_id, provider, updated_by)
-VALUES (app_current_tenant(), $1, app_current_user())
-ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, updated_by = excluded.updated_by, updated_at = now()
+INSERT INTO ai_provider_choice (tenant_id, provider, switched_from, updated_by)
+VALUES (app_current_tenant(), $1, $2, app_current_user())
+ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, switched_from = excluded.switched_from,
+  updated_by = excluded.updated_by, updated_at = now()
 `
 
-func (q *Queries) SetChoice(ctx context.Context, provider string) error {
-	_, err := q.db.Exec(ctx, setChoice, provider)
+type SetChoiceParams struct {
+	Provider     string
+	SwitchedFrom *string
+}
+
+// switched_from: what the company used before it was switched to a newly
+// saved provider automatically (undone if that key's check fails); NULL when
+// it chose itself.
+func (q *Queries) SetChoice(ctx context.Context, arg SetChoiceParams) error {
+	_, err := q.db.Exec(ctx, setChoice, arg.Provider, arg.SwitchedFrom)
 	return err
 }

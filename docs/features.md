@@ -1074,7 +1074,21 @@ the panel takes the whole width).
   key and model, the server's own
   provider, or off. Each provider keeps its key and model, so switching back
   and forth needs no retyping; saving a key sends the provider a tiny request
-  and shows whether it works (key refused, no credit, unknown model...). Keys
+  and shows whether it works (key refused, no credit, unknown model...).
+  Guardrails (1.252.5): a key that cannot be the provider's is refused when
+  saved, before any AI call (`AI_PROVIDER_KEY_FORMAT`: DeepSeek, ChatGPT and
+  Qwen keys start with `sk-`, Claude's with `sk-ant-`; letters, digits, `-`
+  and `_` only, at least 20 characters; another provider's key or an admin
+  key named as such; exact lengths are not checked, as providers change
+  them). A provider whose latest check failed cannot be chosen
+  (`AI_PROVIDER_CHECK_FAILED`). A company with no AI in use is switched to a
+  newly saved provider while its key is checked (`ai_provider_choice.switched_from`
+  keeps what it had): a failed check switches it back, with an
+  `aiprovider.chosen` audit entry, and a passing one keeps it; a check of a
+  key replaced meanwhile changes nothing. A check of the provider in use also
+  counts as its latest call for the outage notice. A refused key reads the
+  same everywhere (`providers.KEY_REFUSED`), and the app links "Settings > AI
+  provider" in it wherever the AI is used. Keys
   are sealed (AES-256-GCM, `HP_AI_KEYS_SECRET`) when saved, never shown again
   (only the last four characters), never logged or audited, and opened only by
   the AI worker. The calls follow CV Studio's provider layer: Claude and

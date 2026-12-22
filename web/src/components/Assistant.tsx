@@ -7,6 +7,7 @@ import { loadApplications } from "../api/applications";
 import { assistantAnswersKey, assistantKey, candidateApplicationsKey } from "../api/keys";
 import { ASSISTANT_KIND, formatWhen } from "../labels";
 import { AdText } from "./AdText";
+import { AiError } from "./AiError";
 import { PlainCatchUp, ReadLine } from "./CatchUp";
 import type { Sees } from "./catchUpParts";
 import { ErrorMessage } from "./ErrorMessage";
@@ -205,7 +206,7 @@ function AnswerItem({ a, about, startOpen }: { a: Answer; about: SubjectType; st
         <span className="muted small">{formatWhen(a.createdAt)}</span>
       </header>
       {a.status === "queued" && <p className="muted thinking" role="status">Thinking…</p>}
-      {a.status === "failed" && <p className="warning">No answer: {a.error}</p>}
+      {a.status === "failed" && <p className="warning">No answer: <AiError text={a.error} /></p>}
       {a.status === "done" && <AdText text={a.answer ?? ""} />}
       <footer className="answer-foot muted small">
         {a.kind === "catch_up" && a.read && <ReadLine read={a.read} />}

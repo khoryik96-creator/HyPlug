@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { AiProvider } from "./AiProvider";
 
 afterEach(() => {
@@ -55,7 +55,8 @@ describe("AI provider settings", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(sentBody(put)).toEqual({ model: "claude-opus-5-5", apiKey: "sk-ant-secret-5678" });
-    expect(await within(card).findByText("The AI provider refused the API key")).toBeTruthy();
+    expect((await within(card).findByText(/refused this key/)).textContent)
+      .toBe("Claude refused this key. Copy a working key from platform.claude.com, paste it below and save.");
     expect(within(card).getByLabelText("API key (saved: …5678)")).toHaveProperty("value", "");
     expect(screen.queryByText(/sk-ant-secret/)).toBeNull();
   });
@@ -91,5 +92,48 @@ describe("AI provider settings", () => {
     expect(within(card).queryByText("Not working")).toBeNull();
     expect(within(card).getByText(/so no key is checked/)).toBeTruthy();
   });
-});
 
+  // The owner asked whether a key "can be random digits" (1.252.5): no, and it is said at once, in words.
+  it("shows why a key that cannot be the provider's was refused, until it is changed", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
+    const said = "This doesn't look like a DeepSeek API key: they start with sk-. Copy it again from platform.deepseek.com > API keys.";
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("AI_PROVIDER_KEY_FORMAT", said, { fields: [{ field: "apiKey", message: said }] }, 422));
+    renderWithClient(<AiProvider />);
+    const card = await screen.findByRole("region", { name: "DeepSeek" });
+    const key = within(card).getByLabelText("API key");
+    fireEvent.change(key, { target: { value: "12345678" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain(said);
+    expect(key.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(key, { target: { value: "sk-" } });
+    expect(within(card).queryByRole("alert"), "gone once the key is changed").toBeNull();
+    expect(key.getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("says why a provider whose key failed its check cannot be chosen, and that it is not used", async () => {
+    const failed = state({
+      active: "server",
+      providers: [{ provider: "deepseek", model: "deepseek-v4-flash", keyHint: "…1234", updatedAt: "2026-12-22T00:00:00Z", check: { status: "failed",
+        message: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)", checkedAt: "2026-12-22T00:00:00Z" } },
+      { provider: "claude", model: "claude-opus-5-5", keyHint: "…5678", updatedAt: "2026-12-22T00:00:00Z", check: { status: "failed",
+        message: "the AI provider account has no credit left: top it up, or switch provider", checkedAt: "2026-12-22T00:00:00Z" } },
+      { provider: "openai", ...none }],
+    });
+    vi.spyOn(api, "GET").mockResolvedValue(ok(failed));
+    const refused = "DeepSeek refused this key when it was checked, so it cannot be used. "
+      + "Copy a working key from platform.deepseek.com > API keys, save it, then choose DeepSeek again.";
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("AI_PROVIDER_CHECK_FAILED", refused, undefined, 409));
+    renderWithClient(<AiProvider />);
+    const card = await screen.findByRole("region", { name: "DeepSeek" });
+    expect(within(card).getByText(/refused this key/).textContent)
+      .toBe("DeepSeek refused this key, so it is not used. Copy a working key from platform.deepseek.com, paste it below and save.");
+    expect(within(card).getByRole("link", { name: "platform.deepseek.com" }).getAttribute("href")).toBe("https://platform.deepseek.com/api_keys");
+    expect(within(card).getByText("Not working")).toBeTruthy();
+    const claude = screen.getByRole("region", { name: "Claude" });
+    expect(within(claude).getByText("The AI provider account has no credit left: top it up, or switch provider.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "DeepSeek" }));
+    expect((await screen.findByText(/cannot be used/)).textContent).toBe(refused);
+    expect(screen.getByRole("radio", { name: "Off" })).toHaveProperty("checked", true);
+  });
+});

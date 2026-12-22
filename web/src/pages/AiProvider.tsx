@@ -4,10 +4,11 @@
 // last four characters. Owners also choose whether the AI checks new CVs
 // against open jobs by itself, and how many a day.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Permission, type Schemas, unwrap } from "../api/client";
 import { assistantKey } from "../api/keys";
+import { ended, withoutSettingsPointer } from "../components/AiError";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatWhen } from "../labels";
 import { AiAutoCheck } from "./AiAutoCheck";
@@ -44,6 +45,9 @@ export function AiProvider({ permissions = [] }: { permissions?: Permission[] })
     onSuccess: saved,
   });
   const st = state.data;
+  // A company switched to a key that then failed its check is switched back: the assistant follows.
+  const active = st?.active;
+  useEffect(() => { if (active) void queryClient.invalidateQueries({ queryKey: assistantKey }); }, [active, queryClient]);
   return (
     <main className="ai-settings">
       <h2>AI provider</h2>
@@ -102,6 +106,8 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
     })),
     onSuccess: async (st) => { setKey(""); await onSaved(st); },
   });
+  // A key that cannot be this provider's is refused at once, saying why (the server's words).
+  const badKey = save.error instanceof ApiError && save.error.code === "AI_PROVIDER_KEY_FORMAT";
   const check = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/ai-providers/{aiProvider}/check", path)),
     onSuccess: onSaved,
@@ -118,7 +124,7 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
         <h3>{info.label}{info.maker !== info.label && <span className="muted small"> {info.maker}</span>}</h3>
         <Status entry={entry} active={active} />
       </div>
-      {entry.check?.status === "failed" && entry.check.message && <p className="warning small">{sentence(entry.check.message)}</p>}
+      {entry.check?.status === "failed" && <CheckFailed entry={entry} active={active} />}
       {entry.check?.status === "paused" && entry.check.message && <p className="muted small">{sentence(entry.check.message)}</p>}
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div className="field">
@@ -129,7 +135,8 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
         <div className="field">
           <label htmlFor={`${listId}-key`}>{hasKey ? `API key (saved: ${entry.keyHint ?? ""})` : "API key"}</label>
           <input id={`${listId}-key`} type="password" required={!hasKey} autoComplete="off" spellCheck={false} value={key} disabled={disabled}
-            onChange={(e) => { setKey(e.target.value); }} />
+            aria-invalid={badKey || undefined} aria-describedby={badKey ? `${listId}-error` : undefined}
+            onChange={(e) => { setKey(e.target.value); if (save.isError) save.reset(); }} />
         </div>
         <div className="row spread">
           <a href={info.keysAt} target="_blank" rel="noreferrer">Get a key</a>
@@ -150,8 +157,21 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
           </span>
         </div>
       </form>
-      <ErrorMessage error={save.error ?? check.error ?? remove.error} />
+      <div id={`${listId}-error`}><ErrorMessage error={save.error ?? check.error ?? remove.error} /></div>
     </section>
+  );
+}
+
+/** Why the key's check failed, plainly: a refused key says so, and where a working one comes from. */
+function CheckFailed({ entry, active }: { entry: Entry; active: boolean }) {
+  const info = PROVIDERS[entry.provider];
+  const why = withoutSettingsPointer(entry.check?.message ?? "the provider did not answer");
+  if (!why.includes("refused")) return <p className="warning small">{ended(sentence(why))}</p>;
+  return (
+    <p className="warning small">
+      {info.label} refused this key{active ? "" : ", so it is not used"}. Copy a working key from{" "}
+      <a href={info.keysAt} target="_blank" rel="noreferrer">{new URL(info.keysAt).host}</a>, paste it below and save.
+    </p>
   );
 }
 

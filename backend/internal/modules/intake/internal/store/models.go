@@ -49,10 +49,11 @@ type AiProvider struct {
 }
 
 type AiProviderChoice struct {
-	TenantID  string
-	Provider  string
-	UpdatedBy string
-	UpdatedAt time.Time
+	TenantID     string
+	Provider     string
+	UpdatedBy    string
+	UpdatedAt    time.Time
+	SwitchedFrom *string
 }
 
 type AiProviderStatus struct {

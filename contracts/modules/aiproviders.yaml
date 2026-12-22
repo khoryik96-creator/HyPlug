@@ -21,6 +21,18 @@ x-module:
     AI_PROVIDER_NO_KEY:
       status: 409
       description: That provider has no API key yet; save one first.
+    AI_PROVIDER_KEY_FORMAT:
+      status: 422
+      description: >-
+        The API key cannot be one of this provider's: digits only, spaces in it, far too short, not starting as its keys
+        do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider's key, or a key
+        that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved
+        and no AI is asked (1.252.5).
+    AI_PROVIDER_CHECK_FAILED:
+      status: 409
+      description: >-
+        That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it
+        cannot be chosen until a check passes. The message says why and what to do (1.252.5).
     AI_PAID_PAUSED:
       status: 409
       description: Paid AI is paused on this server (Settings > System, or HP_AI_PAID=off); no key is checked until it is back on.
@@ -60,6 +72,7 @@ paths:
       operationId: chooseAiProvider
       tags: [aiproviders]
       summary: Switch the AI provider the company uses
+      description: A provider needs a saved key (AI_PROVIDER_NO_KEY) whose latest check did not fail (AI_PROVIDER_CHECK_FAILED).
       x-permission: aiproviders:manage
       requestBody:
         required: true
@@ -84,6 +97,10 @@ paths:
       operationId: saveAiProvider
       tags: [aiproviders]
       summary: Save a provider's model and (new) API key, and check them
+      description: >
+        A key that cannot be one of the provider's (AI_PROVIDER_KEY_FORMAT) is refused at once, without asking
+        the AI. A company with no AI in use switches to the provider saved; if that key's check then fails, it
+        switches back (an aiprovider.chosen audit entry says so).
       x-permission: aiproviders:manage
       requestBody:
         required: true
@@ -100,6 +117,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/AiProviderConflict' }
+        '422': { $ref: '#/components/responses/AiProviderKeyFormat' }
     delete:
       operationId: removeAiProviderKey
       tags: [aiproviders]
@@ -153,7 +171,14 @@ paths:
 components:
   responses:
     AiProviderConflict:
-      description: Keys cannot be stored (AI_KEYS_NOT_SET_UP), or the provider has no key (AI_PROVIDER_NO_KEY).
+      description: >-
+        Keys cannot be stored (AI_KEYS_NOT_SET_UP), the provider has no key (AI_PROVIDER_NO_KEY), its latest check
+        failed (AI_PROVIDER_CHECK_FAILED, when choosing it) or paid AI is paused (AI_PAID_PAUSED, when checking).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    AiProviderKeyFormat:
+      description: The API key cannot be one of this provider's (AI_PROVIDER_KEY_FORMAT); `details.fields` names apiKey.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -220,10 +245,10 @@ components:
         model: { type: string, minLength: 1, maxLength: 100, description: 'e.g. deepseek-v4-flash, claude-opus-5-5, gpt-5.5, qwen-plus' }
         apiKey:
           type: string
-          minLength: 8
+          minLength: 1
           maxLength: 500
           writeOnly: true
-          description: Leave out to keep the saved key.
+          description: Leave out to keep the saved key. One that cannot be the provider's is refused (AI_PROVIDER_KEY_FORMAT).
     AiAccess:
       type: object
       additionalProperties: false
