@@ -55,7 +55,7 @@ describe("the referee's file", () => {
     saveFile();
     way("Write it up");
     await answerFile(new Response("<html>Bad gateway</html>", { status: 502 }));
-    expect(screen.getByText("The referee's file is not saved: see why under Upload a file instead.")).toBeTruthy();
+    expect(screen.getByText("The referee's file may not be saved: see why under Upload a file instead.")).toBeTruthy();
     way("Upload a file instead");
     expect(screen.getByText("Reference.pdf")).toBeTruthy();
     expect(screen.getByText(/HyPlug did not answer, so this may be saved already/)).toBeTruthy();
