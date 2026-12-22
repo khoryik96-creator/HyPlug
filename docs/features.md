@@ -890,7 +890,7 @@ once there is). The main CV stays the main CV. Changes of someone who joined an 
 that arrive after it was saved are saved over the CV as it is now; when
 another edit has replaced it since, they are kept and told as not saved.
 An upload named *(Blinded)* is checked as a blind CV. The edited
-one can go to clients on a shortlist link, like any CV (1.253.15). A formatted CV
+one can go to clients on a shortlist link, like any CV (1.253.16). A formatted CV
 that is not a .docx does not open, and says what it is and what to do: a PDF
 or an old Word .doc (save it as a .docx in Word and upload that), a text,
 RTF or OpenDocument file, or a picture.
@@ -3135,7 +3135,7 @@ answers on a page of their own (module `shortlists`, permission
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
   from your connected mailbox (else the server's) through the emails module.
-- **Any of their CVs ✅ (1.253.15; before, only one HyPlug made, with no
+- **Any of their CVs ✅ (1.253.16; before, only one HyPlug made, with no
   contact details in it)**: blind ones made by HyPlug first, then those with
   the name, those edited in HyPlug, and the uploaded ones (the main CV first,
   then the newest), each with its file name, kind and date. The best formatted
@@ -3164,7 +3164,7 @@ answers on a page of their own (module `shortlists`, permission
   one, else the Word file to download (named after the label, never the stored
   file name). The page itself never holds their email or phone; the CV shows
   what it shows.
-- **A CV deleted or replaced later** (1.253.15) does not break the link: for
+- **A CV deleted or replaced later** (1.253.16) does not break the link: for
   that candidate the client reads that the CV is no longer available and whom
   to ask, and can still answer; the others work. The job's links say it too,
   so you can make a new one.
