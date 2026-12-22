@@ -22,7 +22,7 @@ const CONTACT = record({ version: 2, editable: [
 const JOB = record({ item: DRIVER, version: 5, editable: [
   field("title", "Warehouse Lead", { required: true }), field("company", id("c"), { shown: "Northwind Trading Sdn Bhd", sentShown: "Northwind Trading Sdn Bhd", required: true }),
   field("contact", id("a"), { shown: "Dana Lim", sentShown: "Dana Lim" }), field("location", "Shah Alam"), field("status", "open", { required: true }),
-  field("description", "Pay is … a month", { hidesMoney: true, locked: true }),
+  field("description", "Pays [amount removed] a month.", { hidesMoney: true, locked: true }),
 ] });
 const PLACEMENT = record({ item: item({ id: id("p"), entity: "placements", name: "Mei Tan", stays: "no_start_date" }), editable: [
   field("startDate", null, { required: true }), field("endDate", "2026-06-30"), field("jobTitle", "Accounts Clerk"),
@@ -31,12 +31,12 @@ const PLACEMENT = record({ item: item({ id: id("p"), entity: "placements", name:
 
 const bluewater: Schemas["JobadderWaitingChoice"] = { id: BLUEWATER, name: "Bluewater Logistics", detail: "bluewater.example", where: "waiting" };
 
-/** Opens the record and its form; saves answer `answer`. */
-async function edit(r: WaitingRecord, answer: () => unknown = () => ok({ ...r, version: r.version + 1 }), choices?: Parameters<typeof serve>[2]) {
+/** Opens the record and its form; saves answer `answer`, which can also give what is read of the record from then on (someone else's change). */
+async function edit(r: WaitingRecord, answer: (reads: (now: WaitingRecord) => void) => unknown = () => ok({ ...r, version: r.version + 1 }), choices?: Parameters<typeof serve>[2]) {
   let now = r;
   const get = serve((q) => list(q.entity === r.item.entity ? [now.item] : []), () => now, choices);
   const patch = vi.spyOn(api, "PATCH").mockImplementation((() => {
-    const answered = answer() as { data?: WaitingRecord };
+    const answered = answer((theirs) => { now = theirs; }) as { data?: WaitingRecord };
     now = answered.data ?? now;
     return Promise.resolve(answered);
   }) as never);
@@ -130,16 +130,21 @@ describe("editing a record of the Waiting list", () => {
 
   it("keeps what was typed when someone else changed the record, until it is opened again", async () => {
     const words = "Someone else changed this record since you opened it. Nothing was saved. Open it again to see their changes.";
-    const f = await edit(CONTACT, () => failure("CONFLICT_STALE_VERSION", words, {}, 409));
+    const theirs = { ...CONTACT, version: 3, editable: CONTACT.editable.map((e) => (e.field === "position" ? { ...e, value: "Talent Lead", changed: true } : e)) };
+    const f = await edit(CONTACT, (reads) => { reads(theirs); return failure("CONFLICT_STALE_VERSION", words, {}, 409); });
+    const reads = () => f.get.mock.calls.filter((c) => c[0] === "/v1/jobadder/transfer/waiting/{recordId}").length;
+    const before = reads();
     f.type("Position", "HR Director");
     f.save();
     expect(await within(f.dialog).findByText(words)).toBeTruthy();
+    await waitFor(() => { expect(reads()).toBeGreaterThan(before); }); // read again behind the form
     expect(f.box("Position").value).toBe("HR Director");
-    const reads = () => f.get.mock.calls.filter((c) => c[0] === "/v1/jobadder/transfer/waiting/{recordId}").length;
-    const before = reads();
-    fireEvent.click(within(f.dialog).getByRole("button", { name: "Open it again (what you typed here is lost)" }));
-    expect(await within(f.dialog).findByRole("button", { name: "Edit" })).toBeTruthy();
-    await waitFor(() => { expect(reads()).toBeGreaterThan(before); });
+    f.save(); // pressed again, it is refused again: never saved over their change
+    const mine = { version: 2, set: [{ field: "position", value: "HR Director" }] };
+    await waitFor(() => { expect(f.sent()).toEqual([mine, mine]); });
+    fireEvent.click(await within(f.dialog).findByRole("button", { name: "Open it again (what you typed here is lost)" }));
+    fireEvent.click(await within(f.dialog).findByRole("button", { name: "Edit" }));
+    expect(f.box("Position").value).toBe("Talent Lead");
   });
 
   it("asks before closing on what is not saved, and not otherwise", async () => {
@@ -197,7 +202,7 @@ describe("the form of each kind", () => {
     const f = await edit(JOB);
     const status = within(f.dialog).getByLabelText<HTMLSelectElement>("Status *");
     expect([...status.options].map((o) => o.text)).toEqual(["Open", "On hold", "Filled", "Closed"]);
-    expect(within(f.dialog).getByText("Pay is … a month")).toBeTruthy();
+    expect(within(f.dialog).getByText("Pays [amount removed] a month.")).toBeTruthy();
     expect(within(f.dialog).getByText("An amount of money was taken out of this text, so it cannot be edited here.")).toBeTruthy();
     expect(within(f.dialog).queryByRole("textbox", { name: "Description" })).toBeNull();
     fireEvent.change(status, { target: { value: "closed" } });

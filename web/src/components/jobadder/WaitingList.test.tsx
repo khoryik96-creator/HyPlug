@@ -63,7 +63,6 @@ describe("the JobAdder Waiting list", () => {
     const both = screen.getByRole("group", { name: "Contacts waiting or left out" });
     expect(within(both).getByRole("button", { name: "Waiting 0" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(both).getByRole("button", { name: "Left out 14" }));
-    expect(screen.queryByRole("table")).toBeNull(); // what waits is not shown, dimmed, as left out
     const mei = (await screen.findByRole("button", { name: "Mei Tan" })).closest("tr") as HTMLElement;
     expect(within(mei).getByText("Left out by Farah Aziz, 22 Dec 2026")).toBeTruthy();
     expect(screen.getByRole("button", { name: "All 14" })).toBeTruthy(); // the buckets are of those left out
@@ -78,7 +77,9 @@ describe("the JobAdder Waiting list", () => {
   it("says when nothing left out matches, or is left out", async () => {
     serve((q) => (q.view ? list([]) : list([DANA])));
     renderWithClient(<WaitingList running={false} holding />);
-    fireEvent.click(await screen.findByRole("button", { name: "Left out 0" }));
+    await screen.findByRole("button", { name: "Dana Lim" });
+    fireEvent.click(screen.getByRole("button", { name: "Left out 0" }));
+    expect(screen.queryByRole("button", { name: "Dana Lim" })).toBeNull(); // what waits is not shown, dimmed, as left out
     expect(await screen.findByText("Nothing left out here.")).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "lim" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
