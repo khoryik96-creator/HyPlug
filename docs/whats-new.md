@@ -19,6 +19,13 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.9
+
+- A client link can carry any of a candidate's CVs: made or edited in HyPlug, or any you uploaded, their own included. Choose it in the list, and Look at it opens it before you send.
+- If the CV you choose shows their email, phone, LinkedIn profile or salary, that is said beside it at once. It is a warning, not a stop: the link is still yours to make.
+- Hide their name shows the client "Candidate C-..." in place of the name with any CV. It is ticked for you when the CV itself does not show the name. A blind CV made by HyPlug always goes that way.
+- If a CV is deleted or replaced after the link was made, the client is told so for that candidate only, and the rest of the link still works.
+
 ## 1.253.8
 
 - Publish on careers page is a button on a job ad's card again, for an ad that is not up yet. (It had moved into the ad's Draft label, where it was hard to find; it is still there too.)

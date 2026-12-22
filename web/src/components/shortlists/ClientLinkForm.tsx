@@ -31,7 +31,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
   // Approved goes to the job's first interview stage (as the server moves them).
   const interview = columns?.find((c) => c.stage === "interview")?.label ?? "Interview";
   const [cvOf, setCvOf] = useState<Record<string, string>>({});
-  // "Hide their name" as ticked or unticked; as the server suggests for the CV until then.
+  // "Hide their name" as ticked or unticked for a CV (by its id); as the server suggests until then.
   const [hideOf, setHideOf] = useState<Record<string, boolean | undefined>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   // Notes a salary was added to: only those who may see salaries read them on the job's links.
@@ -51,7 +51,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
     const list = lists[i]?.data;
     return list?.items.find((c) => c.documentId === cvOf[p.applicationId]) ?? list?.items.find((c) => c.documentId === list.suggestedId);
   };
-  const hidden = (p: LinkCandidate, cv: ClientCv) => cv.kind === "blind" || (hideOf[p.applicationId] ?? cv.hidesName);
+  const hidden = (cv: ClientCv) => cv.kind === "blind" || (hideOf[cv.documentId] ?? cv.hidesName);
   const missing = people.filter((p, i) => lists[i]?.data && !chosenCv(p, i));
   const create = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/jobs/{jobId}/client-shortlists", {
@@ -60,7 +60,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
         candidates: people.map((p, i) => {
           const cv = chosenCv(p, i);
           return {
-            applicationId: p.applicationId, documentId: cv?.documentId ?? "", ...(cv && cv.kind !== "blind" && { hideName: hidden(p, cv) }),
+            applicationId: p.applicationId, documentId: cv?.documentId ?? "", ...(cv && cv.kind !== "blind" && { hideName: hidden(cv) }),
             ...(notes[p.applicationId]?.trim() ? { note: notes[p.applicationId], ...(withSalary[p.applicationId] && { noteHasSalary: true }) } : {}),
           };
         }),
@@ -96,8 +96,8 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
       </div>
       <p className="muted small">
         The client sees only these candidates, each with the CV you choose: any of theirs. If it shows their email, phone or salary, that is said
-        beside it. With a blind CV the client sees a reference instead of the name. They approve or reject each one, or ask you a question first; approved candidates move to {interview}, rejected ones
-        to Rejected (client said no). They can change an answer for 30 minutes. The page shows them your name, email and phone (set your phone under Your account).
+        beside it. With a blind CV the client sees a reference instead of the name. They approve or reject each one, or ask you a question first;
+        approved candidates move to {interview}, rejected ones to Rejected (client said no). They can change an answer for 30 minutes. The page shows them your name, email and phone (set your phone under Your account).
       </p>
       {people.length === 0 && <p className="warning">Choose candidates on the pipeline first.</p>}
       <table className="client-link-table">
@@ -111,9 +111,9 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
                 <td><a href={`#/candidates/${p.candidateId}`}>{p.name}</a> <span className={`badge ${p.stage}`}>{stageLabel(p, columns, undefined)}</span></td>
                 <td>
                   {list?.data && cv ? (
-                    <ClientCvChoice name={p.name} reference={list.data.reference} cvs={list.data.items} cv={cv} hidden={hidden(p, cv)}
-                      onChoose={(id) => { setCvOf({ ...cvOf, [p.applicationId]: id }); setHideOf({ ...hideOf, [p.applicationId]: undefined }); }}
-                      onHide={(hide) => { setHideOf({ ...hideOf, [p.applicationId]: hide }); }} />
+                    <ClientCvChoice name={p.name} reference={list.data.reference} cvs={list.data.items} cv={cv} hidden={hidden(cv)}
+                      onChoose={(id) => { setCvOf({ ...cvOf, [p.applicationId]: id }); }}
+                      onHide={(hide) => { setHideOf({ ...hideOf, [cv.documentId]: hide }); }} />
                   ) : list?.data ? (
                     <span className="warning small">No CV yet: add one on <a href={`#/candidates/${p.candidateId}`}>their page</a>.</span>
                   ) : list?.error ? <ErrorMessage error={list.error} /> : <span className="muted small">Loading CVs…</span>}
@@ -122,7 +122,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
                   <textarea aria-label={`Note for ${p.name}`} rows={2} maxLength={1000} value={notes[p.applicationId] ?? ""}
                     onChange={(e) => { setNotes({ ...notes, [p.applicationId]: e.target.value }); }} />
                   <NoteFields candidateId={p.candidateId} applicationId={p.applicationId} name={p.name} note={notes[p.applicationId] ?? ""}
-                    blind={!!cv && hidden(p, cv)}
+                    blind={!!cv && hidden(cv)}
                     onChange={(note, salary) => {
                       setNotes((now) => ({ ...now, [p.applicationId]: note.slice(0, 1000) }));
                       if (salary) setWithSalary((now) => ({ ...now, [p.applicationId]: true }));
