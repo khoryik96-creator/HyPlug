@@ -495,6 +495,9 @@ components:
           type: boolean
         teams:
           type: boolean
+        free:
+          type: boolean
+          description: Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again.
       additionalProperties: false
     CalendarEventUpdate:
       type: object

@@ -5,6 +5,13 @@ import { ServiceMark } from "./Composer";
 import { dateLabel, timeLabel } from "./dates";
 import { joinOf, SHORT_LABEL } from "./meeting";
 
+/** The notes, with a page of HyPlug's in them (the candidate a reminder is about) as a link to it. */
+function withLinks(notes: string, onOpen: () => void) {
+  const home = `${window.location.origin}/`;
+  return notes.split(/(\s+)/).map((word, i) => (word.startsWith(`${home}#/`)
+    ? <a key={i} href={word.slice(home.length)} onClick={onOpen}>Open in HyPlug</a> : word));
+}
+
 export function EventDetails({ event, onClose, onEdit, onChanged }: { event: Schemas["CalendarEvent"]; onClose: () => void; onEdit: () => void; onChanged: () => void }) {
   const join = joinOf(event.location);
   const action = useMutation({ mutationFn: async (kind: "cancel" | "retry") => {
@@ -16,7 +23,7 @@ export function EventDetails({ event, onClose, onEdit, onChanged }: { event: Sch
     <h3>{event.title}</h3>{event.status === "cancelled" && <p className="warning">Cancelled in HyPlug; Outlook cancellation is awaiting confirmation.</p>}<p>{dateLabel(new Date(event.startsAt))} · {event.allDay ? "All day" : `${timeLabel(event.startsAt)} – ${timeLabel(event.endsAt)}`}</p>
     {event.location && <p>{event.location}</p>}
     {!event.joinUrl && join && <p><a className="button primary join-link" href={join.url} target="_blank" rel="noreferrer"><ServiceMark service={join.service} /> Join {SHORT_LABEL[join.service]}</a></p>}
-    {event.notes && <p className="calendar-notes">{event.notes}</p>}
+    {event.notes && <p className="calendar-notes">{withLinks(event.notes, onClose)}</p>}
     {event.attendees.length > 0 && <p className="muted small">{event.attendees.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(", ")}</p>}
     {event.outlookChangedAt && <p className="small muted">Changed in Outlook {dateLabel(new Date(event.outlookChangedAt))} {timeLabel(event.outlookChangedAt)}</p>}
     {event.syncStatus === "pending" && <p role="status" className="muted">Waiting to sync with Outlook.</p>}

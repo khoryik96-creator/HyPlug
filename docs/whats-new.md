@@ -24,6 +24,11 @@ number is not the top one here.
 - A client link can carry any of a candidate's CVs: made or edited in HyPlug, or uploaded, their own included. If the one you choose shows their email, phone or salary, it says so beside it before you send, and Look at it opens it.
 - Hide their name shows the client a reference in place of the name with any CV, ticked for you when the CV does not show the name. If a CV is deleted or replaced later, only that candidate says it is no longer available; the rest of the link works.
 
+## 1.253.16
+
+- Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.
+- If the calendar fails, the reminder stays and the card offers Add to calendar. Deleting the candidate's note, or the candidate for good, takes the reminder off the calendar, in Outlook too.
+
 ## 1.253.15
 
 - Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.

@@ -159,6 +159,10 @@ func (s *Service) oneRemote(ctx context.Context, c store.CalendarConnection, id,
 	}
 	return e, nil
 }
+
+// showFree is Outlook's showAs of an event that takes no time (never busy).
+const showFree = "free"
+
 func eventBody(row store.CalendarEvent) ([]byte, error) {
 	var attendees []api.CalendarAttendee
 	if err := json.Unmarshal(row.Attendees, &attendees); err != nil {
@@ -190,6 +194,9 @@ func eventBody(row store.CalendarEvent) ([]byte, error) {
 		content = map[string]string{"contentType": "html", "content": *row.NotesHtml}
 	}
 	body := map[string]any{"subject": row.Title, "body": content, "start": map[string]string{"dateTime": start.Format("2006-01-02T15:04:05"), "timeZone": zone}, "end": map[string]string{"dateTime": end.Format("2006-01-02T15:04:05"), "timeZone": zone}, "isAllDay": row.AllDay, "location": map[string]string{"displayName": row.Location}, "attendees": people, "transactionId": transactionID(row, row.RemoteGeneration)}
+	if row.Free {
+		body["showAs"] = showFree // left out, Outlook shows even an all-day event as Busy
+	}
 	if row.Teams {
 		body["isOnlineMeeting"] = true
 		body["onlineMeetingProvider"] = "teamsForBusiness"
@@ -221,6 +228,13 @@ func patchBody(row store.CalendarEvent, body []byte) ([]byte, error) {
 	delete(patch, "transactionId")
 	var sent graphEvent
 	_ = json.Unmarshal(row.RemoteSnapshot, &sent)
+	// Free is said once, as the event is made: after that Outlook's own Show as
+	// stays, as a person may have changed it there. A free all-day event given a
+	// time in HyPlug is an appointment: Busy.
+	delete(patch, "showAs")
+	if !row.Free && !row.AllDay && sent.IsAllDay && sent.ShowAs == showFree {
+		patch["showAs"] = "busy"
+	}
 	// Formatted notes are sent only when HyPlug changed them (Outlook rewrites
 	// HTML, so they cannot be compared with what it holds).
 	formatted := row.NotesHtml != nil && *row.NotesHtml != ""
