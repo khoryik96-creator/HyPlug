@@ -8,7 +8,7 @@ import { api, type Note, type Schemas } from "../api/client";
 import { setToken } from "../auth";
 import { ContactCall } from "../pages/ContactCall";
 import { CandidateCall } from "../pages/ReferenceCheck";
-import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { ACTIVITIES, sumRows } from "./ActivityProgress";
 import { RESTORED } from "./callDraft";
 import { Timeline } from "./Timeline";
@@ -64,7 +64,7 @@ describe("who joined a client meeting", () => {
     fireEvent.change(screen.getByLabelText("Who attended"), { target: { value: "Aisyah and their finance director" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the client meeting" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({
+    expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY,
       subjectType: "contact", subjectId: contact.id, kind: "client_meeting", sensitive: false,
       body: "Who attended: Aisyah and their finance director", attendees: [TEAM[1]?.id, TEAM[4]?.id, TEAM[2]?.id],
     });

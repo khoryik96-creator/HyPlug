@@ -37,7 +37,7 @@ export function ReferenceWay({ candidateId, permissions, form }: { candidateId: 
         {choice("file")}
       </div>
       {saving[other] === "saving" && <p className="muted small" role="status">{WHAT[other]} is still being saved.</p>}
-      {saving[other] === "refused" && <p className="warning small" role="status">{WHAT[other]} is not saved: see why under {LABEL[other]}.</p>}
+      {saving[other] === "refused" && <p className="warning small" role="status">{WHAT[other]} may not be saved: see why under {LABEL[other]}.</p>}
       {fileOpened && <div hidden={way !== "file"}><ReferenceFileForm candidateId={candidateId} beside={besideOf("file", () => { setFileOpened(false); })} /></div>}
       <div hidden={way !== "write"}><Fragment key={writeUp}>{form(besideOf("write", () => { setWriteUp((n) => n + 1); }))}</Fragment></div>
     </>

@@ -92,7 +92,7 @@ export function ReferenceFileForm({ candidateId, beside }: { candidateId: string
         <button type="submit" disabled={!file || save.off}>{save.doing ?? "Save the reference check"}</button>
         {!file && save.step === null && <span className="muted small">Choose the file first.</span>}
       </div>
-      <ErrorMessage error={save.error} fields={Object.keys(errs).some((f) => !["refereeName", "refereeRole", "note"].includes(f))} />
+      <div className="full"><ErrorMessage error={save.error} fields={Object.keys(errs).some((f) => !["refereeName", "refereeRole", "note"].includes(f))} /></div>
     </form>
   );
 }
