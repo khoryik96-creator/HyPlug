@@ -37,7 +37,7 @@
   const SCROLLS = 8; // a page
   const READ_POLLS = 24; // an ad's details, 350 ms apart
   const IDLE_MS = 90000; // no read for this long: HyPlug left the run (a reload, say); Chrome slows a hidden tab's timers to one a minute
-  let bound = null; // {operation, tabId, hyplugTab, key, started, lastRead, pages, nexts, scrolls, initial, location}
+  let bound = null; // {operation, tabId, hyplugTab, key, started, lastRead, pages, nexts, scrolls, initial, location, loading?}
 
   const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
@@ -103,7 +103,25 @@
     if (!bound) return;
     const now = Date.now();
     const gone = Number.isInteger(bound.hyplugTab) && !(await chrome.tabs.get(bound.hyplugTab).catch(() => null));
-    if (gone || now - bound.started > RUN_MS || now - bound.lastRead > IDLE_MS) await unbind();
+    if (gone || now - bound.started > RUN_MS || now - bound.lastRead > IDLE_MS) { await stillLoading(); await unbind(); }
+  }
+
+  /**
+   * A list LinkedIn still showed as loading when its run ended counts as one failed read, with its page's sample (1.26.0:
+   * a loading list on its own is no read yet, worked or failed).
+   */
+  async function stillLoading() {
+    if (!bound?.loading) return;
+    const tabId = bound.tabId;
+    bound.loading = false;
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    await failedRead('job_search', tab ? tabId : null).catch(() => undefined);
+  }
+  /** Counts a failed read, with its page's sample and how it found its places (readtab.js). */
+  async function failedRead(kind, tabId) {
+    const pages = globalThis.hyplugPageLocations;
+    const took = tabId === null ? null : await globalThis.hyplugReadTab.takeFind(tabId);
+    await pages.note(kind, false, tabId === null ? null : await pages.sampleOf(tabId), took ? {took} : {});
   }
 
   /** The bound run, still going: its operation, not stopped, within its 10 minutes. */
@@ -161,15 +179,23 @@
       let out;
       try { out = await runOnce(tabId, method, values); } catch (e) {
         if (e?.redrawn && tries < 2) { await pause(300); continue; }
-        if (e?.redrawn) await pages.note('job_search', false, await pages.sampleOf(tabId));
+        if (e?.redrawn) await failedRead('job_search', tabId);
         throw e;
       }
       if (out === LAYOUT && tries < 2) { await pause(300); continue; }
       if (out === LAYOUT) {
-        await pages.note('job_search', false, await pages.sampleOf(tabId));
+        await failedRead('job_search', tabId);
         throw safeError(READ_FAILED);
       }
-      if (out !== REFRESH) void pages.note('job_search', true);
+      // A list still loading is counted once the run ends still so (stillLoading); the jobs read are checked (readtab.js).
+      if (bound) bound.loading = method === 'readJobSearch' && out?.loading === true;
+      if (method === 'readJobSearch' && Array.isArray(out?.jobs)) {
+        const took = await globalThis.hyplugReadTab.takeFind(tabId);
+        if (!(await globalThis.hyplugReadTab.checkedRead(null, tabId, 'job_search', out, took))) {
+          await pages.note('job_search', false, await pages.sampleOf(tabId), {took});
+          throw safeError(READ_FAILED);
+        }
+      } else if (out !== REFRESH && out?.loading !== true) void pages.note('job_search', true);
       return out;
     }
   }
@@ -231,7 +257,7 @@
     const url = r && jobURL(r.url);
     const company = clip(r?.company, 200), role = clip(r?.role, 240);
     if (!url || url !== r.url || !company || !role) return null;
-    const page = typeof r.company_url === 'string' ? companyPage(r.company_url) : ''; // worker.js
+    const page = typeof r.company_url === 'string' ? companyPage(r.company_url) : ''; // companyreads.js
     return {url, company, ...(page ? {company_url: page} : {}), role, location: clip(r.location, 240), date_posted: day(r.date_posted),
       date_posted_estimate: day(r.date_posted_estimate), summary: clip(r.description, 2000)};
   }
@@ -323,7 +349,7 @@
 
   async function end(args) {
     await restored;
-    if (bound && bound.operation === args.operation_id) await unbind();
+    if (bound && bound.operation === args.operation_id) { await stillLoading(); await unbind(); }
     return true;
   }
 
@@ -358,7 +384,7 @@
           }
         }, [url], 'The LinkedIn job ad could not be read. Refresh it and try again.');
       } catch (e) { // LinkedIn redrew the ad as it was read: read again, twice at most (1.187.0)
-        if (!e?.redrawn || redraws++ >= 2) { await pages.note('job_ad', false, await pages.sampleOf(tabId)); throw e; }
+        if (!e?.redrawn || redraws++ >= 2) { await failedRead('job_ad', tabId); throw e; }
         await pause(350);
         continue;
       }
@@ -366,11 +392,22 @@
       const read = out?.value ? ad(out.value, url) : null;
       // Only the results card (reader.js readJobPick: the ad beside it not drawn yet): its summary is never the ad's text.
       const card = out?.value?.from_card === true;
-      if (read && !card && (read.description || poll >= 8)) { void pages.note('job_ad', true); return read; } // the text can draw after the title
-      if (read && card && poll === READ_POLLS - 1) return {...read, description: '', truncated: false, from_card: true};
+      if (read && !card && (read.description || poll >= 8)) { // the text can draw after the title
+        const took = await globalThis.hyplugReadTab.takeFind(tabId);
+        if (await globalThis.hyplugReadTab.checkedRead(null, tabId, 'job_ad', read, took)) return read;
+        await pages.note('job_ad', false, await pages.sampleOf(tabId), {took});
+        throw safeError('LinkedIn showed this job ad in a way the companion could not read for sure. Nothing was saved; try again.');
+      }
+      // Only the card, never the ad (1.26.0): worked, and doubted, with the page's sample (once a day), so HyPlug hears of it.
+      if (read && card && poll === READ_POLLS - 1) {
+        const took = await globalThis.hyplugReadTab.takeFind(tabId);
+        const sample = (await pages.wants('job_ad', 'doubted')) ? await pages.sampleOf(tabId, {}, 'failed') : null;
+        await pages.note('job_ad', true, sample, {took, doubted: true});
+        return {...read, description: '', truncated: false, from_card: true};
+      }
       await pause(350);
     }
-    await pages.note('job_ad', false, await pages.sampleOf(tabId));
+    await failedRead('job_ad', tabId);
     throw safeError('LinkedIn did not finish showing this job ad. Wait for it to load, then try again.');
   }
 

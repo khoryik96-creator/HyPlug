@@ -10,7 +10,8 @@ import {test} from 'node:test';
 import {browser, op, plain} from './browser.mjs';
 
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
-const findSource = readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8');
+// LinkedIn's words are in linkedinwords.js (1.26.0), put into the tab before pagesample.js.
+const findSource = readFileSync(new URL('../linkedinwords.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('../linkedinfind.js', import.meta.url), 'utf8');
 const sampleSource = readFileSync(new URL('../pagesample.js', import.meta.url), 'utf8');
 const serverWords = JSON.parse(readFileSync(new URL('../../../backend/internal/modules/companion/samplewords.json', import.meta.url), 'utf8'));
 
@@ -85,7 +86,7 @@ test("a failed page's sample has its elements and LinkedIn's words: no person's 
   assert.equal(toolbar[2].text, 'All filters');
   assert.equal(toolbar[3].attrs.type, 'reset');
   const links = by('a').map(n => n.attrs?.href);
-  assert.deepEqual(links, ['https://www.linkedin.com/in/*', '/company/acme-sdn-bhd/', '/in/*', '/in/*', 'external', 'external', 'https://www.linkedin.com/dms/*']);
+  assert.deepEqual(links, ['https://www.linkedin.com/in/*', '/company/*', '/in/*', '/in/*', 'external', 'external', 'https://www.linkedin.com/dms/*']);
   assert.equal(by('a')[0].attrs['aria-label'], 'View Aa·3 Aa·6 a·5 Aa#a·10 profile');
   assert.equal(by('span')[0].text, 'Aa·3 Aa·6 a·5 Aa·8', 'a name: its shape only');
   assert.equal(by('span')[1].text, 'Aa·3 Aa·3 Aa·4 L·3', 'in any script');

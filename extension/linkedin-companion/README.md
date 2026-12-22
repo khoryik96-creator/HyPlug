@@ -119,6 +119,31 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.26.0: reads heal themselves better when LinkedIn changes a page.** Some
+places are now found by small recipes, not one selector ("the paragraph saying
+Industry, then the first paragraph of the part after it": `findrecipe.js`,
+`linkedinplaces.js`): a company's About page (its name, facts and overview), its
+People page's heading, a profile's Experience heading, and each Find HR card's
+first line, profile link, name, title and place. Each recipe is tried in order,
+and what it finds must be the right kind of thing (`findcheck.js`: a name is
+one line of words, never a whole card; "Overview" is never a company's name),
+so a generic last recipe can still read a page LinkedIn redrew, and HyPlug is
+told the read was rescued. HyPlug can serve fixes for single places, as
+selectors or recipes (its answer's `heal` block: checked here, never run as
+code, and never for what is pressed, scrolled, typed in or sent, which stays the
+companion's own: `PINNED`); a fix whose find is not the right kind is ignored
+for the companion's own, and a read that failed with a fix is read again
+without it (`pagefallback.js`; the fix is then left out for 24 hours). A
+trial fix that fails 3 reads in a row is dropped for 6 hours. What a read gave
+is checked too (`readchecks.js`): a read that relied on a fix or a generic
+recipe and does not look right gives nothing and counts as failed; one that
+used only the companion's own is kept, counted as doubted. To a HyPlug with
+healing, the companion tells rescued and doubted reads, up to 4 page samples
+(with which node each place found), and how each fix did; to an older one,
+exactly what it told before. A page sample now names no company (`/company/*`),
+marks what is not drawn (`hidden`), and keeps the About page's labels only for
+a HyPlug that takes them (`samplewords.json` `words2`).
+
 **1.25.2: a company's details are read from LinkedIn's newer About page.**
 That page names the company in its top card's heading, not a page heading, and
 lists each fact as a label paragraph ("Industry", "Company size", "Website",
@@ -611,6 +636,11 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - `linkedinfind.js`: where things are on LinkedIn's pages, the readers' one table, and the places a page's reads looked for;
   `pagesample.js`: a failed page's private sample (1.207.0);
   `pagelocations.js`: HyPlug's page locations, off switches and read counts (1.21.0; see Kept working when LinkedIn changes).
+- 1.26.0, healing: `linkedinwords.js` (LinkedIn's own words), `linkedinplaces.js` (what each place is, the
+  companion's own recipes, the places each read owns), `findcheck.js` (whether a find is the right kind of
+  thing), `findrecipe.js` (recipes: checked and run, read-only), `heal.js` (the table from HyPlug's fixes),
+  `readchecks.js` (whether a read's value looks right), `pagefallback.js` (a read again without fixes),
+  `readtab.js` (a read in a background tab, moved out of `worker.js`).
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
@@ -625,7 +655,9 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   `test/jobsearch.test.mjs`: Find on LinkedIn bound to its tab, and
   `test/paneljob.test.mjs`: Save this job ad, `test/pagelocations.test.mjs`:
   the page locations, read counts, redraws and off switches,
-  `test/pagesample.test.mjs`: a failed page's private sample, and
+  `test/pagesample.test.mjs`: a failed page's private sample,
+  `test/findrecipe.test.mjs`, `test/healing.test.mjs`, `test/readchecks.test.mjs`: recipes, healing and
+  read checks (1.26.0), and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
 

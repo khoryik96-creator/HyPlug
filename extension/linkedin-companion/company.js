@@ -13,6 +13,9 @@
   // Where things are on LinkedIn's pages: FIND (linkedinfind.js, put in before this; 1.187.0).
   const css = key => globalThis.HyplugFind.css(key);
   const one = (scope, key) => globalThis.HyplugFind.one(scope, key);
+  // About's name, facts and overview are places read by recipe (1.26.0, linkedinplaces.js), which HyPlug can heal; the
+  // recipes and their checks are put in with this (worker.js). Without them (an older copy in the tab) the code reads.
+  const recipes = () => !!globalThis.HyplugRecipe && !!globalThis.HyplugPlaces && !!globalThis.HyplugFind.first;
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -103,18 +106,28 @@
     return text([...(part?.nextElementSibling?.querySelectorAll('p') || [])].find(visible));
   }
 
+  // The facts by recipe: each label LinkedIn shows (Industry...) and the first value its recipe finds after it.
+  function aboutFacts(main) {
+    if (!recipes()) return facts(main);
+    const out = {};
+    for (const {label, value} of globalThis.HyplugFind.pairs(main, 'about.facts')) {
+      if (aboutLabels.has(label) && !(label in out) && text(value)) out[label] = text(value);
+    }
+    return out;
+  }
+
   function readAbout(expectedURL) {
     const main = document.querySelector('main') || document.body;
-    const known = facts(main);
+    const known = aboutFacts(main);
     const problem = issue(!Object.keys(known).length);
     if (problem) return {blocked: problem};
     // Another company (or a renamed page) is never read as this one; LinkedIn's
     // addresses ignore case, so neither does the comparison.
     if (companyURL(location.href).toLowerCase() !== expectedURL.toLowerCase() || !/^\/company\/[^/]+\/about\/?$/.test(location.pathname) ||
         !sameCompany(expectedURL)) return {failed: true};
-    const heading = nameHeading(main);
+    const heading = recipes() ? globalThis.HyplugFind.first(main, 'about.name') : nameHeading(main);
     if (!heading || !Object.keys(known).length) return {loading: true};
-    const about = overviewText(main);
+    const about = recipes() ? text(globalThis.HyplugFind.first(main, 'about.overview')) : overviewText(main);
     const clip = (v, n) => compact(v).slice(0, n);
     return {
       name: clip(text(heading), 200),

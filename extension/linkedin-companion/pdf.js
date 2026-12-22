@@ -10,6 +10,8 @@
 (() => {
   // Where things are on LinkedIn's pages: FIND (linkedinfind.js, put in before this; 1.187.0).
   const css = key => globalThis.HyplugFind.css(key);
+  // What is pressed (More, Save to PDF) is always found by the companion's own places, never a served fix (1.26.0).
+  const own = key => (globalThis.HyplugFind.own || globalThis.HyplugFind.list)(key).join(', ');
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const text = el => compact(el?.innerText || '');
@@ -36,7 +38,7 @@
   }
 
   const label = el => compact(el.getAttribute('aria-label') || '') || text(el);
-  const clickable = () => css('pdf.clickable');
+  const clickable = () => own('pdf.clickable');
 
   // LinkedIn's newer pages (1.10.3, after Kano's LinkedIn reader) draw some of
   // the profile inside web components: the search goes into their open shadow
@@ -63,7 +65,7 @@
   }
 
   // Never the site's own bar, a post's menu, or the "people also viewed" rail: they say More too.
-  const elsewhere = el => !!el.closest(css('pdf.elsewhere'));
+  const elsewhere = el => !!el.closest(own('pdf.elsewhere'));
   const isMore = el => visible(el) && !elsewhere(el)
     && (/^(?:more|more actions)$/i.test(label(el)) || /overflow|more[_-]?actions/i.test(String(el.getAttribute('componentkey') || '')));
   const isPdfItem = el => visible(el) && /^save to pdf$/i.test(label(el));
@@ -86,7 +88,7 @@
     if (!main || text(main).length < 30) return {loading: true, step: 'profile'};
     const name = text(main.querySelector('h1') || document.querySelector('h1')).slice(0, 150);
     const item = deepAll(clickable()).filter(isPdfItem).pop(); // the menu's own (innermost) one
-    if (item) { press(item.closest(css('pdf.menuItem')) || item); return {clicked: true, name}; }
+    if (item) { press(item.closest(own('pdf.menuItem')) || item); return {clicked: true, name}; }
     // A More opened a moment ago: its menu is given time to draw before the next is tried.
     if (openedAt && Date.now() - openedAt < 2500) return {loading: true, step: 'menu', name};
     const mores = deepAll(clickable()).filter(isMore);

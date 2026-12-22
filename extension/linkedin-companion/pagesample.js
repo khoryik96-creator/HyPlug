@@ -23,39 +23,23 @@
  *   number is one shape. A month is kept only beside a year ("May 2021"), a
  *   word that can be a name ("More", "Mo") only beside LinkedIn's own words.
  * - keys: the page locations (linkedinfind.js) the read looked for.
+ * - 1.26.0: a company's page is "/company/*" (never its name); an element
+ *   not drawn whose parent is gets hidden="" (so a recipe's "visible" means
+ *   the same in the sample as on the page); of more than 25 children, the
+ *   first 20 and up to 5 holding what the read found are kept first. For a
+ *   HyPlug that takes them (how: {words2, found}): the About page's labels
+ *   (LinkedIn's words, WORDS2) and found, the node each place found.
  * - HyPlug's server checks a sample again before keeping it
  *   (backend/internal/modules/companion/domain_sample.go, the same WORDS in
- *   samplewords.json: a test keeps them equal).
- * - Put into the tab only when a read failed (worker.js), run in the tab.
+ *   samplewords.json, linkedinwords.js: a test keeps them equal).
+ * - Put into the tab (after linkedinwords.js) when a read failed, or HyPlug
+ *   asked for a rescued, doubted or worked one (pagelocations.js).
  */
 (() => {
   const MAX = {nodes: 1500, bytes: 80 * 1024, depth: 60, children: 25, text: 300, classes: 16, keys: 60, dialogs: 3, places: 3};
-  // LinkedIn's own words, kept in labels and text (lower case). Kept equal to the server's samplewords.json (a test).
-  const WORDS = new Set([
-    'a', 'about', 'actions', 'actively', 'activity', 'add', 'ago', 'all', 'an', 'and', 'applicants', 'applied', 'apply',
-    'are', 'at', 'attachment', 'back', 'button', 'by', 'cancel', 'categories', 'clear', 'close', 'collapse', 'companies',
-    'company', 'connect', 'connected', 'connection', 'connections', 'contact', 'contract', 'current', 'currently', 'day',
-    'days', 'degree', 'delete', 'description', 'dismiss', 'done', 'download', 'easy', 'edit', 'education', 'employees',
-    'expand', 'experience', 'featured', 'file', 'files', 'filter', 'filters', 'follow', 'followers', 'following', 'for',
-    'freelance', 'from', 'full-time', 'highlights', 'hiring', 'home', 'hour', 'hours', 'hybrid', 'in', 'industries',
-    'industry', 'info', 'insights', 'interests', 'internship', 'invitation', 'invite', 'is', 'job', 'jobs', 'join',
-    'keyword', 'keywords', 'language', 'less', 'list', 'lite', 'loading', 'location', 'locations', 'logo', 'menu',
-    'message', 'messages', 'messaging', 'minute', 'minutes', 'month', 'months', 'mutual', 'my', 'network', 'new', 'next',
-    'no', 'notifications', 'of', 'on', 'on-site', 'open', 'options', 'or', 'page', 'part-time', 'past', 'pdf', 'pending',
-    'people', 'photo', 'post', 'posted', 'posts', 'premium', 'present', 'previous', 'profile', 'profiles', 'promoted',
-    'recent', 'recommendations', 'recruiter', 'relevance', 'remote', 'reposted', 'reset', 'result', 'results', 'save',
-    'saved', 'schools', 'search', 'see', 'select', 'selected', 'self-employed', 'send', 'sent', 'service', 'services',
-    'show', 'sign', 'skills', 'sort', 'the', 'this', 'to', 'today', 'verified', 'view', 'viewed', 'week', 'weeks', 'with',
-    'withdraw', 'year', 'years', 'yesterday', 'you', 'your', '1st', '2nd', '3rd', '3rd+', 'attach', 'chat', 'city', 'content',
-    'conversation', 'dialog', 'go', 'load', 'main', 'navigation', 'note', 'pagination', 'primary', 'public', 'reply', 'thread',
-    'title', 'toolbar', 'write',
-  ]);
-  // Months: kept only beside a year, a small number or "Present" (May Lim is a name; May 2021 a date).
-  const MONTHS = new Set(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec', 'january',
-    'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
-  // Words that can also be someone's name ("Rahul More", "Mo Wei"): kept on their own, a unit of time after a number
-  // ("3 mos"), and "more" or "me" beside one of a few of LinkedIn's words ("Show more", "About me"); "More" on its own.
-  const NAMELIKE = new Set(['more', 'mo', 'mos', 'yr', 'yrs', 'me']);
+  // LinkedIn's own words (linkedinwords.js, put in before this): kept in labels and text (lower case).
+  const {WORDS, WORDS2, MONTHS, NAMELIKE} = globalThis.HyplugWords;
+  let more = null; // WORDS2 while a sample for a HyPlug that takes them is made
   const UNITS = new Set(['mo', 'mos', 'yr', 'yrs']);
   const BESIDE = new Set(['show', 'see', 'view', 'load', 'less', 'about', 'actions', 'options', 'filters']);
   const ASKED = ['company', 'country', 'keywords'];
@@ -117,7 +101,7 @@
     const out = tokens.map((t, i) => {
       if (t.kind) return t.out;
       const before = tokens[i - 1], after = tokens[i + 1];
-      let keep = WORDS.has(t.lower) || year(t.core) || small(t.core);
+      let keep = WORDS.has(t.lower) || !!more?.has(t.lower) || year(t.core) || small(t.core);
       if (MONTHS.has(t.lower)) keep = dateWord(before) || dateWord(after);
       if (NAMELIKE.has(t.lower)) {
         keep = (tokens.length === 1 && t.lower === 'more') || (UNITS.has(t.lower) ? !!before?.core && small(before.core) : BESIDE.has(before?.lower) || BESIDE.has(after?.lower));
@@ -183,6 +167,9 @@
     return /^[A-Za-z0-9_:.,()~/-]{1,200}$/.test(masked) ? masked : scrubText(value, asked);
   }
 
+  // A company's page in a sample (1.26.0): "/company/*", never which company (its address names it).
+  const anyCompany = where => where.replace(/^((?:https:\/\/www\.linkedin\.com)?)\/company\/[a-z0-9-]{1,100}\/$/, '$1/company/*');
+
   const plainClass = c => /^[A-Za-z_-][A-Za-z0-9_-]{0,63}$/.test(c) && !/\d{4,}/.test(c);
 
   /** One element's attributes, scrubbed: those not kept are left out. */
@@ -197,9 +184,9 @@
         kept = classes.length ? classes.join(' ') : null;
       } else if (name === 'id' || name === 'for') kept = scrubId(value);
       else if (name === 'role') kept = /^[a-z]{1,30}(?: [a-z]{1,30}){0,2}$/.test(value) ? value : null;
-      else if (name === 'href') kept = scrubHref(value) || null;
+      else if (name === 'href') kept = anyCompany(scrubHref(value)) || null;
       else if (name === 'src') { // a frame's: the kind of page it goes to (none: no src, 1.207.1)
-        const where = tag === 'iframe' ? scrubHref(value) : '';
+        const where = tag === 'iframe' ? anyCompany(scrubHref(value)) : '';
         kept = where ? where + (/captcha/i.test(value) ? '#captcha' : '') : null;
       }
       else if (LABELS.has(name)) kept = scrubText(value, asked) || (value === '' ? '' : null);
@@ -222,33 +209,55 @@
     return text.trim() ? scrubText(text.slice(0, 2000), asked) : '';
   }
 
+  // Drawn: it has boxes and is not hidden (as a recipe's "visible", findrecipe.js).
+  const drawn = el => {
+    try { return !!el?.getClientRects?.().length && (typeof getComputedStyle !== 'function' || getComputedStyle(el).visibility !== 'hidden'); } catch { return true; }
+  };
+  /** The children to keep (in order): the first 20, then up to 5 holding what the read found, then the next in order, 25 in all. */
+  function kept(el, holds) {
+    const all = [...(el.children || [])];
+    if (all.length <= MAX.children) return all;
+    const keep = new Set(all.slice(0, 20));
+    for (const c of all.slice(20)) if (keep.size < MAX.children && holds(c)) keep.add(c);
+    for (const c of all.slice(20)) if (keep.size < MAX.children) keep.add(c);
+    return all.filter(c => keep.has(c));
+  }
+
   /**
-   * The page's sample: {v, nodes, keys, cut}. asked: what HyPlug asked the read for ({company, country, keywords});
-   * keys: the page locations the read looked for.
+   * The page's sample: {v, nodes, keys, cut, found?}. asked: what HyPlug asked the read for ({company, country,
+   * keywords}); keys: the page locations the read looked for; how (1.26.0): {words2, found} for a HyPlug that takes them.
    */
-  function sample(asked = {}, keys = []) {
+  function sample(asked = {}, keys = [], how = {}) {
     const nodes = [];
     let bytes = 0, cut = false;
+    more = how?.words2 === true ? WORDS2 : null;
     const add = node => {
       const size = JSON.stringify(node).length + 1;
       if (nodes.length >= MAX.nodes || bytes + size > MAX.bytes) { cut = true; return false; }
       nodes.push(node); bytes += size; return true;
     };
-    const walk = (el, depth) => {
+    // What the read's places found (linkedinfind.js found): each element's places, and the node it became.
+    let finds = {};
+    try { finds = globalThis.HyplugFind?.found?.() || {}; } catch { finds = {}; }
+    const placesOf = new Map();
+    for (const [key, els] of Object.entries(finds)) for (const el of els || []) placesOf.set(el, [...(placesOf.get(el) || []), key]);
+    const found = {};
+    const holds = el => [...placesOf.keys()].some(f => el === f || el.contains?.(f));
+    const walk = (el, depth, parentDrawn) => {
       if (cut || !el || depth > MAX.depth) return;
       const tag = String(el.tagName || '').toLowerCase();
       if (!/^[a-z][a-z0-9-]{0,30}$/.test(tag) || SKIP.has(tag)) return;
       const node = {tag, depth};
       const attrs = attrsOf(el, tag, asked);
+      const shown = drawn(el);
+      if (!shown && parentDrawn) attrs.hidden = '';
       if (Object.keys(attrs).length) node.attrs = attrs;
       const text = LEAF.has(tag) ? '' : ownText(el, asked);
       if (text) node.text = text;
-      if (!add(node) || LEAF.has(tag)) return;
-      let children = 0;
-      for (const child of el.children || []) {
-        if (children++ >= MAX.children) break;
-        walk(child, depth + 1);
-      }
+      if (!add(node)) return;
+      for (const key of placesOf.get(el) || []) (found[key] ||= []).push(nodes.length - 1);
+      if (LEAF.has(tag)) return;
+      for (const child of kept(el, holds)) walk(child, depth + 1, shown);
     };
     const looked = [...new Set((Array.isArray(keys) ? keys : []).filter(k => typeof k === 'string' && /^[a-z][A-Za-z0-9.]{0,63}$/.test(k)))].slice(0, MAX.keys);
     if (typeof document === 'object' && document) {
@@ -257,21 +266,30 @@
       const open = [...document.querySelectorAll('[role="dialog"], [popover], [aria-modal="true"]')]
         .filter(d => root && !root.contains(d) && !d.closest('[role="dialog"] [role="dialog"]')).slice(0, MAX.dialogs);
       // A place the read looked for that is outside both (1.23.3: Find HR's filter bar is above LinkedIn's main part),
-      // first: it is small and the read stopped at it.
+      // first: it is small and the read stopped at it. Looked up without counting it as the read's (peek, 1.26.0).
       const outside = [];
+      const F = globalThis.HyplugFind;
       for (const key of looked) {
-        let el = null;
-        try { el = globalThis.HyplugFind?.one?.(document, key) || null; } catch { el = null; }
+        let el = finds[key]?.[0] || null;
+        try { el ||= (F?.peek || F?.list)?.(key)?.map(s => document.querySelector(s)).find(Boolean) || null; } catch { el = null; }
         if (outside.length >= MAX.places || !el || !root || el === document.body || el === document.documentElement) continue;
         const apart = n => n !== el && !n.contains(el) && !el.contains(n);
         if (apart(root) && open.every(apart) && outside.every(apart)) outside.push(el);
       }
-      for (const el of outside) walk(el, 0);
-      walk(root, 0);
-      for (const d of open) walk(d, 0);
+      const shownAbove = el => drawn(el?.parentElement);
+      for (const el of outside) walk(el, 0, shownAbove(el));
+      walk(root, 0, shownAbove(root));
+      for (const d of open) walk(d, 0, shownAbove(d));
     }
-    return {v: 1, nodes, keys: looked, cut};
+    more = null;
+    const out = {v: 1, nodes, keys: looked, cut};
+    if (how?.found === true) {
+      const lists = Object.entries(found).slice(0, MAX.keys).map(([key, list]) => [key, [...new Set(list)].filter(i => i < MAX.nodes).slice(0, 40)])
+        .filter(([, list]) => list.length);
+      if (lists.length) out.found = Object.fromEntries(lists);
+    }
+    return out;
   }
 
-  globalThis.HyplugSample = {sample, scrubText, scrubHref, scrubKey, shape, WORDS, MONTHS, NAMELIKE, MAX};
+  globalThis.HyplugSample = {sample, scrubText, scrubHref, scrubKey, shape, WORDS, WORDS2, MONTHS, NAMELIKE, MAX};
 })();
