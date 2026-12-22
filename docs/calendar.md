@@ -192,6 +192,21 @@ shared/delegated calendars are not included.
   lately". Every clash can be scheduled over. The optional
   ICS feed counts again while Outlook is not working; native Outlook takes
   precedence while it is.
+- An all-day reminder from Bola (1.253.13) is made as free (`free` on
+  `POST /v1/calendar/events`): it is never busy in HyPlug, and is sent to
+  Outlook with Show as Free (left out, Outlook shows even an all-day event as
+  Busy). That is said once, as it is made: from then on Outlook's Show as
+  decides, and a refresh takes it in, so a person's change there stays. Given
+  a time, it is an appointment and counts as busy. Any other all-day event made
+  in HyPlug (a day off) still blocks its day.
+- The placeholder of a reminder Bola set about a candidate (1.253.13) goes with
+  its note (`note_id`): deleting the note, or the candidate for good, cancels it
+  whatever was changed on it since (a time, people invited: Outlook tells them),
+  frees its time and deletes it in Outlook, also one Outlook was still being
+  sent or whose answer was lost. Its row stays, emptied ("Deleted reminder",
+  `forgotten`), to be sure of that. An Outlook disconnected or
+  refusing by then deletes its copy when the same account is connected again;
+  one never connected again keeps it, as HyPlug can no longer reach it.
 - An appointment Outlook has, marked Free there, does not block the time: once
   Outlook shows it, Outlook's busy time governs (the interval kept while it was
   on its way is dropped). Interview and booking holds always block, until

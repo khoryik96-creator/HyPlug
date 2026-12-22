@@ -159,64 +159,67 @@ func (s *Service) save(ctx context.Context, p authz.Principal, id string, versio
 	if id != "" && (version < 1 || version > math.MaxInt32) {
 		return out, apperr.Validation(apperr.FieldErrors{{Field: "version", Message: "reload the appointment"}})
 	}
-	people, _ := json.Marshal(in.Attendees)
-	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		conn, err := q.CalendarConnection(ctx, p.UserID)
-		connected := err == nil
-		if err != nil && !database.IsNoRows(err) {
-			return err
-		}
-		if (len(in.Attendees) > 0 || in.Teams) && !connected {
-			return apperr.New(api.ErrorCodeCALENDARNOTCONNECTED, "Connect Outlook before adding attendees or a Teams meeting.")
-		}
-		if in.Teams && !conn.TeamsAvailable {
-			return apperr.Validation(apperr.FieldErrors{{Field: "teams", Message: "this Outlook calendar does not support Teams meetings"}})
-		}
-		sync := "local"
-		if connected {
-			sync = "pending"
-		}
-		var row store.CalendarEvent
-		if id == "" {
-			row, err = q.InsertCalendarEvent(ctx, store.InsertCalendarEventParams{Title: in.Title, Notes: in.Notes, NotesHtml: htmlOrNil(in.NotesHTML), Location: in.Location, StartsAt: in.Start, EndsAt: in.End, TimeZone: in.TimeZone, AllDay: in.AllDay, Teams: in.Teams, Attendees: people, SyncStatus: sync})
-		} else {
-			before, e := q.CalendarEvent(ctx, id)
-			if database.IsNoRows(e) {
-				return apperr.NotFound("calendar event")
-			}
-			if e != nil {
-				return e
-			}
-			if before.Teams && !in.Teams {
-				return apperr.Validation(apperr.FieldErrors{{Field: "teams", Message: "a Teams meeting cannot be removed after creation; cancel the appointment instead"}})
-			}
-			if before.Source != "local" {
-				return apperr.New(api.ErrorCodeCALENDAREVENTREADONLY, "Manage this interview or booking in its original HyPlug screen, or open an external event in Outlook.")
-			}
-			row, err = q.UpdateCalendarEvent(ctx, store.UpdateCalendarEventParams{ID: id, ExpectedVersion: int32(version), Title: in.Title, Notes: in.Notes, KeepNotesHtml: in.NotesHTML == nil, NotesHtml: htmlOrNil(in.NotesHTML), Location: in.Location, StartsAt: in.Start, EndsAt: in.End, TimeZone: in.TimeZone, AllDay: in.AllDay, Teams: in.Teams, Attendees: people, SyncStatus: sync}) //nolint:gosec // range checked above
-			if database.IsNoRows(err) {
-				return apperr.StaleVersion("calendar event")
-			}
-		}
-		if err != nil {
-			return err
-		}
-		if err := managedBusy(ctx, tx, row); err != nil {
-			return err
-		}
-		if connected {
-			if err := s.queuePush(ctx, tx, p.TenantID, row.ID, conn.ID); err != nil {
-				return err
-			}
-		}
-		if err := audit.Record(ctx, tx, audit.Entry{Action: "calendar.saved", EntityType: "calendar_event", EntityID: row.ID, Changes: map[string]any{"attendees": len(in.Attendees), "teams": in.Teams}}); err != nil {
-			return err
-		}
-		out, err = eventAPI(row)
-		return err
-	})
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error { var err error; out, err = s.saveIn(ctx, tx, p, id, version, in); return err })
 	return out, err
+}
+
+// saveIn makes an appointment of p's (id empty) or changes one, in the caller's transaction (in: normalized).
+func (s *Service) saveIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id string, version int, in Input) (api.CalendarEvent, error) {
+	var out api.CalendarEvent
+	people, _ := json.Marshal(in.Attendees)
+	q := store.New(tx)
+	conn, err := q.CalendarConnection(ctx, p.UserID)
+	connected := err == nil
+	if err != nil && !database.IsNoRows(err) {
+		return out, err
+	}
+	if (len(in.Attendees) > 0 || in.Teams) && !connected {
+		return out, apperr.New(api.ErrorCodeCALENDARNOTCONNECTED, "Connect Outlook before adding attendees or a Teams meeting.")
+	}
+	if in.Teams && !conn.TeamsAvailable {
+		return out, apperr.Validation(apperr.FieldErrors{{Field: "teams", Message: "this Outlook calendar does not support Teams meetings"}})
+	}
+	sync := "local"
+	if connected {
+		sync = "pending"
+	}
+	var row store.CalendarEvent
+	if id == "" {
+		row, err = q.InsertCalendarEvent(ctx, store.InsertCalendarEventParams{Title: in.Title, Notes: in.Notes, NotesHtml: htmlOrNil(in.NotesHTML), Location: in.Location, StartsAt: in.Start, EndsAt: in.End, TimeZone: in.TimeZone, AllDay: in.AllDay, Teams: in.Teams, Free: in.Free, Attendees: people, SyncStatus: sync, OfferKey: in.OfferKey, NoteID: in.NoteID})
+	} else {
+		before, e := q.CalendarEvent(ctx, id)
+		if database.IsNoRows(e) {
+			return out, apperr.NotFound("calendar event")
+		}
+		if e != nil {
+			return out, e
+		}
+		if before.Teams && !in.Teams {
+			return out, apperr.Validation(apperr.FieldErrors{{Field: "teams", Message: "a Teams meeting cannot be removed after creation; cancel the appointment instead"}})
+		}
+		if before.Source != "local" {
+			return out, apperr.New(api.ErrorCodeCALENDAREVENTREADONLY, "Manage this interview or booking in its original HyPlug screen, or open an external event in Outlook.")
+		}
+		row, err = q.UpdateCalendarEvent(ctx, store.UpdateCalendarEventParams{ID: id, ExpectedVersion: int32(version), Title: in.Title, Notes: in.Notes, KeepNotesHtml: in.NotesHTML == nil, NotesHtml: htmlOrNil(in.NotesHTML), Location: in.Location, StartsAt: in.Start, EndsAt: in.End, TimeZone: in.TimeZone, AllDay: in.AllDay, Teams: in.Teams, Attendees: people, SyncStatus: sync}) //nolint:gosec // range checked above
+		if database.IsNoRows(err) {
+			return out, apperr.StaleVersion("calendar event")
+		}
+	}
+	if err != nil {
+		return out, err
+	}
+	if err := managedBusy(ctx, tx, row); err != nil {
+		return out, err
+	}
+	if connected {
+		if err := s.queuePush(ctx, tx, p.TenantID, row.ID, conn.ID); err != nil {
+			return out, err
+		}
+	}
+	if err := audit.Record(ctx, tx, audit.Entry{Action: "calendar.saved", EntityType: "calendar_event", EntityID: row.ID, Changes: map[string]any{"attendees": len(in.Attendees), "teams": in.Teams}}); err != nil {
+		return out, err
+	}
+	return eventAPI(row)
 }
 func (s *Service) action(ctx context.Context, p authz.Principal, id string, version int, retry bool) (api.CalendarEvent, error) {
 	var out api.CalendarEvent

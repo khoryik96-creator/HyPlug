@@ -116,7 +116,7 @@ func (h *HTTP) RetryCalendarEvent(ctx context.Context, r api.RetryCalendarEventR
 	return api.RetryCalendarEvent200JSONResponse(v), err
 }
 func inputOf(b api.CalendarEventInput) Input {
-	return Input{Title: b.Title, Notes: text(b.Notes), NotesHTML: b.NotesHtml, Location: text(b.Location), Start: b.StartsAt, End: b.EndsAt, TimeZone: b.TimeZone, Attendees: inputAttendees(b.Attendees), AllDay: b.AllDay, Teams: b.Teams}
+	return Input{Title: b.Title, Notes: text(b.Notes), NotesHTML: b.NotesHtml, Location: text(b.Location), Start: b.StartsAt, End: b.EndsAt, TimeZone: b.TimeZone, Attendees: inputAttendees(b.Attendees), AllDay: b.AllDay, Teams: b.Teams, Free: b.Free != nil && *b.Free}
 }
 func text(p *string) string {
 	if p == nil {

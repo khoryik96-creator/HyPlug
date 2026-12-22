@@ -57,9 +57,15 @@ RETURNING *;
 -- name: DeleteNote :execrows
 DELETE FROM note WHERE id = @id;
 
--- A record deleted for good (the Bin) takes its notes with it.
--- name: DeleteSubjectNotes :exec
-DELETE FROM note WHERE subject_type = @subject_type AND subject_id = ANY(@subject_ids::text[]);
+-- A record deleted for good (the Bin) takes its notes with it. Which they
+-- were: a reminder's placeholder on the calendar goes too (1.253.13).
+-- name: DeleteSubjectNotes :many
+DELETE FROM note WHERE subject_type = @subject_type AND subject_id = ANY(@subject_ids::text[]) RETURNING id;
+
+-- Keeps a note until the transaction ends (its delete waits), for what is made
+-- to go with it. Read for the whole company (the app compares its writer).
+-- name: HoldNote :one
+SELECT author_id FROM note WHERE id = @id FOR KEY SHARE;
 
 -- Merging duplicate companies or contacts: the duplicate's notes go to the
 -- record kept, sensitive ones too (app_move_subject_notes, 00164).

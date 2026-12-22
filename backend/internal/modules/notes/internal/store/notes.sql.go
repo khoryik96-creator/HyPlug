@@ -184,8 +184,8 @@ func (q *Queries) DeleteOldOutcomeSuggestions(ctx context.Context) error {
 	return err
 }
 
-const deleteSubjectNotes = `-- name: DeleteSubjectNotes :exec
-DELETE FROM note WHERE subject_type = $1 AND subject_id = ANY($2::text[])
+const deleteSubjectNotes = `-- name: DeleteSubjectNotes :many
+DELETE FROM note WHERE subject_type = $1 AND subject_id = ANY($2::text[]) RETURNING id
 `
 
 type DeleteSubjectNotesParams struct {
@@ -193,10 +193,26 @@ type DeleteSubjectNotesParams struct {
 	SubjectIds  []string
 }
 
-// A record deleted for good (the Bin) takes its notes with it.
-func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotesParams) error {
-	_, err := q.db.Exec(ctx, deleteSubjectNotes, arg.SubjectType, arg.SubjectIds)
-	return err
+// A record deleted for good (the Bin) takes its notes with it. Which they
+// were: a reminder's placeholder on the calendar goes too (1.253.13).
+func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, deleteSubjectNotes, arg.SubjectType, arg.SubjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const editNote = `-- name: EditNote :one
@@ -334,6 +350,19 @@ func (q *Queries) HiddenSensitiveNotes(ctx context.Context, arg HiddenSensitiveN
 	var hidden int32
 	err := row.Scan(&hidden)
 	return hidden, err
+}
+
+const holdNote = `-- name: HoldNote :one
+SELECT author_id FROM note WHERE id = $1 FOR KEY SHARE
+`
+
+// Keeps a note until the transaction ends (its delete waits), for what is made
+// to go with it. Read for the whole company (the app compares its writer).
+func (q *Queries) HoldNote(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, holdNote, id)
+	var author_id string
+	err := row.Scan(&author_id)
+	return author_id, err
 }
 
 const insertAttendees = `-- name: InsertAttendees :exec
