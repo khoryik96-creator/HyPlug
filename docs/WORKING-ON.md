@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JobAdder import: see what is waiting before Make live (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/jobadder-waiting-list
+- Touches: jobadder module (read-only list of held records and contact buckets), contracts/modules/jobadder.yaml, web/src/pages/JobAdderImport.tsx and a new waiting-list component
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: list held companies, contacts (by bucket, with reasons), jobs and placements on the JobAdder import page, each openable, before Make live. Tests, review, PR, merge when green.
+
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-survive-updates
