@@ -43,6 +43,11 @@ func TestAStyleThatCouldEscapeIsDropped(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(shown, "<style>"))
 }
 
+func TestAFontTagKeepsItsFontAndNothingElse(t *testing.T) {
+	shown, _ := readableHTML(`<font face="Calibri, sans-serif" color="#000000">a</font><font face="Times New Roman">b</font><font color="red" face="x;background:url(https://t.test/a)">c</font>`, nil)
+	assert.Equal(t, `<font color="#000000" face="Calibri, sans-serif">a</font><font face="Times New Roman, serif">b</font><font color="red">c</font>`, shown)
+}
+
 func TestContentIDsAreMatchedHoweverTheyAreWritten(t *testing.T) {
 	ids := contentIDs(`<img src="cid:Logo.PNG@01"><img src='cid:<sig@x>'>`)
 	assert.True(t, ids["logo.png@01"])

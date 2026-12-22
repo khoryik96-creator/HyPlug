@@ -148,7 +148,8 @@ func readableHTML(raw string, inline map[string]string) (string, int) {
 		if n.Type == html.ElementNode {
 			setAttr(n, "style", mailcss.Attribute(attr(n, "style")))
 			if n.Data == "font" {
-				setAttr(n, "face", mailcss.Fonts(attr(n, "face")))
+				fonts, _ := mailcss.Value("font-family", attr(n, "face"))
+				setAttr(n, "face", mailcss.Fonts(fonts))
 			}
 		}
 		if n.Type == html.ElementNode && n.Data == "img" {
