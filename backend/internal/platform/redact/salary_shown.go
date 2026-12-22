@@ -10,19 +10,20 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
-// currencies are the codes a figure or a heading ("Salary (RM)") has.
-const currencies = "rm myr sgd usd idr rp eur gbp aud hkd thb php inr jpy cny rmb aed"
-
 var (
+	// payCodes are the codes a figure or a heading ("Salary (RM)") has.
+	payCodes = "rm rp rmb " + strings.ToLower(strings.Join(currencies.Codes(), " "))
 	// payWord is a word for the person's own pay; its first group is set when
 	// it says so by itself ("expected salary", not only "salary").
 	payWord = regexp.MustCompile(`(?i)\b(?:((?:expected|expecting|current|present|previous|last[- ]drawn|last|latest|basic|base|asking|desired|minimum)\s+(?:monthly\s+|basic\s+|gross\s+|net\s+)?` +
 		`(?:salary|pay|package|remuneration|compensation|ctc))|salary|gaji)\b`)
 	// shownAmount is the figure: with a currency, a comma for its thousands or
 	// a k, or three to six figures and no more.
-	shownAmount = regexp.MustCompile(`(?i)^(?:((?:` + strings.ReplaceAll(currencies, " ", "|") + `|s\$|us\$|\$|€|£)\s*\d[\d,.]*(?:\s?k\b)?)|(\d[\d.]*\s?k\b|\d{1,3}(?:,\d{3})+)|([1-9]\d{2,5}))(?:\.\d+)?`)
+	shownAmount = regexp.MustCompile(`(?i)^(?:((?:` + currencies.Before() + `|bhd)\s*\d[\d,.]*(?:\s?k\b)?)|(\d[\d.]*\s?k\b|\d{1,3}(?:,\d{3})+)|([1-9]\d{2,5}))(?:\.\d+)?`)
 	wordRe      = regexp.MustCompile(`^[\p{L}]+`)
 	largeRe     = regexp.MustCompile(`(?i)^\s*(?:million|mil|mio|billion|bil|bn|m)\b`)
 )
@@ -31,13 +32,13 @@ var (
 // Malay; ownPay only after one that says whose pay it is ("expected salary of
 // RM 5,000": but "processed salary of RM 5,000").
 var (
-	payFiller = strings.Fields(currencies + " ringgit per a month monthly mth pm year annual annually yearly basic gross net nett current expected expectation " +
+	payFiller = strings.Fields(payCodes + " ringgit per a month monthly mth pm year annual annually yearly basic gross net nett current expected expectation " +
 		"expectations last drawn desired asking range amount package now sekarang semasa terkini terakhir diharapkan dijangka jangkaan dimohon dipohon diminta pokok bulanan sebulan " +
 		"kasar bersih minimum min negotiable neg boleh runding and dan k")
 	ownPay = strings.Fields("of is was at around about approximately approx from between above least in")
 	// payAfter may follow a figure without a currency; any other word says
 	// what it counts ("3,000 staff").
-	payAfter = strings.Fields(currencies + " ringgit per a month monthly mth pm p year annual annually yearly basic gross net nett plus to and or up above negotiable neg " +
+	payAfter = strings.Fields(payCodes + " ringgit per a month monthly mth pm p year annual annually yearly basic gross net nett plus to and or up above negotiable neg " +
 		"current expected last drawn notice sebulan bulanan sekarang hingga ke dan atau kasar bersih boleh runding")
 )
 
@@ -111,6 +112,10 @@ func paidAfter(after string) bool {
 		return false
 	}
 	after = strings.TrimLeft(after, " \t(/-+.,")
+	const beside = "1 " // an amount, for the words that are money only beside one
+	if found := currencies.In(beside + after); len(found) > 0 && found[0].From == len(beside) {
+		return true // "9,000 swiss francs"
+	}
 	w := wordRe.FindString(after)
 	return w == "" || slices.Contains(payAfter, strings.ToLower(w))
 }

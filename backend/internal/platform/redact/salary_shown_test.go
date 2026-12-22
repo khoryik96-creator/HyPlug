@@ -28,6 +28,9 @@ func TestACVShowsASalaryOnlyWithTheirPayBesideAWordForIt(t *testing.T) {
 		"Expected Salary:\u00a0RM\u00a05,000",
 		"Current Salary: SGD 4,800 | Expected Salary: SGD 5,500",
 		"Expected salary: JPY 500,000",
+		"Expected salary: CHF 9,000",
+		"Current salary: 9,000 swiss francs",
+		"Expected salary (AED): 25,000 a month",
 		"Salary benchmarking for 300 staff\nExpected salary: RM 7,000",
 	} {
 		assert.True(t, ShowsSalary(in), in)
