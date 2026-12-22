@@ -54,6 +54,7 @@ func TestAmountsAreFoundInAnyTextAndOnlyAmounts(t *testing.T) {
 		"OMR 850 a month": "OMR 850", "on 750 BHD.": "750 BHD", "paid BHD 750": "BHD 750", "850 dinars": "850 dinars",
 		"about 850 rials": "850 rials", "₱45,000": "₱45,000", "12,000 zł": "12,000 zł", "10,000,000 đồng": "10,000,000 đồng",
 		"900,000 won": "900,000 won", "Rs45,000": "Rs45,000", "CNY 20,000": "CNY 20,000", "CNY 2024 a month": "CNY 2024", "AED 2000": "AED 2000",
+		"since 2023 AED 12 an hour": "AED 12", "since 2023 AED 1200": "AED 1200", "9,000 won't do": "",
 		"start after CNY 2027": "", "RS232 and RS485": "", "PHP 8.10": "", "Contoh Sdn Bhd 300 staff": "", "CAD 2024": "",
 		"Sek 7, 40000 Shah Alam": "", "won 3 awards": "", "in 2019 won an award": "", "AED 2 day course": "",
 	} {

@@ -77,7 +77,7 @@ var (
 	monthsRangeRE    = regexp.MustCompile(`(?i)(?:^|[^\d.])\d{1,2}(?:\.\d+)?\s*(?:-|–|~|to)\s*\d{1,2}(?:\.\d+)?\s*months?\b`)
 	guaranteedWordRE = regexp.MustCompile(`(?i)\b(?:guaranteed|fixed|contractual|aws|thr)\b`)
 	rangeRE          = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\b`)
-	annualRE         = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?(?:\s*(?:gross|nett?|total|basic|base|fixed|salary|package|ctc|` + currencies.Any() + `))*\s+(?:a|in\s+a|every|each)\s+(?:year|yr)\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
+	annualRE         = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?\s+(?:(?:gross|nett?|total|basic|base|fixed|salary|package|ctc)\s+)?(?:a|in\s+a|every|each)\s+year\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
 	nonMonthlyRE     = regexp.MustCompile(`(?i)hourly|per\s+hour|\ban\s+hour\b|p\.h\.|daily|per\s+day|\ba\s+day\b|p\.d\.|weekly|per\s+week|\ba\s+week\b|p\.w\.|fortnight|bi[- ]weekly|/\s*(?:h|hr|hour|d|day|w|wk|week)\b`)
 )
 
@@ -245,7 +245,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				out.CurrentPeriod = period
 				inform(&out, map[string]string{"day": "A daily", "hour": "An hourly"}[period]+" rate: kept per "+period+", with no monthly equivalent.")
 			}
-			if annualRE.MatchString(part) {
+			if yearly(part) {
 				n = quo(n, twelve)
 			}
 			out.Base, baseFound, out.HasCurrent = moneyOf(n), true, true
@@ -266,7 +266,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				review(&out, "Allowance rate needs working-time information before monthly conversion.")
 				continue
 			}
-			if annualRE.MatchString(part) {
+			if yearly(part) {
 				n = quo(n, twelve)
 			}
 			// An unfamiliar misspelled bonus must not silently become an allowance.

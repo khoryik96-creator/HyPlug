@@ -78,7 +78,7 @@ func preferGross(parts []string) []string {
 			chosen = c + " " + chosen
 		}
 	}
-	if annualRE.MatchString(clean(parts[first])) && !annualRE.MatchString(clean(chosen)) && !nonMonthlyRE.MatchString(clean(chosen)) {
+	if yearly(clean(parts[first])) && !yearly(clean(chosen)) && !nonMonthlyRE.MatchString(clean(chosen)) {
 		chosen = "annual " + chosen
 	}
 	out := []string{chosen}

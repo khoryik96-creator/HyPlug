@@ -96,7 +96,7 @@ func calculateExpected(out *Result, text string, rules Rules, chosen ...string) 
 				}
 			}
 			a, b = mul(a, magnitude(left)), mul(b, magnitude(right))
-			if annualRE.MatchString(s) {
+			if yearly(s) {
 				a, b = quo(a, twelve), quo(b, twelve)
 			}
 			if a.Cmp(b) > 0 {
@@ -111,7 +111,7 @@ func calculateExpected(out *Result, text string, rules Rules, chosen ...string) 
 			return
 		}
 		if n, ok := amount(literal); ok {
-			if annualRE.MatchString(s) {
+			if yearly(s) {
 				n = quo(n, twelve)
 			}
 			set(n, n)

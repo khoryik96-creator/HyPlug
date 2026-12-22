@@ -67,4 +67,10 @@ AMOUNT = (
 )
 
 # A currency on its own, as in a table's heading ("Salary (CHF)").
-CURRENCY = rf"(?:(?:{_any(CODES + SHORT)})\b|(?:us|s|hk|a|au|nt|nz|c|ca|r|b|mop|mx|fj)?\$|{_any(SIGNS)})"
+# "$" is in it once: twice, a row of them ("$$$$$$") would be read in thousands of ways.
+CURRENCY = (
+    rf"(?:(?:{_any(CODES + SHORT)})\b|(?:us|s|hk|a|au|nt|nz|c|ca|r|b|mop|mx|fj)?\$"
+    rf"|{_any([s for s in SIGNS if s != '$'])})"
+)
+# The marks between words, but a currency's own sign.
+MARKS = rf"[^\w{''.join(sorted({c for s in SIGNS for c in s if not c.isalnum()}))}]"

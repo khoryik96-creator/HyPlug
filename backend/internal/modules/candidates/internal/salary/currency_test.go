@@ -162,3 +162,35 @@ func TestThePartsAfterTheBasicSalaryAreShownInItsCurrency(t *testing.T) {
 		assert.Equal(t, want, FormatBreakdown(in, "MYR", "month"), in)
 	}
 }
+
+func TestWontIsNotKoreanWon(t *testing.T) {
+	for raw, want := range map[string]struct{ currency, month, shown string }{
+		"9k won't go lower":                    {"MYR", "9000.00", "RM 9,000 won't go lower per month"},
+		"9,000 won’t accept below":             {"MYR", "9000.00", "RM 9,000 won’t accept below per month"},
+		"$9k won't go lower":                   {"USD", "9000.00", "USD 9,000 won't go lower per month"},
+		"RM 8,000 + 400 won't include parking": {"MYR", "8400.00", "RM 8,000 + RM 400 fixed won't include parking per month"},
+		"3,000,000 won":                        {"KRW", "3000000.00", "KRW 3,000,000 per month"},
+	} {
+		r := Calculate(raw, "", DefaultRules(), "MYR")
+		assert.Equal(t, want.currency, r.CurrentCurrency, raw)
+		assert.Equal(t, want.month, r.Monthly.String(), raw)
+		assert.Equal(t, want.shown, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	assert.Empty(t, Calculate("RM 8,000", "min 9k won't take less", DefaultRules(), "MYR").ExpectedCurrency)
+}
+
+func TestAYearThatIsNotHowItIsPaidLeavesTheMonthlyFigure(t *testing.T) {
+	for raw, month := range map[string]string{
+		"last drawn RM 8k a yr ago":              "8000.00",
+		"8,000 ringgit a year ago":               "8000.00",
+		"RM 8,000 basic salary a year ago":       "8000.00",
+		"8,000 RM a year contract":               "8000.00",
+		"SGD 5,000 basic salary a year contract": "5000.00",
+		"RM 8k every yr increment":               "8000.00",
+		"96,000 RM a year":                       "8000.00",
+		"96k total package a year, contract":     "8000.00",
+		"96,000 ringgit a year fixed":            "8000.00",
+	} {
+		assert.Equal(t, month, Calculate(raw, "", DefaultRules(), "MYR").Monthly.String(), raw)
+	}
+}

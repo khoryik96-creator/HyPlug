@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from .dates import MONTHS
-from .receipt_words import BRANDS, CURRENCIES, CURRENCY_CODES, HOME, KEYWORDS, SKIP_WORDS
+from .receipt_words import BRANDS, CODES_AS_WORDS, CURRENCIES, CURRENCY_CODES, HOME, KEYWORDS, SKIP_WORDS
 
 
 @dataclass(frozen=True)
@@ -182,7 +182,16 @@ def find_total(lines: list[str]) -> _Money | None:
     marked = [m for line in lines if not _EXCLUDE.search(line) for m in _money_in(line) if m.currency]
     if any(_currency_at(line) in HOME for line in lines):  # prices in RM: a "MOP 9.90" on it is a mop
         marked = [m for m in marked if m.currency in HOME]
+    items = _items_words(lines)
+    marked = [m for m in marked if m.currency not in items]
     return max(marked, key=lambda m: m.value) if marked else None
+
+
+def _items_words(lines: list[str]) -> set[str]:
+    """The codes on it that are an item's word, as far as its lines say: "1 MOP 9.90"."""
+    said = [code for line in lines if not _CURRENCY_RE.search(line) and (code := _currency_at(line))]
+    signed = {_currency_at(line) for line in lines if _CURRENCY_RE.search(line)}
+    return {c for c in CODES_AS_WORDS - signed if c == "MOP" or said.count(c) == 1}
 
 
 def find_currency(lines: list[str], total: _Money | None) -> str | None:
@@ -192,6 +201,8 @@ def find_currency(lines: list[str], total: _Money | None) -> str | None:
     for line in lines:
         if (code := _currency_at(line)) is not None:
             counts[code] = counts.get(code, 0) + 1
+    items = _items_words(lines)
+    counts = {c: n for c, n in counts.items() if c not in items}
     if home := {c: n for c, n in counts.items() if c in HOME}:
         counts = home  # "ALL PRICES IN RM": a "MOP 9.90" on it is a mop
     return max(counts, key=lambda c: counts[c]) if counts else None

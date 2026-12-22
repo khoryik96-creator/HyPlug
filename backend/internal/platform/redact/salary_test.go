@@ -70,3 +70,19 @@ func TestSmallPayInGulfMoneyIsTakenOutAndADateIsNot(t *testing.T) {
 		assert.Equal(t, kept, WithoutAmounts(WithoutMoney(kept)))
 	}
 }
+
+func TestAFigureBeforeTheCurrencyNeverHidesTheAmountAfterIt(t *testing.T) {
+	for in, want := range map[string]string{
+		"Part-timers since 2023 RM 12 per hour": "Part-timers since 2023 [amount removed] per hour",
+		"Paid in 2024 SGD 14 an hour":           "Paid in 2024 [amount removed] an hour",
+		"From 2022 S$12 an hour":                "From 2022 [amount removed] an hour",
+		"Since 2023 AED 12 an hour":             "Since 2023 [amount removed] an hour",
+		"Night allowance RM 500 RM 50 parking":  "Night allowance [amount removed] parking",
+		"Unit 500 RM 50 parking":                "Unit [amount removed] parking",
+		"9,000 won't do":                        "[amount removed] won't do",
+		"8,000 ringgit 5 years experience":      "[amount removed] 5 years experience",
+	} {
+		assert.Equal(t, want, WithoutMoney(in), in)
+		assert.Equal(t, want, WithoutAmounts(in), in)
+	}
+}

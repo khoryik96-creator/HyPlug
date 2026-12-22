@@ -4,6 +4,8 @@ wanted; pay never reaches the AI. Every name here is invented."""
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from hiringplug_ai.contracts import JobJdReadJob, JobReadJdJob
@@ -102,6 +104,14 @@ def test_the_ai_reads_the_details_and_never_sees_pay() -> None:
 def test_pay_in_any_currency_never_reaches_the_ai(line: str, kept: bool) -> None:
     assert (line in jd_ai.without_pay("Auditor\n" + line)) == kept
     assert (line in jd_ai.requirements_without_pay("Auditor\n" + line)) == kept
+
+
+@pytest.mark.parametrize("line", ["Salary: " + "$" * 200 + " negotiable", "Package " + "| $ " * 200 + "x"])
+def test_a_row_of_signs_is_read_at_once(line: str) -> None:
+    started = time.monotonic()
+    assert line in jd_ai.without_pay("Auditor\n" + line)
+    assert line in jd_ai.requirements_without_pay("Auditor\n" + line)
+    assert time.monotonic() - started < 1
 
 
 def test_an_address_in_a_seksyen_and_the_lines_under_it_stay() -> None:

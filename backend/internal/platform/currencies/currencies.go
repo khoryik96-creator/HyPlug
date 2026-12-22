@@ -331,6 +331,7 @@ var (
 	amountBefore = regexp.MustCompile(`(?i)\d\s*(?:k|m|mil|million|thousand|billion)?\s*$`)
 	amountAfter  = regexp.MustCompile(`^\s*\d`)
 	spaces       = regexp.MustCompile(`\s+`)
+	notsAhead    = regexp.MustCompile(`(?i)^['’]t\b`) // "9k won't go lower" is not in won
 )
 
 // In is every currency written in text, in order, a word that needs its
@@ -347,7 +348,7 @@ func In(text string) []Found {
 		}
 		from, to, end := at+m[2], at+m[3], at+m[1]
 		a, known := wordOf[strings.ToLower(spaces.ReplaceAllString(text[from:to], " "))]
-		if !known || letterBefore(text, from) || letterAt(text, end) ||
+		if !known || letterBefore(text, from) || letterAt(text, end) || notsAhead.MatchString(text[end:]) ||
 			a.beside && !amountBefore.MatchString(text[:from]) && !amountAfter.MatchString(text[end:]) {
 			at = from + 1
 			for at < len(text) && text[at]&0xC0 == 0x80 { // the start of the next letter

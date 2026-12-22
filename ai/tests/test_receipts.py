@@ -142,6 +142,8 @@ def test_grabfood_is_a_meal_not_a_ride() -> None:
         ("TOTAL 1,250.00 SEK", "SEK", "1250.00"),
         ("TOTAL CHF 42.50\nCHARGED MYR 210.35", "CHF", "42.50"),
         ("TRY OUR NEW MENU\nTOTAL RM 18.00", "MYR", "18.00"),
+        ("TOTAL MOP 120.00", "MOP", "120.00"),
+        ("COFFEE CAD 5.00\nBAGEL CAD 4.50\nTOTAL 9.50", "CAD", "9.50"),
     ],
 )
 def test_a_receipt_from_abroad_keeps_its_currency(total: str, currency: str, amount: str) -> None:
@@ -158,6 +160,9 @@ def test_a_receipt_from_abroad_keeps_its_currency(total: str, currency: str, amo
         ("MOP REFILL 9.90\nMOP 12.90\nTOTAL 22.80\nALL PRICES IN RM", "MYR", "22.80"),
         ("AMOUNT PAID SEK 52 3.00", None, "3.00"),
         ("PLN PREPAID Rp 100.000", "IDR", None),
+        ("1 MOP 9.90\n2 PAIL 12.00\nTOTAL 21.90", None, "21.90"),
+        ("MOP 9.90\nMOP 12.90\nTOTAL 22.80", None, "22.80"),
+        ("CAD 25.00 PRINT\nTOTAL 25.00", None, "25.00"),
     ],
 )
 def test_a_word_that_is_also_a_code_does_not_change_the_currency(

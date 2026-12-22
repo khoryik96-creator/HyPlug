@@ -53,6 +53,10 @@ for _code in [
 ]:  # fmt: skip
     CURRENCY_CODES[_code] = _code
 
+# Of these, words an item can have too ("CAD 25.00 PRINT"): the receipt's money only on its total's line or on
+# more lines than one. A mop is no more money for being there twice.
+CODES_AS_WORDS = {"MOP", "CAD", "SEK", "NOK", "PLN", "LAK", "AED", "SAR", "BND"}
+
 # Said anywhere on a receipt, it is in this money, but for a total written in another.
 HOME = {"MYR", "IDR"}
 

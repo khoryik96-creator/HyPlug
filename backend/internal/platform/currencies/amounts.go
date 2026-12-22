@@ -36,8 +36,10 @@ var (
 	wordAndYear = regexp.MustCompile(`(?i)^(?:(?:` + strings.Join(slices.Concat(alsoWords, besideOnly, unread), "|") + `)\s?` + aYear + `|` +
 		aYear + `\s?(?:` + strings.Join(slices.Concat(alsoWords, besideOnly, unread), "|") + `))$`)
 	// A cable's or a language's number: "RS232", "PHP 8.10".
-	notAmount = regexp.MustCompile(`(?i)^(?:rs\d{3}|php\s?\d\.\d+(?:\.\d+)?)$`)
-	paidPer   = regexp.MustCompile(`(?i)^\s?(?:(?:an?|per|each|every|/)\s*(?:month|mth|mo|year|yr|annum|week|day|shift|hour|hr)\b|monthly|yearly|annually|weekly|daily|hourly|gross|nett?\b|basic)`)
+	notAmount  = regexp.MustCompile(`(?i)^(?:rs\d{3}|php\s?\d\.\d+(?:\.\d+)?)$`)
+	figureNext = regexp.MustCompile(`(?i)^\s?\d(?:[\d,.]*\d)?(?:\s?k\b)?`)
+	yearFirst  = regexp.MustCompile(`^` + aYear + `\b\s?`)
+	paidPer    = regexp.MustCompile(`(?i)^\s?(?:(?:an?|per|each|every|/)\s*(?:month|mth|mo|year|yr|annum|week|day|shift|hour|hr)\b|monthly|yearly|annually|weekly|daily|hourly|gross|nett?\b|basic)`)
 )
 
 const aYear = `(?:19|20)(?:\d[1-9]|[1-9]0)`
@@ -56,7 +58,17 @@ func AmountsIn(text string) [][2]int {
 	}
 	for _, re := range amountsRe {
 		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
-			add(m[2], m[3])
+			from, to := m[2], m[3]
+			if notsAhead.MatchString(text[to:]) {
+				continue
+			}
+			// "since 2023 AED 12 an hour": the currency is the next figure's,
+			// however small that is.
+			y, next := yearFirst.FindString(text[from:to]), figureNext.FindString(text[to:])
+			if y != "" && next != "" && !wordAndYear.MatchString(text[from:to]) {
+				from, to = from+len(y), to+len(next)
+			}
+			add(from, to)
 		}
 	}
 	for _, m := range dinarAmount.FindAllStringSubmatchIndex(text, -1) {

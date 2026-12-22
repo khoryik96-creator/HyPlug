@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..contracts import JdAiDetails
-from ..currencies import AMOUNT, CURRENCY
+from ..currencies import AMOUNT, CURRENCY, MARKS
 from ..cvstudio import answer_json
 from ..providers import Provider, ProviderError
 
@@ -42,10 +42,12 @@ _PAY_TERM = r"\b(?:salary|salaries|remuneration|compensation|package|pay|budget|
 _CURRENCY = r"(?:rm|myr|sgd|usd|idr|eur|gbp|\$|€|£)"
 _PAY = re.compile(rf"(?i){_CURRENCY}\s*\d|{AMOUNT}|{_PAY_TERM}.*\d")
 _PAY_HEADING = re.compile(
-    rf"(?i){_PAY_TERM}(?:[\s\W]*(?:range|offered|details|per|month|year|annual|monthly)\b|[\s\W]*{CURRENCY})*[\s():|/-]*$"
+    # Read once from left to right (*+ never goes back), however many signs a line has.
+    rf"(?i){_PAY_TERM}(?:{MARKS}*+(?:(?:range|offered|details|per|month|year|annual|monthly)\b|{CURRENCY}))*+"
+    r"[\s():|/-]*$"
 )
 _PAY_VALUE = re.compile(r"(?i)^\s*(?:(?:from|up to|between|to|and|[-\u2013\u2014|])\s*)*\d")
-_PAY_COLUMNS = re.compile(rf"(?i)(?:[\s()|/:-]|{CURRENCY}|minimum|maximum|min|max)+")
+_PAY_COLUMNS = re.compile(rf"(?i)(?:[\s()|/:-]|{CURRENCY}|minimum|maximum|min|max)++")
 _SPACES = re.compile(r"\s+")
 _TYPES = {"full_time", "part_time", "contract", "temporary", "internship"}
 _ARRANGEMENTS = {"onsite", "hybrid", "remote"}

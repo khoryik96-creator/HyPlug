@@ -92,7 +92,7 @@ func breakdown(raw, currency, period string) string {
 	if len(parts) > 0 {
 		base = strings.ToLower(parts[0])
 	}
-	if period == "month" && displayedMoney.MatchString(result) && !annualRE.MatchString(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
+	if period == "month" && displayedMoney.MatchString(result) && !yearly(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
 		// After the last monthly amount, never after a bonus (1.228.2): "RM 37,500 per month
 		// + 2 months of performance bonus", not "... performance bonus per month".
 		at := monthlyAnchor(parts)
@@ -312,7 +312,7 @@ func hasRemark(line string) bool {
 
 // saysPeriod: text that says how often it is paid.
 func saysPeriod(text string) bool {
-	return annualRE.MatchString(text) || nonMonthlyRE.MatchString(text) || displayPeriod.MatchString(text)
+	return yearly(text) || nonMonthlyRE.MatchString(text) || displayPeriod.MatchString(text)
 }
 
 // leadingAmount is text's first amount written as displayComponent writes a
@@ -449,7 +449,7 @@ func displayComponent(raw, currency string, base bool) string {
 	if allowanceRE.MatchString(normalized) && !variableRE.MatchString(normalized) && !conditionalRE.MatchString(normalized) && !strings.Contains(normalized, "fixed") && !strings.Contains(normalized, "guaranteed") {
 		tail = "fixed " + tail
 	}
-	if base && !annualRE.MatchString(normalized) && !nonMonthlyRE.MatchString(normalized) {
+	if base && !yearly(normalized) && !nonMonthlyRE.MatchString(normalized) {
 		tail = strings.TrimSpace(displayPeriod.ReplaceAllString(tail, ""))
 	}
 	if strings.HasPrefix(tail, ",") { // a remark after the amount: "RM 8,000, 2 months notice"

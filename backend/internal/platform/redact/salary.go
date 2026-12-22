@@ -2,6 +2,7 @@ package redact
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
@@ -61,15 +62,24 @@ func WithoutMoney(text string) string {
 }
 
 // withoutFigures takes every amount out of text: beside any currency HyPlug
-// reads, before or after it (currencies.AmountsIn), then as money has it.
+// reads, before or after it (currencies.AmountsIn), and as money has it. Both
+// read the text as it was written: what one takes out never hides an amount
+// from the other ("since 2023 RM 12 an hour").
 func withoutFigures(text string) string {
+	at := currencies.AmountsIn(text)
+	for _, m := range money.FindAllStringIndex(text, -1) {
+		at = append(at, [2]int{m[0], m[0] + len(strings.TrimRight(text[m[0]:m[1]], ",."))})
+	}
+	slices.SortFunc(at, func(a, b [2]int) int { return a[0] - b[0] })
 	var out strings.Builder
 	last := 0
-	for _, at := range currencies.AmountsIn(text) {
-		out.WriteString(text[last:at[0]])
-		out.WriteString(AmountRemoved)
-		last = at[1]
+	for _, a := range at {
+		if a[0] >= last {
+			out.WriteString(text[last:a[0]])
+			out.WriteString(AmountRemoved)
+		}
+		last = max(last, a[1])
 	}
 	out.WriteString(text[last:])
-	return money.ReplaceAllString(out.String(), AmountRemoved)
+	return out.String()
 }
