@@ -15,7 +15,7 @@ import { Timeline } from "./Timeline";
 const ME = "usr_01aina0000000000000000000a";
 const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ tid: "tnt_1", sub, jti: `sess_${sub}`, exp: 4_000_000_000 })).replace(/=+$/, "")}.s`;
 const candidateId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
-const WRITE: Permission[] = ["notes:read", "notes:create"];
+const WRITE: Permission[] = ["notes:read", "notes:create", "notes:update", "notes:delete"]; // a recruiter by default
 
 /** A day from today where the agency is (testMe's Kuala Lumpur), as the calendar counts. */
 const localDay = (days: number) => anyDay(days, new Date(), "Asia/Kuala_Lumpur");

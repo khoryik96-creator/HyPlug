@@ -222,7 +222,11 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich-box { overflow-x: auto; } /* anything still wider scrolls inside the box, never the window */
 /* A signature's banner or table shrinks to the box, its shape kept, even when
    the email sets its size in its own style (only how it looks here: the email is unchanged). */
-.rich-box img { max-width: 100% !important; height: auto !important; }
+.rich-box img { max-width: 100% !important; object-fit: contain; }
+/* One given its height alone (an icon) keeps it. */
+.rich-box img:not(:is([height], [style^="height:"], [style*=" height:"]):not([width], [style^="width:"], [style*=" width:"])) { height: auto !important; }
+/* A quoted heading looks as its email says, not as HyPlug's own: dark ink on a navy email could not be read (1.253.17). */
+.rich-box :is(h1, h2) { font-family: inherit; color: inherit; line-height: normal; letter-spacing: normal; }
 .rich-box table { max-width: 100% !important; }
 /* A table column's right edge drags to resize it (1.141.0). */
 .rich-box.col-edge, .rich-box.col-resizing, .rich-box.col-resizing * { cursor: col-resize; }
@@ -1029,6 +1033,10 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .rich-box table, .email-preview table { width: auto; border-collapse: collapse; box-shadow: none; border-radius: 0; margin: 0.4rem 0; }
 .rich-box th, .email-preview th { font-size: inherit; font-weight: 700; letter-spacing: normal; text-transform: none; color: inherit; white-space: normal; }
 .rich-box td, .email-preview td { border-bottom: 0; }
+/* A quoted table keeps its words whole (a wide one scrolls in the box) and its cells' own top and bottom (1.253.17). */
+.rich-box td, .rich-box th { overflow-wrap: break-word; }
+.rich-box td[valign="top"] { vertical-align: top; }
+.rich-box td[valign="bottom"] { vertical-align: bottom; }
 .rich-box tr:hover td, .email-preview tr:hover td { background: transparent; }
 
 /* The AI assistant: a header with its dock buttons, quick asks, a question box, answer cards. */
@@ -2134,7 +2142,9 @@ td > .doc-btn { white-space: nowrap; }
 .action-menu > button.status-menu.published { border-color: #bbf7d0; }
 .action-menu > button.status-menu:hover:not(:disabled) { border-color: currentColor; filter: brightness(0.98); }
 .status-menu-list { left: 0; right: auto; min-width: 17rem; }
-.posting-card-name { display: grid; gap: 0.2rem; min-width: 0; }
+.posting-card-name { display: grid; gap: 0.2rem; min-width: 0; flex: 1 1 16rem; }
+/* An ad not on the careers page: its Publish at the right of its name (under it on a phone). */
+.posting-publish { flex: none; min-height: 0; padding: 0.35rem 0.85rem; font-size: 0.85rem; }
 /* A job ad's choice of version (Blind, Original, Both) at the right of the AI's rewrite line. */
 .posting-tools { margin-left: auto; gap: 0.5rem; align-items: center; flex-wrap: nowrap; }
 .posting-tools-row { margin-bottom: 0.5rem; gap: 0.5rem; }

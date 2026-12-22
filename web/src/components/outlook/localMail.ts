@@ -9,8 +9,9 @@ import { getToken, signedInAs } from "../../auth";
 
 /** What is kept of an email: its body, or the list of its attachments.
  * keyKept: the body was read once the server keeps its Message-ID on this mailbox's copy (1.182.2).
- * meetingRead: read once the server says which emails are meeting invitations (1.247.0). */
-export type Kept = { body: Schemas["OutlookMessageBody"]; keyKept?: true; meetingRead?: true } | { files: Schemas["OutlookAttachmentList"] };
+ * meetingRead: read once the server says which emails are meeting invitations (1.247.0).
+ * asWritten: read once the server keeps the colours, lines and spacing it was written with (1.253.17). */
+export type Kept = { body: Schemas["OutlookMessageBody"]; keyKept?: true; meetingRead?: true; asWritten?: true } | { files: Schemas["OutlookAttachmentList"] };
 type Kind = "body" | "files";
 
 /** How long, how many and how large (an email with large pictures in it is read from the server). */

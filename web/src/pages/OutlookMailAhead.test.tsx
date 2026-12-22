@@ -50,11 +50,11 @@ it("never keeps in this browser an email Outlook gave without all its pictures",
 it("reads again once an email kept before its Message-ID was kept on the server, so its reactions open (1.182.2)", async () => {
   const answer = { text: "Hi", truncated: false, html: null, blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const, messageKey: "cab1@mail.test" };
   const kept = vi.spyOn(localMail, "keep").mockResolvedValue(undefined);
-  vi.spyOn(localMail, "read").mockResolvedValueOnce({ body: answer }).mockResolvedValueOnce({ body: answer, keyKept: true, meetingRead: true });
+  vi.spyOn(localMail, "read").mockResolvedValueOnce({ body: answer }).mockResolvedValueOnce({ body: answer, keyKept: true, meetingRead: true, asWritten: true });
   const get = vi.spyOn(api, "GET").mockResolvedValue(ok(answer));
   await outlookBodyQuery("omg_1").queryFn();
   expect(get).toHaveBeenCalledTimes(1); // kept by 1.182.0: read again
-  expect(kept).toHaveBeenCalledWith("body", "omg_1", { body: answer, keyKept: true, meetingRead: true });
+  expect(kept).toHaveBeenCalledWith("body", "omg_1", { body: answer, keyKept: true, meetingRead: true, asWritten: true });
   await outlookBodyQuery("omg_1").queryFn();
   expect(get).toHaveBeenCalledTimes(1); // kept since: from this browser
 });
@@ -70,6 +70,15 @@ it("reads again once an email kept before invitations showed their meeting, and 
   expect(get).toHaveBeenCalledTimes(1); // kept by 1.243.0: read again
   expect(body.meeting?.title).toBe("Quarterly review");
   expect(kept).not.toHaveBeenCalled(); // its answer changes: read each time
+});
+
+it("reads again once an email kept before it showed as it was written (1.253.17)", async () => {
+  const answer = { text: "Hi", truncated: false, html: "<p>Hi</p>", blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const, messageKey: "cab1@mail.test" };
+  const now = { ...answer, html: `<style>p.MsoNormal { margin: 0cm }</style><p class="MsoNormal">Hi</p>` };
+  vi.spyOn(localMail, "keep").mockResolvedValue(undefined);
+  vi.spyOn(localMail, "read").mockResolvedValue({ body: answer, keyKept: true, meetingRead: true });
+  vi.spyOn(api, "GET").mockResolvedValue(ok(now));
+  expect((await outlookBodyQuery("omg_1").queryFn()).html).toContain("margin: 0cm");
 });
 
 it("never keeps an invitation whose meeting Outlook did not give, so its card shows next time (1.247.0)", async () => {

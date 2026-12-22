@@ -4,9 +4,13 @@ import (
 	"math/big"
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
-func calculateExpected(out *Result, text string, rules Rules) {
+// calculateExpected reads the expected salary. A currency several countries
+// use is the current salary's when it fits, else the one chosen.
+func calculateExpected(out *Result, text string, rules Rules, chosen ...string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
@@ -27,7 +31,10 @@ func calculateExpected(out *Result, text string, rules Rules) {
 		return
 	}
 	raw := strings.TrimSpace(primary[0])
-	out.ExpectedCurrency = currencyHint(percentWords(raw), true)
+	chosen = append([]string{out.CurrentCurrency}, chosen...)
+	currency, ask := currencyHint(percentWords(raw), true, chosen...)
+	out.ExpectedCurrency = currency
+	unclearCurrency(out, ask)
 	s := clean(raw)
 	if nonMonthlyRE.MatchString(s) {
 		period := ratePeriod(s)
@@ -57,7 +64,7 @@ func calculateExpected(out *Result, text string, rules Rules) {
 	// Another currency there ("RM 25k - SGD 30k") stays, and goes to review.
 	literal = rangeCurrencyRE.ReplaceAllStringFunc(literal, func(m string) string {
 		p := rangeCurrencyRE.FindStringSubmatch(m)
-		if currencyHint(p[2], true) != out.ExpectedCurrency {
+		if again, _ := currencyHint(p[2]+" "+p[3], true, out.ExpectedCurrency); again != out.ExpectedCurrency {
 			return m
 		}
 		return p[1] + " " + p[3]
@@ -89,7 +96,7 @@ func calculateExpected(out *Result, text string, rules Rules) {
 				}
 			}
 			a, b = mul(a, magnitude(left)), mul(b, magnitude(right))
-			if annualRE.MatchString(s) {
+			if yearly(s) {
 				a, b = quo(a, twelve), quo(b, twelve)
 			}
 			if a.Cmp(b) > 0 {
@@ -104,7 +111,7 @@ func calculateExpected(out *Result, text string, rules Rules) {
 			return
 		}
 		if n, ok := amount(literal); ok {
-			if annualRE.MatchString(s) {
+			if yearly(s) {
 				n = quo(n, twelve)
 			}
 			set(n, n)
@@ -159,5 +166,5 @@ var (
 	decreaseRE = regexp.MustCompile(`\b(decrease|decrement|reduction|reduce|less|lower|cut)\b`)
 	anyTextRE  = regexp.MustCompile(`\S`)
 	// A currency code or sign between a range's dash (or "to") and its second amount.
-	rangeCurrencyRE = regexp.MustCompile(`(\d\s*(?:k|million|mil|m)?\s*(?:-|–|~|\bto\b))\s*((?:rm|myr|sgd|usd|hkd|aud|gbp|eur|inr|idr|rp|bnd|thb|khr|vnd|cny|rmb|lak|mmk|php|rs)\b\.?|(?:s|us|hk|a)?\$|£|€|₹)\s*(\d)`)
+	rangeCurrencyRE = regexp.MustCompile(`(?i)(\d\s*(?:k|million|mil|m)?\s*(?:-|–|~|\bto\b))\s*((?:` + currencies.Before() + `)\.?)\s*(\d)`)
 )

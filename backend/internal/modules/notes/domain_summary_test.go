@@ -37,6 +37,22 @@ func TestSummaryTextHidesPaySaidAnyWay(t *testing.T) {
 		// Near pay talk, counts of time and years stay; far from it, everything.
 		"Bonus 2 months. My notice is 1 month, 5 years there since 2019.": "Bonus [number] months. My notice is 1 month, 5 years there since 2019.",
 		"I have two kids and 3 cars.":                                     "I have two kids and 3 cars.",
+		// Any currency, before the figure or after it.
+		"I'm on 9.5 thousand francs, hoping for 11.":   "I'm on [amount removed] francs, hoping for [number].",
+		"Offered 12 in Swiss francs.":                  "Offered [number] in Swiss francs.",
+		"She gets CHF 950 a day.":                      "She gets [amount removed] a day.",
+		"We moved from PHP 7 to PHP 8, a random step.": "We moved from PHP 7 to PHP 8, a random step.",
+		// Gulf pay, under 1,000 and said without its country; small figures in others.
+		"I am getting 850 dinars a month now.": "I am getting [amount removed] a month now.",
+		"I get 850 rials a month.":             "I get [amount removed] a month.",
+		"I am on OMR 850 a month.":             "I am on [amount removed] a month.",
+		"I am on 750 BHD.":                     "I am on [amount removed].",
+		"I get 850 rand a day.":                "I get [number] rand a day.",
+		"I get 45 kroner an hour.":             "I get [number] kroner an hour.",
+		// CNY is Chinese New Year here, and RS232 a cable: what is said with them stays.
+		"I can start after CNY 2027. I manage a team of 12 and 4 plants.": "I can start after CNY 2027. I manage a team of 12 and 4 plants.",
+		"Before CNY we closed 14 audits with 6 staff.":                    "Before CNY we closed 14 audits with 6 staff.",
+		"I live in Sek 7, with 2 kids; I know RS232 and RS485 protocols.": "I live in Sek 7, with 2 kids; I know RS232 and RS485 protocols.",
 		// No full stops at all: read in parts, so the notice stays.
 		"my current salary is eight point five and expecting around ten my notice is one month and i have five years experience since 2019": "my current salary is [number] and expecting around [number] my notice is one month and i have five years experience since 2019",
 	} {

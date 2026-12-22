@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantKey } from "../../api/keys";
+import { AiError } from "../AiError";
 import { ErrorMessage } from "../ErrorMessage";
 import { type Held, maskHtml, maskText, type Names, unmask, unmaskSubject } from "./mask";
 
@@ -130,7 +131,7 @@ export function AiEmailHelp({ recipient, subject, html, signed = false, applicat
           </div>
           <p className="muted small">Names, contact details, pay, links and fields are kept from the AI and put back after.</p>
           <ErrorMessage error={start.error ?? written.error} />
-          {written.data?.status === "failed" && <p className="warning small" role="alert">The AI could not write it: {written.data.error}</p>}
+          {written.data?.status === "failed" && <p className="warning small" role="alert">The AI could not write it: <AiError text={written.data.error} /></p>}
           {tooLong && (
             <p className="warning small" role="alert">
               The AI is taking too long (it may be down): try again in a few minutes, or ask whoever runs HyPlug to check the AI worker.

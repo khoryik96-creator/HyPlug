@@ -123,6 +123,38 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 	return i, err
 }
 
+const getFormattedCvs = `-- name: GetFormattedCvs :many
+SELECT tenant_id, document_id, candidate_id, blind, include_salary, created_at, from_upload FROM formatted_cv WHERE document_id = ANY($1::text[])
+`
+
+func (q *Queries) GetFormattedCvs(ctx context.Context, documentIds []string) ([]FormattedCv, error) {
+	rows, err := q.db.Query(ctx, getFormattedCvs, documentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FormattedCv
+	for rows.Next() {
+		var i FormattedCv
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.DocumentID,
+			&i.CandidateID,
+			&i.Blind,
+			&i.IncludeSalary,
+			&i.CreatedAt,
+			&i.FromUpload,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getOfficeEdit = `-- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
   (kept_docx IS NOT NULL)::boolean AS kept, saved_key, last_key, last_state, last_saved_document_id, last_message, kept_by
@@ -891,7 +923,8 @@ type RecordFormattedCvParams struct {
 	FromUpload    bool
 }
 
-// How a formatted CV was made (blind, with salary): only those without salary go to clients.
+// How a formatted CV was made (blind, with salary): one with the salary goes to
+// a client only from those who may see salaries.
 // from_upload: an edit of a formatted CV the agency uploaded, not one HyPlug made.
 func (q *Queries) RecordFormattedCv(ctx context.Context, arg RecordFormattedCvParams) error {
 	_, err := q.db.Exec(ctx, recordFormattedCv,

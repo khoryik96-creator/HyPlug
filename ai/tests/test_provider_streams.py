@@ -230,7 +230,7 @@ def test_chatgpt_streams() -> None:
             "stopped while answering",
         ),
         (httpx.Response(402, json={"error": {"message": KEY}}), "no credit"),
-        (httpx.Response(401, json={"error": {"message": KEY}}), "refused the API key"),
+        (httpx.Response(401, json={"error": {"message": KEY}}), "AI key was refused"),
     ],
 )
 def test_chatgpt_stream_failures(response: httpx.Response, wanted: str) -> None:

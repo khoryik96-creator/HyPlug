@@ -1,6 +1,7 @@
 // Document files are fetched with the user's token (an <iframe> or a plain
 // link cannot send it) and handed to the browser as blob URLs.
 import { getToken } from "../auth";
+import { browserShows } from "../fileShown";
 import { type Document, type Schemas, throwFor } from "./client";
 
 export async function uploadCandidateDocument(candidateId: string, source: Schemas["DocumentSource"], file: Blob, fileName: string, replace: string[] = []): Promise<void> {
@@ -55,6 +56,14 @@ export async function fetchDocumentPdf(id: string): Promise<Blob> {
   const res = await fetch(`/v1/documents/${id}/pdf`, { headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
   if (!res.ok) await throwFor(res);
   return new Blob([await res.arrayBuffer()], { type: "application/pdf" });
+}
+
+/** Where a document is seen in the app as it looks: the PDF or picture itself, or an Office file's PDF copy
+ * once made; null when there is nothing to show (it is downloaded instead), as with a picture browsers cannot
+ * draw (an iPhone's HEIC, a TIFF scan). */
+export function previewOf(id: string, contentType: string, pdfStatus: Document["pdfStatus"]): { path: string; type: string } | null {
+  if (browserShows(contentType)) return { path: `/v1/documents/${id}/file`, type: contentType };
+  return pdfStatus === "ready" ? { path: `/v1/documents/${id}/pdf`, type: "application/pdf" } : null;
 }
 
 /** A file the API serves, as a blob of the given type (to show it in the app). */
@@ -173,9 +182,10 @@ export interface ReferenceFields { refereeName: string; refereeRole: string; not
  * the candidate's CV and files as a reference, and its (sensitive) note, in
  * one action; if either fails, neither is kept.
  */
-export async function recordReferenceFile(candidateId: string, file: File, fields: ReferenceFields): Promise<Schemas["Note"]> {
+export async function recordReferenceFile(candidateId: string, file: File, fields: ReferenceFields, saveKey: string): Promise<Schemas["Note"]> {
   const body = new FormData();
   body.append("candidateId", candidateId);
+  body.append("saveKey", saveKey); // sent again, kept once
   const add = (name: string, value: string) => { if (value.trim()) body.append(name, value.trim()); };
   add("refereeName", fields.refereeName);
   add("refereeRole", fields.refereeRole);

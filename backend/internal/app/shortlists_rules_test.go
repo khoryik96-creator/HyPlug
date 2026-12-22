@@ -16,28 +16,22 @@ func pick(sj shortlistJob, name string) map[string]any {
 	return map[string]any{"applicationId": sj.apps[name].Id, "documentId": sj.cvs[name]}
 }
 
-// Only CVs without salary, email or phone go to a client; never someone who
-// withdrew consent.
+// Never someone who withdrew consent, nor a CV that is not theirs.
 func TestClientShortlistRefusesWhatMustNotReachTheClient(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	recruiter := tenant.Users[api.RoleRecruiter].Token
 	sj := a.shortlistJob(recruiter, tenant.ID, map[string]map[string]any{
-		"Paid": {"includeSalary": true}, "Contact": {"showContact": true}, "Fine": {}, "Gone": {"blind": true},
+		"Fine": {}, "Gone": {"blind": true},
 	})
-	for _, name := range []string{"Paid", "Contact"} {
-		res := a.request(http.MethodPost, "/v1/jobs/"+sj.job.Id+"/client-shortlists", recruiter, map[string]any{"candidates": []any{pick(sj, name)}})
-		require.Equal(t, http.StatusUnprocessableEntity, res.Status, "%s: %s", name, res.Body)
-		e := res.Error()
-		assert.Equal(t, api.ErrorCodeSHORTLISTCVNOTSHAREABLE, e.Error.Code, name)
-		assert.Contains(t, e.Error.Message, name+" Tan")
-	}
 	// A CV of someone else is not theirs to send.
 	wrong := pick(sj, "Fine")
 	wrong["documentId"] = sj.cvs["Gone"]
 	res := a.request(http.MethodPost, "/v1/jobs/"+sj.job.Id+"/client-shortlists", recruiter, map[string]any{"candidates": []any{wrong}})
-	assert.Equal(t, http.StatusUnprocessableEntity, res.Status, "%s", res.Body)
+	require.Equal(t, http.StatusUnprocessableEntity, res.Status, "%s", res.Body)
+	assert.Equal(t, api.ErrorCodeSHORTLISTCVNOTSHAREABLE, res.Error().Error.Code)
+	assert.Equal(t, "The CV chosen for Fine Tan is not one of their CVs any more: choose another.", res.Error().Error.Message)
 
 	gone := sj.candidates["Gone"]
 	a.setConsent(recruiter, gone.Id, map[string]any{"expectedVersion": 0, "status": "withdrawn", "method": "email", "day": klDay(t, 0)}, http.StatusOK)

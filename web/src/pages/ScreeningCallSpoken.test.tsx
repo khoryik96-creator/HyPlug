@@ -1,10 +1,11 @@
 // A screening call spoken in any order, or recorded (both sides): sorted
 // into the call's boxes, the whole call kept as a sensitive note.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Candidate, type Permission } from "../api/client";
 import { ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { useCallSavedLine } from "../components/savedCalls";
 import { ScreeningCall } from "./ScreeningCall";
 
 // A recorded call, without a browser's sharing: Start hears the call and ends.
@@ -21,10 +22,13 @@ vi.mock("../components/dictation/useCallRecording", async (original) => ({
 
 /** The save button, once enabled (it waits while the call is recorded or sorted). */
 async function saveEnabled(): Promise<HTMLButtonElement> {
-  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save the call" });
+  const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save the call" });
   await waitFor(() => { expect(save.disabled).toBe(false); });
   return save;
 }
+
+/** What the candidate's page says of the call just saved. */
+const savedLine = () => renderHook(() => useCallSavedLine("#/candidates/cand_1")).result.current;
 
 afterEach(() => {
   cleanup();
@@ -120,7 +124,7 @@ describe("screening call spoken in any order", () => {
     expect(post.mock.calls[1]?.[0]).toBe("/v1/candidates/{candidateId}/screening-calls");
     expect(sent.transcript).toBe(CALL);
     expect(sent.notes).toBe("RFL: No growth since the merger."); // the call itself is not in the notes
-    expect((await screen.findByText(/and the full call \(a sensitive note\)/)).textContent).toContain("with the notes");
+    await waitFor(() => { expect(savedLine()).toBe("Screening call saved, with the notes and the full call (a sensitive note). It is under Activity."); });
   });
 
   it("does not send the call when unticked", async () => {
@@ -173,7 +177,7 @@ describe("screening call spoken in any order", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }, { timeout: 4000 }));
     await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
     fireEvent.click(await saveEnabled());
-    expect((await screen.findByText(/saved to/)).textContent).toMatch(/profile, with the full call \(a sensitive note\)\.$/);
+    await waitFor(() => { expect(savedLine()).toBe("Screening call saved, with the full call (a sensitive note). It is under Activity."); });
   });
 
   it("does not offer to keep a call to a role that does not see salaries", async () => {
@@ -207,7 +211,8 @@ describe("screening call spoken in any order", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the call" }).disabled, "not saved before it is sorted").toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect(await screen.findByText("Sorting… save when done.")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the call" }).disabled).toBe(true);
+    const sorting = screen.getAllByRole<HTMLButtonElement>("button", { name: "Sorting the call…" });
+    expect(sorting.map((b) => b.disabled), "both Saves, off, say so").toEqual([true, true]);
     fireEvent.submit(screen.getByRole("form", { name: "Screening call" }));
     expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(false);
   });

@@ -102,6 +102,40 @@ it("turns green when the AI finishes long after the card was opened (its clock k
   }
 });
 
+describe("Publish, in the open on an ad not on the careers page", () => {
+  const publish = () => screen.queryByRole<HTMLButtonElement>("button", { name: "Publish on careers page" });
+
+  it("publishes a draft or a closed ad in one press, folded or open, and says which version goes up", async () => {
+    for (const status of ["draft", "closed"] as const) {
+      const onStatus = vi.fn();
+      card(ad({ status }), [], { onStatus });
+      await screen.findByRole("article", { name: "Finance Manager" });
+      expect(publish()?.title).toContain("the client not named");
+      fireEvent.click(screen.getByRole("button", { name: "Finance Manager" })); // folded: still there
+      fireEvent.click(publish() ?? document.body);
+      expect(onStatus.mock.calls).toEqual([["published"]]);
+      cleanup();
+    }
+    card(ad({ publishBlind: false }), []);
+    await screen.findByRole("article", { name: "Finance Manager" });
+    expect(publish()?.title).toContain("ad as written");
+  });
+
+  it("is not on a published ad, nor for someone who may not change it, and waits while a change is saved", async () => {
+    card(ad({ status: "published", publishedAt: ago(FRESH_MS * 2) }), []);
+    await screen.findByRole("button", { name: "Published" });
+    expect(publish()).toBeNull();
+    cleanup();
+    card(ad(), [], { canEdit: false });
+    await screen.findByRole("article", { name: "Finance Manager" });
+    expect(publish()).toBeNull();
+    cleanup();
+    card(ad(), [], { busy: true });
+    await screen.findByRole("article", { name: "Finance Manager" });
+    expect(publish()?.disabled).toBe(true);
+  });
+});
+
 describe("an ad's status, a menu (1.209.0)", () => {
   const choices = () => screen.getAllByRole("menuitem").map((m) => m.querySelector("strong")?.textContent);
 

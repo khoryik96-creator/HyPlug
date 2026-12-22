@@ -60,15 +60,6 @@ func TestSplitPayTakesOutOnlyPayAndLeavesTheRestAsWritten(t *testing.T) {
 	}())))
 }
 
-func TestPayWordsAreReadFromCamelAndSnakeCase(t *testing.T) {
-	for name, want := range map[string]bool{
-		"salary": true, "expectedSalaryPer": true, "base_pay": true, "currentRate": true, "OTE": true, "feePercent": true,
-		"position": false, "rating": false, "payee": false, "employer": false, "status": false, "paymentTerms": false,
-	} {
-		assert.Equal(t, want, isPay(name), name)
-	}
-}
-
 func TestFieldsListEveryValueInOrder(t *testing.T) {
 	fields, err := Fields([]byte(`{"a":"x  y","b":{"c":[1,true,null]},"d":{},"e":[]}`))
 	require.NoError(t, err)

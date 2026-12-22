@@ -120,7 +120,8 @@ func TestAPastedTableKeepsCellsAcrossColumnsAndRows(t *testing.T) {
 
 // The salary table's header shading survives saving and sending (1.208.2): written as
 // background-color now, and as the background shorthand (how it was written before, and how
-// Outlook may give a message back) only when it is a plain colour, and only on a table.
+// Outlook may give a message back) only when it is a plain colour, and only on a table. A draft
+// keeps the shading of the message it quotes too, wherever it is; never a picture.
 func TestATablesHeaderShadingIsKept(t *testing.T) {
 	in := `<table style="border-collapse:collapse;background:white"><tr><th style="border:1px solid #c8c8d0;background:#f0edf9">Candidate</th>` +
 		`<th style="background-color:#f0edf9">Notice period</th><td style="background:RGB(240, 237, 249)">a</td>` +
@@ -131,10 +132,13 @@ func TestATablesHeaderShadingIsKept(t *testing.T) {
 		assert.Contains(t, out, `<table style="border-collapse: collapse; background: white">`)
 		assert.Contains(t, out, `<th style="border: 1px solid #c8c8d0; background: #f0edf9">Candidate</th>`)
 		assert.Contains(t, out, `<th style="background-color: #f0edf9">Notice period</th>`)
-		assert.Contains(t, out, `<td style="background: RGB(240, 237, 249)">a</td>`)
-		assert.Contains(t, out, `<td>b</td><td>c</td><td>d</td>`, "a colour only: never a picture or a gradient")
+		assert.Contains(t, out, `<td style="background: RGB(240, 237, 249)">a</td><td>b</td>`)
 		assert.Contains(t, out, `<td style="background: #f0edf9">e</td>`)
 		assert.NotContains(t, out, "url(")
-		assert.Contains(t, out, `<p>Hi</p>`, "only a table and its cells take the shorthand")
 	}
+	message, draft := SanitizeHTML(in), sanitizeOutlookHTML(in)
+	assert.Contains(t, message, `<td>b</td><td>c</td><td>d</td>`, "a colour only: never a picture or a gradient")
+	assert.Contains(t, message, `<p>Hi</p>`, "only a table and its cells take the shorthand")
+	assert.Contains(t, draft, `<td style="background: #fff">c</td><td style="background: linear-gradient(red, blue)">d</td>`, "the colour under a picture, and a shade")
+	assert.Contains(t, draft, `<p style="background: #f0edf9">Hi</p>`, "highlighted words in the quoted message")
 }

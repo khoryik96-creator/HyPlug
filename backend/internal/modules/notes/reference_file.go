@@ -10,6 +10,8 @@ package notes
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +24,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/saveonce"
 )
 
 // ReferenceFiles is what this module needs from the documents module for a
@@ -72,16 +75,28 @@ func (s *Service) CreateReferenceFromFile(ctx context.Context, p authz.Principal
 	if err != nil {
 		return Note{}, err
 	}
+	d := Draft{SubjectType: "candidate", SubjectID: candidateID, Kind: KindReference, Body: body, Sensitive: true, SaveKey: in.SaveKey}
+	file := sha256.Sum256(data)
+	d.savePrint = printOf(d, fileName, hex.EncodeToString(file[:]))
 	var out Note
 	undo := func() {}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		undo() // a transaction tried again: the file stored by the try before goes
+		undo = func() {}
+		saved, err := s.savedAlready(ctx, tx, d)
+		if err != nil {
+			return err
+		}
+		if saved != nil { // sent again: the one kept the first time, with its file
+			out = *saved
+			return nil
+		}
 		documentID, name, removeFile, err := s.files.AddReference(ctx, tx, p.TenantID, p.UserID, candidateID, fileName, contentType, read, data)
 		undo = removeFile
 		if err != nil {
 			return err
 		}
-		out, err = s.createIn(ctx, tx, p, Draft{SubjectType: "candidate", SubjectID: candidateID, Kind: KindReference, Body: body, Sensitive: true})
+		out, err = s.createIn(ctx, tx, p, d)
 		if err != nil {
 			return err
 		}
@@ -156,7 +171,7 @@ func withFile(out api.Note, n Note) api.Note {
 
 // CreateReferenceFromFile handles POST /v1/notes/reference-file
 // (multipart/form-data: candidateId, file, and optional refereeName,
-// refereeRole and note, in any order).
+// refereeRole, note and saveKey, in any order).
 func (h *HTTP) CreateReferenceFromFile(ctx context.Context, req api.CreateReferenceFromFileRequestObject) (api.CreateReferenceFromFileResponseObject, error) {
 	p := authz.MustFromContext(ctx)
 	if !MayRecordReferenceFile(p) { // before reading a file that would not be kept
@@ -194,6 +209,9 @@ func (h *HTTP) CreateReferenceFromFile(ctx context.Context, req api.CreateRefere
 			in.RefereeRole, err = text(part, 4*maxReferee+1)
 		case "note":
 			in.Note, err = text(part, 4*maxReferenceNote+1)
+		case "saveKey":
+			in.SaveKey, err = text(part, 65)
+			fields = append(fields, saveonce.CheckKey(in.SaveKey)...)
 		case "file":
 			fileName = part.FileName()
 			data, err = io.ReadAll(io.LimitReader(part, maxBytes+1))
@@ -201,7 +219,7 @@ func (h *HTTP) CreateReferenceFromFile(ctx context.Context, req api.CreateRefere
 				return nil, apperr.New(api.ErrorCodePAYLOADTOOLARGE, fmt.Sprintf("Files can be at most %d MB.", maxBytes>>20))
 			}
 		default:
-			fields.Add(part.FormName(), "unexpected field; send candidateId, file and optional refereeName, refereeRole and note")
+			fields.Add(part.FormName(), "unexpected field; send candidateId, file and optional refereeName, refereeRole, note and saveKey")
 		}
 		if err != nil {
 			return nil, uploadReadError(err)

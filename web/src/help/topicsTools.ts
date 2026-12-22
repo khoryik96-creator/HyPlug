@@ -84,7 +84,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "whatsapp",
     title: "WhatsApp",
     summary: "Message a candidate or contact on WhatsApp, from a template.",
-    words: "whatsapp chat message text phone mobile wa me template",
+    words: "whatsapp chat message text phone mobile wa me template private",
     needs: ["emails:send"],
     links: [{ label: "WhatsApp templates", href: "#/whatsapp-templates" }],
     sections: [
@@ -94,8 +94,13 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "The green chat button beside a candidate's phone or a contact's mobile opens a message: blank or from a template, filled in with their name and the job.",
           "\"Open in WhatsApp\" opens your own WhatsApp with the message typed in, and keeps it on their timeline as a WhatsApp note.",
           "HyPlug sends nothing itself, so no WhatsApp Business account is needed. Salary is never filled in.",
-          "Settings › WhatsApp templates holds the templates (three to start with).",
+          "Settings › WhatsApp templates holds your own templates (three to start with). Only you see and use them; colleagues have theirs.",
         ],
+      },
+      {
+        heading: "Your own WhatsApp templates",
+        needs: ["emails.templates:create"],
+        points: ["Add, change and delete them in Settings › WhatsApp templates, or under Templates in the message window. Save as template there keeps what you wrote for any candidate or contact: this person's name and job become fields."],
       },
     ],
   },
@@ -237,6 +242,9 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["aiproviders:manage"],
         points: [
           "Settings › AI provider: choose DeepSeek, Claude, ChatGPT or Qwen and paste its API key. The key is checked straight away.",
+          "A key is copied from the provider's own site: DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-. Anything else (digits you made up, say) is refused when you save.",
+          "A provider whose latest check failed cannot be chosen, and one switched on by itself goes back to what you had when its key is refused. While the key in use is refused, Bola and the other AI features say so, with a link here.",
+          "The provider was only busy? Press Check again in a minute. The model is wrong? Change it and press Save. With no AI in use, a provider whose check passes is switched on, unless you chose Off.",
           "Each company has a monthly AI allowance.",
         ],
       },

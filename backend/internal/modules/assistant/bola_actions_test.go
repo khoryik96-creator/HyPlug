@@ -39,6 +39,25 @@ func TestRemindMeKeepsADayWordsAndATimeOfDay(t *testing.T) {
 	}
 }
 
+// A reminder about a candidate keeps its time of day too (1.253.13), when it is
+// one: without it the reminder is for the whole day.
+func TestACandidatesReminderKeepsItsTimeOfDay(t *testing.T) {
+	day := &openapi_types.Date{Time: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)}
+	at, bad := "15:00", "3pm"
+	got := ActionsFor([]api.AssistantProposal{
+		{Kind: api.AssistantActionKindRemind, Label: "Candidate 1", Text: "Chase for documents", Due: day, At: &at},
+		{Kind: api.AssistantActionKindRemind, Label: "Candidate 1", Text: "Chase for documents", Due: day},
+		{Kind: api.AssistantActionKindRemind, Label: "Candidate 1", Text: "Chase for documents", Due: day, At: &bad},
+		{Kind: api.AssistantActionKindNote, Label: "Candidate 1", Text: "Keen", At: &at},
+	}, []string{"cand_a"})
+	require.Len(t, got, 4)
+	require.NotNil(t, got[0].At)
+	assert.Equal(t, "15:00", *got[0].At)
+	for _, a := range got[1:] {
+		assert.Nil(t, a.At)
+	}
+}
+
 // There is no export, download or file offer: a proposal of any other kind is
 // dropped, and proposed keeps only labels of the answer's people.
 func TestActionsForDropsUnknownKinds(t *testing.T) {

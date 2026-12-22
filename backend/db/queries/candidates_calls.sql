@@ -13,9 +13,18 @@ SELECT * FROM screening_call WHERE candidate_id = @candidate_id AND removed_at I
 SELECT max(called_on)::date AS called_on FROM screening_call WHERE candidate_id = @candidate_id AND salary_recorded;
 
 -- name: InsertScreeningCall :one
-INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by)
-VALUES (app_current_tenant(), @candidate_id, @called_on, @called_by, sqlc.narg(note_id), sqlc.narg(transcript_note_id), @salary_recorded, app_current_user())
+INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by, save_key, save_print)
+VALUES (app_current_tenant(), @candidate_id, @called_on, @called_by, sqlc.narg(note_id), sqlc.narg(transcript_note_id), @salary_recorded, app_current_user(),
+  sqlc.narg(save_key), sqlc.narg(save_print))
 RETURNING *;
+
+-- A call sent again under the name its form gave it (save_key, 00337) is kept
+-- once: saves under one name take turns, and the one kept is found.
+-- name: TakeScreeningSaveKey :exec
+SELECT pg_advisory_xact_lock(hashtextextended('screening save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || @save_key::text, 0));
+
+-- name: ScreeningCallSavedUnder :one
+SELECT * FROM screening_call WHERE save_key = @save_key::text AND created_by = app_current_user();
 
 -- A screening call whose note was deleted (or, with no note, its whole
 -- recording) is marked removed (1.127.1).

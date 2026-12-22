@@ -1,9 +1,14 @@
 package emails
 
-// WhatsApp messages: the company's templates, and a message filled for a
+// WhatsApp messages: each person's own templates, and a message filled for a
 // candidate or a contact with the numbers to open the chat with. The message
 // is sent from the recruiter's own WhatsApp (a wa.me chat link); the web logs
 // it as a note.
+//
+// A template belongs to the person who saved it: the database shows it to
+// nobody else (the own_template policy), owners and admins included, so
+// someone else's is not found here. The audit log says one was added,
+// changed or deleted, never its name or words: others read that log.
 
 import (
 	"context"
@@ -11,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
@@ -20,8 +26,14 @@ import (
 
 const whatsAppNameIndex = "whatsapp_template_name_idx"
 
-// WhatsAppTemplates returns the company's WhatsApp templates, adding the
-// starters the first time.
+func whatsAppNameTaken() error {
+	var errs apperr.FieldErrors
+	errs.Add("name", "you already have a WhatsApp template with this name")
+	return errs.Err()
+}
+
+// WhatsAppTemplates returns the person's own WhatsApp templates, adding the
+// starters when they have none.
 func (s *Service) WhatsAppTemplates(ctx context.Context, p authz.Principal) ([]store.WhatsappTemplate, error) {
 	var out []store.WhatsappTemplate
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -42,7 +54,7 @@ func (s *Service) WhatsAppTemplates(ctx context.Context, p authz.Principal) ([]s
 	return out, err
 }
 
-// CreateWhatsAppTemplate adds a WhatsApp template.
+// CreateWhatsAppTemplate adds a WhatsApp template of the person's own.
 func (s *Service) CreateWhatsAppTemplate(ctx context.Context, p authz.Principal, t WhatsAppTemplate) (store.WhatsappTemplate, error) {
 	t, errs := NormalizeWhatsAppTemplate(t)
 	if err := errs.Err(); err != nil {
@@ -52,19 +64,19 @@ func (s *Service) CreateWhatsAppTemplate(ctx context.Context, p authz.Principal,
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		row, err := store.New(tx).InsertWhatsAppTemplate(ctx, store.InsertWhatsAppTemplateParams{Name: t.Name, Body: t.Body})
 		if database.IsUniqueViolation(err, whatsAppNameIndex) {
-			return nameTaken()
+			return whatsAppNameTaken()
 		}
 		if err != nil {
 			return err
 		}
 		out = row
-		return audit.Record(ctx, tx, audit.Entry{Action: "whatsapp_template.created", EntityType: "whatsapp_template", EntityID: row.ID, Changes: map[string]any{"name": t.Name}})
+		return audit.Record(ctx, tx, audit.Entry{Action: "whatsapp_template.created", EntityType: "whatsapp_template", EntityID: row.ID})
 	})
 	return out, err
 }
 
-// UpdateWhatsAppTemplate changes a WhatsApp template, if nobody changed it
-// since version.
+// UpdateWhatsAppTemplate changes one of the person's own WhatsApp templates,
+// if it was not changed since version (in another tab, say).
 func (s *Service) UpdateWhatsAppTemplate(ctx context.Context, p authz.Principal, id string, version int, t WhatsAppTemplate) (store.WhatsappTemplate, error) {
 	t, errs := NormalizeWhatsAppTemplate(t)
 	if err := errs.Err(); err != nil {
@@ -85,46 +97,42 @@ func (s *Service) UpdateWhatsAppTemplate(ctx context.Context, p authz.Principal,
 		})
 		switch {
 		case database.IsNoRows(err):
-			return apperr.StaleVersion("WhatsApp template")
+			return apperr.New(api.ErrorCodeCONFLICTSTALEVERSION, "You changed this WhatsApp template in another tab or on another computer. Reload it and try again.")
 		case database.IsUniqueViolation(err, whatsAppNameIndex):
-			return nameTaken()
+			return whatsAppNameTaken()
 		case err != nil:
 			return err
 		}
 		out = row
 		changes := map[string]any{}
 		if old.Name != row.Name {
-			changes["name"] = map[string]string{"from": old.Name, "to": row.Name}
+			changes["name"] = audit.Redacted
 		}
 		if old.Body != row.Body {
-			changes["body"] = "changed"
+			changes["body"] = audit.Redacted
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "whatsapp_template.updated", EntityType: "whatsapp_template", EntityID: id, Changes: changes})
 	})
 	return out, err
 }
 
-// DeleteWhatsAppTemplate deletes a WhatsApp template.
+// DeleteWhatsAppTemplate deletes one of the person's own WhatsApp templates.
 func (s *Service) DeleteWhatsAppTemplate(ctx context.Context, p authz.Principal, id string) error {
 	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		old, err := q.GetWhatsAppTemplate(ctx, id)
-		if database.IsNoRows(err) {
-			return apperr.NotFound("WhatsApp template")
-		}
+		n, err := store.New(tx).DeleteWhatsAppTemplate(ctx, id)
 		if err != nil {
 			return err
 		}
-		if _, err := q.DeleteWhatsAppTemplate(ctx, id); err != nil {
-			return err
+		if n == 0 {
+			return apperr.NotFound("WhatsApp template")
 		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "whatsapp_template.deleted", EntityType: "whatsapp_template", EntityID: id, Changes: map[string]any{"name": old.Name}})
+		return audit.Record(ctx, tx, audit.Entry{Action: "whatsapp_template.deleted", EntityType: "whatsapp_template", EntityID: id})
 	})
 }
 
 // WhatsAppDraftRequest is what to fill a WhatsApp message for.
 type WhatsAppDraftRequest struct {
-	TemplateID             *string
+	TemplateID             *string // one of their own
 	CandidateID, ContactID *string // one of them
 	ApplicationID          *string
 	TimeZone               string

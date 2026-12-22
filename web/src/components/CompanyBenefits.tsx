@@ -9,15 +9,16 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
-import { companyBenefitsKey, fieldSettingsKey } from "../api/keys";
+import { companyBenefitsKey } from "../api/keys";
 import { formatWhen } from "../labels";
 import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
-import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step } from "./benefitRows";
+import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step, templateOf } from "./benefitRows";
 import { fillFrom, type Marks } from "./benefitsFill";
 import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
 import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
+import { useFieldSettings } from "./useFieldSettings";
 
 const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
 const APPLIES: { value: boolean | null; label: string }[] = [{ value: true, label: "Yes" }, { value: false, label: "No" }, { value: null, label: "Not known" }];
@@ -46,14 +47,16 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   const stale = fill !== undefined && saved.dataUpdatedAt < fillAt;
   const { refetch, isFetching } = saved;
   useEffect(() => { if (stale && !isFetching) void refetch(); }, [stale, isFetching, refetch]);
-  const settings = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 60_000 });
-  const list = (name: "company_benefits" | "pre_offer_process") => settings.data?.lists.find((l) => l.name === name);
+  // The agency's template; HyPlug's own once that read was refused (a role without settings:read) or failed.
+  const fs = useFieldSettings();
+  const template = (name: "company_benefits" | "pre_offer_process", had: { key: string; label: string }[]) =>
+    (fs.loaded ? fs.list(name) : templateOf(fs.options(name), had));
   const data = saved.data;
-  if (!data || !settings.data) {
-    return <section className="panel" aria-label="Benefits"><h3>Benefits &amp; pre-offer process</h3><ErrorMessage error={saved.error ?? settings.error} /></section>;
+  if (!data || !(fs.loaded || fs.failed)) {
+    return <section className="panel" aria-label="Benefits"><h3>Benefits &amp; pre-offer process</h3><ErrorMessage error={saved.error} /></section>;
   }
-  const benefits = rowsFor(list("company_benefits"), data.benefits, blankBenefit);
-  const steps = rowsFor(list("pre_offer_process"), data.preOffer, blankStep);
+  const benefits = rowsFor(template("company_benefits", data.benefits), data.benefits, blankBenefit);
+  const steps = rowsFor(template("pre_offer_process", data.preOffer), data.preOffer, blankStep);
   const canEdit = permissions.includes("companies:update");
   if (fill && fill !== taken && canEdit && !stale && !isFetching) { setTaken(fill); setEditing(true); }
   const bola = taken ? fillFrom(taken, data.grades, benefits, steps) : null;

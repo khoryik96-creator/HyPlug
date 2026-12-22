@@ -68,6 +68,12 @@ Pay: S$8,000/month. Apply by 15 January 2027.`, jdToday)
 		assert.NotContains(t, d.Description, "Senior Data Engineer")
 	})
 
+	t.Run("pay in another currency, when it says how often", func(t *testing.T) {
+		assert.Equal(t, "CHF 9,000 to 10,000 a month", ReadJD("Auditor\nWe pay CHF 9,000 to 10,000 a month.", jdToday).SalaryText)
+		assert.Equal(t, "AED 25,000 per month", ReadJD("Auditor\nPackage of AED 25,000 per month.", jdToday).SalaryText)
+		assert.Empty(t, ReadJD("Engineer\nBuild with PHP 8 and AutoCAD 2024 for a year.", jdToday).SalaryText)
+	})
+
 	t.Run("a closing date already past, or not a real date, is dropped", func(t *testing.T) {
 		assert.Nil(t, ReadJD("Auditor\nDeadline: 1 Jan 2025", jdToday).ClosesOn)
 		assert.Nil(t, ReadJD("Auditor\nDeadline: 31/02/2027", jdToday).ClosesOn)

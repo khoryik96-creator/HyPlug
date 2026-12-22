@@ -20,6 +20,22 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recorded calls read faster (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/faster-calls
+- Touches: ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py, worker.py's dictation slots, web/src/components/dictation (waiting words), deploy/ai.Dockerfile and compose settings for speech
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: a 20 to 30 minute call still reads 14 minutes after End. Measure why (two calls at once, other work on the server), compare faster readers, then build; reviews, PR, merge when green.
+
+### Bola asks before reading benefits, and for which company (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-benefits-ask
+- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; reading itself stays with claude/benefits-reading-eval
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: whenever Bola sees benefits (pasted, typed, dropped, any wording, with or without a company name) it asks whether to put them into HyPlug and for which company, company picked for you when it can tell. Tests, screenshots, review, PR, merge when green.
+
 ### LinkedIn companion heals itself smarter (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/companion-self-heal
@@ -28,14 +44,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
 
-### Recruiters can edit their own call notes again (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/recruiter-note-edit
-- Touches: notes / call notes edit screen (web), whatever permission or query keeps it loading for recruiters (backend permissions if needed)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: reproduce as a recruiter, fix the endless loading on Edit, tests, review, PR, merge when green, update the server.
-
 ### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/benefits-reading-eval
@@ -43,20 +51,4 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: run varied made-up benefit lists through the real reader, screenshot the Benefits form, fix placement, and add the self-check. Tests, review, PR, merge when green.
-
-### AI keys: refuse a key that cannot work (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/ai-key-guardrails
-- Touches: aiproviders module, contracts/modules/aiproviders.yaml, web/src/pages/AiProvider.tsx
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: refuse a key whose format no provider uses (random digits) at save, refuse choosing a provider whose check failed, and say plainly where the AI is used when the key in use was refused. Tests, review, PR, merge when green.
-
-### JobAdder import: see what is waiting before Make live (next free minor at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/jobadder-waiting-list
-- Touches: jobadder module (read-only list of held records and contact buckets), contracts/modules/jobadder.yaml, web/src/pages/JobAdderImport.tsx and a new waiting-list component
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: list held companies, contacts (by bucket, with reasons), jobs and placements on the JobAdder import page, each openable, before Make live. Tests, review, PR, merge when green.
 

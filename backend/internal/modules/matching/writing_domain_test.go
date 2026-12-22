@@ -30,6 +30,13 @@ func TestTheSalaryCapSaidIsReadHereNeverByTheAI(t *testing.T) {
 		"max 6000 SGD":     {Amount: "6000", Currency: "SGD"},
 		"budget 8k SGD":    {Amount: "8000", Currency: "SGD"},
 		"under 7k ringgit": {Amount: "7000", Currency: "MYR"},
+		// Any currency, before or after the amount, by its code or its name.
+		"under 8000 CHF":               {Amount: "8000", Currency: "CHF"},
+		"max CHF 8,000":                {Amount: "8000", Currency: "CHF"},
+		"budget up to 9k swiss francs": {Amount: "9000", Currency: "CHF"},
+		"under 20,000 dirhams a month": {Amount: "20000", Currency: "AED"},
+		"max 6000 singapore dollars":   {Amount: "6000", Currency: "SGD"},
+		"budget NT$ 80,000":            {Amount: "80000", Currency: "TWD"},
 		// A count after a capping word is not money, unless money is talked about.
 		"max 1500 headcount":         nil,
 		"managed up to 2000 staff":   nil,
@@ -50,6 +57,7 @@ func TestNoAmountOfMoneyReachesTheAIButCountsAndWhatWasAskedDo(t *testing.T) {
 		"budget 8-9k, SAP FICO":                            {"8-", "9k"},
 		"head of finance, gaji lapan ribu":                 {"lapan ribu"},
 		"finance manager, RM 8,765 max":                    {"8,765"},
+		"finance manager, budget OMR 850 a month":          {"850"},
 	} {
 		got := ForTheAI(said)
 		for _, g := range gone {

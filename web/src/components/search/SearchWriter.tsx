@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
+import { AiError } from "../AiError";
+import { sentence } from "../AiNotice";
 import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
 import { DictationTextarea } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
@@ -41,7 +43,8 @@ export function SearchWriter({ draft, onWritten }: { draft: SearchState; onWritt
   useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const closed = () => gone.current;
   if (!mayWrite) return null;
-  const listsIn = fs.loaded && usedIn && !industries.isPending; // the AI chooses from the lists: asked once they are here
+  // The AI chooses from the lists: asked once they are here, or not to be had (a role without settings:read: from what candidates have).
+  const listsIn = (fs.loaded || fs.failed) && usedIn && !industries.isPending;
 
   // The dropdowns' choices: what the AI may pick from (industries by name).
   const items = industries.data?.items.filter((i) => !i.retired) ?? [];
@@ -97,7 +100,7 @@ export function SearchWriter({ draft, onWritten }: { draft: SearchState; onWritt
           </span>
         )}
       </div>
-      {step?.kind === "failed" && <p className="warning small" role="alert">{step.why}</p>}
+      {step?.kind === "failed" && <p className="warning small" role="alert"><AiError text={sentence(step.why)} /></p>}
       <ErrorMessage error={error} />
     </div>
   );

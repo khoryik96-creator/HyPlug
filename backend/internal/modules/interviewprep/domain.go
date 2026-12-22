@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -67,7 +68,8 @@ const MaxJobText = 12000
 const MaxRecordedQuestions = 12
 
 var (
-	// money is an amount with its currency, e.g. "RM 8,000" or "SGD7k".
+	// money is an amount with its currency, e.g. "RM 8,000" or "SGD7k"; in any
+	// other currency, currencies.AmountsIn finds it.
 	money = regexp.MustCompile(`(?i)(?:\brm|\bmyr|\bsgd|\busd|\bidr|\beur|\bgbp|s\$|\$)\s?\d`)
 	// payCue is a word saying a line is about pay, even without "salary":
 	// "Package: 12,000 - 15,000 monthly", "Budget up to 15k".
@@ -80,7 +82,7 @@ var (
 // aboutPay reports a line naming pay: an amount with a currency, or an
 // amount on a line with a pay word.
 func aboutPay(line string) bool {
-	if money.MatchString(line) {
+	if money.MatchString(line) || len(currencies.AmountsIn(line)) > 0 {
 		return true
 	}
 	if !payCue.MatchString(line) {

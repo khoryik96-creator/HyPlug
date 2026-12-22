@@ -92,7 +92,7 @@ describe.each(PAGES)("$name", ({ section, save, kind, page }) => {
     fireEvent.click(screen.getByRole("button", { name: save }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toMatchObject({ kind, body: `${section}: Twenty minutes of answers\n\nCalls back Friday` });
-    await waitFor(() => { expect(window.location.hash).toMatch(/\?tab=activity$/); });
+    await waitFor(() => { expect(window.location.hash).toMatch(/^#\/(candidates|contacts)\/[^/?]+$/); });
     expect(drafts(), "saved: not brought back").toEqual([]);
     cleanup();
 

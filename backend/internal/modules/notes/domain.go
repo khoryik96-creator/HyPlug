@@ -47,6 +47,9 @@ type Draft struct {
 	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
 	Attendees   []string    // who else joined a client meeting or internal interview (CheckAttendees)
 	Outcome     string      // how a call ended (CheckOutcome); "" for none
+	// SaveKey names the call for every try at saving it ("" for none), and
+	// savePrint says what was sent (save_once.go; 1.253.18).
+	SaveKey, savePrint string
 	// ImportedFrom marks a note copied from elsewhere ("jobadder"; ImportNote),
 	// dated WrittenAt (nil: now); "" for one written here.
 	ImportedFrom string
@@ -102,10 +105,11 @@ func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 	return d, errs
 }
 
-// MayDelete reports whether a user may delete a note: their own, or any with
-// notes:manage.
-func MayDelete(n Note, userID string, canManage bool) bool {
-	return canManage || n.AuthorID == userID
+// MayDelete reports whether a user who may delete notes (notes:delete) may
+// delete this one: their own, or any with notes.any:delete ("Delete anyone's
+// notes"). Apart from editing: a role may edit notes and delete none.
+func MayDelete(n Note, userID string, canDeleteAny bool) bool {
+	return canDeleteAny || n.AuthorID == userID
 }
 
 // Activity is one entry of a record's history.

@@ -3,18 +3,69 @@
 // "Edited 9 Dec by Aisyah" line. What was written, who is tagged and who
 // joined change; its kind, date, writer and sensitive mark stay as logged,
 // so the dashboard's counts never move.
-import type { Permission, Schemas } from "../api/client";
+import { ApiError, type Permission, type Schemas } from "../api/client";
 import type { CallAnswers, CallList } from "./CallItems";
+import { notAllowed } from "./refused";
 
 type Note = Schemas["Note"];
 
 /** A whole call as recorded, and WhatsApp messages brought in, stay as they were kept. */
 export const NOT_EDITABLE = new Set<Schemas["NoteKind"]>(["transcript", "whatsapp"]);
 
-/** Whether this person may edit the note: its writer, or an owner or admin (notes:manage), as deleting it. */
+type Doing = "edit" | "delete";
+
+/** Doing it to your own notes, and beside it to anyone's. */
+const NEEDS: Record<Doing, { own: Permission; any: Permission }> = {
+  edit: { own: "notes:update", any: "notes.any:update" },
+  delete: { own: "notes:delete", any: "notes.any:delete" },
+};
+
+const theirOwn = (note: Pick<Note, "authorId">, me: string | null) => me !== null && note.authorId === me;
+
+/**
+ * The permission this person lacks to edit or delete the note, or null when they may. Editing and deleting
+ * are apart (the owner: "so i can choose to allow them to edit but not delete"), each for your own
+ * notes (Edit notes, Delete notes) and, with it, for anyone's (Edit anyone's notes, Delete anyone's notes).
+ */
+export function lacks(doing: Doing, note: Pick<Note, "authorId">, me: string | null, permissions: readonly Permission[]): Permission | null {
+  const { own, any } = NEEDS[doing];
+  if (!permissions.includes(own)) return own;
+  return theirOwn(note, me) || permissions.includes(any) ? null : any;
+}
+
+/** Whether this person may edit the note: their own with Edit notes, anyone's with Edit anyone's notes too; never a kept call. */
 export function mayEdit(note: Note, me: string | null, permissions: readonly Permission[]): boolean {
-  if (NOT_EDITABLE.has(note.kind) || !permissions.includes("notes:create")) return false;
-  return permissions.includes("notes:manage") || (me !== null && note.authorId === me);
+  return !NOT_EDITABLE.has(note.kind) && lacks("edit", note, me, permissions) === null;
+}
+
+/** Whether this person may delete the note (1.127.0): their own with Delete notes, anyone's with Delete anyone's notes too. */
+export function mayDelete(note: Note, me: string | null, permissions: readonly Permission[]): boolean {
+  return lacks("delete", note, me, permissions) === null;
+}
+
+/**
+ * Why the note's Edit (or Delete) is shown but cannot be pressed, or null. Shown so for a note that would be
+ * theirs to change but for Edit notes (Delete notes) missing from their role, one that writes notes; one
+ * never theirs (someone else's, a role that may not change anyone's) shows none, as before, and a kept
+ * call never has Edit.
+ */
+export function refusedTip(doing: Doing, note: Note, me: string | null, permissions: readonly Permission[]): string | null {
+  // A role that writes no notes (a viewer) changes none either: nothing to tell it.
+  if ((doing === "edit" && NOT_EDITABLE.has(note.kind)) || !permissions.includes("notes:create")) return null;
+  const missing = lacks(doing, note, me, permissions);
+  const would = theirOwn(note, me) || permissions.includes(NEEDS[doing].any);
+  return missing === NEEDS[doing].own && would ? notAllowed(missing) : null;
+}
+
+/**
+ * Why a call shows the sections it was written in, not the company's (Settings › Dropdowns): their read
+ * was refused for the role (no settings:read, which editing your own note does not need) or went wrong.
+ * Nothing in the note is lost: what does not start a section stays with the one before it.
+ */
+export function sectionsNotReadText(error: unknown): string {
+  return error instanceof ApiError && error.code === "FORBIDDEN"
+    ? "Shown in the sections it was written in, as your role doesn't see the company's call sections. Nothing in it is lost."
+    : "The company's call sections did not load, so this call shows the sections it was written in. Nothing in it is lost.";
 }
 
 /** The sections a note of this kind was written in (Settings › Dropdowns); null: written as plain text. */
@@ -55,10 +106,12 @@ export interface CallParts {
 }
 
 /**
- * A call's note read back into its sections, the reverse of callNote: "RFL: …" lines in the list's
- * order, up to the first empty line, then the other notes. A line that starts no section (one hidden
- * or renamed since) stays with the one before it; a note not written in sections is all other notes.
- * callNote(items, answers, other) gives back the note as it was.
+ * A call's note read back into its sections, the reverse of callNote: "RFL: …" lines, up to the first
+ * empty line, then the other notes. Each section's answer is its own wherever its line stands: the
+ * company may have moved its sections since, or whoever wrote it not see its order (no settings:read).
+ * A line that starts no section (one hidden or renamed since), or one already read, stays with the one
+ * before it; a note not written in sections is all other notes. callNote(items, answers, other) gives
+ * back the note as it was, its sections in the list's order.
  */
 export function callPartsOf(body: string, items: readonly { key: string; label: string }[]): CallParts {
   const held = HELD.exec(body)?.[0] ?? "";
@@ -66,17 +119,14 @@ export function callPartsOf(body: string, items: readonly { key: string; label: 
   const lines = rest.split("\n");
   const answers: CallAnswers = {};
   let current: string | null = null;
-  let next = 0;
   let i = 0;
   for (; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
     if (line === "") break;
-    const k = items.findIndex((item, at) => at >= next && line.startsWith(`${item.label}: `));
-    const item = items[k];
+    const item = items.find((it) => answers[it.key] === undefined && line.startsWith(`${it.label}: `));
     if (item) {
       current = item.key;
       answers[current] = line.slice(item.label.length + 2);
-      next = k + 1;
     } else if (current !== null) {
       answers[current] = `${answers[current] ?? ""}\n${line}`;
     } else {
@@ -85,6 +135,37 @@ export function callPartsOf(body: string, items: readonly { key: string; label: 
   }
   if (current === null) return { held, answers: {}, other: rest };
   return { held, answers, other: lines.slice(i).join("\n").replace(/^\n+/, "") };
+}
+
+/**
+ * A company's section as a call's note starts a line with it ("RFL: …"), when its name is not known: up
+ * to 100 characters, as Settings takes, before the line's first ": ". Never a point in a list ("- Pay: …").
+ */
+const SECTION_LINE = /^(?![\s*•–-])((?:(?!: ).){1,100}): /u;
+
+/** The section a line of a call's note starts: HyPlug's own by its name whatever it is, else a company's. */
+function sectionOfLine(line: string, builtIn: readonly { label: string }[]): string | undefined {
+  return builtIn.find((b) => line.startsWith(`${b.label}: `))?.label ?? SECTION_LINE.exec(line)?.[1];
+}
+
+/**
+ * The sections to edit a call in when the company's are not known (not read): those the note was written
+ * in, read off its first lines ("RFL: …") in their order, and HyPlug's own it has not, to fill in, each
+ * just before the next of HyPlug's own it has: filled in, the note is as if written so at once, and no
+ * line under the section before it moves. callNote gives the note back as it was.
+ */
+export function sectionsOfNote(body: string, builtIn: readonly { key: string; label: string }[]): { key: string; label: string }[] {
+  const lines = body.slice(HELD.exec(body)?.[0].length ?? 0).split("\n");
+  const end = lines.indexOf("");
+  const labels = [...new Set((end < 0 ? lines : lines.slice(0, end)).flatMap((l) => sectionOfLine(l, builtIn) ?? []))];
+  const sections = labels.map((label) => builtIn.find((b) => b.label === label) ?? { key: `written:${label}`, label });
+  let at = sections.length; // from the last of HyPlug's own back: one the note has not goes before the one after it
+  for (const own of [...builtIn].reverse()) {
+    const has = sections.findIndex((s) => s.key === own.key);
+    if (has < 0) sections.splice(at, 0, own);
+    else at = has;
+  }
+  return sections;
 }
 
 /** "Call on 8 Nov 2026 by Hafiz", without the blank line. */

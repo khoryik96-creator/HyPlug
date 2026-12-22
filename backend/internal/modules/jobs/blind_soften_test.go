@@ -16,6 +16,7 @@ func TestSoftenTakesOutWhatPointsToTheClient(t *testing.T) {
 		*Blind(ad, Client{Name: "Contoh Capital Berhad"}).Description)
 	for in, want := range map[string]string{
 		"Founded in 1965 and listed on Bursa Malaysia, it runs over 200 branches.": "Well established and publicly listed, it runs a network of sites.",
+		"A bank with CHF 300 million in assets.":                                   "A bank with a significant amount in assets.",
 		"The largest food maker in Asia, with revenue of RM 2.5 billion.":          "Established food maker in Asia, with revenue of a significant amount.",
 		"A team of 300 people in 12 markets; the No. 1 brand since 1998.":          "A sizeable team across the region; an established brand well established.",
 	} {
