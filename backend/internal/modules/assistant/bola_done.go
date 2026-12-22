@@ -24,9 +24,9 @@ const maxDoneSaid = 120
 // done as the card says it. Not one's own answer, or no such offer: not
 // found; done already: a stale-version conflict.
 // A search or folder offer keeps the folder it saved to (1.250.0): "that
-// folder" in a later question. A reminder keeps whether it is on the calendar
-// (onCalendar, 1.253.11): one that is not may be marked once more, when its
-// placeholder was added later.
+// folder" in a later question. A reminder keeps that its placeholder on the
+// calendar is still to come (onCalendar false, 1.253.11: PutOnCalendar makes
+// it) and, about a candidate, the note it goes with.
 func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, done api.AssistantActionDone) (out store.AssistantAnswer, names map[string]string, err error) {
 	said := clipRunes(strings.TrimSpace(done.Said), maxDoneSaid)
 	if said == "" {
@@ -47,31 +47,44 @@ func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, in
 				folder = done.FolderId
 			}
 		}
-		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, FolderID: folder, OnCalendar: done.OnCalendar, ID: id}) //nolint:gosec // 0..4, checked above
+		out, err = q.MarkActionDone(ctx, store.MarkActionDoneParams{Idx: int32(index), Said: said, FolderID: folder, OnCalendar: done.OnCalendar, NoteID: done.NoteId, ID: id}) //nolint:gosec // 0..4, checked above
 		if database.IsNoRows(err) {
 			return whyNotDone(ctx, q, id, index)
 		}
 		if err != nil {
 			return err
 		}
-		// Which offer and its kind only: never the note's words.
-		changes := map[string]any{"offer": index, "kind": ""}
-		if acts := actionsToAPI(out.Actions); index < len(acts) {
-			changes["kind"] = string(acts[index].Kind)
-			if on := acts[index].OnCalendar; on != nil {
-				changes["onCalendar"] = *on
-			}
-		}
-		if p.Can(api.PermissionCandidatesRead) {
-			if names, err = s.chatNames(ctx, tx, []store.AssistantAnswer{out}); err != nil {
-				return err
-			}
-		}
-		return audit.Record(ctx, tx, audit.Entry{
-			Action: "assistant.offer_done", EntityType: "assistant_answer", EntityID: out.ID, Changes: changes,
-		})
+		names, err = s.offerDone(ctx, tx, p, out, index)
+		return err
 	})
 	return out, names, err
+}
+
+// offerDone records what an offer's mark says, and names the people of its
+// answer. Which offer, its kind and whether it is on the calendar only: never
+// the note's words.
+func (s *Service) offerDone(ctx context.Context, tx pgx.Tx, p authz.Principal, a store.AssistantAnswer, index int) (names map[string]string, err error) {
+	changes := map[string]any{"offer": index, "kind": ""}
+	if acts := actionsToAPI(a.Actions); index < len(acts) {
+		changes["kind"] = string(acts[index].Kind)
+		if on := acts[index].OnCalendar; on != nil {
+			changes["onCalendar"] = *on
+		}
+	}
+	if err := audit.Record(ctx, tx, audit.Entry{
+		Action: "assistant.offer_done", EntityType: "assistant_answer", EntityID: a.ID, Changes: changes,
+	}); err != nil {
+		return nil, err
+	}
+	return s.peopleNamed(ctx, tx, p, a)
+}
+
+// peopleNamed are the names of a chat answer's people, for a role that sees candidates.
+func (s *Service) peopleNamed(ctx context.Context, tx pgx.Tx, p authz.Principal, a store.AssistantAnswer) (map[string]string, error) {
+	if !p.Can(api.PermissionCandidatesRead) {
+		return map[string]string{}, nil
+	}
+	return s.chatNames(ctx, tx, []store.AssistantAnswer{a})
 }
 
 // whyNotDone tells an offer done already from an answer or offer that is not there.

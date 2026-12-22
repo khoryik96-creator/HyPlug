@@ -52,19 +52,14 @@ export function reminderNote(a: Pick<Action, "text" | "due" | "at">): string {
   return a.at && a.due ? `${dateMark(a.due)} ${a.at} ${a.text}` : a.text;
 }
 
-/** Sets the reminder itself (a.text: its words with the people's names, as the card shows them). */
-export async function setReminder(a: Action): Promise<void> {
+/** Sets the reminder itself (a.text: its words with the people's names, as the card shows them): a candidate's note's id. */
+export async function setReminder(a: Action): Promise<string | undefined> {
   if (a.kind === "remind") {
-    unwrap(await api.POST("/v1/notes", {
+    const note = unwrap(await api.POST("/v1/notes", {
       body: { subjectType: "candidate", subjectId: a.candidateId, body: reminderNote(a), ...(a.due ? { reminders: [a.due] } : {}) },
     }));
-  } else {
-    unwrap(await api.POST("/v1/tasks", { body: { title: taskTitle(a), dueOn: a.due ?? "" } }));
+    return note.id;
   }
-}
-
-/** Puts the reminder's placeholder on the recruiter's calendar, on their own clock (the zone the calendar shows). */
-export async function putOnCalendar(a: Action, about: About | null): Promise<void> {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  unwrap(await api.POST("/v1/calendar/events", { body: placeholder(a, zone, about) }));
+  unwrap(await api.POST("/v1/tasks", { body: { title: taskTitle(a), dueOn: a.due ?? "" } }));
+  return undefined;
 }

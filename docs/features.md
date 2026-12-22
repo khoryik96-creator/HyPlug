@@ -1540,8 +1540,15 @@ minutes. A role without the calendar gets the reminder alone. The reminder is
 marked done on the answer as soon as it is set, before the calendar is tried,
 so it is never set twice: when the calendar refuses the placeholder the card
 says "It could not go on your calendar", with **Add to calendar**, which tries
-only that (also after a reload, on any device). The audit has the task's day,
-never its words.
+only that (also after a reload, on any device). The placeholder and the
+answer's mark that it is there are made together by the server
+(`POST /v1/assistant/answers/{answerId}/actions/{index}/calendar`), once for an
+offer: when its answer is lost on the way, or the card is still open on another
+device, asking again makes no second one (one the recruiter took off the
+calendar comes back). A candidate's placeholder goes with the note that reminds
+of it: deleting the note, or the candidate for good, takes it off the calendar
+and out of Outlook, and HyPlug keeps nothing of what it said. The audit has the
+task's day, never its words.
 
 Bola **nudges** (1.233.0): when the recruiter's own Today list holds a
 follow-up due (a task due today or before, or a lead's follow-up due today) or
@@ -2997,7 +3004,8 @@ the ad you are viewing, and AI-suggested titles.
   are money records). Deleting, restoring and the final deletion are recorded
   in the audit log, which never names the person (a company is named).
   When a candidate is deleted for good, nothing personal about them is left
-  behind (1.140.0): the details of every audit entry about them or their
+  behind (1.140.0): the reminders Bola put on recruiters' calendars leave them,
+  in Outlook too (1.253.11); the details of every audit entry about them or their
   applications, or naming their email or phone, are erased (who did what,
   and when, is kept; not by name, 1.140.2: someone with the same name keeps
   their history), and the webhook deliveries that named
@@ -3493,8 +3501,8 @@ Your account › Notifications silences both. Its title is the
 note's first line ("Reminder: Call back about the bank offer"; a sensitive
 note's only "Reminder: a sensitive note"); the morning email says "Reminder
 of your note on Siti Aminah", never the note's words. Deleting the note
-deletes its reminders, as does deleting the record for good (the Bin, or
-erasure); merging duplicates moves them to the record kept.
+deletes its reminders (and the placeholder of one Bola set, 1.253.11), as does
+deleting the record for good (the Bin, or erasure); merging duplicates moves them to the record kept.
 **Editing a note** (1.184.1, the owner: "also /date doesnt work when editing
 note"): /date works in the editor too (a note's text, or a call's *Other
 notes*), with the same calendar, the same "🔔 Reminds you on …" line and the

@@ -242,9 +242,29 @@ export interface paths {
         put?: never;
         /**
          * Mark one of Bola's offers on your answer as done (1.232.0)
-         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder set whose calendar placeholder could not be made (onCalendar false) may be marked once more, with onCalendar true, when it was added later (1.253.11); the reminder itself is never offered again.
+         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.11).
          */
         post: operations["markAssistantActionDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/answers/{answerId}/actions/{index}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the reminder one of Bola's offers set on your calendar, once (1.253.11)
+         * @description Makes the reminder's placeholder on your calendar (and in Outlook when it is connected) and marks the offer as on the calendar, both or neither. Asked again for the same offer (the answer was lost, or a card left open on another device), it makes no second one while the first is still there, and answers the same. Only for a reminder on your own chat answers (else 404). One about a candidate is tied to the note that reminds of it: it leaves the calendar when that note is deleted, on its own or with the candidate.
+         */
+        post: operations["putAssistantReminderOnCalendar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9153,8 +9173,15 @@ export interface components {
             said: string;
             /** @description A search or folder offer: the folder saved to (1.250.0); ignored for other offers. */
             folderId?: string;
-            /** @description A reminder: whether its placeholder went on the calendar too (1.253.11); ignored for other offers. */
+            /** @description A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.11). Ignored for other offers. */
             onCalendar?: boolean;
+            /** @description A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.11). Ignored for other offers. */
+            noteId?: components["schemas"]["NoteId"];
+        };
+        AssistantReminderPlaceholder: {
+            event: components["schemas"]["CalendarEventInput"];
+            /** @description A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with. */
+            noteId?: components["schemas"]["NoteId"];
         };
         AssistantProposal: {
             kind: components["schemas"]["AssistantActionKind"];
@@ -19688,6 +19715,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    putAssistantReminderOnCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answerId: components["schemas"]["AssistantAnswerId"];
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantReminderPlaceholder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     rateAssistantAnswer: {

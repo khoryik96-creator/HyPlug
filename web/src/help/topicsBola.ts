@@ -44,7 +44,7 @@ const BOLA: HelpTopic = {
       heading: "What Bola does and does not do",
       points: [
         "Bola may offer Add note, Set reminder or Move for a candidate, and \"remind me…\" gets a Remind me card. Nothing happens until you press the card.",
-        "Every reminder Bola sets also goes on your calendar (and in Outlook when it is connected), if your role has the calendar: for 30 minutes at the time you said, else all day without making you look busy. If it could not go there, the card says so: press Add to calendar.",
+        "Every reminder Bola sets also goes on your calendar (and in Outlook when it is connected), if your role has the calendar: for 30 minutes at the time you said, else all day without making you look busy. If it could not go there, the card says so: press Add to calendar. A reminder about a candidate leaves the calendar when its note is deleted.",
         "Bola never exports or makes files: use Export on the list instead (see Export to Excel or CSV). It cannot change settings or click anything for you, and it never sends anything or rejects anyone.",
         "Chat messages are kept 30 days, then deleted. Only you see your chat.",
       ],

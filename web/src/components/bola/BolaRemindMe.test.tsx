@@ -16,23 +16,33 @@ const ofDana = (extra: Partial<Act> = {}): Act => remind({ kind: "remind", label
 const answer = (actions: Act[], people = [DANA]) => ({ id: "asa_1", subjectType: "chat", subjectId: "me", kind: "question", question: "Remind me on Thursday at 3pm",
   status: "done", answer: "I can set that up for you.", error: null, people, actions, createdAt: at });
 
-const EVENTS = "/v1/calendar/events", TASKS = "/v1/tasks", NOTES = "/v1/notes", DONE = "/v1/assistant/answers/{answerId}/actions/{index}/done";
+const EVENTS = "/v1/assistant/answers/{answerId}/actions/{index}/calendar", TASKS = "/v1/tasks", NOTES = "/v1/notes", DONE = "/v1/assistant/answers/{answerId}/actions/{index}/done";
 const MAY: Permission[] = ["assistant:use", "automations.tasks:update", "automations.tasks:read", "notes:create", "calendars:use"];
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // the recruiter's own clock, as the calendar shows it
 
 let act: Act; // the offer as the server keeps it
+let onCalendar: unknown[]; // the placeholders on the calendar: one an offer, as the server keeps it
 let calendarUp: boolean;
+let lost: boolean; // the calendar's answers never arrive
 let post: MockInstance<typeof api.POST>;
 
 beforeEach(() => {
   calendarUp = true;
+  lost = false;
+  onCalendar = [];
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/assistant") return Promise.resolve(ok({ enabled: true, usedPercent: 10 }));
     if (path === "/v1/assistant/answers") return Promise.resolve(ok({ items: [answer([act])] }));
     return Promise.reject(new Error(`unexpected GET ${path}`));
   }) as never);
-  post = vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { said: string; onCalendar?: boolean } }) => {
-    if (path === EVENTS && !calendarUp) return Promise.resolve(failure("INTERNAL", "The calendar is not answering.", undefined, 500));
+  post = vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { said: string; onCalendar?: boolean; noteId?: string; event?: unknown } }) => {
+    if (path === NOTES) return Promise.resolve(ok({ id: "note_1" }));
+    if (path === EVENTS) {
+      if (!calendarUp) return Promise.resolve(failure("INTERNAL", "The calendar is not answering.", undefined, 500));
+      if (onCalendar.length === 0) onCalendar.push(init.body.event);
+      act = { ...act, done: act.done ?? "Reminder set", onCalendar: true };
+      return lost ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(ok(answer([act])));
+    }
     if (path !== DONE) return Promise.resolve(ok({ id: "x" }));
     act = { ...act, done: init.body.said, onCalendar: init.body.onCalendar };
     return Promise.resolve(ok(answer([act])));
@@ -65,9 +75,9 @@ describe("a reminder Bola sets always goes on the calendar too (the owner)", () 
     expect(await chat.findByText("✓ Reminder set · on your calendar")).toBeTruthy();
     // The time said goes in the task too, so Today shows it with or without the calendar.
     expect(posted(TASKS)).toEqual([{ title: "15:00 Talk to the team about the Q1 plan", dueOn: "2026-12-24" }]);
-    expect(posted(EVENTS)).toEqual([placeholder({ text: "Talk to the team about the Q1 plan", due: "2026-12-24", at: "15:00" }, zone)]);
-    await waitFor(() => { expect(paths(), "marked done as soon as it is set, before the calendar is tried").toEqual([TASKS, DONE, EVENTS, DONE]); });
-    expect(posted(DONE)).toEqual([{ said: "Reminder set", onCalendar: false }, { said: "Reminder set · on your calendar", onCalendar: true }]);
+    expect(posted(EVENTS)).toEqual([{ event: placeholder({ text: "Talk to the team about the Q1 plan", due: "2026-12-24", at: "15:00" }, zone) }]);
+    expect(paths(), "marked done as soon as it is set, before the calendar is tried; the server marks the rest").toEqual([TASKS, DONE, EVENTS]);
+    expect(posted(DONE)).toEqual([{ said: "Reminder set", onCalendar: false }]);
   });
 
   it("does the same for a reminder about a candidate, keeping its time and naming them", async () => {
@@ -79,7 +89,9 @@ describe("a reminder Bola sets always goes on the calendar too (the owner)", () 
     expect(await chat.findByText("✓ Reminder set · on your calendar")).toBeTruthy();
     expect(posted(NOTES)).toEqual([{ subjectType: "candidate", subjectId: "can_dana", body: "📅 24 Dec 2026 15:00 Chase for documents", reminders: ["2026-12-24"] }]);
     expect(posted(TASKS), "the note makes its own task").toEqual([]);
-    expect(posted(EVENTS)).toEqual([placeholder({ text: "Chase for documents", due: "2026-12-24", at: "15:00" }, zone, { candidateId: "can_dana", name: "Dana Lim" })]);
+    // With the note, which it leaves the calendar with (also when the candidate is deleted for good).
+    expect(posted(EVENTS)).toEqual([{ noteId: "note_1", event: placeholder({ text: "Chase for documents", due: "2026-12-24", at: "15:00" }, zone, { candidateId: "can_dana", name: "Dana Lim" }) }]);
+    expect(posted(DONE)).toEqual([{ said: "Reminder set", onCalendar: false, noteId: "note_1" }]);
   });
 
   it("is all day, as free, when no time was said, and says so before", async () => {
@@ -89,7 +101,7 @@ describe("a reminder Bola sets always goes on the calendar too (the owner)", () 
     fireEvent.click(chat.getByRole("button", { name: "Set reminder" }));
     await chat.findByText("✓ Reminder set · on your calendar");
     expect(posted(NOTES), "the note is only its words, as before").toEqual([expect.objectContaining({ body: "Call Dana Lim about the offer" })]);
-    expect(posted(EVENTS)).toEqual([expect.objectContaining({ title: "Call Dana Lim about the offer", allDay: true, free: true })]);
+    expect(onCalendar).toEqual([expect.objectContaining({ title: "Call Dana Lim about the offer", allDay: true, free: true })]);
   });
 
   it("saves the names the card shows, never a candidate's label", async () => {
@@ -98,7 +110,7 @@ describe("a reminder Bola sets always goes on the calendar too (the owner)", () 
     fireEvent.click(chat.getByRole("button", { name: "Set reminder" }));
     await chat.findByText("✓ Reminder set · on your calendar");
     expect(posted(TASKS)).toEqual([{ title: "Call Dana Lim about the offer", dueOn: "2026-12-24" }]);
-    expect(posted(EVENTS)).toEqual([expect.objectContaining({ title: "Call Dana Lim about the offer", allDay: true })]);
+    expect(onCalendar).toEqual([expect.objectContaining({ title: "Call Dana Lim about the offer", allDay: true })]);
   });
 
   it.each([["their own", () => remind({ at: "15:00" })], ["a candidate's", () => ofDana({ at: "15:00" })]])(
@@ -108,7 +120,7 @@ describe("a reminder Bola sets always goes on the calendar too (the owner)", () 
       expect(chat.queryByText(/calendar/)).toBeNull();
       fireEvent.click(chat.getByRole("button", { name: "Set reminder" }));
       expect(await chat.findByText("✓ Reminder set")).toBeTruthy();
-      await waitFor(() => { expect(posted(DONE)).toEqual([{ said: "Reminder set" }]); });
+      await waitFor(() => { expect(posted(DONE)).toEqual([{ said: "Reminder set", ...(act.kind === "remind" ? { noteId: "note_1" } : {}) }]); });
       expect(posted(EVENTS)).toEqual([]);
       expect(chat.queryByText(/calendar/)).toBeNull();
       expect(chat.queryByRole("alert")).toBeNull();
@@ -138,8 +150,44 @@ describe("a reminder Bola sets always goes on the calendar too (the owner)", () 
       expect(chat.queryByRole("alert")).toBeNull();
       expect(posted(makes), "one reminder").toHaveLength(1);
       expect(posted(EVENTS), "the press, and Add to calendar twice").toHaveLength(3);
-      await waitFor(() => { expect(act).toEqual(expect.objectContaining({ done: "Reminder set · on your calendar", onCalendar: true })); });
+      expect((await openChat()).getByText("✓ Reminder set · on your calendar"), "and after a reload").toBeTruthy();
     });
+
+  it("never makes a second placeholder, nor says it is missing, when the calendar's answer is lost", async () => {
+    act = ofDana({ at: "15:00" });
+    lost = true;
+    let chat = await openChat();
+    fireEvent.click(chat.getByRole("button", { name: "Set reminder" }));
+    for (const reloaded of [false, true]) { // the server put it there: the card asks it, and says so
+      if (reloaded) chat = await openChat();
+      expect(await chat.findByText("✓ Reminder set · on your calendar")).toBeTruthy();
+      expect(chat.queryByText("It could not go on your calendar.")).toBeNull();
+      expect(chat.queryByRole("button", { name: "Add to calendar" })).toBeNull();
+      expect(chat.queryByRole("alert")).toBeNull();
+    }
+    expect(onCalendar).toHaveLength(1);
+  });
+
+  it("makes no second one from a card that still offers to add it, nor shows an error for one that is there", async () => {
+    act = remind({ at: "15:00", done: "Reminder set", onCalendar: false });
+    const chat = await openChat();
+    lost = true;
+    fireEvent.click(chat.getByRole("button", { name: "Add to calendar" }));
+    expect(await chat.findByText("✓ Reminder set · on your calendar")).toBeTruthy();
+    expect(chat.queryByRole("alert")).toBeNull();
+    expect(onCalendar).toHaveLength(1);
+  });
+
+  it("still has one when another device already added it", async () => {
+    act = remind({ at: "15:00", done: "Reminder set", onCalendar: false });
+    const chat = await openChat();
+    act = { ...act, onCalendar: true }; // added elsewhere since this card was drawn
+    onCalendar.push("the other device's");
+    fireEvent.click(chat.getByRole("button", { name: "Add to calendar" }));
+    expect(await chat.findByText("✓ Reminder set · on your calendar")).toBeTruthy();
+    expect(onCalendar).toEqual(["the other device's"]);
+    expect(posted(DONE), "one mark, the server's").toEqual([]);
+  });
 
   it("makes one of each however fast it is pressed", async () => {
     act = remind({ at: "15:00" });

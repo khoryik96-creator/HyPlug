@@ -129,7 +129,7 @@ func (q *Queries) AdoptCalendarRemote(ctx context.Context, arg AdoptCalendarRemo
 
 const advanceInterviewInvitationSource = `-- name: AdvanceInterviewInvitationSource :one
 UPDATE calendar_event SET source_version= $1
-WHERE id= $2 AND source_version< $1 RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+WHERE id= $2 AND source_version< $1 RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type AdvanceInterviewInvitationSourceParams struct {
@@ -184,6 +184,9 @@ func (q *Queries) AdvanceInterviewInvitationSource(ctx context.Context, arg Adva
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -202,7 +205,7 @@ UPDATE calendar_event SET title= $1,notes= $2,
  source_version=GREATEST(source_version,$14::integer),outlook_changed_at=now(),
  version=version+1,sent_version=version+1,sync_status='synced',sync_error=NULL,body_dirty=false,updated_at=now()
 WHERE id= $15 AND source='interview_invitation' AND version= $16 AND version=sent_version
-RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type ApplyOutlookInvitationChangeParams struct {
@@ -291,6 +294,9 @@ func (q *Queries) ApplyOutlookInvitationChange(ctx context.Context, arg ApplyOut
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -495,7 +501,7 @@ func (q *Queries) CalendarConnectionByID(ctx context.Context, id string) (Calend
 }
 
 const calendarEvent = `-- name: CalendarEvent :one
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE id= $1
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE id= $1
 `
 
 func (q *Queries) CalendarEvent(ctx context.Context, id string) (CalendarEvent, error) {
@@ -545,6 +551,9 @@ func (q *Queries) CalendarEvent(ctx context.Context, id string) (CalendarEvent, 
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -565,7 +574,7 @@ func (q *Queries) CalendarPushFailed(ctx context.Context, arg CalendarPushFailed
 }
 
 const cancelCalendarEvent = `-- name: CancelCalendarEvent :one
-UPDATE calendar_event SET status='cancelled',version=version+1,sync_status= $1,sync_error=NULL,updated_at=now() WHERE id= $2 AND version= $3 AND source='local' RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+UPDATE calendar_event SET status='cancelled',version=version+1,sync_status= $1,sync_error=NULL,updated_at=now() WHERE id= $2 AND version= $3 AND source='local' RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type CancelCalendarEventParams struct {
@@ -621,12 +630,15 @@ func (q *Queries) CancelCalendarEvent(ctx context.Context, arg CancelCalendarEve
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
 
 const cancelCalendarHold = `-- name: CancelCalendarHold :one
-UPDATE calendar_event SET status='cancelled',source_version=GREATEST(source_version,$1),version=version+1,sync_status=CASE WHEN remote_id IS NULL THEN 'local' ELSE 'pending' END,updated_at=now() WHERE id= $2 AND status<>'cancelled' AND source_version<= $1 RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+UPDATE calendar_event SET status='cancelled',source_version=GREATEST(source_version,$1),version=version+1,sync_status=CASE WHEN remote_id IS NULL THEN 'local' ELSE 'pending' END,updated_at=now() WHERE id= $2 AND status<>'cancelled' AND source_version<= $1 RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type CancelCalendarHoldParams struct {
@@ -683,6 +695,9 @@ func (q *Queries) CancelCalendarHold(ctx context.Context, arg CancelCalendarHold
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -865,6 +880,84 @@ func (q *Queries) FinishOutlookRefresh(ctx context.Context, arg FinishOutlookRef
 	return result.RowsAffected(), nil
 }
 
+const forgetNoteReminders = `-- name: ForgetNoteReminders :many
+UPDATE calendar_event e SET title='Deleted reminder',notes='',notes_html=NULL,location='',attendees='[]',remote_snapshot=NULL,remote_key=NULL,join_url=NULL,
+ status='cancelled',forgotten=true,offer_key=NULL,version=version+1,sync_error=NULL,updated_at=now(),
+ sync_status=CASE WHEN EXISTS(SELECT 1 FROM calendar_connection c WHERE c.user_id=e.user_id AND c.status<>'disconnected') THEN 'pending' ELSE 'local' END
+WHERE note_id=ANY($1::text[]) AND NOT forgotten RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
+`
+
+// The placeholders of reminders whose note is deleted (alone, or with its
+// candidate for good): off the calendar, and nothing about anyone kept. The
+// row stays, to delete its copy in Outlook, also one whose answer was lost or
+// is still on its way (matched by its transaction ID, made from the row's id).
+func (q *Queries) ForgetNoteReminders(ctx context.Context, noteIds []string) ([]CalendarEvent, error) {
+	rows, err := q.db.Query(ctx, forgetNoteReminders, noteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CalendarEvent
+	for rows.Next() {
+		var i CalendarEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.Version,
+			&i.Title,
+			&i.Notes,
+			&i.Location,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.TimeZone,
+			&i.AllDay,
+			&i.Teams,
+			&i.Attendees,
+			&i.Source,
+			&i.SourceID,
+			&i.SourceVersion,
+			&i.Status,
+			&i.SyncStatus,
+			&i.SyncError,
+			&i.RemoteGeneration,
+			&i.RemoteID,
+			&i.RemoteKey,
+			&i.RemoteConnection,
+			&i.SentVersion,
+			&i.WebUrl,
+			&i.JoinUrl,
+			&i.RemoteSnapshot,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.InvitationCalendar,
+			&i.InvitationSubject,
+			&i.ReminderMinutes,
+			&i.CandidateResponse,
+			&i.CandidateReminder,
+			&i.CandidateReminderVersion,
+			&i.CandidateReminderQueuedFor,
+			&i.CandidateReminderSentFor,
+			&i.NotesHtml,
+			&i.BodyDirty,
+			&i.CandidateEmail,
+			&i.OutlookBody,
+			&i.OutlookChangedAt,
+			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetPushedHolds = `-- name: ForgetPushedHolds :exec
 UPDATE calendar_event SET remote_id=NULL,remote_key=NULL,remote_connection=NULL,sent_version=0,remote_snapshot=NULL,remote_generation=remote_generation+1,sync_status='local',sync_error=NULL WHERE user_id=app_current_user() AND id=ANY($1::text[]) AND source IN ('interview','booking')
 `
@@ -919,8 +1012,8 @@ func (q *Queries) ImportOutlookEvent(ctx context.Context, arg ImportOutlookEvent
 }
 
 const insertCalendarEvent = `-- name: InsertCalendarEvent :one
-INSERT INTO calendar_event(tenant_id,user_id,title,notes,notes_html,location,starts_at,ends_at,time_zone,all_day,teams,free,attendees,source,sync_status)
-VALUES(app_current_tenant(),app_current_user(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'local',$12) RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+INSERT INTO calendar_event(tenant_id,user_id,title,notes,notes_html,location,starts_at,ends_at,time_zone,all_day,teams,free,attendees,source,sync_status,offer_key,note_id)
+VALUES(app_current_tenant(),app_current_user(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'local',$12,$13,$14) RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type InsertCalendarEventParams struct {
@@ -936,6 +1029,8 @@ type InsertCalendarEventParams struct {
 	Free       bool
 	Attendees  []byte
 	SyncStatus string
+	OfferKey   *string
+	NoteID     *string
 }
 
 func (q *Queries) InsertCalendarEvent(ctx context.Context, arg InsertCalendarEventParams) (CalendarEvent, error) {
@@ -952,6 +1047,8 @@ func (q *Queries) InsertCalendarEvent(ctx context.Context, arg InsertCalendarEve
 		arg.Free,
 		arg.Attendees,
 		arg.SyncStatus,
+		arg.OfferKey,
+		arg.NoteID,
 	)
 	var i CalendarEvent
 	err := row.Scan(
@@ -998,6 +1095,9 @@ func (q *Queries) InsertCalendarEvent(ctx context.Context, arg InsertCalendarEve
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -1005,7 +1105,7 @@ func (q *Queries) InsertCalendarEvent(ctx context.Context, arg InsertCalendarEve
 const insertInterviewInvitation = `-- name: InsertInterviewInvitation :one
 INSERT INTO calendar_event(tenant_id,user_id,title,notes,notes_html,location,starts_at,ends_at,source,source_id,source_version,status,sync_status,teams,attendees,invitation_calendar,invitation_subject,reminder_minutes,candidate_reminder,candidate_email)
 VALUES(app_current_tenant(),app_current_user(),$1,$2,$3,$4,$5,$6,'interview_invitation',$7,$8,'active','pending',$9,$10,$11,$12,$13,$14,$15)
-RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type InsertInterviewInvitationParams struct {
@@ -1089,6 +1189,9 @@ func (q *Queries) InsertInterviewInvitation(ctx context.Context, arg InsertInter
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -1117,7 +1220,7 @@ func (q *Queries) InsertOutlookBusy(ctx context.Context, arg InsertOutlookBusyPa
 }
 
 const interviewInvitation = `-- name: InterviewInvitation :one
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE source='interview_invitation' AND source_id= $1
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE source='interview_invitation' AND source_id= $1
 `
 
 func (q *Queries) InterviewInvitation(ctx context.Context, interviewID *string) (CalendarEvent, error) {
@@ -1167,12 +1270,15 @@ func (q *Queries) InterviewInvitation(ctx context.Context, interviewID *string) 
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
 
 const listCalendarEvents = `-- name: ListCalendarEvents :many
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict')) AND starts_at< $1::timestamptz AND ends_at> $2::timestamptz ORDER BY starts_at,id LIMIT 1001
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict')) AND starts_at< $1::timestamptz AND ends_at> $2::timestamptz ORDER BY starts_at,id LIMIT 1001
 `
 
 type ListCalendarEventsParams struct {
@@ -1233,6 +1339,9 @@ func (q *Queries) ListCalendarEvents(ctx context.Context, arg ListCalendarEvents
 			&i.OutlookBody,
 			&i.OutlookChangedAt,
 			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
 		); err != nil {
 			return nil, err
 		}
@@ -1284,7 +1393,7 @@ func (q *Queries) LockCalendarUser(ctx context.Context, userID string) error {
 }
 
 const markCalendarConflict = `-- name: MarkCalendarConflict :exec
-UPDATE calendar_event SET sync_status='conflict',sync_error='Outlook changed this meeting. Manage its schedule in HyPlug, or explicitly keep the HyPlug schedule.',remote_key=$1,remote_snapshot= $2 WHERE id= $3
+UPDATE calendar_event SET sync_status='conflict',sync_error='Outlook changed this meeting. Manage its schedule in HyPlug, or explicitly keep the HyPlug schedule.',remote_key=$1,remote_snapshot= $2 WHERE id= $3 AND NOT forgotten
 `
 
 type MarkCalendarConflictParams struct {
@@ -1410,9 +1519,10 @@ func (q *Queries) PendingCalendarEvents(ctx context.Context, userID string) ([]s
 }
 
 const prepareCalendarTargets = `-- name: PrepareCalendarTargets :exec
-UPDATE calendar_event SET sync_status='pending' WHERE user_id=app_current_user() AND source<>'outlook' AND sync_status='local'
+UPDATE calendar_event SET sync_status='pending' WHERE user_id=app_current_user() AND source<>'outlook' AND (sync_status='local' OR forgotten AND sync_status='failed')
 `
 
+// A forgotten reminder Outlook could not delete is tried again once it is reconnected.
 func (q *Queries) PrepareCalendarTargets(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, prepareCalendarTargets)
 	return err
@@ -1446,7 +1556,7 @@ func (q *Queries) PreviousCalendarConnection(ctx context.Context, userID string)
 }
 
 const pushedSourceHolds = `-- name: PushedSourceHolds :many
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE user_id= $1 AND remote_connection= $2 AND remote_id IS NOT NULL AND source IN ('interview','booking')
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE user_id= $1 AND remote_connection= $2 AND remote_id IS NOT NULL AND source IN ('interview','booking')
 `
 
 type PushedSourceHoldsParams struct {
@@ -1508,6 +1618,9 @@ func (q *Queries) PushedSourceHolds(ctx context.Context, arg PushedSourceHoldsPa
 			&i.OutlookBody,
 			&i.OutlookChangedAt,
 			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
 		); err != nil {
 			return nil, err
 		}
@@ -1581,8 +1694,31 @@ func (q *Queries) ReleaseImportedRemote(ctx context.Context, arg ReleaseImported
 	return err
 }
 
+const releaseReminderOffer = `-- name: ReleaseReminderOffer :exec
+UPDATE calendar_event SET offer_key=NULL WHERE user_id=app_current_user() AND offer_key= $1 AND status<>'active'
+`
+
+// The placeholders of reminders Bola sets (1.253.11): one on the calendar for
+// an offer. One no longer there (cancelled) gives the offer up, so asking
+// again puts it back.
+func (q *Queries) ReleaseReminderOffer(ctx context.Context, offerKey *string) error {
+	_, err := q.db.Exec(ctx, releaseReminderOffer, offerKey)
+	return err
+}
+
+const reminderOfferPlaced = `-- name: ReminderOfferPlaced :one
+SELECT EXISTS(SELECT 1 FROM calendar_event WHERE user_id=app_current_user() AND offer_key= $1)
+`
+
+func (q *Queries) ReminderOfferPlaced(ctx context.Context, offerKey *string) (bool, error) {
+	row := q.db.QueryRow(ctx, reminderOfferPlaced, offerKey)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const remoteCalendarEvent = `-- name: RemoteCalendarEvent :one
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE user_id= $1 AND remote_connection= $2 AND remote_id= $3
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE user_id= $1 AND remote_connection= $2 AND remote_id= $3
 `
 
 type RemoteCalendarEventParams struct {
@@ -1638,12 +1774,15 @@ func (q *Queries) RemoteCalendarEvent(ctx context.Context, arg RemoteCalendarEve
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
 
 const remoteEventsInWindow = `-- name: RemoteEventsInWindow :many
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE user_id= $1 AND remote_connection= $2 AND remote_id IS NOT NULL AND starts_at< $3::timestamptz AND ends_at> $4::timestamptz
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE user_id= $1 AND remote_connection= $2 AND remote_id IS NOT NULL AND starts_at< $3::timestamptz AND ends_at> $4::timestamptz
 `
 
 type RemoteEventsInWindowParams struct {
@@ -1711,6 +1850,9 @@ func (q *Queries) RemoteEventsInWindow(ctx context.Context, arg RemoteEventsInWi
 			&i.OutlookBody,
 			&i.OutlookChangedAt,
 			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
 		); err != nil {
 			return nil, err
 		}
@@ -1760,7 +1902,7 @@ func (q *Queries) ResetCalendarTargets(ctx context.Context) error {
 }
 
 const retryCalendarEvent = `-- name: RetryCalendarEvent :one
-UPDATE calendar_event SET sync_status='pending',sync_error=NULL,version=version+1,updated_at=now(),remote_generation=remote_generation+CASE WHEN remote_snapshot->>'deleted'='true' THEN 1 ELSE 0 END,remote_id=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_id END,remote_key=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_key END,remote_snapshot=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_snapshot END WHERE id= $1 AND version= $2 AND source<>'outlook' RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+UPDATE calendar_event SET sync_status='pending',sync_error=NULL,version=version+1,updated_at=now(),remote_generation=remote_generation+CASE WHEN remote_snapshot->>'deleted'='true' THEN 1 ELSE 0 END,remote_id=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_id END,remote_key=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_key END,remote_snapshot=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_snapshot END WHERE id= $1 AND version= $2 AND source<>'outlook' RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type RetryCalendarEventParams struct {
@@ -1815,6 +1957,9 @@ func (q *Queries) RetryCalendarEvent(ctx context.Context, arg RetryCalendarEvent
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -1868,7 +2013,9 @@ func (q *Queries) SaveCalendarConnection(ctx context.Context, arg SaveCalendarCo
 
 const saveCalendarReceipt = `-- name: SaveCalendarReceipt :execrows
 UPDATE calendar_event SET remote_id=$1,remote_key=$2,remote_connection= $3,sent_version= $4,
- body_dirty=CASE WHEN version= $4 THEN false ELSE body_dirty END,web_url=$5,join_url=$6,remote_snapshot= $7,
+ body_dirty=CASE WHEN version= $4 THEN false ELSE body_dirty END,web_url=$5,join_url=$6,
+ -- Forgotten while it was being sent: what Outlook has is not kept (it is deleted there next).
+ remote_snapshot=CASE WHEN forgotten THEN NULL ELSE $7::jsonb END,
  sync_status=CASE WHEN version= $4 THEN 'synced' ELSE 'pending' END,sync_error=NULL
 WHERE calendar_event.id= $8 AND EXISTS(SELECT 1 FROM calendar_connection WHERE calendar_connection.id= $3 AND user_id=calendar_event.user_id AND calendar_connection.status<>'disconnected')
 `
@@ -2004,7 +2151,7 @@ func (q *Queries) SaveOutlookAvailability(ctx context.Context, arg SaveOutlookAv
 }
 
 const searchCalendarEvents = `-- name: SearchCalendarEvents :many
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event e WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict'))
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event e WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict'))
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) w(p) WHERE NOT (e.title ILIKE w.p OR e.location ILIKE w.p OR e.notes ILIKE w.p
     OR EXISTS (SELECT 1 FROM jsonb_array_elements(e.attendees) a WHERE a->>'name' ILIKE w.p OR a->>'email' ILIKE w.p)))
 ORDER BY starts_at DESC, id LIMIT $2
@@ -2069,6 +2216,9 @@ func (q *Queries) SearchCalendarEvents(ctx context.Context, arg SearchCalendarEv
 			&i.OutlookBody,
 			&i.OutlookChangedAt,
 			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
 		); err != nil {
 			return nil, err
 		}
@@ -2083,7 +2233,7 @@ func (q *Queries) SearchCalendarEvents(ctx context.Context, arg SearchCalendarEv
 const setCandidateReminder = `-- name: SetCandidateReminder :one
 UPDATE calendar_event SET candidate_reminder= $1, candidate_reminder_version=candidate_reminder_version+1,
  candidate_reminder_queued_for=NULL
-WHERE id= $2 AND source='interview_invitation' AND candidate_reminder IS DISTINCT FROM $1 RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+WHERE id= $2 AND source='interview_invitation' AND candidate_reminder IS DISTINCT FROM $1 RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type SetCandidateReminderParams struct {
@@ -2138,12 +2288,15 @@ func (q *Queries) SetCandidateReminder(ctx context.Context, arg SetCandidateRemi
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
 
 const sourceCalendarEvents = `-- name: SourceCalendarEvents :many
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE source= $1 AND source_id= $2
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE source= $1 AND source_id= $2
 `
 
 type SourceCalendarEventsParams struct {
@@ -2204,6 +2357,9 @@ func (q *Queries) SourceCalendarEvents(ctx context.Context, arg SourceCalendarEv
 			&i.OutlookBody,
 			&i.OutlookChangedAt,
 			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
 		); err != nil {
 			return nil, err
 		}
@@ -2224,7 +2380,7 @@ UPDATE calendar_event SET source_version= $1,title= $2,notes= $3,
  starts_at= $6,ends_at= $7,status= $8,version=version+1,updated_at=now(),
  sync_status=CASE WHEN sync_status IN ('failed','conflict') THEN sync_status ELSE 'pending' END
 WHERE id= $9 AND source_version< $1
-RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type SyncInterviewInvitationParams struct {
@@ -2296,6 +2452,9 @@ func (q *Queries) SyncInterviewInvitation(ctx context.Context, arg SyncInterview
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -2363,7 +2522,7 @@ func (q *Queries) UnlockInterviewInvitation(ctx context.Context, arg UnlockInter
 }
 
 const unreceiptedCalendarEvents = `-- name: UnreceiptedCalendarEvents :many
-SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free FROM calendar_event WHERE user_id= $1 AND source<>'outlook' AND (remote_id IS NULL OR remote_connection IS DISTINCT FROM $2::text) AND updated_at> now()-interval '120 days'
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE user_id= $1 AND source<>'outlook' AND (remote_id IS NULL OR remote_connection IS DISTINCT FROM $2::text) AND updated_at> now()-interval '120 days'
 `
 
 type UnreceiptedCalendarEventsParams struct {
@@ -2426,6 +2585,9 @@ func (q *Queries) UnreceiptedCalendarEvents(ctx context.Context, arg Unreceipted
 			&i.OutlookBody,
 			&i.OutlookChangedAt,
 			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
 		); err != nil {
 			return nil, err
 		}
@@ -2445,7 +2607,7 @@ UPDATE calendar_event SET title= $1,notes= $2,
  location= $5,starts_at= $6,ends_at= $7,time_zone= $8,all_day= $9,teams= $10,attendees= $11,version=version+1,sync_status= $12,sync_error=NULL,updated_at=now(),
  -- A free all-day one (a reminder) given a time is an appointment: busy.
  free=free AND ($9::boolean OR NOT all_day)
-WHERE id= $13 AND version= $14 AND source='local' AND status='active' RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+WHERE id= $13 AND version= $14 AND source='local' AND status='active' RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type UpdateCalendarEventParams struct {
@@ -2527,6 +2689,9 @@ func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEve
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }
@@ -2578,7 +2743,7 @@ const upsertCalendarHold = `-- name: UpsertCalendarHold :one
 INSERT INTO calendar_event(tenant_id,user_id,title,location,starts_at,ends_at,time_zone,source,source_id,source_version,status,sync_status)
 VALUES(app_current_tenant(),$1,$2,$3,$4,$5,'UTC',$6,$7,$8,$9,$10)
 ON CONFLICT(tenant_id,user_id,source,source_id) DO UPDATE SET title=excluded.title,location=excluded.location,starts_at=excluded.starts_at,ends_at=excluded.ends_at,source_version=excluded.source_version,status=excluded.status,version=calendar_event.version+1,sync_status=excluded.sync_status,sync_error=NULL,updated_at=now()
-WHERE calendar_event.source_version<excluded.source_version OR (calendar_event.source_version=excluded.source_version AND calendar_event.status<>excluded.status) RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free
+WHERE calendar_event.source_version<excluded.source_version OR (calendar_event.source_version=excluded.source_version AND calendar_event.status<>excluded.status) RETURNING id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten
 `
 
 type UpsertCalendarHoldParams struct {
@@ -2652,6 +2817,9 @@ func (q *Queries) UpsertCalendarHold(ctx context.Context, arg UpsertCalendarHold
 		&i.OutlookBody,
 		&i.OutlookChangedAt,
 		&i.Free,
+		&i.OfferKey,
+		&i.NoteID,
+		&i.Forgotten,
 	)
 	return i, err
 }

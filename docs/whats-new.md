@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.253.11
 
-- Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy. If the calendar fails, the reminder stays and the card offers Add to calendar.
+- Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy. If the calendar fails, the reminder stays and the card offers Add to calendar. Deleting the candidate's note, or the candidate for good, takes the reminder off the calendar, in Outlook too.
 
 ## 1.253.8
 

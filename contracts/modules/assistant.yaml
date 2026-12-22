@@ -204,10 +204,9 @@ paths:
         (the note added, the reminder set, the candidate moved), so the card
         shows it done on every device and cannot be pressed twice. Only on
         your own chat answers; an offer already done answers 409
-        (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder set
-        whose calendar placeholder could not be made (onCalendar false) may
-        be marked once more, with onCalendar true, when it was added later
-        (1.253.11); the reminder itself is never offered again.
+        (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of
+        someone who may use the calendar is marked with onCalendar false: its
+        placeholder is still to come (POST .../calendar makes it, 1.253.11).
       x-permission: assistant:use
       parameters:
         - { name: answerId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantAnswerId' } }
@@ -228,6 +227,40 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/assistant/answers/{answerId}/actions/{index}/calendar:
+    post:
+      operationId: putAssistantReminderOnCalendar
+      tags: [assistant]
+      summary: Put the reminder one of Bola's offers set on your calendar, once (1.253.11)
+      description: >
+        Makes the reminder's placeholder on your calendar (and in Outlook when
+        it is connected) and marks the offer as on the calendar, both or
+        neither. Asked again for the same offer (the answer was lost, or a
+        card left open on another device), it makes no second one while the
+        first is still there, and answers the same. Only for a reminder on
+        your own chat answers (else 404). One about a candidate is tied to
+        the note that reminds of it: it leaves the calendar when that note is
+        deleted, on its own or with the candidate.
+      x-permission: calendars:use
+      parameters:
+        - { name: answerId, in: path, required: true, schema: { $ref: '#/components/schemas/AssistantAnswerId' } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 4 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantReminderPlaceholder' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantAnswer' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/assistant/answers/{answerId}/feedback:
     put:
@@ -663,7 +696,19 @@ components:
       properties:
         said: { type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it." }
         folderId: { type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "A search or folder offer: the folder saved to (1.250.0); ignored for other offers." }
-        onCalendar: { type: boolean, description: "A reminder: whether its placeholder went on the calendar too (1.253.11); ignored for other offers." }
+        onCalendar: { type: boolean, description: "A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.11). Ignored for other offers." }
+        noteId:
+          description: "A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.11). Ignored for other offers."
+          allOf: [{ $ref: '#/components/schemas/NoteId' }]
+    AssistantReminderPlaceholder:
+      type: object
+      additionalProperties: false
+      required: [event]
+      properties:
+        event: { $ref: '#/components/schemas/CalendarEventInput' }
+        noteId:
+          description: "A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
+          allOf: [{ $ref: '#/components/schemas/NoteId' }]
     AssistantProposal:
       type: object
       additionalProperties: false

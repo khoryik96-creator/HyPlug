@@ -405,6 +405,9 @@ type CalendarEvent struct {
 	OutlookBody                bool
 	OutlookChangedAt           *time.Time
 	Free                       bool
+	OfferKey                   *string
+	NoteID                     *string
+	Forgotten                  bool
 }
 
 type CalendarOauthState struct {

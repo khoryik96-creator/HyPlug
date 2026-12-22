@@ -49,6 +49,7 @@ it("takes the note's /date reminders out of the tasks and the bell at once: they
     const keys = refreshed.mock.calls.map((c) => c[0]?.queryKey);
     expect(keys).toContainEqual(["tasks"]);
     expect(keys).toContainEqual(notificationsKey);
+    expect(keys, "and one Bola put on the calendar (1.253.11)").toContainEqual(["calendar"]);
   });
 });
 

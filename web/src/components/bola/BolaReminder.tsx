@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { type Permission, type Schemas } from "../../api/client";
 import { notesKey } from "../../api/keys";
@@ -7,8 +7,8 @@ import { ErrorMessage } from "../ErrorMessage";
 import { notificationsKey } from "../Notifications";
 import { todayKey } from "../today/todayModel";
 import { withNames } from "./bolaNames";
-import { useMarkOffer, usePressOnce } from "./bolaPress";
-import { type About, PLACEHOLDER_MINUTES, putOnCalendar, setReminder } from "./bolaRemindMe";
+import { useMarkOffer, usePressOnce, usePutOnCalendar } from "./bolaPress";
+import { type About, PLACEHOLDER_MINUTES, placeholder, setReminder } from "./bolaRemindMe";
 
 type Action = Schemas["AssistantAction"];
 
@@ -28,12 +28,17 @@ const maySet = (kind: Action["kind"], permissions: Permission[]) =>
  * always, when they may use it (1.253.11). The reminder is what matters: it is
  * marked done as soon as it is set, before the calendar is tried, so it is
  * never set twice; a placeholder that fails leaves it set, and the card says
- * so and offers Add to calendar, which tries only that.
+ * so and offers Add to calendar, which tries only that. The placeholder and
+ * its mark are the server's, made together and once an offer, so a lost answer
+ * or a second device never makes another.
  */
 export function BolaReminder({ a, answerId, index, people, permissions }: { a: Action; answerId: string; index: number; people: Schemas["AssistantPerson"][]; permissions: Permission[] }) {
   const client = useQueryClient();
   const press = usePressOnce();
   const mark = useMarkOffer(answerId, index);
+  const put = usePutOnCalendar(answerId, index);
+  // The note just made for a candidate's reminder, which its placeholder goes with.
+  const noteId = useRef<string>(undefined);
   // What this card did, when the answer could not be marked with it.
   const [here, setHere] = useState<"set" | "both" | null>(null);
   const about: About | null = a.kind === "remind"
@@ -41,19 +46,19 @@ export function BolaReminder({ a, answerId, index, people, permissions }: { a: A
   const reminder = { ...a, text: withNames(a.text, people) };
   const mayCalendar = permissions.includes("calendars:use");
 
+  const withNote = () => (noteId.current ? { noteId: noteId.current } : {});
   const toCalendar = async () => {
-    await putOnCalendar(reminder, about);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // their own clock, as the calendar shows it
+    await put({ event: placeholder(reminder, zone, about), ...withNote() });
     setHere("both");
-    void client.invalidateQueries({ queryKey: ["calendar"] });
-    await mark({ said: BOTH, onCalendar: true });
   };
   const set = useMutation({
     mutationFn: async () => {
-      await setReminder(reminder);
+      noteId.current = await setReminder(reminder);
       setHere("set");
       for (const queryKey of [["tasks"], todayKey, notificationsKey]) void client.invalidateQueries({ queryKey });
       if (about) void client.invalidateQueries({ queryKey: notesKey("candidate", about.candidateId) });
-      const done = { said: SET, ...(mayCalendar ? { onCalendar: false } : {}) };
+      const done = { said: SET, ...withNote(), ...(mayCalendar ? { onCalendar: false } : {}) };
       const marked = await mark(done);
       if (!mayCalendar) return;
       try {
@@ -85,7 +90,7 @@ export function BolaReminder({ a, answerId, index, people, permissions }: { a: A
         <p>It could not go on your calendar.</p>
         <button type="button" className="secondary small" disabled={add.isPending} onClick={() => { press(add); }}>{add.isPending ? "Working…" : "Add to calendar"}</button>
       </div>}
-      <ErrorMessage error={set.error ?? add.error} fields />
+      <ErrorMessage error={set.error ?? (onCalendar ? null : add.error)} fields />
     </li>
   );
 }

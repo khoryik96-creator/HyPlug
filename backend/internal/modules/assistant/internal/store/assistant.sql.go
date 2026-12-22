@@ -419,15 +419,52 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 	return items, nil
 }
 
+const lockOwnChatAnswer = `-- name: LockOwnChatAnswer :one
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE
+`
+
+// A reminder's placeholder is made with this row locked, in one transaction
+// with its mark: two presses (or two devices) take turns, and the answer
+// never says other than what is on the calendar (1.253.11).
+func (q *Queries) LockOwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, lockOwnChatAnswer, id)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+		&i.Focus,
+		&i.Dropped,
+		&i.QuestionAi,
+	)
+	return i, err
+}
+
 const markActionDone = `-- name: MarkActionDone :one
 UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
   (actions -> $1::int) || jsonb_strip_nulls(jsonb_build_object('done', $2::text, 'folderId', $3::text,
-    'onCalendar', CASE WHEN (actions -> $1::int) ->> 'kind' IN ('remind', 'remind_me') THEN $4::boolean END)))
-WHERE id = $5 AND user_id = app_current_user() AND subject_type = 'chat'
-  AND $1::int < jsonb_array_length(actions)
-  AND ((actions -> $1::int) -> 'done' IS NULL
-    OR (actions -> $1::int) -> 'onCalendar' = 'false'::jsonb AND $4::boolean)
+    'onCalendar', CASE WHEN (actions -> $1::int) ->> 'kind' IN ('remind', 'remind_me') THEN $4::boolean END,
+    'noteId', CASE WHEN (actions -> $1::int) ->> 'kind' = 'remind' THEN $5::text END)))
+WHERE id = $6 AND user_id = app_current_user() AND subject_type = 'chat'
+  AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
 RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
 `
 
@@ -436,21 +473,69 @@ type MarkActionDoneParams struct {
 	Said       string
 	FolderID   *string
 	OnCalendar *bool
+	NoteID     *string
 	ID         string
 }
 
 // One of Bola's offers on your own chat answer, marked done once (1.232.0),
-// with the folder a search or folder offer saved to (1.250.0), and whether a
-// reminder went on the calendar too: one that did not may be marked once
-// more, when its placeholder was added later (1.253.11).
+// with the folder a search or folder offer saved to (1.250.0), and, for a
+// reminder, that its placeholder on the calendar is still to come and the
+// note (of a candidate's) that it goes with (1.253.11).
 func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, markActionDone,
 		arg.Idx,
 		arg.Said,
 		arg.FolderID,
 		arg.OnCalendar,
+		arg.NoteID,
 		arg.ID,
 	)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+		&i.Focus,
+		&i.Dropped,
+		&i.QuestionAi,
+	)
+	return i, err
+}
+
+const markActionOnCalendar = `-- name: MarkActionOnCalendar :one
+UPDATE assistant_answer
+SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
+  jsonb_build_object('done', $2::text) || (actions -> $1::int) || jsonb_build_object('onCalendar', true))
+WHERE id = $3
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
+`
+
+type MarkActionOnCalendarParams struct {
+	Idx  int32
+	Said string
+	ID   string
+}
+
+// Set as well, when the press's own mark was lost.
+func (q *Queries) MarkActionOnCalendar(ctx context.Context, arg MarkActionOnCalendarParams) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, markActionOnCalendar, arg.Idx, arg.Said, arg.ID)
 	var i AssistantAnswer
 	err := row.Scan(
 		&i.ID,

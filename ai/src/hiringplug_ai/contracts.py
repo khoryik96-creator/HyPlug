@@ -1141,28 +1141,6 @@ class AssistantAction(BaseModel):
     ] = None
 
 
-class AssistantActionDone(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    said: Annotated[
-        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
-    ]
-    folderId: Annotated[
-        str | None,
-        Field(
-            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
-            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
-        ),
-    ] = None
-    onCalendar: Annotated[
-        bool | None,
-        Field(
-            description="A reminder: whether its placeholder went on the calendar too (1.253.11); ignored for other offers."
-        ),
-    ] = None
-
-
 class AssistantProposal(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -12155,6 +12133,47 @@ class AssistantAnswer(BaseModel):
     ] = None
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class AssistantActionDone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    said: Annotated[
+        str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
+    ]
+    folderId: Annotated[
+        str | None,
+        Field(
+            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
+    onCalendar: Annotated[
+        bool | None,
+        Field(
+            description="A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.11). Ignored for other offers."
+        ),
+    ] = None
+    noteId: Annotated[
+        NoteId | None,
+        Field(
+            description="A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.11). Ignored for other offers."
+        ),
+    ] = None
+
+
+class AssistantReminderPlaceholder(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    event: CalendarEventInput
+    noteId: Annotated[
+        NoteId | None,
+        Field(
+            description="A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with."
+        ),
+    ] = None
 
 
 class AssistantAnswerList(BaseModel):

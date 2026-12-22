@@ -92,7 +92,7 @@ type binFiles struct {
 	notes       *notes.Module
 	assistant   *assistant.Module
 	automations *automations.Module // the reminders of the notes (/date) go with them
-	modules     *Modules            // the JobAdder archive, wired after the Bin
+	modules     *Modules            // the JobAdder archive and the calendars, wired after the Bin
 }
 
 // PurgeCandidate deletes a candidate's CVs for good, and the JobAdder
@@ -117,7 +117,11 @@ func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string
 	if err := a.automations.DeleteFor(ctx, tx, subjectType, ids); err != nil {
 		return err
 	}
-	return a.notes.DeleteFor(ctx, tx, subjectType, ids)
+	deleted, err := a.notes.DeleteFor(ctx, tx, subjectType, ids)
+	if err != nil {
+		return err
+	}
+	return a.modules.Calendars.NotesDeleted(ctx, tx, deleted...) // the placeholders of Bola's reminders on them (1.253.11)
 }
 
 // binAuditLog reaches the audit log module, made after the Bin.

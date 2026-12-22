@@ -36,6 +36,7 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
         // Its /date reminders go with it: out of your tasks, and today's out of the bell.
         client.invalidateQueries({ queryKey: ["tasks"] }),
         client.invalidateQueries({ queryKey: notificationsKey }),
+        client.invalidateQueries({ queryKey: ["calendar"] }), // and one Bola set, off your calendar (1.253.11)
         // A reference check from a file takes its file off CV and files (1.158.0).
         ...(note.file ? [client.invalidateQueries({ queryKey: ["documents", note.subjectId] }), client.invalidateQueries({ queryKey: ["bin"] })] : []),
       ]);

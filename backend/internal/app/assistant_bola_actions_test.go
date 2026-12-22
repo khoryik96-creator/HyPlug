@@ -110,31 +110,20 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 	res = a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/1/done", admin, map[string]any{"said": "Moved"})
 	assert.Equal(t, http.StatusNotFound, res.Status, "someone else's answer: %s", res.Body)
 
-	// A reminder set whose calendar placeholder failed is done, never offered
-	// again; its placeholder added later is marked once more, once (1.253.11).
-	mark := func(index string, body map[string]any) (int, api.AssistantAction) {
+	// A reminder set whose calendar placeholder is still to come is done, never
+	// offered again (1.253.11; putting it there: calendar_reminders_test.go).
+	mark := func(index string, body map[string]any) int {
 		t.Helper()
-		res := a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/"+index+"/done", token, body)
-		return res.Status, a.answers(token, "chat", "me")[0].Actions[2]
+		return a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/"+index+"/done", token, body).Status
 	}
-	off, on := map[string]any{"said": "Reminder set", "onCalendar": false}, map[string]any{"said": "Reminder set · on your calendar", "onCalendar": true}
-	status, reminder := mark("2", off)
-	require.Equal(t, http.StatusOK, status)
+	set := map[string]any{"said": "Reminder set", "onCalendar": false}
+	require.Equal(t, http.StatusOK, mark("2", set))
+	reminder := a.answers(token, "chat", "me")[0].Actions[2]
 	assert.Equal(t, "Reminder set", *reminder.Done)
 	assert.False(t, *reminder.OnCalendar)
-	status, _ = mark("2", off)
-	assert.Equal(t, http.StatusConflict, status, "set already")
-	status, reminder = mark("2", on)
-	require.Equal(t, http.StatusOK, status)
-	assert.Equal(t, "Reminder set · on your calendar", *reminder.Done)
-	assert.True(t, *reminder.OnCalendar)
-	status, _ = mark("2", on)
-	assert.Equal(t, http.StatusConflict, status, "on the calendar already")
-	status, _ = mark("0", on)
-	assert.Equal(t, http.StatusConflict, status, "a note done has no calendar")
-	status, _ = mark("1", on)
-	require.Equal(t, http.StatusOK, status)
-	assert.Nil(t, a.answers(token, "chat", "me")[0].Actions[1].OnCalendar, "nor has a move")
+	assert.Equal(t, http.StatusConflict, mark("2", set), "set already")
+	require.Equal(t, http.StatusOK, mark("1", set))
+	assert.Nil(t, a.answers(token, "chat", "me")[0].Actions[1].OnCalendar, "a move has no calendar")
 	var entries string
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx,
 		`SELECT string_agg(changes::text, ' ') FROM audit_log WHERE tenant_id = $1 AND action = 'assistant.offer_done'`, tenant.ID).Scan(&entries))

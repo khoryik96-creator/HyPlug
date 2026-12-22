@@ -81,18 +81,31 @@ DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id =
 SELECT subject_type, people, question FROM assistant_answer WHERE id = @id AND status = 'queued';
 
 -- One of Bola's offers on your own chat answer, marked done once (1.232.0),
--- with the folder a search or folder offer saved to (1.250.0), and whether a
--- reminder went on the calendar too: one that did not may be marked once
--- more, when its placeholder was added later (1.253.11).
+-- with the folder a search or folder offer saved to (1.250.0), and, for a
+-- reminder, that its placeholder on the calendar is still to come and the
+-- note (of a candidate's) that it goes with (1.253.11).
 -- name: MarkActionDone :one
 UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],
   (actions -> @idx::int) || jsonb_strip_nulls(jsonb_build_object('done', @said::text, 'folderId', sqlc.narg(folder_id)::text,
-    'onCalendar', CASE WHEN (actions -> @idx::int) ->> 'kind' IN ('remind', 'remind_me') THEN sqlc.narg(on_calendar)::boolean END)))
+    'onCalendar', CASE WHEN (actions -> @idx::int) ->> 'kind' IN ('remind', 'remind_me') THEN sqlc.narg(on_calendar)::boolean END,
+    'noteId', CASE WHEN (actions -> @idx::int) ->> 'kind' = 'remind' THEN sqlc.narg(note_id)::text END)))
 WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat'
-  AND @idx::int < jsonb_array_length(actions)
-  AND ((actions -> @idx::int) -> 'done' IS NULL
-    OR (actions -> @idx::int) -> 'onCalendar' = 'false'::jsonb AND sqlc.narg(on_calendar)::boolean)
+  AND @idx::int < jsonb_array_length(actions) AND (actions -> @idx::int) -> 'done' IS NULL
+RETURNING *;
+
+-- A reminder's placeholder is made with this row locked, in one transaction
+-- with its mark: two presses (or two devices) take turns, and the answer
+-- never says other than what is on the calendar (1.253.11).
+-- name: LockOwnChatAnswer :one
+SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE;
+
+-- Set as well, when the press's own mark was lost.
+-- name: MarkActionOnCalendar :one
+UPDATE assistant_answer
+SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],
+  jsonb_build_object('done', @said::text) || (actions -> @idx::int) || jsonb_build_object('onCalendar', true))
+WHERE id = @id
 RETURNING *;
 
 -- name: OwnChatAnswer :one
