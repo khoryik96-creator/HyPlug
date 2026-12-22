@@ -177,6 +177,21 @@ func TestTheServerChecksSayHowFastCallsAreRead(t *testing.T) {
 	require.Len(t, problems, 1)
 	assert.Contains(t, problems[0], "read into words slower than people speak: the slowest of the last hour came 100 seconds after")
 
+	// A single short call, every piece of it late: five are enough to tell.
+	clear()
+	late := func(n int) {
+		for range n {
+			read("en", api.DictationReaderWhisper, 20, 10, 80*time.Second)
+		}
+	}
+	late(4)
+	got, _ = speech()
+	assert.False(t, got.Behind, "four: a moment's hitch")
+	late(1)
+	got, problems = speech()
+	assert.True(t, got.Behind, "the usual one over a minute")
+	assert.Len(t, problems, 1)
+
 	// A piece waiting over 90 seconds now, and no longer once it is read.
 	clear()
 	res := a.dictateWith(token, webmRecording)

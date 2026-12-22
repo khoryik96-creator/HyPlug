@@ -18475,7 +18475,7 @@ export interface components {
         };
         /** @description Counts and times only, never what was said or whose recording it was. */
         SpeechSpeed: {
-            /** @description Recordings are read slower than people speak: one has waited over 90 seconds, or (of 10 or more) the slowest of the last hour took over a minute. */
+            /** @description Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute. */
             behind: boolean;
             /** @description Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds). */
             pieces: number;

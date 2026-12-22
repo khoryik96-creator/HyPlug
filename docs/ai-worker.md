@@ -12,6 +12,7 @@ ai/src/hiringplug_ai/
   jobs/              one module per job kind (extract_text.py, parse_cv.py)
   extraction/        reading documents: sniff, pdf, ocr, image, docx_reader, zipsafety, text, limits
   parsing/           reading profile details out of CV text: layout, dates, contacts, history, skills
+  dictation/         reading speech into words: the two readers, their checks, numbers as figures
   contracts.py       GENERATED models from contracts/openapi.yaml
 ```
 
@@ -671,6 +672,43 @@ them in the company's AI use (`provider_check`), once per check. Paid
 requests are sent again only on 429/529; provider error texts (which can echo
 part of a key) are replaced by fixed messages. See
 [features.md](features.md#35-ai-assistant-sidebar--off-until-an-ai-provider-is-set-up).
+
+## Reading speech (built: `dictation.transcribe`, `dictation.whisper`)
+
+A piece of speech (the 🎤, a recorded call) is read on this server by one of
+two models, each on job slots of its own that run ahead of the worker's other
+work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
+[features.md](features.md) (*How it is read*).
+
+1. **`dictation.transcribe`** is every recording's first job. English is read
+   by the fast reader (`dictation/parakeet.py`: NVIDIA's Parakeet TDT 0.6b v2
+   in 8-bit ONNX on the worker's own ONNX Runtime, 3 threads, one recording at
+   a time): silences are left out by the speech finder (`speech.py`, the same
+   Silero model and margins as Whisper's), numbers it wrote in words become
+   figures (`figures.py`: only what is surely one number, none added), and the
+   answer says how sure it is (`sure_of`: how likely its words were, hardly a
+   word in four seconds of speech, marks instead of words).
+2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
+   unread, and English the fast reader was unsure of, with the words it heard
+   and until when a second reading may begin (`readAgainBy`, a minute; then its
+   words stand). Those second readings run a step ahead of Malay and Chinese
+   (`FollowUp.later`): they wait a minute at most. The follow-up is queued as the first job
+   completes, so a restart in between loses nothing; one that fails for good
+   keeps the words the fast reader heard (Go: `dictations/jobs.go`,
+   `whisperDead`).
+3. **`dictation.transcribed`** gives Go the words, the reader (`parakeet`,
+   `whisper`, `both`) and the seconds of work, which Settings › System adds up
+   (`dictation_speed()`: counts and times of every company, never whose).
+
+Both models are pinned by their SHA-256 (`fetch.py`, `fetch_parakeet.py`) and
+part of the image. Before its first use each reads a known clip in a process
+of its own (`check.py`, `parakeet.py`): a processor either goes wrong on is
+found before anyone's words are. With the fast reader missing, turned off
+(`HP_AI_DICTATION_PARAKEET=off`), failing its check or breaking three times in
+a row, Whisper reads everything. With Whisper not usable, English goes on
+being read. Whisper's settings and whisper.cpp are in features.md; two of its
+readings run side by side from 7 CPUs on (`cpp.py`: `readings_at_once`), 3
+CPUs each on 8. Log lines hold lengths, times and the reader, never words.
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 

@@ -43,16 +43,16 @@ describe("how much of a call is left to read", () => {
     await go(CALL_PIECES.max + BUSY_MAX_MS + 1000); // 48 seconds of the call wait
     expect(screen.queryByText(/still to be read/), "a little behind is nothing to say").toBeNull();
     await go(BUSY_MAX_MS); // 76 seconds
-    expect(screen.getByText(/still to be read/).textContent).toBe("about 1 minute of the call still to be read");
+    expect(screen.getByText(/still to be read/).textContent).toBe("About 1 minute of the call still to be read");
     await go(20_000);
     fireEvent.click(screen.getByRole("button", { name: "End" })); // 96 seconds, the last part with them
-    expect(await screen.findByText("about 2 minutes of the call left to read")).toBeTruthy();
+    expect(await screen.findByText("About 2 minutes of the call left to read")).toBeTruthy();
     read = 2;
     await go(2000);
-    expect(screen.getByText("about 1 minute of the call left to read"), "48 seconds left").toBeTruthy();
+    expect(screen.getByText("About 1 minute of the call left to read"), "48 seconds left").toBeTruthy();
     read = 3;
     await go(2000);
-    expect(screen.getByText("less than a minute of the call left to read")).toBeTruthy();
+    expect(screen.getByText("Less than a minute of the call left to read")).toBeTruthy();
     read = 4;
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("One. Two. Three. Four."); }, { timeout: 8000 });
   }, 20000);
@@ -65,7 +65,7 @@ describe("how much of a call is left to read", () => {
         error: "Not read in time.", seconds: null, createdAt: "" }))) as never);
     await record();
     await go(CALL_PIECES.max * 4 + 3000); // four parts, each not read in time
-    expect(screen.getByText(/still to be read/).textContent).toBe("about 1 minute of the call still to be read");
+    expect(screen.getByText(/still to be read/).textContent).toBe("About 1 minute of the call still to be read");
   }, 20000);
 
   it("keeps the call's words in order when a part comes back a minute late", async () => {
@@ -83,8 +83,8 @@ describe("how much of a call is left to read", () => {
 
   it("says plainly how long is left", () => {
     expect([0, 44, 45, 89, 90, 200].map(leftOfCall)).toEqual([
-      "less than a minute of the call", "less than a minute of the call", "about 1 minute of the call",
-      "about 1 minute of the call", "about 2 minutes of the call", "about 3 minutes of the call",
+      "Less than a minute of the call", "Less than a minute of the call", "About 1 minute of the call",
+      "About 1 minute of the call", "About 2 minutes of the call", "About 3 minutes of the call",
     ]);
   });
 
@@ -94,14 +94,14 @@ describe("how much of a call is left to read", () => {
       <RecordingBar state="finishing" seconds={600} left={170} lost={1} onEnd={none} onStopWaiting={none} saveWaits={saveWaits} />
     );
     renderWithClient(bar(true));
-    expect(screen.getByText("about 3 minutes of the call left to read · 1 part could not be written")).toBeTruthy();
+    expect(screen.getByText("About 3 minutes of the call left to read · 1 part could not be written")).toBeTruthy();
     expect(screen.queryByText(/other pages/), "not in the first seconds").toBeNull();
     await go(11_000);
-    expect(screen.getByText("You can open other pages of HyPlug meanwhile; keep this tab open, or press Save: it saves once the call is read.")).toBeTruthy();
+    expect(screen.getByText("You can open other pages of HyPlug meanwhile (keep this tab open), or press Save: it saves once the call is read.")).toBeTruthy();
     cleanup();
     renderWithClient(bar(false));
     await go(11_000);
-    expect(screen.getByText("You can open other pages of HyPlug meanwhile; keep this tab open.")).toBeTruthy();
+    expect(screen.getByText("You can open other pages of HyPlug meanwhile (keep this tab open).")).toBeTruthy();
   });
 
   it("cuts a call into longer pieces than the mic, both growing while the server is busy", async () => {

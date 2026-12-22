@@ -25,11 +25,11 @@ const MEANWHILE_AFTER_S = 10;
 /** While recording, how far behind the words are is said from here on. */
 const BEHIND_FROM_S = 60;
 
-/** How much of a call is left to read ("about 2 minutes of the call"), from its seconds. */
+/** How much of a call is left to read ("About 2 minutes of the call"), from its seconds. */
 export function leftOfCall(seconds: number): string {
-  if (seconds < 45) return "less than a minute of the call";
+  if (seconds < 45) return "Less than a minute of the call";
   const minutes = Math.round(seconds / 60);
-  return `about ${String(minutes)} ${minutes === 1 ? "minute" : "minutes"} of the call`;
+  return `About ${String(minutes)} ${minutes === 1 ? "minute" : "minutes"} of the call`;
 }
 
 /** Seconds since on became true (0 while off): how long a step is taking, said beside it. */
@@ -125,14 +125,14 @@ export function RecordingBar({ state, seconds, left, lost, onEnd, onStopWaiting,
     lost > 0 && `${String(lost)} ${lost === 1 ? "part" : "parts"} could not be written`,
   ].filter(Boolean);
   return (
-    <div className={`recording-bar${callOut ? " call-out" : ""}`} role="status">
+    <div className={`recording-bar${finishing ? " reading" : ""}${callOut ? " call-out" : ""}`} role="status">
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
         <strong>{finishing ? `Reading the call… ${clock(reading)}` : `Recording · ${clock(seconds)}`}</strong>
         {notes.length > 0 && <span className="small">{notes.join(" · ")}</span>}
         {finishing && reading >= MEANWHILE_AFTER_S && (
           <span className="small">
-            You can open other pages of HyPlug meanwhile; keep this tab open{saveWaits && !callOut ? ", or press Save: it saves once the call is read" : ""}.
+            You can open other pages of HyPlug meanwhile (keep this tab open){saveWaits && !callOut ? ", or press Save: it saves once the call is read" : ""}.
           </span>
         )}
       </span>

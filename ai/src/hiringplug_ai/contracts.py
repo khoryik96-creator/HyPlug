@@ -11567,7 +11567,7 @@ class SpeechSpeed(BaseModel):
     behind: Annotated[
         bool,
         Field(
-            description="Recordings are read slower than people speak: one has waited over 90 seconds, or (of 10 or more) the slowest of the last hour took over a minute."
+            description="Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute."
         ),
     ]
     pieces: Annotated[

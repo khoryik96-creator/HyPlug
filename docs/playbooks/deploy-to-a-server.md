@@ -156,18 +156,26 @@ Notes:
   times as fast as 5-bit on a processor with AVX-512) and uses
   about 2 GB of memory while people dictate (freed after
   `HP_AI_DICTATION_IDLE_MINUTES`, 10, without use): right for 8 GB of memory.
+  With it comes the fast English reader (NVIDIA's Parakeet, 1.258.0): 0.65 GB
+  more in the image, MEMORY while it is loaded. Nothing is to be set or
+  installed: an update brings it. `HP_AI_DICTATION_PARAKEET=off` in
+  `deploy/.env` leaves it off (Whisper then reads everything, more slowly).
   On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
   0.5 GB, weaker with accents); the next update builds the image with it.
   Browsers allow the microphone only over https (step 2), or on localhost.
-  A recorded call is read a minute at a time, one minute after another on
-  one slot: on 4 CPUs a spoken minute takes about 30–45 seconds (silence
-  almost none), so two people recording calls at once keep up; with more,
-  the text comes in later, or choose `small` (faster, weaker with accents).
-  To see how fast this server reads, record a short call and look for
-  *recording read* in the AI worker's log
+  A recorded call is read as it goes on, in pieces of 12 to 28 seconds.
+  English ones take about a second each, so several calls at once keep up;
+  Malay and Chinese ones, read by Whisper, take most of 8 CPUs for about half
+  as long as they are: with three such calls at once the last words come some
+  minutes after End. **Settings › System › Speech reading** says how fast this
+  server reads and whether it falls behind (the alert email says so too); each
+  reading is in the AI worker's log as *recording read*
   (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs ai-worker | grep "recording read"`):
-  a `speed` over 1 means it reads slower than people speak, so calls fall
-  behind; choose `small`, or a server with more CPUs.
+  a `speed` over 1 means it reads slower than people speak. If it does all
+  day, use a server with more CPUs, or `small` (weaker with accents).
+  To try the fast reader yourself:
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec ai-worker /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet`
+  (*read the known clip right*, and how many times faster than speech).
   The image also carries whisper.cpp (built once when the image is, a few
   minutes more, with half the CPUs and at most 4, so the app goes on
   serving): the same model read at full speed on AMD processors. As it starts,
@@ -176,7 +184,7 @@ Notes:
   *speech model settings chosen*). To try whisper.cpp yourself:
   `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec ai-worker /app/.venv/bin/python -m hiringplug_ai.dictation.cpp`
   (each line: *read it right*, and the seconds per second of speech; under 1
-  keeps up with a call). It uses all the CPUs but one; another app busy on
+  keeps up with a call). It uses all the CPUs but one (two readings at once share them); another app busy on
   the same server still slows it, so stop what is not needed there (a staging
   copy's worker, say: `docker stop <its container>`).
 - Every other setting is in `.env.example` with what it does.

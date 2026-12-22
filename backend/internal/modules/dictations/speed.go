@@ -12,7 +12,9 @@ import (
 const (
 	// slowFrom is how many recordings an hour it takes to judge by its slowest.
 	slowFrom = 10
-	// slowSeconds: the slowest words of the hour (5 in 100) came later than this.
+	// lateFrom is how many it takes to judge by the usual one (the middle).
+	lateFrom = 5
+	// slowSeconds: the slowest words of the hour (5 in 100), or the usual ones, came later than this.
 	slowSeconds = 60
 )
 
@@ -36,7 +38,7 @@ func (m *Module) AlertProblems(ctx context.Context) ([]alerts.Problem, error) {
 
 func speedOf(row store.DictationSpeedRow) api.SpeechSpeed {
 	out := api.SpeechSpeed{
-		Behind: row.Waiting > 0 || (row.Pieces >= slowFrom && row.Slowest > slowSeconds),
+		Behind: row.Waiting > 0 || (row.Pieces >= slowFrom && row.Slowest > slowSeconds) || (row.Pieces >= lateFrom && row.WordsAfter > slowSeconds),
 		Pieces: int(row.Pieces), Waiting: int(row.Waiting),
 		ParakeetPieces: int(row.ParakeetPieces), WhisperPieces: int(row.WhisperPieces),
 		ReadAgain: int(row.BothPieces), EnglishByWhisper: int(row.EnglishByWhisper),

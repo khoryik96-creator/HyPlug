@@ -540,8 +540,8 @@ components:
         behind:
           type: boolean
           description: >-
-            Recordings are read slower than people speak: one has waited over 90 seconds, or (of 10 or more)
-            the slowest of the last hour took over a minute.
+            Recordings are read slower than people speak: one has waited over 90 seconds, or of the last
+            hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute.
         pieces: { type: integer, description: "Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)." }
         waiting: { type: integer, description: "Recordings waiting to be read for over 90 seconds now." }
         wordsAfterSeconds: { type: number, nullable: true, description: "How long after it was sent a recording's words came back, usually (the middle one); null when none was read." }
