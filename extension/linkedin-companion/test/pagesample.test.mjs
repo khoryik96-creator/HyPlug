@@ -288,6 +288,20 @@ test('what each place the read used found is the node it became (found), only fo
   same(Object.keys(w.HyplugSample.sample({}, F.used(), {found: true}).found), ['about.overview']);
 });
 
+test('a place the read looked for by selector (nothing kept of its find) is found again for found: every card, the first name', () => {
+  const card = n => `<li class="reusable-search__result-container"><div class="entity-result__title-text"><a href="/company/c${n}/">Northwind Trading</a></div>
+    <div class="entity-result__primary-subtitle">Freight</div></li>`;
+  const w = healPage(`<main><div aria-label="Primary content"><ul>${card(1)}${card(2)}${card(3)}</ul></div></main>`);
+  const F = w.HyplugFind;
+  for (const key of ['company.primary', 'company.card', 'company.cardName', 'search.pageList']) F.css(key);
+  const got = w.HyplugSample.sample({}, F.used(), {found: true});
+  same(got.found['company.card'].map(i => got.nodes[i].tag), ['li', 'li', 'li'], 'an all place: every card');
+  same(got.found['company.cardName'].map(i => got.nodes[i].attrs.href), ['/company/*', '/company/*', '/company/*'], 'a place in each card: each');
+  same(got.found['company.primary'].map(i => got.nodes[i].attrs['aria-label']), ['Primary content'], 'a first place: one');
+  assert.equal('search.pageList' in got.found, false, 'pinned, and found nowhere: none');
+  assert.equal('found' in w.HyplugSample.sample({}, F.used()), false, 'not asked for: none');
+});
+
 test('an element not drawn whose parent is drawn is marked hidden="": a recipe\'s "visible" means the same in the sample', () => {
   const w = healPage(`<main><div class="gone"><p class="inside">Aa</p></div><p>Website</p></main>`, el => !el.closest('.gone'));
   const got = w.HyplugSample.sample({}, []);

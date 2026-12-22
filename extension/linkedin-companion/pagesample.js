@@ -28,7 +28,9 @@
  *   the same in the sample as on the page); of more than 25 children, the
  *   first 20 and up to 5 holding what the read found are kept first. For a
  *   HyPlug that takes them (how: {words2, found}): the About page's labels
- *   (LinkedIn's words, WORDS2) and found, the node each place found.
+ *   (LinkedIn's words, WORDS2) and found, the nodes each place found (a
+ *   place looked for by selector, whose find is not kept, found again by
+ *   the page's own table; never a pinned place).
  * - HyPlug's server checks a sample again before keeping it
  *   (backend/internal/modules/companion/domain_sample.go, the same WORDS in
  *   samplewords.json, linkedinwords.js: a test keeps them equal).
@@ -224,6 +226,31 @@
   }
 
   /**
+   * What places the read looked for by selector (list, css: nothing kept of what they found) find on the page now, by
+   * the page's own table (peek): a first place the first element its first finding selector finds, an all place or
+   * one found in each card (scope) every element its selectors find, 40 at most. Never a pinned place.
+   */
+  function again(keys) {
+    const F = globalThis.HyplugFind, P = globalThis.HyplugPlaces?.PLACES || {};
+    const out = {};
+    if (!F?.peek || typeof document !== 'object' || !document) return out;
+    for (const key of keys) {
+      if (F.PINNED?.includes(key) || !Object.hasOwn(F.DEFAULTS || {}, key)) continue;
+      const many = P[key]?.mode === 'all' || !!P[key]?.scope, els = [];
+      let sels = [];
+      try { sels = F.peek(key).filter(s => !s.includes('{id}')); } catch { sels = []; }
+      for (const s of sels) {
+        let got = [];
+        try { got = many ? [...document.querySelectorAll(s)] : [document.querySelector(s)].filter(Boolean); } catch { got = []; }
+        for (const el of got) if (!els.includes(el) && els.length < 40) els.push(el);
+        if (!many && els.length) break;
+      }
+      if (els.length) out[key] = els;
+    }
+    return out;
+  }
+
+  /**
    * The page's sample: {v, nodes, keys, cut, found?}. asked: what HyPlug asked the read for ({company, country,
    * keywords}); keys: the page locations the read looked for; how (1.26.0): {words2, found} for a HyPlug that takes them.
    */
@@ -239,6 +266,8 @@
     // What the read's places found (linkedinfind.js found): each element's places, and the node it became.
     let finds = {};
     try { finds = globalThis.HyplugFind?.found?.() || {}; } catch { finds = {}; }
+    const looked = [...new Set((Array.isArray(keys) ? keys : []).filter(k => typeof k === 'string' && /^[a-z][A-Za-z0-9.]{0,63}$/.test(k)))].slice(0, MAX.keys);
+    if (how?.found === true) finds = {...again(looked.filter(k => !finds[k]?.length)), ...finds};
     const placesOf = new Map();
     for (const [key, els] of Object.entries(finds)) for (const el of els || []) placesOf.set(el, [...(placesOf.get(el) || []), key]);
     const found = {};
@@ -259,7 +288,6 @@
       if (LEAF.has(tag)) return;
       for (const child of kept(el, holds)) walk(child, depth + 1, shown);
     };
-    const looked = [...new Set((Array.isArray(keys) ? keys : []).filter(k => typeof k === 'string' && /^[a-z][A-Za-z0-9.]{0,63}$/.test(k)))].slice(0, MAX.keys);
     if (typeof document === 'object' && document) {
       const root = document.querySelector('main') || document.body;
       // An open dialog or pop-up outside it (a filter's choices): what the read was looking at.

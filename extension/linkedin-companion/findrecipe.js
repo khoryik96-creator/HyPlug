@@ -14,6 +14,19 @@
  *   own are in linkedinplaces.js; HyPlug's server may serve others, checked
  *   here (valid) and again by the server (domain_recipe.go, the same rules,
  *   testdata/recipecases.json keeps both equal).
+ * - What each step does to the elements so far (the start: the root):
+ *   find, each one's descendants matching (once each, in the page's order);
+ *   up, the nearest ancestor matching, at most max (default 6) levels and
+ *   never above the root; part, climbs while it has no next sibling, at most
+ *   n times, never to the root; next / prev, of the next (previous) 3
+ *   siblings the first that matches or holds a match: that sibling if it
+ *   matches, else the first match inside it; is, not, inside, outside (an
+ *   ancestor or itself matching), has (a descendant matching), keep, text
+ *   (the whole text, compacted, lower case, a trailing caret left off, at
+ *   most 60 characters, is one phrase), textStarts (begins with one, at a
+ *   word's end), named, links (is, holds or is inside a link to such a
+ *   page), outer (none inside another kept), nth (-1: the last). A step
+ *   whose result is ever over 2000 elements makes the recipe find none.
  * - Data only, never code: a recipe can only find elements. Running it reads
  *   the page (querySelectorAll, querySelector, closest, matches, the parent,
  *   the siblings, text, a link's address, boxes and style) and never presses,
@@ -175,7 +188,9 @@
           for (let i = 0; i < SIBLINGS; i++) {
             n = op === 'next' ? n.nextElementSibling : n.previousElementSibling;
             if (!n) break;
-            if (n.matches(v) || n.querySelector(v)) { out.add(n); break; }
+            // That sibling if it matches, else the first match inside it.
+            const got = n.matches(v) ? n : n.querySelector(v);
+            if (got) { out.add(got); break; }
           }
         }
         return ordered(out);

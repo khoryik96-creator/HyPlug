@@ -1799,7 +1799,7 @@
    "expected": []
   },
   {
-   "name": "next: a sibling holding a match",
+   "name": "next: a sibling holding a match gives the first match inside it",
    "nodes": [
     {
      "tag": "main",
@@ -2003,7 +2003,7 @@
     ]
    },
    "expected": [
-    29
+    31
    ]
   },
   {
@@ -2105,6 +2105,186 @@
    },
    "expected": [
     8
+   ]
+  },
+  {
+   "name": "prev: a sibling holding a match gives the first match inside it",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "a",
+     "depth": 4,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 5,
+     "text": "Aa·9 Aa·8"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3,
+     "attrs": {
+      "class": "v"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 4,
+     "text": "Aa·5"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Website"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "industry"
+      ]
+     },
+     {
+      "part": 1
+     },
+     {
+      "prev": "span"
+     }
+    ]
+   },
+   "expected": [
+    5
+   ]
+  },
+  {
+   "name": "prev: a sibling that matches itself is given, not what it holds",
+   "nodes": [
+    {
+     "tag": "main",
+     "depth": 0
+    },
+    {
+     "tag": "section",
+     "depth": 1
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "a",
+     "depth": 4,
+     "attrs": {
+      "href": "/company/*"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 5,
+     "text": "Aa·9 Aa·8"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Industry"
+    },
+    {
+     "tag": "div",
+     "depth": 2
+    },
+    {
+     "tag": "div",
+     "depth": 3,
+     "attrs": {
+      "class": "v"
+     }
+    },
+    {
+     "tag": "span",
+     "depth": 4,
+     "text": "Aa·5"
+    },
+    {
+     "tag": "div",
+     "depth": 3
+    },
+    {
+     "tag": "p",
+     "depth": 4,
+     "text": "Website"
+    }
+   ],
+   "recipe": {
+    "v": 1,
+    "from": "main",
+    "steps": [
+     {
+      "find": "p"
+     },
+     {
+      "text": [
+       "website"
+      ]
+     },
+     {
+      "part": 1
+     },
+     {
+      "prev": "div, span"
+     }
+    ]
+   },
+   "expected": [
+    9
    ]
   },
   {

@@ -15,6 +15,7 @@
     try {
       await chrome.scripting.executeScript({target: {tabId}, func: function useBuiltin() { return !!globalThis.HyplugFind?.use({builtin: true}); }});
     } catch { return null; }
+    globalThis.hyplugPageLocations?.forget?.(tabId); // its next read is given HyPlug's table again
     for (let i = 0; i < POLLS; i++) {
       if (cancelled()) return null;
       await new Promise(resolve => { setTimeout(resolve, EVERY_MS); });

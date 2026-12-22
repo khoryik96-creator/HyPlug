@@ -640,7 +640,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   companion's own recipes, the places each read owns), `findcheck.js` (whether a find is the right kind of
   thing), `findrecipe.js` (recipes: checked and run, read-only), `heal.js` (the table from HyPlug's fixes),
   `readchecks.js` (whether a read's value looks right), `pagefallback.js` (a read again without fixes),
-  `readtab.js` (a read in a background tab, moved out of `worker.js`).
+  `readtab.js` (a read in a background tab, moved out of `worker.js`), `companyreads.js` (a companies
+  search and a company's About page read in a tab, moved out of `worker.js`).
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the

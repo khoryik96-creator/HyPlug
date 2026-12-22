@@ -164,6 +164,20 @@ test('a read that failed with a fix is read again with the companion\'s own: it 
   assert.deepEqual(c.told.at(-1).fixes, [{fix: FIX, reads: [{read: 'company_about', worked: 0, failed: 0, fellBack: 1}]}]);
 });
 
+test('a tab read again with the companion\'s own is given HyPlug\'s fixes again on its next read', async () => {
+  const c = companion({heal: {fixed: [fixOf('about.name')]}});
+  await settle(20);
+  const pages = c.pages(), tabId = 1;
+  await pages.give(tabId, true);
+  await pages.give(tabId);
+  assert.equal(c.b.calls.served.length, 1, 'given once while nothing changed');
+  assert.equal(await c.b.context.hyplugPageFallback.retry(tabId, async () => ({...CONTOH})).then(v => v?.name), CONTOH.name);
+  assert.equal(c.b.calls.builtin.length, 1);
+  await pages.give(tabId);
+  assert.equal(c.b.calls.served.length, 2, 'the tab uses the companion\'s own no longer than that one read');
+  assert.equal(c.b.calls.served[1].served['about.name'].fix, FIX);
+});
+
 test('a trial that fails 3 reads in a row is dropped here for 6 hours, and HyPlug is told so once', async () => {
   const until = new Date(Date.now() + 3600e3).toISOString();
   const c = companion({heal: {trial: {id: TRIAL, until, fixed: [fixOf('about.overview', TFIX)]}}});
