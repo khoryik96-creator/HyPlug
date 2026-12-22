@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola's candidate search ranks like Possible candidates (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-search-level
+- Touches: assistant (search offer), candidates search (ranking a search for a role), matching level.go through internal/app; ai jobs/bola_search.py; web/src/components/bola BolaSearch.tsx, bolaFound.ts
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: a search for "business analyst" puts business analysts first, not newest first, and heads and C-level apart below. Measured on made-up candidates, tests, review, PR, merge when green.
+
 ### CV formatting remembers your alignment and summary choices (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/cv-format-remembered
