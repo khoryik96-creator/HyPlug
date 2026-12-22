@@ -8,7 +8,8 @@ years said in pairs ("twenty twenty six"), times and digits read out ("ten
 thirty", "zero one two"), a range whose thousand is said once ("fifteen to
 eighteen thousand", "between seven hundred and twenty eight thousand"), "nine
 and a half", ordinals ("twenty first"), and a number the recording was cut in
-the middle of. No currency is ever added."""
+the middle of. No currency is ever added; the ringgit's names it mishears
+("ringgi", "RN 2,490") are put right."""
 
 from __future__ import annotations
 
@@ -44,6 +45,10 @@ _RANGE = re.compile(r"(?:[ \t]+(?:to|or)[ \t]+|[ \t]*[-,\u2013][ \t]*)", re.IGNO
 # Before the first number of "between … and …" (a currency may come first).
 _BETWEEN = re.compile(r"\bbetween[ \t]+(?:[A-Za-z]+[ \t]+)?$", re.IGNORECASE)
 _AND = re.compile(r"\band\b", re.IGNORECASE)
+# How it writes a ringgit it does not know: none of them a word, and an "RN"
+# only before a figure as large as pay.
+_RINGGIT = re.compile(r"\b(r)ing(?:gi|git|got|gut|gid|it|ot)\b", re.IGNORECASE)
+_RM = re.compile(r"\bRN(?= ?\d[\d,]{2})")
 
 
 @dataclass
@@ -77,7 +82,7 @@ def figures(text: str, *, cut_start: bool = False, cut_end: bool = False) -> str
     for run in reversed(runs):
         if run.figure is not None:
             text = text[: run.start] + run.figure + text[run.end :]
-    return text
+    return _RM.sub("RM", _RINGGIT.sub(r"\1inggit", text))
 
 
 def _apart(text: str, run: _Run) -> bool:

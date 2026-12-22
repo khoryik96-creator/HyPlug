@@ -85,6 +85,23 @@ def test_what_is_not_surely_one_number_stays_as_said(said: str) -> None:
     assert figures(said) == said
 
 
+def test_a_misheard_ringgit_is_put_right_and_never_added() -> None:
+    assert (
+        figures("basic is thirty thousand ringgi, then 900 ringot")
+        == "basic is 30,000 ringgit, then 900 ringgit"
+    )
+    assert figures("RN 2490 a month, I ask for RN forty thousand") == "RM 2490 a month, I ask for RM 40,000"
+    for kept in (
+        "Ringgit",
+        "she is an RN, 5 years",
+        "RN 12 ward",
+        "a ringing phone",
+        "ring it up",
+        "8,500 a month",
+    ):
+        assert figures(kept) == kept
+
+
 def test_a_number_the_piece_was_cut_in_stays_in_words() -> None:
     # The rest of it is in the next piece: "twenty six thousand | three
     # hundred" reads right in words, "26,000 300" does not.
