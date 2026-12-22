@@ -26,7 +26,7 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 	today := Day(now, kl)
 	tomorrow := today.AddDate(0, 0, 1)
 	items := []Item{
-		{Key: "waiting:job_1", Kind: KindWaiting, At: now},
+		{Key: "possible_match:job_1", Kind: KindPossibleMatch, At: now},
 		{Key: "task:later", Kind: KindTask, At: tomorrow, Due: &tomorrow},
 		{Key: "interview:next", Kind: KindInterview, At: now.AddDate(0, 0, 2)},
 		{Key: "task:today", Kind: KindTask, At: today, Due: &today},
@@ -38,7 +38,7 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 	}
 	Rank(items, today, kl)
 	assert.Equal(t, []string{"offer_ends:o1", "new_applicant:new", "new_applicant:old", "interview:today", "client_quiet:l1",
-		"task:today", "waiting:job_1", "task:later", "interview:next"}, keys(items))
+		"task:today", "possible_match:job_1", "task:later", "interview:next"}, keys(items))
 }
 
 func TestMarksHideRowsUntilTheirTime(t *testing.T) {
@@ -289,27 +289,6 @@ func TestOffersLapsingOnlyOnTheUsersJobsOrThatTheySent(t *testing.T) {
 	assert.Len(t, offerRows(in, now, kl), 4, "the boss's: on their job or theirs, wherever")
 	in.User = ""
 	assert.Empty(t, offerRows(in, now, kl), "nobody's list holds a job of nobody's")
-}
-
-// Who waits on the user's jobs: Submitted has its own row, with a chaser.
-func TestWaitingLeavesSubmittedToItsChaserRow(t *testing.T) {
-	in := Inputs{
-		Waiting: []JobWaiting{
-			{JobID: "job_1", InStage: map[string]int{"screening": 1, "submitted": 2}},
-			{JobID: "job_2", InStage: map[string]int{"applied": 3, "interview": 1}},
-			{JobID: "job_only_submitted", InStage: map[string]int{"submitted": 1}},
-		},
-		Jobs: map[string]Job{
-			"job_1":              {ID: "job_1", Title: "Finance Manager", Company: "Maju Foods"},
-			"job_2":              {ID: "job_2", Title: "Auditor", Company: "Maybank"},
-			"job_only_submitted": {ID: "job_only_submitted", Title: "Clerk"},
-		},
-	}
-	rows := waitingRows(in, now)
-	require.Len(t, rows, 2, "a job with only Submitted waiting has its no_feedback row instead")
-	assert.Equal(t, "4 candidates waiting over 7 days on Auditor · Maybank", text(rows[0].Title), "most waiting first")
-	assert.Equal(t, "Applied 3, Interview 1", rows[0].Why)
-	assert.Equal(t, "Screening 1", rows[1].Why)
 }
 
 // The emails waiting for an OK are the user's to approve when they must

@@ -6,13 +6,15 @@ import io
 
 import pillow_heif
 import pypdfium2
+import pytesseract
 import pytest
 from PIL import Image
 
 from hiringplug_ai.extraction import TesseractOcr, extract
+from hiringplug_ai.extraction.ocr import TOOK_TOO_LONG
 from hiringplug_ai.extraction.sniff import sniff
 
-from .documents import text_pdf
+from .documents import scanned_pdf, text_pdf
 
 CV = [
     "Siti Aisyah binti Rahman",
@@ -76,3 +78,35 @@ def test_a_text_starting_with_bm_is_not_a_picture() -> None:
 
 def test_an_mp4_or_other_iso_file_is_not_taken_for_a_heic_picture() -> None:
     assert sniff(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2") == "unknown"
+
+
+@pytest.mark.ocr
+def test_a_picture_with_a_see_through_background_is_read() -> None:
+    # Cut out of a web page, its background was see-through black: read as black on black (1.254.1).
+    seen = Image.open(io.BytesIO(picture("PNG"))).convert("L")
+    clear = Image.new("RGBA", seen.size, (0, 0, 0, 0))
+    clear.putalpha(seen.point(lambda v: 255 - v))
+    out = io.BytesIO()
+    clear.save(out, format="PNG")
+    assert "Statutory audit" in (extract(out.getvalue(), ocr=TesseractOcr()).text or "")
+
+
+def test_a_page_the_server_had_no_time_for_is_said_and_the_others_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Tesseract's timeout reached the recruiter as "the file may be damaged", with every page lost.
+    said = iter(["Annual leave of sixteen days for all the staff of the office", None])
+
+    def read(*_: object, **__: object) -> str:
+        words = next(said, None)
+        if words is None:
+            raise RuntimeError("Tesseract process timeout")
+        return words
+
+    monkeypatch.setattr(pytesseract, "image_to_string", read)
+    two = extract(scanned_pdf(text_pdf(CV, CV)), ocr=TesseractOcr())
+    assert two.status == "extracted"
+    assert "sixteen days" in (two.text or "")
+    assert any("page" in w for w in two.warnings), two.warnings
+    one = extract(picture("PNG"), ocr=TesseractOcr())
+    assert (one.status, one.error) == ("failed", TOOK_TOO_LONG)

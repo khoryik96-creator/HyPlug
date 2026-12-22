@@ -17,7 +17,7 @@ const saved = {
 };
 const reading = {
   id: "brd_1", companyId: "comp_1", status: "done" as const, source: "text" as const, fileName: null, error: null, items: 5, found: 3,
-  createdAt: "2026-12-21T00:00:00Z", grades: [], notPlaced: [],
+  createdAt: "2026-12-21T00:00:00Z", grades: [], notPlaced: [], checkThese: [],
   benefits: [{ key: "annual_leave", value: "18 days" }, { key: "dental_optical", value: "Covered", remarks: "Up to RM 500 a year" }],
   preOffer: [{ key: "reference_check", applies: true }],
 };

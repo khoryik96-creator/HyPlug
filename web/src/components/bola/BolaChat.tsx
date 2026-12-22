@@ -284,7 +284,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
               if (canRead && picture && e.clipboardData.files.length === 1) { e.preventDefault(); benefits.fromFile(picture, "Pasted"); return; } // a screenshot
               if (!canRead || !isPastedBlock(t)) return; // a few words: typed in as usual
               e.preventDefault();
-              if (t.length > PASTE_MAX) { setPasteNote("That is too long for Bola to read at once: paste at most 20,000 characters."); return; }
+              if (t.length > PASTE_MAX) { setPasteNote("That is too long for Bola to read at once: paste at most 60,000 characters."); return; }
               setPasteNote(null); setPasted(t);
             }} />
           {permissions.includes("dictations:create") && <DictateButton what="your question to Bola" onText={(said) => { send(undefined, said); }} />}

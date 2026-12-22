@@ -9,9 +9,10 @@ import { api, unwrap } from "../api/client";
 import { AiError, ended } from "./AiError";
 import { foundWords } from "./bola/benefitsIntent";
 import { offerFill } from "./bola/bolaFill";
+import { ReadingLists } from "./bola/ReadingLists";
 
-/** How long the page waits for a reading before it stops asking. */
-export const DROP_READING_PATIENCE_MS = 5 * 60_000;
+/** How long the page waits for a reading before it stops asking, as Bola's chat does. */
+export const DROP_READING_PATIENCE_MS = 15 * 60_000;
 
 export function BenefitsDropReading({ companyId, companyName, readingId, fileName }: {
   companyId: string; companyName: string; readingId: string; fileName: string;
@@ -32,17 +33,14 @@ export function BenefitsDropReading({ companyId, companyName, readingId, fileNam
   if (reading.error) return <p className="warning">{reading.error instanceof Error ? reading.error.message : "Bola could not read this file."}</p>;
   if (!r || r.status === "reading") {
     return gaveUp
-      ? <p className="warning">Bola has been reading {fileName} for five minutes and has not finished, so it has stopped waiting. The file is kept.</p>
+      ? <p className="warning">Bola has been reading {fileName} for fifteen minutes and has not finished, so it has stopped waiting. The file is kept.</p>
       : <p className="small muted" role="status">Bola is reading the benefits in {fileName}…</p>;
   }
   if (r.status === "failed") return <p className="warning">Bola could not read the benefits in {fileName}: <AiError text={ended(r.error ?? "it did not say why")} /> The file is kept.</p>;
   return (
     <div className="small" role="status">
       <p><strong>{foundWords(r, companyName)}</strong>{r.found > 0 && ": the Benefits form above is filled in for you to check. Nothing is saved until you press Save."}</p>
-      {r.notPlaced.length > 0 && (
-        <div><span className="muted">Not placed (not saved anywhere):</span>
-          <ul className="bola-not-placed">{r.notPlaced.map((n) => <li key={n}>{n}</li>)}</ul></div>
-      )}
+      <ReadingLists checkThese={r.checkThese} notPlaced={r.notPlaced} />
     </div>
   );
 }

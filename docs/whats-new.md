@@ -24,6 +24,16 @@ number is not the top one here.
 - Give Bola a client's benefits any way you like: paste them, type them in one line, or drop a PDF, Word file or picture on it from any page. It asks once whether to put them into HyPlug and for which company, already chosen when it can tell.
 - Nothing is read until you say yes, or saved until you press Save. No, just chat sends your message to Bola as usual. If two companies match, choose one, or search for another.
 
+## 1.254.2
+
+- Bola reads a client's benefits in full: single and married amounts, each grade's own figures, dental and optical in their own row, from pasted text, tables in PDF and Word files, scans and pictures. A long write-up (up to 60,000 characters) is read in parts.
+- What the text says but Bola did not place (an amount, a percentage, a number of days, a benefit) is listed under Check these, beside Not placed. Compare each with the form before you save, and every figure read from a scan or a picture.
+
+## 1.254.1
+
+- Find HR people and Job leads work again on LinkedIn's newer company pages, which they said "did not finish loading". Update the LinkedIn companion to 1.25.3 (Settings › LinkedIn companion); from the Chrome Web Store it updates itself. Problems now puts the latest LinkedIn problem first.
+- Your Today list no longer shows "candidates waiting over 7 days" for each job: it was repeating the Open jobs box under it, where an amber ring still marks a stage in which someone has waited over 7 days.
+
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.

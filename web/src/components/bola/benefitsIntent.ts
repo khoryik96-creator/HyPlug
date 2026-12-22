@@ -7,7 +7,7 @@ import type { Schemas } from "../../api/client";
 export type Reading = Schemas["CompanyBenefitsReading"];
 
 /** The most pasted text Bola reads at once (the server's limit too). */
-export const PASTE_MAX = 20000;
+export const PASTE_MAX = 60000;
 
 /** A paste long enough to be a document, not a question: held beside the box (it may be longer than a question may be). */
 export function isPastedBlock(text: string): boolean {
