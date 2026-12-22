@@ -53,7 +53,7 @@ def _enqueue_args(job: ClaimedJob, f: FollowUp) -> tuple[Any, ...]:
         job.tenant_id,
         f.queue,
         f.kind.value,
-        json.dumps(f.payload.model_dump(mode="json")),
+        json.dumps(f.payload.model_dump(mode="json", by_alias=True)),  # the contract's own names ("from")
         job.request_id,
         job.priority,  # a result is as urgent as the job that made it
     )

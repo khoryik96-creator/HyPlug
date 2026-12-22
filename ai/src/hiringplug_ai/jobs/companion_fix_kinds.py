@@ -15,7 +15,9 @@ title, place, "Connect", mutual connections) as the person's name. Now:
 
 A name or line found inside a result card (hr.cardName in hr.card...) must be in one, one per card. A place
 whose old selectors end on a link to a profile or a company (a[href*="/in/"]) keeps finding such links: the
-read takes the address from it.
+read takes the address from it. Since 1.255.0 each place's kind is the one its table gives it
+(companion_fix_table), the companion checks the same as it reads (findcheck.js), and what a place expects
+beside its kind (a name's words, a link, never the side column) is in companion_fix_expect.
 """
 
 from __future__ import annotations
@@ -25,83 +27,9 @@ from collections.abc import Mapping, Sequence
 
 from bs4 import Tag
 
-KINDS: dict[str, str] = {
-    "access.captcha": "any",
-    "search.primary": "region",
-    "search.card.standard": "card",
-    "search.card.lite": "card",
-    "search.card.recruiter": "card",
-    "search.cardName": "name",
-    "search.pageList": "region",
-    "search.next": "control",
-    "search.pagination": "region",
-    "search.pageButton": "control",
-    "recruiter.keywords": "field",
-    "profile.topCard": "region",
-    "profile.publicLink": "control",
-    "profile.name": "name",
-    "job.panel": "region",
-    "job.title": "name",
-    "job.company": "name",
-    "job.location": "line",
-    "job.description": "region",
-    "job.descriptionAnywhere": "region",
-    "job.posted": "any",  # a <time> or a <meta>: no words to check
-    "job.postedAgo": "line",
-    "job.workspace": "region",
-    "job.about": "region",
-    "job.verified": "any",
-    "job.notHeader": "any",
-    "jobs.list": "region",
-    "jobs.scroller": "region",
-    "jobs.pagination": "region",
-    "jobs.nextButton": "control",
-    "jobs.activePage": "control",
-    "jobs.modernCard": "card",
-    "jobs.modernCardFor": "card",
-    "jobs.card": "card",
-    "jobs.cardTitle": "name",
-    "jobs.cardCompany": "name",
-    "jobs.cardLocation": "line",
-    "jobs.header": "region",
-    "jobs.locationField": "field",
-    "company.header": "region",
-    "company.primary": "region",
-    "company.card": "card",
-    "company.cardNested": "card",
-    "company.cardName": "name",
-    "company.cardSubtitle": "line",
-    "company.notResults": "any",
-    "hr.toolbar": "region",
-    "hr.popover": "any",
-    "hr.locationField": "field",
-    "hr.card": "card",
-    "hr.cardNested": "card",
-    "hr.cardName": "name",
-    "hr.cardTitle": "line",
-    "hr.cardPlace": "line",
-    "experience.section": "region",
-    "experience.details": "region",
-    "experience.detailsTop": "any",
-    "experience.emptyAnchor": "any",
-    "experience.legacy": "region",
-    "experience.card": "any",  # a company's card holds its roles' cards
-    "experience.legacyCard": "any",
-    "experience.caption": "line",
-    "experience.roleDates": "line",
-    "experience.legacyCaption": "line",
-    "pdf.clickable": "any",
-    "pdf.elsewhere": "any",
-    "pdf.menuItem": "control",
-    "messages.link": "control",
-    "messages.fileButton": "control",
-    "messages.card": "card",
-    "messages.fileName": "name",
-    "messages.bubble": "region",
-    "messages.thread": "region",
-    "messages.bubbleTitle": "name",
-    "messages.title": "name",
-}
+from . import companion_fix_table as table
+
+KINDS: dict[str, str] = {key: place["kind"] for key, place in table.PLACES.items()}
 
 # What each kind is, as the AI is told it beside each place.
 SAYS: dict[str, str] = {
@@ -115,8 +43,12 @@ SAYS: dict[str, str] = {
 
 # The result cards a name or line is found in, one per card.
 CARDS = ("hr.card", "hr.cardNested")
+IN_A_CARD = (
+    *("hr.cardName", "hr.cardTitle", "hr.cardPlace"),
+    *("hr.person.first", "hr.person.link", "hr.person.name", "hr.person.title", "hr.person.place"),
+)
 PARENTS: dict[str, tuple[str, ...]] = {
-    **dict.fromkeys(("hr.cardName", "hr.cardTitle", "hr.cardPlace"), CARDS),
+    **dict.fromkeys(IN_A_CARD, CARDS),
     **dict.fromkeys(("company.cardName", "company.cardSubtitle"), ("company.card", "company.cardNested")),
     "search.cardName": ("search.card.standard", "search.card.lite", "search.card.recruiter"),
     **dict.fromkeys(
@@ -176,7 +108,7 @@ def _words(el: Tag) -> int:
     return len(el.get_text(" ", strip=True).split())
 
 
-def _a_line(el: Tag, most: int) -> bool:
+def a_line(el: Tag, most: int = MOST_WORDS["line"]) -> bool:
     if (
         el.name in BLOCKS
         or _role(el) in BLOCK_ROLES
@@ -204,7 +136,7 @@ def element_fits(key: str, el: Tag) -> bool:
     """Whether one element found for the place is its kind of thing (on its own)."""
     kind = kind_of(key)
     if kind in MOST_WORDS:
-        return _a_line(el, MOST_WORDS[kind])
+        return a_line(el, MOST_WORDS[kind])
     if kind == "card":
         return len(el.select("[role=listitem]")) < 2  # one holding two results is the list
     if kind == "control":
@@ -257,12 +189,14 @@ def _nearest(el: Tag, among: set[int]) -> int | None:
     return None
 
 
-def fits(key: str, found: Sequence[Tag], old: Sequence[str], cards: Sequence[Tag] = ()) -> bool:
-    """Whether everything a suggestion finds for the place is its kind of thing: each element, and all of them
-    together (no card inside another, a few regions, one name or line in each result card)."""
-    link = link_of(old)
-    if not found or not all(element_fits(key, el) and _same_link(el, link) for el in found):
-        return False
+def same_link(key: str, el: Tag, old: Sequence[str]) -> bool:
+    """Whether the element is the kind of link the place's own selectors all end on, when they all do."""
+    return _same_link(el, link_of(table.FIND.get(key) or old))
+
+
+def together(key: str, found: Sequence[Tag], cards: Sequence[Tag] = ()) -> bool:
+    """Whether what is found is right together: no card inside another, a few regions, one name or line in
+    each result card."""
     kind = kind_of(key)
     ids = {id(el) for el in found}
     if kind in ("card", "region") and any(_nearest(el, ids) is not None for el in found):
@@ -274,11 +208,6 @@ def fits(key: str, found: Sequence[Tag], old: Sequence[str], cards: Sequence[Tag
         if None in within or len(set(within)) < len(within):
             return False
     return True
-
-
-def some_fit(key: str, found: Sequence[Tag] | None) -> bool:
-    """Whether a place's selectors still find its kind of thing: any element of it (else it is gone)."""
-    return bool(found) and any(element_fits(key, el) for el in found or ())
 
 
 def cards_for(key: str, found: Mapping[str, Sequence[Tag] | None]) -> list[Tag]:
