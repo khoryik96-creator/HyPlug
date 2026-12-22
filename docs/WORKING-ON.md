@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Salaries in many more currencies (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/more-currencies
+- Touches: candidates/internal/salary, every list or pattern of currencies (web forms.ts and claims.ts, aiEmail/mask.ts, matching writing_domain.go, jobs jd_read.go, rates, ai receipt_words.py)
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: "swiss franc" typed in a call's salary is not recognised, nor are yen, won, dirhams, Canadian, New Zealand and Taiwan dollars, or even "singapore dollars". One list of currencies, read by code, sign and name; reviews, PR, merge when green.
+
 ### WhatsApp templates are private to whoever saved them (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/whatsapp-templates-private
@@ -83,14 +91,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: run varied made-up benefit lists through the real reader, screenshot the Benefits form, fix placement, and add the self-check. Tests, review, PR, merge when green.
-
-### AI keys: refuse a key that cannot work (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/ai-key-guardrails
-- Touches: aiproviders module, contracts/modules/aiproviders.yaml, web/src/pages/AiProvider.tsx
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: refuse a key whose format no provider uses (random digits) at save, refuse choosing a provider whose check failed, and say plainly where the AI is used when the key in use was refused. Tests, review, PR, merge when green.
 
 ### JobAdder import: see what is waiting before Make live (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"

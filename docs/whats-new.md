@@ -24,6 +24,11 @@ number is not the top one here.
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
 - Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there. Records that would stay in the archive say so, and why. After a Make live, contacts left behind can still be made live by ticking their bucket.
 
+## 1.253.15
+
+- Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.
+- A new key the provider refuses no longer switches the AI on: it goes back to what you had. A provider that was only busy stays, and works once it answers. When the key in use is refused, Bola and the other AI features say so plainly, with a link to Settings › AI provider.
+
 ## 1.253.12
 
 - Recruiters can edit their own call notes again, with no endless loading, and Import CV from WhatsApp, LinkedIn, Outlook or Bola works for a role that can't see the company's dropdowns. If your role isn't allowed something, HyPlug now says which permission to ask an admin for.

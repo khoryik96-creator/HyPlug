@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, unwrap } from "../api/client";
+import { AiError, ended } from "./AiError";
 import { foundWords } from "./bola/benefitsIntent";
 import { offerFill } from "./bola/bolaFill";
 
@@ -34,7 +35,7 @@ export function BenefitsDropReading({ companyId, companyName, readingId, fileNam
       ? <p className="warning">Bola has been reading {fileName} for five minutes and has not finished, so it has stopped waiting. The file is kept.</p>
       : <p className="small muted" role="status">Bola is reading the benefits in {fileName}…</p>;
   }
-  if (r.status === "failed") return <p className="warning">Bola could not read the benefits in {fileName}: {r.error} The file is kept.</p>;
+  if (r.status === "failed") return <p className="warning">Bola could not read the benefits in {fileName}: <AiError text={ended(r.error ?? "it did not say why")} /> The file is kept.</p>;
   return (
     <div className="small" role="status">
       <p><strong>{foundWords(r, companyName)}</strong>{r.found > 0 && ": the Benefits form above is filled in for you to check. Nothing is saved until you press Save."}</p>

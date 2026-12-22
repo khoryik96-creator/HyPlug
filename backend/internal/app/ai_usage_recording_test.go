@@ -199,7 +199,7 @@ func TestAKeyCheckCountsInTheCompanysAIUse(t *testing.T) {
 	aiConn := aiConnFor(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
 	owner := tenant.Users[api.RoleOwner]
-	res := a.request(http.MethodPut, "/v1/ai-providers/deepseek", owner.Token, map[string]any{"model": "test-model", "apiKey": "sk-test-0000-1111"})
+	res := a.request(http.MethodPut, "/v1/ai-providers/deepseek", owner.Token, map[string]any{"model": "test-model", "apiKey": "sk-test-0000aaaa1111bbbb"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	job := claimCheck(t, aiConn, savedSealed(t, tenant.ID, "deepseek"))
 	var check api.AiProviderCheckJob

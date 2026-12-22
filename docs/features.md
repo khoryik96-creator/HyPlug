@@ -1085,7 +1085,30 @@ the panel takes the whole width).
   key and model, the server's own
   provider, or off. Each provider keeps its key and model, so switching back
   and forth needs no retyping; saving a key sends the provider a tiny request
-  and shows whether it works (key refused, no credit, unknown model...). Keys
+  and shows whether it works (key refused, no credit, unknown model...).
+  Guardrails (1.253.15): a key that cannot be the provider's is refused when
+  saved, before any AI call (`AI_PROVIDER_KEY_FORMAT`: DeepSeek, ChatGPT and
+  Qwen keys start with `sk-`, Claude's with `sk-ant-`; no spaces or special
+  letters, at least 20 characters; another provider's key or an admin
+  key named as such; exact lengths and the characters in it are not checked,
+  as providers change them), and so is a key pasted into the Model box, which
+  is shown and audited. A provider whose latest check failed cannot be chosen
+  (`AI_PROVIDER_CHECK_FAILED`, with what to do: `ProblemOf` reads the worker's
+  words). A company with no AI in use is switched to a newly saved provider
+  while its key is checked. `ai_provider_choice.switched_from` keeps what it
+  had until the provider has answered (a check passed, or an AI job): until
+  then a refused key switches it back, or on to another provider whose check
+  passed, with an `aiprovider.chosen` audit entry. Any other failed check
+  (busy, no answer in time, an unknown model, no credit) switches nothing,
+  and a check that passes switches on a company with no AI in use, unless it
+  chose Off. A check of a key replaced meanwhile, or older than the latest one
+  asked (`ai_provider.check_id`), changes nothing. A check of the provider in
+  use takes the outage notice down when it passes, and puts it up when it
+  finds something to put right (a refused key, an unknown model, no credit),
+  not for a busy moment; the worker's report gate forgets the company after a
+  check, so the next AI job that answers takes it down. A refused key reads the
+  same everywhere (`providers.KEY_REFUSED`), and the app links "Settings > AI
+  provider" in it wherever the AI is used. Keys
   are sealed (AES-256-GCM, `HP_AI_KEYS_SECRET`) when saved, never shown again
   (only the last four characters), never logged or audited, and opened only by
   the AI worker. The calls follow CV Studio's provider layer: Claude and
