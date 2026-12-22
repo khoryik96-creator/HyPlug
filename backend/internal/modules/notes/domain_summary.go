@@ -128,7 +128,7 @@ const spokenDigits = 7
 func withoutSpokenContacts(text string) string {
 	text = spokenEmail.ReplaceAllString(text, "[email removed]")
 	return redact.Number.ReplaceAllStringFunc(text, func(n string) string {
-		if n[0] > '9' && !redact.SaysAmount(n) && len(strings.Fields(n)) >= spokenDigits {
+		if redact.SaysDigits(n, spokenDigits) {
 			return "[phone removed]"
 		}
 		return n

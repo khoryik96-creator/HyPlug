@@ -74,6 +74,27 @@ func TestAnAmountSaidInWordsIsHiddenToo(t *testing.T) {
 	}
 }
 
+// The fast speech reader writes some numbers as they were said ("twenty
+// six", "eight five"): without a thousand or k in them they reached the AI.
+func TestANumberOfTenOrMoreSaidInWordsIsHidden(t *testing.T) {
+	for in, want := range map[string]string{
+		"asking twenty six, now eight five":                       "asking ⟨1⟩, now ⟨2⟩",
+		"basic eight point five, max Fifteen":                     "basic ⟨1⟩, max ⟨2⟩",
+		"between eighteen and twenty":                             "between ⟨1⟩",
+		"gaji dua puluh lima, dulu lapan belas":                   "gaji ⟨1⟩, dulu ⟨2⟩",
+		"lapan perpuluhan lima sebulan":                           "⟨1⟩ sebulan",
+		"call me at zero one two three four five six seven eight": "call me at ⟨1⟩",
+	} {
+		masked, _ := Mask(in)
+		assert.Equal(t, want, masked, in)
+	}
+	for _, kept := range []string{"two months", "two to three years", "one point of contact", "one and a half days", "nine to five", "tiga atau empat bulan"} {
+		masked, amounts := Mask(kept)
+		assert.Equal(t, kept, masked, "small ones stay to read")
+		assert.Empty(t, amounts)
+	}
+}
+
 func TestARecordedCallsShortNotesMayLeaveNumbersOut(t *testing.T) {
 	_, amounts := Mask("we spoke 2 times; expects 9k")
 	asked := []Section{{Key: "es", Label: "ES"}}

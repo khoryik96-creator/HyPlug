@@ -29,11 +29,32 @@ const numberWord = `seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixtee
 // scaleWord says a run of number words is an amount (worth hiding).
 var scaleWord = regexp.MustCompile(`(?i)\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[百千万萬亿億]`)
 
+// amountWords says a run of number words may be an amount without a scale
+// word: a number of ten or more ("twenty six", "lapan belas"), a decimal
+// ("eight point five") or numbers said side by side ("eight five", for
+// 8,500). The fast speech reader writes some so.
+var amountWords = regexp.MustCompile(`(?i)\b(?:ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|` +
+	`(?:twen|thir|for|fif|six|seven|eigh|nine)ty|sepuluh|sebelas|belas|puluh)\b|` +
+	`\b` + smallWord + `\s+(?:point|perpuluhan|koma)\s+` + smallWord + `\b|` +
+	`\b` + smallWord + `(?:\s+|\s*-\s*)` + smallWord + `\b`)
+
+// smallWord is a number under ten, said in English or Malay.
+const smallWord = `(?:zero|one|two|three|four|five|six|seven|eight|nine|` +
+	`kosong|satu|dua|tiga|empat|lima|enam|tujuh|lapan|sembilan)`
+
 // SaysAmount reports whether a Number found is figures or an amount said in
-// words (with a hundred, thousand, million, k or grand in it), not a small
-// one said ("two months").
+// words (with a hundred, thousand, million, k or grand in it, ten or more, a
+// decimal, or numbers side by side), not a small one said ("two months",
+// "two or three").
 func SaysAmount(n string) bool {
-	return n != "" && (n[0] <= '9' || scaleWord.MatchString(n))
+	return n != "" && (n[0] <= '9' || scaleWord.MatchString(n) || amountWords.MatchString(n))
+}
+
+// SaysDigits reports whether a Number found is at least that many number
+// words with no hundred, thousand… among them: digits read out one by one
+// ("zero one two three…"), as a phone number's are.
+func SaysDigits(n string, least int) bool {
+	return n != "" && n[0] > '9' && !scaleWord.MatchString(n) && len(strings.Fields(n)) >= least
 }
 
 // figuresScaled is figures said with a scale word ("9 thousand", "1.2 juta",
@@ -74,8 +95,8 @@ const NumberHidden = "[number]"
 // WithoutNumbers takes every number out of what someone wrote, as call
 // sorting hides them from the AI (dictations): figures (a salary, a phone
 // number's rest, an identity card's), and amounts said in words ("lapan
-// ribu", "eight thousand"); small ones said in words ("two months") stay, to
-// read. Catch me up sends notes this way (1.189.0).
+// ribu", "eight thousand", "twenty six"); small ones said in words ("two
+// months") stay, to read. Catch me up sends notes this way (1.189.0).
 func WithoutNumbers(text string) string {
 	return Number.ReplaceAllStringFunc(text, func(n string) string {
 		if !SaysAmount(n) {

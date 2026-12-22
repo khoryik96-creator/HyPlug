@@ -54,6 +54,16 @@ func mailProblem(mode string) string {
 // UseServer gives Settings the server's files for its checks.
 func (m *Module) UseServer(s ServerSetup) { m.service.server = s }
 
+// Speech is how fast recorded calls are read into words (the dictations
+// module's, passed in by internal/app), with the problem the alert emails
+// report when they fall behind.
+type Speech interface {
+	Speed(ctx context.Context, db alerts.DB) (api.SpeechSpeed, []alerts.Problem, error)
+}
+
+// UseSpeech gives Settings the speed of speech reading for its checks.
+func (m *Module) UseSpeech(s Speech) { m.service.speech = s }
+
 // ServerChecks is how the server is.
 type ServerChecks struct {
 	Version     string
@@ -61,6 +71,7 @@ type ServerChecks struct {
 	Files       error // nil: files can be kept and opened
 	Free, Total uint64
 	SpaceKnown  bool
+	Speech      *api.SpeechSpeed // nil: not known
 	Problems    []alerts.Problem
 }
 
@@ -70,6 +81,7 @@ type slowChecks struct {
 	files       error
 	free, total uint64
 	spaceKnown  bool
+	speech      *api.SpeechSpeed
 }
 
 // checksCache keeps the slow checks for a while (one per API process).
@@ -117,6 +129,13 @@ func (s *Service) serverChecks(ctx context.Context, tx pgx.Tx) (*ServerChecks, e
 			sc.files = s.server.Files.Check()
 		}
 		sc.free, sc.total, sc.spaceKnown = checks.Space()
+		if s.speech != nil {
+			speed, problems, err := s.speech.Speed(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			sc.speech, sc.problems = &speed, append(sc.problems, problems...)
+		}
 		return &sc, nil
 	})
 	if err != nil {
@@ -127,6 +146,7 @@ func (s *Service) serverChecks(ctx context.Context, tx pgx.Tx) (*ServerChecks, e
 		out.Problems = append(out.Problems, alerts.Problem{Key: "server_mail", Text: text})
 	}
 	out.Files, out.Free, out.Total, out.SpaceKnown = slow.files, slow.free, slow.total, slow.spaceKnown
+	out.Speech = slow.speech
 	return &out, nil
 }
 
@@ -197,6 +217,10 @@ func serverToAPI(st *ServerChecks, out *api.SystemStatus) {
 	if st.SpaceKnown {
 		sc.FreeBytes.Set(bytesOf(st.Free))
 		sc.TotalBytes.Set(bytesOf(st.Total))
+	}
+	sc.Speech.SetNull()
+	if st.Speech != nil {
+		sc.Speech.Set(*st.Speech)
 	}
 	for _, p := range st.Problems {
 		sc.Problems = append(sc.Problems, p.Text)
