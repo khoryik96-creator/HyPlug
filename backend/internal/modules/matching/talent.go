@@ -225,6 +225,12 @@ func (s *Service) talentRanked(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	if err != nil || n == 0 {
 		return err // n == 0: answered meanwhile (a repeated result)
 	}
+	if status == "failed" {
+		// Its pairs were not read: checked again later, and not counted in the day's cap.
+		if err := q.ForgetPairChecks(ctx, row.ID); err != nil {
+			return err
+		}
+	}
 	if err := s.deps.Usage.RecordAI(ctx, tx, job.TenantID, "talent_search", row.ID, "", &row.CreatedBy,
 		int64(r.InputTokens), int64(r.OutputTokens)); err != nil {
 		return err

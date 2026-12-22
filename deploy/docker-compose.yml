@@ -32,6 +32,7 @@ x-backend-env: &backend-env
   HP_AUTH_JWT_SECRET: ${HP_AUTH_JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
   HP_FILES_URL_SECRET: ${HP_FILES_URL_SECRET:-dev-only-secret-change-me-0123456789abcdef}
   HP_FILES_DIR: /data/files
+  HP_JOBADDER_TRANSFER_DIR: /data/jobadder-transfer # exports sent from MigratorX (not backed up)
   HP_INTERNAL_BASE_URL: http://api:8080
   HP_CLIENT_IP_HEADER: X-Real-IP # set by nginx (deploy/nginx.conf)
   HP_PUBLIC_URL: ${HP_PUBLIC_URL:-http://localhost:3000} # where people reach the app
@@ -117,7 +118,7 @@ services:
       <<: *backend-env
       HP_BACKUP_DIR: /backups # Settings > Backups: list, download, delete
     ports: ["127.0.0.1:8080:8080"] # this machine only: people use the web app, which reaches the API itself
-    volumes: [files:/data/files, ../backups:/backups]
+    volumes: [files:/data/files, jobadder-transfer:/data/jobadder-transfer, ../backups:/backups]
     # "office": the Word-like editor's own network (it fetches CVs from the
     # API and sends them back); nothing else reaches the editor.
     networks: [default, office]
@@ -130,7 +131,7 @@ services:
     restart: unless-stopped
     mem_limit: ${HP_MEM_WORKER:-2g}
     environment: *backend-env
-    volumes: [files:/data/files]
+    volumes: [files:/data/files, jobadder-transfer:/data/jobadder-transfer]
     depends_on:
       bootstrap: { condition: service_completed_successfully }
 
@@ -278,6 +279,7 @@ services:
 volumes:
   pgdata:
   files:
+  jobadder-transfer: # exports sent from MigratorX until imported (Settings > JobAdder import can delete them)
   version:
   ai-state:
   office-db:

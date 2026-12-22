@@ -22,7 +22,7 @@ func (w matchWatch) Watched(ctx context.Context, tx pgx.Tx, limit int) ([]matchi
 	jobs, err := w.m.Jobs.Watched(ctx, tx, limit, nil)
 	out := make([]matching.WatchedJob, len(jobs))
 	for i, j := range jobs {
-		out[i] = matching.WatchedJob{ID: j.ID, OwnerID: j.OwnerID}
+		out[i] = matching.WatchedJob{ID: j.ID, OwnerID: j.OwnerID, Status: j.Status}
 	}
 	return out, err
 }

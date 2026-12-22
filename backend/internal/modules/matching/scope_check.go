@@ -71,47 +71,29 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		if err != nil {
 			return err
 		}
-		requirements := clip(redact.WithoutSalary(TalentRequirements(text, api.CandidateSearch{})), 24000)
-		var batch []string
-		var cands []api.TalentCandidate
+		var batch []scopeCandidate
 		flush := func() error {
 			if len(batch) == 0 {
 				return nil
 			}
-			row, err := store.New(tx).InsertTalentSearch(ctx, store.InsertTalentSearchParams{
-				Status: "queued", Jd: nonBlank(clip(text, 20000)), Filters: []byte("{}"), Considered: int32(len(ids)), //nolint:gosec // at most scopeReach
-				Sent: batch, JobID: &jobID,
-			})
-			if err != nil {
+			if err := s.sendScope(ctx, tx, p.TenantID, ai, jobID, text, JobVersion(j), batch, len(ids), false); err != nil {
 				return err
 			}
-			if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindTalentRank, api.TalentRankJob{
-				SearchId: row.ID, Requirements: requirements, Candidates: cands, Ai: ai,
-			}); err != nil {
-				return err
-			}
-			sent, batches, batch, cands = sent+len(batch), batches+1, nil, nil
+			sent, batches, batch = sent+len(batch), batches+1, nil
 			return nil
 		}
 		for _, id := range ids {
 			if sent+len(batch) == count || (len(batch) == 0 && int64(batches) == slots) {
 				break
 			}
-			if no, err := s.consentWithdrawn(ctx, tx, id); err != nil {
-				return err
-			} else if no {
-				continue
-			}
-			cv, err := s.cvText(ctx, tx, p, id)
+			c, ok, err := s.scopeCandidate(ctx, tx, p, id, briefs[id].Title)
 			if err != nil {
 				return err
 			}
-			profile := ""
-			if t := briefs[id].Title; t != nil && strings.TrimSpace(*t) != "" {
-				profile = "Current title: " + strings.TrimSpace(*t)
+			if !ok {
+				continue
 			}
-			cands = append(cands, api.TalentCandidate{Ref: Ref(len(batch)), Profile: profile, Cv: clip(cv, talentCVText)})
-			batch = append(batch, id)
+			batch = append(batch, c)
 			if len(batch) == scopeBatch {
 				if err := flush(); err != nil {
 					return err
@@ -125,6 +107,72 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			Changes: map[string]any{"asked": count, "sent": sent, "batches": batches}})
 	})
 	return sent, batches, err
+}
+
+// scopeCandidate is a candidate as the AI reads them for a job: what their
+// profile says (their current title) and their CV, without names, contact
+// details or salary, and its fingerprint.
+type scopeCandidate struct {
+	id, profile, cv, cvHash string
+	full                    string // the whole CV text (cv is cut for the AI)
+}
+
+// scopeCandidate gathers what the AI reads of a candidate; ok is false for
+// one who withdrew consent (never sent).
+func (s *Service) scopeCandidate(ctx context.Context, tx pgx.Tx, p authz.Principal, id string, title *string) (scopeCandidate, bool, error) {
+	if no, err := s.consentWithdrawn(ctx, tx, id); err != nil || no {
+		return scopeCandidate{}, false, err
+	}
+	cv, err := s.cvText(ctx, tx, p, id)
+	if err != nil {
+		return scopeCandidate{}, false, err
+	}
+	c := scopeCandidate{id: id, cv: clip(cv, talentCVText), cvHash: Hash(cv), full: cv}
+	if t := trimmed(title); t != "" {
+		c.profile = "Current title: " + t
+	}
+	return c, true, nil
+}
+
+// sendScope sends a batch (at most 20) to the AI as an AI candidate search
+// tied to the job (its scope check), and notes each pair with the versions
+// of the texts read. An automatic check sends less of the job's text and
+// asks only for the ratings.
+func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text, version string,
+	batch []scopeCandidate, considered int, automatic bool,
+) error {
+	asked := 24000
+	if automatic {
+		asked = autoJobText
+	}
+	requirements := clip(redact.WithoutSalary(TalentRequirements(text, api.CandidateSearch{})), asked)
+	ids := make([]string, len(batch))
+	cands := make([]api.TalentCandidate, len(batch))
+	for i, c := range batch {
+		ids[i] = c.id
+		cands[i] = api.TalentCandidate{Ref: Ref(i), Profile: c.profile, Cv: c.cv}
+	}
+	q := store.New(tx)
+	row, err := q.InsertTalentSearch(ctx, store.InsertTalentSearchParams{
+		Status: "queued", Jd: nonBlank(clip(text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
+		Sent: ids, JobID: &jobID,
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := jobqueue.Enqueue(ctx, tx, tenantID, api.JobKindTalentRank, api.TalentRankJob{
+		SearchId: row.ID, Requirements: requirements, Candidates: cands, Ai: ai, Lean: &automatic,
+	}); err != nil {
+		return err
+	}
+	for _, c := range batch {
+		if err := q.AddPairCheck(ctx, store.AddPairCheckParams{
+			JobID: jobID, CandidateID: c.id, JobHash: version, CvHash: c.cvHash, Automatic: automatic, SearchID: row.ID,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func validCount(n int) bool {

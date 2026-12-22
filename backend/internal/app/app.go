@@ -19,6 +19,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/integrations"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/alerts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authn"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
@@ -333,11 +334,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 	}
 }
 
-// authenticate signs a request in: with an API key (integrations), or with a
-// user's sign-in token (identity).
+// authenticate signs a request in: with an API key (integrations), a Send
+// to HyPlug code (jobadder), or a user's sign-in token (identity).
 func (m *Modules) authenticate(ctx context.Context, token string) (authz.Principal, error) {
 	if integrations.IsAPIKey(token) {
 		return m.Integrations.Authenticate(ctx, token)
+	}
+	if jobadder.IsTransferCode(token) {
+		return m.Jobadder.AuthenticateTransferCode(ctx, token)
 	}
 	return m.Identity.Authenticate(ctx, token)
 }

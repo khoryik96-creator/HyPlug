@@ -1,0 +1,97 @@
+[
+ {
+  "why": "mixed curly and straight quotes",
+  "in": "“data engineer\" AND snowflake",
+  "out": "\"data engineer\" AND snowflake"
+ },
+ {
+  "why": "curly quotes and a group",
+  "in": "“data engineer” AND (snowflake OR dbt)",
+  "out": "\"data engineer\" AND (snowflake OR dbt)"
+ },
+ {
+  "why": "a trailing operator",
+  "in": "\"data engineer\" AND snowflake AND",
+  "out": "\"data engineer\" AND snowflake"
+ },
+ {
+  "why": "a leading operator",
+  "in": "OR \"data engineer\" AND snowflake",
+  "out": "\"data engineer\" AND snowflake"
+ },
+ {
+  "why": "empty brackets",
+  "in": "\"data engineer\" AND () snowflake",
+  "out": "\"data engineer\" AND snowflake"
+ },
+ {
+  "why": "brackets around an operator alone",
+  "in": "( AND ) \"data engineer\"",
+  "out": "\"data engineer\""
+ },
+ {
+  "why": "a ( without its ) and code marks",
+  "in": "`(\"data engineer\" OR snowflake`",
+  "out": "(\"data engineer\" OR snowflake)"
+ },
+ {
+  "why": "brackets the wrong way round",
+  "in": "a) AND (b",
+  "out": "a AND (b)"
+ },
+ {
+  "why": "a quote without its pair",
+  "in": "\"data engineer AND snowflake",
+  "out": "data engineer AND snowflake"
+ },
+ {
+  "why": "operators side by side and a trailing NOT",
+  "in": "a AND OR b NOT",
+  "out": "a OR b"
+ },
+ {
+  "why": "a NEAR wider than the search reads",
+  "in": "a NEAR/30 b",
+  "out": "a b"
+ },
+ {
+  "why": "a NEAR after brackets",
+  "in": "(a OR b) NEAR c",
+  "out": "(a OR b) c"
+ },
+ {
+  "why": "NEAR twice in a row",
+  "in": "a NEAR b NEAR c",
+  "out": "a NEAR b c"
+ },
+ {
+  "why": "more than 50 words",
+  "in": "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59",
+  "out": "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49"
+ },
+ {
+  "why": "brackets deeper than the search reads",
+  "in": "((((((((((((a))))))))))))",
+  "out": "a"
+ },
+ {
+  "why": "operators alone",
+  "in": "AND OR NOT",
+  "out": ""
+ },
+ {
+  "why": "cut at 1,000 characters after an AND",
+  "in": "\"senior data platform engineer number 0 with snowflake experience\" AND \"senior data platform engineer number 1 with snowflake experience\" AND \"senior data platform engineer number 2 with snowflake experience\" AND \"senior data platform engineer number 3 with snowflake experience\" AND \"senior data platform engineer number 4 with snowflake experience\" AND \"senior data platform engineer number 5 with snowflake experience\" AND \"senior data platform engineer number 6 with snowflake experience\" AND \"senior data platform engineer number 7 with snowflake experience\" AND \"senior data platform engineer number 8 with snowflake experience\" AND \"senior data platform engineer number 9 with snowflake experience\" AND \"senior data platform engineer number 10 with snowflake experience\" AND \"senior data platform engineer number 11 with snowflake experience\" AND \"senior data platform engineer number 12 with snowflake experience\" AND \"senior data platform engineer number 13 with snowflake experience\" AND \"senior data platform engineer number 14 with snowflake experience\" AND \"senior data platform engineer number 15 with snowflake experience\" AND \"senior data platform engineer number 16 with snowflake experience\" AND \"senior data platform engineer number 17 with snowflake experience\" AND \"senior data platform engineer number 18 with snowflake experience\" AND \"senior data platform engineer number 19 with snowflake experience\"",
+  "out": "\"senior data platform engineer number 0 with snowflake experience\" AND \"senior data platform engineer number 1 with snowflake experience\" AND \"senior data platform engineer number 2 with snowflake experience\" AND \"senior data platform engineer number 3 with snowflake experience\" AND \"senior data platform engineer number 4 with snowflake experience\" AND \"senior data platform engineer number 5 with snowflake experience\" AND \"senior data platform engineer number 6 with snowflake experience\" AND \"senior data platform engineer number 7 with snowflake experience\" AND \"senior data platform engineer number 8 with snowflake experience\" AND \"senior data platform engineer number 9 with snowflake experience\" AND \"senior data platform engineer number 10 with snowflake experience\" AND \"senior data platform engineer number 11 with snowflake experience\" AND \"senior data platform engineer number 12 with snowflake experience\" AND \"senior data platform engineer number 13 with snowflake experience\""
+ },
+ {
+  "why": "cut at 1,000 characters inside a word",
+  "in": "xsnowflakeengineering000 OR snowflakeengineering001 OR snowflakeengineering002 OR snowflakeengineering003 OR snowflakeengineering004 OR snowflakeengineering005 OR snowflakeengineering006 OR snowflakeengineering007 OR snowflakeengineering008 OR snowflakeengineering009 OR snowflakeengineering010 OR snowflakeengineering011 OR snowflakeengineering012 OR snowflakeengineering013 OR snowflakeengineering014 OR snowflakeengineering015 OR snowflakeengineering016 OR snowflakeengineering017 OR snowflakeengineering018 OR snowflakeengineering019 OR snowflakeengineering020 OR snowflakeengineering021 OR snowflakeengineering022 OR snowflakeengineering023 OR snowflakeengineering024 OR snowflakeengineering025 OR snowflakeengineering026 OR snowflakeengineering027 OR snowflakeengineering028 OR snowflakeengineering029 OR snowflakeengineering030 OR snowflakeengineering031 OR snowflakeengineering032 OR snowflakeengineering033 OR snowflakeengineering034 OR snowflakeengineering035 OR snowflakeengineering036 OR snowflakeengineering037 OR snowflakeengineering038 OR snowflakeengineering039 OR snowflakeengineering040 OR snowflakeengineering041 OR snowflakeengineering042 OR snowflakeengineering043 OR snowflakeengineering044 OR snowflakeengineering045 OR snowflakeengineering046 OR snowflakeengineering047 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+  "out": "xsnowflakeengineering000 OR snowflakeengineering001 OR snowflakeengineering002 OR snowflakeengineering003 OR snowflakeengineering004 OR snowflakeengineering005 OR snowflakeengineering006 OR snowflakeengineering007 OR snowflakeengineering008 OR snowflakeengineering009 OR snowflakeengineering010 OR snowflakeengineering011 OR snowflakeengineering012 OR snowflakeengineering013 OR snowflakeengineering014 OR snowflakeengineering015 OR snowflakeengineering016 OR snowflakeengineering017 OR snowflakeengineering018 OR snowflakeengineering019 OR snowflakeengineering020 OR snowflakeengineering021 OR snowflakeengineering022 OR snowflakeengineering023 OR snowflakeengineering024 OR snowflakeengineering025 OR snowflakeengineering026 OR snowflakeengineering027 OR snowflakeengineering028 OR snowflakeengineering029 OR snowflakeengineering030 OR snowflakeengineering031 OR snowflakeengineering032 OR snowflakeengineering033 OR snowflakeengineering034 OR snowflakeengineering035 OR snowflakeengineering036"
+ },
+ {
+  "why": "a boolean the search reads as written",
+  "in": "(\"data engineer\" OR \"data engineering\") AND snowflake NOT intern* AND sap NEAR/3 fico",
+  "out": "(\"data engineer\" OR \"data engineering\") AND snowflake NOT intern* AND sap NEAR/3 fico"
+ }
+]

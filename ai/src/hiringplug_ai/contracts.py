@@ -83,6 +83,8 @@ class Permission(StrEnum):
     interviews_read = "interviews:read"
     interviews_schedule = "interviews:schedule"
     jobadder_cv_check_manage = "jobadder.cv_check:manage"
+    jobadder_transfer_manage = "jobadder.transfer:manage"
+    jobadder_transfer_send = "jobadder.transfer:send"
     jobs_documents_delete = "jobs.documents:delete"
     jobs_salary_read = "jobs.salary:read"
     jobs_salary_update = "jobs.salary:update"
@@ -95,6 +97,7 @@ class Permission(StrEnum):
     leads_read = "leads:read"
     market_read = "market:read"
     matching_create = "matching:create"
+    matching_manage = "matching:manage"
     matching_read = "matching:read"
     notes_activity_read = "notes.activity:read"
     notes_sensitive_read = "notes.sensitive:read"
@@ -198,7 +201,14 @@ class ErrorCode(StrEnum):
     INTERVIEW_PREP_NOT_WRITTEN = "INTERVIEW_PREP_NOT_WRITTEN"
     INTERVIEW_PREP_TOO_LITTLE = "INTERVIEW_PREP_TOO_LITTLE"
     JOBADDER_ALREADY_BROUGHT = "JOBADDER_ALREADY_BROUGHT"
+    JOBADDER_CONTACTS_NOT_SORTED = "JOBADDER_CONTACTS_NOT_SORTED"
     JOBADDER_NOTHING_TO_BRING = "JOBADDER_NOTHING_TO_BRING"
+    JOBADDER_TRANSFER_BAD_FILE = "JOBADDER_TRANSFER_BAD_FILE"
+    JOBADDER_TRANSFER_BUSY = "JOBADDER_TRANSFER_BUSY"
+    JOBADDER_TRANSFER_DISK_FULL = "JOBADDER_TRANSFER_DISK_FULL"
+    JOBADDER_TRANSFER_INCOMPLETE = "JOBADDER_TRANSFER_INCOMPLETE"
+    JOBADDER_TRANSFER_OFF = "JOBADDER_TRANSFER_OFF"
+    JOBADDER_TRANSFER_OFFSET = "JOBADDER_TRANSFER_OFFSET"
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
@@ -363,6 +373,7 @@ class JobKind(StrEnum):
     jobadder_cv_extracted = "jobadder.cv_extracted"
     jobadder_cv_read = "jobadder.cv_read"
     jobadder_cv_read_done = "jobadder.cv_read_done"
+    jobadder_transfer_run = "jobadder.transfer_run"
     lead_morning_search = "lead_morning.search"
     lead_people_find = "lead_people.find"
     lead_run_search = "lead_run.search"
@@ -370,6 +381,7 @@ class JobKind(StrEnum):
     lead_source_check = "lead_source.check"
     lead_titles_suggest = "lead_titles.suggest"
     lead_titles_suggested = "lead_titles.suggested"
+    match_auto_profiles = "match.auto_profiles"
     match_score = "match.score"
     match_scored = "match.scored"
     match_watch = "match.watch"
@@ -1035,6 +1047,24 @@ class AssistantActionKind(StrEnum):
     remind = "remind"
     move = "move"
     remind_me = "remind_me"
+    search = "search"
+    folder = "folder"
+
+
+class AssistantSearch(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    boolean: Annotated[
+        str | None,
+        Field(
+            description='AND, OR, NOT, ( ), "phrases", word*: the titles, skills and tools asked for.',
+            max_length=1000,
+        ),
+    ] = None
+    location: Annotated[
+        str | None, Field(description="Part of where they are, when a place was asked for.", max_length=100)
+    ] = None
 
 
 class AssistantAction(BaseModel):
@@ -1045,15 +1075,15 @@ class AssistantAction(BaseModel):
     label: Annotated[
         str,
         Field(
-            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me).',
+            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me and search).',
             max_length=20,
         ),
     ]
-    candidateId: Annotated[str, Field(description="Empty for remind_me.", max_length=40)]
+    candidateId: Annotated[str, Field(description="Empty for remind_me and search.", max_length=40)]
     text: Annotated[
         str,
         Field(
-            description="The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty).",
+            description='The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them ("Data engineers – Snowflake").',
             max_length=2000,
         ),
     ]
@@ -1081,11 +1111,26 @@ class AssistantAction(BaseModel):
             max_length=200,
         ),
     ] = None
+    search: AssistantSearch | None = None
+    folder: Annotated[
+        str | None,
+        Field(
+            description='search, folder: a folder of theirs the recruiter named ("my Q1 Finance folder"); left out: none named.',
+            max_length=100,
+        ),
+    ] = None
     done: Annotated[
         str | None,
         Field(
             description='Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager").',
             max_length=120,
+        ),
+    ] = None
+    folderId: Annotated[
+        str | None,
+        Field(
+            description='search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat.',
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
         ),
     ] = None
 
@@ -1097,6 +1142,13 @@ class AssistantActionDone(BaseModel):
     said: Annotated[
         str, Field(description="What was done, as the card says it.", max_length=120, min_length=1)
     ]
+    folderId: Annotated[
+        str | None,
+        Field(
+            description="A search or folder offer: the folder saved to (1.250.0); ignored for other offers.",
+            pattern="^fld_[0-9a-hjkmnp-tv-z]{26}$",
+        ),
+    ] = None
 
 
 class AssistantProposal(BaseModel):
@@ -1110,6 +1162,8 @@ class AssistantProposal(BaseModel):
     at: Annotated[str | None, Field(pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")] = None
     stage: Annotated[str | None, Field(max_length=80)] = None
     job: Annotated[str | None, Field(max_length=200)] = None
+    search: AssistantSearch | None = None
+    folder: Annotated[str | None, Field(max_length=100)] = None
 
 
 class AssistantPerson(BaseModel):
@@ -7296,6 +7350,130 @@ class Industry2(RootModel[str]):
     root: Annotated[str, Field(max_length=120)]
 
 
+class JobadderTransferFileKind(StrEnum):
+    part = "part"
+    manifest = "manifest"
+
+
+class JobadderTransferAction(StrEnum):
+    import_ = "import"
+    score_contacts = "score_contacts"
+    release = "release"
+
+
+class JobadderContactBucket(StrEnum):
+    keep = "keep"
+    check = "check"
+    moved = "moved"
+    dead = "dead"
+
+
+class JobadderTransferRunStatus(StrEnum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class JobadderTransferRun(BaseModel):
+    id: Annotated[str, Field(pattern="^jxr_[0-9a-hjkmnp-tv-z]{26}$")]
+    action: JobadderTransferAction
+    status: JobadderTransferRunStatus
+    buckets: Annotated[
+        list[JobadderContactBucket] | None,
+        Field(description="A release's contact buckets (none: every contact)."),
+    ] = None
+    progress: Annotated[str, Field(description='The step it is on, in plain words ("Importing people…").')]
+    summary: Annotated[
+        dict[str, Any],
+        Field(description="What it did: numbers only (as the audit trail has them), never a value."),
+    ]
+    error: Annotated[str | None, Field(...)]
+    createdAt: AwareDatetime
+    startedAt: Annotated[AwareDatetime | None, Field(...)]
+    finishedAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class JobadderTransferRunIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: JobadderTransferAction
+    buckets: Annotated[
+        list[JobadderContactBucket] | None,
+        Field(
+            description="release only: the contacts' buckets made live (none: every contact).", max_length=4
+        ),
+    ] = None
+
+
+class JobadderTransferRunJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: str
+
+
+class JobadderTransferImportIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    manifest: Annotated[
+        str, Field(description="The manifest's digest (the SHA-256 of the file).", pattern="^[0-9a-f]{64}$")
+    ]
+
+
+class JobadderTransferFile(BaseModel):
+    kind: JobadderTransferFileKind
+    digest: str
+    size: int
+    received: Annotated[int, Field(description="The bytes HyPlug holds of it.")]
+    complete: Annotated[bool, Field(description="Whole and checked.")]
+
+
+class JobadderTransferSession(BaseModel):
+    chunkBytes: Annotated[int, Field(description="The largest piece a file may be sent in.")]
+    freeBytes: Annotated[int, Field(description="Free space where exports are kept (-1: unknown).")]
+    files: list[JobadderTransferFile]
+    run: Annotated[JobadderTransferRun | None, Field(...)]
+
+
+class JobadderTransferCode(BaseModel):
+    id: Annotated[str, Field(pattern="^jxc_[0-9a-hjkmnp-tv-z]{26}$")]
+    prefix: Annotated[str, Field(description="The code's first characters, to recognise it (hpjx_3f9a).")]
+    createdAt: AwareDatetime
+    createdByName: Annotated[str | None, Field(...)]
+    expiresAt: AwareDatetime
+    lastUsedAt: Annotated[AwareDatetime | None, Field(description="To the minute.")]
+
+
+class JobadderTransferCodeCreated(BaseModel):
+    code: Annotated[str, Field(description="Paste it into MigratorX's Send to HyPlug. Shown only now.")]
+    item: JobadderTransferCode
+
+
+class JobadderTransfer(BaseModel):
+    enabled: Annotated[
+        bool,
+        Field(description="This server keeps exports sent from MigratorX (HP_JOBADDER_TRANSFER_DIR set)."),
+    ]
+    address: Annotated[str, Field(description="The address MigratorX sends to (HP_PUBLIC_URL).")]
+    codes: list[JobadderTransferCode]
+    parts: Annotated[int, Field(description="Object parts kept whole.")]
+    partsBytes: Annotated[
+        int, Field(description="The bytes of every file kept (parts and manifests, whole or not).")
+    ]
+    manifests: Annotated[int, Field(description="Manifests kept whole.")]
+    newestExport: Annotated[
+        AwareDatetime | None, Field(description="When the newest manifest kept whole was made in MigratorX.")
+    ]
+    freeBytes: Annotated[int, Field(description="Free space where exports are kept (-1: unknown).")]
+    holding: Annotated[
+        bool, Field(description="The archive holds companies, contacts, jobs and placements until a release.")
+    ]
+    runs: Annotated[list[JobadderTransferRun], Field(description="The newest runs first (at most 10).")]
+
+
 class BlindRewriteId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["jbr_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^jbr_[0-9a-hjkmnp-tv-z]{26}$")
@@ -8613,6 +8791,12 @@ class TalentRankJob(BaseModel):
         ),
     ]
     strict: bool
+    lean: Annotated[
+        bool,
+        Field(
+            description="Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean."
+        ),
+    ] = False
     candidates: Annotated[list[TalentCandidate], Field(max_length=20)]
     ai: Annotated[
         AiAccess | None,
@@ -8751,6 +8935,12 @@ class ScopeResult(BaseModel):
     verdict: TalentVerdict
     reasons: list[str]
     gaps: list[str]
+    line: Annotated[
+        str | None,
+        Field(
+            description="The AI's one line on their level and job function against the job's (null from checks before 1.252.0)."
+        ),
+    ] = None
     checkedAt: AwareDatetime
 
 
@@ -8795,6 +8985,51 @@ class ScopeCheckStarted(BaseModel):
         int, Field(description="Candidates sent to the AI (fewer than asked when fewer are left).", ge=0)
     ]
     batches: Annotated[int, Field(ge=0)]
+
+
+class MatchAutoCheck(BaseModel):
+    enabled: Annotated[
+        bool,
+        Field(
+            description="Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."
+        ),
+    ]
+    dailyPairs: Annotated[
+        int,
+        Field(
+            description="The most candidate and job pairs it checks in a day (the last 24 hours).",
+            ge=0,
+            le=5000,
+        ),
+    ]
+    checkedToday: Annotated[int, Field(description="Pairs it checked by itself in the last 24 hours.", ge=0)]
+    aiOn: Annotated[
+        bool, Field(description="Whether an AI provider is set up (without one nothing is checked).")
+    ]
+    version: Annotated[int, Field(description="0 until first saved.")]
+    updatedAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class MatchAutoCheckUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    enabled: bool
+    dailyPairs: Annotated[int, Field(ge=0, le=5000)]
+    version: Annotated[int, Field(description="The version you loaded (0 before first saved).", ge=0)]
+
+
+class Run(StrEnum):
+    profiles = "profiles"
+
+
+class MatchAutoProfilesJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    run: Annotated[
+        Run, Field(description="What to check: the profiles waiting (one job per company at a time).")
+    ]
 
 
 class DismissalRequest(BaseModel):
@@ -14350,6 +14585,13 @@ class TalentRanked(BaseModel):
     verdict: TalentVerdict
     reasons: Annotated[list[TalentNote], Field(max_length=5)]
     gaps: Annotated[list[TalentNote], Field(max_length=5)]
+    line: Annotated[
+        str | None,
+        Field(
+            description='One line on their level and job function against the job\'s, e.g. "Too senior: managing director for a business analyst role".',
+            max_length=300,
+        ),
+    ] = None
 
 
 class TalentRankedJob(BaseModel):
@@ -14394,6 +14636,12 @@ class MatchSuggestion(BaseModel):
         Field(description="The latest time this job's client turned them down (null when never)."),
     ] = None
     cvUpdatedAt: Annotated[AwareDatetime | None, Field(description="When their profile last changed.")] = None
+    mismatch: Annotated[
+        str | None,
+        Field(
+            description='Why they were pushed down the list, with no AI: their level (read from their current title) is two or more away from the job\'s, or their job function clearly differs, e.g. "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).\n'
+        ),
+    ] = None
 
 
 class MeaningOutcome(BaseModel):

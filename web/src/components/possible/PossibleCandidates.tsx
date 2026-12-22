@@ -23,6 +23,10 @@ const TABS: { key: Tab; label: string }[] = [
 
 const tabOf = (s: Schemas["MatchSuggestion"]): Tab => s.scope?.verdict ?? "unchecked";
 
+/** Below this AI score someone is not a fit: folded away under the tabs, with the AI's reason. */
+export const NOT_A_FIT = 40;
+const notAFit = (s: Schemas["MatchSuggestion"]) => s.scope != null && s.scope.fit < NOT_A_FIT;
+
 const NO_CHECK: Schemas["ScopeCheckProgress"] = { checked: 0, waiting: 0, failed: 0 };
 
 /** The scope check's progress, which an API from before it does not send. */
@@ -36,7 +40,8 @@ const SCOPE_POLL_MS = 5000;
  * by meaning (its title and what its description asks for, read as a
  * recruiter reads them, whatever their titles and CVs say), and those whose
  * CVs share the most words with the job's text. The AI scope check reads the
- * closest CVs against the job and sorts them by what it judged; someone marked
+ * closest CVs against the job and sorts them by what it judged (those it
+ * scored under 40 fold away as not a fit, with its reason); someone marked
  * not for this job leaves the list until put back; a past rejection by this
  * job's client shows. Added to the job, they are scored like everyone else.
  * Folded under the pipeline.
@@ -97,11 +102,13 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
   const meaning = data?.meaning;
   const showLevel = Boolean(meaning?.understood?.levelName);
   const counts: Record<Tab, number> = { strong: 0, possible: 0, weak: 0, unchecked: 0, dismissed: dismissed.length };
-  for (const s of found ?? []) counts[tabOf(s)]++;
+  const listed = (found ?? []).filter((s) => !notAFit(s));
+  const unfit = (found ?? []).filter(notAFit);
+  for (const s of listed) counts[tabOf(s)]++;
   const shown = TABS.filter((t) => counts[t.key] > 0);
   // The tab picked, else the best one there is.
   const tab: Tab = picked && counts[picked] > 0 ? picked : (shown[0]?.key ?? "unchecked");
-  const rows = (found ?? []).filter((s) => tabOf(s) === tab);
+  const rows = listed.filter((s) => tabOf(s) === tab);
   const busy = add.isPending || dismiss.isPending || undo.isPending;
   return (
     <details className="fold" aria-label="Possible candidates" onToggle={(e) => {
@@ -151,6 +158,19 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
                     onNotForThis={(reason) => { dismiss.mutate({ candidateId: s.candidateId, reason }); }} />
                 ))}
             </ul>
+            {unfit.length > 0 && (
+              <details className="pc-unfit">
+                <summary>Not a fit ({unfit.length})</summary>
+                <ul className="pc-list" aria-label="Not a fit">
+                  {unfit.map((s) => (
+                    <PossibleRow key={s.candidateId} s={s} showLevel={showLevel} busy={busy}
+                      canAdd={canAdd} canMark={canMark}
+                      onAdd={() => { add.mutate(s.candidateId); }}
+                      onNotForThis={(reason) => { dismiss.mutate({ candidateId: s.candidateId, reason }); }} />
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
           {canMark && <ScopeCheckCard jobId={jobId} progress={data.scopeCheck} />}
         </div>

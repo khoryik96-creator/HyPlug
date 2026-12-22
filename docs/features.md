@@ -582,6 +582,16 @@ email still receives mail, a personal email, a duplicate), and
 `hp jobadder-release -contacts keep,check` makes only those live; the others
 wait in the archive.
 
+**Send to HyPlug** ✅ (1.250.0; see
+[the JobAdder migration](jobadder-migration.md#implemented-send-to-hyplug-12500)).
+Owners and admins make a code on **Settings › JobAdder import** and paste it,
+with HyPlug's address, into MigratorX's **Send to HyPlug**. MigratorX sends
+only what HyPlug does not have yet (a cut-off send goes on where it stopped)
+and HyPlug imports it by itself. The same page shows what HyPlug holds, the
+runs with their counts, and buttons to **Import again**, **Sort contacts** and
+**Make live** with the contact buckets ticked (keep and check to start with).
+A code can only send the export, lasts 30 days and can be revoked.
+
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
 extracted text and any extraction warnings; files can be downloaded under their
@@ -1395,6 +1405,29 @@ after the answer, to press in HyPlug; beside a page it reads (no desk, so no
 date for a reminder) Bola offers nothing. Bola never rejects anyone or sends
 anything.
 
+Bola **searches and shortlists into a folder** (1.250.0): "find data engineers
+with Snowflake", "search for SAP FICO consultants in Penang" or "shortlist
+finance controllers into my Q1 Finance folder" gets, after a short answer, a
+search the AI wrote for HyPlug's own advanced search (a boolean of the titles,
+skills and tools said, and a place; years of experience are no filter, and
+Bola says so), kept by Go as a `search` offer (one per answer; none for a
+question asking to export). The app runs it as the recruiter through the
+Candidates page's search (`candidates:read`, row-level security), so only
+those they may see are found: "Found 23; top 10:" with each name opening the
+record, their title and company and why (the CV's matched words), **Open in
+search** (the Candidates page with the same boolean and place, by words) and
+**Save to folder** (`folders:use`): a new folder with Bola's suggested name,
+or one of theirs (shared ones too; the one named is chosen), and the top 10,
+20 or all found up to 50. Only Save calls the folders endpoints (create, then
+add; those in the folder already are skipped and counted), audited as the
+folders module audits; the offer is marked done with what was saved and the
+folder, which the chat remembers: "add Arif Rahman to that folder too" gets a
+`folder` offer (**Add to folder**) for him into the folder named, else the one
+saved to last, and later questions are told what was saved where. The search's
+words never go to the audit or logs. Without the AI, "search data engineer
+snowflake" runs the same card as a plain search of those words. Nothing is
+exported, downloaded or made a file; the chat lists at most 10.
+
 Bola **knows what's new** (1.235.0): a chat question that asks what is new
 ("what's new on Bola?", "any new features?", "latest updates") takes HyPlug's
 What's new list along (the one the app is built with, newest first, at most
@@ -1680,6 +1713,43 @@ for each of their jobs, with **Score fit** / **Score again**.
   client turned down** before, for any of its jobs, has a red tag with that
   job, the month and the client's reason. Each shows when their profile last
   changed.
+  **Level and job function** (1.252.0): the ranking reads the seniority of the
+  job's title and each candidate's current title (English and Malay: Pengurus,
+  Pengarah Urusan, Eksekutif Kanan...) and their job function (finance, IT,
+  sales, HR...): someone two or more levels away, or in another function, is
+  moved down, with a note why ("Far more senior and another job function:
+  Managing Director for a SAP FICO Business Analyst role"), so a Managing
+  Director whose CV mentions SAP does not rank near the top for an SAP FICO
+  analyst, with or without the AI; general management counts as any function
+  at director level. The AI scope check weighs level and function first and
+  adds one line on them; those it scored under 40 fold under **Not a fit (N)**
+  with its reason, out of the tabs.
+- **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
+  profile made from a CV by any route, or a new main CV, is queued; a few
+  minutes later (once its text and meaning are read) the AI scope check reads
+  it against its closest open jobs (up to 10 a profile, shortlisted by meaning
+  and the job's words, level and function guard applied), as a lean scope
+  check (no JD notes, job text up to 8,000 characters). Each new or changed
+  open job (the hourly match watch notices its text changed) has its top 20
+  possible candidates read the same way, as soon as there is room (a job
+  opened while it was off is checked once it is on); jobs open before 1.252.0
+  are only noted, not checked, until their text changes. Both share the scope check's storage, so their readings
+  show under Possible candidates, and a pair of job text and CV text is read
+  once, manually or by itself (`match_pair_check`; the job's text being its
+  title, description and ad: a client renamed or a new place is no new check;
+  a job cut short by the day's cap is finished at a later hour; the pairs of
+  an AI answer that failed are checked again and not counted). Runs that
+  could spend the cap at once take turns (a lock per company), and runs that
+  raced leave one queued. A fit of 70 or more is a
+  match alert like a strong match by meaning; the AI's reading overrides the
+  meaning ranking. **Settings › AI provider › Checking new CVs** (owners and
+  admins, `matching:manage`): on by default, at most 200 pairs in 24 hours
+  (0-5,000). Nothing is queued without an AI provider, past the daily cap or
+  over the month's AI limit (the meaning ranking stays). Salary lines are
+  taken out of the job and CV text before the AI reads them (in what a job
+  needs, only lines with money or a salary figure: "compensation and benefits
+  experience of 5+ years" stays); the audit holds counts only. The AI weighs
+  three or more levels away as not a fit, two below as a stretch (40-60).
 
 ## 1, 2. Companies and contacts
 

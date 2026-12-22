@@ -127,6 +127,14 @@ func JobText(j Job) (text string, ok bool) {
 	return clip(b.String(), maxJobText), ok
 }
 
+// JobVersion identifies what a job asks for, for the AI's automatic check
+// (1.252.0): its title, description and ad, without salary. The client's
+// name, the place or the work type changing is not a new job to check.
+func JobVersion(j Job) string {
+	parts := []string{j.Title, redact.WithoutSalary(trimmed(j.Description)), trimmed(j.AdTitle), redact.WithoutSalary(trimmed(j.AdText))}
+	return Hash(strings.Join(parts, "\x00"))
+}
+
 // Hash identifies a job text, to tell when a score's job has changed since.
 func Hash(text string) string {
 	sum := sha256.Sum256([]byte(text))

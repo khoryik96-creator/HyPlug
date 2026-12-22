@@ -30,8 +30,9 @@ const (
 	watchAgain  = 50 * time.Minute // a job is checked again after this
 )
 
-// WatchedJob is an open or on-hold job and its owner ("" when none).
-type WatchedJob struct{ ID, OwnerID string }
+// WatchedJob is an open or on-hold job, its owner ("" when none) and its
+// status (open, on_hold).
+type WatchedJob struct{ ID, OwnerID, Status string }
 
 // Watch is what the hourly check reads from other modules, in the
 // caller's transaction. Nil: no check.
@@ -74,6 +75,7 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 // dueJob is a job to check and who it is checked as.
 type dueJob struct {
 	id    string
+	open  bool // open, not on hold: the AI checks its top possible candidates by itself (1.252.0)
 	as    authz.Principal
 	since *time.Time // its first full check (nil: this is it, and who is found is noted with no alert)
 }
@@ -114,7 +116,7 @@ func (s *Service) watch(ctx context.Context, job jobqueue.Job) error {
 				skipped = append(skipped, j.ID)
 				continue
 			}
-			due = append(due, dueJob{id: j.ID, as: p, since: baselined[j.ID]})
+			due = append(due, dueJob{id: j.ID, open: j.Status == "open", as: p, since: baselined[j.ID]})
 		}
 		for _, id := range skipped {
 			if err := store.New(tx).MarkWatched(ctx, store.MarkWatchedParams{JobID: id}); err != nil {
@@ -164,6 +166,9 @@ func (s *Service) watchJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 		// No text to match on, or the job is being read by meaning:
 		// checked again in an hour, its first full check still to come.
 		return q.MarkWatched(ctx, store.MarkWatchedParams{JobID: d.id})
+	}
+	if err := s.autoCheckJob(ctx, tx, d); err != nil {
+		return err
 	}
 	if found := Alertable(possible.Items); len(found) > 0 {
 		arrived, err := s.watcher.Arrived(ctx, tx, found)
@@ -219,17 +224,29 @@ func DueForWatch(jobs []WatchedJob, checked map[string]time.Time, now time.Time,
 	return out[:min(len(out), limit)]
 }
 
+// StrongFit is the AI's score from which a checked candidate is worth an
+// alert (1.252.0).
+const StrongFit = 70
+
+// farOff: the level and function guard pushed them well down (three or
+// more levels from the job, or another job function), not just a step or two.
+func farOff(it Suggestion) bool { return it.Mismatch != nil && it.pushed < levelTwoAway }
+
 // Alertable is who of a job's possible candidates is worth telling the
-// owner about: found by meaning as a strong or good match, or checked by
-// the AI as a strong fit; not anyone the client turned down before.
+// owner about: checked by the AI as a strong fit (70 or more), or, not
+// checked, found by meaning as a strong or good match at the job's level and
+// function (not three or more levels away, nor another function); not
+// anyone the client turned down before. The AI's reading
+// stands over meaning's: someone it judged under 70 is not alerted.
 func Alertable(items []Suggestion) []string {
 	out := []string{}
 	for _, it := range items {
 		if it.TurnedDown != nil {
 			continue
 		}
-		byMeaning := it.Why != nil && (it.Why.Strength == api.MeaningWhyStrengthStrong || it.Why.Strength == api.MeaningWhyStrengthGood)
-		byAI := it.Scope != nil && it.Scope.Verdict == string(api.TalentVerdictStrong)
+		byMeaning := it.Scope == nil && !farOff(it) && it.Why != nil &&
+			(it.Why.Strength == api.MeaningWhyStrengthStrong || it.Why.Strength == api.MeaningWhyStrengthGood)
+		byAI := it.Scope != nil && it.Scope.Fit >= StrongFit
 		if byMeaning || byAI {
 			out = append(out, it.CandidateID)
 		}

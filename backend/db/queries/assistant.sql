@@ -78,12 +78,14 @@ DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id =
 -- Bola never exports) and who "Candidate n" is in it (Bola's proposals name
 -- labels: only those of its people are kept, 1.232.0).
 -- name: QueuedAnswer :one
-SELECT subject_type, people FROM assistant_answer WHERE id = @id AND status = 'queued';
+SELECT subject_type, people, question FROM assistant_answer WHERE id = @id AND status = 'queued';
 
--- One of Bola's offers on your own chat answer, marked done once (1.232.0).
+-- One of Bola's offers on your own chat answer, marked done once (1.232.0),
+-- with the folder a search or folder offer saved to (1.250.0).
 -- name: MarkActionDone :one
 UPDATE assistant_answer
-SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text], (actions -> @idx::int) || jsonb_build_object('done', @said::text))
+SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],
+  (actions -> @idx::int) || jsonb_strip_nulls(jsonb_build_object('done', @said::text, 'folderId', sqlc.narg(folder_id)::text)))
 WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat'
   AND @idx::int < jsonb_array_length(actions) AND (actions -> @idx::int) -> 'done' IS NULL
 RETURNING *;

@@ -61,11 +61,13 @@ export function PossibleRow({ s, showLevel, canAdd, canMark, busy, onAdd, onNotF
         </div>
         {s.scope ? (
           <ul className="pc-points">
+            {s.scope.line && <li className="pc-line">{s.scope.line}</li>}
             {s.scope.reasons.slice(0, 3).map((r) => <li key={r}>{r}</li>)}
             {s.scope.gaps.slice(0, 2).map((g) => <li key={g} className="pc-gap"><span className="visually-hidden">Missing: </span>{g}</li>)}
           </ul>
         ) : (
           <>
+            {s.mismatch && <p className="pc-mismatch">{s.mismatch}</p>}
             {s.why && <WhyLine why={s.why} showLevel={showLevel} showWords={false} />}
             {words.length > 0 && (
               <div className="suggestion-words" aria-label="Matched words">

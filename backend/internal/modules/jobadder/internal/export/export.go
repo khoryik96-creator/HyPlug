@@ -45,6 +45,9 @@ type Part struct {
 	Last  int64 `json:"last"`
 	Files int64 `json:"files"`
 	Bytes int64 `json:"bytes"`
+	// Digest is ObjectsDigest of its objects list (MigratorX 2026.12 on;
+	// empty in older exports): what Send to HyPlug knows a part by.
+	Digest string `json:"digest,omitempty"`
 }
 
 // Manifest is an export's manifest ZIP, open.

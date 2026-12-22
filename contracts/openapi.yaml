@@ -288,10 +288,38 @@ x-error-codes:
     module: jobadder
     status: 409
     description: 'This JobAdder person is in HyPlug already (brought in before). details: candidateId.'
+  JOBADDER_CONTACTS_NOT_SORTED:
+    module: jobadder
+    status: 422
+    description: 'A release with contact buckets was asked for, but the contacts it would make live are not sorted: sort the contacts first (or release every contact).'
   JOBADDER_NOTHING_TO_BRING:
     module: jobadder
     status: 422
     description: 'No one to bring in: the people chosen were all brought in already, or none match the search and filter.'
+  JOBADDER_TRANSFER_BAD_FILE:
+    module: jobadder
+    status: 422
+    description: 'The file sent is not what MigratorX said it is (another size or checksum, not a part of an export, or an export made by a MigratorX too old to send): it was not kept.'
+  JOBADDER_TRANSFER_BUSY:
+    module: jobadder
+    status: 409
+    description: 'A JobAdder import, sorting or release is queued or running: wait for it to finish.'
+  JOBADDER_TRANSFER_DISK_FULL:
+    module: jobadder
+    status: 507
+    description: 'The server has too little free space for this file. details: freeBytes.'
+  JOBADDER_TRANSFER_INCOMPLETE:
+    module: jobadder
+    status: 422
+    description: 'Not every file of the export is here yet. details: missing (how many).'
+  JOBADDER_TRANSFER_OFF:
+    module: jobadder
+    status: 409
+    description: This server keeps no folder for exports sent from MigratorX (HP_JOBADDER_TRANSFER_DIR is not set).
+  JOBADDER_TRANSFER_OFFSET:
+    module: jobadder
+    status: 409
+    description: 'This piece of the file does not start where HyPlug''s copy ends. details: received (the bytes HyPlug holds), to go on from there.'
   JOB_AD_BLIND_AI_OFF:
     module: jobs
     status: 409
@@ -8796,6 +8824,195 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/jobadder/transfer:
+    get:
+      operationId: getJobadderTransfer
+      tags: ["jobadder"]
+      summary: "Settings › JobAdder import: the Send to HyPlug codes, what MigratorX sent, and the runs"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderTransfer'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    delete:
+      operationId: deleteJobadderTransferFiles
+      tags: ["jobadder"]
+      summary: "Delete the export MigratorX sent (once the migration is done): what was imported stays"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: A run is queued or running (JOBADDER_TRANSFER_BUSY).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/codes:
+    post:
+      operationId: createJobadderTransferCode
+      tags: ["jobadder"]
+      summary: "Make a Send to HyPlug code for MigratorX (shown once; it may only send the export, for 30 days)"
+      x-permission: jobadder.transfer:manage
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderTransferCodeCreated'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/jobadder/transfer/codes/{codeId}:
+    parameters:
+      - name: codeId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^jxc_[0-9a-hjkmnp-tv-z]{26}$'}
+    delete:
+      operationId: revokeJobadderTransferCode
+      tags: ["jobadder"]
+      summary: Revoke a Send to HyPlug code (it stops working at once)
+      x-permission: jobadder.transfer:manage
+      responses:
+        '204': {description: Revoked}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/jobadder/transfer/runs:
+    post:
+      operationId: startJobadderTransferRun
+      tags: ["jobadder"]
+      summary: "Import the newest export sent, sort the archive's contacts, or make live what the archive holds, on the job queue"
+      description: >
+        import: the newest export MigratorX sent in full, into the archive (companies, contacts, jobs and placements held there until a release; people are always only in the archive until brought in). score_contacts: every archive contact not yet live scored and put in a bucket (keep, check, moved, dead). release: what is held made live, with only the contacts of the buckets given (none given: every contact).
+
+      x-permission: jobadder.transfer:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderTransferRunIn'}
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderTransferRun'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: A run is queued or running, or transfers are off on this server (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: No export sent in full yet (JOBADDER_TRANSFER_INCOMPLETE), or a release with buckets while no contact is sorted (JOBADDER_CONTACTS_NOT_SORTED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/session:
+    get:
+      operationId: getJobadderTransferSession
+      tags: ["jobadder"]
+      summary: "MigratorX: what HyPlug holds of what it sent (so only the rest is sent), the size of a piece, and the newest run"
+      x-permission: jobadder.transfer:send
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderTransferSession'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Transfers are off on this server (JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/uploads:
+    post:
+      operationId: uploadJobadderTransferPiece
+      tags: ["jobadder"]
+      summary: "MigratorX: one piece of an export file (a part or the manifest), from where HyPlug's copy ends"
+      description: >
+        A file is sent in pieces of at most chunkBytes (the session's), each starting at offset = the bytes HyPlug holds of it, so a send cut short goes on where it stopped. Once whole, the file is checked (a part: its objects list's digest, range and every object's SHA-256; a manifest: its SHA-256 and format) and kept, or refused and dropped. A file HyPlug holds whole already is answered as it is.
+
+      x-permission: jobadder.transfer:send
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind, digest, size, offset, chunk]
+              properties:
+                kind: {$ref: '#/components/schemas/JobadderTransferFileKind'}
+                digest: {type: string, pattern: '^[0-9a-f]{64}$', description: "A part: the SHA-256 of its objects list (one line per object: ordinal, id, sha256, bytes). A manifest: the SHA-256 of the file."}
+                size: {type: integer, format: int64, minimum: 1}
+                offset: {type: integer, format: int64, minimum: 0}
+                first: {type: integer, format: int64, minimum: 1, description: "A part: its first object's ordinal."}
+                last: {type: integer, format: int64, minimum: 1, description: "A part: its last object's ordinal."}
+                files: {type: integer, format: int64, minimum: 1, description: "A part: how many objects it holds."}
+                chunk: {type: string, format: binary, description: "The bytes from offset (sent last)."}
+      responses:
+        '200':
+          description: The file as HyPlug holds it now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderTransferFile'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: The piece does not start where HyPlug's copy ends, or transfers are off (JOBADDER_TRANSFER_OFFSET, JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: The file is not what was said (JOBADDER_TRANSFER_BAD_FILE).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '507':
+          description: Too little free space (JOBADDER_TRANSFER_DISK_FULL).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/jobadder/transfer/imports:
+    post:
+      operationId: startJobadderTransferImport
+      tags: ["jobadder"]
+      summary: "MigratorX: import the export it sent (its manifest and every part it lists), on the job queue"
+      x-permission: jobadder.transfer:send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JobadderTransferImportIn'}
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobadderTransferRun'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: A run is queued or running, or transfers are off (JOBADDER_TRANSFER_BUSY, JOBADDER_TRANSFER_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: The manifest or a part it lists is not here whole (JOBADDER_TRANSFER_INCOMPLETE), or it is too old to send (JOBADDER_TRANSFER_BAD_FILE).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/jobs/export:
     get:
       operationId: exportJobs
@@ -10277,6 +10494,43 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/MatchingUnavailable'}
         '429': {$ref: '#/components/responses/MatchingLimitReached'}
+  /v1/matches/auto-check:
+    get:
+      operationId: getMatchAutoCheck
+      tags: [matching]
+      summary: Whether the AI checks new CVs against the open jobs by itself, and its daily cap
+      x-permission: matching:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatchAutoCheck'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      operationId: putMatchAutoCheck
+      tags: [matching]
+      summary: Turn the AI's automatic check of new CVs against open jobs on or off, and set its daily cap
+      description: >
+        On (the default), a profile made from a CV (any way), or a candidate's new CV, is checked by the AI against the open jobs closest to it by meaning and words (at most 10), and a newly opened job, or one whose description changed, has its top 20 possible candidates checked. Each candidate and job pair is checked once for the same CV and job text, at most dailyPairs pairs a day; nothing is sent once the AI limit is reached, nor without an AI provider.
+
+      x-permission: matching:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MatchAutoCheckUpdate'}
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatchAutoCheck'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/matches/dismissals:
     put:
       operationId: dismissPossibleCandidate
@@ -13205,6 +13459,8 @@ components:
         - interviews:read
         - interviews:schedule
         - jobadder.cv_check:manage
+        - jobadder.transfer:manage
+        - jobadder.transfer:send
         - jobs.documents:delete
         - jobs.salary:read
         - jobs.salary:update
@@ -13217,6 +13473,7 @@ components:
         - leads:read
         - market:read
         - matching:create
+        - matching:manage
         - matching:read
         - notes.activity:read
         - notes.sensitive:read
@@ -13320,7 +13577,14 @@ components:
         - INTERVIEW_PREP_NOT_WRITTEN
         - INTERVIEW_PREP_TOO_LITTLE
         - JOBADDER_ALREADY_BROUGHT
+        - JOBADDER_CONTACTS_NOT_SORTED
         - JOBADDER_NOTHING_TO_BRING
+        - JOBADDER_TRANSFER_BAD_FILE
+        - JOBADDER_TRANSFER_BUSY
+        - JOBADDER_TRANSFER_DISK_FULL
+        - JOBADDER_TRANSFER_INCOMPLETE
+        - JOBADDER_TRANSFER_OFF
+        - JOBADDER_TRANSFER_OFFSET
         - JOB_AD_BLIND_AI_OFF
         - JOB_AD_BLIND_TOO_SHORT
         - JOB_AD_NOT_PUBLISHABLE
@@ -13485,6 +13749,7 @@ components:
         - jobadder.cv_extracted
         - jobadder.cv_read
         - jobadder.cv_read_done
+        - jobadder.transfer_run
         - lead_morning.search
         - lead_people.find
         - lead_run.search
@@ -13492,6 +13757,7 @@ components:
         - lead_source.check
         - lead_titles.suggest
         - lead_titles.suggested
+        - match.auto_profiles
         - match.score
         - match.scored
         - match.watch
@@ -14096,29 +14362,42 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
 
-      enum: [note, remind, move, remind_me]
+      enum: [note, remind, move, remind_me, search, folder]
+    AssistantSearch:
+      type: object
+      additionalProperties: false
+      description: >
+        Bola's search (1.250.0): the advanced search's boolean and place, as the Candidates page takes them. Run as the recruiter, so only those they may see are found; never kept with the audit or in logs.
+
+      properties:
+        boolean: {type: string, maxLength: 1000, description: "AND, OR, NOT, ( ), \"phrases\", word*: the titles, skills and tools asked for."}
+        location: {type: string, maxLength: 100, description: "Part of where they are, when a place was asked for."}
     AssistantAction:
       type: object
       additionalProperties: false
       required: [kind, label, candidateId, text]
       properties:
         kind: {$ref: '#/components/schemas/AssistantActionKind'}
-        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me)."}
-        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me."}
-        text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty)."}
+        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me and search)."}
+        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me and search."}
+        text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them (\"Data engineers – Snowflake\")."}
         due: {type: string, format: date, description: "remind, remind_me: the day of the reminder."}
         at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job."}
+        search: {$ref: '#/components/schemas/AssistantSearch'}
+        folder: {type: string, maxLength: 100, description: "search, folder: a folder of theirs the recruiter named (\"my Q1 Finance folder\"); left out: none named."}
         done: {type: string, maxLength: 120, description: "Set once pressed and done: what was done (\"Note added\", \"Moved to Offer on Finance Manager\")."}
+        folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "search, folder: the folder they were saved to, once done (1.250.0): \"that folder\" in this chat."}
     AssistantActionDone:
       type: object
       additionalProperties: false
       required: [said]
       properties:
         said: {type: string, minLength: 1, maxLength: 120, description: "What was done, as the card says it."}
+        folderId: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "A search or folder offer: the folder saved to (1.250.0); ignored for other offers."}
     AssistantProposal:
       type: object
       additionalProperties: false
@@ -14131,6 +14410,8 @@ components:
         at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         stage: {type: string, maxLength: 80}
         job: {type: string, maxLength: 200}
+        search: {$ref: '#/components/schemas/AssistantSearch'}
+        folder: {type: string, maxLength: 100}
     AssistantPerson:
       type: object
       required: [label, candidateId, name]
@@ -22011,6 +22292,120 @@ components:
           maxItems: 20
           items: {$ref: '#/components/schemas/AiAnswer'}
         aiChecksSaved: {type: integer, minimum: 0, maximum: 3}
+    JobadderTransferFileKind:
+      type: string
+      enum: [part, manifest]
+    JobadderTransferAction:
+      type: string
+      description: "import: the newest export sent, into the archive (held). score_contacts: the archive's contacts scored and put in buckets. release: what is held made live."
+      enum: [import, score_contacts, release]
+    JobadderContactBucket:
+      type: string
+      enum: [keep, check, moved, dead]
+    JobadderTransferRunStatus:
+      type: string
+      enum: [queued, running, done, failed]
+    JobadderTransferRun:
+      type: object
+      required: [id, action, status, progress, summary, error, createdAt, startedAt, finishedAt]
+      properties:
+        id: {type: string, pattern: '^jxr_[0-9a-hjkmnp-tv-z]{26}$'}
+        action: {$ref: '#/components/schemas/JobadderTransferAction'}
+        status: {$ref: '#/components/schemas/JobadderTransferRunStatus'}
+        buckets:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderContactBucket'}
+          description: "A release's contact buckets (none: every contact)."
+        progress: {type: string, description: "The step it is on, in plain words (\"Importing people…\")."}
+        summary:
+          type: object
+          additionalProperties: true
+          description: "What it did: numbers only (as the audit trail has them), never a value."
+        error: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time, nullable: true}
+        finishedAt: {type: string, format: date-time, nullable: true}
+    JobadderTransferRunIn:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {$ref: '#/components/schemas/JobadderTransferAction'}
+        buckets:
+          type: array
+          maxItems: 4
+          items: {$ref: '#/components/schemas/JobadderContactBucket'}
+          description: "release only: the contacts' buckets made live (none: every contact)."
+    JobadderTransferRunJob:
+      type: object
+      additionalProperties: false
+      required: [runId]
+      properties:
+        runId: {type: string}
+    JobadderTransferImportIn:
+      type: object
+      additionalProperties: false
+      required: [manifest]
+      properties:
+        manifest: {type: string, pattern: '^[0-9a-f]{64}$', description: "The manifest's digest (the SHA-256 of the file)."}
+    JobadderTransferFile:
+      type: object
+      required: [kind, digest, size, received, complete]
+      properties:
+        kind: {$ref: '#/components/schemas/JobadderTransferFileKind'}
+        digest: {type: string}
+        size: {type: integer, format: int64}
+        received: {type: integer, format: int64, description: The bytes HyPlug holds of it.}
+        complete: {type: boolean, description: Whole and checked.}
+    JobadderTransferSession:
+      type: object
+      required: [chunkBytes, freeBytes, files, run]
+      properties:
+        chunkBytes: {type: integer, format: int64, description: The largest piece a file may be sent in.}
+        freeBytes: {type: integer, format: int64, description: "Free space where exports are kept (-1: unknown)."}
+        files:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderTransferFile'}
+        run: {allOf: [{$ref: '#/components/schemas/JobadderTransferRun'}], nullable: true}
+    JobadderTransferCode:
+      type: object
+      required: [id, prefix, createdAt, createdByName, expiresAt, lastUsedAt]
+      properties:
+        id: {type: string, pattern: '^jxc_[0-9a-hjkmnp-tv-z]{26}$'}
+        prefix: {type: string, description: "The code's first characters, to recognise it (hpjx_3f9a)."}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string, nullable: true}
+        expiresAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time, nullable: true, description: To the minute.}
+    JobadderTransferCodeCreated:
+      type: object
+      required: [code, item]
+      properties:
+        code: {type: string, description: "Paste it into MigratorX's Send to HyPlug. Shown only now."}
+        item: {$ref: '#/components/schemas/JobadderTransferCode'}
+    JobadderTransfer:
+      type: object
+      required: [enabled, address, codes, parts, partsBytes, manifests, newestExport, freeBytes, holding, runs]
+      properties:
+        enabled: {type: boolean, description: "This server keeps exports sent from MigratorX (HP_JOBADDER_TRANSFER_DIR set)."}
+        address: {type: string, description: "The address MigratorX sends to (HP_PUBLIC_URL)."}
+        codes:
+          type: array
+          items: {$ref: '#/components/schemas/JobadderTransferCode'}
+        parts: {type: integer, description: Object parts kept whole.}
+        partsBytes: {type: integer, format: int64, description: "The bytes of every file kept (parts and manifests, whole or not)."}
+        manifests: {type: integer, description: Manifests kept whole.}
+        newestExport:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest manifest kept whole was made in MigratorX.
+        freeBytes: {type: integer, format: int64, description: "Free space where exports are kept (-1: unknown)."}
+        holding: {type: boolean, description: "The archive holds companies, contacts, jobs and placements until a release."}
+        runs:
+          type: array
+          description: The newest runs first (at most 10).
+          items: {$ref: '#/components/schemas/JobadderTransferRun'}
     BlindRewriteId:
       type: string
       pattern: '^jbr_[0-9a-hjkmnp-tv-z]{26}$'
@@ -23532,6 +23927,7 @@ components:
         searchId: {$ref: '#/components/schemas/TalentSearchId'}
         requirements: {type: string, maxLength: 24000, description: "The JD (without salary), or the boolean and filters when there is none."}
         strict: {type: boolean}
+        lean: {type: boolean, default: false, description: "Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean."}
         candidates: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/TalentCandidate'}}
         ai:
           allOf: [{$ref: '#/components/schemas/AiAccess'}]
@@ -23546,6 +23942,11 @@ components:
         verdict: {$ref: '#/components/schemas/TalentVerdict'}
         reasons: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/TalentNote'}}
         gaps: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/TalentNote'}}
+        line:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: 'One line on their level and job function against the job''s, e.g. "Too senior: managing director for a business analyst role".'
     TalentNote: {type: string, maxLength: 400, description: "A reason or a gap, in a sentence."}
     TalentRequirement: {type: string, maxLength: 200, description: "A must-have or nice-to-have the AI read in the job."}
     TalentRankedJob:
@@ -23692,6 +24093,12 @@ components:
           allOf: [{$ref: '#/components/schemas/ClientTurnedDown'}]
           nullable: true
         cvUpdatedAt: {type: string, format: date-time, nullable: true, description: "When their profile last changed."}
+        mismatch:
+          type: string
+          nullable: true
+          description: >
+            Why they were pushed down the list, with no AI: their level (read from their current title) is two or more away from the job's, or their job function clearly differs, e.g. "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).
+
     ScopeResult:
       type: object
       required: [fit, verdict, reasons, gaps, checkedAt]
@@ -23700,6 +24107,7 @@ components:
         verdict: {$ref: '#/components/schemas/TalentVerdict'}
         reasons: {type: array, items: {type: string}}
         gaps: {type: array, items: {type: string}}
+        line: {type: string, nullable: true, description: "The AI's one line on their level and job function against the job's (null from checks before 1.252.0)."}
         checkedAt: {type: string, format: date-time}
     ClientTurnedDown:
       type: object
@@ -23738,6 +24146,30 @@ components:
       properties:
         sent: {type: integer, minimum: 0, description: "Candidates sent to the AI (fewer than asked when fewer are left)."}
         batches: {type: integer, minimum: 0}
+    MatchAutoCheck:
+      type: object
+      required: [enabled, dailyPairs, checkedToday, aiOn, version, updatedAt]
+      properties:
+        enabled: {type: boolean, description: "Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."}
+        dailyPairs: {type: integer, minimum: 0, maximum: 5000, description: "The most candidate and job pairs it checks in a day (the last 24 hours)."}
+        checkedToday: {type: integer, minimum: 0, description: "Pairs it checked by itself in the last 24 hours."}
+        aiOn: {type: boolean, description: "Whether an AI provider is set up (without one nothing is checked)."}
+        version: {type: integer, description: "0 until first saved."}
+        updatedAt: {type: string, format: date-time, nullable: true}
+    MatchAutoCheckUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled, dailyPairs, version]
+      properties:
+        enabled: {type: boolean}
+        dailyPairs: {type: integer, minimum: 0, maximum: 5000}
+        version: {type: integer, minimum: 0, description: The version you loaded (0 before first saved).}
+    MatchAutoProfilesJob:
+      type: object
+      additionalProperties: false
+      required: [run]
+      properties:
+        run: {type: string, enum: [profiles], description: "What to check: the profiles waiting (one job per company at a time)."}
     DismissalRequest:
       type: object
       additionalProperties: false
@@ -27398,6 +27830,16 @@ x-permissions:
     description: 'Read the JobAdder archive''s résumés with HyPlug''s CV reader before anyone is brought in, and review what they fix (1.206.0): JobAdder''s names, titles, employers and locations set beside the CV''s.'
     sensitive: false
     roles: [owner, admin]
+  jobadder.transfer:manage:
+    module: jobadder
+    description: 'Settings › JobAdder import: make and revoke Send to HyPlug codes for MigratorX, see what it sent, and run the import, the contacts'' sorting and the release on the job queue.'
+    sensitive: false
+    roles: [owner, admin]
+  jobadder.transfer:send:
+    module: jobadder
+    description: 'Upload MigratorX''s export and ask for its import: all a Send to HyPlug code made in Settings › JobAdder import may do (owners and admins may too, as they may manage the import).'
+    sensitive: false
+    roles: [owner, admin]
   jobs.documents:delete:
     module: jobs
     description: Delete the job descriptions kept with a job (give it to the people you trust).
@@ -27458,6 +27900,11 @@ x-permissions:
     description: Ask the AI to score how well candidates fit their jobs (uses the AI allowance).
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
+  matching:manage:
+    module: matching
+    description: Turn the AI's automatic check of new CVs against open jobs on or off, and set how many it checks a day (Settings › AI).
+    sensitive: false
+    roles: [owner, admin]
   matching:read:
     module: matching
     description: See fit scores and their reasons (which quote candidates' CVs) on applications.
@@ -28162,6 +28609,12 @@ x-jobs:
     payload: JobadderCvReadDoneJob
     priority: low
     description: 'Keep what was read (only values quoted in the résumé) and sort each field against JobAdder''s: fixed from the CV, flagged, or left (Go worker).'
+  jobadder.transfer_run:
+    module: jobadder
+    queue: core
+    payload: JobadderTransferRunJob
+    priority: low
+    description: 'Run what was asked in Settings › JobAdder import or by MigratorX (1.250.0): import the export sent (into the archive, held until released), sort the contacts, or release what is held (Go worker; hours for a whole account, its lease kept).'
   lead_morning.search:
     module: leads
     queue: core
@@ -28207,6 +28660,13 @@ x-jobs:
     payload: LeadTitlesSuggestedJob
     priority: high
     description: Keep the AI's suggested titles for Lead finder and count the tokens used (Go worker).
+  match.auto_profiles:
+    module: matching
+    queue: core
+    payload: MatchAutoProfilesJob
+    priority: low
+    description: |
+      Check new profiles against the open jobs (1.252.0): each candidate whose CV was read a few minutes ago (a new profile, or a new CV) is compared with the company's open jobs by meaning and words, and the closest jobs, at most 10, are sent to the AI with them, one AI candidate search per job (as the job's scope check), unless the AI has checked that pair from the same CV and job text, the setting is off, today's cap or the AI limit is reached (Go worker).
   match.score:
     module: matching
     queue: ai

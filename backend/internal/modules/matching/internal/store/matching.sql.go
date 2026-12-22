@@ -31,6 +31,78 @@ func (q *Queries) AddMatchAlerts(ctx context.Context, arg AddMatchAlertsParams) 
 	return result.RowsAffected(), nil
 }
 
+const addPairCheck = `-- name: AddPairCheck :exec
+INSERT INTO match_pair_check (tenant_id, job_id, candidate_id, job_hash, cv_hash, automatic, search_id)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
+ON CONFLICT DO NOTHING
+`
+
+type AddPairCheckParams struct {
+	JobID       string
+	CandidateID string
+	JobHash     string
+	CvHash      string
+	Automatic   bool
+	SearchID    string
+}
+
+func (q *Queries) AddPairCheck(ctx context.Context, arg AddPairCheckParams) error {
+	_, err := q.db.Exec(ctx, addPairCheck,
+		arg.JobID,
+		arg.CandidateID,
+		arg.JobHash,
+		arg.CvHash,
+		arg.Automatic,
+		arg.SearchID,
+	)
+	return err
+}
+
+const autoJobHash = `-- name: AutoJobHash :many
+SELECT job_hash FROM match_auto_job WHERE job_id = $1
+`
+
+func (q *Queries) AutoJobHash(ctx context.Context, jobID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, autoJobHash, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_hash string
+		if err := rows.Scan(&job_hash); err != nil {
+			return nil, err
+		}
+		items = append(items, job_hash)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const autoPairsToday = `-- name: AutoPairsToday :one
+SELECT count(*)::int FROM match_pair_check WHERE automatic AND checked_at > now() - interval '24 hours'
+`
+
+// The pairs checked by themselves in the last 24 hours (the day's cap).
+func (q *Queries) AutoPairsToday(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, autoPairsToday)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const clearAutoProfiles = `-- name: ClearAutoProfiles :exec
+DELETE FROM match_auto_profile
+`
+
+func (q *Queries) ClearAutoProfiles(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearAutoProfiles)
+	return err
+}
+
 const deleteApplicationMatches = `-- name: DeleteApplicationMatches :exec
 DELETE FROM job_match WHERE application_id = ANY($1::text[])
 `
@@ -66,6 +138,46 @@ type DismissForJobParams struct {
 func (q *Queries) DismissForJob(ctx context.Context, arg DismissForJobParams) error {
 	_, err := q.db.Exec(ctx, dismissForJob, arg.JobID, arg.CandidateID, arg.Reason)
 	return err
+}
+
+const doneAutoProfiles = `-- name: DoneAutoProfiles :exec
+DELETE FROM match_auto_profile WHERE candidate_id = ANY($1::text[])
+`
+
+func (q *Queries) DoneAutoProfiles(ctx context.Context, candidateIds []string) error {
+	_, err := q.db.Exec(ctx, doneAutoProfiles, candidateIds)
+	return err
+}
+
+const dueAutoProfiles = `-- name: DueAutoProfiles :many
+SELECT candidate_id FROM match_auto_profile WHERE queued_at <= $1 ORDER BY queued_at, candidate_id LIMIT $2
+   FOR UPDATE SKIP LOCKED
+`
+
+type DueAutoProfilesParams struct {
+	Before   time.Time
+	RowLimit int32
+}
+
+// The candidates waiting at least that long, the longest first; and when the next one is due.
+func (q *Queries) DueAutoProfiles(ctx context.Context, arg DueAutoProfilesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, dueAutoProfiles, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var candidate_id string
+		if err := rows.Scan(&candidate_id); err != nil {
+			return nil, err
+		}
+		items = append(items, candidate_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const finishSearchWriting = `-- name: FinishSearchWriting :execrows
@@ -136,6 +248,54 @@ func (q *Queries) FinishTalentSearch(ctx context.Context, arg FinishTalentSearch
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const forgetPairChecks = `-- name: ForgetPairChecks :exec
+DELETE FROM match_pair_check WHERE search_id = $1
+`
+
+// The pairs an AI answer that failed was sent: not checked after all, and
+// not counted towards the day's cap.
+func (q *Queries) ForgetPairChecks(ctx context.Context, searchID string) error {
+	_, err := q.db.Exec(ctx, forgetPairChecks, searchID)
+	return err
+}
+
+const getAutoSetting = `-- name: GetAutoSetting :many
+SELECT enabled, daily_pairs, version, updated_at FROM match_auto_setting
+`
+
+type GetAutoSettingRow struct {
+	Enabled    bool
+	DailyPairs int32
+	Version    int32
+	UpdatedAt  time.Time
+}
+
+// The AI checks new profiles against open jobs by itself (1.252.0).
+func (q *Queries) GetAutoSetting(ctx context.Context) ([]GetAutoSettingRow, error) {
+	rows, err := q.db.Query(ctx, getAutoSetting)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetAutoSettingRow
+	for rows.Next() {
+		var i GetAutoSettingRow
+		if err := rows.Scan(
+			&i.Enabled,
+			&i.DailyPairs,
+			&i.Version,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getQueuedForUpdate = `-- name: GetQueuedForUpdate :one
@@ -221,6 +381,25 @@ func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch,
 		&i.FirstID,
 	)
 	return i, err
+}
+
+const insertAutoSetting = `-- name: InsertAutoSetting :execrows
+INSERT INTO match_auto_setting (tenant_id, enabled, daily_pairs, version, updated_by)
+VALUES (app_current_tenant(), $1, $2, 1, app_current_user())
+ON CONFLICT (tenant_id) DO NOTHING
+`
+
+type InsertAutoSettingParams struct {
+	Enabled    bool
+	DailyPairs int32
+}
+
+func (q *Queries) InsertAutoSetting(ctx context.Context, arg InsertAutoSettingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertAutoSetting, arg.Enabled, arg.DailyPairs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertMatch = `-- name: InsertMatch :one
@@ -682,6 +861,17 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 	return items, nil
 }
 
+const lockAutoCheck = `-- name: LockAutoCheck :exec
+SELECT pg_advisory_xact_lock(hashtextextended('match_auto:' || app_current_tenant(), 0))
+`
+
+// One automatic check at a time in a company: what it may still send today
+// is read and spent under this lock (held to the end of the transaction).
+func (q *Queries) LockAutoCheck(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAutoCheck)
+	return err
+}
+
 const lockTalentSearch = `-- name: LockTalentSearch :one
 SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
    FOR UPDATE
@@ -807,6 +997,77 @@ func (q *Queries) NewMatchAlerts(ctx context.Context, arg NewMatchAlertsParams) 
 	return items, nil
 }
 
+const nextAutoProfile = `-- name: NextAutoProfile :many
+SELECT queued_at FROM match_auto_profile ORDER BY queued_at LIMIT 1
+`
+
+func (q *Queries) NextAutoProfile(ctx context.Context) ([]time.Time, error) {
+	rows, err := q.db.Query(ctx, nextAutoProfile)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []time.Time
+	for rows.Next() {
+		var queued_at time.Time
+		if err := rows.Scan(&queued_at); err != nil {
+			return nil, err
+		}
+		items = append(items, queued_at)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pairChecksForJob = `-- name: PairChecksForJob :many
+SELECT candidate_id, job_hash, cv_hash FROM match_pair_check
+WHERE job_id = $1 AND candidate_id = ANY($2::text[])
+`
+
+type PairChecksForJobParams struct {
+	JobID        string
+	CandidateIds []string
+}
+
+type PairChecksForJobRow struct {
+	CandidateID string
+	JobHash     string
+	CvHash      string
+}
+
+// Every text version each of these candidates was checked from for a job.
+func (q *Queries) PairChecksForJob(ctx context.Context, arg PairChecksForJobParams) ([]PairChecksForJobRow, error) {
+	rows, err := q.db.Query(ctx, pairChecksForJob, arg.JobID, arg.CandidateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PairChecksForJobRow
+	for rows.Next() {
+		var i PairChecksForJobRow
+		if err := rows.Scan(&i.CandidateID, &i.JobHash, &i.CvHash); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const queueAutoProfile = `-- name: QueueAutoProfile :exec
+INSERT INTO match_auto_profile (tenant_id, candidate_id) VALUES (app_current_tenant(), $1)
+ON CONFLICT (tenant_id, candidate_id) DO UPDATE SET queued_at = now()
+`
+
+func (q *Queries) QueueAutoProfile(ctx context.Context, candidateID string) error {
+	_, err := q.db.Exec(ctx, queueAutoProfile, candidateID)
+	return err
+}
+
 const saveScore = `-- name: SaveScore :execrows
 UPDATE job_match
 SET status = $1, score = $2, summary = $3, reasons = $4, dropped = $5,
@@ -877,6 +1138,21 @@ func (q *Queries) SearchWritingForAnswer(ctx context.Context, id string) (Talent
 		&i.FinishedAt,
 	)
 	return i, err
+}
+
+const setAutoJobHash = `-- name: SetAutoJobHash :exec
+INSERT INTO match_auto_job (tenant_id, job_id, job_hash) VALUES (app_current_tenant(), $1, $2)
+ON CONFLICT (tenant_id, job_id) DO UPDATE SET job_hash = excluded.job_hash, checked_at = now()
+`
+
+type SetAutoJobHashParams struct {
+	JobID   string
+	JobHash string
+}
+
+func (q *Queries) SetAutoJobHash(ctx context.Context, arg SetAutoJobHashParams) error {
+	_, err := q.db.Exec(ctx, setAutoJobHash, arg.JobID, arg.JobHash)
+	return err
 }
 
 const talentSearchForAnswer = `-- name: TalentSearchForAnswer :one
@@ -973,6 +1249,26 @@ type UndismissForJobParams struct {
 
 func (q *Queries) UndismissForJob(ctx context.Context, arg UndismissForJobParams) (int64, error) {
 	result, err := q.db.Exec(ctx, undismissForJob, arg.JobID, arg.CandidateID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateAutoSetting = `-- name: UpdateAutoSetting :execrows
+UPDATE match_auto_setting SET enabled = $1, daily_pairs = $2, version = version + 1,
+  updated_by = app_current_user(), updated_at = now()
+WHERE version = $3
+`
+
+type UpdateAutoSettingParams struct {
+	Enabled    bool
+	DailyPairs int32
+	Version    int32
+}
+
+func (q *Queries) UpdateAutoSetting(ctx context.Context, arg UpdateAutoSettingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAutoSetting, arg.Enabled, arg.DailyPairs, arg.Version)
 	if err != nil {
 		return 0, err
 	}
