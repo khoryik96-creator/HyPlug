@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
+- Touches: extension/linkedin-companion (all its LinkedIn readers, a drill of made-up redesigns in its tests); remembering LinkedIn's number for a company (companies module, Find HR, Job leads, contact checks)
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
+
 ### Find HR on LinkedIn's newer People page, and no waiting rows on Today (1.254.1)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/today-no-waiting
