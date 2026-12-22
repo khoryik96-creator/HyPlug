@@ -28,6 +28,7 @@ class Q:
     def __init__(self) -> None:
         self.claims = 0
         self.completed: list[str] = []
+        self.running: ClaimedJob | None = None
 
     def claim_kinds(self, lease: int, kinds: list[str]) -> ClaimedJob | None:
         self.claims += 1
@@ -71,22 +72,56 @@ def test_sigterm_lets_the_running_job_finish_and_takes_no_other(monkeypatch: pyt
     assert q.claims == 1, "no new job is taken once stopping"
 
 
-def test_a_stopping_worker_waits_for_dictation_only() -> None:
+class Running:
+    """A slot's queue as wait_for sees it: the job it runs, and what was given back."""
+
+    def __init__(self, job: ClaimedJob) -> None:
+        self.running: ClaimedJob | None = job
+        self.given: list[str] = []
+
+    def give_back(self, job: ClaimedJob) -> bool:
+        self.given.append(job.id)
+        return True
+
+
+def test_a_stopping_worker_waits_for_dictation_then_a_little_for_the_rest() -> None:
     stop, release = threading.Event(), threading.Event()
     reading = threading.Thread(target=time.sleep, args=(0.5,))  # a piece of a call being read
     formatting = threading.Thread(target=release.wait, args=(30,), daemon=True)  # a CV, for minutes
-    reading.start()
-    formatting.start()
+    searching = threading.Thread(target=time.sleep, args=(0.2,), daemon=True)  # done within the grace
+    long_q = Running(ClaimedJob("job_cv", "ten_1", "document.format", {}, 1, 3, None))
+    short_q = Running(ClaimedJob("job_search", "ten_1", "meaning.search", {}, 1, 3, None))
+    for t in (reading, formatting, searching):
+        t.start()
     try:
         stop.set()  # SIGTERM
         began = time.monotonic()
-        worker.wait_for([formatting, reading], [reading], stop)
+        worker.wait_for([reading], [(formatting, long_q), (searching, short_q)], stop, grace_seconds=1.0)  # type: ignore[list-item]
         took = time.monotonic() - began
         assert not reading.is_alive(), "the piece being read is finished"
-        assert formatting.is_alive(), "the CV being formatted is left (taken again after its lease)"
-        assert took < 5, "seconds, not the minutes a CV takes: the app is down until the worker has gone"
+        assert long_q.given == ["job_cv"], (
+            "the CV still being formatted is given back: taken again at once, its attempt refunded"
+        )
+        assert short_q.given == [], "work done within the grace is not given back"
+        assert 0.9 < took < 5, (
+            "seconds, not the minutes a CV takes: the app is down until the worker has gone"
+        )
     finally:
         release.set()
+
+
+def test_a_slot_says_which_job_it_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    q, seen = Q(), []
+    stop = threading.Event()
+
+    def run(queue: Q, job: ClaimedJob, deps: Any, lease: int | None = None) -> None:
+        seen.append(queue.running)
+        stop.set()
+
+    monkeypatch.setattr(worker, "process", run)
+    worker.run_slot(q, None, load_config(DB), stop)  # type: ignore[arg-type]
+    assert seen == [JOB], "what a stopping worker would give back"
+    assert q.running is None, "none between jobs"
 
 
 def test_only_dictation_slots_keep_a_stopping_worker() -> None:

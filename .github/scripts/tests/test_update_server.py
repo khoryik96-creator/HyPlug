@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
@@ -22,7 +23,8 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 # docker records how it was called, and fails a step when asked to
 # (DOCKER_FAILS=build fails "docker compose ... build"); curl answers that
 # HyPlug is up. An AI worker runs when AI_RUNNING names its image, and the
-# update's build of it is AI_BUILT.
+# update's build of it is AI_BUILT. DOCKER_SLOW=stop takes a while to stop
+# it (the worker finishing the call it reads).
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
 case " $* " in
@@ -31,6 +33,7 @@ case " $* " in
   *" inspect -f {{.Config.Image}} c0ffee "*) echo deploy-ai-worker; exit 0 ;;
   *" image inspect -f {{.Id}} deploy-ai-worker "*) echo "${AI_BUILT:-}"; exit 0 ;;
 esac
+case " $* " in *" ${DOCKER_SLOW:-none} "*) sleep 2 ;; esac
 [ -n "${DOCKER_FAILS:-}" ] || exit 0
 case " $* " in *" $DOCKER_FAILS "*) echo "$DOCKER_FAILS failed" >&2; exit 17 ;; esac
 """
@@ -180,6 +183,55 @@ class UpdateToACommit(Server):
                          "left as it was, it keeps reading the call")
         self.assertEqual(self.update(AI_RUNNING="sha256:old"), ROUTINE_STEPS, "Docker says nothing: up as before")
         self.assertEqual(self.update(), ROUTINE_STEPS, "none running: up starts it")
+
+    CHANGED = {"AI_RUNNING": "sha256:old", "AI_BUILT": "sha256:new"}
+
+    def test_a_failed_restart_starts_the_stopped_ai_worker_again(self):
+        # Stopped on purpose, Docker would leave it stopped, even after a reboot.
+        self.update()
+        self.calls.unlink()
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, capture_output=True, text=True,
+                              env={**self.env, **self.CHANGED, "DOCKER_FAILS": "up"})
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.compose_steps(), ["build", "stop ai-worker", "up -d --remove-orphans", "stop ai-worker", "start ai-worker"])
+        self.assertIn("The AI worker was started again", done.stderr)
+        self.calls.unlink()
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, capture_output=True, text=True,
+                              env={**self.env, "AI_RUNNING": "sha256:same", "AI_BUILT": "sha256:same", "DOCKER_FAILS": "up"})
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(self.compose_steps(), ["build", "up -d --remove-orphans"], "one it did not stop is left be")
+
+    def stopping(self) -> subprocess.Popen[str]:
+        """An update under way, the AI worker being stopped (slowly)."""
+        self.update()
+        self.calls.unlink()
+        run = subprocess.Popen(["sh", "deploy/update-server.sh"], cwd=self.server, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True, env={**self.env, **self.CHANGED, "DOCKER_SLOW": "stop"})
+        for _ in range(100):
+            if "stop ai-worker" in self.docker_calls():
+                return run
+            time.sleep(0.05)
+        run.kill()
+        self.fail("the update never stopped the AI worker")
+
+    def test_a_dropped_connection_while_the_ai_worker_stops_does_not_leave_it_stopped(self):
+        # The button's SSH session dropping: SIGHUP to the whole session,
+        # and what the update prints goes nowhere any more.
+        run = self.stopping()
+        os.killpg(run.pid, signal.SIGHUP)
+        run.stdout.close()
+        run.stderr.close()
+        run.wait(30)
+        self.assertEqual(self.compose_steps()[:3], ["build", "stop ai-worker", "up -d --remove-orphans"],
+                         "the update goes on to the restart")
+
+    def test_an_update_stopped_while_the_ai_worker_stops_starts_it_again(self):
+        run = self.stopping()
+        os.kill(run.pid, signal.SIGTERM)
+        _, err = run.communicate(timeout=30)
+        self.assertEqual(run.returncode, 1, err)
+        self.assertEqual(self.compose_steps(), ["build", "stop ai-worker", "stop ai-worker", "start ai-worker"],
+                         "no restart begun, and the AI worker running again")
 
     def test_base_images_are_fetched_afresh_weekly_or_when_asked_not_at_every_update(self):
         # Fetching them at every update rebuilt and restarted the AI worker

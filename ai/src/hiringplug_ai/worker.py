@@ -182,6 +182,7 @@ def main() -> None:
         },
     )
     queues, slots = general_slots(config, deps, stop)
+    others = list(zip(slots, queues, strict=True))  # given back if still running at a stop
     # And some for dictation: someone waits for their words to appear.
     waited = []
     for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
@@ -192,7 +193,7 @@ def main() -> None:
     threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
     for t in slots + waited:
         t.start()
-    wait_for(slots + waited, waited, stop)
+    wait_for(waited, others, stop)
     log.info("worker stopped")
 
 
@@ -203,7 +204,8 @@ def general_slots(
     and one more for search by meaning, which only it reads: a recruiter's
     search is read at once, even while the other slots format CVs for
     minutes, and the background read-through never takes every slot.
-    Daemon threads: a stopping worker does not wait for them (wait_for)."""
+    Daemon threads: a stopping worker waits for them only a little, then
+    gives their jobs back (wait_for)."""
     n = config.concurrency
     queues = [queue(config.database_url, slot_id(config.worker_id, i, n)) for i in range(n)]
     slots = [
@@ -230,26 +232,55 @@ def general_slots(
     return queues, slots
 
 
-def wait_for(slots: list[threading.Thread], waited: list[threading.Thread], stop: threading.Event) -> None:
-    """Runs until stop is set, then waits for the slots in waited only (each
-    finishes the piece of a call it reads: someone waits for those words),
-    not for the others: a CV being formatted or a long AI call is left, and
-    another worker takes it again once its lease runs out, as when the worker
-    was killed. So an update that restarts the worker waits seconds for it,
-    not minutes (compose stops every changed container before starting any:
-    the app too)."""
-    while not stop.is_set() and any(t.is_alive() for t in slots):
+# How long a stopping worker waits for its other work (a CV being formatted,
+# an AI call) once the pieces of calls are read, before giving it back to the
+# queue: well within the stop grace period compose gives (deploy/).
+OTHERS_GRACE_SECONDS = 15.0
+
+
+def wait_for(
+    waited: list[threading.Thread],
+    others: list[tuple[threading.Thread, Queue]],
+    stop: threading.Event,
+    grace_seconds: float = OTHERS_GRACE_SECONDS,
+) -> None:
+    """Runs until stop is set (or every slot has ended), then waits for the
+    slots in waited (each finishes the piece of a call it reads: someone
+    waits for those words), and for the others (their queues beside them) up
+    to grace_seconds from the stop. A job still running then is given back
+    (Queue.give_back: its attempt refunded, taken again at once by the next
+    worker), not left to wait out its lease. So an update that restarts the
+    worker waits seconds for it, not minutes (compose stops every changed
+    container before starting any: the app too)."""
+    everything = waited + [t for t, _ in others]
+    while not stop.is_set() and any(t.is_alive() for t in everything):
         stop.wait(0.5)  # wakes for signals
+    until = time.monotonic() + grace_seconds
     for t in waited:
         while t.is_alive():
             t.join(timeout=0.5)
+    for t, _ in others:
+        t.join(timeout=max(0.0, until - time.monotonic()))
+    for t, q in others:
+        job = q.running
+        if not t.is_alive() or job is None:
+            continue
+        try:
+            given = q.give_back(job)
+        except psycopg.Error:
+            log.warning("a job could not be given back: it is taken again after its lease", exc_info=True)
+            continue
+        if given:
+            log.info(
+                "job given back to the queue as the worker stops", extra={"job_id": job.id, "kind": job.kind}
+            )
 
 
 def stop_on_signals(stop: threading.Event) -> None:
     """SIGTERM (docker stop, an update) or SIGINT sets stop: no slot takes a
     new job, and the worker stops once each dictation slot has finished the
-    piece of a call it reads (wait_for), within the stop grace period compose
-    gives (deploy/)."""
+    piece of a call it reads, and its other work is done or given back
+    (wait_for), within the stop grace period compose gives (deploy/)."""
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
 
@@ -362,7 +393,11 @@ def run_slot(
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue
-            process(queue, job, deps, lease)
+            queue.running = job
+            try:
+                process(queue, job, deps, lease)
+            finally:
+                queue.running = None
         except psycopg.OperationalError:
             log.exception("database unavailable; retrying shortly")
             queue.close()

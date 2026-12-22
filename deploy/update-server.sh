@@ -89,12 +89,35 @@ ai_image_changed() {
   built=$(docker image inspect -f '{{.Id}}' "$name" 2>/dev/null) || return 1
   [ -n "$running" ] && [ -n "$built" ] && [ "$built" != "$running" ]
 }
+# From here until "up" has started everything, the update is not left half
+# done: a lost connection (the button's SSH session dropping, which sends
+# SIGHUP, and then broken pipes for what is printed) no longer ends it, and
+# if it stops anyway (an error, Ctrl+C) an AI worker it stopped is started
+# again: stopped on purpose, Docker would leave it stopped, even after a
+# reboot.
+ai_stopped=no
+bring_back_ai() {
+  [ "$ai_stopped" = yes ] || return 0
+  compose stop ai-worker >/dev/null 2>&1 || true # still stopping: waits for it
+  compose start ai-worker >/dev/null 2>&1 || true
+}
+say() { echo "$@" 2>/dev/null || true; }
+trap '' HUP PIPE
+trap bring_back_ai EXIT
+trap 'exit 1' INT TERM
 if ai_image_changed; then
-  echo "Letting the AI worker finish reading the calls it has (HyPlug keeps running)..."
+  say "Letting the AI worker finish reading the calls it has (HyPlug keeps running)..."
+  ai_stopped=yes
   compose stop ai-worker
 fi
-echo "Restarting what changed..."
-compose up -d --remove-orphans
+say "Restarting what changed..."
+if ! compose up -d --remove-orphans; then
+  trap - EXIT
+  bring_back_ai
+  say "The restart failed: see the lines above. The AI worker was started again." >&2
+  exit 1
+fi
+trap - EXIT INT TERM HUP PIPE
 if [ "$fresh" = yes ]; then
   touch "$refreshed"
 fi
