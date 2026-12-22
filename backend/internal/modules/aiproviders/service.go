@@ -127,9 +127,13 @@ func (s *Service) Save(ctx context.Context, p authz.Principal, provider, model s
 		return State{}, apperr.New(api.ErrorCodeAIKEYSNOTSETUP,
 			"This server cannot store AI keys yet: ask whoever runs it to set HP_AI_KEYS_SECRET.")
 	}
-	model, key, err := CheckInput(provider, model, key)
+	model, key, keyProblem, err := CheckInput(provider, model, key)
 	if err != nil {
 		return State{}, err
+	}
+	if keyProblem != "" {
+		return State{}, apperr.New(api.ErrorCodeAIPROVIDERKEYFORMAT, keyProblem).
+			WithDetail("fields", apperr.FieldErrors{{Field: "apiKey", Message: keyProblem}})
 	}
 	var out State
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {

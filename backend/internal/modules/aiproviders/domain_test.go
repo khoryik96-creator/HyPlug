@@ -5,9 +5,6 @@ import (
 	"crypto/rand"
 	"strings"
 	"testing"
-
-	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 )
 
 // The AI worker's tests open this very value (ai/tests/test_ai_providers.py), so the
@@ -38,21 +35,20 @@ func TestSealUsesAFreshNonceEachTime(t *testing.T) {
 
 func TestCheckInput(t *testing.T) {
 	key := "  sk-test-0000aaaa1111bbbb  "
-	model, k, err := CheckInput("deepseek", " deepseek-v4-flash ", &key)
-	if err != nil || model != "deepseek-v4-flash" || *k != "sk-test-0000aaaa1111bbbb" {
-		t.Fatalf("got %q %q %v", model, *k, err)
+	model, k, problem, err := CheckInput("deepseek", " deepseek-v4-flash ", &key)
+	if err != nil || problem != "" || model != "deepseek-v4-flash" || *k != "sk-test-0000aaaa1111bbbb" {
+		t.Fatalf("got %q %q %q %v", model, *k, problem, err)
 	}
 	digits := "12345678901234567890123"
-	_, _, err = CheckInput("deepseek", "deepseek-v4-flash", &digits)
-	e, ok := apperr.As(err)
-	if !ok || e.Code != api.ErrorCodeAIPROVIDERKEYFORMAT || !strings.Contains(e.Message, "DeepSeek") || strings.Contains(e.Message, digits) {
-		t.Fatalf("a key of digits gave %v", err)
+	_, _, problem, err = CheckInput("deepseek", "deepseek-v4-flash", &digits)
+	if err != nil || !strings.Contains(problem, "DeepSeek") || strings.Contains(problem, digits) {
+		t.Fatalf("a key of digits gave %q %v", problem, err)
 	}
-	if _, _, err := CheckInput("openai", "bad model!", nil); err == nil {
+	if _, _, _, err := CheckInput("openai", "bad model!", nil); err == nil {
 		t.Error("a bad model name was accepted")
 	}
-	if _, _, err := CheckInput("claude", "claude-opus-5-5", nil); err != nil {
-		t.Errorf("saving a model alone (keeping the key, whatever it is) failed: %v", err)
+	if _, _, problem, err := CheckInput("claude", "claude-opus-5-5", nil); err != nil || problem != "" {
+		t.Errorf("saving a model alone (keeping the key, whatever it is) failed: %q %v", problem, err)
 	}
 }
 

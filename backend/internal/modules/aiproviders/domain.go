@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/sealbox"
 )
@@ -29,26 +28,26 @@ var DefaultModels = map[string]string{"deepseek": "deepseek-v4-flash", "claude":
 
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$`)
 
-// CheckInput checks a provider's model and, when given, its API key
-// (KeyFormatProblem: refused with AI_PROVIDER_KEY_FORMAT, nothing asked).
-func CheckInput(provider, model string, key *string) (string, *string, error) {
+// CheckInput checks a provider's model and, when given, its API key. A key
+// that cannot be the provider's comes back as keyProblem (KeyFormatProblem),
+// which Save refuses with AI_PROVIDER_KEY_FORMAT before anything is asked.
+func CheckInput(provider, model string, key *string) (_ string, _ *string, keyProblem string, _ error) {
 	var errs apperr.FieldErrors
 	model = strings.TrimSpace(model)
 	if !modelName.MatchString(model) {
 		errs.Add("model", "must be a model name, e.g. deepseek-v4-flash")
 	}
 	if err := errs.Err(); err != nil {
-		return model, key, err
+		return model, key, "", err
 	}
 	if key != nil {
 		k := strings.TrimSpace(*key)
 		if problem := KeyFormatProblem(provider, k); problem != "" {
-			return model, key, apperr.New(api.ErrorCodeAIPROVIDERKEYFORMAT, problem).
-				WithDetail("fields", apperr.FieldErrors{{Field: "apiKey", Message: problem}})
+			return model, key, problem, nil
 		}
 		key = &k
 	}
-	return model, key, nil
+	return model, key, "", nil
 }
 
 // keyFormat is what every API key a provider issues looks like, as far as
