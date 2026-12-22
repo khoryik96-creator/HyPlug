@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.252.3
+
+- Bola reads a client's benefits better: each amount in full (single or married, a year, reimbursed), tiers in the remarks, an item with its own row filled only there (dental and optical), and covers such as hospitalisation and life cover kept under medical and insurance.
+- A benefits document dropped under the company's Documents is now read too: the Benefits form opens filled in for you to check, and nothing is saved until you press Save.
+
 ## 1.252.1
 
 - Find HR reads the company's number from LinkedIn's newer People page layout, instead of saying the page did not finish loading. When a page shows no number HyPlug can read, it now says so plainly.

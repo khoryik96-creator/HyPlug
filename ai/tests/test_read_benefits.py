@@ -210,3 +210,27 @@ def test_a_paste_as_long_as_the_api_takes_reaches_the_ai_whole() -> None:
     ai = FakeProvider(json.dumps(ANSWER))
     read(ai, data=long.encode())
     assert "LAST-LINE" in ai.calls[0][1]
+
+
+def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() -> None:
+    # A sheet like a client's (made up): tiers, amounts by marital status, a split with an item of
+    # its own, and covers that share one item. The AI was copying "shortly", cutting amounts down,
+    # repeating dental and optical under medical and leaving covers out (1.252.3).
+    ai = FakeProvider(json.dumps(ANSWER))
+    read(ai)
+    system, user = ai.calls[0]
+    assert "never cut short" in system
+    assert "single or married" in system
+    assert "by length of service" in user
+    assert "remarks list every tier" in user
+    assert "nowhere else: never repeat it in a broader item" in user
+    assert "group personal accident" in user
+    assert "Never drop one" in user
+    assert "ends up in an item or in notPlaced" in user
+    assert "Copy facts as the text gives them, shortly" not in system
+
+
+def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
+    # Full tiers and covers make a longer answer: cut at the old 2,500 tokens, the JSON came back
+    # broken and Bola said it could not make sense of it.
+    assert read_benefits.MAX_ANSWER_TOKENS >= 4000
