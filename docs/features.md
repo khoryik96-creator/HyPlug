@@ -1985,12 +1985,24 @@ for each of their jobs, with **Score fit** / **Score again**.
   grades. Words typed with a paste that are not a benefits request, a paste
   away from any client, or No, send the paste to Bola as a question. A
   reading whose job is given up ends failed (its file deleted); the chat
-  stops waiting after five minutes. Each reading is its asker's own (the database
+  stops waiting after fifteen minutes. Each reading is its asker's own (the database
   shows it to no one else); the text is never kept, logged or audited (the
   audit log says that Bola read a benefits document, and the file's name).
   With the AI off or its allowance used up, Bola says so plainly
   (`companies/benefits_read*.go`, `ai/.../jobs/read_benefits.py`,
   `web/src/components/bola/BolaBenefits.tsx`).
+  **The reading checks itself (1.254.1):** up to 60,000 characters are read,
+  a long text in parts. Tables keep their columns (PDF, Word, pasted, and a
+  scan or picture with lines round its cells). The AI's answer is then put
+  right by plain rules, not by a second opinion: a fact goes to the row of its
+  kind (dental and optical, leave other than annual, statutory
+  contributions), and a figure two groups share stands under both. Then it is compared with the text: an
+  amount, percentage, number of days or benefit that is in no item, a single
+  and married pair split apart, a pay period changed, a part of the text the
+  AI's answer broke off in, and every scan or picture is listed under **Check
+  these**, for the recruiter to compare; nothing doubtful is moved or dropped
+  by a guess. Salaries in the text are "Not placed", never in an item or in
+  Check these (`ai/.../jobs/benefits_*.py`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
@@ -2245,6 +2257,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   agency uses it within the hour; **Undo** takes it back. When no selector
   can fix it (every place is still found, or nothing safe was suggested), it
   says *No safe fix found — copy the page sample for a developer*.
+  The latest failure comes first, marked **Latest** (1.254.1). Those of
+  companions older than the newest one in use are folded under *From older
+  companions*, as updating comes before copying them, but never one with a
+  fix in force or waiting to be decided on.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
@@ -4552,9 +4568,10 @@ yours. In order:
   them who may approve emails; only when neither may, every approver's),
   follow-ups due of the leads you follow up (you marked the lead contacted
   or following up, or sent its last follow-up; with their own Done, Later and Stop, as on
-  Leads › Today, which still lists everyone's) and your open jobs where
-  someone has waited over 7 days (how many and at which stage; Submitted is
-  its chaser row above).
+  Leads › Today, which still lists everyone's).
+
+Who has waited over 7 days on a job has no row (it had until 1.254.1): the
+Open jobs table on the same page marks it with an amber ring at its stage.
 
 Your notes, applicants, interviews, links and tasks were already yours: a
 note tags you (written by someone else, or you tagging yourself as a

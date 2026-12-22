@@ -65,7 +65,7 @@ from ..dictation.engine import Engine as DictationEngine
 from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
-from ..providers import Completion, Provider, ProviderError, ProviderTimeoutError
+from ..providers import Completion, CutOffError, Provider, ProviderError, ProviderTimeoutError
 from ..providers.stream import OnText, complete_streaming
 from ..queue import FollowUp
 from . import (
@@ -215,13 +215,20 @@ class _Watched:
     name: str
     log: ProviderLog
 
+    def _failed(self, exc: ProviderError, system: str, user: str) -> None:
+        if isinstance(exc, CutOffError):  # it answered, too long, and charged for all of it
+            self.log.note(self.name, None)
+            self.log.spent(exc.done)
+            return
+        if isinstance(exc, ProviderTimeoutError):
+            self.log.timed_out(system, user)
+        self.log.note(self.name, str(exc))
+
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         try:
             done = self.inner.complete(system, user, max_tokens=max_tokens)
         except ProviderError as exc:
-            if isinstance(exc, ProviderTimeoutError):
-                self.log.timed_out(system, user)
-            self.log.note(self.name, str(exc))
+            self._failed(exc, system, user)
             raise
         self.log.note(self.name, None)
         self.log.spent(done)
@@ -231,9 +238,7 @@ class _Watched:
         try:
             done = complete_streaming(self.inner, system, user, max_tokens=max_tokens, on_text=on_text)
         except ProviderError as exc:
-            if isinstance(exc, ProviderTimeoutError):
-                self.log.timed_out(system, user)
-            self.log.note(self.name, str(exc))
+            self._failed(exc, system, user)
             raise
         self.log.note(self.name, None)
         self.log.spent(done)

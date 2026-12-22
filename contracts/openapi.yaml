@@ -3301,7 +3301,7 @@ paths:
             schema:
               type: object
               properties:
-                text: {type: string, maxLength: 20000, description: The benefits as pasted.}
+                text: {type: string, maxLength: 60000, description: The benefits as pasted.}
                 file: {type: string, format: binary}
       responses:
         '201':
@@ -16972,7 +16972,7 @@ components:
       example: brd_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyBenefitsReading:
       type: object
-      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, createdAt]
+      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, checkThese, createdAt]
       properties:
         id: {$ref: '#/components/schemas/CompanyBenefitsReadingId'}
         companyId: {$ref: '#/components/schemas/CompanyId'}
@@ -16989,6 +16989,10 @@ components:
           type: array
           items: {type: string}
           description: Things the text says that fit no item of the template, to show the recruiter (never saved).
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the reader's own check of its answer found to look at (1.254.1): an amount, percentage, number of days or a benefit the text names that is in no item and not placed, a single/married pair read without one figure, text cut at the form's limits, pages it could not read, or a picture or scan whose figures to compare. Shown beside notPlaced, never saved."
         createdAt: {type: string, format: date-time}
     CompanyBenefitFound:
       type: object
@@ -16996,8 +17000,8 @@ components:
       required: [key]
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
-        value: {type: string, nullable: true, maxLength: 1000}
-        remarks: {type: string, nullable: true, maxLength: 2000}
+        value: {type: string, nullable: true, maxLength: 4000}
+        remarks: {type: string, nullable: true, maxLength: 8000}
         byGrade:
           type: array
           maxItems: 12
@@ -17047,6 +17051,10 @@ components:
         benefits: {type: array, items: {$ref: '#/components/schemas/CompanyBenefitFound'}}
         preOffer: {type: array, items: {$ref: '#/components/schemas/CompanyPreOfferFound'}}
         notPlaced: {type: array, items: {type: string}}
+        checkThese:
+          type: array
+          items: {type: string}
+          description: "What the worker's check of the AI's answer against the text found to look at (left out: nothing)."
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
@@ -17060,8 +17068,8 @@ components:
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: The item's key in the company_benefits list.}
         label: {type: string, minLength: 1, maxLength: 100}
-        value: {type: string, nullable: true, maxLength: 1000, description: "e.g. 18 days, rising to 21 after 3 years."}
-        remarks: {type: string, nullable: true, maxLength: 2000, description: Remarks or clauses.}
+        value: {type: string, nullable: true, maxLength: 4000, description: "e.g. 18 days, rising to 21 after 3 years."}
+        remarks: {type: string, nullable: true, maxLength: 8000, description: Remarks or clauses.}
         byGrade:
           type: array
           maxItems: 12
@@ -17073,7 +17081,7 @@ components:
       required: [grade, value]
       properties:
         grade: {type: string, minLength: 1, maxLength: 60}
-        value: {type: string, minLength: 1, maxLength: 1000, description: "e.g. 18 days."}
+        value: {type: string, minLength: 1, maxLength: 4000, description: "e.g. 18 days."}
     CompanyPreOfferStep:
       type: object
       additionalProperties: false
@@ -27579,9 +27587,9 @@ components:
       description: "A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names."
     TodayKind:
       type: string
-      enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet, mention, task, feedback_due, automation_approval, lead_follow_up, waiting, possible_match]
+      enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet, mention, task, feedback_due, automation_approval, lead_follow_up, possible_match]
       description: >
-        Only your own work, of what you may see (1.196.4). offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); waiting: candidates waiting over 7 days in an open stage, one row per job, on the open jobs you own (pipeline:read; those at Submitted are no_feedback); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
+        Only your own work, of what you may see (1.196.4). offer_ends: an offer sent that lapses today, tomorrow or in 2 days, on a job you own or that you made, asked approval for or sent as its approver (offers:read); client_answer: the client approved or rejected a candidate on a shortlist link you sent, or asked a question about one (an answer they took back is no row), in the last 7 days, and nothing has moved since (shortlists:share); new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read); interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read); offer_approval: an offer waiting for your approval: anyone's but your own request, as every approver is asked (offers:approve); client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share); no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read); interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview, the candidate still at Interview, and no feedback owed by you (interviews:read); mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list); task: one of your open tasks, any day (automations.tasks:read); feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback); automation_approval: automation emails waiting for your OK, per automation and job: those about a job you own (a placement's: its credited recruiter), else of an automation you made, when you are the first of them who may approve emails; when neither may, every approver's (automations:approve); lead_follow_up: the follow-up due today of a lead you follow up (you marked it contacted or following up, or sent its last follow-up; Leads › Today lists everyone's) (leads:read); possible_match: someone found in the last 7 days who could fit an open or on-hold job you own (a strong or good match by meaning, or a strong fit by the AI's check), not on the job or marked not for it, one row per job (1.218.0; pipeline:read, candidates:read and documents:read).
 
     TodayCategory:
       type: string

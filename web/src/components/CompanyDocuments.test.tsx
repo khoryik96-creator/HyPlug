@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
@@ -58,6 +58,7 @@ describe("documents kept with a client's terms or benefits", () => {
       id: "brd_1", companyId: "comp_1", status: "done", source: "file", fileName: "Benefits 2027.pdf", error: null, items: 12, found: 3,
       grades: [], benefits: [{ key: "annual_leave", value: "14 to 22 days a year, by length of service", remarks: null }],
       preOffer: [], notPlaced: ["Business travel reimbursed"], createdAt: "2026-12-22T01:00:00Z",
+      checkThese: ["RM 600 in \u201cDental: RM 400 single / RM 600 married\u201d"],
     };
     const answer = (path: string) => Promise.resolve(ok(path.includes("readings") ? reading : { items: listed }));
     vi.spyOn(api, "GET").mockImplementation(answer);
@@ -73,6 +74,8 @@ describe("documents kept with a client's terms or benefits", () => {
     expect(offeredAt("comp_1"), "handed to the Benefits form, which opens filled in: nothing saved yet").toBeGreaterThan(0);
     expect(screen.getByText(/Nothing is saved until you press Save/)).toBeTruthy();
     expect(screen.getByText("Business travel reimbursed")).toBeTruthy();
+    const checks = screen.getByRole("region", { name: "Check these" });
+    expect(within(checks).getByText("RM 600 in \u201cDental: RM 400 single / RM 600 married\u201d"), "what Bola's own check found (1.254.1)").toBeTruthy();
     clearFill("comp_1");
   });
 

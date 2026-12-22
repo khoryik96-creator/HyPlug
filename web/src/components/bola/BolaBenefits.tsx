@@ -11,6 +11,7 @@ import { useFieldSettings } from "../useFieldSettings";
 import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
+import { ReadingLists } from "./ReadingLists";
 
 // Bola reads a client's benefits (1.249.0): the client's own benefits text,
 // pasted into the chat, or a file dropped on Bola on a company's page, read
@@ -29,9 +30,9 @@ export type BenefitsTurn = {
 
 export const AI_OFF_BENEFITS = "The AI is off, so Bola cannot read benefits: no AI provider is set up.";
 const WHICH = "Which client are these benefits for? Open the company's page, or name it, e.g. “fill Northwind's benefits with this”.";
-/** How long the chat waits for a reading before it stops asking. */
-export const READING_PATIENCE_MS = 5 * 60_000;
-const TOO_LONG = "Bola has been reading these benefits for five minutes and has not finished, so it has stopped waiting. Paste or drop them again to try once more.";
+/** How long the chat waits for a reading before it stops asking: a long file is read in up to five parts, each up to minutes. */
+export const READING_PATIENCE_MS = 15 * 60_000;
+const TOO_LONG = "Bola has been reading these benefits for fifteen minutes and has not finished, so it has stopped waiting. Paste or drop them again to try once more.";
 const sizeWords = (n: number) => `${n.toLocaleString("en")} characters`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
@@ -135,7 +136,7 @@ export function BolaBenefitsAnswer({ turn, permissions, on }: {
 
 function ReadingAnswer({ company, readingId, file, permissions }: { company: Company; readingId: string; file?: File; permissions: Permission[] }) {
   const client = useQueryClient();
-  // A reading is a minute or so; after a few, the chat stops asking (a job that died is ended failed by the server anyway).
+  // A reading is a minute or so, a long file's several; in the end the chat stops asking (a job that died is ended failed by the server anyway).
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => { const t = setTimeout(() => { setGaveUp(true); }, READING_PATIENCE_MS); return () => { clearTimeout(t); }; }, []);
   const reading = useQuery({
@@ -164,10 +165,7 @@ function ReadingAnswer({ company, readingId, file, permissions }: { company: Com
       <p><strong>{foundWords(r, company.name)}</strong></p>
       {filled.length > 0 && <p className="small">{filled.join(" · ")}</p>}
       {r.grades.length > 0 && <p className="small muted">Grades: {r.grades.join(" · ")}</p>}
-      {r.notPlaced.length > 0 && (
-        <div className="small"><span className="muted">Not placed (not saved anywhere):</span>
-          <ul className="bola-not-placed">{r.notPlaced.map((n) => <li key={n}>{n}</li>)}</ul></div>
-      )}
+      <ReadingLists checkThese={r.checkThese} notPlaced={r.notPlaced} />
       <div className="row">
         {canSave && r.found > 0 && (
           <button type="button" onClick={() => { offerFill(r); goTo(`#/companies/${company.id}`); }}>Review and save</button>

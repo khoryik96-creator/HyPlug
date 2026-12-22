@@ -63,7 +63,7 @@ func readBenefitsForm(r *multipart.Reader, limit int64) (ReadInput, error) {
 				return in, apperr.Validation(apperr.FieldErrors{{Field: "text", Message: "could not be read"}})
 			}
 			if len(b) > 4*ReadTextMax {
-				return in, unreadable("The text is too long for Bola to read at once: paste at most 20,000 characters.")
+				return in, unreadable("The text is too long for Bola to read at once: paste at most 60,000 characters.")
 			}
 			t := string(b)
 			in.Text = &t
@@ -88,6 +88,7 @@ func readingToAPI(row store.CompanyBenefitReading) (api.CompanyBenefitsReading, 
 		Source: api.CompanyBenefitsReadingSource(row.Source), FileName: nullOf(row.FileName), Error: nullOf(row.Error),
 		Items: int(row.Items), CreatedAt: row.CreatedAt,
 		Grades: []string{}, Benefits: []api.CompanyBenefitFound{}, PreOffer: []api.CompanyPreOfferFound{}, NotPlaced: []string{},
+		CheckThese: []string{},
 	}
 	if len(row.Result) == 0 {
 		return out, nil
@@ -102,6 +103,9 @@ func readingToAPI(row store.CompanyBenefitReading) (api.CompanyBenefitsReading, 
 	}
 	if read.NotPlaced != nil {
 		out.NotPlaced = read.NotPlaced
+	}
+	if read.CheckThese != nil { // a reading kept before 1.254.1 has none
+		out.CheckThese = read.CheckThese
 	}
 	for _, b := range read.Benefits {
 		x := api.CompanyBenefitFound{Key: b.Key, Value: nullOf(b.Value), Remarks: nullOf(b.Remarks)}
