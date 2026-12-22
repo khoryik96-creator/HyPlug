@@ -1,8 +1,9 @@
 -- aiproviders (1.253.10): a company with no AI in use is switched to the
 -- provider it saves a key for, before that key is checked. switched_from is
--- what it used before (the server's own, which has none, or off) while the
--- switch waits on the check: a check that fails switches it back, one that
--- passes (or the company choosing for itself) clears it. check_id is the
+-- what it used before (the server's own, which has none, or off) until the
+-- provider has answered: a check that finds the key refused switches it back;
+-- a check that passes, an AI job answered, or the company choosing for
+-- itself clears it. check_id is the
 -- check asked last (its job's checkId): an older one still running, of a
 -- model corrected since, changes nothing when it comes back.
 -- Committed migrations are never edited (CI enforces this): add a new file.

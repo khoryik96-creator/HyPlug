@@ -17,7 +17,7 @@ KEY = "sk-test-0000aaaa1111bbbb"  # made up: no real key, no real call
 
 
 def test_the_words_say_who_can_fix_it_and_where() -> None:
-    assert KEY_REFUSED.startswith("your company's AI key was refused")
+    assert KEY_REFUSED.startswith("your company's AI key was refused")  # "key was refused": Go's ProblemOf
     assert "owner or admin" in KEY_REFUSED
     assert "Settings > AI provider" in KEY_REFUSED  # the app makes this a link
 

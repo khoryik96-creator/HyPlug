@@ -110,6 +110,20 @@ describe("AI provider settings", () => {
     expect(key.getAttribute("aria-invalid")).toBeNull();
   });
 
+  it("says that a key pasted into the Model box goes in the other one, until it is changed", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(state()));
+    const said = "must be a model name, e.g. deepseek-v4-flash: an API key goes in the API key box";
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("VALIDATION_FAILED", "Some fields are invalid.", { fields: [{ field: "model", message: said }] }, 400));
+    renderWithClient(<AiProvider />);
+    const card = await screen.findByRole("region", { name: "DeepSeek" });
+    fireEvent.change(within(card).getByLabelText("Model"), { target: { value: "sk-test-0000aaaa1111bbbb" } });
+    fireEvent.change(within(card).getByLabelText("API key"), { target: { value: "sk-test-0000aaaa1111bbbb" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain(`Model: ${said}`);
+    fireEvent.change(within(card).getByLabelText("Model"), { target: { value: "deepseek-v4-flash" } });
+    expect(within(card).queryByRole("alert"), "gone once the model is changed").toBeNull();
+  });
+
   it("says why a provider whose key failed its check cannot be chosen, and that it is not used", async () => {
     const failed = state({
       active: "server",
@@ -135,5 +149,26 @@ describe("AI provider settings", () => {
     fireEvent.click(screen.getByRole("radio", { name: "DeepSeek" }));
     expect((await screen.findByText(/cannot be used/)).textContent).toBe(refused);
     expect(screen.getByRole("radio", { name: "Off" })).toHaveProperty("checked", true);
+
+    // The person does what it says: a working key is saved, and DeepSeek is in use.
+    vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...failed, active: "deepseek", providers: [
+      { provider: "deepseek", model: "deepseek-v4-flash", keyHint: "…9999", updatedAt: "2026-12-22T01:00:00Z", check: { status: "ok", message: null, checkedAt: "2026-12-22T01:00:00Z" } },
+      ...failed.providers.slice(1)] }));
+    fireEvent.change(within(card).getByLabelText("API key (saved: …1234)"), { target: { value: "sk-test-9999" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect(await within(card).findByText("Working")).toBeTruthy();
+    expect(within(card).getByText("In use")).toBeTruthy();
+    expect(screen.queryByText(/cannot be used/), "the refusal is over").toBeNull();
+  });
+
+  // Check asks again about the saved model: the card says to save a corrected one.
+  it("says a model the provider does not offer is changed here and saved", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(state({ active: "deepseek", providers: [
+      { provider: "deepseek", model: "deepseek-typo", keyHint: "…1234", updatedAt: "2026-12-22T00:00:00Z", check: { status: "failed",
+        message: "the AI provider does not offer the model 'deepseek-typo': change it in Settings > AI provider", checkedAt: "2026-12-22T00:00:00Z" } }] })));
+    renderWithClient(<AiProvider />);
+    const card = await screen.findByRole("region", { name: "DeepSeek" });
+    expect(within(card).getByText(/does not offer/).textContent)
+      .toBe("The AI provider does not offer the model 'deepseek-typo'. Change it below and save.");
   });
 });

@@ -8,6 +8,13 @@ FROM ai_provider ORDER BY provider;
 SELECT provider, model, sealed_key, key_hint, check_status, check_message, checked_at, updated_at
 FROM ai_provider WHERE provider = @provider;
 
+-- As GetProvider, held until the transaction ends: what Save, Check and
+-- Choose read of a provider is what is still saved when they write, never a
+-- key another person has just replaced.
+-- name: LockProvider :one
+SELECT provider, model, sealed_key, key_hint, check_status, check_message, checked_at, updated_at
+FROM ai_provider WHERE provider = @provider FOR UPDATE;
+
 -- name: SaveProvider :exec
 INSERT INTO ai_provider (tenant_id, provider, model, sealed_key, key_hint, check_status, checked_at, updated_by)
 VALUES (app_current_tenant(), @provider, @model, @sealed_key, @key_hint, 'queued', now(), app_current_user())
@@ -38,23 +45,23 @@ DELETE FROM ai_provider WHERE provider = @provider;
 -- name: GetChoice :one
 SELECT provider FROM ai_provider_choice;
 
--- switched_from: what the company used before it was switched to a newly
--- saved provider automatically (undone if that key's check fails); NULL when
--- it chose itself.
+-- switched_from: what the company used before it was switched to a provider
+-- automatically, until that one has answered (undone if it refuses the key);
+-- NULL once it has, or when the company chose itself.
 -- name: SetChoice :exec
 INSERT INTO ai_provider_choice (tenant_id, provider, switched_from, updated_by)
 VALUES (app_current_tenant(), @provider, sqlc.narg(switched_from), app_current_user())
 ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, switched_from = excluded.switched_from,
   updated_by = excluded.updated_by, updated_at = now();
 
--- What the company used before it was switched to @provider automatically,
--- if it still uses it and has not confirmed it (no row: it uses another).
--- Held until the check's word is kept, so a choice the company makes at the
--- same moment is never overwritten by the switch back.
--- name: GetSwitchedFrom :one
-SELECT switched_from FROM ai_provider_choice WHERE provider = @provider FOR UPDATE;
+-- What the company uses, and what it used before if it was switched to it
+-- automatically and that is not settled yet. Held until the check's word is
+-- kept, so a choice the company makes at the same moment is never
+-- overwritten by a switch.
+-- name: LockChoice :one
+SELECT provider, switched_from FROM ai_provider_choice FOR UPDATE;
 
--- A key that passed its check keeps the switch to it.
+-- A provider that answered (its check, or an AI job) keeps the switch to it.
 -- name: KeepSwitch :exec
 UPDATE ai_provider_choice SET switched_from = NULL WHERE provider = @provider AND switched_from IS NOT NULL;
 

@@ -160,7 +160,7 @@ func TestCompaniesChooseTheirAIProviderWithTheirOwnKeys(t *testing.T) {
 		c := entryOf(st, "claude").Check.MustGet()
 		assert.Equal(t, api.AiProviderCheckStatusFailed, c.Status)
 		assert.Equal(t, "the AI provider account has no credit left", c.Message.MustGet())
-		assert.Equal(t, api.AiProviderChoiceServer, st.Active, "switched to Claude by itself, and back when its key failed")
+		assert.Equal(t, api.AiProviderChoiceClaude, st.Active, "switched to Claude by itself, which did not refuse the key: it stays")
 
 		// Saving the model alone keeps the key.
 		res = a.request(http.MethodPut, "/v1/ai-providers/claude", owner, map[string]any{"model": "claude-haiku-5-5"})

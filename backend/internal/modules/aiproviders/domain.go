@@ -28,13 +28,30 @@ var DefaultModels = map[string]string{"deepseek": "deepseek-v4-flash", "claude":
 
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$`)
 
+// keyInModel reports whether a model name is an API key, or has one pasted
+// behind it: sk-, then a long unbroken run of letters and digits, which no
+// model's name has. A model is shown and audited, so a key is never saved
+// as one.
+func keyInModel(model string) bool {
+	_, after, found := strings.Cut(strings.ToLower(model), "sk-")
+	if !found {
+		return false
+	}
+	return strings.HasPrefix(strings.ToLower(model), "sk-") || slices.ContainsFunc(
+		strings.FieldsFunc(after, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }),
+		func(run string) bool { return len(run) >= 16 && strings.ContainsAny(run, "0123456789") })
+}
+
 // CheckInput checks a provider's model and, when given, its API key. A key
 // that cannot be the provider's comes back as keyProblem (KeyFormatProblem),
 // which Save refuses with AI_PROVIDER_KEY_FORMAT before anything is asked.
 func CheckInput(provider, model string, key *string) (_ string, _ *string, keyProblem string, _ error) {
 	var errs apperr.FieldErrors
 	model = strings.TrimSpace(model)
-	if !modelName.MatchString(model) {
+	switch {
+	case keyInModel(model): // said without repeating it
+		errs.Add("model", "must be a model name, e.g. deepseek-v4-flash: an API key goes in the API key box")
+	case !modelName.MatchString(model):
 		errs.Add("model", "must be a model name, e.g. deepseek-v4-flash")
 	}
 	if err := errs.Err(); err != nil {
@@ -52,7 +69,8 @@ func CheckInput(provider, model string, key *string) (_ string, _ *string, keyPr
 
 // keyFormat is what every API key a provider issues looks like, as far as
 // is certain, and where a company copies one. Only that is checked: exact
-// lengths, hex-only bodies and other markers change without notice.
+// lengths, the characters in it (Qwen's newer keys, sk-ws..., have dots) and
+// other markers change without notice.
 type keyFormat struct {
 	name, card, prefix, at string // card: the name Settings > AI provider shows
 }
@@ -82,8 +100,6 @@ var cannotAsk = []struct{ provider, prefix, what string }{
 // ones (DeepSeek's, Qwen's) have 35.
 const MinKeyLength = 20
 
-var keyBody = regexp.MustCompile(`^[A-Za-z0-9_-]*$`) // an empty one is too short, below
-
 // KeyFormatProblem says, in words for the company, why key cannot be one of
 // provider's API keys (digits only, spaces in it, far too short, not
 // starting as its keys do, another provider's key, a key that cannot use the
@@ -95,7 +111,7 @@ func KeyFormatProblem(provider, key string) string {
 	}
 	copyAgain := " Copy it again from " + f.at + "."
 	if strings.ContainsFunc(key, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) || r > unicode.MaxASCII }) {
-		return capital(an(f.name)) + " API key has no spaces or other symbols in it." + copyAgain
+		return capital(an(f.name)) + " API key has no spaces or special characters in it." + copyAgain
 	}
 	for _, o := range onlyFrom {
 		if o.provider != provider && strings.HasPrefix(key, o.prefix) {
@@ -113,8 +129,6 @@ func KeyFormatProblem(provider, key string) string {
 		}
 	}
 	switch {
-	case !keyBody.MatchString(key[len(f.prefix):]):
-		return capital(an(f.name)) + " API key has only letters, digits, - and _ in it." + copyAgain
 	case len(key) < MinKeyLength:
 		return fmt.Sprintf("This is too short to be %s API key.%s", an(f.name), copyAgain)
 	case len(key) > 500:
@@ -141,15 +155,55 @@ func ProviderName(provider string) string {
 	return provider
 }
 
+// Problem is what a failed check says is wrong, as far as it decides what
+// follows and what the company is told to do.
+type Problem int
+
+// The problems a check finds, from the AI worker's words.
+const (
+	// ProblemPassing may be gone in a minute (busy, no answer in time, not
+	// reached, HTTP 5xx): the key and model may well be right.
+	ProblemPassing Problem = iota
+	// ProblemKey: the provider refused the key.
+	ProblemKey
+	// ProblemModel: the provider does not offer the model.
+	ProblemModel
+	// ProblemSealed: the saved key cannot be opened and must be entered again.
+	ProblemSealed
+	// ProblemAccount is put right elsewhere: no credit left at the provider,
+	// or HP_AI_KEYS_SECRET not set for the AI worker.
+	ProblemAccount
+)
+
+// ProblemOf tells what a failed check's message says is wrong. The words are
+// the AI worker's (ai/src/hiringplug_ai: providers, keys.py), whose tests
+// hold them to these.
+func ProblemOf(message string) Problem {
+	has := func(words string) bool { return strings.Contains(message, words) }
+	switch {
+	case has("does not offer the model"): // first: it quotes the model, which may be named anything
+		return ProblemModel
+	case has("key was refused"), has("refused the API key"): // the second: checked before 1.253.10
+		return ProblemKey
+	case has("enter it again"):
+		return ProblemSealed
+	case has("no credit left"), has("HP_AI_KEYS_SECRET"):
+		return ProblemAccount
+	}
+	return ProblemPassing
+}
+
 // CheckFailedMessage says why a provider whose latest check failed cannot
 // be chosen, from what the check said (without its pointer to Settings > AI
-// provider, where the company is), and what to do.
+// provider, where the company is), and what to do. Check asks again about
+// what is saved, so a new model or key must be saved, which checks it too.
 func CheckFailedMessage(provider string, checkMessage *string) string {
 	name, why := ProviderName(provider), "the provider did not answer"
 	if checkMessage != nil && strings.TrimSpace(*checkMessage) != "" {
-		why = WithoutSettingsPointer(*checkMessage)
+		why = *checkMessage
 	}
-	if strings.Contains(why, "refused") {
+	problem := ProblemOf(why)
+	if problem == ProblemKey {
 		at := "the provider"
 		if f, ok := keyFormats[provider]; ok {
 			at = f.at
@@ -157,7 +211,17 @@ func CheckFailedMessage(provider string, checkMessage *string) string {
 		return fmt.Sprintf("%s refused this key when it was checked, so it cannot be used. Copy a working key from %s, save it, then choose %s again.",
 			name, at, name)
 	}
-	return fmt.Sprintf("%s cannot be used until its check passes: %s. Fix that and press Check, then choose %s again.", name, why, name)
+	todo := "Press Check again in a minute"
+	switch problem {
+	case ProblemModel:
+		todo = "Change the model and press Save"
+	case ProblemSealed:
+		todo = "Paste the key again and press Save"
+	case ProblemAccount:
+		todo = "Once that is done, press Check"
+	}
+	why = strings.TrimSuffix(WithoutSettingsPointer(why), "; try again in a minute") // busy: said once, in todo
+	return fmt.Sprintf("%s cannot be used until its check passes: %s. %s, then choose %s again.", name, why, todo, name)
 }
 
 // settingsPointer is where the AI worker's messages send a company to fix

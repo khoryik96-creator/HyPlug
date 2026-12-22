@@ -124,10 +124,10 @@ func TestAProviderWhoseCheckFailedCannotBeChosen(t *testing.T) {
 }
 
 // A company with no AI in use is switched to the provider it saves a key
-// for, before the key is checked. When that check fails, it goes back to
-// what it used before, saying so in the audit trail; a check of a key
-// replaced meanwhile changes nothing, and a key that passed keeps it.
-func TestAnAutomaticSwitchIsUndoneWhenTheKeyFailsItsCheck(t *testing.T) {
+// for, before the key is checked. When the provider refuses it, the company
+// goes back to what it used before, saying so in the audit trail; a check of
+// a key replaced meanwhile changes nothing, and a key that passed keeps it.
+func TestAnAutomaticSwitchIsUndoneWhenTheKeyIsRefused(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t, map[string]string{"HP_AI_KEYS_SECRET": aiKeysSecret}) // the server has no AI of its own
 	aiConn := aiConnFor(t)
@@ -199,14 +199,12 @@ func TestAnAutomaticSwitchIsUndoneWhenTheKeyFailsItsCheck(t *testing.T) {
 	// A long message in other scripts is cut at whole characters (it is saved, and shown).
 	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/ai-providers/deepseek/check", owner, nil).Status)
 	checked(third, false, strings.Repeat("é", 600))
-	got := entryOf(a.aiProviders(owner), "deepseek").Check.MustGet().Message.MustGet()
-	assert.Equal(t, strings.Repeat("é", 500), got)
-	assert.Equal(t, got, status().Message.MustGet())
+	assert.Equal(t, strings.Repeat("é", 500), entryOf(a.aiProviders(owner), "deepseek").Check.MustGet().Message.MustGet())
 }
 
 // A mistyped model corrected while its check still waits (the same key): the
-// first check's failure is about a model no longer saved, so it changes
-// nothing; the second one's word counts, whichever comes back first.
+// first check is about a model no longer saved, so it changes nothing (the
+// key is refused only then, say); the second one's word counts, whichever comes back first.
 func TestAnOlderCheckOfTheSameKeyChangesNothing(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t, map[string]string{"HP_AI_KEYS_SECRET": aiKeysSecret}) // the server has no AI of its own
@@ -237,7 +235,7 @@ func TestAnOlderCheckOfTheSameKeyChangesNothing(t *testing.T) {
 			require.NoError(t, json.Unmarshal(jobs[model].Payload, &c))
 			r := api.AiProviderCheckedJob{Provider: "deepseek", SealedKey: sealed, Ok: ok, Message: nullable.NewNullNullable[string](), CheckId: c.CheckId}
 			if !ok {
-				r.Message = nullable.NewNullableWithValue("the AI provider does not offer the model 'deepseek-typo': change it in Settings > AI provider")
+				r.Message = nullable.NewNullableWithValue(keyRefused)
 			}
 			answerAIJob(t, a, aiConn, jobs[model], api.JobKindAiproviderChecked, r)
 		}

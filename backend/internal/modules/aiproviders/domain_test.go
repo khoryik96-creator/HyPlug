@@ -3,6 +3,9 @@ package aiproviders
 import (
 	"bytes"
 	"crypto/rand"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -47,6 +50,26 @@ func TestCheckInput(t *testing.T) {
 	if _, _, _, err := CheckInput("openai", "bad model!", nil); err == nil {
 		t.Error("a bad model name was accepted")
 	}
+	for _, model := range []string{"deepseek-v4-flash", "claude-opus-5-5", "gpt-5.5", "qwen3-max-2026-01-23",
+		"ft:gpt-5.5:acme:task-classification-recommendationengine:Ab12Cd34", "org/some-task-model@20261201"} {
+		if _, _, _, err := CheckInput("openai", model, nil); err != nil {
+			t.Errorf("the model %q was refused: %v", model, err)
+		}
+	}
+	// A key pasted into the Model box: a model is shown and audited, so it is refused, never repeated.
+	for provider, keys := range realShaped {
+		for _, key := range keys {
+			if strings.Contains(key, "synthetic") {
+				key += "1111bbbb" // as long an unbroken run as real keys have
+			}
+			for _, model := range []string{key, DefaultModels[provider] + key} {
+				_, _, _, err := CheckInput(provider, model, nil)
+				if err == nil || strings.Contains(fmt.Sprintf("%+v", err), key) {
+					t.Errorf("%s: the key %q as a model gave %v", provider, model, err)
+				}
+			}
+		}
+	}
 	if _, _, problem, err := CheckInput("claude", "claude-opus-5-5", nil); err != nil || problem != "" {
 		t.Errorf("saving a model alone (keeping the key, whatever it is) failed: %q %v", problem, err)
 	}
@@ -66,7 +89,10 @@ var realShaped = map[string][]string{
 		"sk-None-made-up-test-key-0000aaaa1111bbbb",
 		"sk-madeUpTestKey0000aaaa1111bbbb2222cccc3333dddd", // the older kind: letters and digits
 	},
-	"qwen": {"sk-0123456789abcdef0123456789abcdef", "sk-sp-0123456789abcdef0123456789ab"},
+	"qwen": {
+		"sk-0123456789abcdef0123456789abcdef", "sk-sp-0123456789abcdef0123456789ab",
+		"sk-ws.abc1234560000aaaa1111bbbb2222", "sk-ws-made.up_test.0123456789abcdef0123456789abcdef", // the newer kind: dots in them
+	},
 }
 
 func TestKeysShapedAsTheProvidersAreAccepted(t *testing.T) {
@@ -85,10 +111,9 @@ func TestKeysNoProviderIssuesAreRefusedSayingWhy(t *testing.T) {
 		{"deepseek", "", "they start with sk-"},
 		{"qwen", "SK-0123456789abcdef0123456789abcdef", "they start with sk-. Copy it again from Alibaba Cloud Model Studio > API keys."},
 		{"claude", "sk-0123456789abcdef0123456789abcdef", "This doesn't look like a Claude API key: they start with sk-ant-. Copy it again from platform.claude.com > API keys."},
-		{"openai", "sk-proj-made up-test-key-0000", "An OpenAI API key has no spaces or other symbols in it. Copy it again from platform.openai.com > API keys."},
-		{"deepseek", "sk-0123456789abcdef\n0123456789abcdef", "no spaces or other symbols"},
-		{"qwen", "sk-0123456789abcdéf0123456789abcdef", "no spaces or other symbols"},
-		{"deepseek", "sk-0123456789abcdef.0123456789abcdef", "A DeepSeek API key has only letters, digits, - and _ in it."},
+		{"openai", "sk-proj-made up-test-key-0000", "An OpenAI API key has no spaces or special characters in it. Copy it again from platform.openai.com > API keys."},
+		{"deepseek", "sk-0123456789abcdef\n0123456789abcdef", "no spaces or special characters"},
+		{"qwen", "sk-0123456789abcdéf0123456789abcdef", "no spaces or special characters"},
 		{"deepseek", "sk-12345", "This is too short to be a DeepSeek API key. Copy it again from platform.deepseek.com > API keys."},
 		{"deepseek", "sk-", "This is too short to be a DeepSeek API key."},
 		{"claude", "sk-ant-", "This is too short to be a Claude API key."},
@@ -124,15 +149,72 @@ func TestCheckFailedMessage(t *testing.T) {
 	}
 	credit := "the AI provider account has no credit left: top it up, or switch provider"
 	if got := CheckFailedMessage("qwen", &credit); got != "Qwen cannot be used until its check passes: "+
-		"the AI provider account has no credit left: top it up, or switch provider. Fix that and press Check, then choose Qwen again." {
+		"the AI provider account has no credit left: top it up, or switch provider. Once that is done, press Check, then choose Qwen again." {
 		t.Errorf("no credit: %q", got)
 	}
-	model := "the AI provider does not offer the model 'x': change it in Settings > AI provider"
-	if got := CheckFailedMessage("claude", &model); !strings.Contains(got, "passes: the AI provider does not offer the model 'x'. Fix") {
+	// Check asks again about the model saved: a corrected one must be saved.
+	model := "the AI provider does not offer the model 'was-refused': change it in Settings > AI provider"
+	if got := CheckFailedMessage("claude", &model); got != "Claude cannot be used until its check passes: "+
+		"the AI provider does not offer the model 'was-refused'. Change the model and press Save, then choose Claude again." {
 		t.Errorf("model: %q", got)
 	}
-	if got := CheckFailedMessage("claude", nil); !strings.Contains(got, "the provider did not answer") {
+	// Nothing to put right: only to ask again.
+	slow := "the AI provider did not answer in time"
+	if got := CheckFailedMessage("claude", &slow); got != "Claude cannot be used until its check passes: "+
+		"the AI provider did not answer in time. Press Check again in a minute, then choose Claude again." {
+		t.Errorf("slow: %q", got)
+	}
+	busy := "the AI provider is busy (rate limited or overloaded); try again in a minute"
+	if got := CheckFailedMessage("qwen", &busy); got != "Qwen cannot be used until its check passes: "+
+		"the AI provider is busy (rate limited or overloaded). Press Check again in a minute, then choose Qwen again." {
+		t.Errorf("busy: %q", got)
+	}
+	sealed := "the saved AI key is damaged: enter it again"
+	if got := CheckFailedMessage("claude", &sealed); !strings.Contains(got, "enter it again. Paste the key again and press Save, then") {
+		t.Errorf("sealed: %q", got)
+	}
+	if got := CheckFailedMessage("claude", nil); !strings.Contains(got, "the provider did not answer. Press Check again in a minute, then") {
 		t.Errorf("no message: %q", got)
+	}
+}
+
+// ProblemOf goes by the AI worker's own words: each one is still in the
+// worker's source, and reads as the problem it is.
+func TestProblemOfKnowsTheWorkersWords(t *testing.T) {
+	worker := filepath.Join("..", "..", "..", "..", "ai", "src", "hiringplug_ai")
+	cases := []struct {
+		file, words string
+		want        Problem
+	}{
+		{"providers/__init__.py", "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)", ProblemKey},
+		{"providers/messages.py", "the AI provider does not offer the model ", ProblemModel},
+		{"providers/responses.py", "the AI provider does not offer the model ", ProblemModel},
+		{"providers/qwen.py", "the AI provider does not offer the model ", ProblemModel},
+		{"providers/messages.py", "the AI provider account has no credit left: top it up, or switch provider", ProblemAccount},
+		{"providers/responses.py", "the AI provider account has no credit left: top it up, or switch provider", ProblemAccount},
+		{"providers/qwen.py", "the AI provider account has no credit left: top it up, or switch provider", ProblemAccount},
+		{"keys.py", "the AI worker cannot open saved AI keys (HP_AI_KEYS_SECRET is not set)", ProblemAccount},
+		{"keys.py", "the saved AI key cannot be opened (HP_AI_KEYS_SECRET changed since): enter it again", ProblemSealed},
+		{"keys.py", "the saved AI key is damaged: enter it again", ProblemSealed},
+		{"providers/messages.py", "the AI provider is busy (rate limited or overloaded); try again in a minute", ProblemPassing},
+		{"providers/__init__.py", "the AI provider did not answer in time", ProblemPassing},
+		{"providers/qwen.py", "the AI provider could not be reached", ProblemPassing},
+		{"providers/messages.py", "the AI provider answered with HTTP ", ProblemPassing},
+	}
+	for _, c := range cases {
+		src, err := os.ReadFile(filepath.Join(worker, filepath.FromSlash(c.file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(src), c.words) {
+			t.Errorf("the AI worker's %s no longer says %q", c.file, c.words)
+		}
+		if got := ProblemOf(c.words); got != c.want {
+			t.Errorf("ProblemOf(%q) = %d, want %d", c.words, got, c.want)
+		}
+	}
+	if got := ProblemOf("the AI provider refused the API key: check it in Settings > AI provider"); got != ProblemKey {
+		t.Errorf("a key refused before 1.253.10 reads as %d", got)
 	}
 }
 

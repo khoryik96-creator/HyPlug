@@ -37,7 +37,7 @@ export interface paths {
         get?: never;
         /**
          * Save a provider's model and (new) API key, and check them
-         * @description A key that cannot be one of the provider's (AI_PROVIDER_KEY_FORMAT) is refused at once, without asking the AI. A company with no AI in use switches to the provider saved; if that key's check then fails, it switches back (an aiprovider.chosen audit entry says so).
+         * @description A key that cannot be one of the provider's (AI_PROVIDER_KEY_FORMAT) is refused at once, without asking the AI, and so is a key in place of the model. A company with no AI in use switches to the provider saved; if the provider then refuses that key, it switches back (an aiprovider.chosen audit entry says so). Any other failed check (busy, no answer in time, an unknown model) switches nothing.
          */
         put: operations["saveAiProvider"];
         post?: never;
@@ -59,7 +59,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check a provider's saved key and model again */
+        /**
+         * Check a provider's saved key and model again
+         * @description A company with no AI in use (that did not switch it off) starts using a provider whose check passes.
+         */
         post: operations["checkAiProvider"];
         delete?: never;
         options?: never;

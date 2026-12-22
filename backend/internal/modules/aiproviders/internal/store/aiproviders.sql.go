@@ -65,26 +65,11 @@ func (q *Queries) GetProvider(ctx context.Context, provider string) (GetProvider
 	return i, err
 }
 
-const getSwitchedFrom = `-- name: GetSwitchedFrom :one
-SELECT switched_from FROM ai_provider_choice WHERE provider = $1 FOR UPDATE
-`
-
-// What the company used before it was switched to @provider automatically,
-// if it still uses it and has not confirmed it (no row: it uses another).
-// Held until the check's word is kept, so a choice the company makes at the
-// same moment is never overwritten by the switch back.
-func (q *Queries) GetSwitchedFrom(ctx context.Context, provider string) (*string, error) {
-	row := q.db.QueryRow(ctx, getSwitchedFrom, provider)
-	var switched_from *string
-	err := row.Scan(&switched_from)
-	return switched_from, err
-}
-
 const keepSwitch = `-- name: KeepSwitch :exec
 UPDATE ai_provider_choice SET switched_from = NULL WHERE provider = $1 AND switched_from IS NOT NULL
 `
 
-// A key that passed its check keeps the switch to it.
+// A provider that answered (its check, or an AI job) keeps the switch to it.
 func (q *Queries) KeepSwitch(ctx context.Context, provider string) error {
 	_, err := q.db.Exec(ctx, keepSwitch, provider)
 	return err
@@ -135,6 +120,61 @@ func (q *Queries) ListProviders(ctx context.Context) ([]ListProvidersRow, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockChoice = `-- name: LockChoice :one
+SELECT provider, switched_from FROM ai_provider_choice FOR UPDATE
+`
+
+type LockChoiceRow struct {
+	Provider     string
+	SwitchedFrom *string
+}
+
+// What the company uses, and what it used before if it was switched to it
+// automatically and that is not settled yet. Held until the check's word is
+// kept, so a choice the company makes at the same moment is never
+// overwritten by a switch.
+func (q *Queries) LockChoice(ctx context.Context) (LockChoiceRow, error) {
+	row := q.db.QueryRow(ctx, lockChoice)
+	var i LockChoiceRow
+	err := row.Scan(&i.Provider, &i.SwitchedFrom)
+	return i, err
+}
+
+const lockProvider = `-- name: LockProvider :one
+SELECT provider, model, sealed_key, key_hint, check_status, check_message, checked_at, updated_at
+FROM ai_provider WHERE provider = $1 FOR UPDATE
+`
+
+type LockProviderRow struct {
+	Provider     string
+	Model        string
+	SealedKey    string
+	KeyHint      string
+	CheckStatus  *string
+	CheckMessage *string
+	CheckedAt    *time.Time
+	UpdatedAt    time.Time
+}
+
+// As GetProvider, held until the transaction ends: what Save, Check and
+// Choose read of a provider is what is still saved when they write, never a
+// key another person has just replaced.
+func (q *Queries) LockProvider(ctx context.Context, provider string) (LockProviderRow, error) {
+	row := q.db.QueryRow(ctx, lockProvider, provider)
+	var i LockProviderRow
+	err := row.Scan(
+		&i.Provider,
+		&i.Model,
+		&i.SealedKey,
+		&i.KeyHint,
+		&i.CheckStatus,
+		&i.CheckMessage,
+		&i.CheckedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const markChecking = `-- name: MarkChecking :exec
@@ -290,9 +330,9 @@ type SetChoiceParams struct {
 	SwitchedFrom *string
 }
 
-// switched_from: what the company used before it was switched to a newly
-// saved provider automatically (undone if that key's check fails); NULL when
-// it chose itself.
+// switched_from: what the company used before it was switched to a provider
+// automatically, until that one has answered (undone if it refuses the key);
+// NULL once it has, or when the company chose itself.
 func (q *Queries) SetChoice(ctx context.Context, arg SetChoiceParams) error {
 	_, err := q.db.Exec(ctx, setChoice, arg.Provider, arg.SwitchedFrom)
 	return err
