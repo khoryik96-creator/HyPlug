@@ -69,7 +69,7 @@ const BOLA: HelpTopic = {
       heading: "Fill a client's benefits from their own text",
       needs: ["companies:read"],
       points: [
-        "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola: a PDF, a Word file, a picture or a screenshot.",
+        "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola, or under Documents in its Benefits: a PDF, a Word file, a picture or a screenshot. One dropped under Documents is kept there and its Benefits form opens filled in for review.",
         "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are.",
         "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
       ],
