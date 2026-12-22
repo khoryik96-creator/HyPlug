@@ -630,17 +630,25 @@
     return {name:text(links[0]),url:urls[0]};
   }
   const normalized = value => compact(value).toLocaleLowerCase();
-  function companyHeaderEvidence(scope) {
-    const evidence = [...(scope?.querySelectorAll('a[href]') || [])].filter(visible).map(link=>{
+  // The visible links under scope to a people search at exactly one list of company numbers (currentCompany): only
+  // read, never followed.
+  function peopleSearchLinks(scope) {
+    return [...(scope?.querySelectorAll('a[href]') || [])].filter(visible).map(link=>{
       try {
         const u = new URL(link.href), ids = JSON.parse(u.searchParams.get('currentCompany'));
         if (!['https:','http:'].includes(u.protocol) || u.hostname !== 'www.linkedin.com' || u.username || u.password || u.port || u.hash ||
             !/^\/search\/results\/people\/?$/.test(u.pathname) || u.searchParams.getAll('currentCompany').length !== 1 ||
             !Array.isArray(ids) || !ids.length || ids.length > 20 || new Set(ids).size !== ids.length ||
             !ids.every(id=>typeof id === 'string' && /^[0-9]{1,24}$/.test(id))) return null;
-        return {u,ids,label:text(link)};
+        return {u,ids,label:text(link),link};
       } catch { return null; }
     }).filter(Boolean);
+  }
+  // A company page's "<Person> & 1 other connection work here" link: the recruiter's connections there.
+  const connectionsLink = item => item.u.searchParams.get('origin') === 'COMPANY_PAGE_CANNED_SEARCH' &&
+    item.u.searchParams.getAll('network').length === 1 && item.u.searchParams.get('network') === '["F"]';
+  function companyHeaderEvidence(scope) {
+    const evidence = peopleSearchLinks(scope);
     const groups = evidence.filter(item=>item.u.protocol === 'https:' && item.ids.length > 1 &&
       /\bemployees?\b|\bassociated members?\b/i.test(item.label) && item.u.searchParams.get('origin') === 'COMPANY_PAGE_CANNED_SEARCH');
     const singles = evidence.filter(item=>{
@@ -648,12 +656,56 @@
       if (item.u.protocol === 'https:') return true;
       // Some company headers expose the exact company only in an HTTP-valued
       // connections link. Read its ID; never follow or execute that link.
-      return groups.length && groups.every(group=>group.ids.includes(item.ids[0])) &&
-        item.u.searchParams.get('origin') === 'COMPANY_PAGE_CANNED_SEARCH' &&
-        item.u.searchParams.getAll('network').length === 1 && item.u.searchParams.get('network') === '["F"]';
+      return groups.length && groups.every(group=>group.ids.includes(item.ids[0])) && connectionsLink(item);
     });
     const ids = [...new Set(singles.map(item=>item.ids[0]))];
     return {ids,groups};
+  }
+  // Find HR (companion 1.25.1): the company's number on its People page when the header's own evidence (above) names
+  // none. LinkedIn's newer People page can show the company's size as words, not a link, and its "N associated
+  // members" in a card of its own below the header, so the header's one number may be in an HTTP-valued connections
+  // link that nothing in the header corroborates. Then only two more sources count: the header's connections link
+  // (network ["F"], LinkedIn's company-page origin; HTTP or HTTPS, only read, never followed), and, below the header,
+  // a link that is the page's own count ("477 associated members", "See all 1,234 employees") in a part of the page
+  // that links to no other LinkedIn page (companyOwnPart). Never a link in the side column (affiliated pages,
+  // "People also viewed", "People also use"), in navigation, or near another company's, showcase's or school's page.
+  // The caller requires every number found to agree.
+  const countLabel = label => /^(?:see all )?[0-9][0-9,.]*[KkMm]?\+? (?:associated members?|employees?)$/i.test(compact(label));
+  function companyPeopleEvidence(header, expected, own) {
+    const below = peopleSearchLinks(document.querySelector('main')).filter(item=>!header?.contains(item.link) &&
+      countLabel(item.label) && companyOwnPart(item.link, header, expected));
+    const more = [...peopleSearchLinks(header).filter(connectionsLink), ...below];
+    const ids = [...new Set([...own.ids, ...more.filter(item=>item.ids.length === 1).map(item=>item.ids[0])])];
+    return {ids, groups:[...own.groups, ...more.filter(item=>item.ids.length > 1)]};
+  }
+  // A LinkedIn page other than the company's own (another company, a showcase page, a school).
+  function otherPage(value, expected) {
+    try {
+      const u = new URL(value), match = u.pathname.match(/^\/(company|showcase|school)\/([^/]+)/);
+      return u.hostname.endsWith('linkedin.com') && !!match && u.origin + '/' + match[1] + '/' + match[2] + '/' !== expected;
+    } catch { return false; }
+  }
+  // A link in a part of the page that is the company's own: not in a side column or navigation, and nothing around it,
+  // from its parent up to the part of the page that holds the header, links to another LinkedIn page.
+  function companyOwnPart(link, header, expected) {
+    if (link.closest('aside, nav, header, [role="complementary"], [role="navigation"]')) return false;
+    for (let part = link.parentElement; part && part.tagName !== 'MAIN' && !(header && part.contains(header)); part = part.parentElement) {
+      if ([...part.querySelectorAll('a[href]')].some(other=>otherPage(other.href, expected))) return false;
+    }
+    return true;
+  }
+  // The People page has drawn its members card ("477 associated members") below the header, outside the side column
+  // and navigation: what it shows then is all it will show. People highlights, drawn before it, are not enough.
+  function peoplePageDrawn(header) {
+    const main = document.querySelector('main');
+    if (!main || !header || !main.contains(header)) return false;
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!el || header.contains(el) || el.closest('aside, nav, header, [role="complementary"], [role="navigation"], script, style, template') || !visible(el)) continue;
+      if (/\bassociated members?\b/i.test(node.nodeValue)) return true;
+    }
+    return false;
   }
   function companyJobsFilter(value) {
     try {
@@ -746,17 +798,24 @@
     const identity=sourceConfirmed===true || pinned?{company_name:text(heading).slice(0,200)}:{};
     // Scope to the company header, excluding suggested/affiliated companies.
     const scope = heading.closest(css('company.header')) || heading.parentElement?.parentElement;
-    const {ids,groups} = companyHeaderEvidence(scope);
+    const header = companyHeaderEvidence(scope);
+    // The header's own evidence first, as before 1.25.1; the newer layout's sources only when it names no one number.
+    const {ids,groups} = header.ids.length === 1 ? header : companyPeopleEvidence(scope, expected, header);
     if(pinned && (ids.length===1 && ids[0]!==expectedId || !ids.length && groups.length && groups.some(group=>!group.ids.includes(expectedId)))){
       const error=Error('The company link points to a different company.');error.cvstudioHRIdentity=true;throw error;
     }
-    if (ids.length === 1) return {...identity,company_id:ids[0]};
+    if (ids.length === 1 && (ids === header.ids || groups.every(group=>group.ids.includes(ids[0])))) return {...identity,company_id:ids[0]};
+    // With its members card drawn, the page shows all it will: no number there is said as such (the worker stops once
+    // it stays so), not as a page that did not load (companion 1.25.1).
+    const drawn = peoplePageDrawn(scope) ? {no_number:true} : {};
     if (!ids.length && groups.length && groups.every(group=>group.ids.length === groups[0].ids.length && group.ids.every(id=>groups[0].ids.includes(id)))) {
       // Candidates only. The worker must select the exact visible company in
       // LinkedIn's native filter before any profile can be read or saved.
-      return {...identity,loading:true,company_ids:[...groups[0].ids]};
+      return {...identity,loading:true,company_ids:[...groups[0].ids],...drawn};
     }
-    return {loading:true};
+    // Numbers that disagree (two companies, or one outside the page's group) name no one company.
+    if (ids.length || groups.length) return {loading:true,conflict:true,...drawn};
+    return {loading:true,...drawn};
   }
   function hrToolbar() { return one(document, 'hr.toolbar'); }
   function hrFilterLabel(node) {

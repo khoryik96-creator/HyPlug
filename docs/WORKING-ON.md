@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JobAdder import: see what is waiting before Make live (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/jobadder-waiting-list
+- Touches: jobadder module (read-only list of held records and contact buckets), contracts/modules/jobadder.yaml, web/src/pages/JobAdderImport.tsx and a new waiting-list component
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: list held companies, contacts (by bucket, with reasons), jobs and placements on the JobAdder import page, each openable, before Make live. Tests, review, PR, merge when green.
+
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/calls-survive-updates
@@ -28,10 +36,3 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
 
-### Find HR reads LinkedIn's newer People page layout (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/find-hr-people-header
-- Touches: extension/linkedin-companion (reader.js readHRCompany, worker.js companyId), companion 1.25.1
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress (review fixes)
-- Next: read the company's number from the header's connections link or its members link, never another company's; tests, review, PR, merge when green.

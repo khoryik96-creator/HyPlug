@@ -119,6 +119,35 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.25.2: a company's details are read from LinkedIn's newer About page.**
+That page names the company in its top card's heading, not a page heading, and
+lists each fact as a label paragraph ("Industry", "Company size", "Website",
+"Headquarters") with its value in the part right after it, not as a list of
+terms, so `readAbout` waited for a page it would never see and HyPlug said the
+page could not be read. It now also reads those (`company.js`: the top card's
+heading, each label's first value paragraph, "Overview"'s first paragraph),
+never from the side column or navigation; the older layout reads as before.
+
+**1.25.1: Find HR reads the company's number from LinkedIn's newer People
+page.** That page can show the company's size as words, not a link, and its
+"N associated members" in a card of its own below the header, so the header's
+one number was in an HTTP-valued connections link nothing corroborated, and
+Find HR stopped with "LinkedIn did not finish loading the company's People
+page" on a page that had loaded. When the header's own evidence names no one
+number, `readHRCompany` now also takes the header's connections link (network
+`["F"]`, LinkedIn's company-page origin; only read, never followed) and, below
+the header, a link that is the page's own count ("477 associated members",
+"See all 1,234 employees") where nothing around it, up to the part holding the
+header, links to another company, showcase page or school; never the side
+column (affiliated pages, "People also viewed", "People also use") or
+navigation, and every number found must agree. A group of pages is still said
+as a group. A page drawn to its members card with no number (`no_number`; with
+numbers that disagree, `conflict` too) says so plainly once it has stayed so
+for 15 seconds (`DEADLINES.noNumber`), instead of waiting out its reads and
+blaming loading or sign-in; People highlights, drawn first, are not enough. A
+sign-in wall still says sign in (`test/hrcompany.test.mjs`,
+`test/worker.test.mjs`).
+
 **1.25.0: thumbs up and down in Owl (HyPlug 1.244.0).** Each of Owl's
 answers has a thumbs up and a thumbs down, as Bola's have in HyPlug; after a
 thumbs down a short correction may be typed (300 characters: "No, the notice

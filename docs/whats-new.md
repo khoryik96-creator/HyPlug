@@ -24,6 +24,16 @@ number is not the top one here.
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
 - If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.
 
+## 1.252.2
+
+- Adding or updating a company from LinkedIn works again on LinkedIn's newer About page: HyPlug reads the company's name, industry, size, website, headquarters and overview from it, instead of saying the page could not be read.
+- Update the LinkedIn companion to 1.25.2 (Settings › LinkedIn companion); installed from the Chrome Web Store, it updates itself.
+
+## 1.252.1
+
+- Find HR reads the company's number from LinkedIn's newer People page layout, instead of saying the page did not finish loading. When a page shows no number HyPlug can read, it now says so plainly.
+- Update the LinkedIn companion to 1.25.1 (Settings › LinkedIn companion); installed from the Chrome Web Store, it updates itself.
+
 ## 1.252.0
 
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
