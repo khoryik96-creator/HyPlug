@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola asks before reading benefits, and for which company (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-benefits-ask
+- Touches: web/src/components/bola (benefitsIntent.ts, BolaChat.tsx, Bola.tsx, useBolaDrop.ts, a new ask card), company lookup from Bola; the reading itself is on main (1.254.2)
+- Started: 22 Dec 2026    Last update: 23 Dec 2026
+- State: built, reviewed and tested; PR 238 waiting on its checks
+- Next: merge PR 238 when green (1.256.0); ships with the 23 Dec 20:00 server update.
+
 ### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/company-number-kept
