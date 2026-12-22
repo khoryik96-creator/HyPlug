@@ -7514,6 +7514,13 @@ class JobadderWaitingBuckets(BaseModel):
     unsorted: int
 
 
+class JobadderWaitingStays(StrEnum):
+    in_bin = "in_bin"
+    no_company = "no_company"
+    no_job = "no_job"
+    no_start_date = "no_start_date"
+
+
 class JobadderWaitingItem(BaseModel):
     id: JobadderRecordId
     jobadderId: Annotated[str, Field(description="Its id in JobAdder.")]
@@ -7551,6 +7558,16 @@ class JobadderWaitingItem(BaseModel):
         bool,
         Field(description="A contact an earlier Make live left in the archive (its bucket was not ticked)."),
     ]
+    stays: Annotated[
+        JobadderWaitingStays | None,
+        Field(description="Why Make live would leave it in the archive (null: it goes live)."),
+    ]
+    forgotten: Annotated[
+        bool,
+        Field(
+            description="A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."
+        ),
+    ]
 
 
 class JobadderWaitingList(BaseModel):
@@ -7565,7 +7582,9 @@ class JobadderWaitingRecord(BaseModel):
     item: JobadderWaitingItem
     fields: Annotated[
         list[JobadderField],
-        Field(description="Every value of the record as extracted, in its order (pay and fees left out)."),
+        Field(
+            description="Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
+        ),
     ]
 
 

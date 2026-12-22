@@ -105,7 +105,7 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 			out.leftOut = InBin
 			c.InBin++
 		case newID == "":
-			out.leftOut = "no_company"
+			out.leftOut = NoCompany
 			c.NoCompany++
 		case id == "":
 			added = append(added, newID)
@@ -227,10 +227,10 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 			out.leftOut = InBin
 			c.InBin++
 		case jobID == "":
-			out.leftOut = "no_job"
+			out.leftOut = NoJob
 			c.NoJob++
 		case p.StartDate == nil:
-			out.leftOut = "no_start_date"
+			out.leftOut = NoStartDate
 			c.NoStartDate++
 		default:
 			id, err := im.importPlacement(ctx, tx, ptr(old), im.placementIn(p, jobID, people, r.jobadderID))
@@ -239,7 +239,7 @@ func (im *importer) writePlacements(ctx context.Context, tx pgx.Tx, batch []rec)
 			}
 			switch {
 			case id == "":
-				out.leftOut = "no_job"
+				out.leftOut = NoJob
 				c.NoJob++
 			case old == nil:
 				out.target = &id

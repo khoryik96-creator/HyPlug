@@ -9,6 +9,7 @@
 .jobadder-waiting-search input { flex: 1; min-width: 0; }
 /* 50 rows scroll inside the card, under their headings, so Make live stays near. */
 .jobadder-waiting .table-scroll { max-height: min(36rem, 70vh); overflow: auto; border-radius: 10px; }
+.jobadder-waiting .table-scroll.loading { opacity: 0.45; }
 .jobadder-waiting-table thead th { position: sticky; top: 0; z-index: 1; }
 .jobadder-waiting-table tbody tr { cursor: pointer; }
 .jobadder-waiting-table td button.link { text-align: left; padding: 0; }
@@ -16,6 +17,9 @@
 .jobadder-waiting-table td { vertical-align: top; overflow-wrap: break-word; }
 .jobadder-waiting-table td:first-child { min-width: 9rem; }
 .jobadder-waiting-why { display: block; color: var(--muted); margin-top: 0.2rem; min-width: 11rem; max-width: 22rem; }
+.jobadder-waiting-note { display: block; color: var(--muted); margin-top: 0.15rem; max-width: 16rem; }
+.jobadder-waiting-note.stays { color: #92400e; }
+.jobadder-waiting-details .jobadder-waiting-note { max-width: none; }
 .jobadder-waiting-pages { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; width: 100%; }
 .jobadder-waiting-pages > span { margin-right: auto; }
 .jobadder-waiting-details { display: flex; flex-direction: column; gap: 0.6rem; }

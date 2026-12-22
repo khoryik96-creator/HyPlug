@@ -2057,6 +2057,13 @@ type JobadderRecord struct {
 	LeftOut       *string
 	ImportID      string
 	ImportedAt    time.Time
+	ListDate      *string
+	ListName      string
+	ListWords     string
+	PersonWords   string
+	CompanyRef    *string
+	JobRef        *string
+	PersonRef     *string
 }
 
 type JobadderRecordPay struct {

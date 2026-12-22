@@ -9019,7 +9019,7 @@ paths:
       tags: ["jobadder"]
       summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)"
       description: >
-        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. q: every word in the name or email (a job's title or company, a placement's candidate or job). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+        What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
 
       x-permission: jobadder.transfer:manage
       parameters:
@@ -22491,10 +22491,16 @@ components:
         moved: {type: integer}
         dead: {type: integer}
         unsorted: {type: integer}
+    JobadderWaitingStays:
+      type: string
+      enum: [in_bin, no_company, no_job, no_start_date]
+      description: >
+        Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date.
+
     JobadderWaitingItem:
       type: object
       description: "A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record)."
-      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack]
+      required: [id, jobadderId, entity, name, company, position, email, phone, website, industry, location, status, date, job, lastActive, jobs, placements, bucket, score, reasons, keptBack, stays, forgotten]
       properties:
         id: {$ref: '#/components/schemas/JobadderRecordId'}
         jobadderId: {type: string, description: "Its id in JobAdder."}
@@ -22520,6 +22526,8 @@ components:
           description: "Why the contact is in its bucket, the strongest first."
           items: {type: string}
         keptBack: {type: boolean, description: "A contact an earlier Make live left in the archive (its bucket was not ticked)."}
+        stays: {allOf: [{$ref: '#/components/schemas/JobadderWaitingStays'}], nullable: true, description: "Why Make live would leave it in the archive (null: it goes live)."}
+        forgotten: {type: boolean, description: "A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out."}
     JobadderWaitingList:
       type: object
       required: [counts, buckets, items, matched, next]
@@ -22538,7 +22546,7 @@ components:
         item: {$ref: '#/components/schemas/JobadderWaitingItem'}
         fields:
           type: array
-          description: "Every value of the record as extracted, in its order (pay and fees left out)."
+          description: "Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text)."
           items: {$ref: '#/components/schemas/JobadderField'}
     BlindRewriteId:
       type: string

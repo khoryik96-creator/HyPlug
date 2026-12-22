@@ -5574,7 +5574,7 @@ export interface paths {
         };
         /**
          * Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)
-         * @description What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. q: every word in the name or email (a job's title or company, a placement's candidate or job). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
+         * @description What a release would make live (1.254.0): the records held in the archive (and the contacts an earlier release's triage kept back), one kind at a time, with each kind's count. Contacts carry their bucket from Sort contacts, its score and its reasons (a contact changed since it was sorted, or never sorted, has none: not sorted yet), and can be listed by bucket. One a release would leave in the archive says why (stays). q: every word in the name or email (a job's title or company, a placement's candidate, job or company). Companies by name, contacts by name, jobs and placements newest first; 50 a page. Never a pay or fee value: those are kept apart and are not read here.
          */
         get: operations["listJobadderWaiting"];
         put?: never;
@@ -14844,6 +14844,11 @@ export interface components {
             dead: number;
             unsorted: number;
         };
+        /**
+         * @description Why Make live would leave a record in the archive: it, or the company, contact or job it hangs off, is in HyPlug's Bin; a contact or job of no company; a placement of no job that goes live; a placement with no start date.
+         * @enum {string}
+         */
+        JobadderWaitingStays: "in_bin" | "no_company" | "no_job" | "no_start_date";
         /** @description A record waiting in the archive: what is read from it as JobAdder wrote it (null: not in the record). */
         JobadderWaitingItem: {
             id: components["schemas"]["JobadderRecordId"];
@@ -14888,6 +14893,10 @@ export interface components {
             reasons: string[];
             /** @description A contact an earlier Make live left in the archive (its bucket was not ticked). */
             keptBack: boolean;
+            /** @description Why Make live would leave it in the archive (null: it goes live). */
+            stays: components["schemas"]["JobadderWaitingStays"] | null;
+            /** @description A placement whose candidate was deleted for good in HyPlug: their name, contact details and what was typed about them are left out. */
+            forgotten: boolean;
         };
         JobadderWaitingList: {
             counts: components["schemas"]["JobadderWaitingCounts"];
@@ -14900,7 +14909,7 @@ export interface components {
         };
         JobadderWaitingRecord: {
             item: components["schemas"]["JobadderWaitingItem"];
-            /** @description Every value of the record as extracted, in its order (pay and fees left out). */
+            /** @description Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text). */
             fields: components["schemas"]["JobadderField"][];
         };
         /** @example jbr_01jbz6w0m0k8q9x2r3s4t5v6w7 */

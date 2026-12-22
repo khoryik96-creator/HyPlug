@@ -166,6 +166,15 @@ func TestJobAdderWaitingListShowsWhatIsHeld(t *testing.T) {
 	assert.Equal(t, []string{"Warehouse Manager"}, waitingNames(l))
 	l, _ = a.waiting(admin, url.Values{"entity": {"jobs"}, "q": {"driver"}})
 	assert.Empty(t, l.Items)
+	for _, c := range []struct{ entity, q, name string }{ // what the row shows, also when JobAdder gave only its id
+		{"jobs", "bluewater", "Warehouse Manager"}, {"placements", "aina", "Aina Rahman"}, {"placements", "warehouse", "Aina Rahman"},
+		{"placements", "bluewater rahman", "Aina Rahman"},
+	} {
+		l, _ = a.waiting(admin, url.Values{"entity": {c.entity}, "q": {c.q}})
+		assert.Equal(t, []string{c.name}, waitingNames(l), "%s searched for %q", c.entity, c.q)
+	}
+	l, _ = a.waiting(admin, url.Values{"entity": {"contacts"}, "q": {"bluewater logistics"}})
+	assert.Empty(t, l.Items, "contacts are searched by name or email")
 	l, _ = a.waiting(admin, url.Values{"entity": {"companies"}, "q": {"northwind"}})
 	assert.Equal(t, []string{"Northwind Trading Sdn Bhd"}, waitingNames(l))
 	_, res = a.waiting(admin, url.Values{"entity": {"jobs"}, "bucket": {"keep"}})

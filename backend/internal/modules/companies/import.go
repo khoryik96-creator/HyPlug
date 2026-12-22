@@ -40,31 +40,9 @@ const MatchedInBin = "in_bin"
 // ImportCompany is the company a JobAdder company is: matched (matchedBy
 // "website" or "name"), made (""), or in the Bin (MatchedInBin).
 func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompany) (id, matchedBy string, err error) {
-	q := store.New(tx)
-	var site *string
-	if in.Website != nil && strings.TrimSpace(*in.Website) != "" {
-		s := strings.TrimSpace(*in.Website)
-		if !webScheme.MatchString(s) {
-			s = "https://" + s // the address alone: its key is the same
-		}
-		site = &s
-	}
-	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // one in the Bin is seen: none is made beside it
-		return "", "", err
-	}
-	match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
-	if herr := q.HideBinnedCompaniesAfterImport(ctx); err == nil {
-		err = herr
-	}
-	switch {
-	case err == nil && match.Binned:
-		return "", MatchedInBin, nil
-	case err == nil && match.ByWebsite:
-		return match.ID, "website", nil
-	case err == nil:
-		return match.ID, "name", nil
-	case !database.IsNoRows(err):
-		return "", "", err
+	found, err := m.MatchImportedCompanies(ctx, tx, []ImportedCompany{in})
+	if err != nil || found[0].By != "" {
+		return found[0].ID, found[0].By, err
 	}
 	var website *string
 	if in.Website != nil && keptScheme.MatchString(*in.Website) && utf8.RuneCountInString(*in.Website) <= 300 {
@@ -74,6 +52,48 @@ func (m *Module) ImportCompany(ctx context.Context, tx pgx.Tx, in ImportedCompan
 	if phone != nil && utf8.RuneCountInString(*phone) > 40 {
 		phone = nil
 	}
-	id, err = q.InsertImportedCompany(ctx, store.InsertImportedCompanyParams{Name: in.Name, Website: website, Phone: phone, CreatedAt: in.CreatedAt})
+	id, err = store.New(tx).InsertImportedCompany(ctx, store.InsertImportedCompanyParams{Name: in.Name, Website: website, Phone: phone, CreatedAt: in.CreatedAt})
 	return id, "", err
+}
+
+// ImportMatch is what a JobAdder company already is here: By "website" or
+// "name", MatchedInBin (ID ""), or "" (none: an import would make it).
+type ImportMatch struct{ ID, By string }
+
+// MatchImportedCompanies says what each of some JobAdder companies already
+// is here, as ImportCompany finds it, making none.
+func (m *Module) MatchImportedCompanies(ctx context.Context, tx pgx.Tx, ins []ImportedCompany) (out []ImportMatch, err error) {
+	q := store.New(tx)
+	out = make([]ImportMatch, len(ins))
+	if err := q.ShowBinnedCompaniesForImport(ctx); err != nil { // one in the Bin is seen: none is made beside it
+		return out, err
+	}
+	defer func() {
+		if herr := q.HideBinnedCompaniesAfterImport(ctx); err == nil {
+			err = herr
+		}
+	}()
+	for i, in := range ins {
+		var site *string
+		if in.Website != nil && strings.TrimSpace(*in.Website) != "" {
+			s := strings.TrimSpace(*in.Website)
+			if !webScheme.MatchString(s) {
+				s = "https://" + s // the address alone: its key is the same
+			}
+			site = &s
+		}
+		match, err := q.MatchImportedCompany(ctx, store.MatchImportedCompanyParams{Website: site, Name: in.Name})
+		switch {
+		case database.IsNoRows(err):
+		case err != nil:
+			return out, err
+		case match.Binned:
+			out[i].By = MatchedInBin
+		case match.ByWebsite:
+			out[i] = ImportMatch{match.ID, "website"}
+		default:
+			out[i] = ImportMatch{match.ID, "name"}
+		}
+	}
+	return out, nil
 }

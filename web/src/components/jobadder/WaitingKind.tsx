@@ -1,22 +1,22 @@
 // One kind of the Waiting list (1.254.0): its search (name or email),
-// contacts by bucket with why each is there, 50 a page, and a record's
-// details on a click.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+// contacts by bucket with why each is there, which would stay in the
+// archive, 50 a page, and a record's details on a click.
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, type SyntheticEvent, useState } from "react";
 
 import { formatDay } from "../../labels";
 import { ErrorMessage } from "../ErrorMessage";
 import { BUCKET, BUCKETS } from "./buckets";
-import { BucketCell, history, type Item } from "./WaitingBucket";
+import { BucketCell, history, type Item, Notes } from "./WaitingBucket";
 import { archiveDay } from "./jobadder";
-import { type Entity, ENTITY_LABEL, type WaitingFilter, waitingQuery } from "./waitingQuery";
+import { type Entity, ENTITY_LABEL, type WaitingFilter, waitingKey, waitingQuery } from "./waitingQuery";
 import { WaitingDetails } from "./WaitingDetails";
 
 const PAGE = 50;
 
 const SEARCH_HINT: Record<Entity, string> = {
   companies: "Search companies by name", contacts: "Search contacts by name or email",
-  jobs: "Search jobs by title or company", placements: "Search placements by candidate or job",
+  jobs: "Search jobs by title or company", placements: "Search placements by candidate, job or company",
 };
 
 const dash = (v: string | null | undefined) => v || "—";
@@ -59,6 +59,7 @@ const COLUMNS: Record<Entity, Column[]> = {
 const FIRST_HEAD: Record<Entity, string> = { companies: "Company", contacts: "Contact", jobs: "Job", placements: "Candidate" };
 
 export function WaitingKind({ entity }: { entity: Entity }) {
+  const client = useQueryClient();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [bucket, setBucket] = useState<WaitingFilter>("");
@@ -68,6 +69,7 @@ export function WaitingKind({ entity }: { entity: Entity }) {
   const search = (e: SyntheticEvent) => { e.preventDefault(); setQ(typed.trim()); setAfter(0); };
   const filter = (b: WaitingFilter) => { setBucket(b); setAfter(0); };
   const l = list.data;
+  const loading = list.isPlaceholderData; // the rows shown are still those asked for before
   const filters: { id: WaitingFilter; label: string; count: number | undefined }[] = [
     { id: "", label: "All", count: l?.counts.contacts },
     ...BUCKETS.map((b) => ({ id: b, label: BUCKET[b].label, count: l?.buckets[b] })),
@@ -91,13 +93,16 @@ export function WaitingKind({ entity }: { entity: Entity }) {
         <button type="submit">Search</button>
       </form>
       <ErrorMessage error={list.error} />
-      {l && (l.items.length === 0 ? (
+      {list.isPending && <p className="muted">Loading…</p>}
+      {l && (l.items.length === 0 ? loading ? <p className="muted">Loading…</p> : (
         after > 0 ? ( // fewer wait now than when this page was asked for (a Make live ran)
-          <p className="muted">Nothing more here. <button type="button" className="link" onClick={() => { setAfter(0); }}>Back to the first page</button></p>
+          <p className="muted">Nothing more here. <button type="button" className="link"
+            onClick={() => { setAfter(0); void client.invalidateQueries({ queryKey: waitingKey }); }}>Back to the first page</button></p>
         ) : <p className="muted">{q ? `No ${ENTITY_LABEL[entity].toLowerCase()} waiting match “${q}”.` : `No ${ENTITY_LABEL[entity].toLowerCase()} waiting here.`}</p>
       ) : (
         <>
-          <div className="table-scroll">
+          {/* Another page, bucket or search starts at its first row, not where the last one was scrolled to. */}
+          <div key={`${bucket}|${after}|${q}`} className={loading ? "table-scroll loading" : "table-scroll"} aria-busy={loading}>
             <table className="jobadder-waiting-table">
               <thead><tr><th>{FIRST_HEAD[entity]}</th>{COLUMNS[entity].map((c) => <th key={c.head}>{c.head}</th>)}</tr></thead>
               <tbody>
@@ -106,6 +111,7 @@ export function WaitingKind({ entity }: { entity: Entity }) {
                     <td>
                       <button type="button" className="link" onClick={(e) => { e.stopPropagation(); setOpen(it); }}>{it.name}</button>
                       {it.position && <><br /><span className="muted small">{it.position}</span></>}
+                      <Notes item={it} />
                     </td>
                     {COLUMNS[entity].map((c) => <td key={c.head}>{c.cell(it)}</td>)}
                   </tr>
@@ -114,9 +120,9 @@ export function WaitingKind({ entity }: { entity: Entity }) {
             </table>
           </div>
           <div className="jobadder-waiting-pages">
-            <span className="muted small">{after + 1}–{after + l.items.length} of {l.matched}</span>
+            <span className="muted small" role="status">{loading ? "Loading…" : `${after + 1}–${after + l.items.length} of ${l.matched}`}</span>
             <button type="button" disabled={after === 0} onClick={() => { setAfter(Math.max(0, after - PAGE)); }}>Previous</button>
-            <button type="button" disabled={l.next === null} onClick={() => { if (l.next !== null) setAfter(l.next); }}>Next</button>
+            <button type="button" disabled={l.next === null} aria-disabled={loading} onClick={() => { if (l.next !== null && !loading) setAfter(l.next); }}>Next</button>
           </div>
         </>
       ))}

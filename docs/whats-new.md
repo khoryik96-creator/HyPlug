@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
-- Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there, so you can decide which buckets to tick before Make live.
+- Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there. Records that would stay in the archive say so, and why. After a Make live, contacts left behind can still be made live by ticking their bucket.
 
 ## 1.253.12
 

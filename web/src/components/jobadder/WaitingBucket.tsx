@@ -11,6 +11,33 @@ export function history(it: Item): string {
   return `${n(it.jobs, "job")} · ${n(it.placements, "placement")}`;
 }
 
+const IN_BIN: Record<Item["entity"], string> = {
+  companies: "it is in HyPlug’s Bin", contacts: "they or their company are in HyPlug’s Bin",
+  jobs: "its company or contact is in HyPlug’s Bin", placements: "its job, company or contact is in HyPlug’s Bin",
+};
+
+/** Why Make live would leave a record in the archive ("": it goes live). */
+export function stays(it: Item): string {
+  switch (it.stays) {
+    case null: return "";
+    case "in_bin": return IN_BIN[it.entity];
+    case "no_company": return it.entity === "contacts" ? "they have no company" : "it has no company";
+    case "no_job": return "it has no job that goes live";
+    case "no_start_date": return "it has no start date";
+  }
+}
+
+/** What a row says under its name: that it stays, or whose details are gone. */
+export function Notes({ item }: { item: Item }) {
+  const why = stays(item);
+  return (
+    <>
+      {item.forgotten && <span className="jobadder-waiting-note small">Candidate deleted for good in HyPlug</span>}
+      {why && <span className="jobadder-waiting-note stays small">Stays in the archive: {why}</span>}
+    </>
+  );
+}
+
 /** Where a contact landed and why, as a cell. */
 export function BucketCell({ item }: { item: Item }) {
   if (!item.bucket) return <span className="muted small">Not sorted yet</span>;

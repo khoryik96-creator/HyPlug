@@ -12,7 +12,8 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { IconButton, NotForThisIcon } from "../components/ActionIcons";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { BUCKET, BUCKETS, type Bucket } from "../components/jobadder/buckets";
+import { BUCKET, BUCKETS } from "../components/jobadder/buckets";
+import { MakeLive } from "../components/jobadder/MakeLive";
 import { WaitingList } from "../components/jobadder/WaitingList";
 import { formatWhen } from "../labels";
 import { fileSize } from "./Backups";
@@ -39,7 +40,6 @@ export function JobAdderImport() {
   });
   const refresh = async () => { await client.invalidateQueries({ queryKey: transferKey }); };
   const [newCode, setNewCode] = useState<string | null>(null);
-  const [buckets, setBuckets] = useState<Bucket[]>(["keep", "check"]);
   const makeCode = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/jobadder/transfer/codes")),
     onSuccess: async (made) => { setNewCode(made.code); await refresh(); },
@@ -123,33 +123,11 @@ export function JobAdderImport() {
             </div>
           </section>
 
-          <WaitingList running={running} />
+          <WaitingList running={running} holding={t.holding} />
 
           <section className="panel" aria-label="Make it live">
             <h3>Make it live</h3>
-            {t.holding ? (
-              <>
-                <p>Companies, contacts, jobs and placements from JobAdder are waiting in the archive. People and notes stay in the archive until brought in.</p>
-                <p className="muted small">1. Sort the contacts, to see who is still worth having. 2. Make live the companies, jobs and placements, with the contacts you tick.</p>
-                <div className="row">
-                  <button type="button" disabled={running || start.isPending} onClick={() => { start.mutate({ action: "score_contacts" }); }}>Sort contacts</button>
-                </div>
-                <fieldset className="jobadder-import-buckets">
-                  <legend>Contacts to make live</legend>
-                  {BUCKETS.map((b) => (
-                    <label key={b}>
-                      <input type="checkbox" checked={buckets.includes(b)}
-                        onChange={(e) => { setBuckets(e.target.checked ? [...buckets, b] : buckets.filter((x) => x !== b)); }} />
-                      {" "}<b>{BUCKET[b].label}</b> <span className="muted small">{BUCKET[b].hint}</span>
-                    </label>
-                  ))}
-                </fieldset>
-                <button type="button" className="primary" disabled={running || start.isPending || buckets.length === 0}
-                  onClick={() => { if (window.confirm("Make what JobAdder brought live in HyPlug?")) start.mutate({ action: "release", buckets }); }}>
-                  Make live
-                </button>
-              </>
-            ) : <p className="muted">Nothing is waiting: what was imported is live (people stay in the archive until brought in).</p>}
+            <MakeLive holding={t.holding} busy={running || start.isPending} onStart={(run) => { start.mutate(run); }} />
             <ErrorMessage error={start.error ?? drop.error} />
           </section>
 
@@ -178,9 +156,12 @@ function RunRow({ run }: { run: Run }) {
   );
 }
 
+/** Left in the archive: it, or what it hangs off, is in HyPlug's Bin. */
+const IN_BIN: [string, string] = ["inBin", "left in the archive (in HyPlug’s Bin)"];
+
 type Counts = Record<string, number | undefined>;
 
-/** What a run did, in a line: "People: 3 added, 1 updated · Companies: 2 waiting". */
+/** What a run did, in a line: "People: 3 added, 1 updated · Companies: 2 waiting" (and what it left in the archive, and why). */
 export function runSummary(run: Run): string {
   const s = run.summary as Record<string, unknown>;
   const part = (label: string, key: string, words: [string, string][]) => {
@@ -197,10 +178,12 @@ export function runSummary(run: Run): string {
     part("People", "people", [["added", "added"], ["updated", "updated"], ["unchanged", "unchanged"]]),
     part("Notes", "notes", [["added", "added"], ["updated", "updated"]]),
     part("Files", "files", [["added", "added"]]),
-    part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"]]),
-    part("Contacts", "contacts", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], ["triaged", "left in the archive"]]),
-    part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"]]),
-    part("Placements", "placements", [["added", "made"], ["updated", "updated"], ["held", "waiting"]]),
+    part("Companies", "companies", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], IN_BIN]),
+    part("Contacts", "contacts", [["added", "made"], ["matched", "found in HyPlug"], ["held", "waiting"], ["triaged", "left in the archive"],
+      ["noCompany", "left in the archive with no company"], IN_BIN]),
+    part("Jobs", "jobs", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noCompany", "left in the archive with no company"], IN_BIN]),
+    part("Placements", "placements", [["added", "made"], ["updated", "updated"], ["held", "waiting"], ["noJob", "left in the archive with no job"],
+      ["noStartDate", "left in the archive with no start date"], IN_BIN]),
   ].filter(Boolean);
   return lines.length ? lines.join(" · ") : "Nothing new.";
 }

@@ -50,13 +50,17 @@ func waitingToAPI(w Waiting) api.JobadderWaitingItem {
 	out := api.JobadderWaitingItem{Id: w.ID, JobadderId: w.JobadderID, Entity: api.JobadderWaitingEntity(w.Entity), Name: w.Name,
 		Company: orNull(w.Company), Position: orNull(w.Position), Email: orNull(w.Email), Phone: orNull(w.Phone), Website: orNull(w.Website),
 		Industry: orNull(w.Industry), Location: orNull(w.Location), Status: orNull(w.Status), Date: orNull(w.Date), Job: orNull(w.Job),
-		Jobs: orNull(w.Jobs), Placements: orNull(w.Placements), Score: orNull(w.Score), Reasons: w.Reasons, KeptBack: w.KeptBack,
-		LastActive: nullable.NewNullNullable[openapi_types.Date](), Bucket: nullable.NewNullNullable[api.JobadderContactBucket]()}
+		Jobs: orNull(w.Jobs), Placements: orNull(w.Placements), Score: orNull(w.Score), Reasons: w.Reasons, KeptBack: w.KeptBack, Forgotten: w.Forgotten,
+		LastActive: nullable.NewNullNullable[openapi_types.Date](), Bucket: nullable.NewNullNullable[api.JobadderContactBucket](),
+		Stays: nullable.NewNullNullable[api.JobadderWaitingStays]()}
 	if w.Reasons == nil {
 		out.Reasons = []string{}
 	}
 	if w.LastActive != nil {
 		out.LastActive = nullable.NewNullableWithValue(openapi_types.Date{Time: *w.LastActive})
+	}
+	if w.Stays != "" {
+		out.Stays = nullable.NewNullableWithValue(api.JobadderWaitingStays(w.Stays))
 	}
 	if w.Bucket != nil {
 		out.Bucket = nullable.NewNullableWithValue(api.JobadderContactBucket(*w.Bucket))

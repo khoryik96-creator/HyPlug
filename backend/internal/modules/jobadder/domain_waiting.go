@@ -8,8 +8,11 @@ package jobadder
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // Waiting is one record of the Waiting list (nil: not in the record).
@@ -22,10 +25,13 @@ type Waiting struct {
 	Jobs, Placements, Score                                           *int       // a sorted contact's
 	Bucket                                                            *string
 	Reasons                                                           []string
-	KeptBack                                                          bool // a contact an earlier triage left in the archive
+	KeptBack                                                          bool   // a contact an earlier triage left in the archive
+	Stays                                                             string // why Make live would leave it in the archive ("": it goes live)
+	Forgotten                                                         bool   // a placement of a candidate deleted for good in HyPlug
 
-	// JobAdder ids of the records it names, to read their names from when it does not give them.
-	companyRef, jobRef, personRef string
+	// The records it names, to read their names from when it does not give
+	// them, and whether it can go live without them.
+	companyRef, contactRef, jobRef, personRef Ref
 }
 
 // ReadWaiting reads a waiting record of an entity (companies, contacts,
@@ -49,7 +55,7 @@ func ReadWaiting(entity, jobadderID string, record []byte) Waiting {
 		if name := strings.Join(strings.Fields(c.FirstName+" "+c.LastName), " "); name != "" {
 			w.Name = name
 		}
-		w.Company, w.companyRef, w.Position, w.Email = c.Company.Name, c.Company.ID, c.Title, c.Email
+		w.Company, w.companyRef, w.Position, w.Email = c.Company.Name, c.Company, c.Title, c.Email
 		w.Phone = c.Mobile
 		if w.Phone == nil {
 			w.Phone = c.Phone
@@ -61,12 +67,13 @@ func ReadWaiting(entity, jobadderID string, record []byte) Waiting {
 		w.Status = named(o, "status")
 	case "jobs":
 		j := ReadJob(record)
-		w.Name, w.Company, w.companyRef = orID(j.Title, jobadderID), j.Company.Name, j.Company.ID
+		w.Name, w.Company, w.companyRef = orID(j.Title, jobadderID), j.Company.Name, j.Company
+		w.contactRef = j.Contact
 		w.Status, w.Location, w.Date = j.SourceStatus, j.Location, j.CreatedAt
 	case "placements":
 		p := ReadPlacement(record) // its Money is never used here
-		w.Name, w.personRef = ptr(p.PersonName), p.Person.ID
-		w.Job, w.jobRef, w.Company, w.companyRef = p.JobTitle, p.Job.ID, p.CompanyName, p.Company.ID
+		w.Name, w.personRef = ptr(p.PersonName), p.Person
+		w.Job, w.jobRef, w.Company, w.companyRef = p.JobTitle, p.Job, p.CompanyName, p.Company
 		w.Status, w.Date = p.SourceStatus, p.StartDate
 	}
 	return w
@@ -118,14 +125,38 @@ func place(addr map[string]json.RawMessage) *string {
 }
 
 // WaitingFields are a waiting record's fields for its details: every value
-// as extracted, with any pay or fee field taken out again (the record is
-// kept without them; this keeps it so).
-func WaitingFields(record []byte) ([]Field, error) {
+// as extracted, without pay or fees. The fields that hold them are taken
+// out again (a record kept before a word was known still has them), and an
+// amount of money written in any other value (a summary, a custom field of
+// a name nobody expected) is taken out of its text. Of a placement whose
+// candidate was deleted for good in HyPlug, only what is not about them.
+func WaitingFields(record []byte, forgotten bool) ([]Field, error) {
 	kept, _, err := SplitPay(record)
 	if err != nil {
 		return nil, err
 	}
-	return Fields(kept)
+	fields, err := Fields(kept)
+	if err != nil {
+		return nil, err
+	}
+	if forgotten {
+		fields = slices.DeleteFunc(fields, func(f Field) bool { return !aboutNoOne(f.Path) })
+	}
+	for i := range fields {
+		fields[i].Value = redact.WithoutMoney(fields[i].Value)
+	}
+	return fields, nil
+}
+
+// placementFacts are the members of a placement that say nothing about its
+// candidate; everything else (their name, email and phones, the summary,
+// notes and custom fields people typed) goes with them.
+var placementFacts = wordSet("placementId", "approved", "type", "workType", "placementType", "status", "startDate", "endDate", "createdAt", "updatedAt",
+	"candidate/candidateId", "job/jobId", "job/jobTitle", "job/title", "job/company", "company")
+
+// aboutNoOne reports a placement's field that is one of placementFacts, or within one.
+func aboutNoOne(path []string) bool {
+	return len(path) > 0 && (placementFacts[path[0]] || len(path) > 1 && placementFacts[path[0]+"/"+path[1]])
 }
 
 // WaitingWords are a Waiting list search's words, each ready for LIKE (its

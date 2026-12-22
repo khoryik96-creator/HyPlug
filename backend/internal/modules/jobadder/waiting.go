@@ -92,7 +92,7 @@ func (s *Service) Waiting(ctx context.Context, p authz.Principal, wq WaitingQuer
 		if next := wq.After + len(rows); len(rows) > 0 && next < out.Matched {
 			out.Next = &next
 		}
-		return s.nameRefs(ctx, q, out.Items)
+		return s.lookAround(ctx, tx, q, out.Items)
 	})
 	return out, err
 }
@@ -111,14 +111,14 @@ func (s *Service) WaitingRecord(ctx context.Context, p authz.Principal, id strin
 		if err != nil {
 			return err
 		}
-		if fields, err = WaitingFields([]byte(r.Record)); err != nil {
-			return err
-		}
 		w = waitingOf(r.Entity, scored{bucket: r.Bucket, score: r.Score, reasons: r.Reasons, lastActive: r.LastActive,
 			jobs: r.Jobs, placements: r.Placements, leftOut: r.LeftOut, id: r.ID, jobadderID: r.JobadderID, record: r.Record})
 		items := []Waiting{w}
-		err = s.nameRefs(ctx, q, items)
+		if err := s.lookAround(ctx, tx, q, items); err != nil {
+			return err
+		}
 		w = items[0]
+		fields, err = WaitingFields([]byte(r.Record), w.Forgotten)
 		return err
 	})
 	return w, fields, err
@@ -152,88 +152,4 @@ func waitingOf(entity string, r scored) Waiting {
 		w.LastActive = &t
 	}
 	return w
-}
-
-// nameRefs gives waiting records the names their records leave out, from
-// the archive: a placement's job title, and company through its job; a
-// contact's, job's or placement's company; a placement's candidate.
-func (s *Service) nameRefs(ctx context.Context, q *store.Queries, items []Waiting) error {
-	var jobIDs, personIDs []string
-	for _, w := range items {
-		if w.jobRef != "" && (w.Job == nil || (w.Company == nil && w.companyRef == "")) {
-			jobIDs = append(jobIDs, w.jobRef)
-		}
-		if w.Name == "" && w.personRef != "" {
-			personIDs = append(personIDs, w.personRef)
-		}
-	}
-	if len(jobIDs) > 0 {
-		jobs, err := q.JobadderRecordsNamed(ctx, store.JobadderRecordsNamedParams{Entity: "jobs", JobadderIds: jobIDs})
-		if err != nil {
-			return err
-		}
-		byID := map[string]Job{}
-		for _, j := range jobs {
-			byID[j.JobadderID] = ReadJob([]byte(j.Record))
-		}
-		for i, w := range items {
-			j, ok := byID[w.jobRef]
-			if !ok {
-				continue
-			}
-			if w.Job == nil {
-				items[i].Job = j.Title
-			}
-			if w.Company == nil && w.companyRef == "" {
-				items[i].Company, items[i].companyRef = j.Company.Name, j.Company.ID
-			}
-		}
-	}
-	var companyIDs []string
-	for _, w := range items {
-		if w.Company == nil && w.companyRef != "" {
-			companyIDs = append(companyIDs, w.companyRef)
-		}
-	}
-	if len(companyIDs) > 0 {
-		companies, err := q.JobadderRecordsNamed(ctx, store.JobadderRecordsNamedParams{Entity: "companies", JobadderIds: companyIDs})
-		if err != nil {
-			return err
-		}
-		names := map[string]*string{}
-		for _, c := range companies {
-			names[c.JobadderID] = ReadCompany([]byte(c.Record)).Name
-		}
-		for i, w := range items {
-			if w.Company == nil {
-				items[i].Company = names[w.companyRef]
-			}
-		}
-	}
-	if len(personIDs) > 0 {
-		people, err := q.JobadderPeopleNamed(ctx, personIDs)
-		if err != nil {
-			return err
-		}
-		names := map[string]string{}
-		for _, p := range people {
-			names[p.JobadderID] = Person{FirstName: p.FirstName, LastName: p.LastName}.FullName(p.JobadderID)
-		}
-		for i, w := range items {
-			if w.Name == "" {
-				items[i].Name = names[w.personRef]
-			}
-		}
-	}
-	for i, w := range items {
-		if w.Name != "" {
-			continue
-		}
-		if w.personRef != "" {
-			items[i].Name = "JobAdder " + w.personRef
-		} else {
-			items[i].Name = "Placement " + w.JobadderID
-		}
-	}
-	return nil
 }
