@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Find HR on LinkedIn's newer People page, and no waiting rows on Today (1.254.1)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/today-no-waiting
+- Touches: extension/linkedin-companion reader.js, worker.js (companion 1.25.3); web/src/pages/LinkedInChanged.tsx; today module (its waiting rows removed)
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in review
+- Next: PR, merge when green, server update.
+
 ### A JobAdder migration never uses up the AI quota (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/import-no-ai
