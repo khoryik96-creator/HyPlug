@@ -33,6 +33,18 @@ from hiringplug_ai.dictation.figures import figures
         ("fifteen thousand to eighteen thousand", "15,000 to 18,000"),
         ("ten to fifteen, or twenty and thirty", "10 to 15, or 20 and 30"),
         ("a thirty-day notice", "a 30-day notice"),
+        ("between two hundred and three hundred", "between 200 and 300"),
+        ("between RM one hundred and fifty and two hundred", "between RM 150 and 200"),
+        (
+            "Between one thousand eight hundred and twenty eight thousand six hundred and ten.",
+            "Between 1,800 and 28,610.",
+        ),
+        (
+            "between four thousand five hundred ringgit and five thousand and two hundred",
+            "between 4,500 ringgit and 5,200",
+        ),
+        ("between us. One hundred and fifty thousand", "between us. 150,000"),
+        ("between jobs, one hundred and twenty thousand", "between jobs, 120,000"),
         ("two thousand and five hundred", "2,500"),
     ],
 )
@@ -49,6 +61,11 @@ def test_a_number_said_in_words_is_written_as_figures(said: str, written: str) -
         "zero one two three four five six seven",
         "twelve five or so",
         "eight to nine thousand",
+        # Never 728,000: 700 and 28,000. Nor 500 to 600,000, which may be thousands both.
+        "between seven hundred and twenty eight thousand, depending on experience",
+        "between five hundred and six hundred thousand",
+        "between fifteen and eighteen thousand",
+        "between twenty thousand and five hundred and thirty thousand",  # to 530,000 or 30,000
         "fifteen to eighteen thousand",
         "fifteen, sixteen thousand",
         "one, two thousand",

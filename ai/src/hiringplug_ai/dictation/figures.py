@@ -6,8 +6,9 @@ writes figures, and a salary is read (and hidden from the AI) best as one.
 Only what is surely one number is changed. Left as said: numbers under ten,
 years said in pairs ("twenty twenty six"), times and digits read out ("ten
 thirty", "zero one two"), a range whose thousand is said once ("fifteen to
-eighteen thousand"), "nine and a half", ordinals ("twenty first"), and a
-number the recording was cut in the middle of. No currency is ever added."""
+eighteen thousand", "between seven hundred and twenty eight thousand"), "nine
+and a half", ordinals ("twenty first"), and a number the recording was cut in
+the middle of. No currency is ever added."""
 
 from __future__ import annotations
 
@@ -40,6 +41,9 @@ _WORD = re.compile(r"[A-Za-z]+")
 _NEXT = re.compile(r"[ \t]+|-")  # between two words of one number
 # Between the two numbers of a range.
 _RANGE = re.compile(r"(?:[ \t]+(?:to|or)[ \t]+|[ \t]*[-,\u2013][ \t]*)", re.IGNORECASE)
+# Before the first number of "between … and …" (a currency may come first).
+_BETWEEN = re.compile(r"\bbetween[ \t]+(?:[A-Za-z]+[ \t]+)?$", re.IGNORECASE)
+_AND = re.compile(r"\band\b", re.IGNORECASE)
 
 
 @dataclass
@@ -61,9 +65,10 @@ def figures(text: str, *, cut_start: bool = False, cut_end: bool = False) -> str
     recording begins or ends in the middle of speech, so a number there may go
     on in the piece before or after it (left in words, both halves read right)."""
     runs = _runs(text)
-    for run in runs:
+    for run, after in itertools.zip_longest(runs, runs[1:]):
         if not _apart(text, run):
-            run.figure = _figure(run.words)
+            both_ends = _between(text, run, after)
+            run.figure = _both(run.words) if both_ends else _figure(run.words)
     if runs and cut_start and not _WORD.search(text[: runs[0].start]):
         runs[0].figure = None
     if runs and cut_end and not _WORD.search(text[runs[-1].end :]):
@@ -79,6 +84,26 @@ def _apart(text: str, run: _Run) -> bool:
     """Not a number by itself: "twenty first", "ten and a half", "at one point five"."""
     after_at = run.words[:2] == ["one", "point"] and re.search(r"\bat\s+$", text[: run.start], re.IGNORECASE)
     return bool(after_at or _ORDINAL.match(text, run.end))
+
+
+def _between(text: str, run: _Run, after: _Run | None) -> bool:
+    """Whether both numbers of "between … and …" are said in this run, its "and" the one between them."""
+    if "and" not in run.words or not _BETWEEN.search(text[: run.start]):
+        return False
+    rest = text[run.end : after.start] if after else ""
+    return not (_AND.search(rest) and "." not in rest)
+
+
+def _both(words: list[str]) -> str | None:
+    """The two numbers of a "between": None when it can be read in two ways,
+    or the first may lack its thousand ("five hundred and six hundred thousand")."""
+    found = []
+    for at in (i for i, w in enumerate(words) if w == "and"):
+        first, second = words[:at], words[at + 1 :]
+        low, high = _one(first), _one(second)
+        if low and high and bool(SCALES.keys() & first) == bool(SCALES.keys() & second):
+            found.append(f"{low} and {high}")
+    return found[0] if len(found) == 1 else None
 
 
 def _ranges(text: str, runs: list[_Run]) -> None:
