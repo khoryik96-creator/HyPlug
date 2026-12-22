@@ -1,4 +1,4 @@
-// One kind of the Waiting list (1.253.0): its search (name or email),
+// One kind of the Waiting list (1.254.0): its search (name or email),
 // contacts by bucket with why each is there, 50 a page, and a record's
 // details on a click.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

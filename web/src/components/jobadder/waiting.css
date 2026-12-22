@@ -1,4 +1,4 @@
-/* Settings › JobAdder import's Waiting list (1.253.0). */
+/* Settings › JobAdder import's Waiting list (1.254.0). */
 .jobadder-waiting > p { margin: 0; }
 .jobadder-waiting .candidate-tabs { width: 100%; }
 .jobadder-waiting-kind { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.6rem; width: 100%; }

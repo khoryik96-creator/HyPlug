@@ -1,6 +1,6 @@
 package app_test
 
-// Settings › JobAdder import's Waiting list (1.253.0): the companies,
+// Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements held in the archive until Make live, a kind
 // at a time, contacts by bucket with their reasons, searched and paged, one
 // record's every field, never a pay or fee value; only for

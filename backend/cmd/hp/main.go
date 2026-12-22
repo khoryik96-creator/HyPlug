@@ -44,6 +44,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/app"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authn"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/config"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
@@ -181,6 +182,13 @@ func bootstrap(ctx context.Context) error {
 		}
 	}
 	fmt.Println("database ready")
+	// The version, for the AI worker (it reads it at every heartbeat): an
+	// update that leaves its code as it was leaves it running.
+	if dir := os.Getenv("HP_VERSION_DIR"); dir != "" {
+		if err := buildinfo.Share(dir); err != nil {
+			fmt.Fprintf(os.Stderr, "could not share the version with the AI worker (Settings > System shows it as unknown): %v\n", err)
+		}
+	}
 	return nil
 }
 

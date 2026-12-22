@@ -1,4 +1,4 @@
--- Settings › JobAdder import's Waiting list (1.253.0): the companies,
+-- Settings › JobAdder import's Waiting list (1.254.0): the companies,
 -- contacts, jobs and placements waiting in the archive until made live
 -- (held, and the contacts an earlier triage kept back), read-only. Never
 -- jobadder_record_pay: pay and fees are not read here. Run inside a

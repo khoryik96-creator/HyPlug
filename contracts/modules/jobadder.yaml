@@ -597,7 +597,7 @@ paths:
       tags: ["jobadder"]
       summary: "Settings › JobAdder import's Waiting list: the companies, contacts, jobs or placements waiting in the archive until made live (read-only)"
       description: >
-        What a release would make live (1.253.0): the records held in the
+        What a release would make live (1.254.0): the records held in the
         archive (and the contacts an earlier release's triage kept back),
         one kind at a time, with each kind's count. Contacts carry their
         bucket from Sort contacts, its score and its reasons (a contact
@@ -1137,7 +1137,7 @@ components:
           description: The newest runs first (at most 10).
           items: { $ref: '#/components/schemas/JobadderTransferRun' }
 
-    # --- The Waiting list (1.253.0) ---
+    # --- The Waiting list (1.254.0) ---
     JobadderRecordId:
       type: string
       pattern: '^jar_[0-9a-hjkmnp-tv-z]{26}$'

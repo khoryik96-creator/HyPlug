@@ -86,3 +86,26 @@ def test_the_version_is_the_nearest_version_file(tmp_path: Path) -> None:
 def test_the_checkout_version_is_found() -> None:
     root = Path(__file__).resolve().parents[2]
     assert version() == (root / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def test_an_ai_worker_left_running_by_an_update_reports_the_version_deployed(tmp_path: Path) -> None:
+    # An update that leaves the AI worker's code as it was does not restart
+    # it: bootstrap writes the version deployed (HP_AI_VERSION_FILE), read
+    # at every beat, so Settings > System does not call it an old version.
+    shared = tmp_path / "version" / "VERSION"
+    shared.parent.mkdir()
+    shared.write_text("1.248.0\n", encoding="utf-8")
+    env = {"HP_AI_VERSION_FILE": str(shared)}
+    image = tmp_path / "app" / "src" / "hiringplug_ai" / "heartbeat.py"  # no VERSION in the image
+    assert version(image, env) == "1.248.0"
+    conn = FakeConn()
+    beat = Heartbeat("postgres://x", lambda: version(image, env), connect=lambda _: conn, name="ai/1")
+    beat.beat()
+    shared.write_text("1.248.1\n", encoding="utf-8")  # the next update, the worker still running
+    beat.beat()
+    assert [call[1][2] for call in conn.calls] == ["1.248.0", "1.248.1"]
+
+    shared.unlink()  # not written yet (bootstrap before this version): unknown, never an alarm
+    assert version(image, env) == "unknown"
+    (tmp_path / "VERSION").write_text("1.247.0\n", encoding="utf-8")
+    assert version(image, {"HP_AI_VERSION_FILE": ""}) == "1.247.0", "a checkout: its VERSION file"

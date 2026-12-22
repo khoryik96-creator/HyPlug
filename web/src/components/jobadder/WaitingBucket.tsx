@@ -1,4 +1,4 @@
-// A Waiting list contact's bucket and why (1.253.0), and their history.
+// A Waiting list contact's bucket and why (1.254.0), and their history.
 import type { Schemas } from "../../api/client";
 import { BUCKET } from "./buckets";
 

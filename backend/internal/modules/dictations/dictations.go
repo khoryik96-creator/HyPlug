@@ -3,7 +3,9 @@
 // email), the speech model on the company's own server (Whisper, in the
 // Python AI worker) reads it into text, and they edit it where it lands. The
 // recording is deleted as soon as it is read and never goes to an AI
-// provider; the text is kept only for its speaker to fetch (an hour). A
+// provider (a recorded call's part not read in time, keep, is kept to read
+// again: an hour at most, ForgetOld); the text is kept only for its speaker
+// to fetch (an hour). A
 // call's notes, spoken in any order, can then be sorted into the call's
 // sections by the company's AI, with every number hidden from it.
 //
@@ -26,7 +28,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/dictations/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
@@ -47,6 +52,35 @@ type Module struct {
 func New(pool *pgxpool.Pool, files *blob.Store, ai AI) *Module {
 	svc := &Service{pool: pool, files: files, ai: ai, now: time.Now}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
+}
+
+// ForgetOld deletes every company's dictations over an hour old, with the
+// recordings still kept for them (a part of a recorded call kept to read
+// again included), also at a company where nobody dictates any more: the
+// worker's hourly upkeep. It returns how many went.
+func (m *Module) ForgetOld(ctx context.Context) (int, error) {
+	tenants, err := store.New(m.service.pool).OldDictationTenants(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, tenant := range tenants {
+		var keys []string
+		var count int
+		err := database.InTx(ctx, m.service.pool, authz.System(tenant), func(tx pgx.Tx) error {
+			var err error
+			keys, count, err = m.service.forgetOld(ctx, store.New(tx))
+			return err
+		})
+		if err != nil {
+			return n, err
+		}
+		n += count
+		for _, key := range keys {
+			_ = m.service.files.Delete(key) // gone from the database: a recording left over is only space
+		}
+	}
+	return n, nil
 }
 
 // JobHandlers are the module's jobs on the core queue.

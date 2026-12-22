@@ -9,13 +9,15 @@ COPY VERSION /VERSION
 RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo.version=$(cat /VERSION)" \
     -o /out/ ./cmd/api ./cmd/worker ./cmd/hp
-# Uploaded files, and exports sent from MigratorX, live here; owned by the
-# non-root user so a fresh volume is writable.
-RUN mkdir -p /data/files /data/jobadder-transfer
+# Uploaded files, exports sent from MigratorX, and the version bootstrap
+# shares with the AI worker (/version) live here; owned by the non-root user
+# so a fresh volume is writable.
+RUN mkdir -p /data/files /data/jobadder-transfer /version
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/ /app/
 COPY --from=build --chown=65532:65532 /data /data
+COPY --from=build --chown=65532:65532 /version /version
 WORKDIR /app
 USER nonroot
 EXPOSE 8080

@@ -1,4 +1,4 @@
-// Settings › JobAdder import's Waiting list (1.253.0): the companies,
+// Settings › JobAdder import's Waiting list (1.254.0): the companies,
 // contacts, jobs and placements waiting in the archive until Make live, a
 // tab each with its count. Read-only: it helps decide which contacts'
 // buckets to tick. Shown whenever anything is waiting.

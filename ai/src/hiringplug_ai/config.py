@@ -61,6 +61,9 @@ class Config:
     # model; each reading at once adds its working memory. In full arithmetic
     # (a processor whose 8-bit maths goes wrong) one is read at a time.
     dictation_readers: int = 2
+    # Where the worker keeps what it learnt between restarts (HP_AI_STATE_DIR:
+    # the speech check's choice). None: nothing is kept (checked at each start).
+    state_dir: Path | None = None
     # HP_AI_PAID=off: no paid AI call at all (company keys too), whatever
     # Settings > System says; local work goes on.
     ai_paid: bool = True
@@ -162,6 +165,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         dictation_idle_minutes=idle,
         dictation_cpp=dictation_folder.cpp_home(dict(env)),
         dictation_readers=int(number("HP_AI_DICTATION_READERS", 2)),
+        state_dir=Path(state) if (state := env.get("HP_AI_STATE_DIR", "").strip()) else None,
         ai_paid=paid != "off",
         monthly_tokens=int(monthly),
         time_zone=zone,

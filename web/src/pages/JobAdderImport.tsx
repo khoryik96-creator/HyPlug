@@ -3,7 +3,7 @@
 // MigratorX sends only the files HyPlug does not hold yet, and HyPlug
 // imports them by itself (into the JobAdder archive, held until made live).
 // The contacts' sorting and the release run from here too, on the job
-// queue, with their progress, and the Waiting list (1.253.0) shows what a
+// queue, with their progress, and the Waiting list (1.254.0) shows what a
 // release would make live. jobadder.transfer:manage (owners and admins).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

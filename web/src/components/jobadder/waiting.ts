@@ -1,4 +1,4 @@
-// The Waiting list (1.253.0): what Settings › JobAdder import's tabs share.
+// The Waiting list (1.254.0): what Settings › JobAdder import's tabs share.
 import { api, type Schemas, unwrap } from "../../api/client";
 
 export type Entity = Schemas["JobadderWaitingEntity"];

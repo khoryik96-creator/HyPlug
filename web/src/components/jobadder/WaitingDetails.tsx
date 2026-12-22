@@ -1,4 +1,4 @@
-// A record of the Waiting list (1.253.0), opened from its row: what the list
+// A record of the Waiting list (1.254.0), opened from its row: what the list
 // shows, then every field of JobAdder's record in its order. Never pay or
 // fees: the server leaves them out.
 import { useQuery } from "@tanstack/react-query";

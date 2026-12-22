@@ -1,6 +1,6 @@
 package jobadder
 
-// The Waiting list (1.253.0): what Settings › JobAdder import shows of a
+// The Waiting list (1.254.0): what Settings › JobAdder import shows of a
 // company, contact, job or placement waiting in the archive, read from its
 // record as JobAdder wrote it (never cleaned), so the recruiter can look
 // before making it live. Pure: no database. A placement's salary and fee

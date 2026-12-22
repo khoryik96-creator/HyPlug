@@ -1,5 +1,5 @@
 // The contacts' buckets from Sort contacts (1.226.0), in words: Settings ›
-// JobAdder import's Make live ticks them, and its Waiting list (1.253.0)
+// JobAdder import's Make live ticks them, and its Waiting list (1.254.0)
 // lists the contacts of each.
 import type { Schemas } from "../../api/client";
 
