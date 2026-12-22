@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Salaries in many more currencies (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/more-currencies
+- Touches: candidates/internal/salary, every list or pattern of currencies (web forms.ts and claims.ts, aiEmail/mask.ts, matching writing_domain.go, jobs jd_read.go, rates, ai receipt_words.py)
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: "swiss franc" typed in a call's salary is not recognised, nor are yen, won, dirhams, Canadian, New Zealand and Taiwan dollars, or even "singapore dollars". One list of currencies, read by code, sign and name; reviews, PR, merge when green.
+
 ### WhatsApp templates are private to whoever saved them (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/whatsapp-templates-private
