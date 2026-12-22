@@ -40,6 +40,7 @@ _MEDICAL_AND = re.compile(  # "Medical and dental cover for the family": dental 
     _I,
 )
 _DENTAL = re.compile(rf"\b{_TOO}\b", _I)
+_ENDS_MEDICAL = re.compile(r"\b(?:medical|health\w*|perubatan|hospital\w*)$", _I)
 _HOURS = re.compile(r"\b(?:hours?|day weeks?|day work\w*|shifts?|overtime)\b", _I)
 _TIER = re.compile(  # a step of a scale: "RM 3,001 to RM 6,000: RM 40", "above 5 years: 22 days"
     r"(?:[A-Z]{0,3}[$\u20ac\u00a3\u00a5\u20b9]?\s?\d[^:;]*:|(?:below|above|over|under|up to|from|between|"
@@ -61,6 +62,12 @@ def _row(items: list[CompanyBenefitsTemplateItem], says: str, never: str = r"(?!
     return keys[0] if len(keys) == 1 else None
 
 
+def _shared(m: re.Match[str]) -> str:
+    """What stays of "Private health, dental and vision insurance" beside the health: its "insurance"."""
+    shared = m.group(0).lower().endswith("insurance") and _ENDS_MEDICAL.search(m.string[: m.start()])
+    return " insurance" if shared else ""
+
+
 def _alone(text: str | None) -> str | None:
     """The medical row's text without "and dental" beside a cover, once dental has its own row."""
     if not text:
@@ -68,7 +75,7 @@ def _alone(text: str | None) -> str | None:
     out = []
     for part in parts(text):
         if _MEDICAL.search(part) and not numbers_in(part):
-            part = _TOO_AND.sub("", _AND_TOO.sub("", part))  # noqa: PLW2901 - the part, tidied
+            part = _TOO_AND.sub("", _AND_TOO.sub(_shared, part))  # noqa: PLW2901 - the part, tidied
         out.append(part.strip(" ,"))
     return JOIN.join(p for p in out if p) or None
 
@@ -81,7 +88,10 @@ def _dental_beside(text: str | None) -> list[str]:
         if numbers_in(part) or not (_AND_TOO.search(part) or _TOO_AND.search(part)):
             continue
         rest = _MEDICAL_AND.sub("", part)
-        if rest == part or kinds.name_of(rest) != kinds.name_of(rest.split(",")[0]) or not kinds.dental(rest):
+        name = kinds.name_of(rest)
+        named = [w for w in re.split(r",|/|&|\band\b|\bdan\b", name) if w.strip()]
+        whole = name == kinds.name_of(rest.split(",")[0]) or all(_DENTAL.search(w) for w in named)
+        if rest == part or not whole or not kinds.dental(rest):
             rest = JOIN.join(m.group(0).strip() for m in _DENTAL.finditer(part))
         out += [p[:1].upper() + p[1:] for p in parts(rest)]
     return out

@@ -16,7 +16,7 @@ from hiringplug_ai.download import DownloadError, FileMissingError, FileTooLarge
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, read_benefits
 from hiringplug_ai.jobs.benefits_text import NO_TEXT, TOO_LONG
-from hiringplug_ai.providers import Completion, ProviderError
+from hiringplug_ai.providers import CUT_OFF, Completion, CutOffError, OpenAICompatible, ProviderError
 
 from .test_contract_wiring import x_jobs
 
@@ -308,6 +308,36 @@ def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
     # Full tiers and covers make a longer answer: a grade matrix answers 3,000 tokens or more, and at
     # 4,000 the JSON came back cut off (1.254.1).
     assert read_benefits.MAX_ANSWER_TOKENS >= 8000
+
+
+@pytest.mark.parametrize("raised", [True, False])  # a company's own provider raises, the server's marks it
+def test_an_answer_cut_off_is_no_reading_and_what_it_cost_counts(raised: bool) -> None:
+    cut = Completion('{"benefits": [{"key": "medi', "m", 6000, 8000, cut_off=True)
+
+    class CutOff:
+        def complete(self, _system: str, _user: str, *, max_tokens: int) -> Completion:
+            if raised:
+                raise CutOffError(cut)
+            return cut
+
+    [out] = read_benefits.run(job(), replace(deps(None), ai=CutOff()))
+    got = out.payload
+    assert isinstance(got, CompanyBenefitsReadJob)
+    assert (got.status.value, got.error) == ("failed", CUT_OFF)
+    assert (got.inputTokens, got.outputTokens) == (6000, 8000), "the dearest answer there is, billed"
+
+
+def test_a_dense_grade_matrix_has_minutes_to_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    waited: list[float] = []
+
+    def complete(self: OpenAICompatible, _system: str, _user: str, *, max_tokens: int) -> Completion:
+        waited.append(self.timeout_seconds)
+        return Completion(json.dumps(ANSWER), "m", 1, 1)
+
+    monkeypatch.setattr(OpenAICompatible, "complete", complete)
+    own = OpenAICompatible("http://ai.test/v1", "k", "m", timeout_seconds=90)
+    read_benefits.run(job(), replace(deps(None), ai=own, long_timeout_seconds=300))
+    assert waited == [300], "8,000 tokens may take longer than the 90 seconds of a short answer"
 
 
 def test_the_reader_lists_what_it_left_out_for_the_recruiter_to_check() -> None:

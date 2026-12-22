@@ -54,7 +54,7 @@ def _names(step: str) -> str:
 def denied(step: str, text: str) -> bool:
     """Whether the text says a hiring step is not done: a no, or a cross, beside its name."""
     named = _names(step)
-    beside = rf"{_NO}[^.;\n]{{0,60}}{named}|{named}[^.;\n]{{0,60}}{_NO}|{named}{_CROSSED}"
+    beside = rf"{_NO}[^.;\n]{{0,60}}{named}|{named}[^.;\n]{{0,60}}{_NO}|{named}[^.;:|\n]{{0,30}}{_CROSSED}"
     return bool(re.search(beside, text, _I | re.MULTILINE))
 
 

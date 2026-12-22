@@ -95,3 +95,28 @@ def test_a_travel_claim_said_in_other_words_is_not_missing() -> None:
     text = "Staff may claim mileage for client visits"
     assert names_missing(text, ["Motor vehicle allowance: RM0.70 per kilometre"]) == []
     assert [m.name for m in names_missing(text, ["Parking"])] == ["Transport or travel"]
+
+
+@pytest.mark.parametrize(
+    ("text", "facts"),
+    [
+        ("MYR 3,000 (single) / 3,500 (married), reimbursed", [("money", 3000), ("money", 3500)]),
+        ("RM500-1,000 a month", [("money", 500), ("money", 1000)]),
+        ("RM 20k-50k", [("money", 20000), ("money", 50000)]),
+        ("RM 80 / 100 / 120 a month", [("money", 80), ("money", 100), ("money", 120)]),
+        ("500-1,000 MYR", [("money", 500), ("money", 1000)]),
+        ("10-15%", [("percent", 10), ("percent", 15)]),
+        ("12 to 13 per cent", [("percent", 12), ("percent", 13)]),
+        ("14, 16 & 18 days", [("day", 14), ("day", 16), ("day", 18)]),
+        # What only stands beside an amount is not one:
+        ("RM 500, 14 days", [("money", 500), ("day", 14)]),
+        ("RM 300 and 2 pax", [("money", 300)]),
+        ("RM 100, 2026", [("money", 100)]),
+        ("RM 1,000 to 3 employees", [("money", 1000)]),
+        ("RM1,200/12 months", [("money", 1200)]),
+    ],
+)
+def test_every_amount_of_a_range_or_a_list_is_one(text: str, facts: list[tuple[str, float]]) -> None:
+    # Only the amount beside the currency was looked for: "MYR 3,000 (single) / 3,500 (married)" read as
+    # "MYR 3,000" was not said, the very complaint this check is for.
+    assert found(text) == facts

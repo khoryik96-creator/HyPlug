@@ -123,3 +123,30 @@ def test_rows_of_amounts_whose_columns_were_lost_are_one_line() -> None:
     got = missing(text, reading("Group cover: premiums by age"))
     assert len(got) == 1
     assert "rows of a table, from “31 to 35 $217.50" in got[0]
+
+
+def test_the_second_amount_of_a_pair_or_a_range_cut_short_is_listed() -> None:
+    pair = missing("Medical: MYR 3,000 (single) / 3,500 (married)", reading("Medical: MYR 3,000"))
+    assert len(pair) == 1
+    assert "3,500" in pair[0]
+    assert missing("Travel claim: RM500-1,000 a month", reading("RM500 a month"))
+    assert missing("Employer's EPF 12-15%", reading("EPF: 15%"))
+    assert missing("Leave: 14, 16 & 18 days", reading("18 days"))
+    apart = reading("Medical: MYR 3,000", not_placed=["Married: MYR 3,500"])
+    assert "not beside" in missing("Medical: MYR 3,000 (single) / 3,500 (married)", apart)[0]
+
+
+def test_a_range_of_amounts_is_no_phone_number() -> None:
+    assert missing("Dental: RM 200-300 a year", reading("Dental"))
+    assert missing("Dental: RM 300-1200 a year", reading("Dental: covered"))
+    assert missing("Dental: 300-1200 MYR a year", reading("Dental: covered"))
+    text = "Medical cover: call 03-7712 3456 or +60 12 345 6789"
+    assert missing(text, reading("Medical")) == []
+
+
+def test_a_period_of_its_own_kind_is_listed_when_no_item_gives_it() -> None:
+    # "each pay period" read as "monthly": what it costs the employee a year reads wrong.
+    text = "Medical insurance: S$ 40 is deducted each pay period"
+    [line] = checks(text, reading("Medical insurance: S$ 40, monthly payroll deduction"), [])
+    assert line.startswith("“each pay period” is not in what was read")
+    assert checks(text, reading("Medical insurance: S$ 40 deducted each pay period"), []) == []

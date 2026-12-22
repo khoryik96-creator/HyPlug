@@ -9,7 +9,15 @@ import pytest
 
 from hiringplug_ai.extraction import DEFAULT_LIMITS, Extraction
 from hiringplug_ai.jobs import benefits_text
-from hiringplug_ai.jobs.benefits_text import FROM_PICTURE, MAX_CHARS, NO_TEXT, PART_CHARS, in_parts, source_of
+from hiringplug_ai.jobs.benefits_text import (
+    FROM_PICTURE,
+    MAX_CHARS,
+    NO_TEXT,
+    PART_CHARS,
+    SCATTERED,
+    in_parts,
+    source_of,
+)
 
 
 def test_the_ticks_of_words_symbol_fonts_are_ticks(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -63,6 +71,8 @@ def test_a_file_too_long_keeps_what_says_most_of_benefits() -> None:
         ("pdfplumber@1", "Annual leave: 15 days", None, []),
         ("tesseract@5", "Annual leave: 15 days a year", None, [FROM_PICTURE]),
         ("tesseract@5", "|| ~ a i", NO_TEXT, []),  # a photo of anything else reads as a few marks
+        # an infographic, its words apart: whole benefits are missed, and only its figures were said
+        ("tesseract@5", "Marriage leave\nFlexi-time\nGym\nGifts\n" * 6, None, [SCATTERED]),
     ],
 )
 def test_a_picture_is_said_to_be_one(
@@ -79,3 +89,9 @@ def test_a_picture_is_said_to_be_one(
     source = source_of("image/png", b"made up", None, DEFAULT_LIMITS)
     assert asked == [True], "its tables are read cell by cell"
     assert (source.error, source.notes) == (error, notes)
+
+
+def test_a_table_whose_columns_were_lost_is_said_of_a_paste_too() -> None:
+    text = "Benefit Plan 1 Plan 2 Plan 3 Plan 4\nSurgery $15,000 $12,000 $9,000"
+    [note] = source_of("text/plain", text.encode(), None, DEFAULT_LIMITS).notes
+    assert note.startswith("The columns of a table in it do not line up")

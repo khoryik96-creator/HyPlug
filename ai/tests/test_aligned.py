@@ -66,3 +66,25 @@ def test_prose_and_drawn_tables_are_left_as_they_are() -> None:
         "                                       Page 3 of 48\n"
     )
     assert as_cells(text) == text
+
+
+def test_an_empty_first_cell_holds_its_place() -> None:
+    # A merged first cell, and nothing for the Executive: the Manager's allowance stood under no grade,
+    # and the row after it one grade to the left.
+    sheet = (
+        "Benefit\tExecutive\tManager\nAllowance\tRM 200\tRM 300\n\t\tRM 500 car allowance\n\tRM 400\tRM 600\n"
+    )
+    assert as_cells(sheet).splitlines() == [
+        "Benefit | Executive | Manager",
+        "Allowance | RM 200 | RM 300",
+        " |  | RM 500 car allowance",
+        " | RM 400 | RM 600",
+    ]
+
+
+def test_an_empty_corner_and_a_table_copied_from_a_later_column() -> None:
+    corner = "\tExecutive\tManager\nMedical\tRM 900\tRM 1,800"
+    assert as_cells(corner).splitlines() == [" | Executive | Manager", "Medical | RM 900 | RM 1,800"]
+    # Tabs every row starts with are the page's margin, no empty cells.
+    margin = "\t\tExecutive\tManager\n\t\tRM 900\tRM 1,800"
+    assert as_cells(margin).splitlines() == ["Executive | Manager", "RM 900 | RM 1,800"]

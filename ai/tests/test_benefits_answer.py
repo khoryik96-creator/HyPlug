@@ -344,3 +344,10 @@ def test_a_value_written_grade_by_grade_is_shown_by_grade() -> None:
         {"grade": "Executive", "value": "clinic RM900 a year"},
         {"grade": "Manager", "value": "clinic RM1,400 a year"},
     ]
+
+
+def test_a_tier_two_groups_share_is_kept_under_both() -> None:
+    # The drivers' last tier went with a bare "Annual leave" beside the value: the office's says the same.
+    value = "Office staff: Year 1: 14 days; Year 5: 18 days; Drivers: Year 1: 12 days; Year 5: 18 days"
+    entries = [{"key": "annual_leave", "value": v} for v in ("Annual leave", value)]
+    assert item(read({"benefits": entries})[0], "annual_leave")["value"] == value
