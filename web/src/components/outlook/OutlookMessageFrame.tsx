@@ -8,31 +8,77 @@
 // there too.
 import { useEffect, useMemo, useRef, useState } from "react";
 
+// What a message leaves unsaid looks as in Outlook: its font, blue links, one
+// line's height. Words break only when one is wider than the message (a long
+// link), never to squeeze a table's columns: a wide table scrolls sideways.
 const FRAME_STYLE = `
-  html { color-scheme: light; }
-  body { margin: 0; padding: 2px; font: 14px/1.5 "Segoe UI", "Inter Variable", system-ui, -apple-system, sans-serif;
-    color: #242424; background: #fff; overflow-wrap: anywhere; }
+  html { color-scheme: light; overflow-x: auto; }
+  body { margin: 0; padding: 2px; box-sizing: border-box; color: #000; background: #fff; overflow-wrap: break-word;
+    font: 11pt/normal Aptos, Calibri, Carlito, "Segoe UI", system-ui, -apple-system, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
   img { max-width: 100%; height: auto; }
   img[data-hp-src] { display: inline-block; min-width: 24px; min-height: 16px; background: #f1eef8; border: 1px dashed #d0c7e8; }
-  table { max-width: 100%; }
   pre { white-space: pre-wrap; }
-  a { color: #5d3dc2; }
-  blockquote { margin-left: 0; padding-left: 12px; border-left: 3px solid #d0c7e8; color: #444; }
+  a { color: #0563c1; }
+  @media (max-width: 480px) { table { max-width: 100%; } }
 `;
 
-/** The message's HTML with the held-back web pictures shown (or not). */
+// The frame is made as tall as the message, so the message may not take its height from the frame
+// (newsletters write html, body { height: 100% }): it would never fit, or grow for ever.
+const OWN_HEIGHT = "height:auto!important;min-height:0!important;max-height:none!important;width:auto!important;display:block!important;float:none!important";
+
+/** A link or code of 40 characters or more in a table's cell may break anywhere, so its column is not made as wide as it is. */
+function breakLongWords(doc: Document) {
+  const texts = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const long: Text[] = [];
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    if (/[!-~]{40}/.test(text.data) && text.parentElement?.closest("td, th")) long.push(text);
+  }
+  for (const text of long) {
+    text.replaceWith(...text.data.split(/([!-~]{40,})/).map((piece, i) => {
+      if (i % 2 === 0) return piece;
+      const word = doc.createElement("span");
+      word.setAttribute("style", "overflow-wrap:anywhere");
+      word.textContent = piece;
+      return word;
+    }));
+  }
+}
+
+/** A picture with a size of its own keeps its shape when the pane is narrower than it (and a spacer its height). */
+function keepShape(img: HTMLImageElement) {
+  const size = (side: "width" | "height") => {
+    const own = /^([\d.]+)(px|pt|in|cm)$/.exec(img.style[side]);
+    const written = img.style[side] ? "" : img.getAttribute(side) ?? "";
+    return own ? Number(own[1]) * ({ px: 1, pt: 4 / 3, in: 96, cm: 37.8 }[own[2] ?? "px"] ?? 1) : /^\d+$/.test(written) ? Number(written) : 0;
+  };
+  const width = size("width"), height = size("height");
+  if (width && height) img.setAttribute("style", `${img.getAttribute("style") ?? ""};height:auto;aspect-ratio:${String(width)}/${String(height)}`);
+}
+
+/** The message's HTML as the frame's page, with the held-back web pictures shown (or not). */
 export function frameDocument(html: string, showPictures: boolean): string {
-  let body = html;
+  // Read as a page of its own first (nothing runs or loads): the message's body tag gives its class and style.
+  const doc = new DOMParser().parseFromString(`<!doctype html><head></head><body>${html}</body>`, "text/html");
   if (showPictures) {
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
     doc.querySelectorAll<HTMLImageElement>("img[data-hp-src]").forEach((img) => {
       const src = img.getAttribute("data-hp-src") ?? "";
       if (src.startsWith("https://")) img.setAttribute("src", src);
       img.removeAttribute("data-hp-src");
     });
-    body = doc.body.innerHTML;
   }
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${FRAME_STYLE}</style></head><body>${body}</body></html>`;
+  doc.querySelectorAll("img").forEach(keepShape);
+  breakLongWords(doc);
+  doc.body.setAttribute("style", `${doc.body.getAttribute("style") ?? ""};${OWN_HEIGHT}`);
+  return `<!doctype html><html style="${OWN_HEIGHT}"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${FRAME_STYLE}</style></head>${doc.body.outerHTML}</html>`;
+}
+
+/** How tall the frame must be for the whole message to show, with its sideways scrollbar when a table is wider than the pane. */
+export function messageHeight(frame: HTMLIFrameElement): number {
+  const page = frame.contentDocument?.documentElement, body = frame.contentDocument?.body;
+  if (!page || !body) return 60;
+  const scrollbar = Math.max(0, frame.clientHeight - page.clientHeight);
+  return Math.max(60, Math.ceil(Math.max(page.getBoundingClientRect().height, body.offsetTop + body.scrollHeight)) + scrollbar + 8);
 }
 
 export function OutlookMessageFrame({ html, blockedImages, title, holdPictures = false }: {
@@ -51,9 +97,9 @@ export function OutlookMessageFrame({ html, blockedImages, title, holdPictures =
     const fit = () => {
       const body = el.contentDocument?.body;
       if (!body) return;
-      setHeight(Math.max(60, Math.ceil(body.scrollHeight) + 8));
+      setHeight(messageHeight(el));
       if (!observer && typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(() => { setHeight(Math.max(60, Math.ceil(body.scrollHeight) + 8)); });
+        observer = new ResizeObserver(() => { setHeight(messageHeight(el)); });
         observer.observe(body);
       }
     };

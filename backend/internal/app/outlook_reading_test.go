@@ -30,7 +30,7 @@ func richOutlookMail(t *testing.T, f *outlookMailFixture) http.HandlerFunc {
 		case r.URL.Path == "/me/messages/remote-message" && r.Method == http.MethodGet:
 			assert.Contains(nil, r.URL.Query().Get("$select"), "toRecipients")
 			write(map[string]any{
-				"body": map[string]string{"contentType": "html", "content": `<html><head><style>.sig{color:#7352d8}</style></head><body>` +
+				"body": map[string]string{"contentType": "html", "content": `<html><head><style><!-- p.MsoNormal {margin:0cm;} .sig{color:#7352d8} --></style></head><body>` +
 					`<p>Hi <b>Samuel</b>,</p><table><tr><td>Role</td><td>SME Engineer</td></tr></table>` +
 					`<p class="sig"><img src="cid:logo@sig" alt="Hyppies"><img src="cid:banner@sig" alt="Banner"></p><img src="https://track.test/o.gif"><script>x()</script></body></html>`},
 				"from":         map[string]any{"emailAddress": map[string]string{"name": "Leander Natasha", "address": "natasha@hyppies.test"}},
@@ -114,7 +114,7 @@ func TestOutlookMailReadsLikeOutlook(t *testing.T) {
 	html := body.Html.MustGet()
 	assert.Contains(t, html, "<b>Samuel</b>")
 	assert.Contains(t, html, "<td>SME Engineer</td>")
-	assert.Contains(t, html, ".sig{color:#7352d8}")
+	assert.Contains(t, html, "p.MsoNormal { margin: 0cm }\n.sig { color: #7352d8 }", "its own styles, though inside comment marks as Outlook writes them")
 	assert.Contains(t, html, `src="data:image/png;base64,`+base64.StdEncoding.EncodeToString(outlookLogo)+`"`, "the logo sent with it is shown")
 	assert.Contains(t, html, `src="data:image/jpeg;base64,`+base64.StdEncoding.EncodeToString(outlookBanner)+`"`, "a banner sent unmarked, as a plain file, is shown too")
 	assert.Contains(t, html, `data-hp-src="https://track.test/o.gif"`)

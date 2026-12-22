@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.13
+
+- Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
+
 ## 1.253.8
 
 - Publish on careers page is a button on a job ad's card again, for an ad that is not up yet. (It had moved into the ad's Draft label, where it was hard to find; it is still there too.)

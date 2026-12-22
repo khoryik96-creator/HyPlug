@@ -15,6 +15,8 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails/internal/mailcss"
 )
 
 const (
@@ -32,70 +34,103 @@ var readingPolicy = func() *bluemonday.Policy {
 	p.AllowAttrs("align", "valign", "width", "height", "bgcolor", "border", "cellpadding", "cellspacing", "colspan", "rowspan", "nowrap").
 		OnElements("table", "thead", "tbody", "tfoot", "tr", "td", "th", "col", "colgroup", "caption")
 	p.AllowAttrs("align").OnElements("p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "img", "center")
+	p.AllowAttrs("bordercolor", "frame", "rules").OnElements("table", "tr", "td", "th")
 	p.AllowAttrs("color", "face", "size").OnElements("font")
-	p.AllowAttrs("width", "height", "alt", "title", "align", "border").OnElements("img")
+	p.AllowAttrs("width", "height", "alt", "title", "align", "border", "hspace", "vspace").OnElements("img")
 	p.AllowURLSchemes("http", "https", "mailto", "tel", "cid")
 	p.AllowDataURIImages()
 	p.RequireNoFollowOnLinks(false)
 	p.AddTargetBlankToFullyQualifiedLinks(true)
-	// Styles that shape the message; none can load anything (no backgrounds
-	// with pictures, no fonts from the web).
-	p.AllowStyles("color", "background-color", "font", "font-family", "font-size", "font-weight", "font-style", "font-variant",
-		"text-decoration", "text-align", "text-indent", "text-transform", "line-height", "letter-spacing", "word-spacing",
-		"white-space", "word-break", "overflow-wrap", "vertical-align", "direction", "display", "visibility",
-		"margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
-		"padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
-		"border", "border-top", "border-right", "border-bottom", "border-left", "border-color", "border-style", "border-width",
-		"border-radius", "border-collapse", "border-spacing", "table-layout",
-		"width", "min-width", "max-width", "height", "min-height", "max-height",
-		"list-style-type", "list-style-position", "float", "clear").Globally()
+	p.AllowAttrs("size", "width", "align", "color", "noshade").OnElements("hr")
+	// Styles pass here and are cleaned one by one in readableHTML (mailcss).
+	p.AllowAttrs("style").Globally()
 	return p
 }()
 
-// cssUnsafe are what a message's <style> may not hold: anything that loads
-// from elsewhere, runs, or closes the style element.
-var (
-	cssComments = regexp.MustCompile(`(?s)/\*.*?\*/`)
-	cssImport   = regexp.MustCompile(`(?i)@(import|font-face|namespace)[^;{]*(;|\{[^}]*\})`)
-	cssURL      = regexp.MustCompile(`(?i)url\s*\([^)]*\)`)
-	cssRunning  = regexp.MustCompile(`(?i)expression\s*\(|behaviou?r\s*:|-moz-binding|javascript:|vbscript:|@charset`)
-)
-
-func cleanCSS(css string) string {
-	css = cssComments.ReplaceAllString(css, "")
-	css = cssImport.ReplaceAllString(css, "")
-	css = cssURL.ReplaceAllString(css, "none")
-	if cssRunning.MatchString(css) || strings.ContainsAny(css, "<>\\") {
-		return ""
-	}
-	return strings.TrimSpace(css)
-}
-
-// messageStyles are a message's <style> blocks, cleaned.
+// messageStyles are a message's style blocks, made safe rule by rule, after
+// the colours its body tag sets (a style block outweighs them, as in a browser).
 func messageStyles(doc *html.Node) string {
 	var b strings.Builder
-	var walk func(n *html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "style" {
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				if c.Type == html.TextNode {
-					b.WriteString(cleanCSS(c.Data))
-					b.WriteString("\n")
-				}
-			}
-			return
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+	add := func(css, media string) {
+		if clean := mailcss.Sheet(css, media, readingStyleLimit-b.Len()); clean != "" {
+			b.WriteString(clean + "\n")
 		}
 	}
-	walk(doc)
-	return truncate(strings.TrimSpace(b.String()), readingStyleLimit)
+	if body := bodyOf(doc); body != nil {
+		add("body{background-color:"+tagColour(body, "bgcolor")+";color:"+tagColour(body, "text")+"}a:link{color:"+tagColour(body, "link")+
+			"}a:visited{color:"+tagColour(body, "vlink")+"}", "")
+	}
+	eachStyle(doc, add)
+	return strings.TrimSpace(b.String())
 }
 
-// readableHTML is a message's HTML made safe to show: its styles, then its
-// body. Pictures sent with it (cid:) come from inline (content id -> data:
-// URI); pictures from the web are held back as data-hp-src and counted.
+// eachStyle gives each of a message's style blocks, and the media it is for.
+func eachStyle(n *html.Node, do func(css, media string)) {
+	if n.Type == html.ElementNode && n.Data == "style" && n.Namespace == "" {
+		var b strings.Builder
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			b.WriteString(c.Data)
+		}
+		do(b.String(), attr(n, "media"))
+		return
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		eachStyle(c, do)
+	}
+}
+
+// bodyOf is a parsed message's body element.
+func bodyOf(doc *html.Node) *html.Node {
+	for n := doc.FirstChild; n != nil; n = n.NextSibling {
+		if n.DataAtom != atom.Html {
+			continue
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if c.DataAtom == atom.Body {
+				return c
+			}
+		}
+	}
+	return nil
+}
+
+// tagColour is a colour set by a tag (bgcolor="FFC000"), as a style writes it.
+func tagColour(n *html.Node, key string) string {
+	v := strings.TrimSpace(attr(n, key))
+	if bareHex.MatchString(v) {
+		return "#" + v
+	}
+	return v
+}
+
+var bareHex = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
+
+// bodyTag is the message's own body tag (its class, style and which way it
+// reads), for the frame it is shown in to take on; "" when it has none of them.
+func bodyTag(doc *html.Node) string {
+	body, tag := bodyOf(doc), ""
+	if body == nil {
+		return ""
+	}
+	if class := attr(body, "class"); class != "" {
+		tag += ` class="` + html.EscapeString(class) + `"`
+	}
+	if style := mailcss.Attribute(attr(body, "style")); style != "" {
+		tag += ` style="` + html.EscapeString(style) + `"`
+	}
+	if dir := strings.ToLower(attr(body, "dir")); dir == "rtl" || dir == "ltr" {
+		tag += ` dir="` + dir + `"`
+	}
+	if tag == "" {
+		return ""
+	}
+	return "<body" + tag + ">"
+}
+
+// readableHTML is a message's HTML made safe to show: its style blocks, its
+// body tag when it says how the message looks, then what is in it. Pictures
+// sent with it (cid:) come from inline (content id -> data: URI); pictures
+// from the web are held back as data-hp-src and counted.
 func readableHTML(raw string, inline map[string]string) (string, int) {
 	doc, err := html.Parse(strings.NewReader(raw))
 	if err != nil {
@@ -110,6 +145,12 @@ func readableHTML(raw string, inline map[string]string) (string, int) {
 	blocked := 0
 	var fix func(n *html.Node)
 	fix = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			setAttr(n, "style", mailcss.Attribute(attr(n, "style")))
+			if n.Data == "font" {
+				setAttr(n, "face", mailcss.Fonts(attr(n, "face")))
+			}
+		}
 		if n.Type == html.ElementNode && n.Data == "img" {
 			src := attr(n, "src")
 			lower := strings.ToLower(src)
@@ -134,6 +175,7 @@ func readableHTML(raw string, inline map[string]string) (string, int) {
 	if styles != "" {
 		b.WriteString("<style>" + styles + "</style>")
 	}
+	b.WriteString(bodyTag(doc))
 	for _, n := range nodes {
 		fix(n)
 		if err := html.Render(&b, n); err != nil {
@@ -163,7 +205,7 @@ func contentID(s string) string {
 func setAttr(n *html.Node, key, value string) {
 	for i, a := range n.Attr {
 		if a.Key == key {
-			if value == "" && key == "src" {
+			if value == "" {
 				n.Attr = append(n.Attr[:i], n.Attr[i+1:]...)
 				return
 			}

@@ -41,7 +41,8 @@ func (f *replyDraftProvider) serve(w http.ResponseWriter, r *http.Request) {
 	body := map[string]any{
 		"id": id, "parentFolderId": "drafts", "conversationId": "thread-one", "subject": "RE: Availability for the interview",
 		"toRecipients": to, "isDraft": true, "createdDateTime": time.Now().UTC(),
-		"body":    map[string]string{"contentType": "html", "content": "<p><br></p><blockquote>I can make Tuesday.</blockquote>"},
+		"body": map[string]string{"contentType": "html", "content": "<html><head><style><!-- p.MsoNormal {margin:0cm; color:windowtext;} --></style></head><body>" +
+			"<p><br></p><blockquote>I can make Tuesday.</blockquote><p class=MsoNormal>Nadia</p></body></html>"},
 		"webLink": "https://outlook.office.com/mail/drafts/id",
 	}
 	f.updateVersion(body)
@@ -79,6 +80,7 @@ func TestOutlookReplyDraftsUseTheOriginalConversationAndRecipients(t *testing.T)
 		res.JSON(&draft)
 		require.NotNil(t, draft.BodyHtml)
 		assert.Contains(t, *draft.BodyHtml, "<blockquote>I can make Tuesday.</blockquote>")
+		assert.Contains(t, *draft.BodyHtml, `<p style="margin: 0cm; color: black">Nadia</p>`, "the message it answers keeps its look")
 		replies = append(replies, draft)
 	}
 	assert.Equal(t, []string{"nadia@example.test"}, replies[0].To)

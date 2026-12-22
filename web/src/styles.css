@@ -1029,6 +1029,10 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .rich-box table, .email-preview table { width: auto; border-collapse: collapse; box-shadow: none; border-radius: 0; margin: 0.4rem 0; }
 .rich-box th, .email-preview th { font-size: inherit; font-weight: 700; letter-spacing: normal; text-transform: none; color: inherit; white-space: normal; }
 .rich-box td, .email-preview td { border-bottom: 0; }
+/* A quoted table keeps its words whole (a wide one scrolls in the box) and its cells' own top and bottom (1.253.13). */
+.rich-box td, .rich-box th { overflow-wrap: break-word; }
+.rich-box td[valign="top"] { vertical-align: top; }
+.rich-box td[valign="bottom"] { vertical-align: bottom; }
 .rich-box tr:hover td, .email-preview tr:hover td { background: transparent; }
 
 /* The AI assistant: a header with its dock buttons, quick asks, a question box, answer cards. */
