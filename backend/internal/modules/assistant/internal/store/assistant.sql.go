@@ -421,21 +421,29 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 
 const markActionDone = `-- name: MarkActionDone :one
 UPDATE assistant_answer
-SET actions = jsonb_set(actions, ARRAY[($1::int)::text], (actions -> $1::int) || jsonb_build_object('done', $2::text))
-WHERE id = $3 AND user_id = app_current_user() AND subject_type = 'chat'
+SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
+  (actions -> $1::int) || jsonb_strip_nulls(jsonb_build_object('done', $2::text, 'folderId', $3::text)))
+WHERE id = $4 AND user_id = app_current_user() AND subject_type = 'chat'
   AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
 RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
 `
 
 type MarkActionDoneParams struct {
-	Idx  int32
-	Said string
-	ID   string
+	Idx      int32
+	Said     string
+	FolderID *string
+	ID       string
 }
 
-// One of Bola's offers on your own chat answer, marked done once (1.232.0).
+// One of Bola's offers on your own chat answer, marked done once (1.232.0),
+// with the folder a search or folder offer saved to (1.250.0).
 func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
-	row := q.db.QueryRow(ctx, markActionDone, arg.Idx, arg.Said, arg.ID)
+	row := q.db.QueryRow(ctx, markActionDone,
+		arg.Idx,
+		arg.Said,
+		arg.FolderID,
+		arg.ID,
+	)
 	var i AssistantAnswer
 	err := row.Scan(
 		&i.ID,
@@ -533,12 +541,13 @@ func (q *Queries) OwnLessons(ctx context.Context, answerIds []string) ([]OwnLess
 }
 
 const queuedAnswer = `-- name: QueuedAnswer :one
-SELECT subject_type, people FROM assistant_answer WHERE id = $1 AND status = 'queued'
+SELECT subject_type, people, question FROM assistant_answer WHERE id = $1 AND status = 'queued'
 `
 
 type QueuedAnswerRow struct {
 	SubjectType string
 	People      []string
+	Question    *string
 }
 
 // An answer still being read: whether it is a chat (its answer is guarded:
@@ -547,7 +556,7 @@ type QueuedAnswerRow struct {
 func (q *Queries) QueuedAnswer(ctx context.Context, id string) (QueuedAnswerRow, error) {
 	row := q.db.QueryRow(ctx, queuedAnswer, id)
 	var i QueuedAnswerRow
-	err := row.Scan(&i.SubjectType, &i.People)
+	err := row.Scan(&i.SubjectType, &i.People, &i.Question)
 	return i, err
 }
 

@@ -1,8 +1,9 @@
 // What a list page needs for folders: the open folder (kept on this device),
 // the folder panel beside the list, and for the chosen rows "Add to folder"
 // and "Remove from this folder".
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { hashParam } from "../../hashQuery";
 import { ErrorMessage } from "../ErrorMessage";
 import { AddToFolder } from "./AddToFolder";
 import { FolderHead } from "./FolderHead";
@@ -36,12 +37,23 @@ export interface FolderView {
  */
 export function useFolderView(kind: FolderKind, on: boolean, meId: string, unchoose: () => void): FolderView {
   const list = useFolderList(kind, on);
-  const [open, setOpenState] = useState<string | null>(() => (on ? readOpenFolder(kind) : null));
+  // A folder given in the address (Bola's Open folder, 1.250.0); none for a search given there (Bola's
+  // Open in search: of everyone); else the one opened last on this device.
+  const [open, setOpenState] = useState<string | null>(() => (on ? fromAddress() ?? readOpenFolder(kind) : null));
   const setOpen = (id: string | null) => {
     if (id !== open) unchoose();
     setOpenState(id);
     keepOpenFolder(kind, id);
   };
+  // Given again while already on the page (the route stays, so it is not read anew).
+  const follow = useRef(setOpen);
+  useEffect(() => { follow.current = setOpen; });
+  useEffect(() => {
+    if (!on) return;
+    const given = () => { const id = fromAddress(); if (id !== undefined) follow.current(id); };
+    window.addEventListener("hashchange", given);
+    return () => { window.removeEventListener("hashchange", given); };
+  }, [on]);
   const folder = open ? list.data?.find((f) => f.id === open) : undefined;
   // A folder deleted, or no longer shared with them: the list shows everything
   // (folder is undefined), and this device forgets it.
@@ -95,4 +107,14 @@ export function WithFolders({ view, tools, children }: { view: FolderView; tools
       </div>
     </div>
   );
+}
+
+/**
+ * The folder the page address gives ("#/candidates?folder=fld_…"); null (none
+ * open) when it gives a search ("?boolean=…"); undefined when it gives neither.
+ */
+function fromAddress(): string | null | undefined {
+  const id = hashParam("folder");
+  if (/^fld_[0-9a-z]{26}$/.test(id)) return id;
+  return hashParam("boolean") || hashParam("location") ? null : undefined;
 }

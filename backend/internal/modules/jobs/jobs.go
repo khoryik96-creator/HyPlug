@@ -168,7 +168,7 @@ func (m *Module) History(ctx context.Context, tx pgx.Tx, limit int) ([]HistoryJo
 }
 
 // WatchedJob is an open or on-hold job and its owner ("" when none).
-type WatchedJob struct{ ID, OwnerID string }
+type WatchedJob struct{ ID, OwnerID, Status string }
 
 // Watched returns the open and on-hold jobs some people own (all: owners
 // empty), the most recently changed first, at most limit, in the caller's
@@ -180,7 +180,7 @@ func (m *Module) Watched(ctx context.Context, tx pgx.Tx, limit int, owners []str
 	rows, err := store.New(tx).WatchedJobOrders(ctx, store.WatchedJobOrdersParams{OwnerIds: owners, RowLimit: int32(limit)}) //nolint:gosec // small constant
 	out := make([]WatchedJob, len(rows))
 	for i, r := range rows {
-		out[i] = WatchedJob{ID: r.ID}
+		out[i] = WatchedJob{ID: r.ID, Status: r.Status}
 		if r.OwnerID != nil {
 			out[i].OwnerID = *r.OwnerID
 		}

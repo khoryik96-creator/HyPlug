@@ -209,7 +209,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "ai",
     title: "AI features and the AI provider",
     summary: "The assistant, CV vs job match, AI search and formatted CVs, and how to switch the AI on.",
-    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit",
+    words: "ai artificial intelligence assistant chatgpt openai claude deepseek qwen provider api key match score fit possible candidates cv auto check not a fit seniority level",
     links: [{ label: "AI provider", href: "#/ai-provider" }],
     sections: [
       {
@@ -220,6 +220,16 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Each candidate on a job gets a fit score with reasons quoting the job and the CV.",
           "AI search ranks candidates against a JD, and \"Make formatted CV\" lays a CV out in your template.",
           "Names, contact details and salaries are never sent to the AI.",
+        ],
+      },
+      {
+        heading: "New CVs checked against open jobs",
+        needs: ["matching:read"],
+        points: [
+          "Each new profile (and each new main CV) is read by the AI against its closest open jobs, and each new or changed job against its top possible candidates.",
+          "Under the job's Possible candidates the AI's score and one line on level and job function come first; those it scored under 40 fold away under Not a fit, with its reason.",
+          "Strong fits (70 or more) come as match alerts from Bola. Without the AI, someone two or more levels away or in another job function is moved down the list.",
+          "Owners choose it in Settings › AI provider (Checking new CVs), with the most checks a day. Each pair is checked once, until the CV or the job changes.",
         ],
       },
       {

@@ -603,7 +603,15 @@ them on the answer. The web shows each as a card; pressing it calls the notes
 or pipeline endpoints as the recruiter (never a move to Offer or Placed,
 which take the offer's terms or the placement report first). A question beside
 a page (the companion's Read page) gets the chat prompt without offers.
-Nothing is done by the worker or Go.
+Nothing is done by the worker or Go. Since 1.250.0 (`jobs/bola_search.py`) it
+may also write `DO search | <boolean> | <place> | <new folder's name> | <folder
+named>` for "find data engineers with Snowflake" (`jobs/bola_boolean.py`
+mends the boolean into one the advanced search reads: curly quotes, lone
+operators, empty or unpaired brackets, at most 50 words and 1,000 characters
+cut between words; `platform/boolsearch/testdata/bola_cleaned.json` holds
+examples both sides test) and `DO folder | Candidate 3 | <folder>`
+for "add them to that folder too"; the app runs the search as the recruiter
+and saves to a folder only on their press.
 
 A chat question that asks how to use HyPlug (1.242.0) may come with the
 section `HyPlug's Help (how to use HyPlug, in its own words)` (Go's

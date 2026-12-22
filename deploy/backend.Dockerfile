@@ -9,8 +9,9 @@ COPY VERSION /VERSION
 RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo.version=$(cat /VERSION)" \
     -o /out/ ./cmd/api ./cmd/worker ./cmd/hp
-# Uploaded files live here; owned by the non-root user so a fresh volume is writable.
-RUN mkdir -p /data/files
+# Uploaded files, and exports sent from MigratorX, live here; owned by the
+# non-root user so a fresh volume is writable.
+RUN mkdir -p /data/files /data/jobadder-transfer
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/ /app/

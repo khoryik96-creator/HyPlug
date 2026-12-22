@@ -420,6 +420,60 @@ with the email; an email at the country domain of the website's name (or
 the other way round: maju.com.my and maju.com) is the company's own. Nothing is deleted:
 dead contacts stay in the archive.
 
+## Implemented: Send to HyPlug (1.250.0)
+
+The owner: "i tot its supposed to automate things, like download whatever
+from jobadder then upload to ats". MigratorX's **Send to HyPlug** uploads the
+export straight to HyPlug, which imports it by itself; sorting contacts and
+making records live are buttons on **Settings › JobAdder import**
+(`#/settings/jobadder-import`, `jobadder.transfer:manage`, owners and admins).
+`hp jobadder-import`, `hp jobadder-contacts` and `hp jobadder-release` still
+work as before.
+
+**The code.** An owner or admin makes a code on that page (`hpjx_` and 48 hex
+characters, shown once; only its SHA-256 is kept, in
+`jobadder_transfer_code`; it works 30 days). MigratorX keeps it sealed in its
+workspace. A request with the code acts as the person who made it, with
+`jobadder.transfer:send` alone and no candidate scope: it can only ask what
+HyPlug holds, upload and start an import. It stops working when revoked, when
+it expires, or when its maker is no longer active or may no longer manage the
+import. The code is looked up by a `SECURITY DEFINER` function, as API keys
+are.
+
+**Only what HyPlug lacks.** Each part in MigratorX's manifest carries a
+digest: the SHA-256 of one line per object (`ordinal id sha256 bytes`), so a
+part with the same objects has the same digest in every export. MigratorX asks
+which files HyPlug holds (`GET /v1/jobadder/transfer/session`) and sends only
+the parts it lacks, then the manifest. When nothing was extracted since the
+last send and HyPlug holds that manifest, nothing is sent at all. The import
+then skips records that have not changed, as `hp jobadder-import` always did.
+
+**Upload.** Files go up in pieces of at most 8 MiB (below the server's upload
+limit) to `POST /v1/jobadder/transfer/uploads`. A piece must start where the
+file stands (else `409 JOBADDER_TRANSFER_OFFSET` with the bytes received), so a
+cut-off send goes on where it stopped. Files are written to
+`HP_JOBADDER_TRANSFER_DIR/<company>/` (a volume of its own, not backed up:
+the export can be sent again). When a file is whole it is checked: a part by
+its digest, its range and every object's length and SHA-256; a manifest by
+its SHA-256, and it must give every part a digest. A file that fails is
+deleted and audited (`jobadder.transfer_file_refused`). Without room for a
+piece and 256 MiB more, the upload is refused (`507 JOBADDER_TRANSFER_DISK_FULL`).
+With no folder set, Send to HyPlug is off.
+
+**The import.** `POST /v1/jobadder/transfer/imports` (or **Import again**)
+queues `jobadder.transfer_run` on the core queue, one run per company at a
+time (`409 JOBADDER_TRANSFER_BUSY`). The run reads the parts its manifest
+lists from the folder and imports them as `hp jobadder-import` does, held in
+the archive (archive only) when no import has finished before. **Sort
+contacts** and **Make live** (with the contact buckets ticked) queue the same
+job for `hp jobadder-contacts` and `hp jobadder-release`. Make live with buckets ticked is refused while none of the contacts waiting is sorted (`422 JOBADDER_CONTACTS_NOT_SORTED`): such a release would make every contact live. The run keeps its
+lease while it works (`jobqueue.KeepLease`), writes its progress at most every
+two seconds, records its counts or its error, and is retried if the server
+stops. After a successful import, the files an older manifest needed and this
+one does not are deleted (only those whole before the run was asked for: an
+export sent while it ran is kept). A file sent again from the start with
+another size (packed by another MigratorX) starts afresh.
+
 ## Remaining projection, import and reconciliation
 
 ```mermaid

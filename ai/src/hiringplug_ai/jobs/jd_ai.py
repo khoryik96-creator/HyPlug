@@ -69,6 +69,29 @@ def without_pay(text: str) -> str:
     return "\n".join(kept)
 
 
+# Only money or a salary word with a figure is pay in what a job needs:
+# "Compensation and benefits experience of 5+ years", "annual budget for 12
+# business units" are requirements (1.252.0).
+_MONEY = re.compile(rf"(?i)(?<![a-z]){_CURRENCY}\s?\d")
+_SALARY_FIGURE = re.compile(r"(?i)\b(?:salary|salaries|remuneration|gaji|ctc|pay range|pay scale)\b.*\d")
+
+
+def requirements_without_pay(text: str) -> str:
+    """What a job needs without its pay: a line with money in it, a salary
+    word with a figure, or a pay heading and the figures under it."""
+    kept = []
+    pay_section = False
+    for line in text.splitlines():
+        if _MONEY.search(line) or _SALARY_FIGURE.search(line) or _PAY_HEADING.search(line):
+            pay_section = True
+            continue
+        if pay_section and (not line.strip() or _PAY_VALUE.match(line) or _PAY_COLUMNS.fullmatch(line)):
+            continue
+        pay_section = False
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def _plain(text: str) -> str:
     return _SPACES.sub(" ", text).strip().lower()
 

@@ -119,10 +119,15 @@ func (s *Service) ranked(ctx context.Context, tx pgx.Tx, p authz.Principal, j Jo
 		return
 	}
 	updated := make(map[string]time.Time, len(briefs))
+	titles := make(map[string]string, len(briefs))
 	for id, b := range briefs {
 		updated[id] = b.UpdatedAt
+		if b.Title != nil {
+			titles[id] = *b.Title
+		}
 	}
-	for _, id := range rankSuggestions(found, hits, updated, s.now()) {
+	// Two or more levels from the job, or another job function: pushed down (no AI needed).
+	for _, id := range rankSuggestions(found, hits, updated, s.now(), guardsFor(j.Title, titles)) {
 		if _, ok := briefs[id]; ok {
 			ids = append(ids, id)
 		}
@@ -269,6 +274,11 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 			hit = CVHit{CandidateID: id}
 		}
 		sug := Suggestion{CVHit: hit, ByWords: ok, Name: b.Name, Title: b.Title, UpdatedAt: b.UpdatedAt}
+		if b.Title != nil {
+			if f, why := Guard(j.Title, *b.Title); why != "" {
+				sug.Mismatch, sug.pushed = &why, f
+			}
+		}
 		if m, ok := why[id]; ok {
 			w := m.Why
 			sug.Why, sug.Rank = &w, min(1, m.Score)

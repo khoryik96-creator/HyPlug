@@ -246,7 +246,7 @@ func (s *Service) answered(ctx context.Context, tx pgx.Tx, job jobqueue.Job) err
 		text, _ := NoExport(*params.Answer, recordsFromAPI(r.Records))
 		params.Answer = &text
 	}
-	if params.Actions, err = proposed(r, row.People, gone); err != nil {
+	if params.Actions, err = proposed(r, row.People, gone, AsksToExport(deref(row.Question))); err != nil {
 		return err
 	}
 	asker, err := store.New(tx).SaveAnswer(ctx, params)

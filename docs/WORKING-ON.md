@@ -19,30 +19,6 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Send to HyPlug: MigratorX uploads the JobAdder export and HyPlug imports it by itself (1.250.0)
-- Who: Claude (account B), session "JobAdder migration tool" (MigratorX)
-- Branch: claude/jobadder-send (HyPlug); MigratorX main
-- Touches: jobadder module (an upload of the export, a queued archive-only import, transfer codes), contracts/modules/jobadder.yaml,
-  a new migration, Settings > JobAdder import (web), internal/app wiring; MigratorX's Send to HyPlug button and a faster extraction
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: ready to merge (PR https://github.com/khoryik96-creator/HyPlug/pull/222, 1.250.0, migration 00330)
-- Next: CI green, merge (renumber VERSION/migration if main moved), remove this entry; then MigratorX's faster extraction and catch-up.
-
-### Bola searches candidates for you and shortlists them into a folder (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-search-folder
-- Touches: assistant module (a search offer), web/src/components/bola (offers and actions), folders (add items through its public API), candidate search
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: "find data engineers with Snowflake" runs HyPlug's search, shows the top people, and offers to save them to a new or existing folder; the recruiter confirms. Tests, screenshot, review, PR, merge when green.
-
-### AI checks every new profile against open jobs; possible candidates weigh level and function (next free version at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/ai-match-new-profiles
-- Touches: matching module (possible candidates, scope checks), ai/ (talent ranking, scope check), a job queued when a profile is made, Settings › AI, job page Possible candidates
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: shortlist open jobs by meaning, the AI judges level and function with a reason; a seniority and function guard in the meaning ranking. Tests, screenshot, review, PR, merge when green.
 
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -51,3 +27,11 @@ How to write an entry (newest at the top, one per task):
 - Started: 21 Dec 2026    Last update: 21 Dec 2026
 - State: in progress
 - Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
+
+### Find HR reads LinkedIn's newer People page layout (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/find-hr-people-header
+- Touches: extension/linkedin-companion (reader.js readHRCompany, worker.js companyId), companion 1.25.1
+- Started: 21 Dec 2026    Last update: 21 Dec 2026
+- State: in progress (review fixes)
+- Next: read the company's number from the header's connections link or its members link, never another company's; tests, review, PR, merge when green.

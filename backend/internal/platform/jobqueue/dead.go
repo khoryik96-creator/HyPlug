@@ -117,9 +117,16 @@ func FileLinkLive(ctx context.Context, db Querier, key, sig string) (bool, error
 // may still run) whose payload has key = value, such as a CV's reading by
 // its documentId.
 func Active(ctx context.Context, db Querier, kinds []api.JobKind, key, value string) (bool, error) {
+	return ActiveBesides(ctx, db, kinds, key, value, "")
+}
+
+// ActiveBesides is Active leaving out the job with the id given: a job
+// that queues its own next run asks whether another one is on its way.
+func ActiveBesides(ctx context.Context, db Querier, kinds []api.JobKind, key, value, except string) (bool, error) {
 	var active bool
 	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job WHERE tenant_id = app_current_tenant()
-		AND status IN ('pending', 'running', 'held') AND kind = ANY ($1) AND payload->>$2 = $3)`, names(kinds), key, value).Scan(&active)
+		AND status IN ('pending', 'running', 'held') AND kind = ANY ($1) AND payload->>$2 = $3 AND id <> $4)`,
+		names(kinds), key, value, except).Scan(&active)
 	return active, err
 }
 

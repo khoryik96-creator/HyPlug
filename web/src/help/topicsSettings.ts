@@ -116,6 +116,14 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
           "Names, contact details and numbers were taken out before anything was kept, and the answers themselves are not kept.",
         ],
       },
+      { // after "What Bola learned", so the parts before keep their numbers
+        heading: "JobAdder import",
+        needs: ["jobadder.transfer:manage"],
+        points: [
+          "Settings › JobAdder import: Make a code, then paste it with the address shown into MigratorX's Send to HyPlug. MigratorX sends only what HyPlug does not have yet, and HyPlug imports it by itself; its progress shows under Runs.",
+          "Make it live: press Sort contacts first, tick the contacts to bring (Keep and Check to start with), then Make live. A code can only send the export, works 30 days and can be revoked.",
+        ],
+      },
     ],
   },
 ];
