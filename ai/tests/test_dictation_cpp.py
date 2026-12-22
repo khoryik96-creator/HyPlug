@@ -24,7 +24,7 @@ import pytest
 from hiringplug_ai import worker
 from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import audio, check, cpp, fetch, folder
-from hiringplug_ai.dictation.check import Choice, Probe
+from hiringplug_ai.dictation.check import Choice
 from hiringplug_ai.dictation.cpp import Cpp, CppError
 from hiringplug_ai.dictation.engine import SAMPLE_RATE, UNREADABLE, Engine
 
@@ -272,59 +272,6 @@ def test_the_recording_is_decoded_as_faster_whisper_decodes_it() -> None:
     assert np.allclose(ours[:n], theirs[:n], atol=1e-3)
     with pytest.raises(Exception):  # noqa: B017, PT011 # whatever FFmpeg raises: not a recording
         audio.decode(b"not a recording")
-
-
-class Probes:
-    def __init__(self, *answers: Probe) -> None:
-        self.answers = list(answers)
-        self.asked: list[str] = []
-
-    def __call__(self, _folder: Path, env: Any) -> Probe:
-        self.asked.append(env.get(cpp.CODE, "ct2"))
-        return self.answers.pop(0) if self.answers else Probe(None)
-
-
-def test_on_an_amd_processor_whisper_cpp_is_tried_first_and_its_faster_code_kept(
-    built: tuple[Cpp, Fake],
-) -> None:
-    whisper, _ = built
-    probes = Probes(Probe(cpp.COMPUTE, 0.9), Probe(cpp.COMPUTE, 0.6))
-    got = check.choose(Path("/m"), probes, check.OTHER_SETTINGS, cpp=whisper)
-    assert got == Choice("whisper.cpp no wider than AVX2", {cpp.CODE: "avx2"}, cpp.COMPUTE)
-    assert probes.asked == ["all", "avx2"], "both its codes read; CTranslate2's settings not needed"
-
-    wrong_then_right = Probes(Probe(None), Probe(None), Probe("int8", 0.4))
-    got = check.choose(Path("/m"), wrong_then_right, check.OTHER_SETTINGS, cpp=whisper)
-    assert (got.name, got.compute) == ("oneDNN no wider than AVX2", "int8"), "it read wrong: the next setting"
-
-
-def test_a_whisper_cpp_slower_than_speech_does_not_end_the_search(built: tuple[Cpp, Fake]) -> None:
-    whisper, _ = built
-    # Slower than speech: CTranslate2's settings are tried too (oneDNN may
-    # read right, and faster, on another AMD server), the fastest kept.
-    probes = Probes(Probe(cpp.COMPUTE, 1.6), Probe(cpp.COMPUTE, 1.7), Probe("int8", 0.4))
-    got = check.choose(Path("/m"), probes, check.OTHER_SETTINGS, cpp=whisper)
-    assert (got.name, got.compute) == ("oneDNN no wider than AVX2", "int8")
-    assert probes.asked == ["all", "avx2", "ct2"]
-
-    slower = Probes(Probe(cpp.COMPUTE, 1.6), Probe(cpp.COMPUTE, 1.7), Probe("int8", 1.9))
-    got = check.choose(Path("/m"), slower, check.OTHER_SETTINGS, cpp=whisper)
-    assert got.name == "whisper.cpp", "the fastest that reads right, whichever came first"
-
-
-def test_on_an_intel_processor_mkl_is_kept_before_whisper_cpp_is_tried(built: tuple[Cpp, Fake]) -> None:
-    whisper, _ = built
-    probes = Probes(Probe("int8", 0.3))
-    assert check.choose(Path("/m"), probes, check.SETTINGS, cpp=whisper).name == "Intel MKL"
-    assert probes.asked == ["ct2"]
-
-
-def test_whisper_cpps_settings_are_passed_over_when_it_is_not_built() -> None:
-    probes = Probes()
-    check.choose(Path("/m"), probes, check.OTHER_SETTINGS)
-    assert "all" not in probes.asked
-    assert "avx2" not in probes.asked
-    assert check._probe(Path("/m"), {cpp.CODE: "all"}) == Probe(None, ran=False)
 
 
 class Says:

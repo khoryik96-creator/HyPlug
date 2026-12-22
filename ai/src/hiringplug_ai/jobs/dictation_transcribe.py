@@ -84,7 +84,8 @@ def run(
 
     def passed() -> list[FollowUp]:
         log.info("recording passed over: its sender stopped waiting", extra={"dictation_id": dictation.root})
-        return [_answer(dictation, None, None, TOO_LATE)]
+        # Kept by the API (temporary): the browser asks for it again.
+        return [_answer(dictation, None, None, TOO_LATE, temporary=True)]
 
     if too_late():
         return passed()
@@ -122,7 +123,10 @@ def run(
     return [_answer(dictation, read.text, read.seconds, read.error)]
 
 
-def _answer(dictation, text: str | None, seconds: float | None, error: str | None) -> FollowUp:  # type: ignore[no-untyped-def]
+def _answer(  # type: ignore[no-untyped-def]
+    dictation, text: str | None, seconds: float | None, error: str | None, *, temporary: bool = False
+) -> FollowUp:
+    """The answer to Go; temporary: failed for a passing reason (the recording is kept to read again)."""
     return FollowUp(
         queue=RESULT_QUEUE,
         kind=JobKind.dictation_transcribed,
@@ -131,5 +135,6 @@ def _answer(dictation, text: str | None, seconds: float | None, error: str | Non
             text=(text or "")[:20000] or None,
             error=(error or "")[:500] or None,
             seconds=seconds,
+            temporary=True if temporary else None,
         ),
     )

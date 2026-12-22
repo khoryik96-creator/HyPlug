@@ -27,6 +27,24 @@ func (q *Queries) DeleteOldSorts(ctx context.Context) error {
 	return err
 }
 
+const failDictationKeepingRecording = `-- name: FailDictationKeepingRecording :exec
+UPDATE dictation
+SET status = 'failed', text = NULL, error = $1, seconds = NULL, finished_at = now()
+WHERE id = $2
+`
+
+type FailDictationKeepingRecordingParams struct {
+	Error *string
+	ID    string
+}
+
+// Not read for a passing reason (too late: the speech reader busy or
+// restarting): why, with the recording kept so it can be read again.
+func (q *Queries) FailDictationKeepingRecording(ctx context.Context, arg FailDictationKeepingRecordingParams) error {
+	_, err := q.db.Exec(ctx, failDictationKeepingRecording, arg.Error, arg.ID)
+	return err
+}
+
 const finishDictation = `-- name: FinishDictation :exec
 UPDATE dictation
 SET status = $1, text = $2, error = $3, seconds = $4,
@@ -84,19 +102,21 @@ func (q *Queries) FinishSort(ctx context.Context, arg FinishSortParams) error {
 
 const insertDictation = `-- name: InsertDictation :one
 
-INSERT INTO dictation (tenant_id, created_by, language, storage_key)
-VALUES (app_current_tenant(), app_current_user(), $1, $2)
-RETURNING id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at
+INSERT INTO dictation (tenant_id, created_by, language, storage_key, keep)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3)
+RETURNING id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at, keep
 `
 
 type InsertDictationParams struct {
 	Language   string
 	StorageKey *string
+	Keep       bool
 }
 
-// Queries owned by the dictations module. Run inside a tenant-scoped transaction.
+// Queries owned by the dictations module. Run inside a tenant-scoped transaction
+// (but OldDictationTenants: the worker's upkeep, across every company).
 func (q *Queries) InsertDictation(ctx context.Context, arg InsertDictationParams) (Dictation, error) {
-	row := q.db.QueryRow(ctx, insertDictation, arg.Language, arg.StorageKey)
+	row := q.db.QueryRow(ctx, insertDictation, arg.Language, arg.StorageKey, arg.Keep)
 	var i Dictation
 	err := row.Scan(
 		&i.ID,
@@ -110,6 +130,7 @@ func (q *Queries) InsertDictation(ctx context.Context, arg InsertDictationParams
 		&i.Seconds,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Keep,
 	)
 	return i, err
 }
@@ -134,7 +155,7 @@ func (q *Queries) InsertSort(ctx context.Context, arg InsertSortParams) (string,
 }
 
 const lockDictation = `-- name: LockDictation :one
-SELECT id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at FROM dictation WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at, keep FROM dictation WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockDictation(ctx context.Context, id string) (Dictation, error) {
@@ -152,6 +173,7 @@ func (q *Queries) LockDictation(ctx context.Context, id string) (Dictation, erro
 		&i.Seconds,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Keep,
 	)
 	return i, err
 }
@@ -182,7 +204,7 @@ func (q *Queries) LockSort(ctx context.Context, id string) (DictationSort, error
 }
 
 const myDictation = `-- name: MyDictation :one
-SELECT id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at FROM dictation WHERE id = $1 AND created_by = app_current_user()
+SELECT id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at, keep FROM dictation WHERE id = $1 AND created_by = app_current_user()
 `
 
 // One of the person's own dictations (nobody else's).
@@ -201,6 +223,7 @@ func (q *Queries) MyDictation(ctx context.Context, id string) (Dictation, error)
 		&i.Seconds,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Keep,
 	)
 	return i, err
 }
@@ -228,6 +251,30 @@ func (q *Queries) MySort(ctx context.Context, id string) (DictationSort, error) 
 		&i.Kind,
 	)
 	return i, err
+}
+
+const oldDictationTenants = `-- name: OldDictationTenants :many
+SELECT t::text AS id FROM dictation_old_tenants() t
+`
+
+func (q *Queries) OldDictationTenants(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, oldDictationTenants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const oldDictations = `-- name: OldDictations :many
@@ -258,4 +305,33 @@ func (q *Queries) OldDictations(ctx context.Context) ([]OldDictationsRow, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const retryDictation = `-- name: RetryDictation :one
+UPDATE dictation
+SET status = 'reading', error = NULL, finished_at = NULL
+WHERE id = $1 AND created_by = app_current_user() AND status = 'failed' AND keep AND storage_key IS NOT NULL
+RETURNING id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at, keep
+`
+
+// One of the person's own dictations (a part of a recorded call) that failed
+// with its recording kept, being read again.
+func (q *Queries) RetryDictation(ctx context.Context, id string) (Dictation, error) {
+	row := q.db.QueryRow(ctx, retryDictation, id)
+	var i Dictation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Language,
+		&i.StorageKey,
+		&i.Text,
+		&i.Error,
+		&i.Seconds,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.Keep,
+	)
+	return i, err
 }

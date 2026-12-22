@@ -178,6 +178,7 @@ class ErrorCode(StrEnum):
     CONTACT_LINKEDIN_CHECK_CLOSED = "CONTACT_LINKEDIN_CHECK_CLOSED"
     CV_NOT_BLIND = "CV_NOT_BLIND"
     CV_NOT_RENAMABLE = "CV_NOT_RENAMABLE"
+    DICTATION_NOT_RETRYABLE = "DICTATION_NOT_RETRYABLE"
     DICTATION_SORT_AI_OFF = "DICTATION_SORT_AI_OFF"
     DICTATION_TOO_LONG = "DICTATION_TOO_LONG"
     DOCUMENT_DUPLICATE = "DOCUMENT_DUPLICATE"
@@ -4151,6 +4152,12 @@ class Dictation(BaseModel):
             description="Failed because nothing was said in it: one piece of a longer recording (a pause in a call) is simply empty, not lost."
         ),
     ]
+    retryable: Annotated[
+        bool,
+        Field(
+            description="Failed for a passing reason (not read in time: the speech reader was busy or restarting); its recording is kept (within the hour) and POST .../retry reads it again."
+        ),
+    ]
     seconds: Annotated[float | None, Field(description="How long the recording was (done only).")]
     createdAt: AwareDatetime
 
@@ -4189,6 +4196,26 @@ class DictationTranscribedJob(BaseModel):
     text: Annotated[str | None, Field(max_length=20000)]
     error: Annotated[str | None, Field(max_length=500)]
     seconds: Annotated[float | None, Field(...)]
+    temporary: Annotated[
+        bool | None,
+        Field(
+            description="Failed for a passing reason (reached after its sender stopped waiting, the speech reader busy or restarting), not because of the recording: it is kept, so it can be read again.\n"
+        ),
+    ] = None
+
+
+class DictationRetryRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    waitSeconds: Annotated[
+        int | None,
+        Field(
+            description="How long the sender waits for the words this time (180 when not given), as when it was sent.",
+            ge=30,
+            le=3600,
+        ),
+    ] = None
 
 
 class DictationSortId(RootModel[str]):

@@ -82,3 +82,11 @@ func Tidy(text *string) *string {
 	}
 	return &t
 }
+
+// DeadForGood is whether a reading given up (its job dead, with lastError,
+// the last attempt's "Kind: message") can never succeed: the recording too
+// large to read, or gone from the server. Anything else (the speech reader
+// failing on every attempt, its link expired) may read on another try.
+func DeadForGood(lastError string) bool {
+	return strings.HasPrefix(lastError, "FileTooLargeError") || strings.HasPrefix(lastError, "FileMissingError")
+}

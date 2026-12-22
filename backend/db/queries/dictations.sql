@@ -1,8 +1,9 @@
--- Queries owned by the dictations module. Run inside a tenant-scoped transaction.
+-- Queries owned by the dictations module. Run inside a tenant-scoped transaction
+-- (but OldDictationTenants: the worker's upkeep, across every company).
 
 -- name: InsertDictation :one
-INSERT INTO dictation (tenant_id, created_by, language, storage_key)
-VALUES (app_current_tenant(), app_current_user(), @language, @storage_key)
+INSERT INTO dictation (tenant_id, created_by, language, storage_key, keep)
+VALUES (app_current_tenant(), app_current_user(), @language, @storage_key, @keep)
 RETURNING *;
 
 -- name: MyDictation :one
@@ -18,6 +19,24 @@ UPDATE dictation
 SET status = @status, text = sqlc.narg(text), error = sqlc.narg(error), seconds = sqlc.narg(seconds),
     storage_key = NULL, finished_at = now()
 WHERE id = @id;
+
+-- name: FailDictationKeepingRecording :exec
+-- Not read for a passing reason (too late: the speech reader busy or
+-- restarting): why, with the recording kept so it can be read again.
+UPDATE dictation
+SET status = 'failed', text = NULL, error = @error, seconds = NULL, finished_at = now()
+WHERE id = @id;
+
+-- name: RetryDictation :one
+-- One of the person's own dictations (a part of a recorded call) that failed
+-- with its recording kept, being read again.
+UPDATE dictation
+SET status = 'reading', error = NULL, finished_at = NULL
+WHERE id = @id AND created_by = app_current_user() AND status = 'failed' AND keep AND storage_key IS NOT NULL
+RETURNING *;
+
+-- name: OldDictationTenants :many
+SELECT t::text AS id FROM dictation_old_tenants() t;
 
 -- name: OldDictations :many
 -- Dictations made over an hour ago (their recordings, if any left, to delete).

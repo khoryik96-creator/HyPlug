@@ -173,6 +173,27 @@ def test_a_job_given_up_ends_at_once(database: dict[str, str]) -> None:
     queue.close()
 
 
+def test_a_job_given_back_by_a_stopping_worker_is_taken_again_at_once(database: dict[str, str]) -> None:
+    # Not left to wait out its lease, and its attempt not spent (a last
+    # attempt would have gone dead): the worker was stopped by an update.
+    job_id = enqueue_ai_job(database["admin"], database["tenant"])
+    queue = Queue(database["ai"], "pytest-stopping")
+    job = queue.claim(lease_seconds=600)
+    assert job is not None
+    assert job.id == job_id
+    assert Queue(database["ai"], "pytest-other").give_back(job) is False, (
+        "only the worker running it gives it back"
+    )
+    assert queue.give_back(job) is True
+    status, attempts, _ = job_row(database["admin"], job_id)
+    assert (status, attempts) == ("pending", 0)
+    again = Queue(database["ai"], "pytest-next").claim(lease_seconds=60)
+    assert again is not None
+    assert again.id == job_id, "taken again at once by the next worker"
+    assert queue.give_back(job) is False, "no longer ours"
+    queue.close()
+
+
 def test_after_losing_the_lease_nothing_is_committed(database: dict[str, str]) -> None:
     job_id = enqueue_ai_job(database["admin"], database["tenant"])
     queue = Queue(database["ai"], "pytest-worker")
