@@ -24,6 +24,11 @@ number is not the top one here.
 - A client link can carry any of a candidate's CVs: made or edited in HyPlug, or uploaded, their own included. If the one you choose shows their email, phone or salary, it says so beside it before you send, and Look at it opens it.
 - Hide their name shows the client a reference in place of the name with any CV, ticked for you when the CV does not show the name. If a CV is deleted or replaced later, only that candidate says it is no longer available; the rest of the link works.
 
+## 1.253.17
+
+- Emails in Outlook now look as they do in Outlook itself: their own fonts, colours, table lines and spacing, with no words broken inside a table (a wide one scrolls sideways). Replies and forwards keep that look for whoever gets them.
+- Numbered lists keep their own numbers (3, 4, 5 stays so), a signature's small icons stay small, and lines pasted from a chat stay on their own lines, also in what a reply quotes.
+
 ## 1.253.16
 
 - Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.
