@@ -60,6 +60,7 @@ func TestWhatWasLeftOutOfMakeLiveGoesLiveOncePutBack(t *testing.T) {
 	arif := map[string]any{"entity": "contacts", "ids": []string{waitingID(t, tenant.ID, "contacts", "1102")}}
 	a.leaveOut(admin, northwind)
 	a.leaveOut(admin, arif)
+	a.edit(admin, waitingID(t, tenant.ID, "jobs", "1402"), setTo("title", "Lorry Driver"))
 
 	// The page's Make live, by the queue: the other company, its job without its contact, placement and invoice.
 	dry := a.releaseJobAdder(tenant.ID, true)
@@ -72,7 +73,7 @@ func TestWhatWasLeftOutOfMakeLiveGoesLiveOncePutBack(t *testing.T) {
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	assert.Equal(t, "1|0|1|1|1", liveFromJobAdder(t, tenant.ID))
 	driver := recordTarget(t, tenant.ID, "jobs", "1402")
-	assert.Equal(t, "none", adminText(t, `SELECT coalesce(contact_id, 'none') FROM job_order WHERE id = $1`, driver))
+	assert.Equal(t, "Lorry Driver, none", adminText(t, `SELECT title || ', ' || coalesce(contact_id, 'none') FROM job_order WHERE id = $1`, driver))
 
 	// A newer export makes nothing live of what waits, put back or not.
 	counts, err := a.importJobAdder(tenant.ID, twoClients("https://new.northwind.example"), false)
