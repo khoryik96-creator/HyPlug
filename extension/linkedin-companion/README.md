@@ -119,6 +119,15 @@ says itself when a call a shortcut asked for starts (`callStarted`), so REC
 shows however long the microphone prompt took. How to publish it:
 docs/playbooks/chrome-web-store.md.
 
+**1.25.2: a company's details are read from LinkedIn's newer About page.**
+That page names the company in its top card's heading, not a page heading, and
+lists each fact as a label paragraph ("Industry", "Company size", "Website",
+"Headquarters") with its value in the part right after it, not as a list of
+terms, so `readAbout` waited for a page it would never see and HyPlug said the
+page could not be read. It now also reads those (`company.js`: the top card's
+heading, each label's first value paragraph, "Overview"'s first paragraph),
+never from the side column or navigation; the older layout reads as before.
+
 **1.25.1: Find HR reads the company's number from LinkedIn's newer People
 page.** That page can show the company's size as words, not a link, and its
 "N associated members" in a card of its own below the header, so the header's
