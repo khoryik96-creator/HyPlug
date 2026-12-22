@@ -24,6 +24,11 @@ const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocess
 const APPLIES: { value: boolean | null; label: string }[] = [{ value: true, label: "Yes" }, { value: false, label: "No" }, { value: null, label: "Not known" }];
 const appliesLabel = (a: boolean | null) => APPLIES.find((x) => x.value === a)?.label ?? "Not known";
 const textOrNull = (s: string) => (s.trim() === "" ? null : s);
+/** A grade's value longer than this has a line of its own in the Benefits view, not a pill (1.254.1). */
+const LONG_GRADE_VALUE = 40;
+/** How long a benefit's value and its remarks may be (the contract's CompanyBenefit). */
+const VALUE_MAX = 4000;
+const REMARKS_MAX = 8000;
 
 export function CompanyBenefits({ companyId, companyName, permissions }: { companyId: string; companyName: string; permissions: Permission[] }) {
   const queryClient = useQueryClient();
@@ -130,7 +135,7 @@ function BenefitsView({ grades, benefits, steps, empty }: { grades: string[]; be
                 <dd>
                   {differs
                     ? <span className="grade-values">{byGrade.length > 0
-                      ? byGrade.map((x) => <span key={x.grade} className="grade-value"><i>{x.grade}</i><span>{x.value}</span></span>)
+                      ? byGrade.map((x) => <span key={x.grade} className={x.value.length > LONG_GRADE_VALUE ? "grade-value long" : "grade-value"}><i>{x.grade}</i><span>{x.value}</span></span>)
                       : <span className="muted">Not for {grade}</span>}</span>
                     : item.value && <span className="benefit-value pre">{item.value}{grades.length > 0 && <span className="muted small"> · all grades</span>}</span>}
                   {item.remarks && <span className="benefit-remarks pre">{item.remarks}</span>}
@@ -236,15 +241,15 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
                 }} /> : x.differs && grades.length > 0
                 ? grades.map((g) => (
                   <label key={g} className="grade-input"><i>{g}</i>
-                    <input aria-label={`${x.label}: ${g}`} value={x.perGrade[g] ?? ""} maxLength={1000}
+                    <textarea aria-label={`${x.label}: ${g}`} rows={1} value={x.perGrade[g] ?? ""} maxLength={VALUE_MAX}
                       onChange={(e) => { setBenefit(i, { perGrade: { ...x.perGrade, [g]: e.target.value } }); }} /></label>
                 ))
-                : <input aria-label={`${x.label}: value`} value={x.value} maxLength={1000} onChange={(e) => { setBenefit(i, { value: e.target.value }); }} />}
+                : <textarea aria-label={`${x.label}: value`} rows={1} value={x.value} maxLength={VALUE_MAX} onChange={(e) => { setBenefit(i, { value: e.target.value }); }} />}
               {grades.length > 0 && shownGrade === null && <button type="button" className="link small" aria-pressed={x.differs} onClick={() => { setBenefit(i, { differs: !x.differs }); }}>
                 {x.differs ? "Same for all grades" : "Differs by grade"}</button>}
             </span></Marked>
             <Marked mark={marks?.[`b:${x.key}:remarks`]} label={`${x.label}: remarks`}>
-              <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={2000} onChange={(e) => { setBenefit(i, { remarks: e.target.value }); }} /></Marked>
+              <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={REMARKS_MAX} onChange={(e) => { setBenefit(i, { remarks: e.target.value }); }} /></Marked>
           </BenefitLine>
         ))}
       </div>
@@ -280,7 +285,7 @@ function GradeValue({ grade, label, value, differs, onChange }: {
   return (
     <>
       <label className="grade-input"><i>{grade}</i>
-        <input aria-label={`${label}: ${grade}`} value={value} maxLength={1000} placeholder={differs ? `Not for ${grade}` : undefined}
+        <textarea aria-label={`${label}: ${grade}`} rows={1} value={value} maxLength={VALUE_MAX} placeholder={differs ? `Not for ${grade}` : undefined}
           onChange={(e) => { onChange(e.target.value); }} /></label>
       <small className="muted">{differs ? `${grade}'s own value` : "Same for all grades: type to give this grade its own"}</small>
     </>

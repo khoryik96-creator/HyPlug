@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestASearchForARoleRanksItsPeopleAndPutsTheFarMoreSeniorApart(t *testing.T)
 	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	owner, token := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
 	a.setRole(owner, "recruiter", map[string]any{
-		"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false,
+		"version": 0, "permissions": append(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesExport), "candidateScope": "own", "jobCandidates": false,
 	}, http.StatusOK)
 	aiConn := aiConnFor(t)
 	add := func(first, title, cv string, held ...any) api.Candidate {
@@ -80,7 +81,7 @@ func TestASearchForARoleRanksItsPeopleAndPutsTheFarMoreSeniorApart(t *testing.T)
 	hidden := a.createCandidate(owner, map[string]any{"firstName": "Hidden", "lastName": "Tan", "currentTitle": "Business Analyst"})
 
 	page := a.roleSearch(token, map[string]any{"boolean": `"business analyst" OR "business analysis"`, "role": "Business Analysts", "limit": 51})
-	assert.Equal(t, []string{"Notitle", "Dana", "Farah", "Was", "Mentions", "Head", "Ceo"}, names(page))
+	assert.Equal(t, []string{"Dana", "Notitle", "Farah", "Was", "Mentions", "Head", "Ceo"}, names(page))
 	r := rankingOf(t, page)
 	assert.Equal(t, api.CandidateRanking{Role: "Business Analyst", Fits: 5, Apart: 2, Meaning: r.Meaning}, r)
 	assert.NotEqual(t, api.CandidateRankingMeaningReady, r.Meaning, "ordered without waiting for the words to be read by meaning")
@@ -243,4 +244,28 @@ func TestASearchByMeaningForALevelPutsTheFarMoreSeniorLower(t *testing.T) {
 	assert.True(t, page.Items[0].Fit.IsNull() || !page.Items[0].Fit.IsSpecified())
 	assert.Equal(t, "Far more senior", *page.Items[1].Fit.MustGet().Mismatch)
 	assert.False(t, page.Items[1].Fit.MustGet().Apart, "lower, not apart")
+}
+
+// The AI candidate search reads only the first few of those its boolean
+// finds: with no job description, the best for the job title the boolean
+// plainly has, not the newest (a chief executive who mentions the title).
+func TestTheAICandidateSearchReadsTheBestForTheRoleFirst(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	for _, title := range []string{"Business Analyst", "Senior Business Analyst", "Head of Business Analysis", "Chief Executive Officer"} { // oldest first
+		c := a.createCandidate(token, map[string]any{"firstName": "Mei", "currentTitle": title})
+		withCV(t, a, aiConn, token, c.Id, "Worked as a business analyst.")
+	}
+	res := a.request(http.MethodPost, "/v1/talent-searches", token, map[string]any{"search": map[string]any{"boolean": `"business analyst"`}, "rank": 2})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var search api.TalentSearch
+	res.JSON(&search)
+	var asked api.TalentRankJob
+	require.NoError(t, json.Unmarshal(claimAIJobWhere(t, aiConn, "searchId", search.Id).Payload, &asked))
+	require.Len(t, asked.Candidates, 2)
+	assert.Contains(t, asked.Candidates[0].Profile, "Current title: Business Analyst")
+	assert.Contains(t, asked.Candidates[1].Profile, "Current title: Senior Business Analyst")
 }
