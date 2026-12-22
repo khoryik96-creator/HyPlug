@@ -27,8 +27,9 @@ def run(payload: AiProviderCheckJob, deps: Deps) -> list[FollowUp]:
     message: str | None = None
     paused = False
     input_tokens = output_tokens = 0
-    # Checking a key (often of a provider the company does not use yet) says
-    # nothing about the AI in use: it is not reported as an outage.
+    # Checking a key (often of a provider the company does not use yet) is
+    # never reported as an outage from here: the app knows which provider is
+    # in use, and what of a check's answer counts for it (aiprovider.checked).
     deps = dataclasses.replace(deps, log=None)
     try:
         ai = deps.provider(payload.access)
