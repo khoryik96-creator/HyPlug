@@ -43,11 +43,11 @@ x-error-codes:
   AI_PROVIDER_CHECK_FAILED:
     module: aiproviders
     status: 409
-    description: That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it cannot be chosen until a check passes. The message says why and what to do (1.253.2).
+    description: That provider's latest check failed (its key was refused, no credit is left, the model is not offered...), so it cannot be chosen until a check passes. The message says why and what to do (1.253.10).
   AI_PROVIDER_KEY_FORMAT:
     module: aiproviders
     status: 422
-    description: 'The API key cannot be one of this provider''s: digits only, spaces in it, far too short, not starting as its keys do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider''s key, or a key that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved and no AI is asked (1.253.2).'
+    description: 'The API key cannot be one of this provider''s: digits only, spaces in it, far too short, not starting as its keys do (DeepSeek, ChatGPT and Qwen keys start with sk-, Claude keys with sk-ant-), another provider''s key, or a key that cannot use the AI (an admin key). The message names the provider and where to copy a key; nothing is saved and no AI is asked (1.253.10).'
   AI_PROVIDER_NO_KEY:
     module: aiproviders
     status: 409

@@ -1,7 +1,8 @@
 // One job ad on the job page: a card with its title, status and facts that
 // opens to the ad as written and its blind version (both, or one at a time).
-// Its status is a menu (1.209.0): Publish, Unpublish, Close ad; the panel's
-// top row has its Download and Edit.
+// Its status is a menu (1.209.0): Publish, Unpublish, Close ad; an ad not on
+// the careers page has its Publish button in the open too (in the menu alone
+// it was taken for gone). The panel's top row has its Download and Edit.
 import type { Schemas } from "../api/client";
 import { careersUrl } from "../careersRoute";
 import { CHANNEL, countryName } from "../labels";
@@ -55,6 +56,12 @@ export function AdCard({ ad, open, view, canEdit, busy, careersSlug, onOpen, onV
             {[facts, ad.status === "published" && `${ad.publishBlind ? "blind" : "as written"} on the careers page`].filter(Boolean).join(" · ")}
           </span>
         </div>
+        {canEdit && ad.status !== "published" && (
+          <button type="button" className="posting-publish" disabled={busy} onClick={() => { onStatus("published"); }}
+            title={`Puts the ${ad.publishBlind ? "blind ad (the client not named)" : "ad as written"} on your careers page. Edit chooses which.`}>
+            Publish on careers page
+          </button>
+        )}
       </header>
       {open && (
         <div className="posting-card-body">
