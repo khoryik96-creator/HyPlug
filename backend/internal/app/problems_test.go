@@ -129,7 +129,7 @@ func TestReportedProblemsAreCleanedBeforeTheyAreKept(t *testing.T) {
 	for _, gone := range []string{"nurul", "huda", "mail.example", "345 6789", "12-345", "8,500", "9k", "SAP", "cand_01h", "token", "v=2"} {
 		assert.NotContains(t, crash.Message+crash.Route+*crash.Where, gone)
 	}
-	assert.Equal(t, "Cannot show [email removed] ([phone removed]): offer [amount removed] expected [salary removed]", crash.Message)
+	assert.Equal(t, "Cannot show [email removed] ([phone removed]): offer [amount removed], expected [salary removed]", crash.Message)
 	assert.Equal(t, "#/candidates/:id", crash.Route)
 	assert.Equal(t, "TypeError at CandidateBanner (https://hyplug.example/assets/CandidateDetail-1a2b3c.js)", *crash.Where)
 	// A companion read keeps its action and version, never what the page said.
