@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### A JobAdder migration never uses up the AI quota (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/import-no-ai
+- Touches: jobadder module (reading the archive's CVs, bringing people in, making records live), documents (how an imported CV is read), matching (the new-CV check's queue), the archive's CV check page
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: imports read CVs by the free rules only unless an owner gives the AI a fixed budget; nothing imported queues a paid check; an answer paid for once is never paid again when the person is brought in. Tests, review, PR, merge when green.
+
 ### Today list: Done on every row, and an archive of what was done, kept 30 days (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/today-done-archive
