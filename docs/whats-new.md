@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.252.2
+
+- Adding or updating a company from LinkedIn works again on LinkedIn's newer About page: HyPlug reads the company's name, industry, size, website, headquarters and overview from it, instead of saying the page could not be read.
+- Update the LinkedIn companion to 1.25.2 (Settings › LinkedIn companion); installed from the Chrome Web Store, it updates itself.
+
 ## 1.252.1
 
 - Find HR reads the company's number from LinkedIn's newer People page layout, instead of saying the page did not finish loading. When a page shows no number HyPlug can read, it now says so plainly.
