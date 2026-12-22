@@ -24,6 +24,11 @@ number is not the top one here.
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
 - Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there. Records that would stay in the archive say so, and why. After a Make live, contacts left behind can still be made live by ticking their bucket.
 
+## 1.253.16
+
+- Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy.
+- If the calendar fails, the reminder stays and the card offers Add to calendar. Deleting the candidate's note, or the candidate for good, takes the reminder off the calendar, in Outlook too.
+
 ## 1.253.15
 
 - Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.

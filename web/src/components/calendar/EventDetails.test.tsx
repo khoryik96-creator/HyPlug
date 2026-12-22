@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { type Schemas } from "../../api/client";
@@ -23,6 +23,17 @@ it("says when an interview invitation was changed in Outlook, and that Outlook's
   expect(screen.getByText(`Changed in Outlook ${when}`)).toBeTruthy();
   expect(screen.getByText(/panel\.guest@example\.test/)).toBeTruthy();
   expect(screen.getByText("Changes made in Outlook are taken into the interview on the next refresh. Cancel it in HyPlug.")).toBeTruthy();
+});
+
+it("links a reminder's notes back to the candidate in HyPlug, and leaves any other address as text", () => {
+  const onClose = vi.fn();
+  const notes = `A reminder Bola set for you.\nDana Lim: ${window.location.origin}/#/candidates/cand_dana\nhttps://example.test/#/candidates/cand_dana`;
+  renderWithClient(<EventDetails event={{ ...invitation, source: "local", outlookChangedAt: null, notes }} onClose={onClose} onEdit={none} onChanged={none} />);
+  const link = screen.getByRole("link", { name: "Open in HyPlug" });
+  expect(link.getAttribute("href")).toBe("#/candidates/cand_dana");
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  fireEvent.click(link);
+  expect(onClose).toHaveBeenCalled();
 });
 
 it("says nothing about Outlook changes for a meeting never changed there", () => {

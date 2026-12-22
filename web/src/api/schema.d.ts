@@ -251,9 +251,29 @@ export interface paths {
         put?: never;
         /**
          * Mark one of Bola's offers on your answer as done (1.232.0)
-         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged.
+         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder of someone who may use the calendar is marked with onCalendar false: its placeholder is still to come (POST .../calendar makes it, 1.253.13).
          */
         post: operations["markAssistantActionDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/answers/{answerId}/actions/{index}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the reminder one of Bola's offers set on your calendar, once (1.253.13)
+         * @description Makes the reminder's placeholder on your calendar (and in Outlook when it is connected) and marks the offer as on the calendar, both or neither. Asked again for the same offer (the answer was lost, or a card left open on another device), it makes no second one while the first is still there, and answers the same. Only for a reminder on your own chat answers (else 404). One about a candidate is tied to the note that reminds of it: it leaves the calendar when that note is deleted, on its own or with the candidate.
+         */
+        post: operations["putAssistantReminderOnCalendar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9156,7 +9176,7 @@ export interface components {
             id: string;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day and, when they may use the calendar, a placeholder on it. There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
          * @enum {string}
          */
         AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder";
@@ -9180,7 +9200,7 @@ export interface components {
              * @description remind, remind_me: the day of the reminder.
              */
             due?: string;
-            /** @description remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day. */
+            /** @description remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day. */
             at?: string;
             /** @description move: the stage's name, as Bola wrote it (matched to the job's stages). */
             stage?: string;
@@ -9191,6 +9211,8 @@ export interface components {
             folder?: string;
             /** @description Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager"). */
             done?: string;
+            /** @description remind, remind_me, once done (1.253.13): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar. */
+            onCalendar?: boolean;
             /** @description search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat. */
             folderId?: string;
         };
@@ -9199,6 +9221,15 @@ export interface components {
             said: string;
             /** @description A search or folder offer: the folder saved to (1.250.0); ignored for other offers. */
             folderId?: string;
+            /** @description A reminder set by someone who may use the calendar: false, its placeholder is still to come (1.253.13). Ignored for other offers. */
+            onCalendar?: boolean;
+            /** @description A reminder about a candidate: the note that reminds of it, which its placeholder on the calendar goes with (1.253.13). Ignored for other offers. */
+            noteId?: components["schemas"]["NoteId"];
+        };
+        AssistantReminderPlaceholder: {
+            event: components["schemas"]["CalendarEventInput"];
+            /** @description A reminder about a candidate: the note that reminds of it. Left out, the one the offer was marked with. */
+            noteId?: components["schemas"]["NoteId"];
         };
         AssistantProposal: {
             kind: components["schemas"]["AssistantActionKind"];
@@ -9756,6 +9787,8 @@ export interface components {
             attendees: components["schemas"]["CalendarAttendee"][];
             allDay: boolean;
             teams: boolean;
+            /** @description Shown as Free (1.253.13), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again. */
+            free?: boolean;
         };
         CalendarEventUpdate: {
             title: string;
@@ -19827,6 +19860,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    putAssistantReminderOnCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answerId: components["schemas"]["AssistantAnswerId"];
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantReminderPlaceholder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     rateAssistantAnswer: {

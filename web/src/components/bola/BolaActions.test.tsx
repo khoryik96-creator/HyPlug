@@ -43,7 +43,9 @@ describe("Bola offers and the recruiter confirms", () => {
     const chat = await openChat(["assistant:use", "notes:create"]);
     expect(await within(chat).findByText("Dana Lim is keen on hybrid work.")).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
-    fireEvent.click(within(chat).getByRole("button", { name: "Add note" }));
+    const button = within(chat).getByRole("button", { name: "Add note" });
+    fireEvent.click(button);
+    fireEvent.click(button); // pressed twice, fast: one note
     expect(await within(chat).findByText("✓ Note added")).toBeTruthy();
     expect(post).toHaveBeenCalledWith("/v1/notes", expect.anything());
     expect(sentBody(post)).toEqual({ subjectType: "candidate", subjectId: "can_dana", body: "Dana Lim is keen on hybrid work." });
@@ -59,7 +61,7 @@ describe("Bola offers and the recruiter confirms", () => {
     expect(within(chat).queryByRole("button", { name: "Add note" })).toBeNull();
   });
 
-  it("sets a reminder for the day Bola named", async () => {
+  it("sets a reminder for the day Bola named (its calendar placeholder: BolaRemindMe.test.tsx)", async () => {
     items = [answer([{ kind: "remind", label: "Candidate 2", candidateId: "can_arif", text: "Call Candidate 2 about the offer.", due: "2026-12-24" }])];
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "not_2" }));
     const chat = await openChat(["assistant:use", "notes:create", "automations.tasks:read"]);
