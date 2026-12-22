@@ -4,6 +4,8 @@ wanted; pay never reaches the AI. Every name here is invented."""
 
 from __future__ import annotations
 
+import pytest
+
 from hiringplug_ai.contracts import JobJdReadJob, JobReadJdJob
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import Deps, jd_ai, read_jd
@@ -49,6 +51,25 @@ def test_the_ai_reads_the_details_and_never_sees_pay() -> None:
     assert "7,000" not in prompt
     assert "9k" not in prompt, "a pay line without a currency is taken out too"
     assert "Senior Production Planner" in prompt
+
+
+@pytest.mark.parametrize(
+    ("line", "kept"),
+    [
+        ("CHF 9,000 to 10,000 a month", False),
+        ("We offer 9,000 swiss francs", False),
+        ("Up to AED 25k", False),
+        ("NT$ 80,000 each month", False),
+        ("3,000,000 won a month", False),
+        ("PHP 45,000 monthly", False),
+        ("PHP 8 and Laravel", True),
+        ("AutoCAD 2024 and CAD 2023", True),
+        ("In 2019 won an industry award", True),
+        ("Able to lift 20 pounds", True),
+    ],
+)
+def test_pay_in_any_currency_never_reaches_the_ai(line: str, kept: bool) -> None:
+    assert (line in jd_ai.without_pay("Auditor\n" + line)) == kept
 
 
 def test_what_the_description_does_not_say_is_left_out() -> None:

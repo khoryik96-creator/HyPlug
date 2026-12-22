@@ -4,9 +4,11 @@ import (
 	"math/big"
 	"regexp"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/currencies"
 )
 
-var displayMoney = regexp.MustCompile(`(?i)^\s*((?:RM|MYR|SGD|USD|HKD|AUD|GBP|EUR|INR|IDR|BND|THB|PHP|VND|CNY|S\$|US\$|HK\$|A\$|\$|£|€)\s*)?([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(k|mil|million|m)?\b(.*)$`)
+var displayMoney = regexp.MustCompile(`(?i)^\s*((?:` + currencies.Before() + `)\s*)?([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(k|mil|million|m)?\b(.*)$`)
 var displayMonths = regexp.MustCompile(`(?i)^\s*(\d+(?:\.\d+)?)(?:th|st|nd|rd)?\s*(?:months?|mths?)\b`)
 var displayPeriod = regexp.MustCompile(`(?i)\s*(?:per\s+month|monthly|/\s*(?:month|mth|mo))\b`)
 
@@ -272,7 +274,7 @@ func lineItem(part, currency string) string {
 var (
 	afterAmount  = regexp.MustCompile(`^(?:,|\+|;|\(|[A-Za-z])`)
 	rangeWord    = regexp.MustCompile(`(?i)^(?:to|or|till|until)\b`)
-	currencyWord = regexp.MustCompile(`(?i)^(?:RM|MYR|SGD|USD|HKD|AUD|GBP|EUR|INR|IDR|BND|THB|PHP|VND|CNY|Rs)\b`)
+	currencyWord = regexp.MustCompile(`(?i)^(?:RM|Rs|` + currencies.CodesRead() + `)\b`)
 	periodWord   = regexp.MustCompile(`(?i)\b(?:a\s+)?(?:yr|year|annum|hr|hour|wk|week|diem)\b|\bp\.?\s?a\b|p/a|\bph\b|\bpd\b|every\s+\w+\s+weeks?|per\s+(?:shift|project|session)`)
 	monthShort   = regexp.MustCompile(`(?i)^(?:p\.?m\b|a\s+month\b|per\s+(?:calendar\s+)?(?:mo|mth|mnth|month)\b|m(?:o?n)?thly\b|/\s*m\b)`)
 )
@@ -351,18 +353,33 @@ func leadingAmount(text, currency string) (amount, rest string, ok bool) {
 	if code == "" {
 		return "", "", false
 	}
-	if code == "MYR" {
-		code = "RM"
-	}
 	// The rest as typed, with the space before it that displayMoney reads
 	// with the amount ("RM 8,000 per month", "RM 8,000/month").
 	rest = typed[4]
+	if typed[1] == "" {
+		rest = withoutCurrency(rest, code)
+	}
 	if strings.HasPrefix(strings.TrimSpace(rest), ",") {
 		rest = strings.TrimSpace(rest)
 	} else if at := len(text) - len(rest); at > 0 && strings.TrimSpace(text[at-1:at]) == "" {
 		rest = " " + rest
 	}
+	if code == "MYR" {
+		code = "RM"
+	}
 	return code + " " + groupDisplayAmount(n), rest, true
+}
+
+// withoutCurrency is what follows an amount without the currency's own name,
+// which is written before the amount: "8,000 francs per month" shows as
+// "CHF 8,000 per month", not "CHF 8,000 francs per month".
+func withoutCurrency(rest, code string) string {
+	const beside = "1 " // an amount, for the words read only right beside one
+	at := len(rest) - len(strings.TrimLeft(rest, " "))
+	if found := currencies.In(beside + rest[at:]); len(found) > 0 && found[0].From == len(beside) && found[0].Code == code && !found[0].Unit {
+		return rest[:at] + strings.TrimLeft(rest[at+found[0].To-len(beside):], " ")
+	}
+	return rest
 }
 
 func displayComponent(raw, currency string, base bool) string {
@@ -433,6 +450,9 @@ func displayComponent(raw, currency string, base bool) string {
 	}
 	if code == "" {
 		return text
+	}
+	if match[1] == "" {
+		tail = strings.TrimSpace(withoutCurrency(tail, code))
 	}
 	if code == "MYR" {
 		code = "RM"

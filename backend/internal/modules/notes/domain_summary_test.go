@@ -37,6 +37,11 @@ func TestSummaryTextHidesPaySaidAnyWay(t *testing.T) {
 		// Near pay talk, counts of time and years stay; far from it, everything.
 		"Bonus 2 months. My notice is 1 month, 5 years there since 2019.": "Bonus [number] months. My notice is 1 month, 5 years there since 2019.",
 		"I have two kids and 3 cars.":                                     "I have two kids and 3 cars.",
+		// Any currency, before the figure or after it.
+		"I'm on 9.5 thousand francs, hoping for 11.":   "I'm on [amount removed] francs, hoping for [number].",
+		"Offered 12 in Swiss francs.":                  "Offered [number] in Swiss francs.",
+		"She gets CHF 950 a day.":                      "She gets [amount removed] a day.",
+		"We moved from PHP 7 to PHP 8, a random step.": "We moved from PHP 7 to PHP 8, a random step.",
 		// No full stops at all: read in parts, so the notice stays.
 		"my current salary is eight point five and expecting around ten my notice is one month and i have five years experience since 2019": "my current salary is [number] and expecting around [number] my notice is one month and i have five years experience since 2019",
 	} {

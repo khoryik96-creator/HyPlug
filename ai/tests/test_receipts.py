@@ -130,6 +130,22 @@ def test_grabfood_is_a_meal_not_a_ride() -> None:
     assert (r.merchant, r.receipt_type, r.amount) == ("GrabFood", "food", "35.60")
 
 
+@pytest.mark.parametrize(
+    ("total", "currency", "amount"),
+    [
+        ("TOTAL CHF 42.50", "CHF", "42.50"),
+        ("TOTAL NT$ 880.00", "TWD", "880.00"),
+        ("TOTAL AED 120.00", "AED", "120.00"),
+        ("TOTAL NZ$ 33.00", "NZD", "33.00"),
+        ("TOTAL US$ 18.00", "USD", "18.00"),
+        ("TRY OUR NEW MENU\nTOTAL RM 18.00", "MYR", "18.00"),
+    ],
+)
+def test_a_receipt_from_abroad_keeps_its_currency(total: str, currency: str, amount: str) -> None:
+    r = read_receipt(f"Contoh Cafe\nNov 15, 2026\n{total}\nThank you", TYPES, TODAY)
+    assert (r.currency, r.amount) == (currency, amount)
+
+
 def test_currencies_and_date_forms() -> None:
     sg = read_receipt("Ya Kun Kaya Toast\nNov 15, 2026\nGRAND TOTAL S$ 18.50\nThank you", TYPES, TODAY)
     assert (sg.receipt_date, sg.amount, sg.currency) == (date(2026, 11, 15), "18.50", "SGD")

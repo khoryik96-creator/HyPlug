@@ -2524,11 +2524,16 @@ _CV_PAY_TERM = (
     r"(?:salary|pay|remuneration)\s+package|wages?|(?:monthly|annual|yearly)\s+(?:gross|nett?|basic))"
 )
 # Letter codes are words: "Form 16" holds no "RM 16" and "PHP 8" is a language.
-_CV_PAY_CURRENCY_CODE = r"(?:rm|myr|sgd|usd|inr|rs\.?|aud|hkd|idr|rp|php|thb|cny|rmb|jpy|eur|gbp)"
-_CV_PAY_CURRENCY_SYMBOL = r"(?:s\$|us\$|a\$|hk\$|\$|€|£|₹|₱|฿|¥)"
+_CV_PAY_CURRENCY_CODE = (
+    r"(?:rm|myr|sgd|usd|inr|rs\.?|aud|hkd|idr|rp|php|thb|cny|rmb|jpy|eur|gbp|"
+    r"chf|sfr|twd|ntd|krw|nzd|cad|aed|dhs?|sar|qar|kwd|omr|jod|bnd|khr|lak|mmk|pkr|bdt|lkr|npr|"
+    r"sek|nok|dkk|pln|czk|huf|egp|zar|brl|mxn)"
+)
+_CV_PAY_CURRENCY_SYMBOL = r"(?:s\$|us\$|a\$|hk\$|nt\$|nz\$|c\$|\$|€|£|₹|₱|฿|¥|₩|₫|₺)"
 _CV_PAY_CURRENCY = r"(?:" + _CV_PAY_CURRENCY_CODE + r"|" + _CV_PAY_CURRENCY_SYMBOL + r")"
 _CV_PAY_CURRENCY_WORD = (
-    r"(?:ringgit|dollars?|rupees?|pesos?|baht|yuan|yen|euros?|pounds?|dirhams?|riyals?|rupiah)"
+    r"(?:ringgit|dollars?|rupees?|pesos?|baht|yuan|yen|euros?|pounds?|dirhams?|riyals?|rupiah|"
+    r"(?:swiss\s+)?francs?|(?:korean\s+)?won|dinars?|rials?|liras?|kron(?:a|e|er|or)|zloty|rand|taka|kyat|dong)"
 )
 _CV_PAY_UNIT = r"(?:k|mil|million|m|lakhs?|lpa|crores?)"
 _CV_PAY_PERIOD = (
