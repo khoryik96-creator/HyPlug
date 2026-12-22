@@ -3381,7 +3381,7 @@ application.
 activities, update calls, normal calls, etc allow me to edit the activities
 too", "but after editing it shouldn't increase the kpi count"): the reader of
 *Notes and activity* has **Edit** (the pencil) on every note its writer may
-change; owners and admins (Edit notes, `notes.any:update`) on anyone's. A
+change (Edit notes); owners and admins (Edit anyone's notes) on anyone's. A
 call opens in place in the form it was written with, pre-filled: a screening
 call, reference check, update call (a candidate's or a contact's), business
 development call, internal interview or client meeting in its sections from
@@ -3418,20 +3418,32 @@ who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
 words. Editing never reads or writes a call page's draft of a new call.
 **Edit notes and Delete notes are apart** (the owner: "segregate to edit and
-delete separately, so i can choose to allow them to edit but not delete"):
-*Edit or delete anyone's notes* (`notes:manage`) became **Edit notes**
-(`notes.any:update`: anyone's, and who joined a meeting or interview) and
-**Delete notes** (`notes.any:delete`: anyone's), each its own tick in
-*Settings › Roles & access*; owners and admins have both by default, and
-every role or named role that had the old one got both. Your own notes stay
-with *Write notes* (`notes:create`), as before. The reader offers Delete only
-to a role with Delete notes (and Write notes); a refused edit or delete says
-which permission to ask an admin for. A call opens to edit even for a role
-without *See the company's dropdown options, call sections and mandatory
-fields* (`settings:read`): in HyPlug's own sections, as the call page logs it
-then, saying why (it said *Loading…* for ever before), and keeps the sections
-it opened with while the form is open. Every group of permissions in Roles &
-access has a plain heading.
+delete separately, so i can choose to allow them to edit but not delete"),
+each its own tick in *Settings › Roles & access*, for your own notes and for
+anyone's: *Write notes* (`notes:create`) no longer edits or deletes; **Edit
+notes** (`notes:update`: your own, and who joined your meeting or interview)
+and **Delete notes** (`notes:delete`: your own) do, and with them **Edit
+anyone's notes** (`notes.any:update`) and **Delete anyone's notes**
+(`notes.any:delete`), which *Edit or delete anyone's notes* (`notes:manage`)
+became. Every role and named role kept what it could do: one that wrote notes
+got the first two, one with the old permission all four. The note's writer is
+offered both Edit and Delete (the reader offered Delete only to those who may
+delete anyone's); a role without Edit notes (or Delete notes) sees them
+greyed on its own notes, saying which permission to ask an admin for, and so
+does the editor if the role changes while it is open.
+A call opens to edit even for a role without **See dropdowns and fields**
+(`settings:read`): in the sections it was written in, read off the note, then
+HyPlug's own, saying so (it said *Loading…* for ever before); it keeps the
+sections it opened with while the form is open. Nothing else a role may do
+waits on that read either: importing a CV from WhatsApp, a LinkedIn message
+or profile, Outlook or a file dropped on Bola takes HyPlug's own source
+(*Direct*, or *LinkedIn*), and reviewing a CV, a client's benefits, Leads ›
+Clients and *Who are you looking for?* go on with HyPlug's own lists
+(`useFieldSettings`: `failed`, `readFieldHelpers`).
+A refusal names its permission as Roles & access does ("Your role can't
+import CVs. An admin can allow it in Settings › Roles & access (Import
+CVs)."; `web/src/components/refused.ts`), and every group of permissions
+there has a plain heading (`MODULE` in `labels.ts`).
 **/date** works in the editor as when writing a note (1.184.1; see *Remind
 yourself with /date*): a day picked reminds whoever edits it, and the days set
 before stay as set; the note's reminders not done yet take its first line as

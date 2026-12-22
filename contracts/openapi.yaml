@@ -27795,7 +27795,7 @@ x-permissions:
     roles: [owner, admin]
   intake:create:
     module: intake
-    description: Import CVs and LinkedIn PDFs as candidates, and follow your imports.
+    description: 'Import CVs: from a file, Outlook, WhatsApp and LinkedIn (a message or a profile), as candidates, and follow your imports.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   integrations:manage:
@@ -28097,7 +28097,7 @@ x-permissions:
     roles: [owner, admin]
   settings:read:
     module: settings
-    description: See the company's dropdown options, call sections and mandatory fields (without it, forms show HyPlug's own).
+    description: 'See dropdowns and fields: the company''s own dropdown options, industries, call sections and mandatory fields (without it, forms show HyPlug''s own).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   shortlists:share:

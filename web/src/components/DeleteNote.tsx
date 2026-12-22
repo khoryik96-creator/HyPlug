@@ -12,7 +12,6 @@ import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
-import { notAllowedText } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 
 /** The kind of note, as the question says it ("this update call note"). */
@@ -43,12 +42,11 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
       ]);
     },
   });
-  const refused = notAllowedText(remove.error, "delete"); // the role changed since the page loaded: which permission to ask for
   return (
     <>
       <IconButton label="Delete note" tip="Delete this note" icon={<TrashIcon />} danger disabled={remove.isPending}
         onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)} It cannot be undone.`)) remove.mutate(); }} />
-      {refused === null ? <ErrorMessage error={remove.error} /> : <div role="alert" className="error"><p>{refused}</p></div>}
+      <ErrorMessage error={remove.error} />
     </>
   );
 }

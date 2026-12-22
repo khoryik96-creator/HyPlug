@@ -21,8 +21,8 @@ number is not the top one here.
 
 ## 1.253.4
 
-- Recruiters can edit their own call notes again: Edit opens the call at once, even for a role that can't see the company's call sections (it then opens in HyPlug's own sections and says why).
-- In Settings › Roles & access, Edit notes and Delete notes are now two separate ticks, so you can let a role edit anyone's notes without deleting them. Every role keeps what it could do before.
+- Recruiters can edit their own call notes again, with no endless loading, and Import CV from WhatsApp, LinkedIn, Outlook or Bola works for a role that can't see the company's dropdowns. If your role isn't allowed something, HyPlug now says which permission to ask an admin for.
+- In Settings › Roles & access, Edit notes and Delete notes are now separate ticks, for your own notes and for anyone's, so a role can edit without deleting. Every group has a plain heading (Import CVs is under CV imports). Every role keeps what it could do before.
 
 ## 1.253.1
 

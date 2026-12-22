@@ -4,7 +4,7 @@ import { ApiError, type Note } from "../api/client";
 import { describe as sentence } from "./activityText";
 import { callNote } from "./CallItems";
 import {
-  callListOf, callPartsOf, editedLine, lacks, mayDelete, mayEdit, notAllowedText, refusedTip, sectionsNotReadText, sectionsOfNote, writtenAsText,
+  callListOf, callPartsOf, editedLine, lacks, mayDelete, mayEdit, refusedTip, sectionsNotReadText, sectionsOfNote, writtenAsText,
 } from "./noteEditing";
 
 const items = [{ key: "interest", label: "Interest and motivation" }, { key: "interviews", label: "Interviews and offers elsewhere" },
@@ -72,18 +72,6 @@ describe("who may edit which note", () => {
     expect(refusedTip("edit", note({}), "usr_me", [...ROLE]), "may").toBeNull();
     expect(refusedTip("edit", note({ kind: "transcript" }), "usr_me", [...noEdit]), "a kept call is never edited").toBeNull();
     expect(refusedTip("edit", note({}), "usr_me", ["notes:read"]), "a role that writes no notes: nothing to say").toBeNull();
-  });
-
-  it("names the permission to ask an admin for when the server refused for the role, and nothing else", () => {
-    const refused = (permission?: string) => new ApiError({ error: { code: "FORBIDDEN", message: "No", requestId: "req_1", ...(permission ? { details: { permission } } : {}) } });
-    expect(notAllowedText(refused("notes:update"), "edit")).toBe("Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes).");
-    expect(notAllowedText(refused("notes:delete"), "delete")).toBe("Your role can't delete notes. An admin can allow it in Settings › Roles & access (Delete notes).");
-    expect(notAllowedText(refused("notes.any:update"), "edit")).toBe("Your role can't edit someone else's note. An admin can allow it in Settings › Roles & access (Edit anyone's notes).");
-    expect(notAllowedText(refused("notes.any:delete"), "delete")).toBe("Your role can't delete someone else's note. An admin can allow it in Settings › Roles & access (Delete anyone's notes).");
-    expect(notAllowedText(refused(), "delete"), "another refusal: shown as the server says it").toBeNull();
-    expect(notAllowedText(refused("documents:delete"), "delete")).toBeNull();
-    expect(notAllowedText(new ApiError({ error: { code: "CONFLICT_STALE_VERSION", message: "x", requestId: "r" } }), "edit")).toBeNull();
-    expect(notAllowedText(null, "edit")).toBeNull();
   });
 
   it("says why a call shows the sections it was written in, never asking for Settings to edit it", () => {

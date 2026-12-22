@@ -87,6 +87,8 @@ function noticeWords(key: string): string {
  * The settings, and helpers that read them. `failed` once the read was refused (a role without
  * settings:read) or went wrong, with its `error`: a screen waiting for `loaded` stops waiting
  * then and goes on with the built-in options (a refused read stays refused: it would wait for ever).
+ * It stays so while the read is tried again (back to the tab, another part of the page mounting), so
+ * what was opened is not taken away; `error` is null until that try is answered.
  */
 export function useFieldSettings() {
   const read = useQuery({
@@ -94,7 +96,17 @@ export function useFieldSettings() {
     queryFn: async () => unwrap(await api.GET("/v1/settings/fields")),
     staleTime: 60_000,
   });
-  return { ...fieldHelpers(read.data), failed: read.isError && read.data === undefined, error: read.error };
+  return { ...fieldHelpers(read.data), failed: read.data === undefined && read.errorUpdateCount > 0, error: read.error };
+}
+
+/**
+ * The same helpers outside a page (a file the companion hands over): the company's options, or HyPlug's own
+ * when the read is refused (a role without settings:read may import CVs) or fails, so an import never stops
+ * for want of its source. HyPlug's own are always taken by the server, hidden or deleted in Settings or not.
+ */
+export async function readFieldHelpers() {
+  const read = await api.GET("/v1/settings/fields").catch(() => null);
+  return fieldHelpers(read?.data);
 }
 
 export function fieldHelpers(data: Settings | undefined) {
@@ -118,7 +130,7 @@ export function fieldHelpers(data: Settings | undefined) {
   /** An option's colour (lists with colours), grey when it has none. */
   const color = (name: ListName, key: string): string =>
     list(name)?.options.find((o) => o.key === key)?.color ?? BUILT_IN_COLOR[key] ?? "#6b7280";
-  return { options, label, mandatory, color, loaded: data !== undefined };
+  return { list, options, label, mandatory, color, loaded: data !== undefined };
 }
 
 /** A label with " *" when the field is mandatory. */

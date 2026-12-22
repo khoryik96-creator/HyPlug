@@ -317,10 +317,12 @@ details get their own permissions.
 | `pipeline:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `pipeline:update` (add to jobs, move) | ✓ | ✓ | ✓ | ✓ | | |
 | `notes:read`, `notes.activity:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `notes:create` (and edit or delete own) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `notes:create` (Write notes) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `notes:update` (Edit notes: your own) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `notes:delete` (Delete notes: your own) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `notes.sensitive:read` (sensitive notes) | ✓ | ✓ | ✓ | | | |
-| `notes.any:update` (Edit notes: anyone's) | ✓ | ✓ | | | | |
-| `notes.any:delete` (Delete notes: anyone's) | ✓ | ✓ | | | | |
+| `notes.any:update` (Edit anyone's notes, with Edit notes) | ✓ | ✓ | | | | |
+| `notes.any:delete` (Delete anyone's notes, with Delete notes) | ✓ | ✓ | | | | |
 | `interviews:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `interviews:schedule` (and see all feedback) | ✓ | ✓ | ✓ | | | |
 | `interviews:feedback` (on interviews you are on) | ✓ | ✓ | ✓ | ✓ | ✓ | |
@@ -352,8 +354,8 @@ details get their own permissions.
 | `reports.settings:manage` (activity targets and the forecast's stage weights) | ✓ | ✓ | | | | |
 | `reports.forecast:read` (the revenue forecast, and every recruiter's candidates behind it; also needs `placements.fees:read`) | ✓ | ✓ | | | | |
 | `reports.forecast:update` (type over the forecast of a candidate credited to you, or anyone's with `reports.forecast:read`; also needs `placements.fees:read` and `jobs.salary:read`) | ✓ | ✓ | ✓ | | | |
-| `intake:create` (import CVs and LinkedIn PDFs as candidates; follow your imports) | ✓ | ✓ | ✓ | ✓ | | |
-| `settings:read` (dropdown options and mandatory fields; every form needs it) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `intake:create` (Import CVs: from a file, Outlook, WhatsApp and LinkedIn; follow your imports) | ✓ | ✓ | ✓ | ✓ | | |
+| `settings:read` (See dropdowns and fields: the company's own options, call sections and mandatory fields; without it forms and imports use HyPlug's own) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `settings:manage` (change them) | ✓ | ✓ | | | | |
 | `assistant:use` (the AI assistant; it sees only what you may see, never contact details or salary) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `assistant.lessons:manage` (Settings › Bola: see, approve for everyone and delete what Bola learned from the agency's thumbs and corrections, 1.244.0) | ✓ | | | | | |

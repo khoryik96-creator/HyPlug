@@ -28,9 +28,10 @@ import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
 import { MAX_REMINDERS } from "./noteDates";
 import {
-  callListOf, callPartsOf, heldText, lacks, notAllowedFor, notAllowedText, sectionsNotReadText, sectionsOfNote, SOMEONE_ELSE_CHANGED, writtenAsText,
+  callListOf, callPartsOf, heldText, lacks, sectionsNotReadText, sectionsOfNote, SOMEONE_ELSE_CHANGED, writtenAsText,
 } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
+import { notAllowed } from "./refused";
 import { type Option, useFieldSettings } from "./useFieldSettings";
 
 type Note = Schemas["Note"];
@@ -57,13 +58,12 @@ function useEditNote(note: Note, onDone: () => void) {
     },
   });
   const stale = save.error instanceof ApiError && save.error.code === "CONFLICT_STALE_VERSION";
-  const refused = notAllowedText(save.error, "edit"); // the role may not: which permission to ask an admin for
   const problem = stale ? (
     <div role="alert" className="error note-edit-stale">
       <p>{SOMEONE_ELSE_CHANGED}</p>
       <button type="button" onClick={() => { void refresh().then(onDone); }}>Reload</button>
     </div>
-  ) : refused ? <div role="alert" className="error"><p>{refused}</p></div> : <ErrorMessage error={save.error} fields />;
+  ) : <ErrorMessage error={save.error} fields />;
   return { save, problem };
 }
 
@@ -220,13 +220,13 @@ function NotAllowed({ text, onDone }: { text: string; onDone: () => void }) {
  * `permissions`: the viewer's; a role that may not edit it is told so, naming the permission, in place of
  * the form (the server refuses the save anyway).
  */
-export function NoteEdit({ note, onDone, permissions }: { note: Note; onDone: () => void; permissions?: readonly Permission[] }) {
+export function NoteEdit({ note, onDone, permissions }: { note: Note; onDone: () => void; permissions: readonly Permission[] }) {
   const [opened] = useState(note);
   const [me] = useState(myUserId);
-  const missing = permissions ? lacks("edit", opened, me, permissions) : null;
+  const missing = lacks("edit", opened, me, permissions);
   const list = missing ? null : callListOf(opened);
   const sections = useSectionsOnce(list, opened.body);
-  if (missing) return <NotAllowed text={notAllowedFor("edit", missing)} onDone={onDone} />;
+  if (missing) return <NotAllowed text={notAllowed(missing)} onDone={onDone} />;
   if (!list) return <TextEdit note={opened} onDone={onDone} />;
   if (!sections) return <p className="muted">Loading…</p>;
   if (writtenAsText(opened, sections.items)) return <TextEdit note={opened} onDone={onDone} notice={sections.notice} />;
@@ -244,7 +244,7 @@ export function NoteEdit({ note, onDone, permissions }: { note: Note; onDone: ()
 function useSectionsOnce(list: CallList | null, body: string): { items: Option[]; notice: string | null } | null {
   const settings = useFieldSettings();
   const [kept, setKept] = useState<{ items: Option[]; notice: string | null } | null>(null);
-  if (kept === null && list && (settings.loaded || settings.failed)) {
+  if (kept === null && list && (settings.loaded || settings.error)) {
     const now = settings.loaded
       ? { items: settings.options(list), notice: null }
       : { items: sectionsOfNote(body, settings.options(list)), notice: sectionsNotReadText(settings.error) };

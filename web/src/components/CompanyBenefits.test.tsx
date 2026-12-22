@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CompanyBenefits } from "./CompanyBenefits";
 
 afterEach(() => {
@@ -148,5 +148,21 @@ describe("benefits by grade", () => {
       value: null, byGrade: [{ grade: "Executive", value: "18 days" }, { grade: "Manager", value: "25 days" }],
     });
     expect(body.benefits.find((b) => b.key === "fixed_bonus")).toMatchObject({ value: "13th month", byGrade: [] });
+  });
+  it("opens for a role that may not read the agency's template (no settings:read): what is saved, under its saved names, and HyPlug's own items", async () => {
+    const renamed = { ...saved, benefits: saved.benefits.map((b) => (b.key === "annual_leave" ? { ...b, label: "Yearly leave" } : b)) };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+      ? failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403) : ok(renamed))) as never);
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(renamed));
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind Trading Sdn Bhd" permissions={["companies:read", "companies:update"]} />);
+    expect(await screen.findByText("18 days")).toBeTruthy();
+    expect(screen.queryByText(/do not have permission/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Medical and insurance: value"), { target: { value: "Family cover" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    const { benefits } = sentBody(put) as { benefits: { key: string; label: string; value: string | null }[] };
+    expect(benefits.filter((b) => b.value).map((b) => [b.key, b.label, b.value]), "nothing renamed or lost").toEqual([
+      ["annual_leave", "Yearly leave", "18 days"], ["medical", "Medical and insurance", "Family cover"], ["car", "Car allowance", "RM 800"]]);
   });
 });

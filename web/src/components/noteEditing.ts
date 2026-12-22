@@ -5,6 +5,7 @@
 // so the dashboard's counts never move.
 import { ApiError, type Permission, type Schemas } from "../api/client";
 import type { CallAnswers, CallList } from "./CallItems";
+import { notAllowed } from "./refused";
 
 type Note = Schemas["Note"];
 
@@ -13,11 +14,6 @@ export const NOT_EDITABLE = new Set<Schemas["NoteKind"]>(["transcript", "whatsap
 
 type Doing = "edit" | "delete";
 
-/** The notes permissions an edit or delete needs, as Roles & access names them. */
-const NOTE_PERMISSION: Partial<Record<Permission, string>> = {
-  "notes:update": "Edit notes", "notes:delete": "Delete notes",
-  "notes.any:update": "Edit anyone's notes", "notes.any:delete": "Delete anyone's notes",
-};
 /** Doing it to your own notes, and beside it to anyone's. */
 const NEEDS: Record<Doing, { own: Permission; any: Permission }> = {
   edit: { own: "notes:update", any: "notes.any:update" },
@@ -47,12 +43,6 @@ export function mayDelete(note: Note, me: string | null, permissions: readonly P
   return lacks("delete", note, me, permissions) === null;
 }
 
-/** "Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes)." */
-export function notAllowedFor(doing: Doing, permission: Permission): string {
-  const whose = permission === NEEDS[doing].any ? "someone else's note" : "notes";
-  return `Your role can't ${doing} ${whose}. An admin can allow it in Settings › Roles & access (${NOTE_PERMISSION[permission] ?? permission}).`;
-}
-
 /**
  * Why the note's Edit (or Delete) is shown but cannot be pressed, or null. Shown so for a note that would be
  * theirs to change but for Edit notes (Delete notes) missing from their role, one that writes notes; one
@@ -64,18 +54,7 @@ export function refusedTip(doing: Doing, note: Note, me: string | null, permissi
   if ((doing === "edit" && NOT_EDITABLE.has(note.kind)) || !permissions.includes("notes:create")) return null;
   const missing = lacks(doing, note, me, permissions);
   const would = theirOwn(note, me) || permissions.includes(NEEDS[doing].any);
-  return missing === NEEDS[doing].own && would ? notAllowedFor(doing, missing) : null;
-}
-
-/**
- * What to say when the server refused to edit or delete a note for lack of a notes permission (403: the
- * role changed since the page loaded), naming it as Roles & access does; null for anything else (that
- * error is shown as it is).
- */
-export function notAllowedText(error: unknown, doing: Doing): string | null {
-  if (!(error instanceof ApiError) || error.code !== "FORBIDDEN") return null;
-  const asked = error.details.permission;
-  return typeof asked === "string" && asked in NOTE_PERMISSION ? notAllowedFor(doing, asked as Permission) : null;
+  return missing === NEEDS[doing].own && would ? notAllowed(missing) : null;
 }
 
 /**
