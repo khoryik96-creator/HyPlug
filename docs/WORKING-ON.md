@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### LinkedIn companion heals itself smarter (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/companion-self-heal
+- Touches: extension/linkedin-companion (linkedinfind.js, pagesample.js, pagelocations.js, readers), companion module (fixes, samples, page locations), ai companion_fix job, Settings › LinkedIn companion
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
+
 ### Recruiters can edit their own call notes again (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/recruiter-note-edit
