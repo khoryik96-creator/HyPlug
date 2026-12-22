@@ -264,11 +264,11 @@ def test_a_part_the_ai_does_not_answer_is_said_and_the_rest_kept() -> None:
     assert (none.status.value, none.error) == ("failed", "The AI took too long to answer.")
 
 
-def test_the_job_stays_this_workers_between_the_calls() -> None:
+def test_the_job_stays_this_workers_before_every_call() -> None:
     kept: list[int] = []
     d = replace(deps(FakeProvider(json.dumps(ANSWER)), LONG.encode()), keep_alive=lambda: kept.append(1))
     read_benefits.run(job(), d)
-    assert kept == [1], "before the second call"
+    assert kept == [1, 1], "before the first too: a scan's text may have taken minutes to read"
 
 
 def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() -> None:
@@ -328,12 +328,12 @@ def test_the_ai_is_told_what_real_lists_taught() -> None:
     # Read from published lists of every kind (1.254.1): what was misplaced, dropped or made up there.
     ai = FakeProvider(json.dumps(ANSWER))
     read(ai)
-    user = ai.calls[0][1]
+    user = " ".join(ai.calls[0][1].split())  # however its lines are wrapped
     assert "Benefits that differ by plan, class, type of staff" in user
     assert "never move one to the next" in user
     assert "One phrase naming several things is split" in user
     assert "is still filled in, as named" in user
-    assert "never in notPlaced: a whole policy" in user
+    assert "never in notPlaced or in an item of its own: a whole policy" in user
     assert '"cuti rehat" and "cuti tahunan"' in user
     assert "an office address does not" in user
     assert "never write the grades into one value" in user

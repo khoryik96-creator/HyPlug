@@ -10,7 +10,9 @@
   chat API of DeepSeek, a host running its open model, or your own server.
   On DeepSeek's own API thinking is off, as through its Anthropic endpoint:
   DeepSeek V4 thinks by default, and its thinking counted against the answer's
-  tokens until nothing was left for the answer (1.254.1).
+  tokens until nothing was left for the answer (1.254.1). An answer cut off at
+  its length comes back marked (`cut_off`): enough for a job that reads its
+  first number, not for one that reads JSON.
 
 A paid request is sent again only when the provider says it did no work
 (429 rate limit, 529 overloaded): anything else might bill twice. Keys are
@@ -38,10 +40,20 @@ class Completion:
     model: str
     input_tokens: int
     output_tokens: int
+    cut_off: bool = False  # it ran past the length allowed: only its start is here
 
 
 class ProviderError(RuntimeError):
     """The provider did not answer; the message is safe to show users."""
+
+
+class CutOffError(ProviderError):
+    """The answer ran past the length allowed. The provider did answer, and charged for it: what it
+    spent is counted (`done`), and it is no outage."""
+
+    def __init__(self, done: Completion) -> None:
+        super().__init__(CUT_OFF)
+        self.done = done
 
 
 class ProviderTimeoutError(ProviderError):
@@ -50,6 +62,7 @@ class ProviderTimeoutError(ProviderError):
 
 
 TIMED_OUT = "the AI provider did not answer in time"
+CUT_OFF = "the AI's answer was cut off (it ran past the length allowed)"
 
 # A provider refused the key a company saved (Claude, DeepSeek, ChatGPT, Qwen):
 # the same words wherever the AI is used, which the app turns into a link to
@@ -75,7 +88,6 @@ NO_STREAMING = frozenset({400, 404, 405, 422, 501})
 # the switch (an OpenAI-style server of one's own may refuse a field it does
 # not know).
 DEEPSEEK_HOSTS = frozenset({"api.deepseek.com"})
-CUT_OFF = "the AI's answer was cut off (it ran past the length allowed)"
 
 
 @dataclass(frozen=True)
@@ -134,17 +146,15 @@ class OpenAICompatible:
             choice = data["choices"][0]
             text = choice["message"]["content"]
             usage = data.get("usage") or {}
-            done = Completion(
+            return Completion(
                 text=str(text or "").strip(),
                 model=str(data.get("model") or self.model),
                 input_tokens=int(usage.get("prompt_tokens") or 0),
                 output_tokens=int(usage.get("completion_tokens") or 0),
+                cut_off=choice.get("finish_reason") == "length",
             )
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ProviderError("the AI provider's answer could not be read") from exc
-        if choice.get("finish_reason") == "length":  # no whole answer: said so, never "could not read"
-            raise ProviderError(CUT_OFF)
-        return done
 
     def stream(
         self, system: str, user: str, *, max_tokens: int, on_text: Callable[[str], None]
@@ -186,13 +196,12 @@ class OpenAICompatible:
             raise ProviderError("the AI provider could not be reached") from exc
         if plain:
             return self.complete(system, user, max_tokens=max_tokens)
-        if finish == "length":
-            raise ProviderError(CUT_OFF)
         return Completion(
             text=text.strip(),
             model=model or self.model,
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
+            cut_off=finish == "length",
         )
 
 

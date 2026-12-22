@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from . import KEY_REFUSED, TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
+from . import KEY_REFUSED, TIMED_OUT, Completion, CutOffError, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 from .stream import OnText, json_events
 
@@ -66,15 +66,7 @@ class Responses:
             data = response.json()
         except ValueError as exc:
             raise ProviderError("the AI provider's answer could not be read") from exc
-        if data.get("status") == "incomplete":
-            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
-        usage = data.get("usage") or {}
-        return Completion(
-            text=_text(data).strip(),
-            model=str(data.get("model") or self.model),
-            input_tokens=int(usage.get("input_tokens") or 0),
-            output_tokens=int(usage.get("output_tokens") or 0),
-        )
+        return self._done(_text(data), data)
 
     def stream(self, system: str, user: str, *, max_tokens: int, on_text: OnText) -> Completion:
         """As complete, the text handed to on_text as it is written (stream.py)."""
@@ -116,15 +108,19 @@ class Responses:
             ),
             self.sleep,
         )
-        if data.get("status") == "incomplete":
-            raise ProviderError("the AI's answer was cut off (it ran past the length allowed)")
+        return self._done(text or _text(data), data)
+
+    def _done(self, text: str, data: dict[str, Any]) -> Completion:
         usage = data.get("usage") or {}
-        return Completion(
-            text=(text or _text(data)).strip(),
+        done = Completion(
+            text=text.strip(),
             model=str(data.get("model") or self.model),
             input_tokens=int(usage.get("input_tokens") or 0),
             output_tokens=int(usage.get("output_tokens") or 0),
         )
+        if data.get("status") == "incomplete":
+            raise CutOffError(done)
+        return done
 
 
 def _read_stream(lines: Iterable[str], on_text: OnText, deadline: float) -> tuple[str, dict[str, Any]]:

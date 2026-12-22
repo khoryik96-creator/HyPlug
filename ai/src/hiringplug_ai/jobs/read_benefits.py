@@ -25,10 +25,11 @@ from typing import TYPE_CHECKING, Any
 from ..contracts import CompanyBenefitsReadJob, CompanyReadBenefitsJob, JobKind
 from ..cvstudio import answer_json
 from ..download import DownloadError, FileTooLargeError, GiveUpError
-from ..providers import Provider, ProviderError
+from ..providers import Completion, CutOffError, Provider, ProviderError
 from ..queue import FollowUp
 from .benefits_answer import mapped
-from .benefits_check import MAX_CHECKS, checks, lost_of, missing, mostly_lost, passed_over
+from .benefits_check import MAX_CHECKS, Form, checks, lost_of, missing, mostly_lost, passed_over, texts
+from .benefits_names import named_in
 from .benefits_prompt import AGAIN, SYSTEM, prompt
 from .benefits_text import in_parts, source_of
 
@@ -89,28 +90,35 @@ class _Reader:
     out: _Answers
 
     def _asked(self, user: str) -> dict[str, Any] | None:
-        done = self.ai.complete(SYSTEM, user, max_tokens=MAX_ANSWER_TOKENS)
+        self.deps.keep_alive()  # each call may take its whole time: the job is still this worker's
+        try:
+            done = self.ai.complete(SYSTEM, user, max_tokens=MAX_ANSWER_TOKENS)
+        except CutOffError as exc:
+            self._spent(exc.done)
+            raise
+        self._spent(done)
+        if done.cut_off:
+            raise CutOffError(done)
+        return answer_json(done.text)
+
+    def _spent(self, done: Completion) -> None:
+        """What a call cost counts whatever its answer is worth: one cut off is the dearest there is."""
         self.out.model = done.model
         self.out.input_tokens += done.input_tokens
         self.out.output_tokens += done.output_tokens
-        return answer_json(done.text)
-
-    def _again(self, user: str) -> dict[str, Any] | None:
-        self.deps.keep_alive()  # each call may take its whole time: the job is still this worker's
-        return self._asked(user)
 
     def answered(self, n: int, of: int, part: str) -> dict[str, Any] | None:
         """The answer to a part, asked for once more when it is no JSON (one stray quote would lose a
         page or more of the client's benefits) or leaves out most of the part's figures."""
         user = prompt(self.payload, part, n=n, of=of, grades=self.out.grades())
-        answer = self._again(user) if n > 1 else self._asked(user)
+        answer = self._asked(user)
         if answer is None:
-            return self._again(user)
+            return self._asked(user)
         found, _ = mapped(answer, self.payload, part)
         if not mostly_lost(part, found):
             return answer
         try:
-            fuller = self._again("\n".join([user, "", AGAIN, *missing(part, found)[:MAX_CHECKS]]))
+            fuller = self._asked("\n".join([user, "", AGAIN, *missing(part, found)[:MAX_CHECKS]]))
         except ProviderError:  # the first answer stands, and what it lacks is told to the recruiter
             return answer
         if fuller is None:
@@ -147,22 +155,20 @@ def reading(
     """The AI's answer as the contract has it (template keys only, each once; Go checks again), with
     what the reader's own check of it against the text it was given found for the recruiter to look
     at, after what they should know of how it was read (notes)."""
+    form = Form({it.key: it.label for it in payload.benefits}, {it.key: it.label for it in payload.preOffer})
     found, cut = mapped(answer, payload, text)
-    keys = {it.key for it in payload.benefits}
     seen = answer.get("seen")
-    lost = passed_over(text, found, _labels(found, payload), seen if isinstance(seen, dict) else {}, keys)
+    lost = passed_over(text, found, form, seen if isinstance(seen, dict) else {})
     if lost:  # what the AI saw and did not fill in goes to the item it said, as the text names it
         named = [{"key": key, "value": m.words} for key, m in lost]
         found, cut = mapped({**answer, "benefits": [*(answer.get("benefits") or []), *named]}, payload, text)
-        cut += [NAME_ONLY.format(name=m.name, words=m.words, where=m.where) for _, m in lost]
-    found["checkThese"] = checks(text, found, [*(notes or []), *cut], _labels(found, payload))
+        cut += [  # one the form had no room left for is listed as missing instead
+            NAME_ONLY.format(name=m.name, words=m.words, where=m.where)
+            for _, m in lost
+            if any(named_in(m.name, t) for t in texts(found))
+        ]
+    found["checkThese"] = checks(text, found, [*(notes or []), *cut], form)
     return found
-
-
-def _labels(found: dict[str, Any], payload: CompanyReadBenefitsJob) -> list[str]:
-    """The names of the items filled in: each says what its value is of."""
-    filled = {b["key"] for b in found["benefits"]} | {s["key"] for s in found["preOffer"]}
-    return [it.label for it in [*payload.benefits, *payload.preOffer] if it.key in filled]
 
 
 def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
@@ -174,7 +180,7 @@ def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
         source = source_of(payload.contentType, data, deps.ocr, deps.limits)
         error = source.error
         if source.text is not None:
-            ai = deps.provider(payload.ai)
+            ai = deps.provider(payload.ai, long=True)  # every fact of a dense grade matrix: minutes
             if ai is None:
                 error = AI_OFF
             else:

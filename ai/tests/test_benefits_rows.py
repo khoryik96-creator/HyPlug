@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from hiringplug_ai.contracts import CompanyBenefitsTemplateItem
-from hiringplug_ai.jobs.benefits_rows import denied, in_their_rows
+from hiringplug_ai.jobs.benefits_rows import in_their_rows
 
 ITEMS = [
     CompanyBenefitsTemplateItem.model_validate({"key": k, "label": label})
@@ -44,9 +44,9 @@ def rows(values: dict[str, str], items: list[CompanyBenefitsTemplateItem] = ITEM
             {"medical": "Medical, dental and vision cover for the family", "dental_optical": "Dental"},
             {"medical": "Medical cover for the family", "dental_optical": "Dental"},
         ),
-        (  # with no row of its own filled, the phrase is all there is
+        (  # an empty dental row would say the client gives none
             {"medical": "Medical and dental cover"},
-            {"medical": "Medical and dental cover"},
+            {"medical": "Medical cover", "dental_optical": "Dental cover"},
         ),
         (
             {"medical": "Group insurance; EPF and SOCSO"},
@@ -106,9 +106,3 @@ def test_values_per_grade_move_to_their_row_too() -> None:
         ["Outpatient: RM 900", "Outpatient: RM 1,400"],
         ["Dental: RM 200", "Dental: RM 350"],
     ]
-
-
-def test_a_step_is_denied_only_when_the_text_says_so() -> None:
-    assert denied("Reference check", "We do not ask for a reference check.")
-    assert denied("Payslips + bonus slips", "Payslips are not needed")
-    assert not denied("Reference check", "No bonus in the first year.\nReference check by HR")

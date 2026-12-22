@@ -20,8 +20,9 @@ Nothing the AI read is dropped quietly (1.254.1):
   grade ("max 18 days (Executive)"), and a not-placed fact already in an
   item, are left out. So is what only says that the text does not say
   ("Optical: not stated"), and a step said not to apply that the text never
-  says is not done.
-- A fact in the wrong row is moved to its own (benefits_rows.py).
+  says is not done (benefits_steps.py).
+- A fact in the wrong row is moved to its own (benefits_rows.py), and the
+  job's pay to what is not placed.
 """
 
 from __future__ import annotations
@@ -32,8 +33,10 @@ from typing import TYPE_CHECKING, Any
 from .benefits_facts import numbers_in
 from .benefits_grades import by_grade_of
 from .benefits_names import only_named
-from .benefits_parts import cut_at, joined, label, parts, unlabelled, within, without_placeholders, words
-from .benefits_rows import denied, in_their_rows
+from .benefits_parts import JOIN, cut_at, joined, parts, within, without_placeholders, words
+from .benefits_remarks import unsaid, without_repeats
+from .benefits_rows import in_their_rows, pay_apart
+from .benefits_steps import applied
 
 if TYPE_CHECKING:
     from ..contracts import CompanyReadBenefitsJob
@@ -48,8 +51,6 @@ NOT_PLACED_CHARS = 1000
 CUT_SHOWN = 90  # of what was cut, so the recruiter finds it in the text
 
 _DASH = re.compile(r"^[\s\-\u2010-\u2015\u2212]*$")
-_GRADE_NAMED = re.compile(r"\s*\(([^()]{1,60})\)\s*$")  # "max 18 days (Executive)"
-_ALL_GRADES = re.compile(r"\b(?:all|every|each)\s+(?:grades?|staff|employees)\b", re.IGNORECASE)
 
 
 def _text(value: Any) -> str | None:
@@ -58,25 +59,6 @@ def _text(value: Any) -> str | None:
 
 def _one_line(value: str) -> str:
     return " ".join(value.split())
-
-
-def _unsaid(value: str, grades: list[str], grade_values: list[str]) -> str | None:
-    """The parts of a value written beside values per grade that no grade's value says (what every
-    grade shares, say); None when it only sums them up ("14 days (Executive) / 18 days (Manager)")."""
-    said = " ; ".join(grade_values)
-    numbers, known = numbers_in(said), set(words(said))
-    kept: list[str] = []
-    for part in parts(value):
-        bare = _ALL_GRADES.sub(" ", part)
-        for g in sorted(grades, key=len, reverse=True):  # "(E1-E3)" is no figure of the benefit
-            bare = re.sub(re.escape(g), " ", bare, flags=re.IGNORECASE)
-        figures = numbers_in(bare)
-        if figures:
-            if not figures <= numbers:
-                kept.append(part)
-        elif any(w not in known for w in words(bare) if len(w) >= 4):
-            kept.append(part)
-    return joined(kept)
 
 
 def _shouted(grade: str) -> bool:
@@ -111,48 +93,6 @@ class _Notes:
             f"\u201c{start}\u201d ({len(rest):,} characters)"
         )
         return kept
-
-
-def _named(name: str, grades: list[str]) -> list[str]:
-    """The grades a remark's closing "(...)" names: all of them, or the one it names or begins
-    ("Manager" for "Manager (M1-M2)"); none when it names no grade, or more than one could be meant."""
-    n = _one_line(name)
-    if _ALL_GRADES.fullmatch(n) or n.lower() == "all":
-        return list(grades)
-    said = words(n)
-    hits = [g for g in grades if g.lower() == n.lower()]
-    hits = hits or [g for g in grades if said and words(g)[: len(said)] == said]
-    return hits if len(hits) == 1 else []
-
-
-def _without_repeats(
-    remarks: str | None, said: list[str], by_grade: dict[str, str] | None = None
-) -> str | None:
-    """The remarks without the parts the value (or a grade's value) already says. A part naming its
-    grade ("max 18 days (Executive)", "Executive: 14 days") goes only when that grade's own value says
-    it, and one listed under a name ("Plan B: ...; dental 20%") stays with it: the value's words may be
-    another plan's."""
-    if remarks is None:
-        return None
-    grades = by_grade or {}
-    kept: list[str] = []
-    under: str | None = None  # the name the parts before were listed under
-    for part in parts(remarks):
-        named = label(part)
-        under = named or under
-        if named:
-            whose = _named(named, list(grades))
-            if whose and all(within(unlabelled(part), grades[g]) for g in whose):
-                continue
-        if (named or under is None) and any(within(part, s) for s in said if s):
-            continue
-        end = _GRADE_NAMED.search(part) if grades else None
-        if end is not None:
-            whose = _named(end.group(1), list(grades))
-            if whose and all(within(part[: end.start()], grades[g]) for g in whose):
-                continue
-        kept.append(part)
-    return "; ".join(kept) or None
 
 
 def _grades(answer: dict[str, Any], saved: list[str]) -> list[str]:
@@ -204,7 +144,7 @@ def _benefit(key: str, name: str, entries: list[dict[str, Any]], grades: list[st
     value, remark = joined(values), joined(remarks)
     more = [p for p in parts(value or "") if not only_named(name, p)]
     if more and len(more) < len(parts(value or "")):  # "Annual holidays", from the next part of the text
-        value = joined(more)
+        value = JOIN.join(more)  # as they stand: a tier two groups share is under both
     apart = by_grade_of(value, grades) if value is not None and not per_grade else None
     if apart is not None:  # one grade after another in the value
         per_grade, value = {g: [v] for g, v in apart[0].items()}, apart[1]
@@ -220,10 +160,11 @@ def _benefit(key: str, name: str, entries: list[dict[str, Any]], grades: list[st
             remark = joined([*loose, remark or ""])
     if by_grade and value is not None:  # the form keeps a value per grade or a value: kept in the remarks
         if not (remark and within(value, remark)):
-            remark = joined([_unsaid(value, grades, [x["value"] for x in by_grade]) or "", remark or ""])
+            shared = unsaid(value, grades, [x["value"] for x in by_grade], name)
+            remark = joined([shared or "", remark or ""])
         value = None
     own = {x["grade"]: x["value"] for x in by_grade}
-    remark = _without_repeats(remark, [value or "", *own.values()], own)
+    remark = without_repeats(remark, value, own)
     if value is None and remark is None and not by_grade:
         return None
     found: dict[str, Any] = {"key": key, "value": value, "remarks": remark}
@@ -245,10 +186,10 @@ def _fitted(benefit: dict[str, Any], name: str, notes: _Notes) -> None:
 def _step(
     key: str, name: str, entries: list[dict[str, Any]], text: str, notes: _Notes
 ) -> dict[str, Any] | None:
-    applies = next((e["applies"] for e in entries if isinstance(e.get("applies"), bool)), None)
     remarks = joined([_text(e.get("remarks")) or "" for e in entries])
-    if applies is False and not denied(name, f"{text}\n{remarks or ''}"):
-        applies = None  # a step the text does not ask for: not known, never "No"
+    said = [e["applies"] for e in entries if isinstance(e.get("applies"), bool)]
+    applies, unsure = applied(name, said, f"{text}\n{remarks or ''}")
+    notes.said += [unsure] if unsure else []
     remarks = notes.cut(remarks, STEP_REMARKS_MAX, f"{name}: the remarks")
     if applies is None and remarks is None:
         return None
@@ -269,9 +210,9 @@ def _already(fact: str, placed: list[str]) -> bool:
     return any(figures <= numbers_in(t) and len(main & set(words(t))) >= share * len(main) for t in placed)
 
 
-def _not_placed(answer: dict[str, Any], placed: list[str], notes: _Notes) -> list[str]:
+def _not_placed(facts: list[Any], placed: list[str], notes: _Notes) -> list[str]:
     out: list[str] = []
-    for said in answer.get("notPlaced") or []:
+    for said in facts:
         n = _one_line(_text(said) or "")
         if not n or _already(n, placed) or any(words(n) == words(x) for x in out):
             continue  # empty, already in an item, or said
@@ -312,7 +253,10 @@ def mapped(
         for key, entries in _gathered(answer.get("benefits") or [], benefit_keys).items()
         if (b := _benefit(key, labels[key], entries, grades)) is not None
     ]
-    benefits = in_their_rows(benefits, payload.benefits)
+    seen = answer.get("seen")
+    benefits = in_their_rows(benefits, payload.benefits, seen if isinstance(seen, dict) else None)
+    pay = pay_apart(benefits, payload.benefits)
+    benefits = [b for b in benefits if b["value"] or b["remarks"] or b.get("byGrade")]
     for b in benefits:
         _fitted(b, labels[b["key"]], notes)
     if not any("byGrade" in b for b in benefits):
@@ -325,5 +269,5 @@ def mapped(
     placed = [t for b in benefits for t in (b["value"], b["remarks"]) if t]
     placed += [x["value"] for b in benefits for x in b.get("byGrade", [])]
     placed += [step["remarks"] for step in steps if step["remarks"]]
-    not_placed = _not_placed(answer, placed, notes)
+    not_placed = _not_placed([*pay, *(answer.get("notPlaced") or [])], placed, notes)
     return {"grades": grades, "benefits": benefits, "preOffer": steps, "notPlaced": not_placed}, notes.said

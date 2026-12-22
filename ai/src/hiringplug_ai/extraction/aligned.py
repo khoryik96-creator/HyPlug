@@ -94,14 +94,33 @@ def _joined(before: str, more: str) -> str:
     return before + glue + more
 
 
+def _tabbed(lines: list[str], drawn: set[int]) -> dict[int, str]:
+    """The rows of tables pasted from a spreadsheet, tabs between their cells, by line. An empty first
+    cell (a merged grade's next row, or the corner over the row names) holds its place, or every figure
+    of the row would move one grade to the left; only tabs the whole table starts with are dropped."""
+    rows = {i for i, line in enumerate(lines) if "\t" in line.strip("\t ")} - drawn
+    for i in sorted({i + step for i in rows for step in (-1, 1)} - rows - drawn):
+        if 0 <= i < len(lines) and lines[i].startswith("\t") and lines[i].strip():
+            rows.add(i)  # one cell alone, under or over the others
+    out: dict[int, str] = {}
+    for first in sorted(i for i in rows if i - 1 not in rows):
+        block = [first]
+        while block[-1] + 1 in rows:
+            block.append(block[-1] + 1)
+        cells = {i: [c.strip() for c in lines[i].rstrip("\t ").split("\t")] for i in block}
+        empty = min(next(n for n, c in enumerate(row) if c) for row in cells.values())
+        out.update({i: CELL.join(row[empty:]) for i, row in cells.items()})
+    return out
+
+
 def as_cells(text: str) -> str:
     """The text with each table row's cells set apart by " | "; everything else as it was."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out: list[str] = []
     drawn = {i for i, line in enumerate(lines) if "|" in line}  # a table drawn with bars: as it is
-    tabbed = {i for i, line in enumerate(lines) if "\t" in line.strip("\t ")} - drawn
-    for i in tabbed:  # a spreadsheet's row
-        lines[i] = CELL.join(c.strip() for c in lines[i].strip("\t ").split("\t")).rstrip(" |")
+    pasted = _tabbed(lines, drawn)
+    tabbed = set(pasted)
+    lines = [pasted.get(i, line) for i, line in enumerate(lines)]
     columns = _columns([line.expandtabs() for i, line in enumerate(lines) if i not in tabbed | drawn])
     rows: list[list[str]] = []  # the table row being read, kept to join its wrapped lines
     for i, raw in enumerate(lines):

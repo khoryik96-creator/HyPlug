@@ -19,7 +19,8 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .limits import DocumentRejectedError, Limits
-from .ocr_grid import ReadWord, read_tables
+from .ocr_grid import LARGER, ReadWord, read_tables
+from .ocr_layout import APART, ROWS, by_column, cells_apart, in_pieces, without_scraps, words
 
 
 @dataclass
@@ -188,13 +189,13 @@ class TesseractOcr:
                 best, best_score, upright = text, score, turned
         return self._with_tables(upright, best, limits) if grid else best  # a small table has few words
 
-    def _text(self, image: Any, limits: Limits) -> str:
+    def _text(self, image: Any, limits: Limits, config: str = "") -> str:
         import pytesseract  # noqa: PLC0415
 
         try:
             return str(
                 pytesseract.image_to_string(
-                    image, lang=self.languages, timeout=limits.ocr_page_timeout_seconds
+                    image, lang=self.languages, config=config, timeout=limits.ocr_page_timeout_seconds
                 )
             )
         except pytesseract.TesseractError:
@@ -210,7 +211,7 @@ class TesseractOcr:
             d = pytesseract.image_to_data(
                 image,
                 lang=self.languages,
-                config="--psm 11",
+                config=APART,
                 timeout=limits.ocr_page_timeout_seconds,
                 output_type=pytesseract.Output.DICT,
             )
@@ -228,16 +229,23 @@ class TesseractOcr:
 
     def _with_tables(self, image: Any, plain: str, limits: Limits) -> str:
         """The page with its ruled tables read cell by cell, when that loses nothing the plain reading
-        has (a picture whose lines are no table's keeps its plain reading)."""
+        has (a picture whose lines are no table's keeps its plain reading); one with no lines drawn, row by
+        row when its plain reading took its columns apart, and scattered words wherever they stand."""
         try:
             read = read_tables(image, lambda i: self._text(i, limits), lambda i: self._words(i, limits))
+            if read is not None and _keeps(plain, read):
+                return read
+            if by_column(plain):
+                rows = cells_apart(self._text(_enlarged(image), limits, ROWS))
+                if _keeps(plain, rows) and not by_column(rows):
+                    return rows
+            if in_pieces(plain):
+                apart = without_scraps(self._text(image, limits, APART))
+                if len(words(apart)) >= len(words(plain)) * KEPT:
+                    return apart
         except OcrTimeoutError:
-            return plain
-        if read is None:
-            return plain
-        said, again = _said(plain), _said(read)
-        # The words themselves, not how many: an infographic read as a table gives as many others.
-        return read if again and len(said & again) >= len(said) * KEPT else plain
+            pass
+        return plain
 
 
 # A page reading as fewer real-looking words than this is retried rotated.
@@ -253,6 +261,21 @@ def word_score(text: str) -> int:
 def _said(text: str) -> set[str]:
     """The real-looking words of a text, small."""
     return {token.lower().rstrip(",.:;") for token in text.split() if _WORD.match(token)}
+
+
+def _enlarged(image: Any) -> Any:
+    """A table's page, larger: its small figures are misread otherwise ("$0.00" for 60.00)."""
+    from PIL import Image  # noqa: PLC0415
+
+    size = (round(image.width * LARGER), round(image.height * LARGER))
+    return image.resize(size, Image.Resampling.LANCZOS)
+
+
+def _keeps(plain: str, read: str) -> bool:
+    """Whether another reading of a page has the words of the plain one. The words themselves, not how
+    many: an infographic read as a table gives as many others."""
+    said, again = _said(plain), _said(read)
+    return bool(again) and len(said & again) >= len(said) * KEPT
 
 
 def _render(document: Any, number: int, limits: Limits) -> Any | None:

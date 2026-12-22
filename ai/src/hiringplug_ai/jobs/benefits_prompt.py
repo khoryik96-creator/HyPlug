@@ -37,7 +37,11 @@ TASK = """Fill in the form from the text below. Reply with this JSON:
 }
 Use each key at most once: everything for an item goes in its one entry. Only include items the text
 mentions, with the keys listed. Never write that something is "not stated" or "not mentioned": leave it out.
-A benefit the text only names, with no amount ("Sick leave", "Free parking"), is still filled in, as named.
+A benefit the text only names, with no amount ("Sick leave", "Free parking", "Safety boots", "Cafeteria",
+"Library", "Prayer room", "Ideas award"), is still filled in, as named; a picture's text comes in pieces,
+and a benefit's name alone on a line counts too. One the text names only in passing does not: in what a rule
+excludes ("not payable while on study leave"), in who may claim or how ("deducted from annual leave"), or
+beside another ("in addition to annual leave").
 
 Value and remarks:
 - Value: the entitlement in full, every amount with what it depends on,
@@ -49,15 +53,22 @@ Value and remarks:
   annual leave"). Say what a range depends on only when the text does.
 - Benefits that differ by plan, class, type of staff, qualification, country or location (none of them a job
   grade) are written out in the value, one group at a time, whole: "Plan 1: ward RM250 a day, surgery up to
-  RM12,000; Plan 2: ...". Take each figure from its own column; never move one to the next.
+  RM12,000; Plan 2: ...". Take each figure from its own column; never move one to the next. A row with
+  fewer figures than the table has columns (a cell runs across several) and nothing to say which is whose
+  is given as it stands, its figures in their order and no column named.
+- Keep a period as the text has it: "each pay period" or "bi-weekly" is not "monthly".
+- When the text gives one allowance in several tables (within the state, elsewhere in the country, abroad, on
+  transfer, on a course), each table's is named with what it is for ("Meal allowance on courses in
+  Malaysia: ..."), never run together under one name.
 - Remarks: only the conditions, clauses, exclusions and tiers the value does not already say, each in full,
   separated by "; ". Never repeat the value in the remarks: null when there is nothing more. No headings,
   slogans or advertising ("great work-life balance").
 - Write as the agency's form does, in English, every clause of a Malay or other text translated: digits
   ("16 days", not "sixteen (16) days"), "the employee" for "you", amounts in the currency written (none is
   added to a figure without one), and what a symbol the text defines means ("not eligible" for "-"). A
-  table's cell with a tick, "v" or [mark] means yes. Keep names of grades, schemes and posts as written,
-  and keep a doubtful phrase as the text has it ("max 3 dependants").
+  table's cell with a tick, "v" or [mark] means yes. "Subsidi faedah" is an interest subsidy (of a loan), and
+  "pakaian panas" warm clothing. Keep names of grades, schemes and posts as written, and a doubtful phrase as
+  the text has it ("max 3 dependants").
 - When an item covers two things (dental & optical) and the text gives one, name it ("Dental: S$250 a year").
 
 Grades:
@@ -92,7 +103,9 @@ Where each fact goes:
   other leave, named in its value: sick or medical leave (MC), hospitalisation, maternity, paternity,
   parental, childcare, marriage, compassionate, birthday, moving house, study or exam, sabbatical,
   volunteer, replacement or off-in-lieu, unpaid leave and public holidays. "Maternity benefits" with nothing
-  more is maternity leave. Days of hospitalisation leave are leave, never an insurance cover.
+  more is maternity leave. Days of hospitalisation leave are leave, never an insurance cover. Money is no
+  leave: what an insurance pays for days ill or in hospital is a medical cover, and a cash incentive for a
+  holiday goes to special benefits.
 - Work mode is on-site, hybrid, remote or telework, even when only possible (with the days at home or in the
   office), when the text says so: an office address does not. The hours and days worked, flexi-time, a
   four-day week, overtime, rest day and public holiday pay rates, and a shift allowance go to working hours.
@@ -104,7 +117,8 @@ Where each fact goes:
 - Every other benefit, allowance, claim, subsidy, loan, statutory or retirement contribution (EPF, CPF,
   SOCSO, 401(k)) or perk goes to special benefits, never to notPlaced: travel and mileage claims, meals,
   phone, housing, relocation, parking, uniform, laptop, training and study support, staff discounts, gym,
-  counselling, childcare centre, club. Basic salary is no benefit. A yearly sum to spend on several things
+  counselling, childcare centre, club, cafeteria, library, prayer room, safety wear, awards, a language
+  allowance. Basic salary is no benefit. A yearly sum to spend on several things
   (a flexible benefits account) goes to special benefits with all it may be spent on, and dental & optical
   then says it may be claimed from that account, when it may.
 - Pre-offer steps are checks the client makes of a candidate before an offer or the start date: applies is
@@ -115,11 +129,12 @@ Where each fact goes:
   what the job requires (a degree, a licence, years of experience), forms filled in to claim or join
   a benefit, onboarding, promotion, a yearly health screening for staff, and probation.
 - A rule of one benefit (who gets it, the dependants it covers, what it pays for and does not, its limits, the
-  approval or receipts it needs) goes in that item's remarks, never in notPlaced: a whole policy on medical
-  benefits fills the medical item.
+  approval or receipts it needs, whether tax or CPF is due on it) goes in that item's remarks, never in
+  notPlaced or in an item of its own: a whole policy on medical benefits fills the medical item.
 - notPlaced is shown to the recruiter but never saved: probation, notice period, retirement age, basic pay or
-  its range, yearly increments and salary reviews, who the whole list applies to, where and from when. One
-  short line per topic, at most 10 lines, never a table. Leave out altogether what is neither a benefit nor
+  its range, yearly increments and salary reviews, how long a candidate has to accept an offer, who the whole
+  list applies to, where and from when. One short line per topic, at most 10 lines, never a table. Leave out
+  altogether what is neither a benefit nor
   one of these: the company's introduction, the job's duties and requirements, how to apply, addresses,
   contacts, signatures and distribution lists, claim forms and portals, conduct rules, taxes, and legal or
   privacy notices.
@@ -130,7 +145,8 @@ Where each fact goes:
 
 NAMED = (  # written first, so that none is passed over when the items are filled in
     'Words of these were seen in the text. Begin the JSON with "seen": {"each of them": "the item or step '
-    'key it goes to"}, with null for one the text only says is not given or that is not about a benefit; '
+    'key it goes to"}, with null for one that is not about a benefit, or that the text only says is not '
+    "given or names in passing (in an exclusion, a condition or a cross-reference); "
     "then fill in every item named there: "
 )
 PART = (

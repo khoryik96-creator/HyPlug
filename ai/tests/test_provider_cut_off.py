@@ -1,6 +1,6 @@
 """The server's own AI provider (HP_AI_*) and DeepSeek: its thinking is turned
 off, so the answer has the whole length allowed, and an answer cut off at that
-length is said plainly instead of reaching the job as broken JSON. The
+length is marked, for a job that cannot use half an answer to say so. The
 company's DeepSeek counts the tokens it reads from cache too. Fake transports
 only; no real API is called."""
 
@@ -10,9 +10,8 @@ import json
 
 import httpx
 import httpx2
-import pytest
 
-from hiringplug_ai.providers import CUT_OFF, OpenAICompatible, ProviderError
+from hiringplug_ai.providers import OpenAICompatible
 from hiringplug_ai.providers.messages import Messages
 
 from .test_provider_streams import EVENTS, KEY, Replies, chat_stream
@@ -47,21 +46,25 @@ def test_deepseeks_thinking_is_turned_off_for_the_servers_own_provider() -> None
     assert "thinking" not in json.loads(other.seen[0].content), "another server is sent what it knows"
 
 
-def test_an_answer_cut_off_at_its_length_is_said_plainly() -> None:
+def test_an_answer_cut_off_at_its_length_comes_back_marked() -> None:
+    # A job that asks for one number has it in the first 20 tokens (company_industry, on a server of your
+    # own); one that reads JSON does not take it (test_an_answer_cut_off_is_no_reading).
     ai = OpenAICompatible(
-        "http://ai.test/v1", KEY, "m", transport=httpx.MockTransport(Replies(answer("length")))
+        "http://ai.test/v1", KEY, "m", transport=httpx.MockTransport(Replies(answer("length"), answer()))
     )
-    with pytest.raises(ProviderError) as err:
-        ai.complete("s", "u", max_tokens=50)
-    assert str(err.value) == CUT_OFF
-    assert KEY not in str(err.value)
+    done = ai.complete("s", "u", max_tokens=50)
+    assert (done.cut_off, done.text) == (True, '{"benefits": [')
+    assert (done.input_tokens, done.output_tokens) == (900, 4000), "charged for, so counted"
+    assert not ai.complete("s", "u", max_tokens=50).cut_off
 
 
-def test_a_streamed_answer_cut_off_at_its_length_is_said_plainly() -> None:
+def test_a_streamed_answer_cut_off_at_its_length_comes_back_marked() -> None:
     replies = Replies(httpx.Response(200, content=chat_stream("length"), headers=EVENTS))
     ai = OpenAICompatible("https://api.deepseek.com/v1", KEY, "m", transport=httpx.MockTransport(replies))
-    with pytest.raises(ProviderError, match="cut off"):
-        ai.stream("s", "u", max_tokens=50, on_text=lambda _: None)
+    said: list[str] = []
+    done = ai.stream("s", "u", max_tokens=50, on_text=said.append)
+    assert done.cut_off
+    assert done.text == "".join(said).strip(), "what was shown as it was written stays"
     assert json.loads(replies.seen[0].content)["thinking"] == {"type": "disabled"}
 
 

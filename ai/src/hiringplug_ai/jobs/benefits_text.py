@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from ..extraction import Limits, OcrEngine, extract
 from ..extraction.aligned import as_cells
 from ..extraction.text import clean_text
+from .benefits_tables import astray
 
 # How much of the text the AI is given at once: every fact answered in full fits its answer, and it
 # leaves out less than from a whole handbook.
@@ -21,10 +22,16 @@ MAX_PARTS = 5  # with a paste as long as the API takes (ReadTextMax in Go) and i
 MAX_CHARS = PART_CHARS * MAX_PARTS
 _BLOCK = 1200  # a file longer still is weighed in pieces of about this size
 WORDS_LEAST = 3  # a picture with fewer words than this has no text to read
+FEW, MANY, MOSTLY = 2, 20, 0.7  # words a line, lines, and the share of them, of a picture of words apart
 
 NO_TEXT = "There is no text in this file that Bola can read. Try a clearer picture, or paste the text."
 FROM_PICTURE = (
-    "This was read from a picture or a scan, and a figure in one can be misread: compare the figures with it."
+    "This was read from a picture or a scan, where a figure can be misread and a benefit missed: compare "
+    "what was read with it."
+)
+SCATTERED = (
+    "The words of this picture stand apart from each other, so many can be missed or read out of place: go "
+    "through the picture and add what is not here."
 )
 TOO_LONG = (
     "The file is longer than Bola reads at once: it read the parts that say most about benefits. Check the "
@@ -33,6 +40,7 @@ TOO_LONG = (
 _LITTLE = re.compile(r"^Little text was read from the picture")  # the CV reader's advice, not this one's
 _OCR = "tesseract"
 _WORD = re.compile(r"[^\W\d_]{3,}")
+_DIGIT = re.compile(r"\d")
 _BENEFIT = re.compile(
     r"\b(?:leave|holiday|vacation|allowance|benefit|insurance|medical|dental|optical|outpatient|hospital\w*|"
     r"bonus|commission|reimburs\w*|claim|subsid\w*|entitle\w*|eligible|maternity|paternity|overtime|shift|"
@@ -62,7 +70,7 @@ def source_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Lim
         text = clean_text(
             as_cells(data.decode("utf-8", errors="replace").translate(_SIGNS))
         )  # a pasted table kept a table
-        return Source(text) if text.strip() else Source(error=NO_TEXT)
+        return Source(text, notes=astray(text)) if text.strip() else Source(error=NO_TEXT)
     result = extract(data, ocr=ocr, limits=limits, grid=True)  # a table: a row a line, its cells apart
     if result.status != "extracted":
         return Source(error=result.error or NO_TEXT)
@@ -70,8 +78,17 @@ def source_of(content_type: str, data: bytes, ocr: OcrEngine | None, limits: Lim
     pictured = _OCR in result.extractor
     if not text.strip() or (pictured and len(_WORD.findall(text)) < WORDS_LEAST):
         return Source(error=NO_TEXT)
-    notes = [FROM_PICTURE] if pictured else []
+    apart = content_type.startswith("image/") and _scattered(text)
+    notes = [SCATTERED if apart else FROM_PICTURE] if pictured else []
+    notes += astray(text)
     return Source(text, notes=notes + [w for w in result.warnings if not _LITTLE.match(w)])
+
+
+def _scattered(text: str) -> bool:
+    """Whether most lines of a picture's text are a word or two: an infographic, not a page or a table."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    short = sum(1 for line in lines if 1 <= len(_WORD.findall(line)) <= FEW and not _DIGIT.search(line))
+    return len(lines) >= MANY and short >= len(lines) * MOSTLY
 
 
 def _lines(text: str) -> list[str]:

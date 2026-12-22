@@ -10,17 +10,27 @@ import re
 
 JOIN = "; "
 _WORDS = re.compile(r"[^\W\d_]+|\d+(?:[.,]\d+)*")
-_LABEL = re.compile(r"^\[?([^:;()\[\]]{1,80})[:\]]\s*(?=\S)")
-# What the AI writes for an item the text does not give, said as if it were a fact.
-_UNSAID = (
-    r"(?:(?:amounts?|details?|figures?|limits?|value|values|coverage|rates?|terms?|duration|period|no)\s+){0,3}"
-    r"(?:(?:is|are|was)\s+)?(?:not\s+(?:\w+ly\s+)?|un)"
-    r"(?:stated|specified|mentioned|described|given|provided|listed|disclosed|detailed|indicated|known|clear)"
-    r"(?:\s+(?:in|by|on)\s+(?:the\s+)?(?:text|client|document|file))?"
-    r"|no\s+(?:\w+\s+){0,3}(?:stated|specified|mentioned|given|provided|listed)"
-    r"|n\s*/?\s*a|not\s+applicable|unknown|null"
+_LABEL = re.compile(  # "Dental: ...", "Executive (E1-E3): ...", "[Plan A] ..."
+    r"^\[?((?:[^:;()\[\]]|\([^()]{0,60}\)){1,80})[:\]]\s*(?=\S)"
 )
-_PLACEHOLDER = re.compile(rf"\W*(?:{_UNSAID})\W*", re.IGNORECASE)
+# What the AI writes for an item the text does not give, said as if it were a fact.
+_SAID = r"(?:stated|specified|mentioned|described|listed|disclosed|detailed|indicated|known|clear)"
+_IN_TEXT = r"(?:\s+(?:in|by|on)\s+(?:the\s+)?(?:text|client|document|file))"
+_OF_IT = (
+    r"(?:(?:amounts?|details?|figures?|limits?|value|values|coverage|rates?|terms?|duration|period|no)\s+)"
+)
+_UNSAID = (
+    rf"{_OF_IT}{{0,3}}(?:(?:is|are|was)\s+)?(?:not\s+(?:\w+ly\s+)?|un){_SAID}{_IN_TEXT}?"
+    rf"|{_OF_IT}{{0,3}}(?:(?:is|are|was)\s+)?not\s+(?:given|provided)\s+(?:in|on)\s+(?:the\s+)?"
+    r"(?:text|document|file)"
+    rf"|no\s+(?:\w+\s+){{0,3}}{_SAID}"
+)
+# Alone these say nothing either, but beside a benefit's name they are the client's No.
+_NOTHING = (
+    rf"{_UNSAID}|{_OF_IT}{{0,3}}(?:(?:is|are|was)\s+)?not\s+(?:given|provided)(?:\s+by\s+(?:the\s+)?client)?"
+    r"|no\s+(?:\w+\s+){0,3}(?:given|provided)|n\s*/?\s*a|not\s+applicable|unknown|null"
+)
+_PLACEHOLDER = re.compile(rf"\W*(?:{_NOTHING})\W*", re.IGNORECASE)
 _ASIDE = re.compile(rf"\s*\((?:{_UNSAID})\)|,\s*(?:{_UNSAID})(?=\s*(?:$|;))", re.IGNORECASE)
 
 
@@ -63,7 +73,8 @@ def joined(pieces: list[str]) -> str | None:
             out.append(p)
     text = JOIN.join(out)
     facts = parts(text)
-    names = {(label(f) or "").lower() for f in facts}  # "Health insurance" beside "Health insurance: ..."
+    # "Health insurance" beside "Health insurance: ..." or "Health insurance, panel clinics only"
+    names = {(label(f) or (f.split(",")[0] if "," in f else "")).lower() for f in facts}
     if any(f.lower() in names for f in facts):
         text = JOIN.join(f for f in facts if f.lower() not in names)
     return text or None
@@ -88,7 +99,8 @@ def within(part: str, text: str) -> bool:
 
 
 def without_placeholders(text: str | None) -> str | None:
-    """The text without what only says that the client's text does not say ("Optical: not stated")."""
+    """The text without what only says that the client's text does not say ("Optical: not stated"). A
+    benefit the client does not give ("Company car (not provided)") keeps its No."""
     if text is None:
         return None
     kept = [_ASIDE.sub("", p).strip() for p in parts(text) if not _PLACEHOLDER.fullmatch(unlabelled(p))]

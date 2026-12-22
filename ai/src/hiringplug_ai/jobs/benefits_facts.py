@@ -30,16 +30,34 @@ _BEFORE = (  # "S$50" is money; "S1" and "13A1" are grades
 _AFTER = rf"(?:(?:{_CODES})(?![A-Za-z])|(?i:{_any(NAMES)})s?\b)"
 MONEY = re.compile(rf"{_BEFORE}\$?\s?(?:{_NUM}){_K}|(?<![\d.,])(?:{_NUM}){_K}\s?{_AFTER}")
 _CENTS = re.compile(rf"(?:{_NUM})\s?(?:sen|cents?)\b", re.IGNORECASE)
+_GAP = r"-|\u2013|\u2014|/|~|,(?=\s)|&|\bto\b|\bor\b|\band\b|\bhingga\b|\batau\b|\bdan\b"
+_NEXT = re.compile(  # the next amount, its currency not said: "RM500-1,000"
+    rf"(?P<sign>{_BEFORE}\$?)\s?(?P<first>(?:{_NUM}){_K})(?!,?\d)(?P<gap>(?:\s*\([^()\n]{{1,40}}\))?\s*(?:{_GAP})\s*)"
+    rf"(?=(?P<next>(?:{_NUM}){_K})(?![\d.,]*\d|\s?%|\s?-?\s?(?!(?:per|each|every|for|and|or|to|an?|if|when|yearly|"
+    r"monthly|annually|daily|sebulan|setahun|sehari|hingga|atau|dan|untuk|max|min|single|married|plus|only|"
+    r"reimbursed|p\.?a|p\.?m)\b)[A-Za-z]))"
+)
+_FIRST_OF = re.compile(  # "500-1,000 MYR"
+    rf"(?<![\w.,])(?P<first>(?:{_NUM}){_K})(?=\s?(?:-|\u2013|\u2014|/|to|hingga)\s?(?:{_NUM}){_K}\s?(?P<sign>{_AFTER}))"
+)
+_FIRST_PERCENT = re.compile(  # "10-15%"
+    r"(?<![\w.,])(?P<first>\d{1,2}(?:\.\d+)?)(?=\s?(?:-|\u2013|\u2014|/|&|to|or|and|hingga|atau|dan)\s?"
+    r"\d{1,3}(?:\.\d+)?\s?(?:%|per\s?cent\b|percent\b|peratus\b))"
+)
+SIGNED = re.compile(rf"{_BEFORE}\$?\s?$")  # a currency right before a place
+SIGN_AFTER = re.compile(rf"\s?{_AFTER}")
+_LISTED = re.compile(r",|&|and|dan")  # these join other things too: "RM 500, 2 pax"
 _PERCENT = re.compile(rf"(?:{_NUM})\s?(?:%|per\s?cent\b|percent\b|peratus\b)", re.IGNORECASE)
 _TIMES = re.compile(rf"\b(?:{_NUM})\s?(?:[x\u00d7]\s*(?=[A-Za-z(])|times\b|kali\b)", re.IGNORECASE)
 _SMALL = r"\d+(?:\.\d+)?"
 _COUNT = re.compile(
-    rf"(?<![A-Za-z\d.,/])((?:{_SMALL})(?:\s*(?:/|,|or|to|-|\u2013|and|hingga|dan|atau)\s*(?:{_SMALL}))*)"
+    rf"(?<![A-Za-z\d.,/])((?:{_SMALL})(?:\s*(?:/|,|&|or|to|-|\u2013|and|hingga|dan|atau)\s*(?:{_SMALL}))*)"
     r"\s*-?\s*(?:(?i:working|calendar|consecutive|paid|unpaid|clear|business|full|additional|extra)\s+){0,2}"
     r"((?i:days?|weeks?|wks?|months?|mths?|mos|years?|yrs?|hours?|hrs?|hari|minggu|bulan|tahun|jam)|d)"
     r"(?![A-Za-z])"
 )
 _NUMBER = re.compile(rf"(?<![A-Za-z\d.,])({_NUM})(\s?[kK]\b)?(\s*-?\s*[a-z]{{3,}})?")
+MOST_IN_ROW = 6  # amounts one after another under one currency
 _UNITS = {
     "d": "day", "w": "week", "m": "month", "y": "year", "h": "hour",
     "ually": "year", "ual": "year", "daily": "day",
@@ -104,7 +122,29 @@ def numbers_in(text: str) -> set[float]:
 def in_digits(text: str) -> str:
     """The text with its counts in digits: "three (3) days" and "three days" are "3 days"."""
     text = _SPELT.sub(lambda m: m.group(1), text)
-    return _IN_WORDS.sub(lambda m: str(_WORDS[m.group(1).lower()]), text)
+    return each_in_full(_IN_WORDS.sub(lambda m: str(_WORDS[m.group(1).lower()]), text))
+
+
+def each_in_full(text: str) -> str:
+    """The text with each amount of a list or a range said whole: "RM 500-1,000" is "RM 500-RM 1,000",
+    and "10-15%" is "10%-15%"."""
+
+    def money(m: re.Match[str]) -> str:
+        first, after = number(m.group("first")), number(m.group("next"))
+        least = max(first / 20, 20) if _LISTED.search(m.group("gap")) else first / 20
+        year = 1900 <= after < 2100 and "," not in m.group("next")
+        return m.group(0) + (f"{m.group('sign').strip()} " if after >= least and not year else "")
+
+    def percent(m: re.Match[str]) -> str:
+        return m.group(0) + ("" if SIGNED.search(text, 0, m.start()) else "%")
+
+    for _ in range(MOST_IN_ROW):
+        fuller = _NEXT.sub(money, text)
+        if fuller == text:
+            break
+        text = fuller
+    text = _FIRST_OF.sub(lambda m: f"{m.group(0)} {m.group('sign')}", text)
+    return _FIRST_PERCENT.sub(percent, text)
 
 
 def _unit(word: str) -> str:
@@ -123,9 +163,13 @@ def _found(text: str) -> list[tuple[int, int, Fact]]:
     for m in _CENTS.finditer(text):
         sen = Fact(m.group(0).strip(), "money", round(number(m.group(0)) / 100, 4))
         found.append((m.start(), m.end(), sen))
+    amounts = [(start, end) for start, end, f in found if f.kind == "money"]
     for m in _COUNT.finditer(text):
-        for n in re.findall(_SMALL, m.group(1)):
-            length = Fact(f"{n} {m.group(2)}", _unit(m.group(2)), round(float(n), 4))
+        for one in re.finditer(_SMALL, m.group(1)):
+            at = m.start(1) + one.start()
+            if any(start <= at < end for start, end in amounts):
+                continue  # "RM 500, 14 days"
+            length = Fact(f"{one.group()} {m.group(2)}", _unit(m.group(2)), round(float(one.group()), 4))
             found.append((m.start(), m.end(), length))
     return sorted(found, key=lambda f: f[0])
 
