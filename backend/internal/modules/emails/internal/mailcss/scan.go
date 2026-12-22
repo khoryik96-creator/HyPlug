@@ -217,6 +217,19 @@ func nameRune(r rune) bool {
 	return r == '-' || r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r > 0x9f
 }
 
+func hexDigit(c byte) (rune, bool) {
+	switch {
+	case c >= '0' && c <= '9':
+		return rune(c - '0'), true
+	case c >= 'a' && c <= 'f':
+		return rune(c-'a') + 10, true
+	case c >= 'A' && c <= 'F':
+		return rune(c-'A') + 10, true
+	default:
+		return 0, false
+	}
+}
+
 // unescape reads s while in says a character belongs, resolving CSS escapes
 // (\75 is u), and gives how much of s it read.
 func unescape(s string, in func(rune) bool) (string, int) {
@@ -238,11 +251,11 @@ func unescape(s string, in func(rune) bool) (string, int) {
 		}
 		n, code := 0, rune(0)
 		for n < 6 && i+n < len(s) {
-			d := strings.IndexByte("0123456789abcdef", s[i+n]|0x20)
-			if d < 0 || s[i+n] < '0' {
+			d, ok := hexDigit(s[i+n])
+			if !ok {
 				break
 			}
-			code = code<<4 | rune(d)
+			code = code<<4 | d
 			n++
 		}
 		if n == 0 { // the character itself (a line's end: nothing)
