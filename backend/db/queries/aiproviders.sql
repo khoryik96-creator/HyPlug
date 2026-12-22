@@ -20,10 +20,17 @@ ON CONFLICT (tenant_id, provider) DO UPDATE SET
 UPDATE ai_provider SET check_status = 'queued', check_message = NULL, checked_at = now()
 WHERE provider = @provider;
 
--- A check's result, kept only if the key checked is still the saved one.
+-- The check asked last: only its result counts (SaveCheck).
+-- name: SetCheckID :exec
+UPDATE ai_provider SET check_id = @check_id WHERE provider = @provider;
+
+-- A check's result, kept only if the key checked is still the saved one and
+-- no check was asked since (of a corrected model, say). A check queued before
+-- checks had IDs, or before they were kept here, has none to compare.
 -- name: SaveCheck :execrows
 UPDATE ai_provider SET check_status = @check_status, check_message = @check_message, checked_at = now()
-WHERE provider = @provider AND sealed_key = @sealed_key;
+WHERE provider = @provider AND sealed_key = @sealed_key
+  AND (check_id IS NULL OR @check_id::text = '' OR check_id = @check_id);
 
 -- name: DeleteProvider :execrows
 DELETE FROM ai_provider WHERE provider = @provider;

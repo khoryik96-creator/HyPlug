@@ -192,18 +192,25 @@ const checkPaused = "paused"
 const checkFailed = "failed"
 
 // queueCheck queues a check of a key, with its own ID and who asked, sent
-// back with the result so its AI use is counted once, for them. While the
-// server's paid AI is paused the key is saved unchecked ("paused"), saying why.
+// back with the result so its AI use is counted once, for them, and an older
+// check of the same key changes nothing. While the server's paid AI is
+// paused the key is saved unchecked ("paused"), saying why.
 func (s *Service) queueCheck(ctx context.Context, tx pgx.Tx, p authz.Principal, provider, model, sealed string) error {
+	q := store.New(tx)
+	checkID, askedBy := "chk_"+rand.Text(), p.UserID
+	if err := q.SetCheckID(ctx, store.SetCheckIDParams{Provider: provider, CheckID: &checkID}); err != nil {
+		return err
+	}
 	if paused, err := s.paidPaused(ctx, tx); err != nil {
 		return err
 	} else if paused {
 		status, msg := checkPaused, pausedMessage
-		_, err := store.New(tx).SaveCheck(ctx, store.SaveCheckParams{Provider: provider, SealedKey: sealed, CheckStatus: &status, CheckMessage: &msg})
+		_, err := q.SaveCheck(ctx, store.SaveCheckParams{
+			Provider: provider, SealedKey: sealed, CheckID: checkID, CheckStatus: &status, CheckMessage: &msg,
+		})
 		return err
 	}
 	name := api.AiProviderName(provider)
-	checkID, askedBy := "chk_"+rand.Text(), p.UserID
 	_, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAiproviderCheck, api.AiProviderCheckJob{
 		Provider: name, Access: api.AiAccess{Provider: name, Model: model, SealedKey: sealed}, CheckId: &checkID, AskedBy: &askedBy,
 	})
@@ -287,9 +294,13 @@ func (s *Service) checked(ctx context.Context, tx pgx.Tx, job jobqueue.Job) erro
 		}
 		message = &m
 	}
-	// A check of a key replaced since changes nothing (but its use counts).
+	checkID := ""
+	if r.CheckId != nil {
+		checkID = *r.CheckId
+	}
+	// A check of a key replaced, or asked again, since changes nothing (but its use counts).
 	n, err := store.New(tx).SaveCheck(ctx, store.SaveCheckParams{
-		Provider: string(r.Provider), SealedKey: r.SealedKey, CheckStatus: &status, CheckMessage: message,
+		Provider: string(r.Provider), SealedKey: r.SealedKey, CheckID: checkID, CheckStatus: &status, CheckMessage: message,
 	})
 	if err != nil {
 		return err

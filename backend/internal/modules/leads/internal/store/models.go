@@ -46,6 +46,7 @@ type AiProvider struct {
 	CheckedAt    *time.Time
 	UpdatedBy    string
 	UpdatedAt    time.Time
+	CheckID      *string
 }
 
 type AiProviderChoice struct {

@@ -207,6 +207,7 @@ func (q *Queries) ReportProvider(ctx context.Context, arg ReportProviderParams) 
 const saveCheck = `-- name: SaveCheck :execrows
 UPDATE ai_provider SET check_status = $1, check_message = $2, checked_at = now()
 WHERE provider = $3 AND sealed_key = $4
+  AND (check_id IS NULL OR $5::text = '' OR check_id = $5)
 `
 
 type SaveCheckParams struct {
@@ -214,15 +215,19 @@ type SaveCheckParams struct {
 	CheckMessage *string
 	Provider     string
 	SealedKey    string
+	CheckID      string
 }
 
-// A check's result, kept only if the key checked is still the saved one.
+// A check's result, kept only if the key checked is still the saved one and
+// no check was asked since (of a corrected model, say). A check queued before
+// checks had IDs, or before they were kept here, has none to compare.
 func (q *Queries) SaveCheck(ctx context.Context, arg SaveCheckParams) (int64, error) {
 	result, err := q.db.Exec(ctx, saveCheck,
 		arg.CheckStatus,
 		arg.CheckMessage,
 		arg.Provider,
 		arg.SealedKey,
+		arg.CheckID,
 	)
 	if err != nil {
 		return 0, err
@@ -253,6 +258,21 @@ func (q *Queries) SaveProvider(ctx context.Context, arg SaveProviderParams) erro
 		arg.SealedKey,
 		arg.KeyHint,
 	)
+	return err
+}
+
+const setCheckID = `-- name: SetCheckID :exec
+UPDATE ai_provider SET check_id = $1 WHERE provider = $2
+`
+
+type SetCheckIDParams struct {
+	CheckID  *string
+	Provider string
+}
+
+// The check asked last: only its result counts (SaveCheck).
+func (q *Queries) SetCheckID(ctx context.Context, arg SetCheckIDParams) error {
+	_, err := q.db.Exec(ctx, setCheckID, arg.CheckID, arg.Provider)
 	return err
 }
 

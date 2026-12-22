@@ -617,7 +617,11 @@ class AiProviderCheckedJob(BaseModel):
         ),
     ] = None
     checkId: Annotated[
-        str | None, Field(description="The check job's checkId, unchanged.", max_length=200)
+        str | None,
+        Field(
+            description="The check job's checkId, unchanged: only the check asked last changes the provider's status.",
+            max_length=200,
+        ),
     ] = None
     askedBy: Annotated[
         str | None, Field(description="The check job's askedBy, unchanged.", max_length=200)

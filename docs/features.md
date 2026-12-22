@@ -1085,7 +1085,8 @@ the panel takes the whole width).
   newly saved provider while its key is checked (`ai_provider_choice.switched_from`
   keeps what it had): a failed check switches it back, with an
   `aiprovider.chosen` audit entry, and a passing one keeps it; a check of a
-  key replaced meanwhile changes nothing. A check of the provider in use also
+  key replaced meanwhile, or older than the latest one asked
+  (`ai_provider.check_id`), changes nothing. A check of the provider in use also
   counts as its latest call for the outage notice. A refused key reads the
   same everywhere (`providers.KEY_REFUSED`), and the app links "Settings > AI
   provider" in it wherever the AI is used. Keys

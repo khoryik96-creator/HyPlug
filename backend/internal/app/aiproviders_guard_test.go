@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -199,4 +200,57 @@ func TestAnAutomaticSwitchIsUndoneWhenTheKeyFailsItsCheck(t *testing.T) {
 	got := entryOf(a.aiProviders(owner), "deepseek").Check.MustGet().Message.MustGet()
 	assert.Equal(t, strings.Repeat("é", 500), got)
 	assert.Equal(t, got, status().Message.MustGet())
+}
+
+// A mistyped model corrected while its check still waits (the same key): the
+// first check's failure is about a model no longer saved, so it changes
+// nothing; the second one's word counts, whichever comes back first.
+func TestAnOlderCheckOfTheSameKeyChangesNothing(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, map[string]string{"HP_AI_KEYS_SECRET": aiKeysSecret}) // the server has no AI of its own
+	aiConn := aiConnFor(t)
+	for name, oldFirst := range map[string]bool{"older first": true, "newer first": false} {
+		tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+		owner := tenant.Users[api.RoleOwner].Token
+		save := func(input map[string]any) {
+			t.Helper()
+			res := a.request(http.MethodPut, "/v1/ai-providers/deepseek", owner, input)
+			require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		}
+		save(map[string]any{"model": "deepseek-typo", "apiKey": "sk-test-0000aaaa1111bbbb"})
+		save(map[string]any{"model": "deepseek-v4-flash"})
+		sealed := savedSealed(t, tenant.ID, "deepseek")
+
+		jobs := map[string]claimedJob{}
+		for range 2 {
+			j := claimCheck(t, aiConn, sealed)
+			var c api.AiProviderCheckJob
+			require.NoError(t, json.Unmarshal(j.Payload, &c))
+			jobs[c.Access.Model] = j
+		}
+		require.Len(t, jobs, 2, name)
+		answer := func(model string, ok bool) {
+			t.Helper()
+			var c api.AiProviderCheckJob
+			require.NoError(t, json.Unmarshal(jobs[model].Payload, &c))
+			r := api.AiProviderCheckedJob{Provider: "deepseek", SealedKey: sealed, Ok: ok, Message: nullable.NewNullNullable[string](), CheckId: c.CheckId}
+			if !ok {
+				r.Message = nullable.NewNullableWithValue("the AI provider does not offer the model 'deepseek-typo': change it in Settings > AI provider")
+			}
+			answerAIJob(t, a, aiConn, jobs[model], api.JobKindAiproviderChecked, r)
+		}
+		if oldFirst {
+			answer("deepseek-typo", false)
+			st := a.aiProviders(owner)
+			assert.Equal(t, api.AiProviderChoiceDeepseek, st.Active, "%s: not switched back for a model no longer saved", name)
+			assert.Equal(t, api.AiProviderCheckStatusQueued, entryOf(st, "deepseek").Check.MustGet().Status, name)
+			answer("deepseek-v4-flash", true)
+		} else {
+			answer("deepseek-v4-flash", true)
+			answer("deepseek-typo", false)
+		}
+		st := a.aiProviders(owner)
+		assert.Equal(t, api.AiProviderChoiceDeepseek, st.Active, name)
+		assert.Equal(t, api.AiProviderCheckStatusOk, entryOf(st, "deepseek").Check.MustGet().Status, name)
+	}
 }

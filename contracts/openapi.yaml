@@ -13955,7 +13955,7 @@ components:
         ok: {type: boolean}
         message: {type: string, nullable: true}
         paused: {type: boolean, description: "The provider was not asked: paid AI is paused on the server (ok is false; the key is not failed)."}
-        checkId: {type: string, maxLength: 200, description: "The check job's checkId, unchanged."}
+        checkId: {type: string, maxLength: 200, description: "The check job's checkId, unchanged: only the check asked last changes the provider's status."}
         askedBy: {type: string, maxLength: 200, description: "The check job's askedBy, unchanged."}
         inputTokens: {type: integer, format: int64, minimum: 0, description: "Tokens the check's request took (counted in the monthly AI use)."}
         outputTokens: {type: integer, format: int64, minimum: 0, description: "Tokens of the provider's answer."}

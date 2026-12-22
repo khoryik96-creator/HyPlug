@@ -8729,7 +8729,7 @@ export interface components {
             message: string | null;
             /** @description The provider was not asked: paid AI is paused on the server (ok is false; the key is not failed). */
             paused?: boolean;
-            /** @description The check job's checkId, unchanged. */
+            /** @description The check job's checkId, unchanged: only the check asked last changes the provider's status. */
             checkId?: string;
             /** @description The check job's askedBy, unchanged. */
             askedBy?: string;
