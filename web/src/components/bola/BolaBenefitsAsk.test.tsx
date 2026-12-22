@@ -13,6 +13,11 @@ vi.mock("../dictation/Dictate", () => ({ DictateButton: ({ onText }: { onText: (
 
 /** Bluewater's choice on the card, on its own page. */
 const ON_PAGE = /^Bluewater Logistics\s*· the page you are on$/;
+/** From here on HyPlug takes a while to answer. */
+const slow = (get: ReturnType<typeof serve>["get"]) => {
+  const answer = get.getMockImplementation() as unknown as (...a: unknown[]) => unknown;
+  get.mockImplementation((async (...args: unknown[]) => { await pause(); return answer(...args); }) as never);
+};
 const say = (chat: HTMLElement, words: string) => { spoken.words = words; fireEvent.click(within(chat).getByRole("button", { name: "Say it" })); };
 
 beforeEach(() => { localStorage.removeItem("hyplug.bola.spot"); localStorage.removeItem("hyplug.bola.side"); });
@@ -207,8 +212,7 @@ describe("Bola's card", () => {
     paste(chat, B_EN);
     const ask = await card(chat);
     await within(ask).findByLabelText("Which company?");
-    const answer = get.getMockImplementation();
-    get.mockImplementation((async (...args: unknown[]) => { await pause(); return (answer as (...a: unknown[]) => unknown)(...args); }) as never); // a slow search
+    slow(get);
     type(chat, "yes, Bluewater");
     fireEvent.click(await button(ask, "No, just chat"));
     await waitFor(() => { expect(asked()).toHaveLength(1); });
@@ -216,6 +220,21 @@ describe("Bola's card", () => {
     await pause();
     await pause();
     expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("reads once, into the company whose button was pressed, when \"yes, Bluewater\" was still being looked up", async () => {
+    const { get, reads } = serve();
+    const chat = await openBola(EDITOR, pageOf(N));
+    paste(chat, B_EN);
+    const read = await button(await card(chat), `Read into ${N}`);
+    slow(get);
+    type(chat, "yes, Bluewater");
+    fireEvent.click(read);
+    await within(chat).findByText(`Found 3 of 5 items for ${N}`);
+    await pause();
+    await pause();
+    await pause();
+    expect(reads.mock.calls.map(([url]) => url)).toEqual([`/v1/companies/${idOf(N)}/benefits/readings`]);
   });
 
   it("says why the company could not be looked up, with the search box still there", async () => {
