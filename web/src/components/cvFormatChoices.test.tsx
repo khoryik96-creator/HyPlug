@@ -134,10 +134,16 @@ describe.each([
     expect((reads.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/me/preferences")).toHaveLength(1);
     expect(client.getQueryData(preferencesKey)).toMatchObject({ cvFormat: KEPT });
 
-    // The server not answering: what was read before is used.
+    // The server not answering: what was read before is used, but never put over what may have been kept since.
     readSettings = () => Promise.resolve(failure("INTERNAL", "Something went wrong", undefined, 500));
+    const [sent, saved] = [post(), put()];
     openWith({ cvFormat: { ...KEPT, summaryLength: "short" } });
     expect((await screen.findByText(/As last time/)).textContent).toContain("justified paragraphs, short summary");
+    await press();
+    await waitFor(() => { expect(sent).toHaveBeenCalled(); });
+    expect(sentBody(sent)).toMatchObject({ alignment: "justify", summary: "short" });
+    await act(async () => { await Promise.resolve(); });
+    expect(saved).not.toHaveBeenCalled();
   });
 
   it("is asked when the settings cannot be read, and an untouched default never replaces theirs", async () => {
@@ -181,6 +187,28 @@ describe.each([
     expect(sentBody(sent), "exactly what the screen says").toMatchObject({ alignment: "left", summary: "normal" });
     await act(() => vi.advanceTimersByTimeAsync(50));
     expect(saved, "what they had kept stays").not.toHaveBeenCalled();
+  });
+
+  it("keeps an untouched default when slow settings turn out to hold none, not while that is unknown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let arrive: (v: never) => void = () => undefined;
+    readSettings = () => new Promise<never>((resolve) => { arrive = resolve; });
+    get();
+    const [sent, saved] = [post(), put()];
+    openWith({}); // none kept an hour ago; another computer may have since
+    await act(() => vi.advanceTimersByTimeAsync(SETTINGS_WAIT_MS));
+    expect(screen.getByLabelText<HTMLSelectElement>("Paragraphs").value).toBe("left");
+    await press();
+    await waitFor(() => { expect(sent).toHaveBeenCalledTimes(1); });
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(saved).not.toHaveBeenCalled();
+
+    openWith({});
+    await act(() => vi.advanceTimersByTimeAsync(SETTINGS_WAIT_MS));
+    await act(async () => { arrive(ok({})); await vi.advanceTimersByTimeAsync(50); });
+    await press();
+    await waitFor(() => { expect(saved).toHaveBeenCalledTimes(1); });
+    expect(sentBody(saved)).toEqual({ cvFormat: { alignment: "left", summary: true, summaryLength: "normal", summaryFocus: "general" } });
   });
 
   it("is formatted all the same when keeping it fails, without a word", async () => {

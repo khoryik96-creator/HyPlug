@@ -43,6 +43,8 @@ export function choicesInWords(c: Choices): string {
 
 /** How long the person's own settings are waited for; then those read before are used, or with none the boxes are shown. */
 export const SETTINGS_WAIT_MS = 1000;
+/** Settings read longer ago than this are read again: another computer may have kept others since. */
+const FRESH_MS = 60_000;
 
 type Shown = {
   choices: Choices;
@@ -50,7 +52,7 @@ type Shown = {
   boxes: boolean;
   /** Change was pressed: the first box takes the place of the button just used. */
   changed: boolean;
-  /** Theirs to keep: false while these are only a stand-in for settings that could not be read. */
+  /** Theirs to keep: false while these only stand in for settings that could not be read just now. */
   own: boolean;
 };
 
@@ -66,7 +68,7 @@ export function formatFields({ choices, direction }: SentFormat) {
 
 export function useCvFormat() {
   const queryClient = useQueryClient();
-  const prefs = useQuery({ queryKey: preferencesKey, queryFn: async () => unwrap(await api.GET("/v1/me/preferences")), staleTime: 60_000 });
+  const prefs = useQuery({ queryKey: preferencesKey, queryFn: async () => unwrap(await api.GET("/v1/me/preferences")), staleTime: FRESH_MS });
   const [late, setLate] = useState(false);
   const [direction, setDirection] = useState("");
   const [shown, setShown] = useState<Shown | null>(null);
@@ -78,7 +80,7 @@ export function useCvFormat() {
   // So the newest are waited for, not only any read before: another computer may have kept others since.
   if (shown === null && (late || (!prefs.isPending && !prefs.isFetching))) {
     const kept = prefs.data?.cvFormat;
-    setShown({ choices: kept ?? startHere(), boxes: !kept, changed: false, own: prefs.data !== undefined });
+    setShown({ choices: kept ?? startHere(), boxes: !kept, changed: false, own: !prefs.isStale });
   }
   const save = useMutation({
     scope: { id: "cv-format" }, // the last one formatted is the one kept
@@ -102,8 +104,9 @@ export function useCvFormat() {
     sent: shown && { choices: shown.choices, direction, own: shown.own } satisfies SentFormat,
     /** Kept for the next one, once a CV is formatted with it. A stand-in nobody touched never replaces what they chose before. */
     keep: ({ choices, own }: SentFormat) => {
-      const read = queryClient.getQueryData<Preferences>(preferencesKey);
-      if (own || (read && !read.cvFormat)) save.mutate(choices);
+      const read = queryClient.getQueryCache().find<Preferences>({ queryKey: preferencesKey });
+      const noneKept = read && !read.isStaleByTime(FRESH_MS) && !read.state.data?.cvFormat;
+      if (own || noneKept) save.mutate(choices);
     },
   };
 }

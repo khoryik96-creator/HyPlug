@@ -765,10 +765,11 @@ chosen then is kept from the next CV on. The direction is about one candidate,
 so its box stays in sight (while there is an AI summary) and starts empty each
 time; blind, "the candidate", spelling and the CV are asked each time too.
 Someone with nothing kept yet starts from what the browser remembered before
-1.254.2. When their settings are slow (over a second) or cannot be read, the
-boxes are shown instead and stay as they are: a CV is always formatted as the
-screen says, and defaults nobody touched never replace what was kept. The
-summary still sticks to the CV and never mentions pay; a direction about the candidate's pay ("expected
+1.254.2. When their settings are slow (over a second) or cannot be read, what
+was read earlier is used, or else the boxes are shown, and that stays as it is:
+a CV is always formatted as the screen says, and what nobody touched then never
+replaces what was kept. The summary still sticks to the CV and never mentions
+pay; a direction about the candidate's pay ("expected
 salary", "current package") is refused, since pay is never sent to the AI
 (work that only sounds like pay, "compensation and benefits design", is fine). **From their profile** is
 the template way below. Either way the file is named after the agency as CV
