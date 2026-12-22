@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.253.1
+
+- A company's Terms of business card is tidier: the two explanation lines under its title are gone, so it shows just the terms (or the + to add them) and the documents.
+
 ## 1.253.0
 
 - A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.

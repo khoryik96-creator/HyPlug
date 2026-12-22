@@ -51,6 +51,19 @@ describe("a client's terms of business", () => {
     expect(screen.getByText("50% on signing, 50% on start")).toBeTruthy();
   });
 
+  it("show no descriptions, with or without terms", async () => {
+    reads(none);
+    renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read", "companies:update"]} />);
+    expect(await screen.findByRole("button", { name: "Add terms" })).toBeTruthy();
+    expect(screen.queryByText(/starts from the rate for its salary/)).toBeNull();
+    expect(screen.queryByText(/No terms recorded yet/)).toBeNull();
+    cleanup();
+    reads(tiered);
+    renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read", "companies:update"]} />);
+    expect(await screen.findByText("2 months")).toBeTruthy();
+    expect(screen.queryByText(/starts from the rate for its salary/)).toBeNull();
+  });
+
   it("are read only without companies:update", async () => {
     reads(tiered);
     renderWithClient(<CompanyTerms companyId="comp_1" permissions={["companies:read"]} />);
