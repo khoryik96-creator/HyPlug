@@ -105,7 +105,7 @@ describe("Bola's card", () => {
     const chat = await openBola(EDITOR, pageOf(B));
     paste(chat, B_EN, "Fabrikam");
     const ask = await card(chat);
-    expect(await within(ask).findByText("No company called “Fabrikam” in HyPlug yet.")).toBeTruthy();
+    expect(await within(ask).findByText("Bola found no company called “Fabrikam”.")).toBeTruthy();
     expect(within(ask).getByLabelText<HTMLInputElement>("Another company").value).toBe("Fabrikam");
     expect(await within(ask).findByText("No company matches. Add it under Companies first.")).toBeTruthy();
     expect(within(ask).getByRole<HTMLInputElement>("radio", { name: ON_PAGE }).checked).toBe(false);
@@ -136,22 +136,28 @@ describe("Bola's card", () => {
     expect(within(ask).getByRole("radio", { name: ON_PAGE })).toBeTruthy();
   });
 
-  it("keeps its buttons in view as it grows, but not for one who has scrolled up", async () => {
-    let resized = () => {};
-    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { resized = f; } observe() {} disconnect() {} });
+  it("keeps its buttons in view as it grows, and Review and save once read, but not for one who has scrolled up", async () => {
+    const resized = new Set<() => void>();
+    vi.stubGlobal("ResizeObserver", class { constructor(private f: () => void) {} observe() { resized.add(this.f); } disconnect() { resized.delete(this.f); } });
     serve();
-    const chat = await openBola();
+    const chat = await openBola(EDITOR, pageOf(B));
     paste(chat, B_EN);
-    const ask = await card(chat), body = chat.querySelector<HTMLElement>(".bola-chat-body");
+    const ask = await card(chat), body = chat.querySelector<HTMLElement>(".bola-chat-body"), message = ask.closest(".bola-msg");
     const sizes = (height: number, end: number, top: number) => {
-      Object.defineProperty(ask, "offsetHeight", { configurable: true, value: height });
+      Object.defineProperty(message, "offsetHeight", { configurable: true, value: height });
       Object.defineProperties(body, { scrollHeight: { configurable: true, value: end }, clientHeight: { configurable: true, value: 300 }, scrollTop: { configurable: true, writable: true, value: top } });
-      resized();
+      resized.forEach((f) => { f(); });
     };
     sizes(200, 400, 100); // its end in view
     sizes(280, 480, 100);
     expect(body?.scrollTop).toBe(480);
-    sizes(360, 560, 20); // scrolled up to read something else
+    fireEvent.click(await button(ask, `Read into ${B}`));
+    sizes(40, 240, 0); // the dots
+    expect(await button(chat, "Review and save")).toBeTruthy();
+    expect(message?.isConnected).toBe(true);
+    sizes(220, 420, 0); // what was read
+    expect(body?.scrollTop).toBe(420);
+    sizes(300, 500, 20); // scrolled up to read something else
     expect(body?.scrollTop).toBe(20);
   });
 
@@ -188,7 +194,7 @@ describe("Bola's card", () => {
     paste(chat, B_EN);
     const ask = await card(chat);
     type(chat, "yes, Fabrikam");
-    expect(await within(ask).findByText("No company called “Fabrikam” in HyPlug yet.")).toBeTruthy();
+    expect(await within(ask).findByText("Bola found no company called “Fabrikam”.")).toBeTruthy();
     expect([asked(), reads.mock.calls.length], "yes to a company that is not there").toEqual([[], 0]);
     type(chat, "Dana Lim");
     await waitFor(() => { expect(asked()).toEqual(["Dana Lim"]); });

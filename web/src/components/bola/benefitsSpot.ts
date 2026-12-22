@@ -172,6 +172,10 @@ export function spotPaste(words: string, text: string, nameOnly = false): Spotte
   return list || inLongText || headed || hinted ? { benefits: true, told: putsIn(words) } : NOT;
 }
 
+/** What the box says beside a pasted text that waits for Send: a client's benefits need only their company. */
+export const pasteHint = (text: string, mayChange: boolean): string => (mayChange && spotPaste("", text).benefits
+  ? "looks like benefits: type the company, or just press Send" : "type your question about it, or just press Send");
+
 /** The kinds of file the server reads as benefits. */
 const READS = /\.(?:pdf|docx?|txt|png|jpe?g|tiff?|bmp|webp|heic)$/i;
 const OTHER_FILE = /\b(?:cv|resume|curriculum|offer|payslip|pay slip|invoice|quotation|jd|job description|shortlist|nric|passport)\b/i;

@@ -27,6 +27,8 @@ import { useBolaVoice } from "./bolaVoice";
 import { type DropTake, useBolaDrop, useDroppedAsk } from "./useBolaDrop";
 import { BolaBenefitsAnswer, useBolaBenefits } from "./BolaBenefits";
 import { isPastedBlock, PASTE_MAX } from "./benefitsIntent";
+import { pasteHint } from "./benefitsSpot";
+import { useKeptInView } from "./keptInView";
 import { AiError } from "../AiError";
 
 const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text.";
@@ -242,7 +244,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         {timeline.map(({ m, f, b }) => b ? (
           <div key={b.id} className="bola-turn">
             <p className="bola-msg you">{b.chip && <span className="bola-chip">{b.chip}</span>}{b.said}</p>
-            <BolaSays><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} /></BolaSays>
+            <BolaSays keep><BolaBenefitsAnswer turn={b} permissions={permissions} on={benefits} /></BolaSays>
           </div>
         ) : m ? (
           <div key={m.id} className="bola-turn">
@@ -274,7 +276,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>
         {pasted !== null && (
           <p className="bola-pasted"><span className="bola-chip">Pasted: {pasted.length.toLocaleString("en")} characters</span>
-            <span className="muted">type the company or a question, or just press Send</span>
+            <span className="muted">{pasteHint(pasted, permissions.includes("companies:update"))}</span>
             <button type="button" className="link" aria-label="Remove the pasted text" onClick={() => { setPasted(null); }}>×</button></p>
         )}
         <div className="bola-pill">
@@ -324,7 +326,8 @@ function Opened({ f }: { f: Found }) {
   );
 }
 
-/** One of Bola's answers, with its little orb beside it. */
-function BolaSays({ children }: { children: ReactNode }) {
-  return <div className="bola-says"><BolaOrb size="s" /><div className="bola-msg bola">{children}</div></div>;
+/** One of Bola's answers, with its little orb beside it; keep: its end stays in view as it grows. */
+function BolaSays({ children, keep = false }: { children: ReactNode; keep?: boolean }) {
+  const message = useKeptInView(keep);
+  return <div className="bola-says"><BolaOrb size="s" /><div ref={message} className="bola-msg bola">{children}</div></div>;
 }

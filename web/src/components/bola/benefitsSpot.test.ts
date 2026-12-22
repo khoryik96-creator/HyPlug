@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { nameInWords } from "./benefitsCompany";
 import { BENEFITS, type Message, MORE_BENEFITS, MORE_NOT, NOT_BENEFITS } from "./benefitsMessagesFixtures";
-import { spotFile, spotPaste, spotTyped } from "./benefitsSpot";
+import { pasteHint, spotFile, spotPaste, spotTyped } from "./benefitsSpot";
+import { B_EN, B_MALAY, CV_MEDICAL, JD_SHORT_BENEFITS } from "./benefitsTextsFixtures";
 
 /** Whether Bola asks about a message, as its chat decides it. */
 function asks(m: Pick<Message, "kind" | "words" | "text" | "file">): boolean {
@@ -38,6 +39,12 @@ describe("a client's benefits, spotted however they come", () => {
 describe("what only looks like benefits", () => {
   it.each(NOT_BENEFITS)("does not ask: $id", (m) => { expect(asks(m)).toBe(false); });
   it.each(MORE_NOT)("does not ask: %j %j", (words, text) => { expect(asks(line([words, text]))).toBe(false); });
+});
+
+it("asks for the company beside pasted benefits only, and only of one who may change them", () => {
+  for (const t of [B_EN, B_MALAY]) expect(pasteHint(t, true)).toBe("looks like benefits: type the company, or just press Send");
+  expect(pasteHint(B_EN, false)).not.toMatch(/company/);
+  for (const t of [JD_SHORT_BENEFITS, CV_MEDICAL]) expect(pasteHint(t, true)).toBe("type your question about it, or just press Send");
 });
 
 describe("a file, by its name", () => {

@@ -11,5 +11,5 @@
 .bola-ask-search input { width: 100%; }
 .bola-ask-search .picker-results button { text-align: left; }
 .bola-benefits-ask .row { margin: 0.5rem 0 0.35rem; flex-wrap: wrap; }
-.bola-benefits-ask .row > button:first-child { white-space: normal; text-align: left; }
+.bola-benefits-ask .row > button:first-child { white-space: normal; text-wrap: balance; text-align: left; }
 .bola-msg.bola .bola-benefits-ask > p:last-child { margin: 0; }
