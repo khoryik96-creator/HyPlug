@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, unwrap } from "../api/client";
 import { foundWords } from "./bola/benefitsIntent";
 import { offerFill } from "./bola/bolaFill";
+import { ReadingLists } from "./bola/ReadingLists";
 
 /** How long the page waits for a reading before it stops asking. */
 export const DROP_READING_PATIENCE_MS = 5 * 60_000;
@@ -38,10 +39,7 @@ export function BenefitsDropReading({ companyId, companyName, readingId, fileNam
   return (
     <div className="small" role="status">
       <p><strong>{foundWords(r, companyName)}</strong>{r.found > 0 && ": the Benefits form above is filled in for you to check. Nothing is saved until you press Save."}</p>
-      {r.notPlaced.length > 0 && (
-        <div><span className="muted">Not placed (not saved anywhere):</span>
-          <ul className="bola-not-placed">{r.notPlaced.map((n) => <li key={n}>{n}</li>)}</ul></div>
-      )}
+      <ReadingLists checkThese={r.checkThese} notPlaced={r.notPlaced} />
     </div>
   );
 }

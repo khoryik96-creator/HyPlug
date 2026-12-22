@@ -56,6 +56,34 @@ describe("a client's benefits", () => {
     });
   });
 
+  it("shows a long value whole: it wraps in the form, and a grade's long value has a line of its own (1.252.4)", async () => {
+    const long = "Outpatient: RM 1,200 (single) / RM 2,000 (married, incl. spouse & children); Specialist: within the outpatient limit";
+    answer({
+      ...saved, grades: ["Executive", "Manager"],
+      benefits: [
+        { key: "medical", label: "Medical and insurance", value: null, remarks: null, byGrade: [{ grade: "Executive", value: long }, { grade: "Manager", value: "As charged" }] },
+        { key: "annual_leave", label: "Annual leave", value: "14 days\n+1 day every 2 years, max 18 days", remarks: null },
+      ],
+    });
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(saved));
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Maju Foods" permissions={["companies:read", "companies:update"]} />);
+    const pill = (await screen.findByText(long)).closest(".grade-value");
+    expect(pill?.classList.contains("long"), "a line of its own, not a pill").toBe(true);
+    expect(screen.getByText("As charged").closest(".grade-value")?.classList.contains("long")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const benefits = screen.getByRole("group", { name: "Benefits" });
+    const executive = within(benefits).getByLabelText("Medical and insurance: Executive");
+    expect(executive.tagName, "a box that wraps, not one line").toBe("TEXTAREA");
+    expect((executive as HTMLTextAreaElement).value).toBe(long);
+    const leave = within(benefits).getByLabelText("Annual leave: value");
+    expect(leave.tagName).toBe("TEXTAREA");
+    fireEvent.change(leave, { target: { value: "14 days\n+1 day every 2 years, max 20 days" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    const sent = sentBody(put) as { benefits: { key: string; value: string | null }[] };
+    expect(sent.benefits.find((b) => b.key === "annual_leave")?.value, "its lines kept").toBe("14 days\n+1 day every 2 years, max 20 days");
+  });
+
   it("reads at a glance: what is recorded, what is not yet, and each step's answer", async () => {
     answer(saved);
     renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Maju Foods" permissions={["companies:read"]} />);

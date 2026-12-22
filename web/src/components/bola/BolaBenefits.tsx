@@ -9,6 +9,7 @@ import { companyDocumentsKey } from "../CompanyDocuments";
 import { benefitsIntent, foundWords, namedClient } from "./benefitsIntent";
 import { offerFill } from "./bolaFill";
 import { onScreenPage } from "./bolaScreen";
+import { ReadingLists } from "./ReadingLists";
 
 // Bola reads a client's benefits (1.249.0): the client's own benefits text,
 // pasted into the chat, or a file dropped on Bola on a company's page, read
@@ -163,10 +164,7 @@ function ReadingAnswer({ company, readingId, file, permissions }: { company: Com
       <p><strong>{foundWords(r, company.name)}</strong></p>
       {filled.length > 0 && <p className="small">{filled.join(" · ")}</p>}
       {r.grades.length > 0 && <p className="small muted">Grades: {r.grades.join(" · ")}</p>}
-      {r.notPlaced.length > 0 && (
-        <div className="small"><span className="muted">Not placed (not saved anywhere):</span>
-          <ul className="bola-not-placed">{r.notPlaced.map((n) => <li key={n}>{n}</li>)}</ul></div>
-      )}
+      <ReadingLists checkThese={r.checkThese} notPlaced={r.notPlaced} />
       <div className="row">
         {canSave && r.found > 0 && (
           <button type="button" onClick={() => { offerFill(r); goTo(`#/companies/${company.id}`); }}>Review and save</button>

@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save check these not placed table grade",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -70,7 +70,8 @@ const BOLA: HelpTopic = {
       needs: ["companies:read"],
       points: [
         "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola, or under Documents in its Benefits: a PDF, a Word file, a picture or a screenshot. One dropped under Documents is kept there and its Benefits form opens filled in for review.",
-        "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are.",
+        "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are. A table pasted from a spreadsheet, a PDF or an email keeps its columns, so each grade gets its own figures.",
+        "Bola then checks its reading against the text: an amount, percentage or number of days in the text that is in no item, or a single and married pair split apart, is listed under Check these, beside Not placed. Compare each with the form before you save.",
         "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
       ],
     },
