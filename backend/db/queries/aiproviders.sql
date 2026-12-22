@@ -49,8 +49,10 @@ ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, switched_fro
 
 -- What the company used before it was switched to @provider automatically,
 -- if it still uses it and has not confirmed it (no row: it uses another).
+-- Held until the check's word is kept, so a choice the company makes at the
+-- same moment is never overwritten by the switch back.
 -- name: GetSwitchedFrom :one
-SELECT switched_from FROM ai_provider_choice WHERE provider = @provider;
+SELECT switched_from FROM ai_provider_choice WHERE provider = @provider FOR UPDATE;
 
 -- A key that passed its check keeps the switch to it.
 -- name: KeepSwitch :exec

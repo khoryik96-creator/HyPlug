@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/app"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiproviders"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
@@ -253,4 +255,54 @@ func TestAnOlderCheckOfTheSameKeyChangesNothing(t *testing.T) {
 		assert.Equal(t, api.AiProviderChoiceDeepseek, st.Active, name)
 		assert.Equal(t, api.AiProviderCheckStatusOk, entryOf(st, "deepseek").Check.MustGet().Status, name)
 	}
+}
+
+// The owner chooses another provider at the very moment the check of the one
+// switched to by itself fails: what the owner chose stays.
+func TestSwitchingBackNeverOverwritesWhatTheCompanyChoseMeanwhile(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, map[string]string{"HP_AI_KEYS_SECRET": aiKeysSecret}) // the server has no AI of its own
+	ctx, admin := context.Background(), testutil.Current.Admin
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	for _, p := range []string{"deepseek", "qwen"} {
+		res := a.request(http.MethodPut, "/v1/ai-providers/"+p, owner, map[string]any{"model": "m-1", "apiKey": "sk-test-0000aaaa1111bbbb"})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	require.Equal(t, api.AiProviderChoiceDeepseek, a.aiProviders(owner).Active, "switched to the first one saved")
+	body, err := json.Marshal(api.AiProviderCheckedJob{
+		Provider: "deepseek", SealedKey: savedSealed(t, tenant.ID, "deepseek"), Ok: false, Message: nullable.NewNullableWithValue(keyRefused),
+	})
+	require.NoError(t, err)
+	_, err = aiConnFor(t).Exec(ctx, `SELECT job_enqueue($1, 'core', $2, $3::jsonb, NULL)`, tenant.ID, string(api.JobKindAiproviderChecked), string(body))
+	require.NoError(t, err)
+
+	choosing, err := admin.Begin(ctx) // as Choose does, not yet committed
+	require.NoError(t, err)
+	defer func() { _ = choosing.Rollback(context.Background()) }()
+	var pid int
+	require.NoError(t, choosing.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid))
+	_, err = choosing.Exec(ctx, `UPDATE ai_provider_choice SET provider = 'qwen', switched_from = NULL WHERE tenant_id = $1`, tenant.ID)
+	require.NoError(t, err)
+
+	w, err := app.NewWorker(a.deps, a.modules)
+	require.NoError(t, err)
+	w.Tenant = tenant.ID
+	done := make(chan error, 1)
+	go func() {
+		_, err := w.RunOnce(ctx)
+		done <- err
+	}()
+	require.Eventually(t, func() bool {
+		var waiting int
+		_ = admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid))`, pid).Scan(&waiting)
+		return waiting > 0
+	}, 10*time.Second, 10*time.Millisecond, "the check's result waits for the choice")
+	require.NoError(t, choosing.Commit(ctx))
+	require.NoError(t, <-done)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	st := a.aiProviders(owner)
+	assert.Equal(t, api.AiProviderCheckStatusFailed, entryOf(st, "deepseek").Check.MustGet().Status, "the check counted")
+	assert.Equal(t, api.AiProviderChoiceQwen, st.Active, "what the owner chose stays")
 }

@@ -66,11 +66,13 @@ func (q *Queries) GetProvider(ctx context.Context, provider string) (GetProvider
 }
 
 const getSwitchedFrom = `-- name: GetSwitchedFrom :one
-SELECT switched_from FROM ai_provider_choice WHERE provider = $1
+SELECT switched_from FROM ai_provider_choice WHERE provider = $1 FOR UPDATE
 `
 
 // What the company used before it was switched to @provider automatically,
 // if it still uses it and has not confirmed it (no row: it uses another).
+// Held until the check's word is kept, so a choice the company makes at the
+// same moment is never overwritten by the switch back.
 func (q *Queries) GetSwitchedFrom(ctx context.Context, provider string) (*string, error) {
 	row := q.db.QueryRow(ctx, getSwitchedFrom, provider)
 	var switched_from *string
