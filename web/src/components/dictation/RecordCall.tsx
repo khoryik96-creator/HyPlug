@@ -20,6 +20,18 @@ export type CallWaits = { seconds: number; words: string };
 export const clock = (s: number) => `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;
 export const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
+/** After this long reading a call once it ended, that other pages may be opened is said. */
+const MEANWHILE_AFTER_S = 10;
+/** While recording, how far behind the words are is said from here on. */
+const BEHIND_FROM_S = 60;
+
+/** How much of a call is left to read ("about 2 minutes of the call"), from its seconds. */
+export function leftOfCall(seconds: number): string {
+  if (seconds < 45) return "less than a minute of the call";
+  const minutes = Math.round(seconds / 60);
+  return `about ${String(minutes)} ${minutes === 1 ? "minute" : "minutes"} of the call`;
+}
+
 /** Seconds since on became true (0 while off): how long a step is taking, said beside it. */
 export function useElapsed(on: boolean): number {
   const [seconds, setSeconds] = useState(0);
@@ -81,8 +93,13 @@ export function RecordCallButton({ onStart, starting }: { onStart: (withCallSoun
   );
 }
 
-export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiting, callOut = null }: {
-  state: CallRecordingState; seconds: number; waiting: number; lost: number; onEnd: () => void; onStopWaiting: () => void;
+export function RecordingBar({ state, seconds, left, lost, onEnd, onStopWaiting, saveWaits = false, callOut = null }: {
+  state: CallRecordingState; seconds: number;
+  /** How much of the call is not read into words yet, in seconds. */
+  left: number;
+  lost: number; onEnd: () => void; onStopWaiting: () => void;
+  /** Save pressed while the call is read waits for it, then saves (a call's form, by a role that may keep the call). */
+  saveWaits?: boolean;
   /** Save was pressed while recording (1.126.0): brought into view, End lit red and ready to press;
    *  then it saves, or (a whole call that may not be kept) is sorted first. */
   callOut?: "save" | "sort" | null;
@@ -103,15 +120,19 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
     const t = setTimeout(() => { setSlow(true); }, STOP_WAITING_AFTER_MS);
     return () => { clearTimeout(t); };
   }, [finishing]);
+  const notes = [
+    finishing ? `${leftOfCall(left)} left to read` : left >= BEHIND_FROM_S && `${leftOfCall(left)} still to be read`,
+    lost > 0 && `${String(lost)} ${lost === 1 ? "part" : "parts"} could not be written`,
+  ].filter(Boolean);
   return (
     <div className={`recording-bar${callOut ? " call-out" : ""}`} role="status">
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
         <strong>{finishing ? `Reading the call… ${clock(reading)}` : `Recording · ${clock(seconds)}`}</strong>
-        {(lost > 0 || (waiting > 2 && !finishing)) && (
+        {notes.length > 0 && <span className="small">{notes.join(" · ")}</span>}
+        {finishing && reading >= MEANWHILE_AFTER_S && (
           <span className="small">
-            {[waiting > 2 && !finishing && `${String(waiting)} parts waiting to be read`,
-              lost > 0 && `${String(lost)} ${lost === 1 ? "part" : "parts"} could not be written`].filter(Boolean).join(" · ")}
+            You can open other pages of HyPlug meanwhile; keep this tab open{saveWaits && !callOut ? ", or press Save: it saves once the call is read" : ""}.
           </span>
         )}
       </span>
