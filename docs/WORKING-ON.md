@@ -23,10 +23,10 @@ How to write an entry (newest at the top, one per task):
 ### Companion reads LinkedIn's newer company About page (next free patch at merge)
 
 - Who: Claude (session_01YVRGF2PLWLP4scbQx8dEbz)
-- Branch: claude/linkedin-about-new-layout (on top of claude/find-hr-people-header)
+- Branch: claude/linkedin-about-new-layout (PR 226)
 - Touches: extension/linkedin-companion/company.js readAbout, companion 1.25.2
-- State: fix and tests written; verifying
-- Next: open the PR after PR 225 merges; merge when green
+- State: PR 226 open, CI running
+- Next: merge when green
 
 ### Recorded calls survive a server update (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
@@ -36,10 +36,3 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
 
-### Find HR reads LinkedIn's newer People page layout (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/find-hr-people-header
-- Touches: extension/linkedin-companion (reader.js readHRCompany, worker.js companyId), companion 1.25.1
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress (review fixes)
-- Next: read the company's number from the header's connections link or its members link, never another company's; tests, review, PR, merge when green.
