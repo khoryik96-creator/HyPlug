@@ -45,7 +45,7 @@ _BENEFIT = re.compile(
 )
 _SALARY = re.compile(
     r"\b(?:salary|salaries|wages?|basic pay|remuneration|compensation|ctc|gross pay|take[- ]home|"
-    r"gaji|upah)\b",
+    r"gaji|upah)\b|\bbasic\s*(?::|(?:is|up to|from|RM|MYR|SGD)\b)",  # "Basic is up to RM 3,900", no cover
     re.IGNORECASE,
 )
 _PAY_RANGE = re.compile(  # "RM 3,000 - RM 4,500 per month": the job's pay

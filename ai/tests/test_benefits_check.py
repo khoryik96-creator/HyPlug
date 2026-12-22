@@ -62,6 +62,8 @@ def test_a_salarys_amounts_are_never_checked_or_shown() -> None:
     got = missing(text, reading("Medical: RM 1,200"))
     assert got == ["5% in “Basic salary … a month, reviewed yearly with a 5% increment”"]
     assert "8,500" not in got[0]
+    assert missing("Basic is up to RM 3,900 | RM 3,100 (fresh graduate)", {}) == []
+    assert missing("Basic dental cover up to RM 450", {}) != []
 
 
 def test_a_wrapped_table_cell_is_shown_after_its_line() -> None:
