@@ -215,6 +215,7 @@ async function group(tabId, sourceId) {
 
 // The roles shown as current at other companies (roles.js); none if unreadable (op: its read counts as failed, 1.26.0).
 async function currentRoles(tabId, url, leftCompany, op) {
+  if (op) op.readFailed = false; // the last time it is read counts: a page still drawing may break it once
   try {
     const result = await injectReader(tabId, 'roles.js', () => !!globalThis.HiringplugRoles && !!globalThis.HyplugFind, (u, c) => {
       try { return globalThis.HiringplugRoles.readCurrentRoles(u, c); } catch { return []; }

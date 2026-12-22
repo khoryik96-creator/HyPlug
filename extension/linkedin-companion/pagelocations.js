@@ -92,6 +92,14 @@
   /** The page locations to use now: HyPlug's newer ones and fixes over the companion's own (heal.js). */
   const table = () => globalThis.hyplugHeal.effective(saved).find;
   const given = new Map(); // tab id -> the stamp of the table it was given (heal.js)
+  const held = new Set(); // tabs held to the companion's own places (ownOnly)
+  const useOwn = tabId => chrome.scripting.executeScript({target: {tabId}, func: function useBuiltin() { return !!globalThis.HyplugFind?.use({builtin: true}); }});
+
+  /**
+   * Brings the kept table up to date (a fix left out here since, a trial over), before linkedinfind.js is put into a tab:
+   * it reads that table itself.
+   */
+  async function sync() { await loaded; await globalThis.hyplugHeal.table(saved); }
 
   /**
    * Gives a LinkedIn tab the page locations to use, once per tab and table (fresh: linkedinfind.js was just put
@@ -99,6 +107,7 @@
    */
   async function give(tabId, fresh = false) {
     await loaded;
+    if (held.has(tabId)) { if (fresh) await useOwn(tabId); return; }
     if (fresh) given.set(tabId, 'builtin');
     const t = await globalThis.hyplugHeal.table(saved);
     if (t.stamp === 'builtin' && !given.has(tabId)) given.set(tabId, 'builtin');
@@ -107,7 +116,11 @@
       args: [t.find, {served: t.served}]});
     given.set(tabId, t.stamp);
   }
-  chrome.tabs.onRemoved?.addListener(tabId => { given.delete(tabId); });
+  /** Holds a tab to the companion's own places, whatever HyPlug serves (pagefallback.js: a read tried again), until forget. */
+  async function ownOnly(tabId) { held.add(tabId); await useOwn(tabId); }
+  /** The tab is given HyPlug's table again on its next read. */
+  const forget = tabId => { held.delete(tabId); given.set(tabId, 'own'); };
+  chrome.tabs.onRemoved?.addListener(tabId => { given.delete(tabId); held.delete(tabId); });
 
   /**
    * Whether an owner or admin turned this action off (asked again first when the answer is older than 5 minutes, waited
@@ -290,9 +303,6 @@
   // When the worker starts: HyPlug asked (if it has an open tab), so a change there is used at once.
   void loaded.then(() => refresh()).catch(() => undefined);
 
-  /** A tab given another table meanwhile (pagefallback.js: the companion's own) is given HyPlug's again on its next read. */
-  const forget = tabId => { given.delete(tabId); };
-
-  globalThis.hyplugPageLocations = {refresh, table, give, forget, off, refuseIfOff, offNow, note, wants, sampleOf, readOf, ACTIONS, OFF,
+  globalThis.hyplugPageLocations = {refresh, table, sync, give, ownOnly, forget, off, refuseIfOff, offNow, note, wants, sampleOf, readOf, ACTIONS, OFF,
     counts: () => counts, healCounts: () => healed, saved: () => saved};
 })();

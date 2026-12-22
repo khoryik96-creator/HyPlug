@@ -77,6 +77,37 @@ test('a fix is used only when it was made for this companion\'s own value (base)
   assert.equal(plain(c.heal().effective({heal: plain(c.b.context.HyplugFind.validHeal(answer({fixed: [reordered]})))})).served['about.name'].fix, FIX);
 });
 
+test('a fix made for HyPlug\'s newer file is used over it; one made for the companion\'s older value is not', async () => {
+  const c = companion({heal: {}});
+  await settle(20);
+  const H = c.heal(), F = c.b.context.HyplugFind;
+  const file = {'company.cardName': ['.newer-name a'], 'company.cardSubtitle': ['.newer-line']};
+  const fix = (key, base, id) => fixOf(key, id, {selectors: ['[data-test-fixed]']}, {selectors: base});
+  const t = plain(H.effective({version: 2, find: file, heal: plain(F.validHeal({heal: {v: 1, fileVersion: 2,
+    fixed: [fix('company.cardName', ['.newer-name a'], FIX), fix('company.cardSubtitle', plain(F.DEFAULTS['company.cardSubtitle']), FIX2)], baseline: []}}))}));
+  assert.deepEqual(Object.keys(t.served), ['company.cardName']);
+  assert.deepEqual(t.find['company.cardSubtitle'], ['.newer-line'], 'the newer file stands where the fix is stale');
+});
+
+test('a recipe is taken only where one element (or a pair) is read; a list of cards takes selectors', async () => {
+  const F = bundlePage('<main></main>').HyplugFind;
+  const kept = plain(F.validHeal(answer({fixed: [fixOf('jobs.card'), fixOf('jobs.card', FIX2, {selectors: ['.job']}), fixOf('company.cardName')]}))).fixed;
+  assert.deepEqual(kept.map(f => [f.key, Object.keys(f.value)[0]]), [['jobs.card', 'selectors'], ['company.cardName', 'recipes']]);
+});
+
+test('one odd card of ten is not the fix\'s fault; most of them falling back is', async () => {
+  const card = (line, n) => `<li class="card">${line}<p class="old">Bluewater Logistics ${n}</p></li>`;
+  const read = odd => {
+    const w = bundlePage(`<main><ul>${Array.from({length: 10}, (_, n) => card(odd(n) ? '' : `<p class="new">Northwind Trading ${n}</p>`, n)).join('')}</ul></main>`);
+    const F = w.HyplugFind;
+    F.use({...F.DEFAULTS, 'company.cardName': ['.old']}, {served: {'company.cardName': {fix: FIX, tier: 'fixed', value: {selectors: ['.new']}}}});
+    for (const el of w.document.querySelectorAll('.card')) assert.ok(F.one(el, 'company.cardName'));
+    return plain(F.take()).fixes;
+  };
+  assert.deepEqual(read(n => n === 4), {[FIX]: 'used'});
+  assert.deepEqual(read(n => n !== 4), {[FIX]: 'fellBack'});
+});
+
 test('what is pressed, scrolled, typed in or sent is never served: not in a generated file (version over 1000), not in a heal block', async () => {
   const w = bundlePage('<main></main>');
   const F = w.HyplugFind;
@@ -254,6 +285,18 @@ test('a sign-in page is said and not counted; a part of the read that broke (whe
   assert.equal(plain(await broken.b.send(check)).result.joined, '2019-04', 'the dates still come back');
   await settle(10);
   assert.deepEqual(broken.told.at(-1).reads, [{read: 'experience', worked: 0, failed: 1}]);
+  // Broken once while LinkedIn drew the page, then read: worked.
+  let rolesAsked = 0;
+  const role = {company_url: 'https://www.linkedin.com/company/northwind-trading/', company_name: 'Northwind Trading', title: 'HR Lead', since: '2025-09'};
+  const once = companion({page: (tab, args) => {
+    if (args.length === 1) return {name: 'Dana Lim', url: profile};
+    if (!rolesAsked++) throw Error('roles broke');
+    return [role];
+  }});
+  await settle(20);
+  const got = plain(await once.b.send({action: 'profile', args: {operation_id: op, url: profile}}));
+  assert.equal(got.result.roles.length, 1);
+  assert.deepEqual(plain(once.pages().counts().reads).experience, {worked: 1, failed: 0});
 });
 
 test('a HyPlug without healing is told exactly as before: the reads\' counts and one failed sample', async () => {

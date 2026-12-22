@@ -8,15 +8,19 @@
  *   places, findcheck.js, findrecipe.js, linkedinfind.js), gives it the table
  *   to use (pagelocations.js), then runs the read.
  * - withTab: opens the page in a tab of ours and polls the read until it
- *   answers. Each read is counted for HyPlug (pagelocations.js). At its end
- *   (1.26.0) the tab says how it found its places (HyplugFind.take) and the
- *   value is checked (readchecks.js): a read that relied on HyPlug's fixes
- *   or a generic recipe and is not right counts as failed and gives nothing;
- *   one that used only the companion's own and is not right is kept,
- *   counted as doubted. A read that failed while it used HyPlug's fixes is
- *   read again with the companion's own (pagefallback.js): if that works,
- *   it counts as worked (doubted when it does not look right) and the
- *   fixes as fallen back from.
+ *   answers. Each read is counted for HyPlug (pagelocations.js). At each poll
+ *   (1.26.0) the tab says how that poll found its places (HyplugFind.take;
+ *   the last one stands, so a page still drawing is never held against a
+ *   fix), a value found by a generic recipe is taken once 3 polls in a row
+ *   give the same (steady: LinkedIn may not have drawn yet what the
+ *   companion's own recipe looks for), and the value is checked
+ *   (readchecks.js): a read that relied on HyPlug's fixes or a generic
+ *   recipe and is not right counts as failed and gives nothing; one that
+ *   used only the companion's own and is not right is kept, counted as
+ *   doubted. A read that failed while it used HyPlug's fixes is read again
+ *   with the companion's own (pagefallback.js): if that works, it counts as
+ *   worked (doubted when it does not look right) and the fixes as fallen
+ *   back from.
  */
 const READER_FILES = ['linkedinwords.js', 'linkedinplaces.js', 'findcheck.js', 'findrecipe.js', 'linkedinfind.js'];
 const NOT_RIGHT = 'LinkedIn showed this page in a way the companion could not read for sure. Nothing was saved; check again.';
@@ -32,7 +36,10 @@ function redrawnError(message) { const e = safeError(message); e.redrawn = true;
 async function injectReader(tabId, file, present, func, args, message) {
   try {
     const [there] = await chrome.scripting.executeScript({target: {tabId}, func: present});
-    if (!there?.result) await chrome.scripting.executeScript({target: {tabId}, files: [...READER_FILES, file]});
+    if (!there?.result) {
+      await globalThis.hyplugPageLocations.sync();
+      await chrome.scripting.executeScript({target: {tabId}, files: [...READER_FILES, file]});
+    }
     await globalThis.hyplugPageLocations.give(tabId, !there?.result);
     const [read] = await chrome.scripting.executeScript({target: {tabId}, func, args});
     return read?.result;
@@ -61,6 +68,18 @@ async function takeFind(tabId) {
   } catch { return NOTHING_TAKEN; }
 }
 
+const RESCUED_READS = 3;
+/** Whether a value has now been read the same RESCUED_READS times in a row (a new one for each tab's read). */
+function steady() {
+  let before = '', same = 0;
+  return value => {
+    const now = JSON.stringify(value);
+    same = now === before ? same + 1 : 1;
+    before = now;
+    return same >= RESCUED_READS;
+  };
+}
+
 /** The page's sample for HyPlug, when one of this kind is wanted for the read (failed: always). */
 async function sampled(op, tabId, kind, sampleKind) {
   const pages = globalThis.hyplugPageLocations;
@@ -87,10 +106,16 @@ async function checkedRead(op, tabId, kind, value, took) {
  * right is kept, counted doubted, unless a generic recipe found it.
  */
 async function fellBack(op, tabId, kind, read, took) {
-  if (!took.served || op.cancelled) return null;
-  const value = await globalThis.hyplugPageFallback.retry(tabId, read, () => op.cancelled);
+  if (!took.served || op?.cancelled) return null;
+  const settled = steady();
+  let again = NOTHING_TAKEN;
+  const value = await globalThis.hyplugPageFallback.retry(tabId, async id => {
+    const v = await read(id);
+    again = await takeFind(id);
+    return again.rescued && v && !v.loading && !settled(v) ? {loading: true} : v;
+  }, () => !!op?.cancelled);
   if (!value) return null;
-  const again = await takeFind(tabId), why = globalThis.hyplugReadChecks.right(kind, value);
+  const why = globalThis.hyplugReadChecks.right(kind, value);
   if (why && again.rescued) return null;
   const sample = why ? await sampled(op, tabId, kind, 'doubted') : null;
   await globalThis.hyplugPageLocations.note(kind, true, sample, {took, result: 'fellBack', rescued: again.rescued, doubted: !!why});
@@ -109,6 +134,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
   owned.set(tab.id, url); (op.tabs ||= new Set()).add(tab.id); await persist();
   if (source) await group(tab.id, source.id);
   const pages = globalThis.hyplugPageLocations, kind = op.read || pages.readOf(url);
+  const settled = steady();
   let scrolls = 0, reads = 0, redraws = 0, last, failed = false, took = null;
   op.readFailed = false;
   try {
@@ -129,8 +155,12 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
           if (redraws++ < REDRAWS) { await pause(300); continue; }
           failed = true; throw safeError('LinkedIn needs you to sign in, or the profile or company could not be confirmed.');
         }
+        took = await takeFind(tab.id); // this poll's own
         if (value && !value.loading) {
-          took = await takeFind(tab.id);
+          if (took.rescued && !settled(value)) {
+            if (++reads >= maxReads) break;
+            await pause(500); continue;
+          }
           // A part of the read that broke (currentRoles) counts it as failed, whatever it gave.
           if (op.readFailed) { await pages.note(kind, false, await sampled(op, tab.id, kind, 'failed'), {took}); return value; }
           const good = await checkedRead(op, tab.id, kind, value, took);
@@ -158,4 +188,4 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
   }
 }
 
-globalThis.hyplugReadTab = {READER_FILES, takeFind, checkedRead, sampled, NOT_RIGHT};
+globalThis.hyplugReadTab = {READER_FILES, takeFind, checkedRead, fellBack, sampled, NOT_RIGHT, RESCUED_READS};

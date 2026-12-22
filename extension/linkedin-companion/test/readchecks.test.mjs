@@ -17,7 +17,8 @@ test('a company\'s About read is right with a name, a number of employees and a 
   assert.equal(right('company_about', {...about, name: 'Overview'}), 'the company name is not a name', 'LinkedIn\'s own heading names no one');
   assert.equal(right('company_about', {...about, name: 'About'}), 'the company name is not a name');
   assert.equal(right('company_about', {...about, name: ''}), 'the company name is not a name');
-  assert.equal(right('company_about', {...about, name: 'One two three four five six seven eight nine ten eleven twelve thirteen'}), 'the company name is not a name');
+  assert.equal(right('company_about', {...about, name: 'Contoh Institute of Freight Forwarders and Customs Brokers in Kuala Lumpur and Selangor'}), '', 'a long name is a name');
+  assert.equal(right('company_about', {...about, name: Array(17).fill('Contoh').join(' ')}), 'the company name is not a name', 'a paragraph is not');
   assert.equal(right('company_about', {...about, size: 'Truck Transportation'}), 'the company size is not a number of employees');
   assert.equal(right('company_about', {...about, website: 'Shah Alam, Selangor'}), 'the website is not a web address');
 });
@@ -32,12 +33,15 @@ test('a people search is right with names that are names, titles that are not th
   assert.equal(right('people_search', {people: [{...people[0], name: 'https://www.linkedin.com/in/dana-lim-a1b2c3/'}]}), 'a name is not a name');
   assert.equal(right('people_search', {people: [{...people[0], name: 'Dana Lim HR Manager at Bluewater Logistics Sdn Bhd'}]}), 'a name is not a name',
     'a whole card is not a name');
+  assert.equal(right('people_search', {people: [{...people[0], name: 'Wan Nur Aisyah binti Wan Ahmad Kamal'}]}), '', 'a long name is a name');
+  assert.equal(right('people_search', {people: [{...people[0], name: 'Dana Lim, SHRM-CP, MBA, CIPD, HRDC, ICF'}]}), '', 'letters after it too');
   assert.equal(right('people_search', {people: [{...people[0], title: 'dana  lim'}]}), 'a title is the name');
   assert.equal(right('people_search', {people: [people[0], {...people[1], url: people[0].url}]}), 'a profile shown twice');
 });
 
 test('a profile, a companies search, job ads and an experience are checked; any other read is taken as right', () => {
   assert.equal(right('profile', {name: 'Dana Lim'}), '');
+  assert.equal(right('profile', {name: 'Wan Nur Aisyah binti Wan Ahmad Kamal'}), '');
   assert.equal(right('profile', {name: 'Show all'}), 'the name is not a name');
   assert.equal(right('company_search', {companies: [{name: 'Northwind Trading', subtitle: 'Wholesale · Kuala Lumpur'}]}), '');
   assert.equal(right('company_search', {companies: [{name: 'Northwind Trading', subtitle: 'Northwind Trading'}]}), "a company's line is its name");

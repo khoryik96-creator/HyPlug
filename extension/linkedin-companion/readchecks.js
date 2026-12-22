@@ -18,6 +18,9 @@
   const linkedins = w => globalThis.HyplugWords.linkedins(w);
   // A name: some words, at least one not LinkedIn's own ("Overview", "About", "Show all" name no one).
   const aName = (v, most) => { const w = words(v); return w.length >= 1 && w.length <= most && w.some(x => !linkedins(x)); };
+  // A person's: 1 to 6 words, or up to 10 with none of LinkedIn's own among them ("Wan Nur Aisyah binti Wan Ahmad Kamal"
+  // is a name, "Dana Lim HR Manager at Bluewater Logistics" a card's words).
+  const personal = v => { const w = words(v); return w.length >= 1 && (w.length <= 6 || (w.length <= 10 && !w.some(x => linkedins(x)))); };
   const URLISH = /https?:\/\/|www\.|linkedin\.com\//i;
   const WEBSITE = /^https?:\/\/\S+$|^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i;
   const DATE = /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/;
@@ -26,7 +29,7 @@
 
   const CHECKS = {
     company_about(v) {
-      if (!aName(v?.name, 12)) return 'the company name is not a name';
+      if (!aName(v?.name, 16)) return 'the company name is not a name';
       if (v.size && !/\d.*employees?/i.test(v.size)) return 'the company size is not a number of employees';
       if (v.website && !WEBSITE.test(String(v.website).trim())) return 'the website is not a web address';
       return '';
@@ -34,14 +37,14 @@
     people_search(v) {
       const urls = new Set();
       for (const p of list(v?.people)) {
-        if (!p || words(p.name).length < 1 || words(p.name).length > 6 || URLISH.test(p.name)) return 'a name is not a name';
+        if (!p || !personal(p.name) || URLISH.test(p.name)) return 'a name is not a name';
         if (p.title && lower(p.title) === lower(p.name)) return 'a title is the name';
         if (urls.has(p.url)) return 'a profile shown twice';
         urls.add(p.url);
       }
       return '';
     },
-    profile: v => (aName(v?.name, 6) ? '' : 'the name is not a name'),
+    profile: v => (aName(v?.name, 10) && personal(v.name) ? '' : 'the name is not a name'),
     company_search(v) {
       for (const c of list(v?.companies)) {
         if (!words(c?.name).length) return 'a company with no name';

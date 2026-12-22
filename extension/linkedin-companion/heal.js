@@ -8,9 +8,11 @@
  *   heal.fileVersion is above the companion's (a pinned place from it only
  *   when no applied fix is in it: its version is FILE_MAX or below); then
  *   each fix HyPlug applied (fixed), unless its place is pinned or unknown,
- *   it was made for another companion's own value (base), or it made a read
- *   fall back here in the last 24 hours (suspended); then a trial, while it
- *   runs and was not dropped. With no heal block: the newer file over the
+ *   it was made for another value (base) than the one used here without it
+ *   (the companion's own, or the newer file's), or it made a read fall back
+ *   here in the last 24 hours (suspended); then a trial, while it runs and
+ *   was not dropped, with the applied fix kept under it (under: tried when
+ *   the trial finds nothing right). With no heal block: the newer file over the
  *   companion's own, as before 1.26.0, a pinned place only from a
  *   developer's file.
  * - stamp: which table, by what it holds ('builtin': the companion's own).
@@ -75,10 +77,13 @@
     const given = Object.fromEntries(Object.entries(saved.find || {}).filter(([key]) => !made || !F.PINNED.includes(key)));
     const find = heal.fileVersion > F.VERSION ? F.merged({version: heal.fileVersion, find: given}, true) : {...F.DEFAULTS};
     const served = {};
+    // The place's value here without the fix, as its base names it.
+    const inUse = key => (Object.hasOwn(F.DEFAULTS, key) ? {selectors: find[key]} : ownValue(key));
     const take = (entry, tier) => {
-      if (F.PINNED.includes(entry.key) || !same(entry.base, ownValue(entry.key)) || (state.suspended[entry.fix] || 0) > now) return;
-      if (tier === 'fixed' && served[entry.key]) return; // the first fix for a place
-      served[entry.key] = {fix: entry.fix, tier, value: entry.value};
+      if (F.PINNED.includes(entry.key) || !same(entry.base, inUse(entry.key)) || (state.suspended[entry.fix] || 0) > now) return;
+      const before = served[entry.key];
+      if (before?.tier === tier) return; // the first for a place
+      served[entry.key] = {fix: entry.fix, tier, value: entry.value, ...(before ? {under: before} : {})};
     };
     for (const entry of heal.fixed || []) take(entry, 'fixed');
     if (running(heal.trial, state, now)) for (const entry of heal.trial.fixed) take(entry, 'trial');

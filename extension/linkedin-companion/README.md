@@ -125,24 +125,27 @@ Industry, then the first paragraph of the part after it": `findrecipe.js`,
 `linkedinplaces.js`): a company's About page (its name, facts and overview), its
 People page's heading, a profile's Experience heading, and each Find HR card's
 first line, profile link, name, title and place. Each recipe is tried in order,
-and what it finds must be the right kind of thing (`findcheck.js`: a name is
-one line of words, never a whole card; "Overview" is never a company's name),
-so a generic last recipe can still read a page LinkedIn redrew, and HyPlug is
-told the read was rescued. HyPlug can serve fixes for single places, as
-selectors or recipes (its answer's `heal` block: checked here, never run as
-code, and never for what is pressed, scrolled, typed in or sent, which stays the
-companion's own: `PINNED`); a fix whose find is not the right kind is ignored
-for the companion's own, and a read that failed with a fix is read again
-without it (`pagefallback.js`; the fix is then left out for 24 hours). A
-trial fix that fails 3 reads in a row is dropped for 6 hours. What a read gave
-is checked too (`readchecks.js`): a read that relied on a fix or a generic
-recipe and does not look right gives nothing and counts as failed; one that
-used only the companion's own is kept, counted as doubted. To a HyPlug with
+and what it finds must be the right kind of thing (`findcheck.js`: a name is one
+line of words, never a whole card; "Overview" is never a company's name), so a
+generic last recipe can still read a page LinkedIn redrew (once the page gave it
+the same 3 times running, so never a part LinkedIn drew before the one looked
+for), and HyPlug is told the read was rescued. HyPlug can serve fixes for single
+places, as selectors or recipes (its answer's `heal` block: checked here, never
+run as code, and never for what is pressed, scrolled, typed in or sent, which
+stays the companion's own: `PINNED`). A place tries HyPlug's trial fix, then its
+applied one, then the companion's own, and a find that is not the right kind is
+passed over for the next. A read that failed, or gave something wrong, with a
+fix is read again in the same tab without any (`pagefallback.js`: company,
+people and profile reads, job searches and job ads; the fix is then left out for
+24 hours). A trial fix that fails 3 reads in a row is dropped for 6 hours. What
+a read gave is checked too (`readchecks.js`): a read that relied on a fix or a
+generic recipe and does not look right gives nothing and counts as failed; one
+that used only the companion's own is kept, counted as doubted. To a HyPlug with
 healing, the companion tells rescued and doubted reads, up to 4 page samples
 (with which node each place found), and how each fix did; to an older one,
 exactly what it told before. A page sample now names no company (`/company/*`),
-marks what is not drawn (`hidden`), and keeps the About page's labels only for
-a HyPlug that takes them (`samplewords.json` `words2`).
+marks what is not drawn (`hidden`), and keeps the About page's labels only for a
+HyPlug that takes them (`samplewords.json` `words2`).
 
 **1.25.2: a company's details are read from LinkedIn's newer About page.**
 That page names the company in its top card's heading, not a page heading, and
@@ -658,7 +661,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   the page locations, read counts, redraws and off switches,
   `test/pagesample.test.mjs`: a failed page's private sample,
   `test/findrecipe.test.mjs`, `test/healing.test.mjs`, `test/readchecks.test.mjs`: recipes, healing and
-  read checks (1.26.0), and
+  read checks, `test/healingtab.test.mjs`: healing with the worker reading a real page (`test/livetab.mjs`;
+  1.26.0), and
   `test/importjob.test.mjs`: Put on a job (all with `node --test`, part of
   `task test:web`).
 
