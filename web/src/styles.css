@@ -2134,7 +2134,9 @@ td > .doc-btn { white-space: nowrap; }
 .action-menu > button.status-menu.published { border-color: #bbf7d0; }
 .action-menu > button.status-menu:hover:not(:disabled) { border-color: currentColor; filter: brightness(0.98); }
 .status-menu-list { left: 0; right: auto; min-width: 17rem; }
-.posting-card-name { display: grid; gap: 0.2rem; min-width: 0; }
+.posting-card-name { display: grid; gap: 0.2rem; min-width: 0; flex: 1 1 16rem; }
+/* An ad not on the careers page: its Publish at the right of its name (under it on a phone). */
+.posting-publish { flex: none; min-height: 0; padding: 0.35rem 0.85rem; font-size: 0.85rem; }
 /* A job ad's choice of version (Blind, Original, Both) at the right of the AI's rewrite line. */
 .posting-tools { margin-left: auto; gap: 0.5rem; align-items: center; flex-wrap: nowrap; }
 .posting-tools-row { margin-bottom: 0.5rem; gap: 0.5rem; }
