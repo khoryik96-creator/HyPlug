@@ -42,7 +42,7 @@ describe("the companion's asks", () => {
       ? { user: { id: "usr_aina" }, permissions: ["candidates:read"] } : { items: [], nextCursor: null }))) as never);
     const stop = answerCompanionFiles(new QueryClient());
     expect(await ask({ step: "importCheck", from: "linkedin", linkedinUrl: "https://www.linkedin.com/in/ana-lim-example" }))
-      .toEqual({ error: "Your role cannot import CVs in HyPlug." });
+      .toEqual({ error: "Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs)." });
     // A LinkedIn import needs its profile; a job is never a LinkedIn import; a WhatsApp file needs its chat.
     expect(await ask({ step: "import", what: "cv", from: "linkedin", file })).toBeUndefined();
     expect(await ask({ step: "import", what: "job", from: "linkedin", linkedinUrl: "https://www.linkedin.com/in/ana-lim-example", file })).toBeUndefined();
@@ -56,7 +56,7 @@ describe("the companion's asks", () => {
       ? { user: { id: "usr_aina" }, permissions: [] } : {}))) as never);
     const stop = answerCompanionFiles(new QueryClient());
     expect(await ask({ step: "import", what: "cv", from: "linkedin", linkedinUrl: "https://www.linkedin.com/in/ana-lim-example", file }))
-      .toEqual({ error: "Your role cannot import CVs in HyPlug." });
+      .toEqual({ error: "Your role can't import CVs. An admin can allow it in Settings › Roles & access (Import CVs)." });
     expect(await ask({ step: "import", what: "cv", from: "linkedin", linkedinUrl: "https://www.linkedin.com/company/maju", file }))
       .toEqual({ error: "This is not a person's LinkedIn profile." });
     stop();

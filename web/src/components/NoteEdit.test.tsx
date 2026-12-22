@@ -21,7 +21,7 @@ const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ tid: "tnt_1", sub, j
 const TEAM = [{ id: ME, name: "Aina Zulkifli", seesSensitive: true }, { id: BEN, name: "Ben Lee", seesSensitive: true }, { id: FARAH, name: "Farah Aziz", seesSensitive: true }];
 const candidateId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7";
-const WRITE: Permission[] = ["notes:read", "notes:create"];
+const WRITE: Permission[] = ["notes:read", "notes:create", "notes:update", "notes:delete"]; // a recruiter by default
 
 function noteOf(over: Partial<Note>): Note {
   return { id: "note_01upd", subjectType: "candidate", subjectId: candidateId, kind: "general", body: "x", sensitive: false,
@@ -217,7 +217,7 @@ describe("editing a note", () => {
     expect(within(reader).queryByRole("button", { name: "Edit" }), "only who may write notes edits").toBeNull();
   });
 
-  it("offers Edit only to the writer, or an owner or admin, and never on a kept call or WhatsApp messages", async () => {
+  it("offers Edit only to the writer, or a role that edits anyone's (Edit anyone's notes), and never on a kept call or WhatsApp messages", async () => {
     const theirs = noteOf({ authorId: BEN, authorName: "Ben Lee", body: "Ben's note" });
     serve([theirs]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
@@ -226,15 +226,15 @@ describe("editing a note", () => {
     expect(within(reader).queryByRole("button", { name: "Edit" }), "someone else's").toBeNull();
     cleanup();
 
-    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={[...WRITE, "notes:manage"]} />);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={[...WRITE, "notes.any:update"]} />);
     reader = await screen.findByRole("article", { name: "Note" });
-    expect(await within(reader).findByRole("button", { name: "Edit" }), "an owner or admin: anyone's").toBeTruthy();
+    expect(await within(reader).findByRole("button", { name: "Edit" }), "Edit anyone's notes").toBeTruthy();
     cleanup();
 
     for (const kind of ["transcript", "whatsapp"] as const) {
       vi.restoreAllMocks();
       serve([noteOf({ kind, body: "Kept as it was", sensitive: kind === "transcript" })]);
-      renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={[...WRITE, "notes:manage", "notes.sensitive:read"]} />);
+      renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={[...WRITE, "notes.any:update", "notes.sensitive:read"]} />);
       reader = await screen.findByRole("article", { name: "Note" });
       await within(reader).findByText("Kept as it was");
       expect(within(reader).queryByRole("button", { name: "Edit" }), kind).toBeNull();

@@ -24,6 +24,11 @@ number is not the top one here.
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
 - Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there, so you can decide which buckets to tick before Make live.
 
+## 1.253.12
+
+- Recruiters can edit their own call notes again, with no endless loading, and Import CV from WhatsApp, LinkedIn, Outlook or Bola works for a role that can't see the company's dropdowns. If your role isn't allowed something, HyPlug now says which permission to ask an admin for.
+- In Settings › Roles & access, Edit notes and Delete notes are now separate ticks, for your own notes and for anyone's. Roles keep what they could do; Delete now shows on your own notes too, so untick Delete notes for a role that shouldn't. Every group has a plain heading (Import CVs: CV imports).
+
 ## 1.253.8
 
 - Publish on careers page is a button on a job ad's card again, for an ad that is not up yet. (It had moved into the ad's Draft label, where it was hard to find; it is still there too.)

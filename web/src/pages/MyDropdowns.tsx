@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { type Fav, countryGroups, useFavourites } from "../components/favourites";
 import { type Category, categoryMatches, useIndustries } from "../components/IndustryPicker";
+import { refusedText } from "../components/refused";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { countryName, regionName } from "../labels";
 
@@ -78,7 +79,8 @@ function WordList({ list, title, fav, clear }: {
   return (
     <section className="panel fav-section" aria-label={title}>
       <SectionHead title={title} count={fav.list.filter(listed).length} clear={fav.list.length > 0 ? clear : undefined} />
-      {words.length === 0 ? <p className="muted small">The list is empty (Settings › Dropdowns &amp; categories).</p> : (
+      {fs.failed ? <p className="muted small">{refusedText(fs.error) ?? "The company's list did not load. Reload the page to try again."}</p>
+        : words.length === 0 ? <p className="muted small">The list is empty (Settings › Dropdowns &amp; categories).</p> : (
         <div className="fav-switches">
           {words.map((w) => <FavSwitch key={w} fav={fav} value={w} label={w} />)}
           {gone.map((w) => <FavSwitch key={w} fav={fav} value={w} label={`${w} (no longer in the list)`} />)}

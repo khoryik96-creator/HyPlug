@@ -1,5 +1,6 @@
-// Deleting a note (1.127.0): an owner or admin (notes:manage) may delete any
-// note on a record, a call's notes too (a call's whole recording is its own,
+// Deleting a note (1.127.0): your own with Delete notes (notes:delete), and
+// anyone's with Delete anyone's notes too (notes.any:delete; owners and admins
+// by default), a call's notes too (a call's whole recording is its own,
 // sensitive note, deleted on its own). Asked first: it cannot be undone. The
 // record's Activity says it was deleted (never what it said). The call no
 // longer counts on the dashboard and in reports (a screening call's own

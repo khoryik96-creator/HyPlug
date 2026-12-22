@@ -8,7 +8,7 @@ import { api, type Note, type Permission, unwrap } from "../api/client";
 import { notesKey, screeningCallsKey } from "../api/keys";
 import { myUserId } from "./AttendeePicker";
 import { CallQA } from "./callLines";
-import { editedLine, mayEdit } from "./noteEditing";
+import { editedLine, mayEdit, refusedTip } from "./noteEditing";
 import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
@@ -48,12 +48,7 @@ export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidate
                   {c.salaryRecorded && <span className="badge placed">Salary updated</span>}
                   {note?.sensitive && <span className="muted small"> · 🔒 sensitive</span>}
                 </summary>
-                {note && (note.editedAt || (onEdit && mayEdit(note, me, permissions))) && (
-                  <p className="muted small call-edited">
-                    {editedLine(note)}
-                    {onEdit && mayEdit(note, me, permissions) && <button type="button" className="link" onClick={() => { onEdit(note); }}>Edit the call&apos;s notes</button>}
-                  </p>
-                )}
+                {note && <CallEditLine note={note} me={me} permissions={permissions} onEdit={onEdit} />}
                 {note ? <CallQA body={note.body} />
                   : <p className="muted small">{c.noteId ? "The note is hidden for your role." : "No notes were written on this call."}</p>}
                 {permissions.includes("candidates.compensation:read") && c.salarySnapshot && <ScreeningSalarySnapshot value={c.salarySnapshot} />}
@@ -63,5 +58,24 @@ export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidate
         })}
       </ol>
     </section>
+  );
+}
+
+/**
+ * Under a call: when its notes were edited, and "Edit the call's notes" (1.156.0). Their own call in a role
+ * without Edit notes says so plainly, naming the permission in Roles & access, instead (it opened an editor
+ * that said Loading… for ever).
+ */
+function CallEditLine({ note, me, permissions, onEdit }: { note: Note; me: string | null; permissions: Permission[]; onEdit?: (note: Note) => void }) {
+  const may = onEdit !== undefined && mayEdit(note, me, permissions);
+  const refused = onEdit ? refusedTip("edit", note, me, permissions) : null;
+  const edited = editedLine(note);
+  if (!edited && !may && !refused) return null;
+  return (
+    <p className="muted small call-edited">
+      {edited}
+      {may && <button type="button" className="link" onClick={() => { onEdit(note); }}>Edit the call&apos;s notes</button>}
+      {refused && <span className="call-edit-refused">{refused}</span>}
+    </p>
   );
 }
