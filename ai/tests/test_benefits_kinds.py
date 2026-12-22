@@ -143,6 +143,9 @@ def test_what_a_fact_is_of_is_known_by_its_name() -> None:
     assert kinds.dental("Dental: RM 300 (outpatient clinics)")
     assert not kinds.dental("Outpatient, dental included: RM 900")
     assert kinds.statutory("EPF: 13%")
+    assert kinds.statutory("401(k)")
+    assert kinds.statutory("Caruman Wang Simpanan Pekerja (KWSP) and SOCSO")
+    assert kinds.other_leave("holidays gazetted by the state")
     assert not kinds.statutory("Premium by pension: RM 30")
     assert not kinds.pay("Rest day work paid at 2 times basic pay, RM 200")
 

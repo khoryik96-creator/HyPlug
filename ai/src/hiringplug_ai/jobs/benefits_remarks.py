@@ -14,6 +14,7 @@ from .benefits_parts import JOIN, label, parts, unlabelled, within, words
 
 _GRADE_NAMED = re.compile(r"\s*\(([^()]{1,60})\)\s*$")  # "max 18 days (Executive)"
 _SHARED_OUT = re.compile(r"\s*([^()]+?)\s*\(([^()]{1,120})\)\s*(?:[,/]|\band\b|$)")  # one of "A (G1), B (G2)"
+_CODES = re.compile(r"\s*\([^()]*\)\s*$")  # "Manager (M1-M2)" is "Manager" in a sentence
 _ALL_GRADES = re.compile(r"\b(?:all|every|each)\s+(?:grades?|staff|employees)\b", re.IGNORECASE)
 _FIGURE = re.compile(r"\d+(?:[.,]\d+)*")
 _NO_NAME = re.compile(  # of a value, naming no benefit: "14 to 18 days, by grade" only sums the grades up
@@ -36,25 +37,36 @@ def named_grades(name: str, grades: list[str]) -> list[str]:
     return hits if len(hits) == 1 else []
 
 
-def unsaid(value: str, grades: list[str], grade_values: list[str], name: str) -> str | None:
+def _without_grades(part: str, grades: list[str]) -> tuple[str, list[str]]:
+    """A part without the grades it names ("Manager" for "Manager (M1-M2)"), and those grades."""
+    bare, found = _ALL_GRADES.sub(" ", part), []
+    for g in sorted(grades, key=len, reverse=True):  # "Senior Manager" before "Manager"
+        short = _CODES.sub("", g)
+        names = [re.escape(n) for n in (g, short) if n == g or len(n) >= 3]
+        bare, n = re.subn(rf"(?<!\w)(?:{'|'.join(names)})(?!\w)", " ", bare, flags=re.IGNORECASE)
+        found += [g] if n else []
+    return bare, found
+
+
+def unsaid(value: str, grades: list[str], own: dict[str, str], name: str) -> str | None:
     """The parts of a value written beside values per grade that no grade's value says (what every
     grade shares, say); None when it only sums them up ("14 days (Executive) / 18 days (Manager)").
-    What is of one grade keeps the name of what it is of: "Exam leave: not eligible (Manager)"."""
-    said = " ; ".join(grade_values)
-    numbers, known = numbers_in(said), {*words(said), *words(name)}
+    What is of one grade must be in that grade's own value, and keeps the name of what it is of:
+    "Exam leave: not eligible (Manager)"."""
+    everyone = " ; ".join(own.values())
     kept: list[str] = []
     under: str | None = None  # the benefit the parts before were of
     for part in parts(value):
         under = label(part) or under
-        bare = _ALL_GRADES.sub(" ", part)
-        for g in sorted(grades, key=len, reverse=True):  # "(E1-E3)" is no figure of the benefit
-            bare = re.sub(re.escape(g), " ", bare, flags=re.IGNORECASE)
         end = _GRADE_NAMED.search(part)
         whose = named_grades(end.group(1), grades) if end is not None else []
-        if whose:  # "(Manager)" for the grade "Manager (M1-M2)"
-            bare = _GRADE_NAMED.sub(" ", bare)
-        named = [w for w in words(bare) if len(w) >= 3 and not w[0].isdigit() and not _NO_NAME.fullmatch(w)]
-        if numbers_in(bare) <= numbers and all(w in known for w in named):
+        rest = _GRADE_NAMED.sub(" ", part) if whose else part  # "(Manager)" for "Manager (M1-M2)"
+        bare, named = _without_grades(rest, grades)  # "(E1-E3)" is no figure of the benefit
+        only = {*whose, *named}
+        said = own.get(next(iter(only)), "") if len(only) == 1 else everyone
+        known = {*words(said), *words(name)}
+        told = [w for w in words(bare) if len(w) >= 3 and not w[0].isdigit() and not _NO_NAME.fullmatch(w)]
+        if numbers_in(bare) <= numbers_in(said) and all(w in known for w in told):
             continue
         of_one = len(whose) == 1 and label(part) is None and under is not None
         kept.append(f"{under}: {part}" if of_one else part)

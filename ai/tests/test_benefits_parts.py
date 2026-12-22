@@ -58,3 +58,14 @@ def test_a_name_may_have_words_in_brackets() -> None:
     assert label("Executive (E1-E3): 14 days") == "Executive (E1-E3)"
     assert label("RM 300 (single): see (a) below") is not None
     assert label("Medical cover (family") is None
+
+
+def test_the_same_condition_of_two_covers_is_kept_under_both() -> None:
+    said = (
+        "Medical: panel clinics; eligible on the first day of work; Disability: 90 days' wait; "
+        "eligible on the first day of work, and ending on the last"
+    )
+    assert joined([said]) == said
+    assert joined(["Health insurance; Health insurance, panel clinics only"]) == (
+        "Health insurance, panel clinics only"
+    )

@@ -158,12 +158,12 @@ def _benefit(key: str, name: str, entries: list[dict[str, Any]], grades: list[st
             value = joined(loose)
         else:
             remark = joined([*loose, remark or ""])
+    own = {x["grade"]: x["value"] for x in by_grade}
     if by_grade and value is not None:  # the form keeps a value per grade or a value: kept in the remarks
         if not (remark and within(value, remark)):
-            shared = unsaid(value, grades, [x["value"] for x in by_grade], name)
+            shared = unsaid(value, grades, own, name)
             remark = joined([shared or "", remark or ""])
         value = None
-    own = {x["grade"]: x["value"] for x in by_grade}
     remark = without_repeats(remark, value, own)
     if value is None and remark is None and not by_grade:
         return None

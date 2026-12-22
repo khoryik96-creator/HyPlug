@@ -39,7 +39,7 @@ _ACCOUNT = re.compile(
 _OTHER_LEAVE = re.compile(  # "Holiday entitlement: 25 days" is annual leave: only public holidays are other
     r"(?:paid\s+|unpaid\s+)?(?:unpaid|sick|medical|hospitali[sz]ation|maternity|paternity|parental|childcare|"
     r"marriage|compassionate|bereavement|birthday|study|exam|sabbatical|volunteer|replacement|"
-    r"public\s+holidays?)\b",
+    r"public\s+holidays?|holidays?\s+gazetted|gazetted\s+holidays?)\b",
     _I,
 )
 _PAID_ILL = re.compile(  # money for days ill, from an insurance: a cover, no leave
@@ -88,7 +88,8 @@ def dental(part: str) -> bool:
 
 
 def statutory(part: str) -> bool:
-    return bool(_STATUTORY.search(_GOES_BY.sub("", name_of(part)))) and not _COVER.search(part)
+    name = label(part) or part[:_HEAD]  # with its brackets: "Provident fund (EPF)", "401(k)"
+    return bool(_STATUTORY.search(_GOES_BY.sub("", name))) and not _COVER.search(part)
 
 
 def annual(part: str) -> bool:

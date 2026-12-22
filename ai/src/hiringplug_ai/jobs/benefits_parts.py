@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 JOIN = "; "
+NAME_WORDS = 4  # at most, of a name before a comma: more is a sentence
 _WORDS = re.compile(r"[^\W\d_]+|\d+(?:[.,]\d+)*")
 _LABEL = re.compile(  # "Dental: ...", "Executive (E1-E3): ...", "[Plan A] ..."
     r"^\[?((?:[^:;()\[\]]|\([^()]{0,60}\)){1,80})[:\]]\s*(?=\S)"
@@ -65,6 +66,13 @@ def unlabelled(part: str) -> str:
     return part[m.end() :] if m else part
 
 
+def _name_before_comma(fact: str) -> str:
+    """The name a fact starts with, if it does: "eligible on the first day, and ..." starts with none, and
+    the same condition of another cover stays."""
+    name, comma, _ = fact.partition(",")
+    return name if comma and name[:1].isupper() and len(words(name)) <= NAME_WORDS else ""
+
+
 def joined(pieces: list[str]) -> str | None:
     """The pieces joined by "; ", without one an earlier piece already says whole."""
     out: list[str] = []
@@ -74,7 +82,7 @@ def joined(pieces: list[str]) -> str | None:
     text = JOIN.join(out)
     facts = parts(text)
     # "Health insurance" beside "Health insurance: ..." or "Health insurance, panel clinics only"
-    names = {(label(f) or (f.split(",")[0] if "," in f else "")).lower() for f in facts}
+    names = {(label(f) or _name_before_comma(f)).lower() for f in facts}
     if any(f.lower() in names for f in facts):
         text = JOIN.join(f for f in facts if f.lower() not in names)
     return text or None

@@ -36,6 +36,33 @@ def test_a_summing_up_of_the_grades_is_no_benefit_of_its_own() -> None:
     assert got == {"annual_leave": "Executive: 14 days / Manager: 18 days"}
 
 
+def test_a_summing_up_by_the_grades_short_names_says_nothing_new() -> None:
+    # "Executive" for "Executive (E1-E3)": every limit stood a second time in the remarks.
+    cover = graded(
+        "GHS annual limit: RM 50,000 (Executive) / RM 80,000 (Senior Manager); GTL: Executive RM 300; "
+        "Senior Manager RM 500",
+        None,
+        **{
+            "Executive (E1-E3)": "GHS annual limit: RM 50,000; GTL: RM 300",
+            "Senior Manager (S1-S2)": "GHS annual limit: RM 80,000; GTL: RM 500",
+        },
+    )
+    got = read("", {"medical": cover}, grades=["Executive (E1-E3)", "Senior Manager (S1-S2)"])
+    [row] = got["benefits"]
+    assert row["remarks"] is None
+
+
+def test_what_is_said_of_one_grade_stays_when_only_another_grades_value_says_it() -> None:
+    parking = graded(
+        "Parking: RM 200 for the Manager",
+        None,
+        Manager="Car allowance: RM 900",
+        Director="Car allowance: RM 1,600; Parking: RM 200",
+    )
+    [row] = read("", {"special": parking}, grades=["Manager", "Director"])["benefits"]
+    assert row["remarks"] == "Parking: RM 200 for the Manager"
+
+
 def test_what_one_grade_does_not_get_still_says_of_what() -> None:
     # "not eligible (Senior Manager)" stood on the whole row, beside the Senior Manager's days.
     leave = graded(
