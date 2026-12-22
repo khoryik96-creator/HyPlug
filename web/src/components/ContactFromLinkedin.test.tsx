@@ -110,7 +110,7 @@ describe("a new contact from LinkedIn", () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ suggestion: { email: "farah.aziz@majubank.my", pattern: "first.last", matches: 3, of: 3 } }));
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({}));
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/linkedin-checks"
-      ? { companyUrl: page, checks: [{ id: "lic_1", contactId: "ct_9", contactName: "Farah", profileUrl: "https://www.linkedin.com/in/farah-aziz" }], skipped: [] }
+      ? { companyId: "comp_1", companyUrl: page, checks: [{ id: "lic_1", contactId: "ct_9", contactName: "Farah", profileUrl: "https://www.linkedin.com/in/farah-aziz" }], skipped: [] }
       : {}))) as never);
     vi.spyOn(companion, "companionCall").mockImplementation(((action: string) => Promise.resolve(action === "companyId"
       ? { company_id: "123" }

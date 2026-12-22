@@ -20,7 +20,7 @@ function companion(answer: (action: string, args: Record<string, unknown>) => { 
 }
 
 const started = {
-  companyUrl: "https://www.linkedin.com/company/maju-logistik/", companyName: "Maju Logistik Sdn Bhd",
+  companyId: "comp_1", companyUrl: "https://www.linkedin.com/company/maju-logistik/", companyName: "Maju Logistik Sdn Bhd",
   checks: [
     { id: "clc_01jbz6w0m0k8q9x2r3s4t5v6w1", contactId: "cont_ana", contactName: "Ana Lim", profileUrl: "https://www.linkedin.com/in/ana" },
     { id: "clc_01jbz6w0m0k8q9x2r3s4t5v6w2", contactId: "cont_wei", contactName: "Wei", profileUrl: "https://www.linkedin.com/in/wei" },
@@ -29,6 +29,21 @@ const started = {
 };
 
 describe("checking employment on LinkedIn", () => {
+  it("starts from LinkedIn's number for the company when HyPlug keeps it: its page is not opened (1.254.3)", async () => {
+    const asked = companion((action, args) => (action === "employment"
+      ? { result: { url: args.url, company_url: args.company_url, company_id: args.company_id, joined: "2019-04", left: "", current: true } } : { error: `unexpected ${action}` }));
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ kept: { companyUrl: started.companyUrl, linkedinCompanyId: "123456", linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
+    vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/linkedin-checks" ? { ...started, checks: [started.checks[0]], skipped: [] }
+      : { id: "clc_x", contactId: "cont_ana", status: "observed", joined: "2019-04", left: null, current: true, markedLeft: false, movedTo: [], error: null,
+        createdAt: "2026-11-14T00:00:00Z", checkedAt: "2026-11-14T00:00:00Z" }))) as never);
+    renderWithClient(<LinkedinChecks companyId="comp_1" />);
+    await new Promise((r) => setTimeout(r, 50));
+    fireEvent.click(screen.getByRole("button", { name: "Check employment on LinkedIn" }));
+    await waitFor(() => { expect(asked.map((a) => a.action)).toEqual(["employment"]); });
+    expect(asked[0]?.args).toMatchObject({ company_id: "123456", company_url: started.companyUrl });
+    expect(get).toHaveBeenCalledWith("/v1/companies/{companyId}/linkedin-number", { params: { path: { companyId: "comp_1" } } });
+  });
+
   it("reads each contact's profile in this browser and saves what it shows", async () => {
     const asked = companion((action, args) => {
       if (action === "companyId") return { result: { company_url: args.company_url, company_id: "123456" } };

@@ -5,6 +5,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { contactKey, contactsKey } from "../api/keys";
 import { companionCall, operationId, useCompanion } from "../companion";
 import { formatWhen, linkedinDates } from "../labels";
+import { companyNumber } from "./companyNumber";
 import { ErrorMessage } from "./ErrorMessage";
 import { JobsNeedingContact, LeaverMoves } from "./FollowLeaver";
 
@@ -72,9 +73,10 @@ export function useLinkedinChecks({ companyId, contactId, label = "Check employm
       setRecent(started.skipped.filter((s) => s.reason === "recent").length);
       if (started.checks.length === 0) return;
       token.operation = operationId();
-      const company = await companionCall<{ company_id: string; company_name?: string }>("companyId", { operation_id: token.operation, company_url: started.companyUrl });
+      const company = await companyNumber({ companyId: started.companyId, linkedinUrl: started.companyUrl, run: token });
+      if (!company) return; // stopped
       // A role typed in on LinkedIn may match by name: the company's in HyPlug, or its page's.
-      const names = [started.companyName, company.company_name ?? ""].filter(Boolean);
+      const names = [started.companyName, company.name].filter(Boolean);
       for (const check of started.checks) {
         if (stopped()) break;
         token.operation = check.id;
@@ -82,7 +84,7 @@ export function useLinkedinChecks({ companyId, contactId, label = "Check employm
         let body: Schemas["ContactLinkedinCheckAnswer"];
         try {
           const read = await companionCall<Read>("employment", {
-            operation_id: check.id, url: check.profileUrl, company_url: started.companyUrl, company_id: company.company_id, company_names: names,
+            operation_id: check.id, url: check.profileUrl, company_url: started.companyUrl, company_id: company.id, company_names: names,
           });
           body = { profileUrl: read.url, companyUrl: read.company_url, linkedinCompanyId: read.company_id, joined: read.joined, left: read.left, current: read.current,
             ...(read.matched_by_name ? { matchedByName: true } : {}) };

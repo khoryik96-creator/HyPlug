@@ -1,11 +1,16 @@
-// Find HR's start and its LinkedIn page (1.240.0). Find HR searches LinkedIn by
+// Find HR's start and its LinkedIn page (1.240.0), and what it offers when it
+// found nobody (1.254.3). Find HR searches LinkedIn by
 // the company's own LinkedIn page (LinkedIn's number for the company, read
 // from it), never by typing its name: without a saved page it asks for one,
-// saying why, and can save it right there. Once "Find HR people" is pressed
-// the page says what it is doing (opening the company's LinkedIn page, with
-// the seconds and a Stop) until the search starts or a message says why not.
-import type { Company } from "../api/client";
+// saying why, and can save it right there. When "Find HR people" has to open
+// the company's LinkedIn page (LinkedIn's number for it is not kept yet), the
+// page says so, with the seconds and a Stop, until the search starts or a
+// message says why not.
+import { useQuery } from "@tanstack/react-query";
+
+import type { Company, Schemas } from "../api/client";
 import { companionAtLeast } from "../companion";
+import { keptNumber } from "./companyNumber";
 import { CompanyLinkedin } from "./LeadCompanyLinkedin";
 
 /** The companion that searches by the company's LinkedIn page alone, whatever LinkedIn's filter bar names it. */
@@ -45,4 +50,17 @@ export function FindHRByPageNote({ version }: { version: string | null }) {
       company LinkedIn names differently no longer stops the search.
     </p>
   );
+}
+
+/**
+ * A search that found nobody. When it used a number kept from before (not read from the company's LinkedIn page just
+ * for it, nor read there again since), it offers to read the page again and search once more with what it says.
+ */
+export function FindHRNobody({ scan, page, canCheck, onAgain }: { scan: Schemas["HrScan"]; page: string; canCheck: boolean; onAgain: () => void }) {
+  const kept = useQuery({ queryKey: ["linkedin-number", scan.companyId, page, scan.startedAt], queryFn: () => keptNumber(scan.companyId, page), enabled: canCheck });
+  if (kept.isLoading) return null;
+  const n = canCheck ? kept.data : null;
+  const readForIt = n?.linkedinCompanyId === scan.linkedinCompanyId && Date.parse(n.readAt) > Date.parse(scan.startedAt) - 60_000;
+  if (!n || readForIt) return <p className="muted">LinkedIn showed no one with these job titles here.</p>;
+  return <p className="hr-nobody">Nobody found. <button type="button" className="doc-btn" onClick={onAgain}>Check the company&apos;s LinkedIn page again</button></p>;
 }

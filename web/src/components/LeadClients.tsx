@@ -85,7 +85,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
   useEffect(() => () => { if (walk.current) walk.current.stopped = true; }, []); // leaving the page stops the pull
 
   const list = (companies.data ?? []).filter((c) => (!onlyFollowed || followed.has(c.id)) && c.name.toLowerCase().includes(q.trim().toLowerCase()));
-  const pullable = (c: Company) => followed.has(c.id) && (!!c.linkedinUrl || !!followed.get(c.id)?.linkedinCompanyId);
+  const pullable = (c: Company) => followed.has(c.id) && !!c.linkedinUrl;
   // Until ticked here: the first 15 followed companies that can be pulled.
   const ticked = new Set(ticks ?? (companies.data ?? []).filter(pullable).slice(0, MAX_PULL).map((c) => c.id));
   const toPull = (companies.data ?? []).filter((c) => ticked.has(c.id) && pullable(c));
@@ -103,18 +103,21 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
     await queryClient.invalidateQueries({ queryKey: followsKey });
   };
 
-  const pull = async () => {
-    const byUrl = new Map<string, JobRow & { client: string }>();
+  // again: these, which LinkedIn showed no job of, once more with their LinkedIn pages read again; the jobs of the rest stay.
+  const pull = async (again: ClientCompany[] | null = null) => {
+    const byUrl = new Map((again ? rows : []).map((r) => [r.url, r]));
+    const before = again ? result : null;
     const w: Walk = { operation: operationId(), pages, stopped: false, found: () => byUrl.size, onJobs: () => undefined, onProgress: () => undefined };
     walk.current = w;
-    setRunning(true); setResult(null); setRows([]); setKnown(new Map()); setProblem(null);
+    setRunning(true); setResult(null); setProblem(null);
+    if (!again) { setRows([]); setKnown(new Map()); }
     const out = await pullClients({
-      companies: toPull.map((c): ClientCompany => ({ id: c.id, name: c.name, linkedinUrl: c.linkedinUrl })), follows: followed, pages, walk: w,
+      companies: again ?? toPull.map((c): ClientCompany => ({ id: c.id, name: c.name, linkedinUrl: c.linkedinUrl })), pages, walk: w, again: again !== null,
       onJobs: (jobs, company) => { for (const j of jobs) if (!byUrl.has(j.url)) byUrl.set(j.url, { ...j, client: company.name }); setRows([...byUrl.values()]); },
       onStep: setStep,
     });
     if (walk.current === w) walk.current = null;
-    setRunning(false); setStep(null); setResult(out);
+    setRunning(false); setStep(null); setResult(before ? { ...out, done: [...new Set([...before.done, ...out.done])], failed: [...before.failed, ...out.failed] } : out);
     void queryClient.invalidateQueries({ queryKey: followsKey });
     try {
       const found = [...byUrl.values()];
@@ -173,7 +176,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
                     onChange={(e) => { tick(c.id, e.target.checked); }} />}</td>
                   <td><a href={`#/companies/${c.id}`}>{c.name}</a></td>
                   <td className="small">{c.category ? fs.label("company_category", c.category) : ""}</td>
-                  <td className="small">{c.linkedinUrl || f?.linkedinCompanyId ? "✓" : <a href={`#/companies/${c.id}`} className="muted">No LinkedIn page</a>}</td>
+                  <td className="small">{c.linkedinUrl ? "✓" : <a href={`#/companies/${c.id}`} className="muted">No LinkedIn page</a>}</td>
                   <td className="small muted">{f?.lastPulledAt ? formatDay(f.lastPulledAt.slice(0, 10)) : ""}</td>
                   <td>{canManage && (
                     <button type="button" className={f ? "doc-btn on" : "doc-btn"} aria-pressed={!!f} disabled={running} onClick={() => { void follow(c, !f); }}>
@@ -213,6 +216,8 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
         <div className="li-progress done" role="status">
           <p>{result.stopped ? "Stopped. " : ""}Pulled {result.done.length} {result.done.length === 1 ? "company" : "companies"}: {rows.length} {rows.length === 1 ? "job" : "jobs"}.</p>
           {result.failed.map((f) => <p key={f.company} className="error">{f.company}: {f.why}</p>)}
+          {result.nothing.length > 0 && <p>No jobs found at {result.nothing.map((c) => c.name).join(", ")}. <button type="button" className="doc-btn" disabled={running || !ready}
+            onClick={() => { void pull(result.nothing); }}>Check {result.nothing.length === 1 ? "its LinkedIn page" : "their LinkedIn pages"} again</button></p>}
           {result.unrecorded.length > 0 && <p className="muted small">When {result.unrecorded.join(", ")} {result.unrecorded.length === 1 ? "was" : "were"} pulled could not be kept: the jobs are below.</p>}
         </div>
       )}

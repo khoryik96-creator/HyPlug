@@ -82,6 +82,7 @@ describe("Leads › Clients (1.168.0)", () => {
       return { error: `unexpected ${action}` };
     }, "1.18.1");
     stopCompanion = fake.stop;
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { items?: { url: string }[] } }) => Promise.resolve(ok(
       path === "/v1/job-leads/known" ? { items: (init.body.items ?? []).map(() => ({ jobLeadId: null, by: null })) }
         : path === "/v1/job-leads/capture-batch" ? { items: (init.body.items ?? []).map((_, n) => ({ jobLeadId: `lead_new_${String(n)}`, created: true, already: null })), created: 1, already: 0 }
@@ -99,12 +100,54 @@ describe("Leads › Clients (1.168.0)", () => {
       .toMatchObject({ company_url: "https://www.linkedin.com/company/maju-foods/" });
     expect(fake.asked.find((a) => a.action === "jobSearchBegin")?.args).toMatchObject({ use_open: false, query: "", company_id: "1234567", max_pages: 2 });
     const pulled = post.mock.calls.findIndex((c) => c[0] === "/v1/lead-follows/{companyId}/pulled");
-    expect(sentBody(post, pulled), "LinkedIn's number kept for the next pull").toEqual({ linkedinCompanyId: "1234567" });
+    expect(sentBody(post, pulled)).toEqual({});
+    expect(put.mock.calls, "LinkedIn's number kept for everyone (1.254.3)").toEqual([["/v1/companies/{companyId}/linkedin-number", {
+      params: { path: { companyId: maju.id } }, body: { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "1234567" } }]]);
 
     const list = screen.getByRole("region", { name: "Jobs found on LinkedIn" });
     fireEvent.click(await within(list).findByRole("checkbox", { name: "Pick HR Lead at Maju Foods Bhd" }));
     fireEvent.click(within(list).getByRole("button", { name: "Save selected (1)" }));
     expect(await within(list).findByText("Saved 1.")).toBeTruthy();
+  });
+
+  it("offers to check a company's LinkedIn page again when its kept number showed no job, and keeps the rest (1.254.3)", async () => {
+    const withPage = company(sinar.id, "Sinar Kapital", "vip_client", "https://www.linkedin.com/company/sinar-kapital/");
+    serve([maju, withPage].map((c) => ({ companyId: c.id, linkedinCompanyId: null, lastPulledAt: null, createdAt: "2026-12-10T00:00:00Z" })));
+    const usual = vi.mocked(api.GET).getMockImplementation() as unknown as (...a: unknown[]) => Promise<unknown>;
+    vi.mocked(api.GET).mockImplementation(((path: string, init?: { params?: { query?: { category?: string }; path?: { companyId?: string } } }) => {
+      if (path === "/v1/companies" && init?.params?.query?.category === "vip_client") return Promise.resolve(ok({ items: [withPage], nextCursor: null }));
+      if (path !== "/v1/companies/{companyId}/linkedin-number") return usual(path, init);
+      const its = init?.params?.path?.companyId === maju.id ? { companyUrl: "https://www.linkedin.com/company/maju-foods/", linkedinCompanyId: "11" }
+        : { companyUrl: "https://www.linkedin.com/company/sinar-kapital/", linkedinCompanyId: "22" };
+      return Promise.resolve(ok({ kept: { ...its, linkedinCompanyName: null, readAt: "2026-12-01T00:00:00Z", due: false } }));
+    }) as never);
+    vi.spyOn(api, "PUT").mockResolvedValue(ok({}));
+    vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { items?: unknown[] } }) => Promise.resolve(ok(
+      path === "/v1/job-leads/known" ? { items: (init.body.items ?? []).map(() => ({ jobLeadId: null, by: null })) } : {}))) as never);
+    let searched = "";
+    const fake = fakeCompanion((action, args) => {
+      if (action === "companyId") return { result: { company_id: "33" } };
+      if (action === "jobSearchBegin") { searched = String(args.company_id); return { result: { tab_id: 7 } }; }
+      if (action === "jobSearchRead") {
+        const jobs = searched === "11" ? [job("4100000001", "Finance Manager")] : searched === "33" ? [{ ...job("4100000009", "HR Lead"), company: "Sinar Kapital" }] : [];
+        return { result: { jobs, page: 1, signature: searched, empty: jobs.length === 0, loading: false, has_next: false, at_bottom: true } };
+      }
+      return { result: {} };
+    }, "1.18.1");
+    stopCompanion = fake.stop;
+    renderWithClient(<LeadClients canManage canFolders={false} onOpenLead={vi.fn()} />);
+    const pull = await screen.findByRole<HTMLButtonElement>("button", { name: "Pull job ads (2)" });
+    await waitFor(() => { expect(pull.disabled).toBe(false); });
+    fireEvent.click(pull);
+    expect(await screen.findByText(/No jobs found at Sinar Kapital\./)).toBeTruthy();
+    expect(fake.asked.some((a) => a.action === "companyId"), "both numbers were kept").toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Check its LinkedIn page again" }));
+    expect(await screen.findByText(/Pulled 2 companies: 2 jobs\./), "with the job already found").toBeTruthy();
+    expect(fake.asked.filter((a) => a.action === "companyId").map((a) => a.args.company_url)).toEqual(["https://www.linkedin.com/company/sinar-kapital/"]);
+    expect(screen.queryByText(/No jobs found at/)).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Pick Finance Manager at Maju Foods Bhd" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Pick HR Lead at Sinar Kapital" })).toBeTruthy();
   });
 
   it("offers the pull only with the companion that reads LinkedIn jobs", async () => {

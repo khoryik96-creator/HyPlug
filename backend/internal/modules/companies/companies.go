@@ -11,6 +11,7 @@
 //	http.go              HTTP handlers: contract types <-> service calls; no business rules
 //	autofill_http.go     HTTP handlers for suggestions
 //	benefits_read*.go    Bola reading a client's benefits from pasted text or a file (1.249.0)
+//	linkedin_number*.go  LinkedIn's number for a company, kept once read from its page (1.254.3)
 //	internal/store       generated SQL (db/queries/companies.sql); private to this module
 package companies
 

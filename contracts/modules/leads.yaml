@@ -115,7 +115,7 @@ paths:
       operationId: listLeadFollows
       tags: [leads]
       summary: "Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads"
-      description: Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+      description: Yours only (each person follows their own, as many as they like); with when each one's ads were last pulled.
       x-permission: leads:read
       responses:
         '200':
@@ -158,7 +158,7 @@ paths:
     post:
       operationId: leadFollowPulled
       tags: [leads]
-      summary: Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way)
+      summary: Says a followed company's LinkedIn job ads were pulled now
       x-permission: leads:manage
       requestBody:
         required: true
@@ -994,7 +994,7 @@ components:
       required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
       properties:
         companyId: { $ref: '#/components/schemas/CompanyId' }
-        linkedinCompanyId: { type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company (its jobs search's f_C), once read; null before." }
+        linkedinCompanyId: { type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company as this person's pulls sent it before 1.254.3; not used any more: it does not say which page it was read from (GET /v1/companies/{companyId}/linkedin-number does)." }
         lastPulledAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
     LeadFollowList:
@@ -1006,7 +1006,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)." }
+        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "Sent by pages from before 1.254.3 only; the number is kept for the whole agency with PUT /v1/companies/{companyId}/linkedin-number." }
     LeadPeopleAsk:
       type: object
       additionalProperties: false

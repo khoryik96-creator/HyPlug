@@ -5,6 +5,7 @@
 // since when, or marks them as having left).
 import { api, type Contact, type Schemas, unwrap } from "../api/client";
 import { companionCall, operationId } from "../companion";
+import { companyNumber, newStarting } from "./companyNumber";
 import { companyPage } from "./linkedinCompany";
 
 export interface Role { company_url: string; company_name: string; title: string; since: string }
@@ -104,10 +105,11 @@ export async function afterContactAdded(contact: Contact, withCompanion: boolean
   if (!check) return; // the company has no LinkedIn page
   let body: Schemas["ContactLinkedinCheckAnswer"];
   try {
-    const company = await companionCall<{ company_id: string; company_name?: string }>("companyId", { operation_id: operationId(), company_url: started.companyUrl });
+    const company = await companyNumber({ companyId: started.companyId, linkedinUrl: started.companyUrl, run: newStarting() });
+    if (!company) return; // never stopped: nobody is shown a Stop here
     const read = await companionCall<{ url: string; company_url: string; company_id: string; joined: string; left: string; current: boolean | null; matched_by_name?: boolean }>("employment",
-      { operation_id: check.id, url: check.profileUrl, company_url: started.companyUrl, company_id: company.company_id,
-        company_names: [started.companyName, company.company_name ?? ""].filter(Boolean) });
+      { operation_id: check.id, url: check.profileUrl, company_url: started.companyUrl, company_id: company.id,
+        company_names: [started.companyName, company.name].filter(Boolean) });
     body = { profileUrl: read.url, companyUrl: read.company_url, linkedinCompanyId: read.company_id, joined: read.joined, left: read.left, current: read.current,
       ...(read.matched_by_name ? { matchedByName: true } : {}) };
   } catch (e) {
