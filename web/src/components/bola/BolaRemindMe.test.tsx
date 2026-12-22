@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 import { api, type Permission } from "../../api/client";
 import { failure, ok, renderWithClient } from "../../test-utils";
@@ -22,7 +22,7 @@ const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; // the recruiter'
 
 let act: Act; // the offer as the server keeps it
 let calendarUp: boolean;
-let post: ReturnType<typeof vi.spyOn>;
+let post: MockInstance<typeof api.POST>;
 
 beforeEach(() => {
   calendarUp = true;
@@ -49,8 +49,8 @@ async function openChat(permissions: Permission[] = MAY) {
   await chat.findByText(/^Remind you on/);
   return chat;
 }
-const posted = (path: string) => post.mock.calls.filter((c: unknown[]) => c[0] === path).map((c: unknown[]) => (c[1] as { body: unknown }).body);
-const paths = () => post.mock.calls.map((c: unknown[]) => c[0]);
+const posted = (path: string) => post.mock.calls.filter((c) => c[0] === path).map((c) => (c[1] as unknown as { body: unknown }).body);
+const paths = () => post.mock.calls.map((c) => c[0]);
 
 describe("a reminder Bola sets always goes on the calendar too (the owner)", () => {
   it("sets a task of the recruiter's own, then its placeholder at the time they said, only when pressed", async () => {
