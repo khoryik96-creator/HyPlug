@@ -29,7 +29,6 @@ const (
 	KindTask           = "task"
 	KindAutomation     = "automation_approval"
 	KindLeadFollowUp   = "lead_follow_up"
-	KindWaiting        = "waiting"
 	KindPossibleMatch  = "possible_match"
 )
 
@@ -106,7 +105,7 @@ var tier = map[string]struct {
 	KindOfferEnds: {1, true}, KindClientAnswer: {2, false}, KindNewApplicant: {3, false}, KindInterview: {4, true},
 	KindOfferApproval: {5, true}, KindClientQuiet: {6, true}, KindNoFeedback: {7, true}, KindInterviewQuiet: {8, true},
 	KindFeedbackDue: {9, true}, KindMention: {10, false}, KindTask: {11, true}, KindAutomation: {12, true},
-	KindLeadFollowUp: {13, true}, KindPossibleMatch: {14, false}, KindWaiting: {15, false},
+	KindLeadFollowUp: {13, true}, KindPossibleMatch: {14, false},
 }
 
 // later rows (an interview after today, a task due after today) come after all the rest.
@@ -115,7 +114,7 @@ const laterRank = 20
 // Rank sorts rows best first: the kinds in their order (an offer about to
 // lapse, the client's answers, new applicants, today's interviews, offers
 // to approve, what has gone quiet, feedback owed, mentions, tasks due,
-// emails to approve, lead follow-ups, who Bola found for a job, who waits), then what is not due
+// emails to approve, lead follow-ups, who Bola found for a job), then what is not due
 // today (interviews and tasks on later days, soonest first).
 func Rank(items []Item, today time.Time, loc *time.Location) {
 	end := today.AddDate(0, 0, 1)

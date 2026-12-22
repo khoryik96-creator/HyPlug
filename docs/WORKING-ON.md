@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### HyPlug keeps LinkedIn's number for a company once read (next free version at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/company-number-kept
+- Touches: companies module (a small new table and two operations), Find HR (FindHR.tsx, findHrRun.ts), Job leads (clientPull.ts, LinkedInJobSearch.tsx), contacts' LinkedIn checks (LinkedinChecks.tsx, contactLinkedin.ts)
+- Started: 23 Dec 2026    Last update: 23 Dec 2026
+- State: in progress
+- Next: build, review, PR, merge when green.
+
 ### LinkedIn reading that survives LinkedIn's redesigns (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/linkedin-lasting (on top of claude/companion-self-heal)
@@ -27,14 +35,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 23 Dec 2026    Last update: 23 Dec 2026
 - State: in progress
 - Next: drill, second way of reading, testers who try to break it, review, PR after the self-healing one.
-
-### Find HR on LinkedIn's newer People page, and no waiting rows on Today (1.254.1)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/today-no-waiting
-- Touches: extension/linkedin-companion reader.js, worker.js (companion 1.25.3); web/src/pages/LinkedInChanged.tsx; today module (its waiting rows removed)
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in review
-- Next: PR, merge when green, server update.
 
 ### A JobAdder migration never uses up the AI quota (next free version at merge)
 - Who: Claude (account A), session "relaxed-hopper"

@@ -131,7 +131,7 @@ func (s *Service) Progress(ctx context.Context, p authz.Principal, jobIDs []stri
 }
 
 // ProgressOf returns the progress of the given jobs in the caller's
-// transaction (the dashboard's Today list: who waits over 7 days).
+// transaction (the open jobs Bola reads with a question).
 func (m *Module) ProgressOf(ctx context.Context, tx pgx.Tx, jobIDs []string) ([]JobProgress, error) {
 	return progressIn(ctx, tx, jobIDs)
 }
