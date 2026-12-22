@@ -23,7 +23,7 @@ const (
 
 // What one CV reading takes, worked out from the prompts the AI worker
 // sends (ai/src/hiringplug_ai/jobs/cv_history.py and cv_ai.py, four
-// characters a token; tests/test_cv_reading_cost.py fails when they grow
+// characters a token; tests/test_cv_budget.py fails when they grow
 // past this): the instructions with the industries to choose from and the
 // CV's first 14,000 characters, answered with the jobs; and, for about one
 // CV in three, a second question about the details still missing.

@@ -243,9 +243,13 @@ func TestReadingAnArchiveResumeWithTheAIKeepsSalaryOutAndCountsOnce(t *testing.T
 	tan := archivePerson(t, tenant.ID, "32")
 	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, WithAi: 1}, a.readArchiveCVs(admin, map[string]any{"limit": 1, "aiCvs": 1}),
 		"the AI was chosen for one: Tan, the most recently active")
-	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1}, a.readArchiveCVs(admin, map[string]any{"limit": 1}))
-	assert.Equal(t, api.JobadderCvReadQueued{Queued: 1, AlreadyRead: 2}, a.readArchiveCVs(admin, map[string]any{"limit": 1}),
-		"the next one")
+	for range 2 { // the other two, by the rules (in the order of their ids: random within a millisecond)
+		next := a.readArchiveCVs(admin, map[string]any{"limit": 1})
+		assert.Equal(t, 1, next.Queued)
+		assert.Zero(t, next.WithAi)
+	}
+	assert.Equal(t, api.JobadderCvReadQueued{AlreadyRead: 3, NoResume: 1}, a.readArchiveCVs(admin, map[string]any{"limit": 1}),
+		"nobody is queued twice")
 	spent := 900
 	job := answerCVRead(t, a, conn, tan, readProfile("Lim Kok Seng", "lim.ks@example.test"), spent)
 	assert.True(t, *job.UseAi)
