@@ -442,7 +442,7 @@ type MarkActionDoneParams struct {
 // One of Bola's offers on your own chat answer, marked done once (1.232.0),
 // with the folder a search or folder offer saved to (1.250.0), and whether a
 // reminder went on the calendar too: one that did not may be marked once
-// more, when its placeholder was added later (1.253.7).
+// more, when its placeholder was added later (1.253.11).
 func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, markActionDone,
 		arg.Idx,

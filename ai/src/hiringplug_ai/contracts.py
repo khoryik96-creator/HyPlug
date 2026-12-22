@@ -1129,7 +1129,7 @@ class AssistantAction(BaseModel):
     onCalendar: Annotated[
         bool | None,
         Field(
-            description="remind, remind_me, once done (1.253.7): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
+            description="remind, remind_me, once done (1.253.11): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar."
         ),
     ] = None
     folderId: Annotated[
@@ -1158,7 +1158,7 @@ class AssistantActionDone(BaseModel):
     onCalendar: Annotated[
         bool | None,
         Field(
-            description="A reminder: whether its placeholder went on the calendar too (1.253.7); ignored for other offers."
+            description="A reminder: whether its placeholder went on the calendar too (1.253.11); ignored for other offers."
         ),
     ] = None
 
@@ -1784,7 +1784,7 @@ class CalendarEventInput(BaseModel):
     free: Annotated[
         bool | None,
         Field(
-            description="Shown as Free (1.253.7), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
+            description="Shown as Free (1.253.11), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again."
         ),
     ] = None
 

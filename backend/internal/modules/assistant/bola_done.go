@@ -25,7 +25,7 @@ const maxDoneSaid = 120
 // found; done already: a stale-version conflict.
 // A search or folder offer keeps the folder it saved to (1.250.0): "that
 // folder" in a later question. A reminder keeps whether it is on the calendar
-// (onCalendar, 1.253.7): one that is not may be marked once more, when its
+// (onCalendar, 1.253.11): one that is not may be marked once more, when its
 // placeholder was added later.
 func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, index int, done api.AssistantActionDone) (out store.AssistantAnswer, names map[string]string, err error) {
 	said := clipRunes(strings.TrimSpace(done.Said), maxDoneSaid)

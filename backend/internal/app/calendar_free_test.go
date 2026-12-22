@@ -24,7 +24,7 @@ func allDayEvent(day time.Time, free bool) map[string]any {
 		"timeZone": "Asia/Kuala_Lumpur", "allDay": true, "free": free}
 }
 
-// A reminder Bola puts on the calendar for a whole day (1.253.7) is there to be
+// A reminder Bola puts on the calendar for a whole day (1.253.11) is there to be
 // seen: it takes no booking slot and is no interview clash. A day off made in
 // HyPlug still is.
 func TestAnAllDayReminderNeverMakesTheRecruiterLookBusy(t *testing.T) {

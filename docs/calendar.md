@@ -192,7 +192,7 @@ shared/delegated calendars are not included.
   lately". Every clash can be scheduled over. The optional
   ICS feed counts again while Outlook is not working; native Outlook takes
   precedence while it is.
-- An all-day reminder from Bola (1.253.7) is made as free (`free` on
+- An all-day reminder from Bola (1.253.11) is made as free (`free` on
   `POST /v1/calendar/events`): it is never busy in HyPlug, and is sent to
   Outlook with Show as Free (left out, Outlook shows even an all-day event as
   Busy). That is said once, as it is made: from then on Outlook's Show as

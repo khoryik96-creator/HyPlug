@@ -1,7 +1,7 @@
 """What Bola offers to do for a candidate (1.232.0): add a note, a reminder or
 a move to a stage; and for the recruiter alone, a reminder about anything
 (1.234.0: "remind me on Thursday to talk about the Q1 plan"). Either reminder
-keeps the time of day when one was said (1.253.7), and HyPlug puts it on the
+keeps the time of day when one was said (1.253.11), and HyPlug puts it on the
 recruiter's calendar too. The AI writes
 each offer as a line of its own after its answer; they are taken out of the
 answer and handed to Go, which keeps those for the answer's own candidates
@@ -107,7 +107,7 @@ def _note(label: str, rest: list[str]) -> AssistantProposal | None:
 
 
 def _remind(label: str, rest: list[str]) -> AssistantProposal | None:
-    """DO remind | Candidate n | day | time or empty | what (or, as before 1.253.7, without the time)."""
+    """DO remind | Candidate n | day | time or empty | what (or, as before 1.253.11, without the time)."""
     due, at, text = _when(rest)
     if due is None or not text:
         return None

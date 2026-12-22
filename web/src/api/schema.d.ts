@@ -242,7 +242,7 @@ export interface paths {
         put?: never;
         /**
          * Mark one of Bola's offers on your answer as done (1.232.0)
-         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder set whose calendar placeholder could not be made (onCalendar false) may be marked once more, with onCalendar true, when it was added later (1.253.7); the reminder itself is never offered again.
+         * @description Called once the recruiter pressed an offer's button and it was done (the note added, the reminder set, the candidate moved), so the card shows it done on every device and cannot be pressed twice. Only on your own chat answers; an offer already done answers 409 (CONFLICT_STALE_VERSION) with the answer unchanged. A reminder set whose calendar placeholder could not be made (onCalendar false) may be marked once more, with onCalendar true, when it was added later (1.253.11); the reminder itself is never offered again.
          */
         post: operations["markAssistantActionDone"];
         delete?: never;
@@ -9108,7 +9108,7 @@ export interface components {
             id: string;
         };
         /**
-         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.7). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
+         * @description note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.11). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last.
          * @enum {string}
          */
         AssistantActionKind: "note" | "remind" | "move" | "remind_me" | "search" | "folder";
@@ -9143,7 +9143,7 @@ export interface components {
             folder?: string;
             /** @description Set once pressed and done: what was done ("Note added", "Moved to Offer on Finance Manager"). */
             done?: string;
-            /** @description remind, remind_me, once done (1.253.7): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar. */
+            /** @description remind, remind_me, once done (1.253.11): whether its placeholder is on the recruiter's calendar. False: the reminder is set but the placeholder is not there (the card offers to add it); left out for a role without the calendar. */
             onCalendar?: boolean;
             /** @description search, folder: the folder they were saved to, once done (1.250.0): "that folder" in this chat. */
             folderId?: string;
@@ -9153,7 +9153,7 @@ export interface components {
             said: string;
             /** @description A search or folder offer: the folder saved to (1.250.0); ignored for other offers. */
             folderId?: string;
-            /** @description A reminder: whether its placeholder went on the calendar too (1.253.7); ignored for other offers. */
+            /** @description A reminder: whether its placeholder went on the calendar too (1.253.11); ignored for other offers. */
             onCalendar?: boolean;
         };
         AssistantProposal: {
@@ -9712,7 +9712,7 @@ export interface components {
             attendees: components["schemas"]["CalendarAttendee"][];
             allDay: boolean;
             teams: boolean;
-            /** @description Shown as Free (1.253.7), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again. */
+            /** @description Shown as Free (1.253.11), in Outlook too - it never counts as busy (booking pages, interview clashes). Left out, it counts as busy. An all-day one given a time later counts as busy again. */
             free?: boolean;
         };
         CalendarEventUpdate: {

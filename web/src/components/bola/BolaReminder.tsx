@@ -25,7 +25,7 @@ const maySet = (kind: Action["kind"], permissions: Permission[]) =>
 /**
  * A reminder Bola offers, about a candidate or anything else (1.234.0). One
  * press sets the reminder and puts a placeholder on the recruiter's calendar,
- * always, when they may use it (1.253.7). The reminder is what matters: it is
+ * always, when they may use it (1.253.11). The reminder is what matters: it is
  * marked done as soon as it is set, before the calendar is tried, so it is
  * never set twice; a placeholder that fails leaves it set, and the card says
  * so and offers Add to calendar, which tries only that.

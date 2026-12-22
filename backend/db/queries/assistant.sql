@@ -83,7 +83,7 @@ SELECT subject_type, people, question FROM assistant_answer WHERE id = @id AND s
 -- One of Bola's offers on your own chat answer, marked done once (1.232.0),
 -- with the folder a search or folder offer saved to (1.250.0), and whether a
 -- reminder went on the calendar too: one that did not may be marked once
--- more, when its placeholder was added later (1.253.7).
+-- more, when its placeholder was added later (1.253.11).
 -- name: MarkActionDone :one
 UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],

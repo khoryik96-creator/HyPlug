@@ -19,9 +19,13 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.7
+## 1.253.11
 
 - Every reminder you ask Bola for now goes on your calendar too, also one about a candidate, which keeps the time you said ("Thursday at 3pm"). All-day ones never make you look busy. If the calendar fails, the reminder stays and the card offers Add to calendar.
+
+## 1.253.8
+
+- Publish on careers page is a button on a job ad's card again, for an ad that is not up yet. (It had moved into the ad's Draft label, where it was hard to find; it is still there too.)
 
 ## 1.253.1
 

@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### A client link can carry any of the candidate's CVs (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/client-link-any-cv
+- Touches: shortlists module, cvformats/client.go, internal/app/shortlist_adapters.go, web/src/components/shortlists, web/src/pages/ClientShortlistPage.tsx
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: the picker on Share with client offers every CV (made by HyPlug, edited, uploaded), says what each one shows (name, email, phone, salary), and the client's page opens it. Tests, screenshots, review, PR, merge when green.
+
 ### Bola asks before reading benefits, and for which company (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/bola-benefits-ask
@@ -35,6 +43,14 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
+
+### Every reminder Bola sets goes on the calendar too (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/bola-reminder-calendar
+- Touches: web/src/components/bola (BolaActions.tsx, bolaRemindMe.ts), assistant module (bola_actions.go), ai jobs/bola_actions.py, how a placeholder counts as busy (calendars, scheduling)
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: a reminder about a candidate gets a calendar placeholder and its time, as Remind me does; no tickbox to turn it off. Tests, screenshots, review, PR, merge when green.
 
 ### Emails in Outlook look as they do in Outlook (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"

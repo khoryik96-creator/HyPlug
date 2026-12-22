@@ -180,7 +180,7 @@ def test_a_reminder_said_on_a_twelve_hour_clock_keeps_its_time_and_never_its_wor
 
 
 def test_a_reminder_about_a_candidate_keeps_its_time_of_day() -> None:
-    # "Remind me on Thursday at 3pm to chase Arif for his documents": the 3pm was lost (1.253.7).
+    # "Remind me on Thursday at 3pm to chase Arif for his documents": the 3pm was lost (1.253.11).
     _, offers = bola_actions.split(
         "DO remind | Candidate 2 | 2026-12-24 | 15:00 | Chase for documents\n"
         "DO remind | Candidate 1 | 2026-12-28 | | Call about the offer\n"
