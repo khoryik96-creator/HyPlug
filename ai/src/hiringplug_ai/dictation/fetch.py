@@ -97,9 +97,15 @@ def installed(folder: Path, name: str) -> bool:
 
 def fetch(folder: Path, name: str) -> list[str]:
     """Downloads what is missing or wrong; returns the files fetched."""
+    return download(folder, sources(name))
+
+
+def download(folder: Path, files: list[tuple[str, str, str, str]]) -> list[str]:
+    """Fetches the files (repository, revision, file, SHA-256) missing from folder
+    or not the ones pinned; none is kept whose SHA-256 differs."""
     folder.mkdir(parents=True, exist_ok=True)
     fetched = []
-    for repo, revision, file, want in sources(name):
+    for repo, revision, file, want in files:
         target = folder / file
         if target.is_file() and sha256(target) == want:
             continue

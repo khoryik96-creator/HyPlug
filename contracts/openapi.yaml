@@ -13860,6 +13860,7 @@ components:
         - dictation.sorted
         - dictation.transcribe
         - dictation.transcribed
+        - dictation.whisper
         - document.cv_parsed
         - document.cv_rechecked
         - document.extract_text
@@ -18700,6 +18701,39 @@ components:
           description: >
             When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.
 
+    DictationWhisperJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, downloadUrl, contentType, language, hints, maxSeconds]
+      properties:
+        dictationId: {$ref: '#/components/schemas/DictationId'}
+        downloadUrl:
+          type: string
+          description: Short-lived signed URL to download the recording from.
+        contentType: {type: string}
+        language: {$ref: '#/components/schemas/DictationLanguage'}
+        hints: {type: string, maxLength: 600}
+        maxSeconds: {type: integer}
+        readBy:
+          type: string
+          format: date-time
+          description: When the sender stops waiting for the words (as in DictationTranscribeJob).
+        text:
+          type: string
+          maxLength: 20000
+          description: The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).
+        readAgainBy:
+          type: string
+          format: date-time
+          description: "A second reading not begun by then is not made: the words heard (text) stand."
+        seconds: {type: number, minimum: 0, description: "How long the recording is, once the fast reader opened it."}
+        readSeconds: {type: number, minimum: 0, description: "How long the fast reader worked on it."}
+    DictationReader:
+      type: string
+      description: >
+        What read a recording: parakeet (the fast English reader), whisper, or both (the fast reader was unsure, and Whisper read it again).
+
+      enum: [parakeet, whisper, both]
     DictationTranscribedJob:
       type: object
       additionalProperties: false
@@ -18722,6 +18756,11 @@ components:
           description: >
             Failed for a passing reason (reached after its sender stopped waiting, the speech reader busy or restarting), not because of the recording: it is kept, so it can be read again.
 
+        reader: {$ref: '#/components/schemas/DictationReader'}
+        readSeconds:
+          type: number
+          minimum: 0
+          description: How long reading it took (its turn's wait left out).
     DictationRetryRequest:
       type: object
       additionalProperties: false
@@ -26929,7 +26968,7 @@ components:
         userId: {type: string}
     ServerChecks:
       type: object
-      required: [version, processes, files, freeBytes, totalBytes, problems]
+      required: [version, processes, files, freeBytes, totalBytes, speech, problems]
       properties:
         version: {type: string, description: "The version of HyPlug the API runs (the VERSION file)."}
         processes:
@@ -26943,10 +26982,33 @@ components:
           description: "null: the API wrote, read back and removed a file in the files folder. Else why it could not."
         freeBytes: {type: integer, format: int64, nullable: true, description: "Free space on the files' disk (null: unknown)."}
         totalBytes: {type: integer, format: int64, nullable: true}
+        speech:
+          description: How fast recordings (calls, the mic) were read into words in the last hour, every company's; null when it is not known.
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SpeechSpeed'}]
         problems:
           type: array
           description: What the alert emails (HP_ALERT_EMAIL) report now; empty when all is well.
           items: {type: string}
+    SpeechSpeed:
+      type: object
+      description: Counts and times only, never what was said or whose recording it was.
+      required: [behind, pieces, waiting, wordsAfterSeconds, slowestSeconds, parakeetPieces, parakeetTimesFaster, whisperPieces, whisperTimesFaster, readAgain, englishByWhisper]
+      properties:
+        behind:
+          type: boolean
+          description: >-
+            Recordings are read slower than people speak: one has waited over 90 seconds, or (of 10 or more) the slowest of the last hour took over a minute.
+        pieces: {type: integer, description: "Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)."}
+        waiting: {type: integer, description: "Recordings waiting to be read for over 90 seconds now."}
+        wordsAfterSeconds: {type: number, nullable: true, description: "How long after it was sent a recording's words came back, usually (the middle one); null when none was read."}
+        slowestSeconds: {type: number, nullable: true, description: "The same for the slowest (95 in 100 came back sooner)."}
+        parakeetPieces: {type: integer, description: "Read by the fast English reader (NVIDIA Parakeet) alone."}
+        parakeetTimesFaster: {type: number, nullable: true, description: "Seconds of speech it read per second of work."}
+        whisperPieces: {type: integer, description: "Read by Whisper alone."}
+        whisperTimesFaster: {type: number, nullable: true}
+        readAgain: {type: integer, description: "Read by both: the fast reader was unsure, and Whisper read it again."}
+        englishByWhisper: {type: integer, description: "English among whisperPieces: the fast reader is off, or failed."}
     ServerProcess:
       type: object
       required: [name, instance, state, version, startedAt, seenAt]
@@ -28764,7 +28826,8 @@ x-jobs:
     queue: ai
     payload: DictationTranscribeJob
     priority: high
-    description: Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job).
+    description: |
+      Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job): English with the fast reader, Parakeet, when it is in use; what it does not read goes on to Whisper's own line (dictation.whisper).
   dictation.transcribed:
     module: dictations
     queue: core
@@ -28772,6 +28835,13 @@ x-jobs:
     priority: high
     description: |
       Keep the text read from a recording for the person who spoke, and delete the recording (Go worker); kept instead when it failed for a passing reason (`temporary`), so it can be read again.
+  dictation.whisper:
+    module: dictations
+    queue: ai
+    payload: DictationWhisperJob
+    priority: high
+    description: |
+      Read a recording with Whisper (Python AI worker, slots of its own, so it never holds up the fast reader): Malay and Chinese, and English the fast reader was unsure of (the words it heard stand when Whisper does not get to it in time, or makes nothing out).
   document.cv_parsed:
     module: documents
     queue: core
@@ -29144,7 +29214,7 @@ x-modules:
   - name: cvformats
     description: 'Formatted CVs: the candidate''s profile, work history and education filled into a Word template (the built-in standard one, or the company''s own), with contact details hidden unless asked and salary only when asked by someone who may see it. Or CV Studio''s way: one of the candidate''s own CVs read by the AI and laid out by CV Studio''s rules and renderer (studio CVs). The result is saved as the candidate''s formatted CV (and compared with the original like any formatted CV).'
   - name: dictations
-    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (Whisper, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
+    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (NVIDIA Parakeet for English, Whisper for the rest, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
   - name: documents
     description: 'Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and formatted CVs, and reference files (a referee''s letter, form or email kept with a reference check, 1.158.0). Uploading a CV queues text extraction in the Python AI worker.'
   - name: emails

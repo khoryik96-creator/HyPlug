@@ -1,0 +1,78 @@
+"""Numbers the fast reader writes in words, as figures (dictation/figures.py):
+a salary reads as one, and nothing that is not surely one number is touched."""
+
+from __future__ import annotations
+
+import pytest
+
+from hiringplug_ai.dictation.figures import figures
+
+
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("My salary is twenty six thousand three hundred and forty.", "My salary is 26,340."),
+        ("Thirty four point six percent margin", "34.6 percent margin"),
+        ("RM eight thousand five hundred a month", "RM 8,500 a month"),
+        ("eight thousand five hundred ringgit", "8,500 ringgit"),
+        ("Fifteen people, twenty-six offices", "15 people, 26 offices"),
+        ("three hundred and fifty thousand", "350,000"),
+        ("a hundred and twenty thousand", "120,000"),
+        ("eighty five hundred, twelve hundred", "8,500, 1,200"),
+        ("one hundred and one", "101"),
+        ("eighteen k basic, eight point five K now, nine K", "18k basic, 8.5k now, 9k"),
+        ("one point two million and two million", "1.2 million and 2 million"),
+        ("two million five hundred thousand", "2,500,000"),
+        ("eight point five thousand", "8.5 thousand"),
+        ("zero point five, ten point oh five", "0.5, 10.05"),
+        ("in two thousand and twenty six", "in 2026"),
+        (
+            "between twenty six thousand and twenty eight thousand",
+            "between 26,000 and 28,000",
+        ),
+        ("fifteen thousand to eighteen thousand", "15,000 to 18,000"),
+        ("ten to fifteen, or twenty and thirty", "10 to 15, or 20 and 30"),
+        ("a thirty-day notice", "a 30-day notice"),
+        ("two thousand and five hundred", "2,500"),
+    ],
+)
+def test_a_number_said_in_words_is_written_as_figures(said: str, written: str) -> None:
+    assert figures(said) == written
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "one month notice, two or three kids, nine",
+        "in twenty twenty six, since nineteen ninety nine",
+        "at ten thirty, twenty four seven",
+        "zero one two three four five six seven",
+        "twelve five or so",
+        "eight to nine thousand",
+        "fifteen to eighteen thousand",
+        "fifteen, sixteen thousand",
+        "one, two thousand",
+        "five to ten years",
+        "nine and a half thousand, ten and a half",
+        "the twenty first of May, my thirty-second try",
+        "a hundred percent, a thousand times, hundreds of thousands",
+        "one hundred and fifty two hundred",  # 150, then 200: never 5,200
+        "at one point five of us left",
+        "half a million",
+        "someone attended and often",
+        "8 thousand, RM 8,500, 26 hundred",
+        "",
+    ],
+)
+def test_what_is_not_surely_one_number_stays_as_said(said: str) -> None:
+    assert figures(said) == said
+
+
+def test_a_number_the_piece_was_cut_in_stays_in_words() -> None:
+    # The rest of it is in the next piece: "twenty six thousand | three
+    # hundred" reads right in words, "26,000 300" does not.
+    assert figures("I asked for twenty six thousand", cut_end=True) == "I asked for twenty six thousand"
+    assert figures("Three hundred and forty a month.", cut_start=True) == "Three hundred and forty a month."
+    # Cut at a pause (the usual cut), or with words after it: the number is whole.
+    assert figures("I asked for twenty six thousand.") == "I asked for 26,000."
+    assert figures("Fifteen thousand is fine", cut_end=True) == "15,000 is fine"

@@ -79,12 +79,23 @@ def cpus() -> int:
     return count() or 2
 
 
-def reading_threads(cpus: int) -> int:
-    """whisper.cpp's threads, one CPU left to the rest of the server (from 3).
+# Fewer threads than this a reading is slow for whoever waits on it. More gain
+# less and less: two readings of three threads each get through more speech
+# than one of seven.
+LEAST_THREADS = 3
+
+
+def readings_at_once(cpus: int, readers: int) -> int:
+    """How many whisper.cpp readings run side by side: up to readers, each with LEAST_THREADS or more."""
+    return min(max(1, readers), max(1, (cpus - 1) // LEAST_THREADS))
+
+
+def reading_threads(cpus: int, readers: int = 1) -> int:
+    """Each reading's threads, one CPU left to the rest of the server (from 3).
     Its threads wait for each other at every step, so one held up by another
     program holds up the whole reading: with one CPU busy elsewhere, all of
     them read 1.8 times slower than all but one."""
-    return cpus - 1 if cpus >= 3 else cpus
+    return (cpus - 1) // readings_at_once(cpus, readers) if cpus >= 3 else cpus
 
 
 class CppError(Exception):
@@ -98,15 +109,22 @@ class Cpp:
     home: Path
     model: Path
     vad: Path
+    readers: int = 1  # readings at once, at most (HP_AI_DICTATION_READERS)
+
+    def at_once(self, cpus: int) -> int:
+        return readings_at_once(cpus, self.readers)
+
+    def threads(self, cpus: int) -> int:
+        return reading_threads(cpus, self.readers)
 
     @classmethod
-    def found(cls, home: Path | None, folder: Path, name: str) -> Cpp | None:
+    def found(cls, home: Path | None, folder: Path, name: str, readers: int = 1) -> Cpp | None:
         """whisper.cpp when it is built in home and the model's GGML files are in folder."""
         if home is None:
             return None
         # Full paths: whisper-cli runs in its processor code's folder.
         home, folder = home.resolve(), folder.resolve()
-        cpp = cls(home, folder / GGML[name][0], folder / VAD[0])
+        cpp = cls(home, folder / GGML[name][0], folder / VAD[0], readers)
         return cpp if cpp.installed() else None
 
     def installed(self) -> bool:
@@ -227,15 +245,19 @@ def main() -> int:
 
     name = folder.model_name()
     home = folder.cpp_home()
-    found = Cpp.found(home, folder.default_folder(), name)
+    readers = int(os.environ.get("HP_AI_DICTATION_READERS", "").strip() or folder.READERS)
+    found = Cpp.found(home, folder.default_folder(), name, readers)
     if found is None:
         print(f"whisper.cpp is not built with the {name} model's files (in {home}): run task setup")
         return 2
     from .audio import decode  # noqa: PLC0415
 
     clip = decode(check.CLIP)
-    threads = reading_threads(cpus())
-    print(f"whisper.cpp in {found.home}, model {found.model.name}, {threads} of {cpus()} CPUs")
+    threads = found.threads(cpus())
+    print(
+        f"whisper.cpp in {found.home}, model {found.model.name}, {threads} of {cpus()} CPUs "
+        f"a recording, {found.at_once(cpus())} at once"
+    )
     wrong = 0
     for code in CODES:
         started = time.monotonic()

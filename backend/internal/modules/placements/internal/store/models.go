@@ -1051,18 +1051,21 @@ type CvTemplate struct {
 }
 
 type Dictation struct {
-	ID         string
-	TenantID   string
-	CreatedBy  string
-	Status     string
-	Language   string
-	StorageKey *string
-	Text       *string
-	Error      *string
-	Seconds    *float64
-	CreatedAt  time.Time
-	FinishedAt *time.Time
-	Keep       bool
+	ID          string
+	TenantID    string
+	CreatedBy   string
+	Status      string
+	Language    string
+	StorageKey  *string
+	Text        *string
+	Error       *string
+	Seconds     *float64
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+	Keep        bool
+	Reader      *string
+	ReadSeconds *float64
+	AskedAt     time.Time
 }
 
 type DictationSort struct {

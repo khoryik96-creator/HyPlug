@@ -29,12 +29,13 @@ from .contracts import JobKind
 from .dictation import check as dictation_check
 from .dictation import cpp as dictation_cpp
 from .dictation import engine as dictation_engine
+from .dictation import parakeet as dictation_parakeet
 from .dictation import remember as dictation_remember
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
 from .heartbeat import version as heartbeat_version
-from .jobs import DICTATION_KINDS, HANDLERS, MEANING_KINDS, Deps, ProviderLog, ReportGate
+from .jobs import DICTATION_KINDS, HANDLERS, MEANING_KINDS, WHISPER_KINDS, Deps, ProviderLog, ReportGate
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
@@ -129,11 +130,12 @@ def main() -> None:
         if config.ai_provider == "openai_compatible"
         else None
     )
-    # Dictation's speech model: its arithmetic checked on this processor, then
-    # loaded ahead (below) so the first words do not wait; let go when idle.
-    # The check stops when the worker does.
+    # Dictation's speech models: each checked on this processor, then loaded
+    # ahead (below) so the first words do not wait; let go when idle. The
+    # check stops when the worker does.
     stop = threading.Event()
     speech = speech_engine(config, stop)
+    fast = fast_reader(config)
     deps = Deps(
         download=download,
         ocr=ocr,
@@ -148,6 +150,7 @@ def main() -> None:
         ),
         meaning=lambda: meaning_model.load(config.meaning_model_dir),
         dictation=lambda: speech,
+        parakeet=lambda: fast,
         paid_paused=PaidSwitch(config.database_url, env_off=not config.ai_paid).paused,
         allowance_of=Allowance(
             config.database_url, default_tokens=config.monthly_tokens, time_zone=config.time_zone
@@ -167,9 +170,9 @@ def main() -> None:
             "whisper.cpp is not built (HP_AI_DICTATION_CPP: %s): the speech check tries faster-whisper only",
             config.dictation_cpp,
         )
-    if speech is not None:
-        threading.Thread(target=speech.warm, name="dictation-warm", daemon=True).start()
-        threading.Thread(target=speech.watch, args=(stop,), name="dictation-idle", daemon=True).start()
+    threading.Thread(target=warm, args=(fast, speech), name="dictation-warm", daemon=True).start()
+    idle = (fast, speech, stop)
+    threading.Thread(target=let_go_when_idle, args=idle, name="dictation-idle", daemon=True).start()
     stop_on_signals(stop)
 
     log.info(
@@ -187,7 +190,8 @@ def main() -> None:
     others = list(zip(slots, queues, strict=True))  # given back if still running at a stop
     # And some for dictation: someone waits for their words to appear.
     waited = []
-    for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
+    ready = speech.ready if speech is not None else None
+    for q, slot in dictation_slots(config, deps, stop, ready=ready, fast=fast.ready if fast else None):
         queues.append(q)
         waited.append(slot)
     # Says every half minute that it runs, and which version (Settings > System).
@@ -314,7 +318,9 @@ def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Eng
     (HP_AI_STATE_DIR: remember.py), so after an update dictation is ready at once."""
     if not dictation_engine.installed(config.dictation_model_dir):
         return None
-    cpp = dictation_cpp.Cpp.found(config.dictation_cpp, config.dictation_model_dir, config.dictation_model)
+    cpp = dictation_cpp.Cpp.found(
+        config.dictation_cpp, config.dictation_model_dir, config.dictation_model, config.dictation_readers
+    )
     return dictation_engine.Engine(
         config.dictation_model_dir,
         idle_seconds=config.dictation_idle_minutes * 60,
@@ -328,28 +334,75 @@ def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Eng
     )
 
 
+def fast_reader(config: Config) -> dictation_parakeet.Parakeet | None:
+    """The fast English reader (parakeet.py); None when it is turned off or not installed."""
+    if not config.dictation_parakeet:
+        log.info("the fast English reader is off (HP_AI_DICTATION_PARAKEET): Whisper reads all")
+        return None
+    if not dictation_parakeet.installed(config.dictation_parakeet_dir):
+        log.info("no fast English reader in %s: Whisper reads all", config.dictation_parakeet_dir)
+        return None
+    return dictation_parakeet.Parakeet(
+        config.dictation_parakeet_dir, idle_seconds=config.dictation_idle_minutes * 60
+    )
+
+
+def warm(fast: dictation_parakeet.Parakeet | None, speech: dictation_engine.Engine | None) -> None:
+    """Checks and loads the speech models, the fast one first: it takes
+    seconds, and calls are read by it while Whisper's check goes on. Whisper's
+    model is loaded ahead only when it reads the English ones too."""
+    if fast is not None:
+        fast.warm()
+    if speech is not None:
+        speech.warm(load=fast is None or not fast.usable)
+
+
+def let_go_when_idle(
+    fast: dictation_parakeet.Parakeet | None,
+    speech: dictation_engine.Engine | None,
+    stop: threading.Event,
+    every: float = 30.0,
+) -> None:
+    """Lets each speech model go when idle, until stop is set (a daemon thread)."""
+    while not stop.wait(every):
+        for reader in (fast, speech):
+            if reader is not None:
+                reader.let_go_if_idle()
+
+
 def dictation_slots(
     config: Config,
     deps: Deps,
     stop: threading.Event,
     queue: Callable[[str, str], Queue] = Queue,
+    *,
     ready: threading.Event | None = None,
+    fast: threading.Event | None = None,
 ) -> list[tuple[Queue, threading.Thread]]:
     """One slot per speech reader (HP_AI_DICTATION_READERS): that many
     recordings are read at the same time, whoever sent them, so people who
     speak at once do not wait on each other. They take only dictation's
     jobs, on a short lease, once the speech model is ready (ready: its check
-    made and model loaded), so none waits minutes on it holding a job."""
+    made and model loaded), so none waits minutes on it holding a job. With
+    the fast English reader in use (fast: when it is ready), as many slots
+    again are Whisper's own, so what it reads slowly never holds up what is
+    read fast."""
+    kinds: list[tuple[str, tuple[JobKind, ...], threading.Event | None]] = (
+        [("dictation", DICTATION_KINDS, ready)]
+        if fast is None
+        else [("dictation", (JobKind.dictation_transcribe,), fast), ("whisper", WHISPER_KINDS, ready)]
+    )
     out = []
-    for i in range(config.dictation_readers):
-        q = queue(config.database_url, f"{config.worker_id}/dictation-{i + 1}")
-        slot = threading.Thread(
-            target=run_slot,
-            args=(q, deps, config, stop),
-            kwargs={"only": DICTATION_KINDS, "lease_seconds": DICTATION_LEASE_SECONDS, "ready": ready},
-            name=f"slot-dictation-{i + 1}",
-        )
-        out.append((q, slot))
+    for name, only, when in kinds:
+        for i in range(config.dictation_readers):
+            q = queue(config.database_url, f"{config.worker_id}/{name}-{i + 1}")
+            slot = threading.Thread(
+                target=run_slot,
+                args=(q, deps, config, stop),
+                kwargs={"only": only, "lease_seconds": DICTATION_LEASE_SECONDS, "ready": when},
+                name=f"slot-{name}-{i + 1}",
+            )
+            out.append((q, slot))
     return out
 
 

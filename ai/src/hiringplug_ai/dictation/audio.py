@@ -8,14 +8,17 @@ from __future__ import annotations
 
 import gc
 import io
+import logging
 import wave
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import numpy as np
 
-SAMPLE_RATE = 16000  # what Whisper hears
+log = logging.getLogger(__name__)
+
+SAMPLE_RATE: Final = 16000  # what the speech models hear
 
 
 def decode(data: bytes | Path) -> np.ndarray:
@@ -34,6 +37,22 @@ def decode(data: bytes | Path) -> np.ndarray:
     del resampler
     gc.collect()  # FFmpeg's resampler is let go only then
     return np.frombuffer(out.getbuffer(), dtype=np.int16).astype(np.float32) / 32768.0
+
+
+def opened(
+    data: bytes, max_seconds: int, decode: Callable[[bytes], Any] = decode
+) -> tuple[Any, float | None, str | None]:
+    """The recording's sound and its length in seconds, or why it cannot be read."""
+    try:
+        audio = decode(data)
+    except Exception:  # not a recording the decoder can play
+        log.info("recording could not be decoded", exc_info=True)
+        return None, None, "The recording could not be played: record it again."
+    seconds = round(len(audio) / SAMPLE_RATE, 1)
+    if seconds > max_seconds:
+        long = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
+        return None, seconds, long
+    return audio, seconds, None
 
 
 def _frames(frames: Iterator[Any], av: Any) -> Iterator[Any]:
