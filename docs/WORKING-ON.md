@@ -84,14 +84,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: run varied made-up benefit lists through the real reader, screenshot the Benefits form, fix placement, and add the self-check. Tests, review, PR, merge when green.
 
-### AI keys: refuse a key that cannot work (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/ai-key-guardrails
-- Touches: aiproviders module, contracts/modules/aiproviders.yaml, web/src/pages/AiProvider.tsx
-- Started: 22 Dec 2026    Last update: 22 Dec 2026
-- State: in progress
-- Next: refuse a key whose format no provider uses (random digits) at save, refuse choosing a provider whose check failed, and say plainly where the AI is used when the key in use was refused. Tests, review, PR, merge when green.
-
 ### JobAdder import: see what is waiting before Make live (next free minor at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/jobadder-waiting-list
