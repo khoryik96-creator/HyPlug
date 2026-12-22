@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.252.1
+
+- Find HR reads the company's number from LinkedIn's newer People page layout, instead of saying the page did not finish loading. When a page shows no number HyPlug can read, it now says so plainly.
+- Update the LinkedIn companion to 1.25.1 (Settings › LinkedIn companion); installed from the Chrome Web Store, it updates itself.
+
 ## 1.252.0
 
 - Every new CV is now read by the AI against your closest open jobs, and each new job against its top possible candidates. Level and job function count first, so a Managing Director is no longer suggested for an analyst role. Strong fits come as match alerts.
