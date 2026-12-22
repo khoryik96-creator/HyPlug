@@ -18,6 +18,11 @@ Mechanism (from CV Studio):
   a soft line break (Shift+Enter) a new line, as a PDF of the same page reads.
 - A layout nested more than 32 levels deep fails with a clear message rather
   than being read partly.
+- Grid mode (a table of values, e.g. benefits by grade, 1.252.4): every row is
+  one line of its columns, a cell's own lines joined by "; ", and a cell merged
+  across columns is read under each column it spans, so a value shared by two
+  grades is not taken for the next grade's. Columns typed with tabs or lined up
+  with spaces are read as cells too (aligned.py).
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import io
 from importlib.metadata import version
 from typing import Any
 
+from .aligned import as_cells
 from .limits import Limits
 from .result import Extraction
 from .text import clean_text
@@ -46,14 +52,14 @@ _BULLETS = (
 )  # bullet glyphs, hyphen and en dash
 
 
-def extract_docx(data: bytes, limits: Limits) -> Extraction:
+def extract_docx(data: bytes, limits: Limits, *, grid: bool = False) -> Extraction:
     validate_zip(data, limits, "Word document")
     import docx  # noqa: PLC0415
     from docx.table import Table  # noqa: PLC0415
     from docx.text.paragraph import Paragraph  # noqa: PLC0415
 
     document = docx.Document(io.BytesIO(data))
-    reader = _Reader(Paragraph, Table)
+    reader = _Reader(Paragraph, Table, grid=grid)
     lines: list[str] = []
     try:
         seen_headers: set[str] = set()
@@ -70,7 +76,8 @@ def extract_docx(data: bytes, limits: Limits) -> Extraction:
         )
         return Extraction("failed", None, None, f"python-docx@{version('python-docx')}", error=message)
 
-    text = clean_text("\n".join(lines), columns=True)
+    joined = "\n".join(lines)
+    text = clean_text(as_cells(joined) if grid else joined, columns=True)
     extractor = f"python-docx@{version('python-docx')}"
     if not text:
         return Extraction("failed", None, None, extractor, error="The Word document has no readable text.")
@@ -107,8 +114,9 @@ class _Reader:
     python-docx's Paragraph and Table are passed in: the library is imported lazily.
     """
 
-    def __init__(self, paragraph: Any, table: Any) -> None:
+    def __init__(self, paragraph: Any, table: Any, *, grid: bool = False) -> None:
         self.paragraph, self.table = paragraph, table
+        self.grid = grid
         self.seen_boxes: set[tuple[str, ...]] = set()
 
     def content_lines(self, element: Any, parent: Any, depth: int) -> list[str]:
@@ -116,7 +124,7 @@ class _Reader:
         for child, level in _blocks(element, depth):
             tag = _tag(child)
             if tag == "p":
-                out.extend(_paragraph_lines(self.paragraph(child, parent)))
+                out.extend(_paragraph_lines(self.paragraph(child, parent), raw=self.grid))
                 out.extend(_textbox_lines(child, self.seen_boxes))
             elif tag == "tbl":
                 for row in self.table(child, parent).rows:
@@ -127,31 +135,37 @@ class _Reader:
         if depth > _MAX_DEPTH:
             raise _TooDeepError
         groups: list[list[str]] = []
-        seen_cells: set[Any] = set()
+        read: dict[Any, list[str]] = {}
+        columns: list[list[str]] = []
         for cell in row.cells:  # a merged cell is listed once per column it spans: read it once
-            if cell._tc in seen_cells:
+            if cell._tc in read:
+                columns.append(read[cell._tc])
                 continue
-            seen_cells.add(cell._tc)
             group: list[str] = []
             for line in self.content_lines(cell._tc, cell, depth):
                 if not group or group[-1] != line:
                     group.append(line)
+            read[cell._tc] = group
+            columns.append(group)
             if group:
                 groups.append(group)
         if not groups:
             return []
+        if self.grid and len(read) > 1:  # a row of values: one line, each column under its heading
+            return [" | ".join("; ".join(c) for c in columns)]
         if all(len(g) == 1 for g in groups):
             return [" | ".join(g[0] for g in groups)]
         return [line for g in groups for line in g]
 
 
-def _lines(text: str) -> list[str]:
+def _lines(text: str, *, raw: bool = False) -> list[str]:
     """A paragraph's text as lines: one per soft line break, a tab kept
-    between columns (clean_text turns it into a column gap)."""
+    between columns (clean_text turns it into a column gap). raw (grid mode):
+    the spaces kept as written, for columns lined up with spaces (aligned.py)."""
     out = []
     for piece in text.split("\n"):
-        cells = (" ".join(cell.split()) for cell in piece.split("\t"))
-        if line := "\t".join(cell for cell in cells if cell):
+        cells = (cell.rstrip() if raw else " ".join(cell.split()) for cell in piece.split("\t"))
+        if line := "\t".join(cell for cell in cells if cell.strip()):
             out.append(line)
     return out
 
@@ -162,8 +176,8 @@ def _bulleted(lines: list[str], numbered: bool) -> list[str]:
     return lines
 
 
-def _paragraph_lines(paragraph: Any) -> list[str]:
-    lines = _lines(paragraph.text)  # python-docx reads w:tab as "\t", w:br and w:cr as "\n"
+def _paragraph_lines(paragraph: Any, *, raw: bool = False) -> list[str]:
+    lines = _lines(paragraph.text, raw=raw)  # python-docx reads w:tab as "\t", w:br and w:cr as "\n"
     return _bulleted(lines, bool(lines) and _numbering_id(paragraph) is not None)
 
 

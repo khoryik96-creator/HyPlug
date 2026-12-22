@@ -790,7 +790,7 @@ components:
       example: brd_01jbz6w0m0k8q9x2r3s4t5v6w7
     CompanyBenefitsReading:
       type: object
-      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, createdAt]
+      required: [id, companyId, status, source, fileName, error, items, found, grades, benefits, preOffer, notPlaced, checkThese, createdAt]
       properties:
         id: { $ref: '#/components/schemas/CompanyBenefitsReadingId' }
         companyId: { $ref: '#/components/schemas/CompanyId' }
@@ -807,6 +807,10 @@ components:
           type: array
           items: { type: string }
           description: Things the text says that fit no item of the template, to show the recruiter (never saved).
+        checkThese:
+          type: array
+          items: { type: string }
+          description: "What the reader's own check of its answer found to look at (1.252.4): an amount, percentage or number of days in the text that is in no item and not placed, a single/married pair read without one figure, or text cut at the form's limits. Shown beside notPlaced, never saved."
         createdAt: { type: string, format: date-time }
     CompanyBenefitFound:
       type: object
@@ -865,6 +869,10 @@ components:
         benefits: { type: array, items: { $ref: '#/components/schemas/CompanyBenefitFound' } }
         preOffer: { type: array, items: { $ref: '#/components/schemas/CompanyPreOfferFound' } }
         notPlaced: { type: array, items: { type: string } }
+        checkThese:
+          type: array
+          items: { type: string }
+          description: "What the worker's check of the AI's answer against the text found to look at (left out: nothing)."
         model: { type: string, nullable: true }
         inputTokens: { type: integer, minimum: 0 }
         outputTokens: { type: integer, minimum: 0 }

@@ -2,7 +2,9 @@ package companies
 
 // What Bola read of a client's benefits (1.249.0), cleaned before it is kept:
 // only the agency's template items, each once, within the form's limits, and
-// a value per grade only for the grades read. Pure: unit tested.
+// a value per grade only for the grades read; with what the reader's own
+// check of its answer found for the recruiter to look at (1.252.4). Pure:
+// unit tested.
 
 import (
 	"strings"
@@ -14,8 +16,10 @@ const (
 	readRemarksMax = 2000
 	readGradeMax   = 60
 	readGradesMax  = 12
-	notPlacedMax   = 10
-	notPlacedChars = 200
+	notPlacedMax   = 30 // as many as the AI worker keeps (1.252.4: 10 dropped facts quietly)
+	notPlacedChars = 500
+	checksMax      = 20
+	checkChars     = 400
 	// ReadTextMax is the most pasted text Bola reads, in characters.
 	ReadTextMax = 20000
 )
@@ -41,6 +45,9 @@ type BenefitsRead struct {
 	Benefits  []FoundBenefit `json:"benefits"`
 	PreOffer  []FoundStep    `json:"preOffer"`
 	NotPlaced []string       `json:"notPlaced"`
+	// CheckThese is what the worker's check of the AI's answer against the
+	// text found: facts in the text that the reading leaves out or cut short.
+	CheckThese []string `json:"checkThese"`
 }
 
 // Found is how many template items the reading has something for.
@@ -67,7 +74,7 @@ func readText(s *string, n int, lines bool) *string {
 // something; values per grade only for the grades read (spelt as read
 // first); limits as the Benefits form's. Nothing is guessed or added.
 func CleanBenefitsRead(in BenefitsRead, benefitKeys, stepKeys map[string]bool) BenefitsRead {
-	out := BenefitsRead{Grades: []string{}, Benefits: []FoundBenefit{}, PreOffer: []FoundStep{}, NotPlaced: []string{}}
+	out := BenefitsRead{Grades: []string{}, Benefits: []FoundBenefit{}, PreOffer: []FoundStep{}, NotPlaced: []string{}, CheckThese: []string{}}
 	grades := map[string]string{} // lower case -> as read
 	for _, g := range in.Grades {
 		t := readText(&g, readGradeMax, false)
@@ -114,14 +121,22 @@ func CleanBenefitsRead(in BenefitsRead, benefitKeys, stepKeys map[string]bool) B
 		seenStep[s.Key] = true
 		out.PreOffer = append(out.PreOffer, x)
 	}
+	out.NotPlaced = shortList(in.NotPlaced, notPlacedMax, notPlacedChars)
+	out.CheckThese = shortList(in.CheckThese, checksMax, checkChars)
+	return out
+}
+
+// shortList is the list's items on one line each, each once, at most n of c characters.
+func shortList(in []string, n, c int) []string {
+	out := []string{}
 	said := map[string]bool{}
-	for _, n := range in.NotPlaced {
-		t := readText(&n, notPlacedChars, false)
-		if t == nil || said[strings.ToLower(*t)] || len(out.NotPlaced) >= notPlacedMax {
+	for _, s := range in {
+		t := readText(&s, c, false)
+		if t == nil || said[strings.ToLower(*t)] || len(out) >= n {
 			continue
 		}
 		said[strings.ToLower(*t)] = true
-		out.NotPlaced = append(out.NotPlaced, *t)
+		out = append(out, *t)
 	}
 	return out
 }

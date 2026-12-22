@@ -1,0 +1,252 @@
+"""The AI's answer of a client's benefits mapped to the form (benefits_answer.py):
+nothing it read is dropped quietly. Made-up answers only; no AI is called."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from hiringplug_ai.jobs.benefits_answer import NOT_PLACED_MAX, REMARKS_MAX, VALUE_MAX, mapped
+
+from .test_read_benefits import job
+
+TEMPLATE = [
+    {"key": "annual_leave", "label": "Annual leave"},
+    {"key": "medical", "label": "Medical and insurance"},
+    {"key": "dental_optical", "label": "Dental & optical"},
+    {"key": "special", "label": "Special benefits"},
+]
+
+
+def read(answer: dict[str, Any], grades: list[str] | None = None) -> tuple[dict[str, Any], list[str]]:
+    return mapped(answer, job(benefits=TEMPLATE, grades=grades or []))
+
+
+def item(reading: dict[str, Any], key: str) -> dict[str, Any]:
+    return next(b for b in reading["benefits"] if b["key"] == key)
+
+
+def test_an_item_written_twice_is_joined_not_cut_to_its_first_entry() -> None:
+    # Bluewater's list: the AI split medical into two entries and the second (GHS) was dropped.
+    got, _ = read(
+        {
+            "benefits": [
+                {"key": "medical", "value": "Outpatient: RM 1,200 a year", "remarks": "Panel clinics"},
+                {"key": "medical", "value": "GHS: RM 150 room and board a night", "remarks": None},
+            ]
+        }
+    )
+    medical = item(got, "medical")
+    assert medical["value"] == "Outpatient: RM 1,200 a year; GHS: RM 150 room and board a night"
+    assert medical["remarks"] == "Panel clinics"
+    assert len(got["benefits"]) == 1
+
+
+def test_a_value_beside_values_per_grade_moves_to_the_remarks() -> None:
+    answer = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {
+                "key": "medical",
+                "value": "Claimed with original receipts",
+                "byGrade": [
+                    {"grade": "Executive", "value": "RM 1,200 a year"},
+                    {"grade": "Manager", "value": "RM 1,800 a year"},
+                ],
+            }
+        ],
+    }
+    medical = item(read(answer)[0], "medical")
+    assert medical["value"] is None, "the form keeps a value per grade or a value"
+    assert medical["remarks"] == "Claimed with original receipts", "never dropped"
+    assert [g["value"] for g in medical["byGrade"]] == ["RM 1,200 a year", "RM 1,800 a year"]
+
+
+def test_a_value_that_only_sums_up_the_grades_is_not_said_again() -> None:
+    answer = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {
+                "key": "annual_leave",
+                "value": "14 to 18 days, by grade",
+                "byGrade": [
+                    {"grade": "Executive", "value": "14 days"},
+                    {"grade": "Manager", "value": "18 days"},
+                ],
+            }
+        ],
+    }
+    leave = item(read(answer)[0], "annual_leave")
+    assert leave["value"] is None
+    assert leave["remarks"] is None, "the range only repeats the grades' values"
+
+
+def test_a_value_summing_up_the_grades_keeps_only_what_every_grade_shares() -> None:
+    # The AI wrote each item twice, as a value naming every grade and as values per grade; the
+    # whole value went to the remarks ("(E1-E3)" read as figures the grades did not say).
+    answer = {
+        "grades": ["Executive (E1-E3)", "Manager (M1-M2)"],
+        "benefits": [
+            {
+                "key": "medical",
+                "value": "GHS: RM150 per night (Executive (E1-E3)) / RM250 per night (Manager (M1-M2)); "
+                "GHS covers children below 21 (all grades)",
+                "byGrade": [
+                    {"grade": "Executive (E1-E3)", "value": "GHS: RM150 per night"},
+                    {"grade": "Manager (M1-M2)", "value": "GHS: RM250 per night"},
+                ],
+            }
+        ],
+    }
+    medical = item(read(answer)[0], "medical")
+    assert medical["remarks"] == "GHS covers children below 21 (all grades)"
+
+
+def test_values_per_grade_without_a_grade_list_are_written_out() -> None:
+    # Hollowfern's ESOS: one grade named, no grade list: the value was dropped with the grade.
+    got, _ = read(
+        {"benefits": [{"key": "special", "byGrade": [{"grade": "Senior Manager", "value": "ESOS"}]}]}
+    )
+    special = item(got, "special")
+    assert special["value"] == "Senior Manager: ESOS"
+    assert "byGrade" not in special
+    assert got["grades"] == []
+    answer = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {
+                "key": "annual_leave",
+                "byGrade": [
+                    {"grade": "Executive", "value": "14 days"},
+                    {"grade": "Manager", "value": "18 days"},
+                    {"grade": "Director", "value": "25 days"},
+                ],
+            }
+        ],
+    }
+    leave = item(read(answer)[0], "annual_leave")
+    assert leave["remarks"] == "Director: 25 days", "a grade not in the list is kept in words"
+
+
+def test_a_dash_for_a_grade_is_not_a_value() -> None:
+    answer = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {
+                "key": "special",
+                "byGrade": [
+                    {"grade": "Executive", "value": "-"},
+                    {"grade": "Manager", "value": "Car allowance: RM 900 a month"},
+                ],
+            }
+        ],
+    }
+    special = item(read(answer)[0], "special")
+    assert special["byGrade"] == [{"grade": "Manager", "value": "Car allowance: RM 900 a month"}]
+
+
+def test_the_same_value_for_every_grade_is_one_value() -> None:
+    answer = {
+        "grades": ["Executive", "Manager"],
+        "benefits": [
+            {
+                "key": "annual_leave",
+                "byGrade": [{"grade": "Executive", "value": "1 day"}, {"grade": "Manager", "value": "1 day"}],
+            },
+            {
+                "key": "medical",
+                "byGrade": [
+                    {"grade": "Executive", "value": "RM 500"},
+                    {"grade": "Manager", "value": "RM 800"},
+                ],
+            },
+        ],
+    }
+    got, _ = read(answer)
+    assert item(got, "annual_leave") == {"key": "annual_leave", "value": "1 day", "remarks": None}
+    assert got["grades"] == ["Executive", "Manager"]
+
+
+def test_grades_written_in_capitals_are_spelt_as_the_company_does() -> None:
+    answer = {
+        "grades": ["EXECUTIVE (E1-E3)", "SENIOR MANAGER (S1-S2)"],
+        "benefits": [
+            {
+                "key": "annual_leave",
+                "byGrade": [
+                    {"grade": "EXECUTIVE (E1-E3)", "value": "14 days"},
+                    {"grade": "SENIOR MANAGER (S1-S2)", "value": "21 days"},
+                ],
+            }
+        ],
+    }
+    got, _ = read(answer)
+    assert got["grades"] == ["Executive (E1-E3)", "Senior Manager (S1-S2)"]
+    assert [g["grade"] for g in item(got, "annual_leave")["byGrade"]] == got["grades"]
+    saved, _ = read(answer, grades=["Executive (e1-e3)"])
+    assert saved["grades"][0] == "Executive (e1-e3)", "a grade the company has keeps its spelling"
+
+
+def test_a_saved_grade_given_values_without_being_listed_is_kept() -> None:
+    answer = {
+        "grades": ["Executive"],
+        "benefits": [
+            {
+                "key": "annual_leave",
+                "byGrade": [
+                    {"grade": "Executive", "value": "14 days"},
+                    {"grade": "Manager", "value": "18 days"},
+                ],
+            }
+        ],
+    }
+    got, _ = read(answer, grades=["Executive", "Manager"])
+    assert got["grades"] == ["Executive", "Manager"]
+    assert len(item(got, "annual_leave")["byGrade"]) == 2
+
+
+def test_remarks_saying_the_value_again_are_left_out() -> None:
+    answer = {
+        "benefits": [
+            {
+                "key": "dental_optical",
+                "value": "Dental: RM 300 a year",
+                "remarks": "Dental: RM 300 a year; self only",
+            }
+        ]
+    }
+    assert item(read(answer)[0], "dental_optical")["remarks"] == "self only"
+
+
+def test_a_fact_not_placed_already_in_an_item_is_not_listed_twice() -> None:
+    answer = {
+        "benefits": [{"key": "special", "value": "Free parking at the office"}],
+        "notPlaced": ["Free parking", "Probation: 3 months", "probation:  3 months", " "],
+    }
+    assert read(answer)[0]["notPlaced"] == ["Probation: 3 months"]
+
+
+def test_many_facts_not_placed_are_all_kept_and_more_than_the_form_shows_are_said() -> None:
+    facts = [f"Note {i}: made-up clause number {i}" for i in range(NOT_PLACED_MAX + 3)]
+    got, notes = read({"notPlaced": facts})
+    assert len(got["notPlaced"]) == NOT_PLACED_MAX, "10 dropped the eleventh quietly"
+    assert notes == ["3 more facts not placed were left out"]
+
+
+def test_a_value_too_long_for_the_form_moves_its_end_to_the_remarks() -> None:
+    parts = [f"Cover {i}: RM {i},000 a year for the employee and family" for i in range(40)]
+    got, notes = read({"benefits": [{"key": "medical", "value": "; ".join(parts), "remarks": "Panel only"}]})
+    medical = item(got, "medical")
+    assert len(medical["value"]) <= VALUE_MAX
+    assert medical["remarks"].endswith("Panel only")
+    assert "Cover 39" in medical["remarks"], "nothing cut: the rest is in the remarks"
+    assert notes == []
+
+
+def test_what_runs_past_the_form_is_cut_and_said() -> None:
+    got, notes = read(
+        {"benefits": [{"key": "special", "value": "Perks", "remarks": "x" * (REMARKS_MAX + 9)}]}
+    )
+    assert len(item(got, "special")["remarks"]) == REMARKS_MAX
+    assert notes == [
+        "Special benefits: the remarks ran past the 2,000 characters the form takes, so its end was cut"
+    ]

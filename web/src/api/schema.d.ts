@@ -10779,6 +10779,8 @@ export interface components {
             preOffer: components["schemas"]["CompanyPreOfferFound"][];
             /** @description Things the text says that fit no item of the template, to show the recruiter (never saved). */
             notPlaced: string[];
+            /** @description What the reader's own check of its answer found to look at (1.252.4): an amount, percentage or number of days in the text that is in no item and not placed, a single/married pair read without one figure, or text cut at the form's limits. Shown beside notPlaced, never saved. */
+            checkThese: string[];
             /** Format: date-time */
             createdAt: string;
         };
@@ -10827,6 +10829,8 @@ export interface components {
             benefits: components["schemas"]["CompanyBenefitFound"][];
             preOffer: components["schemas"]["CompanyPreOfferFound"][];
             notPlaced: string[];
+            /** @description What the worker's check of the AI's answer against the text found to look at (left out: nothing). */
+            checkThese?: string[];
             model: string | null;
             inputTokens: number;
             outputTokens: number;

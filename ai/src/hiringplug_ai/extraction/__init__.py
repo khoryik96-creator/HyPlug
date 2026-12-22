@@ -34,11 +34,16 @@ UNSUPPORTED = (
 )
 
 
-def extract(data: bytes, *, ocr: OcrEngine | None, limits: Limits = DEFAULT_LIMITS) -> Extraction:
+def extract(
+    data: bytes, *, ocr: OcrEngine | None, limits: Limits = DEFAULT_LIMITS, grid: bool = False
+) -> Extraction:
+    """The document's text. grid: a Word table read as a grid, each row one
+    line of its columns (a merged cell under each column it spans), for a
+    table of values such as benefits by grade, never a CV's layout."""
     kind = sniff(data)
     readers: dict[str, Callable[[], Extraction]] = {
         "pdf": lambda: _add_links(extract_pdf(data, limits, ocr)),  # links read with the text
-        "docx": lambda: _add_links(extract_docx(data, limits), lambda: docx_links(data)),
+        "docx": lambda: _add_links(extract_docx(data, limits, grid=grid), lambda: docx_links(data)),
         "doc": lambda: extract_doc(data, limits),
         "image": lambda: extract_image(data, limits, ocr),
     }

@@ -117,9 +117,19 @@ class Messages:
         return Completion(
             text=text.strip(),
             model=str(message.model or model),
-            input_tokens=int(usage.input_tokens or 0),
+            input_tokens=_input_tokens(usage),
             output_tokens=int(usage.output_tokens or 0),
         )
+
+
+def _input_tokens(usage: Any) -> int:
+    """The whole prompt: input_tokens leaves out the part read from or written
+    to the prompt cache (DeepSeek caches every prompt it has seen), which
+    counted too little of the AI's use (1.252.4)."""
+    return sum(
+        int(getattr(usage, name, 0) or 0)
+        for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    )
 
 
 def _no_credit(exc: anthropic.APIStatusError) -> bool:

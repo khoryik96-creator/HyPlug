@@ -88,6 +88,7 @@ func readingToAPI(row store.CompanyBenefitReading) (api.CompanyBenefitsReading, 
 		Source: api.CompanyBenefitsReadingSource(row.Source), FileName: nullOf(row.FileName), Error: nullOf(row.Error),
 		Items: int(row.Items), CreatedAt: row.CreatedAt,
 		Grades: []string{}, Benefits: []api.CompanyBenefitFound{}, PreOffer: []api.CompanyPreOfferFound{}, NotPlaced: []string{},
+		CheckThese: []string{},
 	}
 	if len(row.Result) == 0 {
 		return out, nil
@@ -102,6 +103,9 @@ func readingToAPI(row store.CompanyBenefitReading) (api.CompanyBenefitsReading, 
 	}
 	if read.NotPlaced != nil {
 		out.NotPlaced = read.NotPlaced
+	}
+	if read.CheckThese != nil { // a reading kept before 1.252.4 has none
+		out.CheckThese = read.CheckThese
 	}
 	for _, b := range read.Benefits {
 		x := api.CompanyBenefitFound{Key: b.Key, Value: nullOf(b.Value), Remarks: nullOf(b.Remarks)}

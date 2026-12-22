@@ -295,6 +295,9 @@ func keysOf(items []TemplateItem) map[string]bool {
 // readFromAPI is the worker's reading as the domain has it.
 func readFromAPI(r api.CompanyBenefitsReadJob) BenefitsRead {
 	out := BenefitsRead{Grades: r.Grades, NotPlaced: r.NotPlaced}
+	if r.CheckThese != nil {
+		out.CheckThese = *r.CheckThese
+	}
 	for _, b := range r.Benefits {
 		x := FoundBenefit{Key: b.Key, Value: valueOf(b.Value), Remarks: valueOf(b.Remarks)}
 		if b.ByGrade != nil {

@@ -221,16 +221,66 @@ def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() 
     system, user = ai.calls[0]
     assert "never cut short" in system
     assert "single or married" in system
-    assert "by length of service" in user
+    assert "by length of" in user
     assert "remarks list every tier" in user
     assert "nowhere else: never repeat it in a broader item" in user
     assert "group personal accident" in user
-    assert "Never drop one" in user
-    assert "ends up in an item or in notPlaced" in user
+    assert "ends up in an item or in" in user
     assert "Copy facts as the text gives them, shortly" not in system
 
 
+def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
+    # Judged on made-up lists (1.252.4): an item split over several entries, a range across grades,
+    # hospitalisation days read as a cover, ESOS and EPF left unplaced, probation made a step.
+    ai = FakeProvider(json.dumps(ANSWER))
+    read(ai)
+    user = ai.calls[0][1]
+    assert "Use each key at most once" in user
+    assert "never a range across grades" in user
+    assert "Days of hospitalisation leave are leave, never an insurance cover" in user
+    assert "ESOS" in user
+    assert "statutory contribution (EPF, CPF, SOCSO)" in user
+    assert "probation are never steps" in user
+    assert "Never repeat the value in the remarks" in user
+
+
 def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
-    # Full tiers and covers make a longer answer: cut at the old 2,500 tokens, the JSON came back
-    # broken and Bola said it could not make sense of it.
-    assert read_benefits.MAX_ANSWER_TOKENS >= 4000
+    # Full tiers and covers make a longer answer: a grade matrix answers 3,000 tokens or more, and at
+    # 4,000 the JSON came back cut off (1.252.4).
+    assert read_benefits.MAX_ANSWER_TOKENS >= 8000
+
+
+def test_the_reader_lists_what_it_left_out_for_the_recruiter_to_check() -> None:
+    # The AI read annual leave and steps but left medical out: its RM 2,000 is in no item.
+    answer = {**ANSWER, "benefits": [b for b in ANSWER["benefits"] if b["key"] != "medical"]}
+    got = read(FakeProvider(json.dumps(answer)))
+    assert got.status.value == "done"
+    assert got.checkThese == [
+        "RM 2,000 in \u201cMedical: RM 2,000 a year, spouse and children included\u201d"
+    ]
+    assert read(FakeProvider(json.dumps(ANSWER))).checkThese == [], "everything read: nothing to check"
+    failed = read(FakeProvider("I cannot help with that."))
+    assert failed.checkThese == []
+
+
+def test_what_to_check_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    answer = {**ANSWER, "benefits": []}
+    got = read(FakeProvider(json.dumps(answer)))
+    assert got.checkThese
+    logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    assert "RM 2,000" not in logged
+    assert "Medical" not in logged
+
+
+def test_a_pasted_table_reaches_the_ai_with_its_columns_apart() -> None:
+    matrix = (
+        "ITEM          EXECUTIVE           MANAGER\n"
+        "Outpatient    RM1,200 (single) /  RM1,800 (single) /\n"
+        "              RM2,000 (married)   RM3,000 (married)\n"
+        "Dental        RM300 per yr        RM500 per yr\n"
+    )
+    ai = FakeProvider(json.dumps(ANSWER))
+    read(ai, data=matrix.encode())
+    user = ai.calls[0][1]
+    assert "Outpatient | RM1,200 (single) / RM2,000 (married) | RM1,800 (single) / RM3,000 (married)" in user

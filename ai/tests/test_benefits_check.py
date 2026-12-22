@@ -1,0 +1,97 @@
+"""The benefits reader checks its own answer against the text (benefits_check.py):
+facts left out or cut short are listed for the recruiter. Made-up text only."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from hiringplug_ai.jobs.benefits_check import MAX_CHECKS, checks, missing
+
+
+def reading(*values: str, not_placed: list[str] | None = None, **graded: list[str]) -> dict[str, Any]:
+    benefits: list[dict[str, Any]] = [
+        {"key": f"k{i}", "value": v, "remarks": None} for i, v in enumerate(values)
+    ]
+    for key, by_grade in graded.items():
+        grades = [{"grade": f"G{i}", "value": v} for i, v in enumerate(by_grade)]
+        benefits.append({"key": key, "value": None, "remarks": None, "byGrade": grades})
+    return {"benefits": benefits, "preOffer": [], "notPlaced": not_placed or []}
+
+
+def test_an_amount_the_reading_dropped_is_listed_with_where_the_text_says_it() -> None:
+    text = "Medical: RM 1,200 a year\nDental: RM 300 a year, self only"
+    got = missing(text, reading("Medical: RM 1,200 a year"))
+    assert got == ["RM 300 in “Dental: RM 300 a year, self only”"]
+
+
+def test_nothing_is_listed_when_every_fact_is_read() -> None:
+    text = (
+        "Annual leave: 14 / 18 / 22 days by grade\n"
+        "Medical: RM1.2k a year; EPF 13%; GPA 24x monthly basic\n"
+        "Exam leave: 2 days per paper, 2 children covered"
+    )
+    got = missing(
+        text,
+        reading(
+            "RM 1,200 a year",
+            "Exam leave: 2 days per paper",
+            not_placed=["EPF employer 13 percent", "24 x monthly basic"],
+            annual_leave=["14 days", "18 days", "22 days"],
+        ),
+    )
+    assert got == []
+
+
+def test_a_small_number_needs_its_unit_to_count_as_read() -> None:
+    text = "Exam leave: 2 days per paper"
+    assert missing(text, reading("Up to 2 papers a year")) == ["2 days in “Exam leave: 2 days per paper”"]
+    assert missing("Covers up to 2 children", reading("Medical: covers children")) == [], "no unit: no fact"
+
+
+def test_a_married_figure_kept_apart_from_its_single_figure_is_listed() -> None:
+    text = "Outpatient: RM 1,200 single / RM 2,000 married"
+    got = missing(text, reading("Outpatient: RM 1,200 a year", not_placed=["Married staff: RM 2,000"]))
+    assert got == [
+        "RM 2,000 is not beside RM 1,200 in what was read: “Outpatient: RM 1,200 single / RM 2,000 married”"
+    ]
+    assert missing(text, reading("Outpatient: RM 1,200 (single) / RM 2,000 (married)")) == []
+
+
+def test_a_salarys_amounts_are_never_checked_or_shown() -> None:
+    text = "Basic salary RM 8,500 a month, reviewed yearly with a 5% increment"
+    got = missing(text, reading("Medical: RM 1,200"))
+    assert got == ["5% in “Basic salary … a month, reviewed yearly with a 5% increment”"]
+    assert "8,500" not in got[0]
+
+
+def test_a_wrapped_table_cell_is_shown_after_its_line() -> None:
+    text = "AL increment      +1 day every 2 yrs of\n                  service, max 18 days"
+    got = missing(text, reading("Annual leave: 14 days, +1 day every 2 yrs"))
+    assert got == ["18 days in “AL increment +1 day every 2 yrs of service, max 18 days”"]
+
+
+def test_a_long_paragraph_is_checked_sentence_by_sentence() -> None:
+    lead = "Staff enjoy a generous package that the company reviews every year with the union. " * 3
+    text = lead + "Claims older than 3 months will not be paid. Dental is RM 300 a year."
+    got = missing(text, reading("Dental: RM 300 a year"))
+    assert got == ["3 months in “Claims older than 3 months will not be paid.”"]
+
+
+def test_what_did_not_fit_comes_first_and_the_list_stays_short() -> None:
+    text = "\n".join(f"Perk {i}: RM {100 + i} a month" for i in range(MAX_CHECKS + 5))
+    got = checks(text, reading(), ["Special benefits: the remarks ran past the form"])
+    assert got[0] == "Special benefits: the remarks ran past the form"
+    assert len(got) == MAX_CHECKS
+    assert got[-1] == "…and 7 more: compare the reading with the text"
+
+
+def test_a_range_summing_up_tiers_does_not_count_as_reading_the_last_tier() -> None:
+    # Northwind's annual leave: "14 to 20 days, by length of service" with only two tiers in the
+    # remarks; the top tier, 20 days above 5 years, was dropped and the range hid it (1.252.4).
+    text = "Annual leave:\n- Below 2 yrs: 14 days\n- 2 to 5 yrs: 16 days\n- Above 5 yrs: 20 days"
+    leave = {"key": "annual_leave", "value": "14 to 20 days, by length of service", "remarks": None}
+    leave["remarks"] = "Below 2 years: 14 days; 2 to 5 years: 16 days"
+    got = missing(text, {"benefits": [leave], "preOffer": [], "notPlaced": []})
+    assert got == ["20 days in \u201c- Above 5 yrs: 20 days\u201d"]
+    leave["remarks"] += "; above 5 years: 20 days"
+    assert missing(text, {"benefits": [leave], "preOffer": [], "notPlaced": []}) == []
