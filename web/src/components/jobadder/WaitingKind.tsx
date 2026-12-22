@@ -9,7 +9,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { BUCKET, BUCKETS } from "./buckets";
 import { BucketCell, history, type Item } from "./WaitingBucket";
 import { archiveDay } from "./jobadder";
-import { type Entity, ENTITY_LABEL, type WaitingFilter, waitingQuery } from "./waiting";
+import { type Entity, ENTITY_LABEL, type WaitingFilter, waitingQuery } from "./waitingQuery";
 import { WaitingDetails } from "./WaitingDetails";
 
 const PAGE = 50;

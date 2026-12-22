@@ -8,7 +8,7 @@ import { formatDay } from "../../labels";
 import { ErrorMessage } from "../ErrorMessage";
 import { QuickAddDialog } from "../QuickAddDialog";
 import { fieldPath } from "./jobadder";
-import { waitingKey } from "./waiting";
+import { waitingKey } from "./waitingQuery";
 import { BucketCell, history, type Item } from "./WaitingBucket";
 import "./archive.css";
 

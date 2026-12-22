@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ErrorMessage } from "../ErrorMessage";
 import { SectionTabs } from "../SectionTabs";
-import { type Entity, ENTITY_LABEL, waitingKey, waitingQuery } from "./waiting";
+import { type Entity, ENTITY_LABEL, waitingKey, waitingQuery } from "./waitingQuery";
 import { WaitingKind } from "./WaitingKind";
 import "./waiting.css";
 
