@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
 import { failure, invalidField, ok, renderWithClient } from "../../test-utils";
-import { DANA, dialogsWork, DRIVER, field, id, item, list, NORTHWIND, record, serve, type WaitingRecord } from "./waitingFixtures";
+import { CONTACT, DANA, dialogsWork, DRIVER, field, id, item, list, NORTHWIND, record, serve, type WaitingRecord } from "./waitingFixtures";
 import { WaitingList } from "./WaitingList";
 
 beforeAll(dialogsWork);
@@ -13,12 +13,6 @@ afterEach(() => {
 });
 
 const BLUEWATER = id("w");
-const CONTACT = record({ version: 2, editable: [
-  field("firstName", "Dana", { required: true }), field("lastName", "Lim"), field("position", "Head of Talent"),
-  field("company", id("c"), { shown: "Northwind Trading Sdn Bhd", sentShown: "Northwind Trading Sdn Bhd", required: true }),
-  field("email", "dana@bluewater.example", { sent: "dana.lim@northwind.example", changed: true }),
-  field("mobile", "+60 12-555 1101"), field("phone", null),
-], editedBy: "Farah Aziz", editedAt: "2026-12-22T04:00:00Z" });
 const JOB = record({ item: DRIVER, version: 5, editable: [
   field("title", "Warehouse Lead", { required: true }), field("company", id("c"), { shown: "Northwind Trading Sdn Bhd", sentShown: "Northwind Trading Sdn Bhd", required: true }),
   field("contact", id("a"), { shown: "Dana Lim", sentShown: "Dana Lim" }), field("location", "Shah Alam"), field("status", "open", { required: true }),
@@ -40,7 +34,7 @@ async function edit(r: WaitingRecord, answer: (reads: (now: WaitingRecord) => vo
     now = answered.data ?? now;
     return Promise.resolve(answered);
   }) as never);
-  renderWithClient(<WaitingList running={false} holding />);
+  const { rerender } = renderWithClient(<WaitingList running={false} holding />);
   if (r.item.entity !== "contacts") fireEvent.click(await screen.findByRole("tab", { name: new RegExp(r.item.entity, "i") }));
   fireEvent.click(await screen.findByRole("button", { name: r.item.name }));
   const dialog = await screen.findByRole("dialog");
@@ -51,6 +45,7 @@ async function edit(r: WaitingRecord, answer: (reads: (now: WaitingRecord) => vo
     type: (label: string, value: string) => { fireEvent.change(box(label), { target: { value } }); },
     save: () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save" })); },
     sent: () => patch.mock.calls.map((c) => (c[1] as unknown as { body: unknown }).body),
+    runStarts: () => { rerender(<WaitingList running holding />); },
   };
 }
 
@@ -147,17 +142,37 @@ describe("editing a record of the Waiting list", () => {
     expect(f.box("Position").value).toBe("Talent Lead");
   });
 
+  it("keeps what is typed when a run starts meanwhile, to save once it is done", async () => {
+    const f = await edit(CONTACT);
+    f.type("Position", "HR Director");
+    f.runStarts();
+    const button = (name: string) => within(f.dialog).getByRole<HTMLButtonElement>("button", { name });
+    expect([button("Save").disabled, button("Back to JobAdder’s for all").disabled]).toEqual([true, true]);
+    expect(within(f.dialog).getByText("A run is going: changes can be made once it is done.")).toBeTruthy();
+    expect(f.box("Position").value).toBe("HR Director");
+  });
+
   it("asks before closing on what is not saved, and not otherwise", async () => {
     const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
     const f = await edit(CONTACT);
     f.type("Position", "HR Director");
-    fireEvent(f.dialog, new Event("cancel", { cancelable: true })); // Escape
+    const escape = (dialog: HTMLElement) => { fireEvent(dialog, new Event("cancel", { cancelable: true })); };
+    escape(f.dialog);
     expect(ask).toHaveBeenCalledWith("Close without saving what you changed?");
     expect(f.box("Position").value).toBe("HR Director");
-    f.type("Position", "Head of Talent");
-    fireEvent(f.dialog, new Event("cancel", { cancelable: true }));
-    expect(ask).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(f.dialog).getByRole("button", { name: "Cancel" })); // what was typed is given up
+    escape(f.dialog);
     expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dana Lim" }));
+    const again = await screen.findByRole("dialog");
+    fireEvent.click(await within(again).findByRole("button", { name: "Edit" }));
+    const position = within(again).getByLabelText<HTMLInputElement>("Position");
+    expect(position.value).toBe("Head of Talent");
+    fireEvent.change(position, { target: { value: "HR Director" } });
+    fireEvent.change(position, { target: { value: "Head of Talent" } }); // typed back: nothing to lose
+    escape(again);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -186,6 +201,27 @@ describe("the company and contact of a waiting record", () => {
     f.save();
     expect(await within(f.dialog).findByRole("button", { name: "Edit" })).toBeTruthy();
     expect(f.patch).not.toHaveBeenCalled(); // as it was
+  });
+
+  it("brings back the contact chosen here with their company, and JobAdder's own with JobAdder's", async () => {
+    const contoh: typeof bluewater = { id: id("n"), name: "Contoh Logistik Sdn Bhd", detail: null, where: "waiting" };
+    const f = await edit(record({ item: DRIVER, version: 6, editable: [
+      field("company", BLUEWATER, { shown: "Bluewater Logistics", sent: id("c"), sentShown: "Northwind Trading Sdn Bhd", changed: true }),
+      field("contact", id("b"), { shown: "Arif Rahman", sent: id("a"), sentShown: "Dana Lim", changed: true }),
+    ] }), undefined, (q) => (q.kind === "companies" ? [bluewater, contoh] : []));
+    const choose = async (name: RegExp) => {
+      fireEvent.click(within(f.dialog).getAllByRole("button", { name: "Change" })[0] as HTMLElement);
+      f.type("Company", "l");
+      fireEvent.click(await within(f.dialog).findByRole("button", { name }));
+    };
+    await choose(/^Contoh Logistik/);
+    expect(within(f.dialog).queryByText("Arif Rahman")).toBeNull();
+    await choose(/^Bluewater Logistics/);
+    expect(within(f.dialog).getByText("Arif Rahman")).toBeTruthy();
+    fireEvent.click(within(f.dialog).getByRole("button", { name: "Back to JobAdder’s: Company" }));
+    expect(within(f.dialog).getByText("Dana Lim")).toBeTruthy();
+    f.save();
+    await waitFor(() => { expect(f.sent()).toEqual([{ version: 6, reset: ["company", "contact"] }]); });
   });
 
   it("shows a company JobAdder names but gave no record of, and sends nothing for it", async () => {
@@ -223,6 +259,15 @@ describe("the form of each kind", () => {
     });
   });
 
+  it("shows JobAdder's own long text when asked, and sends none that is too long", async () => {
+    const f = await edit(record({ item: DRIVER, editable: [field("description", "Runs the warehouse.\nTwo shifts.")] }));
+    f.type("Description", "x".repeat(20_001));
+    expect(within(f.dialog).getByText("What JobAdder sent").closest("details")?.textContent).toBe("What JobAdder sentRuns the warehouse.\nTwo shifts.");
+    f.save();
+    expect(await within(f.dialog).findByText("is too long: at most 20,000 characters")).toBeTruthy();
+    expect(f.sent()).toEqual([]);
+  });
+
   it("says when an amount of money is not shown in a text that can be edited", async () => {
     const f = await edit(record({ item: NORTHWIND, editable: [field("name", "Northwind Trading Sdn Bhd", { hidesMoney: true })] }));
     expect(within(f.dialog).getByText("An amount of money is not shown.")).toBeTruthy();
@@ -239,39 +284,5 @@ describe("the form of each kind", () => {
     f.type("Phone", "919860470944");
     f.save();
     await waitFor(() => { expect(f.sent()).toEqual([{ version: 2, set: [{ field: "phone", value: "+919860470944" }] }]); });
-  });
-});
-
-describe("the opened record", () => {
-  const open = async (r: WaitingRecord, running = false) => {
-    serve(() => list([r.item]), () => r);
-    renderWithClient(<WaitingList running={running} holding />);
-    fireEvent.click(await screen.findByRole("button", { name: r.item.name }));
-    const dialog = await screen.findByRole("dialog");
-    await waitFor(() => { expect(within(dialog).queryByText("Loading…")).toBeNull(); });
-    return dialog;
-  };
-
-  it("says who edited it, what was changed beside JobAdder's, and that HyPlug has it already", async () => {
-    const dialog = await open({ ...CONTACT, inHyplug: { id: "cont_01macb0000000000000000000m", by: "email" } });
-    expect(within(dialog).getByText("Edited by Farah Aziz, 22 Dec 2026.")).toBeTruthy();
-    const changed = within(dialog).getByLabelText("Changed here");
-    expect(changed.textContent).toBe("Emaildana@bluewater.example · JobAdder sent: dana.lim@northwind.example");
-    const link = within(dialog).getByRole("link", { name: "Already in HyPlug" });
-    expect(link.getAttribute("href")).toBe("#/contacts/cont_01macb0000000000000000000m");
-    expect(link.parentElement?.textContent).toBe("Already in HyPlug (same email). Make live uses the one in HyPlug and changes nothing in it.");
-  });
-
-  it("says nothing of that for a record nobody edited, new to HyPlug", async () => {
-    const dialog = await open({ ...CONTACT, editedBy: null, editedAt: null, editable: [field("firstName", "Dana")] });
-    expect(within(dialog).queryByText(/^Edited/)).toBeNull();
-    expect(within(dialog).queryByText("Changed here")).toBeNull();
-    expect(within(dialog).queryByText(/Already in HyPlug/)).toBeNull();
-  });
-
-  it("cannot be edited while a run is going, and says why", async () => {
-    const dialog = await open(CONTACT, true);
-    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Edit" }).disabled).toBe(true);
-    expect(within(dialog).getByText("A run is going: changes can be made once it is done.")).toBeTruthy();
   });
 });

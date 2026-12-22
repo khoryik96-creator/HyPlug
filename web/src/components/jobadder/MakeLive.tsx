@@ -8,13 +8,16 @@ import type { Schemas } from "../../api/client";
 import { BUCKET, BUCKETS, type Bucket } from "./buckets";
 import { countOf, ENTITIES, inWords, useWaitingCounts } from "./waitingQuery";
 
+/** Ticked at first. */
+const FIRST: Bucket[] = ["keep", "check"];
+
 type Counts = Schemas["JobadderWaitingCounts"];
 const total = (c: Counts) => ENTITIES.reduce((n, e) => n + c[e], 0);
 
 export function MakeLive({ holding, busy, onStart }: {
   holding: boolean; busy: boolean; onStart: (run: Schemas["JobadderTransferRunIn"]) => void;
 }) {
-  const [ticked, setTicked] = useState<Bucket[]>(["keep", "check"]);
+  const [ticked, setTicked] = useState(FIRST);
   const waiting = useWaitingCounts();
   const counts = waiting.data?.counts;
   const left = counts ? total(counts) : 0;
@@ -30,6 +33,8 @@ export function MakeLive({ holding, busy, onStart }: {
   const unsorted = n?.unsorted ?? 0; // the server refuses the buckets until all are sorted
   // Once the rest is live, a Make live of buckets no contact is in would do nothing.
   const nothing = !holding && counts !== undefined && n !== undefined && left === counts.contacts && ticked.every((b) => n[b] === 0);
+  // No bucket at all is every contact to the server, one put back or imported meanwhile too: with none waiting and none ticked, those ticked at first.
+  const buckets = ticked.length > 0 ? ticked : FIRST;
   return (
     <>
       {holding
@@ -56,7 +61,7 @@ export function MakeLive({ holding, busy, onStart }: {
         </>
       )}
       <button type="button" className="primary" disabled={busy || (!noContacts && ticked.length === 0) || unsorted > 0 || nothing}
-        onClick={() => { if (window.confirm("Make what JobAdder brought live in HyPlug?")) onStart({ action: "release", buckets: ticked }); }}>
+        onClick={() => { if (window.confirm("Make what JobAdder brought live in HyPlug?")) onStart({ action: "release", buckets }); }}>
         Make live
       </button>
     </>

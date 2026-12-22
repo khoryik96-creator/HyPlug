@@ -224,6 +224,18 @@ describe("the JobAdder Waiting list while a page is on its way", () => {
     expect(screen.getByRole("status").textContent).toBe("Loading…");
   });
 
+  it("leaves nothing out until the rows asked for are shown", async () => {
+    const { last } = slowly();
+    renderWithClient(<WaitingList running={false} holding />);
+    (await last({ entity: "contacts" })).answer(list([DANA]));
+    fireEvent.click(await screen.findByRole("button", { name: "Dead 52" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Dana Lim" })); // a row asked for before
+    const act = within(screen.getByRole("group", { name: "Ticked" })).getByRole<HTMLButtonElement>("button", { name: "Leave out" });
+    expect(act.disabled).toBe(true);
+    (await last({ entity: "contacts", bucket: "dead" })).answer(list([ARIF]));
+    await waitFor(() => { expect(act.disabled).toBe(false); });
+  });
+
   it("lets go of a request nobody waits for any more", async () => {
     const { last } = slowly();
     renderWithClient(<WaitingList running={false} holding />);

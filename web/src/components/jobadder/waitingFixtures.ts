@@ -1,5 +1,7 @@
-// Made-up records for the Waiting list's tests, and answers to its reads.
-import { vi } from "vitest";
+// Made-up records for the Waiting list's tests, answers to its reads and
+// changes, and what its tests press.
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
 import { ok } from "../../test-utils";
@@ -41,6 +43,14 @@ export const record = (over: Partial<WaitingRecord> = {}): WaitingRecord => ({
   fields: [{ path: ["firstName"], value: "Dana" }, { path: ["company", "companyId"], value: "1001" }], ...over,
 });
 
+/** Dana Lim, whose email was changed here already. */
+export const CONTACT = record({ version: 2, editable: [
+  field("firstName", "Dana", { required: true }), field("lastName", "Lim"), field("position", "Head of Talent"),
+  field("company", id("c"), { shown: "Northwind Trading Sdn Bhd", sentShown: "Northwind Trading Sdn Bhd", required: true }),
+  field("email", "dana@bluewater.example", { sent: "dana.lim@northwind.example", changed: true }),
+  field("mobile", "+60 12-555 1101"), field("phone", null),
+], editedBy: "Farah Aziz", editedAt: "2026-12-22T04:00:00Z" });
+
 /** Answers each kind's list by its query, a record's details, and what a contact or job can be put on. */
 export function serve(answer: (q: Query) => List = (q) => (q.entity === "companies" ? list([NORTHWIND]) : list([DANA, ARIF])),
   one: (recordId: string) => WaitingRecord = () => record(), choices: (q: Record<string, string>) => Schemas["JobadderWaitingChoice"][] = () => []) {
@@ -79,3 +89,15 @@ export function dialogsWork() {
     Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
   }
 }
+
+export const box = (name: string) => screen.findByRole<HTMLInputElement>("checkbox", { name });
+export const press = async (name: string) => { fireEvent.click(await screen.findByRole("button", { name })); };
+/** The bar over the list once anything is ticked. */
+export const bar = () => screen.queryByRole("group", { name: "Ticked" });
+/** The confirm's own Leave out, once what goes with it is known. */
+export const confirm = async (title: string) => {
+  const dialog = await screen.findByRole("dialog", { name: title });
+  const yes = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Leave out" });
+  await waitFor(() => { expect(yes.disabled).toBe(false); });
+  return { dialog, yes };
+};

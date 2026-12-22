@@ -108,6 +108,24 @@ describe("Settings › JobAdder import", () => {
     expect(sentBody(post, 0)).toMatchObject({ action: "release" });
   });
 
+  it("never asks for every contact, as no bucket at all would, once those waiting are left out", async () => {
+    serve(transfer(), { ...NONE, keep: 2 }, { companies: 1 });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(run({ status: "queued", action: "release" })));
+    const { client } = renderWithClient(<JobAdderImport />);
+    const live = await makeItLive();
+    fireEvent.click(await within(live).findByRole("checkbox", { name: /Keep 2/ }));
+    fireEvent.click(within(live).getByRole("checkbox", { name: /Check 0/ }));
+    const make = () => within(live).getByRole<HTMLButtonElement>("button", { name: "Make live" });
+    expect(make().disabled).toBe(true); // contacts wait, and none is ticked
+    serve(transfer(), NONE, { companies: 1 }, { contacts: 2 });
+    await client.invalidateQueries();
+    await waitFor(() => { expect(within(live).queryByRole("checkbox")).toBeNull(); });
+    fireEvent.click(make());
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(sentBody(post, 0)).toEqual({ action: "release", buckets: ["keep", "check"] });
+  });
+
   it("makes live what waits besides the contacts, whatever bucket is ticked", async () => {
     serve(transfer({ holding: false }), { ...NONE, dead: 3 }, { companies: 1 });
     renderWithClient(<JobAdderImport />);

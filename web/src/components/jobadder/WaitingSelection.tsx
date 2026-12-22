@@ -23,7 +23,7 @@ export function useTicks(page: string[]) {
     page: { all: page.length > 0 && ticked === page.length, some: ticked > 0 && ticked < page.length },
     tick: (of: string[], on: boolean) => {
       if (all) { // one unticked of all that match: the rest of its page stays, by their ids
-        setTicks({ ids: new Set(of.length === page.length ? [] : page.filter((id) => !of.includes(id))), all: false });
+        setTicks({ ids: new Set(page.filter((id) => !of.includes(id))), all: false });
         return;
       }
       const next = new Set(ids);
