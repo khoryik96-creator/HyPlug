@@ -21,7 +21,7 @@ import { OpenTabs } from "./components/OpenTabs";
 import { forgetTabs, setTabsOwner } from "./components/openRecords";
 import { clearCallDrafts, setDraftsOwner } from "./components/callDraft";
 import { forgetPages } from "./components/keptPages";
-import { forgetSavedCalls } from "./components/savedCalls";
+import { forgetSavedCalls, insteadOfSaved } from "./components/savedCalls";
 import { PageSlots } from "./components/PageSlots";
 import { SessionKeeper } from "./components/SessionKeeper";
 import { SettingsLayout } from "./components/SettingsLayout";
@@ -93,12 +93,13 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   // Each dock's button shows under its top-bar icon (1.111.0); closing a dock goes back to the icon.
   const calendarLink = useRef<HTMLAnchorElement>(null);
   const mailLink = useRef<HTMLAnchorElement>(null);
-  // The page before the full mail or calendar: docking either goes back to it, with the dock beside it.
+  // The page before the full mail or calendar: docking either goes back to it, with the dock beside it
+  // (to the record's, when it was a call page whose call is saved since).
   const lastPage = useRef(isFullDockPage(hash) ? "#/" : hash || "#/");
   useEffect(() => { if (!isFullDockPage(hash)) lastPage.current = hash || "#/"; }, [hash]);
   useDockAsks((kind) => {
     setDock(kind);
-    window.location.hash = lastPage.current;
+    window.location.hash = insteadOfSaved(lastPage.current);
   });
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   if (me.error instanceof ApiError && me.error.code === "UNAUTHENTICATED") {
@@ -151,7 +152,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   const dockBeside = (kind: "mail" | "calendar") => {
     if (kind === "mail") askInboxRefresh();
     setDock(kind);
-    if (kind === "mail" ? route.section === "outlook" : onCalendar) window.location.hash = lastPage.current;
+    if (kind === "mail" ? route.section === "outlook" : onCalendar) window.location.hash = insteadOfSaved(lastPage.current);
   };
   const menuOpen = menuOpenAt === hash;
   return (

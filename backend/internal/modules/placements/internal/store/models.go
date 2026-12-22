@@ -2443,6 +2443,8 @@ type Note struct {
 	EditedByName *string
 	Outcome      *string
 	ImportedFrom *string
+	SaveKey      *string
+	SavePrint    *string
 }
 
 type NoteAttendee struct {
@@ -2763,6 +2765,8 @@ type ScreeningCall struct {
 	CreatedAt        time.Time
 	TranscriptNoteID *string
 	RemovedAt        *time.Time
+	SaveKey          *string
+	SavePrint        *string
 }
 
 type ScreeningCallSalary struct {

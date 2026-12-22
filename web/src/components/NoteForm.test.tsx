@@ -42,7 +42,7 @@ function type(box: HTMLTextAreaElement, text: string) {
 
 const options = (list: HTMLElement) => within(list).getAllByRole("option").map((o) => o.textContent);
 
-it("adds one note for two presses in the same moment, and another once the first is in (1.253.14)", async () => {
+it("adds one note for two presses in the same moment, and another once the first is in (1.253.18)", async () => {
   mockTeam();
   const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
   renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive canSpeak={false} />);

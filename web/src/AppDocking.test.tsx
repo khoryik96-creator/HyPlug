@@ -61,6 +61,31 @@ describe("docking", () => {
     expect(screen.queryByRole("complementary", { name: "Calendar dock" }), "switched to the full page: not docked again").toBeNull();
   });
 
+  it("goes to the profile, not to an emptied call page, when the call written there is saved meanwhile", async () => {
+    mailAndCalendar();
+    let saved: (v: never) => void = () => undefined;
+    vi.spyOn(api, "POST").mockImplementation((() => new Promise((resolve) => { saved = resolve; })) as never);
+    const profile = `#/candidates/${alice.id}`, call = `${profile}/update-call`;
+    window.location.hash = call;
+    render(<App />);
+    fireEvent.input(await screen.findByLabelText("Other notes", {}, { timeout: 5000 }), { target: { value: "Call back Monday" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(api.POST).toHaveBeenCalledTimes(1); });
+    window.location.hash = "#/outlook";
+    const actions = await screen.findByRole("toolbar", { name: "Outlook actions" });
+    await act(async () => { saved(ok({ id: "note_1" })); await Promise.resolve(); });
+    fireEvent.click(within(actions).getByRole("button", { name: "Dock mail" }));
+    await screen.findByRole("complementary", { name: "Mail dock" });
+    await waitFor(() => { expect(window.location.hash).toBe(profile); });
+    // Opened again for another call and left for the full page: docking goes back to that one.
+    window.location.hash = call;
+    fireEvent.input(await screen.findByLabelText("Other notes"), { target: { value: "A second call" } });
+    window.location.hash = "#/outlook";
+    fireEvent.click(await screen.findByRole("button", { name: "Dock mail" }));
+    await waitFor(() => { expect(window.location.hash).toBe(call); });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("A second call");
+  });
+
   it("docks to the dashboard when the full page was the first one opened", async () => {
     mailAndCalendar();
     window.location.hash = "#/outlook";
@@ -126,7 +151,7 @@ describe("docking", () => {
 
 /** Signed in with mail and the calendar; the pages' data answered. */
 function mailAndCalendar() {
-  const permissions = [...RECRUITER, "calendars:use", "emails:send"] as const;
+  const permissions = [...RECRUITER, "calendars:use", "emails:send", "notes:create"] as const;
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/me") return Promise.resolve(ok(testMe([...permissions])));
     if (path === "/v1/candidates/{candidateId}") return Promise.resolve(ok(alice));

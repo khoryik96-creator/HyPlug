@@ -1,14 +1,19 @@
-// A call is saved once (1.253.13): from the first press of Save until the page
+// A call is saved once (1.253.18): from the first press of Save until the page
 // is left both buttons are off and say what goes on, however often Save or
-// Enter is pressed, and a save refused turns them on again.
+// Enter is pressed, and a save refused turns them on again. Every try at
+// saving a call has the same name, so the server keeps it once even when an
+// answer is lost or the page is reloaded (its side: call_save_once_test.go).
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { api } from "../api/client";
+import { RESTORED } from "../components/callDraft";
 import { WORDS_READ } from "../components/dictation/useDictation";
 import { holdPage, releasePage } from "../components/keptPages";
 import { WORDS_FIRST } from "../components/useCallSave";
+import { NO_ANSWER } from "../components/saveKey";
 import { failure } from "../test-utils";
-import { answer, answerNow, BOTH, endCallPages, formOf, kept, openCall, reads, saves, says, startCallPages, typeNotes } from "./callPagesFixtures";
+import { answer, answerNow, asksToLeave, BOTH, endCallPages, formOf, go, kept, openCall, reads, reload, saveKeys, saves, says, startCallPages, typeNotes } from "./callPagesFixtures";
 import { recorder, WORDS } from "./callRecordingFixture";
 
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
@@ -111,5 +116,69 @@ describe.each(BOTH)("$name", ({ page, record, name }) => {
     expect(saves()).toHaveLength(0);
     act(() => { releasePage(page, "mic"); });
     expect(says()[0]).toBe("Save");
+  });
+
+  it("first pressed just as the call has ended by itself: Save is not left saying it is saving", async () => {
+    await openCall(page);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    recorder.slow = true;
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    act(() => { recorder.done?.(); fireEvent.submit(formOf() as HTMLFormElement); }); // its last words are in, the form not told yet
+    expect(await screen.findByText(/^Sort the call into the boxes first/), "what Save waits for").toBeTruthy();
+    expect(says()[0]).toBe("Save (off)");
+    fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "" } }); // the full call is kept
+    expect(says()[0]).toBe("Save");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await answer();
+    await waitFor(() => { expect(window.location.hash).toBe(record); });
+    expect(saves()).toHaveLength(1);
+  });
+
+  it("the answer lost on its way: says it may be saved already, and Save again is still that call", async () => {
+    await openCall(page);
+    typeNotes();
+    vi.mocked(api.POST).mockImplementationOnce((() => Promise.reject(new TypeError("Failed to fetch"))) as never);
+    const read = () => vi.mocked(api.GET).mock.calls.length;
+    const before = read();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(NO_ANSWER)).toBeTruthy();
+    expect(screen.queryByText("Failed to fetch")).toBeNull();
+    if (name === "Screening call") await waitFor(() => { expect(read(), "the calls listed beside it are read again").toBeGreaterThan(before); });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Call back Monday");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await answer();
+    await waitFor(() => { expect(window.location.hash).toBe(record); });
+    expect(saveKeys()).toHaveLength(2);
+    expect(new Set(saveKeys()).size).toBe(1);
+    await go(page); // another call
+    await screen.findByRole("button", { name: "Save" });
+    typeNotes("A second call");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await answer();
+    expect(new Set(saveKeys()).size).toBe(2);
+  });
+
+  it("reloaded while it is being saved: the browser asks first, and Save after it is still that call", async () => {
+    await openCall(page);
+    typeNotes();
+    expect(asksToLeave(), "what is typed comes back").toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(asksToLeave()).toBe(true);
+    reload();
+    expect(await screen.findByText(RESTORED)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(saves()).toHaveLength(2); });
+    expect(new Set(saveKeys()).size).toBe(1);
+  });
+
+  it("saved already without what was changed since: says so, all of it kept", async () => {
+    await openCall(page);
+    typeNotes();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await answer(failure("CALL_SAVED_ALREADY", "This call is saved already, as it was when Save was first pressed.", undefined, 409));
+    expect(await screen.findByText(/This call is saved already/)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Call back Monday");
+    expect(window.location.hash).toBe(page);
+    expect(asksToLeave()).toBe(false);
   });
 });

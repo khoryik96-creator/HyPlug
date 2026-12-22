@@ -12,9 +12,10 @@ import (
 )
 
 const insertScreeningCall = `-- name: InsertScreeningCall :one
-INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, app_current_user())
-RETURNING id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at
+INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by, save_key, save_print)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, app_current_user(),
+  $7, $8)
+RETURNING id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print
 `
 
 type InsertScreeningCallParams struct {
@@ -24,6 +25,8 @@ type InsertScreeningCallParams struct {
 	NoteID           *string
 	TranscriptNoteID *string
 	SalaryRecorded   bool
+	SaveKey          *string
+	SavePrint        *string
 }
 
 func (q *Queries) InsertScreeningCall(ctx context.Context, arg InsertScreeningCallParams) (ScreeningCall, error) {
@@ -34,6 +37,8 @@ func (q *Queries) InsertScreeningCall(ctx context.Context, arg InsertScreeningCa
 		arg.NoteID,
 		arg.TranscriptNoteID,
 		arg.SalaryRecorded,
+		arg.SaveKey,
+		arg.SavePrint,
 	)
 	var i ScreeningCall
 	err := row.Scan(
@@ -48,6 +53,8 @@ func (q *Queries) InsertScreeningCall(ctx context.Context, arg InsertScreeningCa
 		&i.CreatedAt,
 		&i.TranscriptNoteID,
 		&i.RemovedAt,
+		&i.SaveKey,
+		&i.SavePrint,
 	)
 	return i, err
 }
@@ -81,7 +88,7 @@ func (q *Queries) LatestSalaryCall(ctx context.Context, candidateID string) (pgt
 
 const listScreeningCalls = `-- name: ListScreeningCalls :many
 
-SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at FROM screening_call WHERE candidate_id = $1 AND removed_at IS NULL ORDER BY called_on DESC, created_at DESC
+SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print FROM screening_call WHERE candidate_id = $1 AND removed_at IS NULL ORDER BY called_on DESC, created_at DESC
 `
 
 // candidates: screening calls (screening_call, 00076; removed_at and
@@ -110,6 +117,8 @@ func (q *Queries) ListScreeningCalls(ctx context.Context, candidateID string) ([
 			&i.CreatedAt,
 			&i.TranscriptNoteID,
 			&i.RemovedAt,
+			&i.SaveKey,
+			&i.SavePrint,
 		); err != nil {
 			return nil, err
 		}
@@ -178,6 +187,31 @@ func (q *Queries) ScreeningCallNoteIDs(ctx context.Context, noteIds []string) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const screeningCallSavedUnder = `-- name: ScreeningCallSavedUnder :one
+SELECT id, tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by, created_at, transcript_note_id, removed_at, save_key, save_print FROM screening_call WHERE save_key = $1::text AND created_by = app_current_user()
+`
+
+func (q *Queries) ScreeningCallSavedUnder(ctx context.Context, saveKey string) (ScreeningCall, error) {
+	row := q.db.QueryRow(ctx, screeningCallSavedUnder, saveKey)
+	var i ScreeningCall
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.CalledOn,
+		&i.CalledBy,
+		&i.NoteID,
+		&i.SalaryRecorded,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.TranscriptNoteID,
+		&i.RemovedAt,
+		&i.SaveKey,
+		&i.SavePrint,
+	)
+	return i, err
 }
 
 const screeningCallsBetween = `-- name: ScreeningCallsBetween :many
@@ -252,4 +286,15 @@ func (q *Queries) ScreeningSalarySnapshots(ctx context.Context, callIds []string
 		return nil, err
 	}
 	return items, nil
+}
+
+const takeScreeningSaveKey = `-- name: TakeScreeningSaveKey :exec
+SELECT pg_advisory_xact_lock(hashtextextended('screening save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || $1::text, 0))
+`
+
+// A call sent again under the name its form gave it (save_key, 00334) is kept
+// once: saves under one name take turns, and the one kept is found.
+func (q *Queries) TakeScreeningSaveKey(ctx context.Context, saveKey string) error {
+	_, err := q.db.Exec(ctx, takeScreeningSaveKey, saveKey)
+	return err
 }

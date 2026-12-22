@@ -19,13 +19,14 @@ import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useHoldPage } from "./keptPages";
 import { TYPED } from "./typedHold";
+import { newSaveKey } from "./saveKey";
 import { useCallDraft } from "./useCallDraft";
-import { callGoesOn, useCallSave } from "./useCallSave";
+import { type Beside, callGoesOn, useCallSave } from "./useCallSave";
 import { useFieldSettings } from "./useFieldSettings";
 
 type Subject = "candidate" | "contact";
 
-export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLabel, keptLine, permissions }: {
+export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLabel, keptLine, permissions, beside }: {
   subjectType: Subject; subjectId: string;
   kind: Schemas["NoteKind"]; list: CallList;
   /** The form's name ("Reference check"). */
@@ -33,6 +34,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   /** The note's line when only a kept call is saved (nothing sorted from it: the AI off). */
   keptLine: string;
   permissions: Permission[];
+  /** The other way to record it on the same page (a reference check's file). */
+  beside?: Beside | undefined;
 }) {
   const queryClient = useQueryClient();
   const items = useCallItems(list);
@@ -52,12 +55,13 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
     return parts && (!noCallParts(parts) || joined.length > 0) ? { ...parts, attendees: joined } : null;
   });
   const restored = start !== null;
+  const [saveKey] = useState(() => start?.saveKey ?? newSaveKey()); // this call, for every try at saving it
   const [answers, setAnswers] = useState<CallAnswers>(start?.answers ?? {});
   const [other, setOther] = useState(start?.other ?? "");
   const [spoken, setSpoken] = useState(start?.spoken ?? ""); // the call as spoken, until sorted into the boxes
   const [call, setCall] = useState<KeptCall | null>(start?.call ?? null); // a recorded call, once ended
   const waits = useRef<CallWaits | null>(start?.waits ?? null); // its words in the call notes, to sort before saving
-  useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
+  const letGoCall = useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
   const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
   const [attendees, setAttendees] = useState<string[]>(start?.attendees ?? []);
@@ -65,7 +69,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const written = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n")) || (call?.keep ? keptLine : "");
   // How it ended, in one tap (a contact's or candidate's update call, a business development call; 1.195.0): kept through a reload too.
   const ended = useCallOutcome({ kind, text: written, initial: start?.outcome ?? null, initialDay: start?.remindOn ?? null });
-  const parts = { answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null,
+  const parts = { saveKey, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null,
     outcome: ended.outcome, remindOn: ended.remindOn };
   const empty = noCallParts(parts) && attendees.length === 0; // a call's words waiting to be sorted are in the call notes (spoken)
   const forget = useCallDraft(page, subjectId, () => {
@@ -73,7 +77,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
     return noCallParts(now) && attendees.length === 0 ? null : { ...now, ...(attendees.length > 0 ? { attendees } : {}) };
   });
   // Brought back and not saved: the page is kept going elsewhere, as typing is (typedHold.ts).
-  useHoldPage(restored && !empty ? TYPED : null);
+  const letGoTyped = useHoldPage(restored && !empty ? TYPED : null);
   const body = written || ended.label; // only an outcome tapped: its name is the note
   const sorted = (got: SortedCall) => {
     const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
@@ -86,18 +90,20 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   };
   const form = useRef<HTMLFormElement>(null);
   const save = useCallSave({
-    form, busy,
+    form, busy, beside, holds: !empty || busy !== null,
     draft: (): Schemas["NoteCreate"] | null => (body ? {
-      subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}),
+      saveKey, subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}),
       ...(joinable && attendees.length > 0 ? { attendees } : {}),
       ...(ended.outcome ? { outcome: ended.outcome } : {}), ...(ended.reminders.length > 0 ? { reminders: ended.reminders } : {}),
     } : null),
     send: async (note) => unwrap(await api.POST("/v1/notes", { body: note })),
-    saved: (_note, sent) => {
-      forget(); // saved: not brought back
+    refresh: () => {
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       void queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
       if (joinable) void queryClient.invalidateQueries({ queryKey: ["reports"] }); // the dashboards of who joined
+    },
+    saved: (_note, sent) => {
+      forget(); letGoCall(); letGoTyped(); // saved: not brought back, nor kept for
       if (sent.reminders?.length) void queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Call back's reminder
       return {
         record: `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}`,

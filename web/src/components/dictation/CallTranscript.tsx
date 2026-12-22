@@ -114,7 +114,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
    * comes into view, End lit red; once ended and its words read the whole call is kept (a sensitive note) and its
    * words leave this box unsorted (salary talk never stays among the notes),
    * so the form can save at once. Its words changed in the box meanwhile are
-   * sorted into the boxes first, by themselves (1.253.14). onEndedNow says
+   * sorted into the boxes first, by themselves (1.253.18). onEndedNow says
    * whether it can save (false: nothing was heard, not all of the call is
    * kept, or the AI could not sort it: to check, then save).
    */

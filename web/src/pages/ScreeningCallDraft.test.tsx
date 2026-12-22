@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, type Candidate, type Permission } from "../api/client";
 import { setToken } from "../auth";
 import { RESTORED } from "../components/callDraft";
-import { failure, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, failure, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { ScreeningCall } from "./ScreeningCall";
 
 const CALLER: Permission[] = [...RECRUITER, "notes:create", "notes.sensitive:read"];
@@ -78,7 +78,7 @@ it("keeps the notes and what was asked through a reload, and forgets them once s
   const post = vi.spyOn(api, "POST").mockResolvedValue(saved(4));
   fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
   await waitFor(() => { expect(post).toHaveBeenCalled(); });
-  expect(sentBody(post)).toEqual({ version: 3, notes: "RFL: Better prospects\n\nTwenty minutes of notes", sensitive: false, noticePeriod: { value: 2, unit: "week" } });
+  expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY, version: 3, notes: "RFL: Better prospects\n\nTwenty minutes of notes", sensitive: false, noticePeriod: { value: 2, unit: "week" } });
   await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}`); });
   expect(drafts(), "saved: not brought back").toEqual([]);
 });
@@ -98,7 +98,7 @@ it("brings it back over a newer version of them (a CV uploaded meanwhile): their
   const post = vi.spyOn(api, "POST").mockResolvedValue(saved(5));
   fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
-  expect(sentBody(post), "over their version, their nationality not sent back").toEqual({ version: 4, notes: "Twenty minutes of notes", sensitive: false, noticePeriod: { value: 2, unit: "week" } });
+  expect(sentBody(post), "over their version, their nationality not sent back").toEqual({ saveKey: A_SAVE_KEY, version: 4, notes: "Twenty minutes of notes", sensitive: false, noticePeriod: { value: 2, unit: "week" } });
   await waitFor(() => { expect(drafts()).toEqual([]); });
 });
 

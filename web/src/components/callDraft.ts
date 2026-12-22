@@ -9,6 +9,7 @@
 import type { Schemas } from "../api/client";
 import { getToken, signedInAs } from "../auth";
 import type { CallAnswers } from "./CallItems";
+import { savedKey } from "./saveKey";
 import type { CallWaits, KeptCall } from "./dictation/RecordCall";
 
 const PREFIX = "hiringplug.callDraft:";
@@ -122,6 +123,7 @@ export interface CallParts {
   waits: CallWaits | null;
   outcome?: Schemas["CallOutcome"] | null;
   remindOn?: string | null; // Call back's day (YYYY-MM-DD)
+  saveKey?: string | undefined; // the call's name for every try at saving it (saveKey.ts)
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -152,7 +154,7 @@ export function callPartsOf(d: CallDraftData, may: CallMay): CallParts {
   // How the call ended (and Call back's day) in a draft written before 1.200.2 is not brought back: the forms no
   // longer show it, so it could be neither seen nor taken off, and would be saved with every call after.
   return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits,
-    outcome: null, remindOn: null };
+    outcome: null, remindOn: null, saveKey: savedKey(d.saveKey) };
 }
 
 /** Who else joined a client meeting or internal interview, as kept in a draft (1.155.0): user ids, at most ten. */

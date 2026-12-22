@@ -99,7 +99,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
       }
     },
   });
-  // A second press before the button is drawn off adds nothing: one note, one call (1.253.14).
+  // A second press before the button is drawn off adds nothing: one note, one call (1.253.18).
   const adding = useRef(false);
   useEffect(() => { if (!save.isPending) adding.current = false; });
   const errors = fieldErrors(save.error);

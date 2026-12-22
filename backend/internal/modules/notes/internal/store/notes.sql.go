@@ -202,7 +202,7 @@ func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotes
 const editNote = `-- name: EditNote :one
 UPDATE note SET body = $1, outcome = $2, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $3
 WHERE id = $4 AND version = $5
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print
 `
 
 type EditNoteParams struct {
@@ -243,6 +243,8 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 		&i.EditedByName,
 		&i.Outcome,
 		&i.ImportedFrom,
+		&i.SaveKey,
+		&i.SavePrint,
 	)
 	return i, err
 }
@@ -289,7 +291,7 @@ func (q *Queries) FinishOutcomeSuggestion(ctx context.Context, arg FinishOutcome
 }
 
 const getNote = `-- name: GetNote :one
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from FROM note WHERE id = $1
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE id = $1
 `
 
 func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
@@ -312,6 +314,8 @@ func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
 		&i.EditedByName,
 		&i.Outcome,
 		&i.ImportedFrom,
+		&i.SaveKey,
+		&i.SavePrint,
 	)
 	return i, err
 }
@@ -375,11 +379,11 @@ func (q *Queries) InsertMentions(ctx context.Context, arg InsertMentionsParams) 
 
 const insertNote = `-- name: InsertNote :one
 
-INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, created_at)
+INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, save_key, save_print, created_at)
 VALUES (CASE WHEN $1::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least($1::timestamptz, now())) END,
   app_current_tenant(), $2, $3, $4, $5, $6, app_current_user(), $7, $8,
-  $9, least($1::timestamptz, now()))
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from
+  $9, $10, $11, least($1::timestamptz, now()))
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print
 `
 
 type InsertNoteParams struct {
@@ -392,6 +396,8 @@ type InsertNoteParams struct {
 	AuthorName   string
 	Outcome      *string
 	ImportedFrom *string
+	SaveKey      *string
+	SavePrint    *string
 }
 
 // Queries owned by the notes module. Run inside a tenant-scoped transaction:
@@ -411,6 +417,8 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		arg.AuthorName,
 		arg.Outcome,
 		arg.ImportedFrom,
+		arg.SaveKey,
+		arg.SavePrint,
 	)
 	var i Note
 	err := row.Scan(
@@ -430,6 +438,8 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		&i.EditedByName,
 		&i.Outcome,
 		&i.ImportedFrom,
+		&i.SaveKey,
+		&i.SavePrint,
 	)
 	return i, err
 }
@@ -466,7 +476,7 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 }
 
 const listNotes = `-- name: ListNotes :many
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `
 
 type ListNotesParams struct {
@@ -500,6 +510,8 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 			&i.EditedByName,
 			&i.Outcome,
 			&i.ImportedFrom,
+			&i.SaveKey,
+			&i.SavePrint,
 		); err != nil {
 			return nil, err
 		}
@@ -786,6 +798,36 @@ func (q *Queries) NoteMentions(ctx context.Context, noteIds []string) ([]NoteMen
 	return items, nil
 }
 
+const noteSavedUnder = `-- name: NoteSavedUnder :one
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE save_key = $1::text AND author_id = app_current_user()
+`
+
+func (q *Queries) NoteSavedUnder(ctx context.Context, saveKey string) (Note, error) {
+	row := q.db.QueryRow(ctx, noteSavedUnder, saveKey)
+	var i Note
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Body,
+		&i.Sensitive,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
+		&i.Outcome,
+		&i.ImportedFrom,
+		&i.SaveKey,
+		&i.SavePrint,
+	)
+	return i, err
+}
+
 const outcomeExamples = `-- name: OutcomeExamples :many
 SELECT id, subject_type, subject_id, outcome::text AS outcome, body, created_at FROM note
 WHERE outcome IS NOT NULL AND NOT sensitive AND kind IN ('screening', 'call', 'update_call', 'bd_call')
@@ -999,5 +1041,16 @@ func (q *Queries) SaveOutcomeModel(ctx context.Context, arg SaveOutcomeModelPara
 		arg.Baseline,
 		arg.Active,
 	)
+	return err
+}
+
+const takeNoteSaveKey = `-- name: TakeNoteSaveKey :exec
+SELECT pg_advisory_xact_lock(hashtextextended('note save ' || app_current_tenant() || ' ' || app_current_user() || ' ' || $1::text, 0))
+`
+
+// A call's form names each call it saves (save_key, 00334), so one sent again
+// is kept once: saves under one name take turns, and the one kept is found.
+func (q *Queries) TakeNoteSaveKey(ctx context.Context, saveKey string) error {
+	_, err := q.db.Exec(ctx, takeNoteSaveKey, saveKey)
 	return err
 }

@@ -29,6 +29,9 @@ func (h *HTTP) ListNotes(ctx context.Context, req api.ListNotesRequestObject) (a
 func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) (api.CreateNoteResponseObject, error) {
 	b := req.Body
 	d := Draft{SubjectType: string(b.SubjectType), SubjectID: b.SubjectId, Body: b.Body}
+	if b.SaveKey != nil {
+		d.SaveKey = *b.SaveKey
+	}
 	if b.Kind != nil {
 		d.Kind = string(*b.Kind)
 	}

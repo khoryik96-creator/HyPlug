@@ -74,6 +74,9 @@ export function sentBody(mock: { mock: { calls: unknown[][] } }, call = 0): unkn
   return init?.body;
 }
 
+/** The name a call's form gives the call it saves, whatever it is (components/saveKey.ts). */
+export const A_SAVE_KEY: unknown = expect.stringMatching(/^[0-9a-f]{32}$/);
+
 /** The settings a company starts with (GET /v1/settings/fields), optionally with mandatory fields. */
 export function testFieldSettings(mandatory: { form: "candidate" | "job" | "contact" | "company"; field: string }[] = []): never {
   const list = (name: string, label: string, kind: "open" | "fixed", pairs: [string, string, string?][], hints = false) =>

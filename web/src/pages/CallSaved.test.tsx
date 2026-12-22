@@ -1,4 +1,4 @@
-// A call saved is left for good (1.253.14): the person lands on the main
+// A call saved is left for good (1.253.18): the person lands on the main
 // profile, the call page never comes back by itself, and work not saved is
 // still kept.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RESTORED } from "../components/callDraft";
 import { failure } from "../test-utils";
-import { answer, BOTH, CALLS, DANA, endCallPages, formOf, go, JOBS, kept, openCall, reads, reload, saveButtons, saves, says, startCallPages, tab, typeNotes } from "./callPagesFixtures";
+import { answer, back, BOTH, CALLS, DANA, endCallPages, formOf, go, JOBS, kept, openCall, reads, reload, saveButtons, saves, scrolls, says, startCallPages, tab, typeNotes } from "./callPagesFixtures";
 
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
   ...await original<typeof import("../components/dictation/useCallRecording")>(),
@@ -33,6 +33,7 @@ describe.each(CALLS)("$name at $page, saved", ({ page, record, name }) => {
     expect(tab(record)?.closest(".open-tab")?.className).not.toMatch(/done|live/);
     expect(window.history.length, "in the call's place in the history: Back does not return to it").toBe(places);
     expect(saves()).toHaveLength(1);
+    expect(scrolls, "at its top, not as far down as Save was").toEqual([{ top: 0 }]);
     await go(JOBS);
     await go(record);
     expect(screen.getByTestId("line").textContent, "said once").toBe("");
@@ -63,6 +64,46 @@ describe.each(BOTH)("$name", ({ page, record, name }) => {
     expect(window.location.hash).toBe(record);
     expect(screen.getByTestId("line").textContent).toMatch(new RegExp(`^${name} saved`));
     expect(saves()).toHaveLength(1);
+    expect(scrolls, "the page they are on is not moved").toEqual([]);
+  });
+
+  it("opened twice and saved: Back never opens an empty form, at either visit, nor after a reload", async () => {
+    await openCall(page);
+    await go(record); // looked at, nothing typed
+    await go(page);
+    await screen.findByRole("button", { name: "Save" });
+    typeNotes();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await answer();
+    await screen.findByRole("heading", { name: "Profile" });
+    reload();
+    await back(); // the profile, between the two visits
+    await back(); // the first visit
+    expect(formOf()).toBeNull();
+    expect(window.location.hash).toBe(record);
+    await screen.findByRole("heading", { name: "Profile" });
+    await go(page); // opened again for another call: a new one, through a reload too
+    await screen.findByRole("button", { name: "Save" });
+    reload();
+    await screen.findByRole("button", { name: "Save" });
+    expect(window.location.hash).toBe(page);
+    expect(saves()).toHaveLength(1);
+  });
+
+  it("typed, left, brought back by its tab, reloaded and saved: Back never opens an empty form", async () => {
+    await openCall(page);
+    typeNotes();
+    await go(JOBS);
+    await go(page); // its tab: another place in the history
+    reload();
+    await screen.findByText(RESTORED);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await answer();
+    await screen.findByRole("heading", { name: "Profile" });
+    await back(); // Jobs
+    await back(); // the first visit
+    expect(formOf()).toBeNull();
+    expect(window.location.hash).toBe(record);
   });
 
   it("saved while the person is on another page, then reloaded: Back still leads to the profile", async () => {
@@ -147,24 +188,5 @@ describe("work not saved", () => {
     typeNotes("A second call");
     await go(JOBS);
     expect(kept()).toBe(`${DANA}/update-call:What you typed is not saved yet`);
-  });
-
-  it("a reference check written up is kept when one from a file is saved from the same page, the file not saved again", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ id: "note_1" }), { status: 201 })));
-    await openCall(`${DANA}/reference-check`);
-    typeNotes("Would rehire");
-    fireEvent.click(screen.getByRole("button", { name: "Upload a file instead" }));
-    fireEvent.change(screen.getByLabelText("Drop the referee's file here"), { target: { files: [new File(["%PDF-1.4"], "Reference.pdf")] } });
-    const form = screen.getByRole<HTMLFormElement>("form", { name: "Reference check from a file" });
-    act(() => { fireEvent.submit(form); fireEvent.submit(form); });
-    await screen.findByRole("heading", { name: "Profile" });
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    expect(window.location.hash).toBe(DANA);
-    expect(screen.getByTestId("line").textContent).toBe("Reference check saved, with the referee's file. It is under Activity.");
-    expect(kept(), "the write-up is not saved yet").toBe(`${DANA}/reference-check:What you typed is not saved yet`);
-    await go(`${DANA}/reference-check`);
-    expect(screen.queryByText("Reference.pdf"), "saved: not there to save again").toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Write it up" }));
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Would rehire");
   });
 });

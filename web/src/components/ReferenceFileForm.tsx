@@ -14,32 +14,39 @@ import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
-import { useCallSave } from "./useCallSave";
+import { useHoldPage } from "./keptPages";
+import { newSaveKey } from "./saveKey";
+import { type Beside, useCallSave } from "./useCallSave";
 import "./reference-files.css";
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
+const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+
+/** beside: writing it up instead, on the same page. */
+export function ReferenceFileForm({ candidateId, beside }: { candidateId: string; beside?: Beside }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
+  const letGoFile = useHoldPage(file ? "A referee's file is not saved yet" : null); // going elsewhere keeps the page, the file in it
+  const sending = useRef<{ file: File; saveKey: string } | null>(null); // the file last chosen, and its name for every try at saving it
   const [refereeName, setRefereeName] = useState("");
   const [refereeRole, setRefereeRole] = useState("");
   const [note, setNote] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const save = useCallSave({
     form,
-    wholePage: false, // the write-up open underneath keeps the page while it holds work not saved
-    draft: () => file && { file, who: { refereeName, refereeRole, note } },
-    send: ({ file, who }) => recordReferenceFile(candidateId, file, who),
-    saved: () => {
-      setFile(null); // saved: not again, should the page stay for the write-up
-      setRefereeName("");
-      setRefereeRole("");
-      setNote("");
+    beside,
+    holds: file !== null || [refereeName, refereeRole, note].some((t) => t.trim() !== ""),
+    draft: () => file && sending.current && { ...sending.current, who: { refereeName, refereeRole, note } },
+    send: ({ file, saveKey, who }) => recordReferenceFile(candidateId, file, who, saveKey),
+    refresh: () => {
       void queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) });
       void queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidateId) });
       void queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }); // CV and files has it now
       void queryClient.invalidateQueries({ queryKey: ["reports"] }); // a call on the dashboard
+    },
+    saved: () => {
+      letGoFile();
       return { record: `#/candidates/${candidateId}`, line: "Reference check saved, with the referee's file. It is under Activity." };
     },
   });
@@ -59,7 +66,13 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
             <IconButton label="Choose another file" icon={<CloseIcon />} disabled={save.off} onClick={() => { setFile(null); save.clearError(); }} />
           </div>
           : <DropZone accept={CV_TYPES} label="Drop the referee's file here" hint="PDF, Word, text, or a photo or scan of the form"
-            onFiles={(files) => { if (files[0]) { setFile(files[0]); save.renew(); } }} />}
+            onFiles={([chosen]) => {
+              if (!chosen) return;
+              const last = sending.current; // chosen again after its answer was lost: still that check
+              sending.current = { file: chosen, saveKey: last && sameFile(last.file, chosen) ? last.saveKey : newSaveKey() };
+              setFile(chosen);
+              save.clearError();
+            }} />}
       </div>
       <div className="full reference-who">
         <Field label="Referee's name (optional)" error={errs.refereeName}>

@@ -40,7 +40,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   const [editing, setEditing] = useState(false);
   // A section named in the address (a note from the bell); else the one last open on them (1.204.0).
   const [active, setActive] = useRememberedSection<Tab>(`contact:${id}`, hashParam("tab") === "activity" ? "activity" : null, "details");
-  const callSaved = useCallSavedLine(`#/contacts/${id}`); // a call just saved, back from its page (1.253.14)
+  const callSaved = useCallSavedLine(`#/contacts/${id}`); // a call just saved, back from its page (1.253.18)
   const [writing, setWriting] = useState(false);
   const contact = useQuery({
     queryKey: contactKey(id),

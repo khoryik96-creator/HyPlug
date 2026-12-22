@@ -28,6 +28,7 @@ import { NationalityPick, NoticeButtons, WorkAuthFields } from "./ProfileFields"
 import { useHoldPage } from "./keptPages";
 import { keepSaved } from "../api/keepSaved";
 import { RESTORED, shownAnswers } from "./callDraft";
+import { newSaveKey } from "./saveKey";
 import { noScreeningDraft, restoreScreening, SCREENING_PAGE } from "./screeningDraft";
 import { TYPED } from "./typedHold";
 import { useCallDraft } from "./useCallDraft";
@@ -84,6 +85,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const dictate = canNote && permissions.includes("dictations:create");
   const [start] = useState(() => restoreScreening(candidate, { keep: canKeep, dictate, sensitive: canNote && permissions.includes("notes.sensitive:read") }));
   const restored = start !== null;
+  const [saveKey] = useState(() => start?.saveKey ?? newSaveKey()); // this call, for every try at saving it
   const [base, setBase] = useState(() => start?.base ?? baseOf(candidate));
   const [profile, setProfile] = useState(start?.profile ?? base.profile);
   const [status, setStatus] = useState(start ? start.availability : base.availability); // the work status said on the call
@@ -106,7 +108,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const noteText = callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n"));
   // How it ended, in one tap (1.195.0), and Call back's day: kept through a reload too.
   const ended = useCallOutcome({ kind: "screening", text: noteText, initial: start?.outcome ?? null, initialDay: start?.remindOn ?? null });
-  const kept = { base, profile, availability: status, salary, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call,
+  const kept = { saveKey, base, profile, availability: status, salary, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call,
     outcome: canNote ? ended.outcome : null, remindOn: canNote ? ended.remindOn : null };
   const empty = noScreeningDraft({ ...kept, waits: null }); // a call's words waiting to be sorted are in the call notes (spoken)
   const forget = useCallDraft(SCREENING_PAGE, candidate.id, () => {
@@ -118,7 +120,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
 
   const form = useRef<HTMLFormElement>(null);
   const save = useCallSave({
-    form, busy,
+    form, busy, holds: !empty || busy !== null,
     draft: (): CallDraft => {
       const outcome = canNote ? ended.outcome : null; // only an outcome tapped: its name is the note
       return { base, profile, availability: status, salary, notes: noteText || (outcome ? ended.label : ""), sensitive, salaryShown,
@@ -128,7 +130,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
       const send = async (d: CallDraft) => {
-        const body = screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability);
+        const body = { saveKey, ...screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability) };
         if (d.transcript) body.transcript = d.transcript;
         if (d.outcome) body.outcome = d.outcome;
         if (d.reminders?.length) body.reminders = d.reminders;
@@ -146,15 +148,17 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
         return await send({ ...draft, ...next });
       }
     },
+    refresh: () => {
+      void queryClient.invalidateQueries({ queryKey: candidatesKey });
+      void queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidate.id) });
+      void queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidate.id) });
+      void queryClient.invalidateQueries({ queryKey: screeningCallsKey(candidate.id) });
+    },
     saved: ({ res, draft }) => {
       forget(); // saved: not brought back
       // A read of them already on its way would bring their record from before the call, after this one, and
       // undo it (the salary notes shown old): stopped first.
       void keepSaved(queryClient, candidateKey(candidate.id), res.candidate);
-      void queryClient.invalidateQueries({ queryKey: candidatesKey });
-      void queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidate.id) });
-      void queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidate.id) });
-      void queryClient.invalidateQueries({ queryKey: screeningCallsKey(candidate.id) });
       if (draft.reminders?.length) void queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Call back's reminder
       const sent = !!screeningBody(draft.base, draft.profile, draft.salary, "", false, draft.salaryShown).compensation;
       const keptSalary = sent && !res.salaryApplied; // a later call already set it

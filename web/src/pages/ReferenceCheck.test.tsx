@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
-import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { A_SAVE_KEY, ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CandidateCall, ReferenceCheck } from "./ReferenceCheck";
 
 // Who may keep a whole call: sensitive notes, and salaries (the salary talk is in it).
@@ -54,7 +54,7 @@ describe("reference check", () => {
     expect(screen.queryByLabelText("Hidden question")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({
+    expect(sentBody(post)).toEqual({ saveKey: A_SAVE_KEY,
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Referee: Ahmad, Finance Manager at Contoh\nWould you rehire them?: Yes, without a doubt",
     });
@@ -125,7 +125,7 @@ describe("reference check", () => {
     expect(screen.getByText(/2-min call sorted/)).toBeTruthy();
     fireEvent.click(await saveEnabled("Save the reference check"));
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
-    expect(bodyFor(post, "/v1/notes")).toEqual({
+    expect(bodyFor(post, "/v1/notes")).toEqual({ saveKey: A_SAVE_KEY,
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Would you rehire them?: Yes, without a doubt.", transcript: call,
     });

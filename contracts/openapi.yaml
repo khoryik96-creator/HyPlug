@@ -102,6 +102,11 @@ x-error-codes:
     module: calendars
     status: 409
     description: Connect Outlook before requesting a refresh or a Teams meeting.
+  CALL_SAVED_ALREADY:
+    module: notes
+    status: 409
+    description: |
+      This call was kept already under its saveKey (its answer did not come), and what is sent now is not what was kept: nothing is kept twice, and nothing is changed. Edit its note instead.
   CALL_SUMMARY_AI_OFF:
     module: notes
     status: 409
@@ -2298,7 +2303,7 @@ paths:
       tags: [candidates]
       summary: Record a screening call, updating the candidate from it
       description: >
-        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false).
+        In one step: the call's notes become a screening note, and the profile takes what was asked (notice period, work authorization, nationality; the source only when the candidate has none), with the salary (needs candidates.compensation:update). Fields left out are not changed. Notes need notes:create; sensitive ones notes.sensitive:read. Each call is kept with who made it and when (calledBy, calledOn: you and today when left out); the salary follows the latest call: one dated before a call already recorded with salary keeps that salary (salaryApplied false). With a saveKey sent before, the call kept then is answered, not a second one kept.
 
       x-permission: candidates:update
       requestBody:
@@ -10755,6 +10760,7 @@ paths:
       operationId: createNote
       tags: [notes]
       summary: Write a note on a record
+      description: With a saveKey sent before, the note kept then is answered, not a second one written.
       x-permission: notes:create
       requestBody:
         required: true
@@ -10770,6 +10776,7 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/notes/reference-file:
     post:
       operationId: createReferenceFromFile
@@ -10794,6 +10801,7 @@ paths:
                 refereeName: {type: string, maxLength: 200, description: Who gave the reference (optional).}
                 refereeRole: {type: string, maxLength: 200, description: "Their role, e.g. former manager at Acme (optional)."}
                 note: {type: string, maxLength: 10000, description: "A short note of your own (optional). It is kept below a line naming the referee: together at most 10,000 characters (else 400 on note)."}
+                saveKey: {$ref: '#/components/schemas/SaveKey'}
       responses:
         '201':
           description: Created
@@ -10804,6 +10812,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
   /v1/notes/mentionable:
@@ -13534,6 +13543,7 @@ components:
         - BOOKING_TOO_MANY_TRIES
         - CALENDAR_EVENT_READ_ONLY
         - CALENDAR_NOT_CONNECTED
+        - CALL_SAVED_ALREADY
         - CALL_SUMMARY_AI_OFF
         - CANDIDATE_DUPLICATE_EMAIL
         - CANDIDATE_DUPLICATE_LINKEDIN
@@ -16023,6 +16033,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        saveKey: {$ref: '#/components/schemas/SaveKey'}
         industrySelections: {$ref: '#/components/schemas/IndustrySelections'}
         version:
           type: integer
@@ -24671,11 +24682,18 @@ components:
         hiddenSensitive:
           type: integer
           description: How many sensitive notes were left out because you may not read them.
+    SaveKey:
+      type: string
+      pattern: '^[0-9a-zA-Z-]{16,64}$'
+      description: >
+        Names one call for every try at saving it, made up by the form it is written in: sent again under it (its answer never came, or the page was reloaded meanwhile), what was kept the first time is answered, never a second one kept; with something changed since, CALL_SAVED_ALREADY. Yours only: another person's is another call.
+
     NoteCreate:
       type: object
       additionalProperties: false
       required: [subjectType, subjectId, body]
       properties:
+        saveKey: {$ref: '#/components/schemas/SaveKey'}
         subjectType: {$ref: '#/components/schemas/NoteSubjectType'}
         subjectId: {type: string, minLength: 1, maxLength: 40}
         kind:

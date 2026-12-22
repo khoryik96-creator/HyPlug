@@ -46,7 +46,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
   // A section named in the address (a note from the bell); else the one last open on them (1.204.0).
   const [active, setActive] = useRememberedSection<CandidateTab>(`candidate:${id}`,
     (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv" : hashParam("tab") === "activity" ? "activity" : null, "details");
-  const callSaved = useCallSavedLine(`#/candidates/${id}`); // a call just saved, back from its page (1.253.14)
+  const callSaved = useCallSavedLine(`#/candidates/${id}`); // a call just saved, back from its page (1.253.18)
   const [writing, setWriting] = useState(false);
   const [besideOn, setBeside] = useCvBeside();
   const fs = useFieldSettings();

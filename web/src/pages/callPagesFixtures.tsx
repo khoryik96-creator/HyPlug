@@ -61,6 +61,8 @@ const screened = ok({ candidate: { ...dana, version: 4 }, noteId: "note_1", tran
 export const answerNow = (v: never = screened) => { answers.shift()?.(v); };
 export const answer = async (v: never = screened) => { await waitFor(() => { expect(answers.length).toBeGreaterThan(0); }); await act(async () => { answerNow(v); await Promise.resolve(); }); };
 export const go = (to: string) => act(async () => { window.location.hash = to; await new Promise((r) => { setTimeout(r, 20); }); });
+/** Where the browser window was scrolled to, in turn. */
+export const scrolls: unknown[] = [];
 export const kept = () => screen.getByTestId("kept").textContent;
 export const tab = (record: string) => document.querySelector(`.open-tab a[href^="${record}"]`);
 export const formOf = () => document.querySelector<HTMLFormElement>('form.panel[aria-label]');
@@ -69,6 +71,8 @@ export const formOf = () => document.querySelector<HTMLFormElement>('form.panel[
 export function startCallPages() {
   setToken(`h.${btoa(JSON.stringify({ tid: "tnt_1", sub: "usr_1", jti: "sess_1", exp: 4_000_000_000 })).replace(/=+$/, "")}.s`);
   resetTabs();
+  scrolls.length = 0;
+  vi.spyOn(window, "scrollTo").mockImplementation((to: unknown) => { scrolls.push(to); });
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/dictations/sorts/{sortId}") return Promise.resolve(ok({ id: "dso_1", ...reads.sort }));
     if (reads.stuck && (path === "/v1/notes" || path === "/v1/activity" || path.startsWith("/v1/candidates/") || path.startsWith("/v1/contacts/"))) return new Promise(() => undefined);
@@ -91,6 +95,13 @@ export async function endCallPages() {
   window.location.hash = "";
   await new Promise((r) => { setTimeout(r, 5); }); // its hashchange, before the next test's
 }
+
+/** Back in the browser, and the page it shows drawn. */
+export const back = () => act(async () => { window.history.back(); await new Promise((r) => { setTimeout(r, 30); }); });
+/** The name each save sent was given by its form. */
+export const saveKeys = () => saves().map((c) => (c[1] as unknown as { body: { saveKey: string } }).body.saveKey);
+/** Whether the browser asks before the page is reloaded or closed. */
+export const asksToLeave = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
 /** The page reloaded: nothing kept in memory, the browser's history and storage as they were. */
 export function reload() {

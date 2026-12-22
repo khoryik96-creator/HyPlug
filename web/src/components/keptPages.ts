@@ -9,7 +9,7 @@
 // asks, as before. Work that can be started again (Find HR reading LinkedIn)
 // holds its page "busy": its tab is orange meanwhile, not red, and closing it
 // stops the work (1.204.0). A call page whose call is saved is given up at once
-// (giveUpPage, 1.253.14): never kept behind, green, to be found emptied.
+// (giveUpPage, 1.253.18): never kept behind, green, to be found emptied.
 import { createContext, useContext, useEffect, useId, useSyncExternalStore } from "react";
 
 /** live: work that cannot be redone (a call recorded, words typed): red. busy: work that can be started again (Find HR): orange. */
