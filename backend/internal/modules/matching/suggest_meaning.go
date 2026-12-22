@@ -81,8 +81,10 @@ const (
 )
 
 // rankSuggestions orders those suggestionOrder found, best first.
-// updated is each profile's last change (missing or zero: not known).
-func rankSuggestions(found MeaningFound, byWords []CVHit, updated map[string]time.Time, now time.Time) []string {
+// updated is each profile's last change (missing or zero: not known);
+// guard is what each one's level and job function against the job's counts
+// for (missing: in full; see Guard).
+func rankSuggestions(found MeaningFound, byWords []CVHit, updated map[string]time.Time, now time.Time, guard map[string]float64) []string {
 	ids := suggestionOrder(found, byWords)
 	meaning := map[string]float64{}
 	for _, m := range found.Matches {
@@ -112,7 +114,11 @@ func rankSuggestions(found MeaningFound, byWords []CVHit, updated map[string]tim
 				s = ws
 			}
 		}
-		score[id] = s * Freshness(updated[id], now)
+		g, ok := guard[id]
+		if !ok {
+			g = 1
+		}
+		score[id] = s * Freshness(updated[id], now) * g
 	}
 	sort.SliceStable(ids, func(i, j int) bool { return score[ids[i]] > score[ids[j]] })
 	return ids
@@ -129,4 +135,16 @@ func Freshness(updated, now time.Time) float64 {
 		return 1
 	}
 	return math.Max(staleFloor, 1-(1-staleFloor)*(years-freshYears)/(staleYears-freshYears))
+}
+
+// guardsFor is Guard's factor for each candidate (by their current title)
+// for a job's title, for those it pushes down.
+func guardsFor(jobTitle string, titles map[string]string) map[string]float64 {
+	out := map[string]float64{}
+	for id, t := range titles {
+		if f, _ := Guard(jobTitle, t); f < 1 {
+			out[id] = f
+		}
+	}
+	return out
 }

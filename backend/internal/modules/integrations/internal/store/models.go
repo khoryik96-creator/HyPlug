@@ -2273,6 +2273,39 @@ type MatchAlert struct {
 	FoundAt     time.Time
 }
 
+type MatchAutoJob struct {
+	TenantID  string
+	JobID     string
+	JobHash   string
+	CheckedAt time.Time
+}
+
+type MatchAutoProfile struct {
+	TenantID    string
+	CandidateID string
+	QueuedAt    time.Time
+}
+
+type MatchAutoSetting struct {
+	TenantID   string
+	Enabled    bool
+	DailyPairs int32
+	Version    int32
+	UpdatedBy  string
+	UpdatedAt  time.Time
+}
+
+type MatchPairCheck struct {
+	TenantID    string
+	JobID       string
+	CandidateID string
+	JobHash     string
+	CvHash      string
+	Automatic   bool
+	SearchID    string
+	CheckedAt   time.Time
+}
+
 type MatchWatch struct {
 	TenantID    string
 	JobID       string

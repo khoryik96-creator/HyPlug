@@ -376,6 +376,6 @@ SELECT tenant_id::text FROM job_order_watched_tenants() AS tenant_id;
 -- The open and on-hold jobs, with their owners (all: owners empty), the
 -- most recently changed first: whose possible candidates Bola watches.
 -- name: WatchedJobOrders :many
-SELECT id, owner_id FROM job_order
+SELECT id, owner_id, status FROM job_order
 WHERE status IN ('open', 'on_hold') AND (cardinality(@owner_ids::text[]) = 0 OR owner_id = ANY(@owner_ids::text[]))
 ORDER BY updated_at DESC, id DESC LIMIT @row_limit;

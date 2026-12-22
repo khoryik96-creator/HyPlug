@@ -113,6 +113,32 @@ describe("possible candidates", () => {
     expect(screen.queryByRole("complementary", { name: "AI scope check" })).toBeNull();
   });
 
+  it("show the AI's line on level and function first, fold those it scored under 40 as not a fit, and say why the guard pushed someone down (1.252.0)", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({
+      items: [
+        { candidateId: "cand_1", candidateName: "Mei Tan", currentTitle: "SAP FICO Analyst", rank: 0.6, snippet: "",
+          scope: { fit: 86, verdict: "strong", line: "Same level and function: an SAP FICO analyst", reasons: ["Configured FI and CO modules"], gaps: [], checkedAt: "2026-12-20T00:00:00Z" } },
+        { candidateId: "cand_2", candidateName: "Arif Rahman", currentTitle: "Managing Director", rank: 0.9, snippet: "",
+          scope: { fit: 18, verdict: "weak", line: "Far more senior: runs the company, does not configure SAP", reasons: [], gaps: ["No hands-on FICO work"], checkedAt: "2026-12-20T00:00:00Z" } },
+        { candidateId: "cand_3", candidateName: "Ben Lee", currentTitle: "Chief Executive Officer", rank: 0.5, snippet: "",
+          mismatch: "Far more senior and another job function: Chief Executive Officer for a SAP FICO Business Analyst role" },
+      ],
+      dismissed: [], scopeCheck: { checked: 2, waiting: 0, failed: 0 }, needsText: false,
+    }));
+    renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
+    expect(await screen.findByText("Mei Tan")).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent), "the not-a-fit are in no tab").toEqual(["AI says fits · 1", "Not checked yet · 1"]);
+    const points = screen.getByText("Configured FI and CO modules").closest("ul");
+    expect(points?.firstElementChild?.textContent, "the AI's line comes first").toBe("Same level and function: an SAP FICO analyst");
+    const fold = screen.getByText("Not a fit (1)").closest("details");
+    expect(fold?.open, "folded").toBe(false);
+    expect(fold?.textContent).toContain("Arif Rahman");
+    expect(fold?.textContent).toContain("Far more senior: runs the company, does not configure SAP");
+    fireEvent.click(screen.getByRole("tab", { name: "Not checked yet · 1" }));
+    expect(screen.getByText(/Chief Executive Officer for a SAP FICO/).className).toBe("pc-mismatch");
+    expect(document.querySelector(".count-chip")?.textContent).toBe("3");
+  });
+
   it("add all the AI's fits to the job in one click, saying who was on it already (1.188.0)", async () => {
     const fit = (id: string, name: string, verdict: "strong" | "weak") => ({ candidateId: id, candidateName: name, currentTitle: null, rank: 0.5, snippet: "",
       scope: { fit: verdict === "strong" ? 85 : 30, verdict, reasons: [], gaps: [], checkedAt: "2026-11-29T00:00:00Z" } });

@@ -44,17 +44,17 @@ func TestPossibleCandidatesAreOneRankingWhicheverWayTheyWereFound(t *testing.T) 
 		Matches: []MeaningMatch{{CandidateID: "strong", Score: 0.7}, {CandidateID: "both", Score: 0.5}, {CandidateID: "weak", Score: 0.4}},
 	}
 	words := []CVHit{{CandidateID: "acca", Rank: 1}, {CandidateID: "both", Rank: 0.5}, {CandidateID: "few-words", Rank: 0.05}}
-	assert.Equal(t, []string{"strong", "acca", "both", "weak", "few-words"}, rankSuggestions(found, words, nil, now),
+	assert.Equal(t, []string{"strong", "acca", "both", "weak", "few-words"}, rankSuggestions(found, words, nil, now, nil),
 		"the strongest keyword match among the good meaning ones; the weakest after the weakest meaning match")
 
 	words = []CVHit{{CandidateID: "both", Rank: 1}}
-	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, words, nil, now), "found both ways: a little more than either, still under a strong match")
+	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, words, nil, now, nil), "found both ways: a little more than either, still under a strong match")
 
 	updated := map[string]time.Time{"strong": now.AddDate(-6, 0, 0)}
-	assert.Equal(t, []string{"both", "strong", "weak"}, rankSuggestions(found, words, updated, now))
+	assert.Equal(t, []string{"both", "strong", "weak"}, rankSuggestions(found, words, updated, now, nil))
 	found.Matches[1].Score = 0.66
-	assert.Equal(t, []string{"both", "strong", "weak"}, rankSuggestions(found, nil, updated, now), "a profile unchanged for six years falls behind a slightly weaker fresh one")
-	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, nil, nil, now))
+	assert.Equal(t, []string{"both", "strong", "weak"}, rankSuggestions(found, nil, updated, now, nil), "a profile unchanged for six years falls behind a slightly weaker fresh one")
+	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, nil, nil, now, nil))
 }
 
 func TestAProfileCountsLessTheLongerNobodyChangedIt(t *testing.T) {

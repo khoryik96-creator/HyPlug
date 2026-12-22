@@ -97,6 +97,7 @@ class Permission(StrEnum):
     leads_read = "leads:read"
     market_read = "market:read"
     matching_create = "matching:create"
+    matching_manage = "matching:manage"
     matching_read = "matching:read"
     notes_activity_read = "notes.activity:read"
     notes_sensitive_read = "notes.sensitive:read"
@@ -379,6 +380,7 @@ class JobKind(StrEnum):
     lead_source_check = "lead_source.check"
     lead_titles_suggest = "lead_titles.suggest"
     lead_titles_suggested = "lead_titles.suggested"
+    match_auto_profiles = "match.auto_profiles"
     match_score = "match.score"
     match_scored = "match.scored"
     match_watch = "match.watch"
@@ -8762,6 +8764,12 @@ class TalentRankJob(BaseModel):
         ),
     ]
     strict: bool
+    lean: Annotated[
+        bool,
+        Field(
+            description="Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean."
+        ),
+    ] = False
     candidates: Annotated[list[TalentCandidate], Field(max_length=20)]
     ai: Annotated[
         AiAccess | None,
@@ -8900,6 +8908,12 @@ class ScopeResult(BaseModel):
     verdict: TalentVerdict
     reasons: list[str]
     gaps: list[str]
+    line: Annotated[
+        str | None,
+        Field(
+            description="The AI's one line on their level and job function against the job's (null from checks before 1.252.0)."
+        ),
+    ] = None
     checkedAt: AwareDatetime
 
 
@@ -8944,6 +8958,51 @@ class ScopeCheckStarted(BaseModel):
         int, Field(description="Candidates sent to the AI (fewer than asked when fewer are left).", ge=0)
     ]
     batches: Annotated[int, Field(ge=0)]
+
+
+class MatchAutoCheck(BaseModel):
+    enabled: Annotated[
+        bool,
+        Field(
+            description="Whether the AI checks new CVs against open jobs (and new jobs' top possible candidates) by itself."
+        ),
+    ]
+    dailyPairs: Annotated[
+        int,
+        Field(
+            description="The most candidate and job pairs it checks in a day (the last 24 hours).",
+            ge=0,
+            le=5000,
+        ),
+    ]
+    checkedToday: Annotated[int, Field(description="Pairs it checked by itself in the last 24 hours.", ge=0)]
+    aiOn: Annotated[
+        bool, Field(description="Whether an AI provider is set up (without one nothing is checked).")
+    ]
+    version: Annotated[int, Field(description="0 until first saved.")]
+    updatedAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class MatchAutoCheckUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    enabled: bool
+    dailyPairs: Annotated[int, Field(ge=0, le=5000)]
+    version: Annotated[int, Field(description="The version you loaded (0 before first saved).", ge=0)]
+
+
+class Run(StrEnum):
+    profiles = "profiles"
+
+
+class MatchAutoProfilesJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    run: Annotated[
+        Run, Field(description="What to check: the profiles waiting (one job per company at a time).")
+    ]
 
 
 class DismissalRequest(BaseModel):
@@ -14499,6 +14558,13 @@ class TalentRanked(BaseModel):
     verdict: TalentVerdict
     reasons: Annotated[list[TalentNote], Field(max_length=5)]
     gaps: Annotated[list[TalentNote], Field(max_length=5)]
+    line: Annotated[
+        str | None,
+        Field(
+            description='One line on their level and job function against the job\'s, e.g. "Too senior: managing director for a business analyst role".',
+            max_length=300,
+        ),
+    ] = None
 
 
 class TalentRankedJob(BaseModel):
@@ -14543,6 +14609,12 @@ class MatchSuggestion(BaseModel):
         Field(description="The latest time this job's client turned them down (null when never)."),
     ] = None
     cvUpdatedAt: Annotated[AwareDatetime | None, Field(description="When their profile last changed.")] = None
+    mismatch: Annotated[
+        str | None,
+        Field(
+            description='Why they were pushed down the list, with no AI: their level (read from their current title) is two or more away from the job\'s, or their job function clearly differs, e.g. "Far more senior: Managing Director for a SAP FICO Business Analyst role" (null when neither).\n'
+        ),
+    ] = None
 
 
 class MeaningOutcome(BaseModel):

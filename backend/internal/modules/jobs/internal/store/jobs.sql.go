@@ -2062,7 +2062,7 @@ func (q *Queries) UpdateJobSalary(ctx context.Context, arg UpdateJobSalaryParams
 }
 
 const watchedJobOrders = `-- name: WatchedJobOrders :many
-SELECT id, owner_id FROM job_order
+SELECT id, owner_id, status FROM job_order
 WHERE status IN ('open', 'on_hold') AND (cardinality($1::text[]) = 0 OR owner_id = ANY($1::text[]))
 ORDER BY updated_at DESC, id DESC LIMIT $2
 `
@@ -2075,6 +2075,7 @@ type WatchedJobOrdersParams struct {
 type WatchedJobOrdersRow struct {
 	ID      string
 	OwnerID *string
+	Status  string
 }
 
 // The open and on-hold jobs, with their owners (all: owners empty), the
@@ -2088,7 +2089,7 @@ func (q *Queries) WatchedJobOrders(ctx context.Context, arg WatchedJobOrdersPara
 	var items []WatchedJobOrdersRow
 	for rows.Next() {
 		var i WatchedJobOrdersRow
-		if err := rows.Scan(&i.ID, &i.OwnerID); err != nil {
+		if err := rows.Scan(&i.ID, &i.OwnerID, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
