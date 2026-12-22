@@ -80,41 +80,6 @@ func TestScrubbedTextKeepsOnlyLinkedInsWordsAskedValuesAndShapes(t *testing.T) {
 	}
 }
 
-func TestServedPageLocationsPutTheAgencysFixesOverTheFileWithAHigherVersion(t *testing.T) {
-	file := PageLocations{Version: 3, Find: map[string][]string{"hr.card": {"li.old"}, "profile.name": {"h1"}}}
-	same := Served(file, nil)
-	assert.Equal(t, 3, same.Version, "no fix: the file as it is")
-	got := Served(file, map[string][]string{"hr.card": {"div.new", "li.old"}, "gone.place": {"div"}, "profile.name": {"h1 { x }"}})
-	assert.Equal(t, 1003, got.Version)
-	assert.Equal(t, []string{"div.new", "li.old"}, got.Find["hr.card"])
-	assert.Equal(t, []string{"h1"}, got.Find["profile.name"], "selectors a companion would refuse are not served")
-	assert.NotContains(t, got.Find, "gone.place")
-	assert.Equal(t, []string{"li.old"}, file.Find["hr.card"], "the file itself is untouched")
-}
-
-func TestFixPlacesAreThoseTheReadLookedForButNeverThoseAbsentByDesign(t *testing.T) {
-	file := PageLocations{Version: 1, Find: map[string][]string{"hr.card": {"li"}, "hr.toolbar": {"[role=toolbar]"}, "access.captcha": {"iframe"},
-		"profile.name": {"h1"}}}
-	got := FixPlaces(file, "people_search", []string{"access.captcha", "hr.card", "unknown.place"})
-	assert.Equal(t, []Place{{Key: "hr.card", Selectors: []string{"li"}}}, got)
-	byRead := FixPlaces(file, "people_search", nil)
-	assert.Equal(t, []string{"hr.card", "hr.toolbar"}, []string{byRead[0].Key, byRead[1].Key}, "an older companion's: by its kind of read")
-}
-
-func TestFixChangesKeepOnlyCheckedSelectorsForPlacesAskedAbout(t *testing.T) {
-	places := []Place{{Key: "hr.card", Selectors: []string{"li.old"}}, {Key: "hr.toolbar", Selectors: []string{"nav"}}}
-	got := FixChanges(places, []Proposal{
-		{Key: "hr.card", Selectors: []string{"div[role=listitem]", "div[role=listitem]", "li.old"}, FoundAfter: 10},
-		{Key: "hr.card", Selectors: []string{"p"}, FoundAfter: 3},                 // one per place
-		{Key: "hr.toolbar", Selectors: []string{"div{x}"}, FoundAfter: 1},         // refused by a companion
-		{Key: "profile.name", Selectors: []string{"h2"}, FoundAfter: 1},           // not asked about
-		{Key: "hr.toolbar", Selectors: []string{"nav"}, FoundAfter: 1},            // no change
-		{Key: "hr.toolbar", Selectors: []string{"[role=toolbar]"}, FoundAfter: 0}, // finds nothing
-	})
-	require.Len(t, got, 1)
-	assert.Equal(t, FixChange{Key: "hr.card", Before: []string{"li.old"}, After: []string{"div[role=listitem]", "li.old"}, FoundAfter: 10}, got[0])
-}
-
 func TestAnOlderCompanionsCodedIDsAreTakenOutAndTheRestOfItsSampleKept(t *testing.T) {
 	nodes := goodSample()
 	nodes[1].Attrs["id"] = "SearchResultsACoAAExampleId0Zz9Yy8Xx7Ww6Vv5Uu4T" // a member's, as 1.23.2 sent it
@@ -130,4 +95,32 @@ func TestAnOlderCompanionsCodedIDsAreTakenOutAndTheRestOfItsSampleKept(t *testin
 	plain := goodSample()
 	DropCodedIDs(plain)
 	assert.Equal(t, goodSample(), plain, "a plain sample is left as it is")
+}
+
+func TestACompanysOwnPageNameIsMaskedInASample(t *testing.T) {
+	nodes := []SampleNode{
+		{Tag: "a", Attrs: map[string]string{"href": "/company/bluewater-logistics/"}}, // a client's: a companion before 1.26.0 sent it
+		{Tag: "a", Attrs: map[string]string{"href": "https://www.linkedin.com/company/contoh-logistik/"}},
+		{Tag: "a", Attrs: map[string]string{"href": "https://www.linkedin.com/company/*"}},
+		{Tag: "a", Attrs: map[string]string{"href": "/in/*"}},
+	}
+	MaskCompanySlugs(nodes)
+	var got []string
+	for _, n := range nodes {
+		got = append(got, n.Attrs["href"])
+	}
+	assert.Equal(t, []string{"/company/*", "https://www.linkedin.com/company/*", "https://www.linkedin.com/company/*", "/in/*"}, got)
+	require.NoError(t, CheckSample(nodes), "still a sample the companion could have made")
+}
+
+func TestWhatASamplesPlacesFoundIsKeptAsNumbersOfItsElementsOnly(t *testing.T) {
+	known := func(k string) bool { return k == "hr.card" || k == "about.name" }
+	many := make([]int, 60)
+	for i := range many {
+		many[i] = i % 5
+	}
+	got := FoundIn(map[string][]int{"hr.card": {4, 6, 99, -1}, "made.up": {1}, "about.name": many}, 10, known)
+	assert.Equal(t, []int{4, 6}, got["hr.card"], "elements the sample has")
+	assert.NotContains(t, got, "made.up")
+	assert.LessOrEqual(t, len(got["about.name"]), maxSampleFound)
 }

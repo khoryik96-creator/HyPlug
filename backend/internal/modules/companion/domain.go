@@ -21,10 +21,15 @@ func IsAction(a string) bool { return slices.Contains(Actions, a) }
 
 // PageLocations is where things are on LinkedIn's pages: each place's CSS
 // selectors, in the order they are tried (the companion's linkedinfind.js
-// has the same table built in, and uses this one only when it is newer).
+// has the same table built in, and uses this one only when it is newer), and
+// (1.255.0, domain_places.go) what each place is, the companion's own find
+// recipes for the places read by recipe, and the places each read owns.
 type PageLocations struct {
-	Version int                 `json:"version"`
-	Find    map[string][]string `json:"find"`
+	Version int                  `json:"version"`
+	Find    map[string][]string  `json:"find"`
+	Places  map[string]PlaceInfo `json:"places,omitempty"`
+	Recipes map[string][]Recipe  `json:"recipes,omitempty"`
+	Reads   map[string][]string  `json:"reads,omitempty"`
 }
 
 // The same limits as the companion's own check (linkedinfind.js valid): a
@@ -38,8 +43,9 @@ const (
 
 var (
 	placeKey = regexp.MustCompile(`^[a-z][A-Za-z0-9.]{0,63}$`)
+	readName = regexp.MustCompile(`^[a-z][a-z_]{1,39}$`)
 	// No markup, no CSS blocks or escapes, nothing a browser could run.
-	badSelector = regexp.MustCompile("[\\x00-\\x1f\\x7f`;{}<\\\\]|(?i)url\\s*\\(|expression\\s*\\(|javascript:")
+	badSelector = regexp.MustCompile("[\\x00-\\x1f\\x7f`;{}<\\\\]|(?i)(?:url|expression)[\\s\\p{Z}\\x{feff}]*\\(|javascript:")
 )
 
 // ParsePageLocations reads and checks a page locations file: a version from
@@ -71,11 +77,11 @@ func ParsePageLocations(data []byte) (PageLocations, error) {
 			}
 		}
 	}
-	return f, nil
+	return f, f.checkPlaces()
 }
 
 func checkSelector(s string) error {
-	if strings.TrimSpace(s) == "" || len(s) > maxSelector {
+	if strings.TrimSpace(s) == "" || units(s) > maxSelector {
 		return fmt.Errorf("a selector must have 1 to %d characters", maxSelector)
 	}
 	if badSelector.MatchString(strings.ReplaceAll(s, "{id}", "0")) {
@@ -84,10 +90,13 @@ func checkSelector(s string) error {
 	return nil
 }
 
-// ReadCount is how one of the companion's reads went (counts only).
+// ReadCount is how one of the companion's reads went (counts only). Of those
+// that worked: Rescued only by the companion's own fallback, Doubted with a
+// value that did not look right (companion 1.26.0).
 type ReadCount struct {
-	Read           string
-	Worked, Failed int
+	Read             string
+	Worked, Failed   int
+	Rescued, Doubted int
 }
 
 // MergeReads adds up the counts of the same read and drops the empty ones,
@@ -102,10 +111,13 @@ func MergeReads(reads []ReadCount) []ReadCount {
 		if i, ok := at[r.Read]; ok {
 			out[i].Worked += max(r.Worked, 0)
 			out[i].Failed += max(r.Failed, 0)
+			out[i].Rescued += max(r.Rescued, 0)
+			out[i].Doubted += max(r.Doubted, 0)
 			continue
 		}
 		at[r.Read] = len(out)
-		out = append(out, ReadCount{Read: r.Read, Worked: max(r.Worked, 0), Failed: max(r.Failed, 0)})
+		out = append(out, ReadCount{Read: r.Read, Worked: max(r.Worked, 0), Failed: max(r.Failed, 0),
+			Rescued: max(r.Rescued, 0), Doubted: max(r.Doubted, 0)})
 	}
 	return out
 }
@@ -123,16 +135,24 @@ var readNames = map[string]string{
 	"recruiter": "Recruiter", "job_search": "job search", "job_ad": "job ad", "page": "LinkedIn page",
 }
 
+// ReadText is a read in plain words.
+func ReadText(read string) string {
+	if name, ok := readNames[read]; ok {
+		return name
+	}
+	return strings.ReplaceAll(read, "_", " ")
+}
+
+func companiesText(n int) string {
+	if n == 1 {
+		return "1 company"
+	}
+	return fmt.Sprintf("%d companies", n)
+}
+
 // FailingText is the alert email's line for a read that keeps failing.
 func FailingText(f Failing) string {
-	name, ok := readNames[f.Read]
-	if !ok {
-		name = strings.ReplaceAll(f.Read, "_", " ")
-	}
-	agencies := "1 company"
-	if f.Agencies != 1 {
-		agencies = fmt.Sprintf("%d companies", f.Agencies)
-	}
+	name, agencies := ReadText(f.Read), companiesText(f.Agencies)
 	return fmt.Sprintf("The LinkedIn companion %s's %s read failed %d times in the last day and worked %d times (%s): "+
 		"LinkedIn may have changed the page. Fix its page locations (pagelocations.json in the companion module) and update the server; "+
 		"Settings > LinkedIn companion shows the failed page's outline.", f.CompanionVersion, name, f.Failed, f.Worked, agencies)

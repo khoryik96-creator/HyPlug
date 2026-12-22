@@ -13,59 +13,75 @@ import (
 )
 
 const applyOverride = `-- name: ApplyOverride :exec
-INSERT INTO companion_page_override (tenant_id, key, selectors, fix_id, applied_by)
-VALUES (app_current_tenant(), $1, $2::text[], $3, app_current_user())
+INSERT INTO companion_page_override (tenant_id, key, selectors, recipes, base, fix_id, applied_by)
+VALUES (app_current_tenant(), $1, $2::text[], $3::jsonb, $4::jsonb, $5, app_current_user())
 ON CONFLICT (tenant_id, key) DO UPDATE
-   SET selectors = excluded.selectors, fix_id = excluded.fix_id, applied_by = excluded.applied_by, applied_at = now()
+   SET selectors = excluded.selectors, recipes = excluded.recipes, base = excluded.base, fix_id = excluded.fix_id,
+       applied_by = excluded.applied_by, applied_at = now()
 `
 
 type ApplyOverrideParams struct {
 	Key       string
 	Selectors []string
+	Recipes   []byte
+	Base      []byte
 	FixID     string
 }
 
 func (q *Queries) ApplyOverride(ctx context.Context, arg ApplyOverrideParams) error {
-	_, err := q.db.Exec(ctx, applyOverride, arg.Key, arg.Selectors, arg.FixID)
+	_, err := q.db.Exec(ctx, applyOverride,
+		arg.Key,
+		arg.Selectors,
+		arg.Recipes,
+		arg.Base,
+		arg.FixID,
+	)
 	return err
 }
 
 const askFix = `-- name: AskFix :one
-INSERT INTO companion_fix (tenant_id, read, companion_version, asked_by)
-VALUES (app_current_tenant(), $1, $2, app_current_user())
+INSERT INTO companion_fix (tenant_id, read, companion_version, origin, evidence, asked_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4::jsonb, app_current_user())
 ON CONFLICT (tenant_id, read, companion_version) WHERE status = 'suggesting' DO NOTHING
-RETURNING id, read, companion_version, status, reason, changes, asked_at, decided_at
+RETURNING id, tenant_id, read, companion_version, status, reason, changes, model, asked_by, asked_at, decided_by, decided_at, origin, confidence, note, evidence, outcome, trial_started_at, trial_ends_at
 `
 
 type AskFixParams struct {
 	Read             string
 	CompanionVersion string
-}
-
-type AskFixRow struct {
-	ID               string
-	Read             string
-	CompanionVersion string
-	Status           string
-	Reason           *string
-	Changes          []byte
-	AskedAt          time.Time
-	DecidedAt        *time.Time
+	Origin           string
+	Evidence         []byte
 }
 
 // A fix to suggest, unless one is being suggested for the read and version (then no row).
-func (q *Queries) AskFix(ctx context.Context, arg AskFixParams) (AskFixRow, error) {
-	row := q.db.QueryRow(ctx, askFix, arg.Read, arg.CompanionVersion)
-	var i AskFixRow
+func (q *Queries) AskFix(ctx context.Context, arg AskFixParams) (CompanionFix, error) {
+	row := q.db.QueryRow(ctx, askFix,
+		arg.Read,
+		arg.CompanionVersion,
+		arg.Origin,
+		arg.Evidence,
+	)
+	var i CompanionFix
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.Read,
 		&i.CompanionVersion,
 		&i.Status,
 		&i.Reason,
 		&i.Changes,
+		&i.Model,
+		&i.AskedBy,
 		&i.AskedAt,
+		&i.DecidedBy,
 		&i.DecidedAt,
+		&i.Origin,
+		&i.Confidence,
+		&i.Note,
+		&i.Evidence,
+		&i.Outcome,
+		&i.TrialStartedAt,
+		&i.TrialEndsAt,
 	)
 	return i, err
 }
@@ -116,12 +132,14 @@ func (q *Queries) CompanionReadFailures(ctx context.Context, arg CompanionReadFa
 }
 
 const countReads = `-- name: CountReads :exec
-INSERT INTO companion_read (tenant_id, day, read, companion_version, worked, failed, last_failed_at)
-VALUES (app_current_tenant(), current_date, $1, $2, $3, $4,
+INSERT INTO companion_read (tenant_id, day, read, companion_version, worked, failed, rescued, doubted, last_failed_at)
+VALUES (app_current_tenant(), current_date, $1, $2, $3, $4, $5, $6,
         CASE WHEN $4::integer > 0 THEN now() END)
 ON CONFLICT (tenant_id, day, read, companion_version) DO UPDATE
    SET worked = least(companion_read.worked + excluded.worked, 1000000000),
        failed = least(companion_read.failed + excluded.failed, 1000000000),
+       rescued = least(companion_read.rescued + excluded.rescued, 1000000000),
+       doubted = least(companion_read.doubted + excluded.doubted, 1000000000),
        last_failed_at = coalesce(excluded.last_failed_at, companion_read.last_failed_at)
 `
 
@@ -130,6 +148,8 @@ type CountReadsParams struct {
 	CompanionVersion string
 	Worked           int32
 	Failed           int32
+	Rescued          int32
+	Doubted          int32
 }
 
 func (q *Queries) CountReads(ctx context.Context, arg CountReadsParams) error {
@@ -138,46 +158,60 @@ func (q *Queries) CountReads(ctx context.Context, arg CountReadsParams) error {
 		arg.CompanionVersion,
 		arg.Worked,
 		arg.Failed,
+		arg.Rescued,
+		arg.Doubted,
 	)
 	return err
 }
 
 const decideFix = `-- name: DecideFix :exec
-UPDATE companion_fix SET status = $1, reason = coalesce($2, reason), decided_by = app_current_user(), decided_at = now()
- WHERE id = $3
+UPDATE companion_fix SET status = $1, reason = coalesce($2, reason), decided_by = app_current_user(),
+       decided_at = $3::timestamptz
+ WHERE id = $4
 `
 
 type DecideFixParams struct {
-	Status string
-	Reason *string
-	ID     string
+	Status    string
+	Reason    *string
+	DecidedAt time.Time
+	ID        string
 }
 
 func (q *Queries) DecideFix(ctx context.Context, arg DecideFixParams) error {
-	_, err := q.db.Exec(ctx, decideFix, arg.Status, arg.Reason, arg.ID)
+	_, err := q.db.Exec(ctx, decideFix,
+		arg.Status,
+		arg.Reason,
+		arg.DecidedAt,
+		arg.ID,
+	)
 	return err
 }
 
 const finishFix = `-- name: FinishFix :execrows
-UPDATE companion_fix SET status = $1, reason = $2, changes = $3::jsonb, model = $4
- WHERE id = $5 AND status = 'suggesting'
+UPDATE companion_fix SET status = $1, reason = $2, changes = $3::jsonb, model = $4,
+       confidence = $5, note = $6
+ WHERE id = $7 AND status = 'suggesting'
 `
 
 type FinishFixParams struct {
-	Status  string
-	Reason  *string
-	Changes []byte
-	Model   *string
-	ID      string
+	Status     string
+	Reason     *string
+	Changes    []byte
+	Model      *string
+	Confidence *string
+	Note       *string
+	ID         string
 }
 
-// The AI's checked selectors (or why there are none), once, while it is being suggested.
+// The checked fix (or why there is none), once, while it is being suggested.
 func (q *Queries) FinishFix(ctx context.Context, arg FinishFixParams) (int64, error) {
 	result, err := q.db.Exec(ctx, finishFix,
 		arg.Status,
 		arg.Reason,
 		arg.Changes,
 		arg.Model,
+		arg.Confidence,
+		arg.Note,
 		arg.ID,
 	)
 	if err != nil {
@@ -294,35 +328,32 @@ func (q *Queries) KeepSample(ctx context.Context, arg KeepSampleParams) error {
 }
 
 const lockFix = `-- name: LockFix :one
-SELECT id, read, companion_version, status, reason, changes, asked_at, decided_at, asked_by FROM companion_fix
- WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, read, companion_version, status, reason, changes, model, asked_by, asked_at, decided_by, decided_at, origin, confidence, note, evidence, outcome, trial_started_at, trial_ends_at FROM companion_fix WHERE id = $1 FOR UPDATE
 `
 
-type LockFixRow struct {
-	ID               string
-	Read             string
-	CompanionVersion string
-	Status           string
-	Reason           *string
-	Changes          []byte
-	AskedAt          time.Time
-	DecidedAt        *time.Time
-	AskedBy          string
-}
-
-func (q *Queries) LockFix(ctx context.Context, id string) (LockFixRow, error) {
+func (q *Queries) LockFix(ctx context.Context, id string) (CompanionFix, error) {
 	row := q.db.QueryRow(ctx, lockFix, id)
-	var i LockFixRow
+	var i CompanionFix
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.Read,
 		&i.CompanionVersion,
 		&i.Status,
 		&i.Reason,
 		&i.Changes,
-		&i.AskedAt,
-		&i.DecidedAt,
+		&i.Model,
 		&i.AskedBy,
+		&i.AskedAt,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.Origin,
+		&i.Confidence,
+		&i.Note,
+		&i.Evidence,
+		&i.Outcome,
+		&i.TrialStartedAt,
+		&i.TrialEndsAt,
 	)
 	return i, err
 }
@@ -359,26 +390,30 @@ func (q *Queries) OffActions(ctx context.Context) ([]OffActionsRow, error) {
 }
 
 const overrides = `-- name: Overrides :many
-SELECT key, selectors, fix_id FROM companion_page_override ORDER BY key
+SELECT tenant_id, key, selectors, fix_id, applied_by, applied_at, recipes, base FROM companion_page_override ORDER BY key
 `
 
-type OverridesRow struct {
-	Key       string
-	Selectors []string
-	FixID     string
-}
-
-// The agency's applied fixes: each place's selectors, over the server's file.
-func (q *Queries) Overrides(ctx context.Context) ([]OverridesRow, error) {
+// The agency's applied fixes: each place's selectors or recipes, over the
+// server's file, and the file's value they were made for.
+func (q *Queries) Overrides(ctx context.Context) ([]CompanionPageOverride, error) {
 	rows, err := q.db.Query(ctx, overrides)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OverridesRow
+	var items []CompanionPageOverride
 	for rows.Next() {
-		var i OverridesRow
-		if err := rows.Scan(&i.Key, &i.Selectors, &i.FixID); err != nil {
+		var i CompanionPageOverride
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.Key,
+			&i.Selectors,
+			&i.FixID,
+			&i.AppliedBy,
+			&i.AppliedAt,
+			&i.Recipes,
+			&i.Base,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -390,49 +425,45 @@ func (q *Queries) Overrides(ctx context.Context) ([]OverridesRow, error) {
 }
 
 const recentFixes = `-- name: RecentFixes :many
-SELECT x.id, x.read, x.companion_version, x.status, x.reason, x.changes, x.asked_at, x.decided_at
-  FROM (SELECT DISTINCT ON (f.read, f.companion_version) f.id, f.read, f.companion_version, f.status, f.reason,
-               f.changes, f.asked_at, f.decided_at
-          FROM companion_fix f
-         WHERE f.asked_at >= now() - interval '30 days'
-         ORDER BY f.read, f.companion_version, f.asked_at DESC) AS x
-UNION
-SELECT a.id, a.read, a.companion_version, a.status, a.reason, a.changes, a.asked_at, a.decided_at
-  FROM companion_fix a WHERE a.status = 'applied'
- ORDER BY asked_at DESC
+SELECT f.id, f.tenant_id, f.read, f.companion_version, f.status, f.reason, f.changes, f.model, f.asked_by, f.asked_at, f.decided_by, f.decided_at, f.origin, f.confidence, f.note, f.evidence, f.outcome, f.trial_started_at, f.trial_ends_at FROM companion_fix f
+ WHERE f.status IN ('applied', 'trial')
+    OR f.id IN (SELECT DISTINCT ON (x.read, x.companion_version) x.id FROM companion_fix x
+                 WHERE x.asked_at >= now() - interval '30 days'
+                 ORDER BY x.read, x.companion_version, x.asked_at DESC)
+ ORDER BY f.asked_at DESC, f.id
  LIMIT 100
 `
 
-type RecentFixesRow struct {
-	ID               string
-	Read             string
-	CompanionVersion string
-	Status           string
-	Reason           *string
-	Changes          []byte
-	AskedAt          time.Time
-	DecidedAt        *time.Time
-}
-
-// The newest fix of each read and companion version in the last 30 days, and every applied fix, newest first.
-func (q *Queries) RecentFixes(ctx context.Context) ([]RecentFixesRow, error) {
+// The newest fix of each read and companion version in the last 30 days, and every one applied or being tried, newest first.
+func (q *Queries) RecentFixes(ctx context.Context) ([]CompanionFix, error) {
 	rows, err := q.db.Query(ctx, recentFixes)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []RecentFixesRow
+	var items []CompanionFix
 	for rows.Next() {
-		var i RecentFixesRow
+		var i CompanionFix
 		if err := rows.Scan(
 			&i.ID,
+			&i.TenantID,
 			&i.Read,
 			&i.CompanionVersion,
 			&i.Status,
 			&i.Reason,
 			&i.Changes,
+			&i.Model,
+			&i.AskedBy,
 			&i.AskedAt,
+			&i.DecidedBy,
 			&i.DecidedAt,
+			&i.Origin,
+			&i.Confidence,
+			&i.Note,
+			&i.Evidence,
+			&i.Outcome,
+			&i.TrialStartedAt,
+			&i.TrialEndsAt,
 		); err != nil {
 			return nil, err
 		}
@@ -445,8 +476,9 @@ func (q *Queries) RecentFixes(ctx context.Context) ([]RecentFixesRow, error) {
 }
 
 const recentReads = `-- name: RecentReads :many
-SELECT g.read, g.companion_version, g.worked, g.failed, f.last_failed_at, f.outline, s.kept_at AS sample_at
-  FROM (SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed
+SELECT g.read, g.companion_version, g.worked, g.failed, g.rescued, g.doubted, f.last_failed_at, f.outline, s.kept_at AS sample_at
+  FROM (SELECT r.read, r.companion_version, sum(r.worked)::integer AS worked, sum(r.failed)::integer AS failed,
+               sum(r.rescued)::integer AS rescued, sum(r.doubted)::integer AS doubted
           FROM companion_read r
          WHERE r.day >= current_date - 6
          GROUP BY r.read, r.companion_version) AS g
@@ -467,6 +499,8 @@ type RecentReadsRow struct {
 	CompanionVersion string
 	Worked           int32
 	Failed           int32
+	Rescued          int32
+	Doubted          int32
 	LastFailedAt     *time.Time
 	Outline          []byte
 	SampleAt         *time.Time
@@ -489,6 +523,8 @@ func (q *Queries) RecentReads(ctx context.Context) ([]RecentReadsRow, error) {
 			&i.CompanionVersion,
 			&i.Worked,
 			&i.Failed,
+			&i.Rescued,
+			&i.Doubted,
 			&i.LastFailedAt,
 			&i.Outline,
 			&i.SampleAt,
@@ -542,8 +578,7 @@ func (q *Queries) ReplacedFixes(ctx context.Context) ([]string, error) {
 }
 
 const suggestingFix = `-- name: SuggestingFix :one
-SELECT id, read, companion_version, status, reason, changes, asked_at, decided_at FROM companion_fix
- WHERE read = $1 AND companion_version = $2 AND status = 'suggesting'
+SELECT id, tenant_id, read, companion_version, status, reason, changes, model, asked_by, asked_at, decided_by, decided_at, origin, confidence, note, evidence, outcome, trial_started_at, trial_ends_at FROM companion_fix WHERE read = $1 AND companion_version = $2 AND status = 'suggesting'
 `
 
 type SuggestingFixParams struct {
@@ -551,29 +586,29 @@ type SuggestingFixParams struct {
 	CompanionVersion string
 }
 
-type SuggestingFixRow struct {
-	ID               string
-	Read             string
-	CompanionVersion string
-	Status           string
-	Reason           *string
-	Changes          []byte
-	AskedAt          time.Time
-	DecidedAt        *time.Time
-}
-
-func (q *Queries) SuggestingFix(ctx context.Context, arg SuggestingFixParams) (SuggestingFixRow, error) {
+func (q *Queries) SuggestingFix(ctx context.Context, arg SuggestingFixParams) (CompanionFix, error) {
 	row := q.db.QueryRow(ctx, suggestingFix, arg.Read, arg.CompanionVersion)
-	var i SuggestingFixRow
+	var i CompanionFix
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.Read,
 		&i.CompanionVersion,
 		&i.Status,
 		&i.Reason,
 		&i.Changes,
+		&i.Model,
+		&i.AskedBy,
 		&i.AskedAt,
+		&i.DecidedBy,
 		&i.DecidedAt,
+		&i.Origin,
+		&i.Confidence,
+		&i.Note,
+		&i.Evidence,
+		&i.Outcome,
+		&i.TrialStartedAt,
+		&i.TrialEndsAt,
 	)
 	return i, err
 }

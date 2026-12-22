@@ -73,6 +73,9 @@ type Sources interface {
 	// SecurityEntries is the company's audit entries with these actions
 	// since then, named (the audit log).
 	SecurityEntries(ctx context.Context, tx pgx.Tx, actions []string, since time.Time) ([]SecurityEntry, error)
+	// LinkedInFixes is what became of the fixes HyPlug made of LinkedIn's
+	// pages by itself since then.
+	LinkedInFixes(ctx context.Context, tx pgx.Tx, since time.Time) ([]LinkedInFix, error)
 	// Stale counts the contacts (when contacts is true) and companies (when
 	// companies is true) nobody touched since then (the morning email's
 	// monthly line); those not asked for are 0.

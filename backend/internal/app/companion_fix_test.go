@@ -200,20 +200,29 @@ func TestAnOwnerAppliesTheAIsCheckedFixAndEveryCompanionOfTheAgencyGetsItUntilUn
 	for i, p := range asked.Places {
 		keys[i] = p.Key
 	}
-	assert.Equal(t, []string{"hr.card", "hr.toolbar"}, keys, "the places the read looked for, not those absent by design")
+	assert.Equal(t, []string{"hr.card"}, keys, "the places the read looked for, not those absent by design or that the companion clicks in")
 	assert.Len(t, asked.Nodes, 24)
+	require.NotNil(t, asked.UseAi)
+	assert.True(t, *asked.UseAi)
+	require.Len(t, *asked.Samples, 1)
+	assert.True(t, (*asked.Samples)[0].Primary)
 
 	card := []string{`[componentkey^="SearchResults_card_"][role="listitem"]`, "li.reusable-search__result-container"}
 	answerAIJob(t, a, aiConn, job, api.JobKindCompanionFixSuggested, fixAnswer(fix.Id, api.CompanionFixOutcomeProposed,
 		api.CompanionFixProposal{Key: "hr.card", Selectors: card, FoundBefore: 0, FoundAfter: 10},
-		api.CompanionFixProposal{Key: "hr.toolbar", Selectors: []string{"div{x}"}, FoundAfter: 1}, // a companion would refuse it
-		api.CompanionFixProposal{Key: "profile.name", Selectors: []string{"h2"}, FoundAfter: 1}))  // not asked about
+		api.CompanionFixProposal{Key: "hr.toolbar", Selectors: []string{"[role=toolbar]"}, FoundAfter: 1}, // the companion clicks in it
+		api.CompanionFixProposal{Key: "profile.name", Selectors: []string{"h2"}, FoundAfter: 1}))          // not asked about
 	over := companionOverview(t, a, owner)
 	require.NotEmpty(t, over.Fixes)
 	ready := over.Fixes[0]
 	assert.Equal(t, api.CompanionFixStatusReady, ready.Status)
 	require.Len(t, ready.Changes, 1)
-	assert.Equal(t, api.CompanionFixChange{Key: "hr.card", Before: file.Find["hr.card"], After: card, FoundBefore: 0, FoundAfter: 10}, ready.Changes[0])
+	medium := api.CompanionFixConfidenceMedium
+	assert.Equal(t, api.CompanionFixChange{Key: "hr.card", Before: file.Find["hr.card"], After: card, FoundBefore: 0, FoundAfter: 10, Confidence: &medium}, ready.Changes[0])
+	note, _ := ready.Note.Get()
+	assert.Equal(t, companion.NoteOnePage, note, "how sure it is, said")
+	assert.Equal(t, api.CompanionFixOriginOwner, ready.Origin)
+	assert.Equal(t, api.CompanionFixEvidence{FailingPages: 1, Reporters: 1}, ready.Evidence)
 	assert.Equal(t, file.Version, servedLocations(t, a, recruiter).Version, "nothing changes until it is applied")
 
 	decideFix(t, a, recruiter, fix.Id, "apply", http.StatusForbidden)
@@ -223,6 +232,12 @@ func TestAnOwnerAppliesTheAIsCheckedFixAndEveryCompanionOfTheAgencyGetsItUntilUn
 	assert.Greater(t, served.Version, file.Version, "a version above the server's: every companion takes it")
 	assert.Equal(t, card, served.Find["hr.card"])
 	assert.Equal(t, file.Find["hr.toolbar"], served.Find["hr.toolbar"])
+	require.NotNil(t, served.Heal, "a companion from 1.26.0 reads the fixes themselves")
+	assert.Equal(t, file.Version, served.Heal.FileVersion)
+	require.Len(t, served.Heal.Fixed, 1)
+	assert.Equal(t, fix.Id, served.Heal.Fixed[0].Fix)
+	assert.Equal(t, card, *served.Heal.Fixed[0].Value.Selectors)
+	assert.Equal(t, file.Find["hr.card"], *served.Heal.Fixed[0].Base.Selectors, "used only over the value it was made for")
 	assert.Equal(t, served.Version, companionOverview(t, a, owner).PageLocationsVersion)
 	other := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	assert.Equal(t, file.Version, servedLocations(t, a, other.Users[api.RoleRecruiter].Token).Version, "another agency's companions are not touched")
@@ -278,6 +293,12 @@ func TestWhenNoSelectorCanFixItHyPlugSaysSo(t *testing.T) {
 	assert.Equal(t, api.CompanionFixStatusNoFix, got.Status, "the only selector was unsafe: no safe fix")
 	why, _ = got.Reason.Get()
 	assert.Equal(t, companion.ReasonNoSafeFix, why)
+	checked := suggestFix(t, a, owner, http.StatusOK)
+	answer := fixAnswer(checked.Id, api.CompanionFixOutcomeNoSafeFix)
+	answer.Check = nullable.NewNullableWithValue("found more than one name")
+	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "fixId", checked.Id), api.JobKindCompanionFixSuggested, answer)
+	why, _ = companionOverview(t, a, owner).Fixes[0].Reason.Get()
+	assert.Equal(t, companion.ReasonNoSafeFix+" Most often: found more than one name.", why, "the check that failed, in plain words")
 
 	third := suggestFix(t, a, owner, http.StatusOK)
 	failAIJob(t, aiConn, claimAIJobWhere(t, aiConn, "fixId", third.Id), true, "RuntimeError: killed")
@@ -290,8 +311,8 @@ func TestWhenNoSelectorCanFixItHyPlugSaysSo(t *testing.T) {
 	noAI := newTestApp(t)
 	elsewhere := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	reportSample(t, noAI, elsewhere.Users[api.RoleRecruiter].Token, "1.23.0", sampleNodes())
-	res := noAI.request(http.MethodPost, "/v1/companion/fixes", elsewhere.Users[api.RoleOwner].Token,
-		map[string]any{"read": "people_search", "companionVersion": "1.23.0"})
-	assert.Equal(t, http.StatusConflict, res.Status)
-	assert.Equal(t, api.ErrorCodeCOMPANIONFIXAIOFF, res.Error().Error.Code)
+	nothing := suggestFix(t, noAI, elsewhere.Users[api.RoleOwner].Token, http.StatusOK)
+	assert.Equal(t, api.CompanionFixStatusNoFix, nothing.Status, "no AI, and no page that shows what the places are: said at once")
+	why, _ = nothing.Reason.Get()
+	assert.Equal(t, companion.ReasonNoAI, why)
 }

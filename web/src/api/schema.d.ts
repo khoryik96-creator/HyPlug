@@ -2039,6 +2039,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companion/self-heal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What HyPlug does by itself when LinkedIn changes a page */
+        get: operations["getCompanionSelfHeal"];
+        /**
+         * Choose what HyPlug does by itself when LinkedIn changes a page
+         * @description trial: try a sure fix and keep it when the read works again; suggest: only suggest one; off: nothing until asked. Off or suggest while a fix is being tried stops it (it waits to be applied by hand). Audited. A version that is not the current one: 409 COMPANION_SELF_HEAL_CHANGED.
+         */
+        put: operations["putCompanionSelfHeal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companion/samples/{read}": {
         parameters: {
             query?: never;
@@ -2066,8 +2087,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Have the AI suggest new selectors for a read that keeps failing, from its page sample
-         * @description Uses the newest page sample of the read and companion version. The AI's selectors are checked against the sample (how many each place finds there, before and after) and kept for an owner or admin to apply; nothing changes until then. One being suggested for the same read and version is sent back as it is. The audit log says a fix was asked for (never the sample). No sample: 404 COMPANION_NO_SAMPLE; no AI: 409 COMPANION_FIX_AI_OFF.
+         * Have HyPlug suggest a fix for a read that keeps failing, from its page samples
+         * @description Uses the newest page sample of the read and companion version, and the others kept of the read (pages it failed on, was rescued on and worked on). The fix is checked on each of them and kept for an owner or admin to apply; nothing changes until then. One being suggested for the same read and version is sent back as it is. The audit log says a fix was asked for (never a sample). No sample: 404 COMPANION_NO_SAMPLE. With no AI it is made from the rescued and working pages alone.
          */
         post: operations["suggestCompanionFix"];
         delete?: never;
@@ -2087,7 +2108,7 @@ export interface paths {
         put?: never;
         /**
          * Apply a suggested fix (every companion of the agency uses it within the hour), dismiss it, or undo it
-         * @description apply: a ready fix's selectors are put over the server's page locations for the agency (each place it changes; a later fix of the same place replaces it), served with a version above the server's file. dismiss: a ready fix is put aside. undo: an applied fix's places go back to the server's own. Audited with the places and counts only.
+         * @description apply: a ready fix, or one being tried, is put over the server's page locations for the agency (each place it changes; a later fix of the same place replaces it). dismiss: a ready fix is put aside. undo: an applied fix's places go back to the server's own, and one being tried stops. Audited with the places and counts only.
          */
         post: operations["decideCompanionFix"];
         delete?: never;
@@ -8678,7 +8699,7 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
@@ -11255,6 +11276,92 @@ export interface components {
             };
             /** @description The actions an owner or admin turned off for the agency. */
             off: components["schemas"]["CompanionAction"][];
+            heal?: components["schemas"]["CompanionHeal"];
+        };
+        /** @description Healing (1.255.0, for a companion from 1.26.0; an older one ignores it): the fixes applied for the agency, the one being tried, and the reads HyPlug would like a sample of a working page of. A fix is used only over the value it was made for (base) and never for a place that chooses what the companion clicks, types in or scrolls. */
+        CompanionHeal: {
+            /** @description This format: 1. */
+            v: number;
+            /** @description The server's own file's version (without fixes). */
+            fileVersion: number;
+            fixed: components["schemas"]["CompanionServedFix"][];
+            trial?: components["schemas"]["CompanionServedTrial"];
+            baseline: string[];
+        };
+        CompanionServedTrial: {
+            id: components["schemas"]["CompanionFixId"];
+            /** Format: date-time */
+            until: string;
+            fixed: components["schemas"]["CompanionServedFix"][];
+        };
+        CompanionServedFix: {
+            key: string;
+            fix: components["schemas"]["CompanionFixId"];
+            base: components["schemas"]["CompanionPlaceValue"];
+            value: components["schemas"]["CompanionPlaceValue"];
+        };
+        /** @description Where one place is, as selectors or as find recipes (never both), tried in order. */
+        CompanionPlaceValue: {
+            selectors?: string[];
+            recipes?: components["schemas"]["CompanionFindRecipe"][];
+        };
+        /** @description A place as a few steps from where to start (the page, its main part or the element the read gives). It can only find elements: no step clicks, types, scrolls, changes or fetches anything. value: for a place of labels and values, from each label to its value. */
+        CompanionFindRecipe: {
+            v: number;
+            from: components["schemas"]["CompanionFindFrom"];
+            steps: components["schemas"]["CompanionFindStep"][];
+            value?: components["schemas"]["CompanionFindStep"][];
+        };
+        /** @enum {string} */
+        CompanionFindFrom: "document" | "main" | "scope";
+        /**
+         * @description A link to a profile, a company or a job ad.
+         * @enum {string}
+         */
+        CompanionFindLink: "in" | "company" | "jobs";
+        /** @description One step of a find recipe, with one operation (up may add max). */
+        CompanionFindStep: {
+            find?: components["schemas"]["CompanionFindSelector"];
+            up?: components["schemas"]["CompanionFindSelector"];
+            /** @description How many levels up looks at most (6 when left out). */
+            max?: number;
+            next?: components["schemas"]["CompanionFindSelector"];
+            prev?: components["schemas"]["CompanionFindSelector"];
+            is?: components["schemas"]["CompanionFindSelector"];
+            not?: components["schemas"]["CompanionFindSelector"];
+            inside?: components["schemas"]["CompanionFindSelector"];
+            outside?: components["schemas"]["CompanionFindSelector"];
+            has?: components["schemas"]["CompanionFindSelector"];
+            part?: number;
+            nth?: number;
+            /** @enum {string} */
+            keep?: "visible";
+            text?: components["schemas"]["CompanionFindPhrase"][];
+            textStarts?: components["schemas"]["CompanionFindPhrase"][];
+            named?: boolean;
+            outer?: boolean;
+            links?: components["schemas"]["CompanionFindLink"];
+        };
+        CompanionFindSelector: string;
+        /** @description One to four of LinkedIn's own words, lower case. */
+        CompanionFindPhrase: string;
+        /**
+         * @description off = nothing until an owner or admin asks; suggest = a fix is suggested when a read keeps failing, for them to apply; trial = a sure one is tried by itself and kept when the read works again.
+         * @enum {string}
+         */
+        CompanionSelfHealMode: "off" | "suggest" | "trial";
+        CompanionSelfHealSet: {
+            mode: components["schemas"]["CompanionSelfHealMode"];
+            /** @description The version read (0 before anyone changed it). */
+            version: number;
+        };
+        CompanionSelfHeal: {
+            mode: components["schemas"]["CompanionSelfHealMode"];
+            version: number;
+            /** @description Whether the agency has an AI provider and allowance left (without it a fix is made from the pages alone). */
+            aiReady: boolean;
+            /** @description Whether a companion that can try fixes (1.26.0 or later) told HyPlug its reads in the last 24 hours. */
+            trialCapable: boolean;
         };
         CompanionActionSet: {
             /** @description true: turned off for everyone in the agency; false: on again. */
@@ -11275,6 +11382,10 @@ export interface components {
             companionVersion: string;
             worked: number;
             failed: number;
+            /** @description Of those that worked, how many only by the companion's own fallback (it coped with a changed page). */
+            rescued: number;
+            /** @description Of those that worked, how many whose value did not look right (shown as unsure). */
+            doubted: number;
             /** Format: date-time */
             lastFailedAt?: string | null;
             /**
@@ -11306,7 +11417,15 @@ export interface components {
                 read: string;
                 worked: number;
                 failed: number;
+                /** @description Of worked: only by the companion's own fallback (1.26.0). */
+                rescued?: number;
+                /** @description Of worked: its value did not look right (1.26.0). */
+                doubted?: number;
             }[];
+            /** @description Private page samples of reads that failed, were rescued by the companion's own fallback, or worked (asked for by heal.baseline; 1.26.0). Each is checked again before it is kept; one that does not pass is left out, the rest kept. */
+            samples?: components["schemas"]["CompanionSentSample"][];
+            /** @description How the fixes HyPlug serves did (1.26.0), counts only. */
+            fixes?: components["schemas"]["CompanionFixReport"][];
             /** @description The private sample of the last page a read failed on (1.207.0; checked again before it is kept). */
             sample?: {
                 read: string;
@@ -11332,6 +11451,33 @@ export interface components {
             /** @description LinkedIn's own words, {{company}}-style values asked for, and shapes (Aa·3). */
             text?: string;
         };
+        CompanionSentSample: {
+            read: string;
+            kind: components["schemas"]["CompanionSampleKind"];
+            nodes: components["schemas"]["CompanionSampleNode"][];
+            keys: string[];
+            cut?: boolean;
+            found?: components["schemas"]["CompanionSampleFound"];
+        };
+        CompanionFixReport: {
+            fix: components["schemas"]["CompanionFixId"];
+            reads: components["schemas"]["CompanionFixReadCount"][];
+            /** @description This companion stopped trying it (3 reads in a row went wrong). */
+            dropped?: boolean;
+        };
+        /** @enum {string} */
+        CompanionSampleKind: "failed" | "rescued" | "worked";
+        /** @description What the read's places found on the page, as the numbers of its elements (0 is the first). */
+        CompanionSampleFound: {
+            [key: string]: number[];
+        };
+        CompanionFixReadCount: {
+            read: string;
+            worked: number;
+            failed: number;
+            /** @description The companion's own way worked where the fix did not. */
+            fellBack: number;
+        };
         CompanionPageSample: {
             read: string;
             companionVersion: string;
@@ -11351,28 +11497,89 @@ export interface components {
             decision: "apply" | "dismiss" | "undo";
         };
         /**
-         * @description suggesting = the AI is at it; ready = checked selectors to apply or dismiss; no_fix = no safe fix (reason says why: one for a developer); failed = the AI could not be asked; applied; dismissed; undone.
+         * @description suggesting = being made; ready = a checked fix to apply or dismiss (note says why it is not tried by itself); no_fix = no safe fix (reason says why: one for a developer); failed = the AI could not be asked; trial = being tried by the agency's companions; applied; rolled_back = tried and taken back (reason says why); dismissed; undone.
          * @enum {string}
          */
-        CompanionFixStatus: "suggesting" | "ready" | "no_fix" | "failed" | "applied" | "dismissed" | "undone";
+        CompanionFixStatus: "suggesting" | "ready" | "no_fix" | "failed" | "applied" | "dismissed" | "undone" | "trial" | "rolled_back";
+        /**
+         * @description seed = made from what the rescued and working pages show, without the AI.
+         * @enum {string}
+         */
+        CompanionFixSource: "ai" | "seed";
+        /**
+         * @description owner = an owner or admin asked; auto = HyPlug asked by itself when the read kept failing.
+         * @enum {string}
+         */
+        CompanionFixOrigin: "owner" | "auto";
+        /**
+         * @description high = right on every page it was checked on, a page the read worked on still reads as it did, and more than one page or person saw the change; medium = right where it was checked, but not that sure.
+         * @enum {string}
+         */
+        CompanionFixConfidence: "high" | "medium";
+        /** @description How a place's fix did on one page sample. */
+        CompanionFixResult: {
+            /** @description Which sample (its number here). */
+            sample: string;
+            kind: components["schemas"]["CompanionSampleKind"];
+            passed: boolean;
+            found: number;
+            /** @description The check it did not pass, in plain words. */
+            check?: string;
+        };
         CompanionFixChange: {
             /** @description A page location (linkedinfind.js). */
             key: string;
-            /** @description Its selectors now. */
+            /** @description Its selectors now (empty when it is found by recipes). */
             before: string[];
-            /** @description The selectors suggested. */
+            /** @description The selectors suggested (empty when recipesAfter are). */
             after: string[];
+            /** @description Its find recipes now. */
+            recipesBefore?: components["schemas"]["CompanionFindRecipe"][];
+            /** @description The find recipes suggested. */
+            recipesAfter?: components["schemas"]["CompanionFindRecipe"][];
+            confidence?: components["schemas"]["CompanionFixConfidence"];
+            /** @description How it did on each page sample. */
+            results?: components["schemas"]["CompanionFixResult"][];
             /** @description How many elements of the sample the selectors now find. */
             foundBefore: number;
             /** @description How many the suggested ones find. */
             foundAfter: number;
+        };
+        /** @description How a fix's trial goes (or went). */
+        CompanionFixTrial: {
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When it stops if it could not be told by then.
+             */
+            endsAt: string;
+            reads: components["schemas"]["CompanionFixReadCount"][];
+            /** @description How many companions stopped trying it. */
+            dropped: number;
+        };
+        /** @description What a fix was made from and checked on. */
+        CompanionFixEvidence: {
+            failingPages: number;
+            rescuedPages: number;
+            workingPages: number;
+            /** @description How many people's companions saw the failing or rescued pages. */
+            reporters: number;
         };
         CompanionFix: {
             id: components["schemas"]["CompanionFixId"];
             read: string;
             companionVersion: string;
             status: components["schemas"]["CompanionFixStatus"];
-            /** @description Why there is no fix, in plain words (no_fix, failed). */
+            origin: components["schemas"]["CompanionFixOrigin"];
+            /** @description The least sure of its changes (null before it is suggested). */
+            confidence?: components["schemas"]["CompanionFixConfidence"] | null;
+            /** @description Why a ready fix waits for an owner or admin, in plain words. */
+            note?: string | null;
+            /** @description Its trial, running or over (null when it was never tried). */
+            trial?: components["schemas"]["CompanionFixTrial"] | null;
+            evidence: components["schemas"]["CompanionFixEvidence"];
+            /** @description Why there is no fix, or why it stopped, in plain words (no_fix, failed, rolled_back, undone). */
             reason?: string | null;
             changes: components["schemas"]["CompanionFixChange"][];
             /** Format: date-time */
@@ -11384,13 +11591,34 @@ export interface components {
             key: string;
             selectors: string[];
         };
+        CompanionFixRecipePlace: {
+            key: string;
+            recipes: components["schemas"]["CompanionFindRecipe"][];
+        };
+        CompanionFixSample: {
+            id: string;
+            kind: components["schemas"]["CompanionSampleKind"];
+            /** @description The page the fix was asked for. */
+            primary: boolean;
+            nodes: components["schemas"]["CompanionSampleNode"][];
+            keys: string[];
+            cut: boolean;
+            found: components["schemas"]["CompanionSampleFound"];
+        };
         CompanionSuggestFixJob: {
             fixId: components["schemas"]["CompanionFixId"];
             read: string;
-            /** @description The places the read looked for, with their selectors now (those absent on any page left out). */
+            /** @description The places the read looks for that a fix may change, with their selectors now (those absent on most pages left out). */
             places: components["schemas"]["CompanionFixPlace"][];
-            /** @description The page sample (no personal words). */
+            /** @description The page sample (no personal words); the primary one of samples, kept for a worker before 1.255.0. */
             nodes: components["schemas"]["CompanionSampleNode"][];
+            /** @description The pages the fix is made from and checked on (1.255.0; none, only nodes is). */
+            samples?: components["schemas"]["CompanionFixSample"][];
+            /** @description The places found by recipes, with those in use (a place also in places tries its recipes first). */
+            recipePlaces?: components["schemas"]["CompanionFixRecipePlace"][];
+            /** @description Whether the AI may be asked (left out: yes); false makes the fix from the pages alone. */
+            useAi?: boolean;
+            origin?: components["schemas"]["CompanionFixOrigin"];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
         };
@@ -11399,18 +11627,25 @@ export interface components {
             outcome: components["schemas"]["CompanionFixOutcome"];
             proposals: components["schemas"]["CompanionFixProposal"][];
             error?: string | null;
+            /** @description With no_safe_fix, the check the candidates most often did not pass, in plain words. */
+            check?: string | null;
             model?: string | null;
             inputTokens: number;
             outputTokens: number;
         };
         /**
-         * @description proposed = checked selectors in proposals; nothing_missing = every place still finds something in the sample (not a selector change); no_safe_fix = none of the AI's selectors passed the check; failed = the AI could not be asked (error says why).
+         * @description proposed = checked selectors in proposals; nothing_missing = every place still finds something in the sample (not a selector change); no_safe_fix = no candidate passed the checks (check says which most failed); failed = the AI could not be asked (error says why).
          * @enum {string}
          */
         CompanionFixOutcome: "proposed" | "nothing_missing" | "no_safe_fix" | "failed";
         CompanionFixProposal: {
             key: string;
+            /** @description Empty when recipes are given. */
             selectors: string[];
+            recipes?: components["schemas"]["CompanionFindRecipe"][];
+            confidence?: components["schemas"]["CompanionFixConfidence"];
+            source?: components["schemas"]["CompanionFixSource"];
+            results?: components["schemas"]["CompanionFixResult"][];
             foundBefore: number;
             foundAfter: number;
         };
@@ -16878,10 +17113,10 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
          * @enum {string}
          */
-        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published" | "security";
+        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published" | "security" | "linkedin_fix";
         Notification: {
             /** @description The kind and record it is about, e.g. task:tsk_..., stable while it shows. */
             id: string;
@@ -23133,6 +23368,56 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanionSelfHeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionSelfHeal"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putCompanionSelfHeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanionSelfHealSet"];
+            };
+        };
+        responses: {
+            /** @description As it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionSelfHeal"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getCompanionPageSample: {

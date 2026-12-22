@@ -731,6 +731,36 @@ type CompanionFix struct {
 	AskedAt          time.Time
 	DecidedBy        *string
 	DecidedAt        *time.Time
+	Origin           string
+	Confidence       *string
+	Note             *string
+	Evidence         []byte
+	Outcome          []byte
+	TrialStartedAt   *time.Time
+	TrialEndsAt      *time.Time
+}
+
+type CompanionHealSample struct {
+	ID               int64
+	TenantID         string
+	Read             string
+	CompanionVersion string
+	Kind             string
+	Nodes            []byte
+	Keys             []string
+	Found            []byte
+	Cut              bool
+	ReportedBy       string
+	PageHash         string
+	KeptAt           time.Time
+}
+
+type CompanionHealSetting struct {
+	TenantID  string
+	Mode      string
+	Version   int32
+	UpdatedBy string
+	UpdatedAt time.Time
 }
 
 type CompanionPageOverride struct {
@@ -740,6 +770,8 @@ type CompanionPageOverride struct {
 	FixID     string
 	AppliedBy string
 	AppliedAt time.Time
+	Recipes   []byte
+	Base      []byte
 }
 
 type CompanionPageSample struct {
@@ -761,6 +793,8 @@ type CompanionRead struct {
 	Failed           int32
 	LastFailedAt     *time.Time
 	Outline          []byte
+	Rescued          int32
+	Doubted          int32
 }
 
 type Company struct {

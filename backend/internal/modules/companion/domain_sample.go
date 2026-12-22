@@ -13,7 +13,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -31,12 +33,24 @@ type SampleNode struct {
 
 // Sample is a failed page's private sample: its elements, the page locations
 // the read looked for, and whether the page had more.
+//
+// Kind (1.255.0): failed, rescued (read by the companion's own fallback) or
+// worked; Found: the elements each place found, by their number.
 type Sample struct {
 	Read  string
 	Nodes []SampleNode
 	Keys  []string
 	Cut   bool
+	Kind  string
+	Found map[string][]int
 }
+
+// The kinds of a page sample.
+const (
+	SampleFailed  = "failed"
+	SampleRescued = "rescued"
+	SampleWorked  = "worked"
+)
 
 // The most a sample holds (pagesample.js MAX, with room for JSON escapes).
 const (
@@ -46,11 +60,13 @@ const (
 	maxSampleText  = 300
 	maxSampleAttrs = 40
 	maxSampleKeys  = 60
+	maxSampleFound = 40 // elements kept of what a place found
 )
 
-var sampleWords = func() struct{ words, months, nameLike map[string]bool } {
+var sampleWords = func() struct{ words, words2, months, nameLike map[string]bool } {
 	var f struct {
 		Words    []string `json:"words"`
+		Words2   []string `json:"words2"` // the About page's labels (companion 1.26.0)
 		Months   []string `json:"months"`
 		NameLike []string `json:"nameLike"`
 	}
@@ -64,7 +80,7 @@ var sampleWords = func() struct{ words, months, nameLike map[string]bool } {
 		}
 		return out
 	}
-	return struct{ words, months, nameLike map[string]bool }{set(f.Words), set(f.Months), set(f.NameLike)}
+	return struct{ words, words2, months, nameLike map[string]bool }{set(f.Words), set(f.Words2), set(f.Months), set(f.NameLike)}
 }()
 
 var (
@@ -229,6 +245,41 @@ func DropCodedIDs(nodes []SampleNode) {
 	}
 }
 
+// companySlug is a company's own page name in a link ("/company/contoh/").
+var companySlug = regexp.MustCompile(`^((?:https://www\.linkedin\.com)?/company/)[a-z0-9-]{1,100}/$`)
+
+// MaskCompanySlugs masks the companies' own page names in a sample's links,
+// as pagesample.js does since companion 1.26.0: a sample from an older one is
+// kept without them (such a name is a client's).
+func MaskCompanySlugs(nodes []SampleNode) {
+	for i := range nodes {
+		if m := companySlug.FindStringSubmatch(nodes[i].Attrs["href"]); m != nil {
+			nodes[i].Attrs["href"] = m[1] + "*"
+		}
+	}
+}
+
+// FoundIn keeps of what a sample says its places found only the known places
+// and elements the sample has, each once.
+func FoundIn(found map[string][]int, nodes int, known func(string) bool) map[string][]int {
+	out := map[string][]int{}
+	for _, key := range slices.Sorted(maps.Keys(found)) {
+		if !known(key) || len(out) >= maxSampleKeys {
+			continue
+		}
+		var kept []int
+		for _, i := range found[key] {
+			if i >= 0 && i < nodes && !slices.Contains(kept, i) && len(kept) < maxSampleFound {
+				kept = append(kept, i)
+			}
+		}
+		if len(kept) > 0 {
+			out[key] = kept
+		}
+	}
+	return out
+}
+
 // maskedKey reports whether a key-like value is as pagesample.js masks it:
 // long numbers as zeros, no part mixing letters and digits.
 func maskedKey(v string) bool {
@@ -272,6 +323,6 @@ func ScrubbedText(text string) bool {
 // keeps: a shape, one of LinkedIn's words, a year or a small number.
 func keptWord(core string) bool {
 	lower := strings.ToLower(core)
-	return sampleShape.MatchString(core) || sampleWords.words[lower] || sampleWords.months[lower] || sampleWords.nameLike[lower] ||
+	return sampleShape.MatchString(core) || sampleWords.words[lower] || sampleWords.words2[lower] || sampleWords.months[lower] || sampleWords.nameLike[lower] ||
 		sampleYear.MatchString(core) || sampleSmall.MatchString(core)
 }

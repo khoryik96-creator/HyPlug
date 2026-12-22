@@ -28,11 +28,12 @@ const (
 	KindMention      = "mention"      // a note that tags you with @ (domain_mention.go)
 	KindBlindAd      = "blind_ad"     // the AI's blind version of an ad is ready (domain_ads.go)
 	KindAdPublished  = "ad_published" // an ad went on the careers page (domain_ads.go)
+	KindLinkedInFix  = "linkedin_fix" // what became of a fix HyPlug made of a LinkedIn page (domain_linkedin.go)
 )
 
 // Kinds is every kind, in the order Settings lists them.
 var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated, KindCompanyCreated,
-	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindBlindAd, KindAdPublished, KindSecurity}
+	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindBlindAd, KindAdPublished, KindSecurity, KindLinkedInFix}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -141,6 +142,7 @@ type Inputs struct {
 	PublishedAds       []PublishedAd
 	AILimits           []AILimit
 	Security           []SecurityEntry
+	LinkedInFixes      []LinkedInFix
 	Apps               map[string]Application
 }
 
@@ -255,6 +257,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 	out = append(out, clientAnswerItems(in, w.From, loc)...)
 	out = append(out, aiLimitItems(in.AILimits, loc)...)
 	out = append(out, securityItems(in.Security, loc)...)
+	out = append(out, linkedInFixItems(in)...)
 	slices.SortStableFunc(out, func(a, b Item) int { return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID)) })
 	for i := range out {
 		out[i].New = seen == nil || out[i].At.After(*seen)

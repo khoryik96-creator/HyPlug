@@ -223,7 +223,7 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 	// Tells HP_ALERT_EMAIL when the server needs someone (failed backups, a full
 	// disk, a LinkedIn companion read that keeps failing...).
 	go (&alerts.Watcher{Checks: alerts.Checks{DB: d.Pool, FilesDir: cfg.FilesDir, Version: buildinfo.Version(),
-		More: []func(context.Context) ([]alerts.Problem, error){m.Companion.AlertProblems}}, Mail: d.Mail, To: cfg.AlertEmails,
+		More: []func(context.Context) ([]alerts.Problem, error){m.Companion.AlertProblems, m.Companion.HealProblems}}, Mail: d.Mail, To: cfg.AlertEmails,
 		Server: cfg.PublicURL, Log: logger.With("part", "alerts")}).Run(ctx)
 	return w.Run(ctx)
 }
@@ -237,7 +237,7 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // the weekly gather of calls with an outcome when none is waiting (none done
 // yet, or one given up), queues each company's check of its open and
 // on-hold jobs for new possible candidates (Bola's alerts) when none is
-// waiting, and forgets dictations and call outcome suggestions over an hour old.
+// waiting, looks after the fixes of LinkedIn's pages, and forgets dictations and call outcome suggestions over an hour old.
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		upkeepOnce(ctx, d, m)
@@ -279,6 +279,14 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if n > 0 {
 		d.Logger.Info("old companion read counts forgotten", "count", n)
+	}
+	// A LinkedIn read that keeps failing gets a fix, one being tried is kept or taken back (1.255.0).
+	if n, err := m.Companion.HealSweep(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("LinkedIn fixes not all looked after", "error", err, "companies", n)
+		}
+	} else if n > 0 {
+		d.Logger.Info("LinkedIn fixes looked after", "companies", n)
 	}
 	// Merged duplicates whose 30 days to undo the merge are over go for good (1.192.0).
 	if n, err := m.Candidates.PurgeExpiredMerges(ctx, 500); err != nil {

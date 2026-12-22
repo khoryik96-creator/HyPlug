@@ -216,6 +216,11 @@ func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, state
 		}
 		in.Security = append(in.Security, failures...)
 	}
+	if p.Can(api.PermissionCompanionActionsManage) && wants(KindLinkedInFix) {
+		if in.LinkedInFixes, err = s.src.LinkedInFixes(ctx, tx, now.AddDate(0, 0, -LinkedInFixDays)); err != nil {
+			return nil, err
+		}
+	}
 	var ids []string
 	for _, r := range in.Applicants {
 		ids = append(ids, r.ApplicationID)

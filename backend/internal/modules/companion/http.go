@@ -16,11 +16,15 @@ type HTTP struct{ svc *Service }
 
 // GetCompanionPageLocations handles GET /v1/companion/page-locations.
 func (h *HTTP) GetCompanionPageLocations(ctx context.Context, _ api.GetCompanionPageLocationsRequestObject) (api.GetCompanionPageLocationsResponseObject, error) {
-	file, off, err := h.svc.PageLocations(ctx, authz.MustFromContext(ctx))
+	file, heal, off, err := h.svc.PageLocations(ctx, authz.MustFromContext(ctx))
 	if err != nil {
 		return nil, err
 	}
-	out := api.GetCompanionPageLocations200JSONResponse{Version: file.Version, Find: file.Find, Off: make([]api.CompanionAction, len(off))}
+	served, err := toHeal(heal)
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetCompanionPageLocations200JSONResponse{Version: file.Version, Find: file.Find, Off: make([]api.CompanionAction, len(off)), Heal: served}
 	for i, a := range off {
 		out.Off[i] = api.CompanionAction(a)
 	}
@@ -33,7 +37,8 @@ func (h *HTTP) ListCompanionActions(ctx context.Context, _ api.ListCompanionActi
 	if err != nil {
 		return nil, err
 	}
-	return api.ListCompanionActions200JSONResponse(toActions(o)), nil
+	out, err := toActions(o)
+	return api.ListCompanionActions200JSONResponse(out), err
 }
 
 // SetCompanionAction handles PUT /v1/companion/actions/{action}.
@@ -45,7 +50,8 @@ func (h *HTTP) SetCompanionAction(ctx context.Context, req api.SetCompanionActio
 	if err != nil {
 		return nil, err
 	}
-	return api.SetCompanionAction200JSONResponse(toActions(o)), nil
+	out, err := toActions(o)
+	return api.SetCompanionAction200JSONResponse(out), err
 }
 
 // ReportCompanionReads handles POST /v1/companion/reads.
@@ -53,7 +59,7 @@ func (h *HTTP) ReportCompanionReads(ctx context.Context, req api.ReportCompanion
 	b := req.Body
 	r := Report{CompanionVersion: b.CompanionVersion, Reads: make([]ReadCount, len(b.Reads))}
 	for i, c := range b.Reads {
-		r.Reads[i] = ReadCount{Read: c.Read, Worked: c.Worked, Failed: c.Failed}
+		r.Reads[i] = ReadCount{Read: c.Read, Worked: c.Worked, Failed: c.Failed, Rescued: orZero(c.Rescued), Doubted: orZero(c.Doubted)}
 	}
 	if b.Outline != nil {
 		r.OutlineRead = b.Outline.Read
@@ -69,7 +75,17 @@ func (h *HTTP) ReportCompanionReads(ctx context.Context, req api.ReportCompanion
 		}
 	}
 	if b.Sample != nil {
-		r.Sample = &Sample{Read: b.Sample.Read, Keys: b.Sample.Keys, Nodes: fromAPINodes(b.Sample.Nodes), Cut: b.Sample.Cut != nil && *b.Sample.Cut}
+		r.Samples = append(r.Samples, Sample{Read: b.Sample.Read, Keys: b.Sample.Keys, Nodes: fromAPINodes(b.Sample.Nodes), Cut: orZero(b.Sample.Cut),
+			Kind: SampleFailed})
+	}
+	if b.Samples != nil {
+		for _, s := range *b.Samples {
+			r.Samples = append(r.Samples, Sample{Read: s.Read, Keys: s.Keys, Nodes: fromAPINodes(s.Nodes), Cut: orZero(s.Cut), Kind: string(s.Kind),
+				Found: orZero(s.Found)})
+		}
+	}
+	if b.Fixes != nil {
+		r.Fixes = fromAPIFixReports(*b.Fixes)
 	}
 	if err := h.svc.ReportReads(ctx, authz.MustFromContext(ctx), r); err != nil {
 		return nil, err
@@ -77,7 +93,29 @@ func (h *HTTP) ReportCompanionReads(ctx context.Context, req api.ReportCompanion
 	return api.ReportCompanionReads204Response{}, nil
 }
 
-func toActions(o Overview) api.CompanionActions {
+// GetCompanionSelfHeal handles GET /v1/companion/self-heal.
+func (h *HTTP) GetCompanionSelfHeal(ctx context.Context, _ api.GetCompanionSelfHealRequestObject) (api.GetCompanionSelfHealResponseObject, error) {
+	got, err := h.svc.HealSetting(ctx, authz.MustFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCompanionSelfHeal200JSONResponse(toHealSetting(got)), nil
+}
+
+// PutCompanionSelfHeal handles PUT /v1/companion/self-heal.
+func (h *HTTP) PutCompanionSelfHeal(ctx context.Context, req api.PutCompanionSelfHealRequestObject) (api.PutCompanionSelfHealResponseObject, error) {
+	got, err := h.svc.SetHealSetting(ctx, authz.MustFromContext(ctx), string(req.Body.Mode), req.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return api.PutCompanionSelfHeal200JSONResponse(toHealSetting(got)), nil
+}
+
+func toHealSetting(s HealSetting) api.CompanionSelfHeal {
+	return api.CompanionSelfHeal{Mode: api.CompanionSelfHealMode(s.Mode), Version: s.Version, AiReady: s.AIReady, TrialCapable: s.TrialCapable}
+}
+
+func toActions(o Overview) (api.CompanionActions, error) {
 	out := api.CompanionActions{PageLocationsVersion: o.Version, Actions: make([]api.CompanionActionState, len(o.Actions)),
 		Reads: make([]api.CompanionReadCount, len(o.Reads))}
 	for i, a := range o.Actions {
@@ -87,7 +125,8 @@ func toActions(o Overview) api.CompanionActions {
 		}
 	}
 	for i, r := range o.Reads {
-		c := api.CompanionReadCount{Read: r.Read, CompanionVersion: r.CompanionVersion, Worked: r.Worked, Failed: r.Failed}
+		c := api.CompanionReadCount{Read: r.Read, CompanionVersion: r.CompanionVersion, Worked: r.Worked, Failed: r.Failed,
+			Rescued: r.Rescued, Doubted: r.Doubted}
 		if r.LastFailedAt != nil {
 			c.LastFailedAt = nullable.NewNullableWithValue(*r.LastFailedAt)
 		}
@@ -101,10 +140,13 @@ func toActions(o Overview) api.CompanionActions {
 		out.Reads[i] = c
 	}
 	out.Fixes = make([]api.CompanionFix, len(o.Fixes))
+	var err error
 	for i, f := range o.Fixes {
-		out.Fixes[i] = toFix(f)
+		if out.Fixes[i], err = toFix(f); err != nil {
+			return out, err
+		}
 	}
-	return out
+	return out, nil
 }
 
 // GetCompanionPageSample handles GET /v1/companion/samples/{read}.
@@ -127,7 +169,8 @@ func (h *HTTP) SuggestCompanionFix(ctx context.Context, req api.SuggestCompanion
 	if err != nil {
 		return nil, err
 	}
-	return api.SuggestCompanionFix200JSONResponse(toFix(f)), nil
+	out, err := toFix(f)
+	return api.SuggestCompanionFix200JSONResponse(out), err
 }
 
 // DecideCompanionFix handles POST /v1/companion/fixes/{fixId}/decision.
@@ -136,50 +179,6 @@ func (h *HTTP) DecideCompanionFix(ctx context.Context, req api.DecideCompanionFi
 	if err != nil {
 		return nil, err
 	}
-	return api.DecideCompanionFix200JSONResponse(toFix(f)), nil
-}
-
-func toFix(f Fix) api.CompanionFix {
-	out := api.CompanionFix{Id: f.ID, Read: f.Read, CompanionVersion: f.CompanionVersion, Status: api.CompanionFixStatus(f.Status),
-		AskedAt: f.AskedAt, Changes: make([]api.CompanionFixChange, len(f.Changes))}
-	if f.Reason != nil {
-		out.Reason = nullable.NewNullableWithValue(*f.Reason)
-	}
-	if f.DecidedAt != nil {
-		out.DecidedAt = nullable.NewNullableWithValue(*f.DecidedAt)
-	}
-	for i, c := range f.Changes {
-		out.Changes[i] = api.CompanionFixChange{Key: c.Key, Before: c.Before, After: c.After, FoundBefore: c.FoundBefore, FoundAfter: c.FoundAfter}
-	}
-	return out
-}
-
-func fromAPINodes(in []api.CompanionSampleNode) []SampleNode {
-	out := make([]SampleNode, len(in))
-	for i, n := range in {
-		out[i] = SampleNode{Tag: n.Tag, Depth: n.Depth}
-		if n.Attrs != nil {
-			out[i].Attrs = *n.Attrs
-		}
-		if n.Text != nil {
-			out[i].Text = *n.Text
-		}
-	}
-	return out
-}
-
-func toAPINodes(in []SampleNode) []api.CompanionSampleNode {
-	out := make([]api.CompanionSampleNode, len(in))
-	for i, n := range in {
-		out[i] = api.CompanionSampleNode{Tag: n.Tag, Depth: n.Depth}
-		if len(n.Attrs) > 0 {
-			attrs := n.Attrs
-			out[i].Attrs = &attrs
-		}
-		if n.Text != "" {
-			text := n.Text
-			out[i].Text = &text
-		}
-	}
-	return out
+	out, err := toFix(f)
+	return api.DecideCompanionFix200JSONResponse(out), err
 }
