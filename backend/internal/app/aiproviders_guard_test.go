@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
@@ -10,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiproviders"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -59,11 +62,15 @@ func TestAKeyNoProviderIssuesIsRefusedWhenSaved(t *testing.T) {
 	assert.Equal(t, "…cdef", entryOf(st, "deepseek").KeyHint.MustGet())
 	assert.Equal(t, 1, checkRuns(t, tenant.ID), "and checked")
 
-	// A key saved before these rules is kept when only the model changes.
-	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE ai_provider SET key_hint = '…5678' WHERE tenant_id = $1`, tenant.ID)
+	// A key saved before these rules is kept, not judged again, when only the model changes.
+	old, err := aiproviders.Seal(rand.Reader, []byte(aiKeysSecret), "deepseek", "12345678")
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(context.Background(),
+		`UPDATE ai_provider SET sealed_key = $2, key_hint = '…5678' WHERE tenant_id = $1 AND provider = 'deepseek'`, tenant.ID, old)
 	require.NoError(t, err)
 	res = a.request(http.MethodPut, "/v1/ai-providers/deepseek", owner, map[string]any{"model": "deepseek-v4-pro"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Equal(t, old, savedSealed(t, tenant.ID, "deepseek"))
 }
 
 // A provider whose latest check failed cannot be chosen until a check
@@ -185,4 +192,11 @@ func TestAnAutomaticSwitchIsUndoneWhenTheKeyFailsItsCheck(t *testing.T) {
 	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/ai-providers/deepseek/check", owner, nil).Status)
 	checked(third, true, "")
 	assert.False(t, status().Down, "and down once a check passes")
+
+	// A long message in other scripts is cut at whole characters (it is saved, and shown).
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/ai-providers/deepseek/check", owner, nil).Status)
+	checked(third, false, strings.Repeat("é", 600))
+	got := entryOf(a.aiProviders(owner), "deepseek").Check.MustGet().Message.MustGet()
+	assert.Equal(t, strings.Repeat("é", 500), got)
+	assert.Equal(t, got, status().Message.MustGet())
 }

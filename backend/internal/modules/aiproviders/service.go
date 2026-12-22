@@ -278,8 +278,8 @@ func (s *Service) checked(ctx context.Context, tx pgx.Tx, job jobqueue.Job) erro
 		if v, err := r.Message.Get(); err == nil && v != "" {
 			m = v
 		}
-		if len(m) > 500 {
-			m = m[:500]
+		if rs := []rune(m); len(rs) > 500 { // whole characters: the cut text is saved, and shown
+			m = string(rs[:500])
 		}
 		message = &m
 	}
