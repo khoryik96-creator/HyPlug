@@ -84,7 +84,7 @@ describe("choosing the CV for a client link", () => {
 
   it("only stops for a candidate with no CV at all", async () => {
     form({ cand_1: cvList([own]), cand_2: cvList([]) }, [DANA, ARIF]);
-    expect(await screen.findByText(/No CV yet: add one on/)).toBeTruthy();
+    expect(await screen.findByText(/No CV to send yet: add one on/)).toBeTruthy();
     expect(screen.getByText("Leave out Arif Rahman or add their CV first.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make the link" })).toHaveProperty("disabled", true);
     fireEvent.click(screen.getByRole("button", { name: "Leave out Arif Rahman" }));

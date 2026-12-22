@@ -287,6 +287,24 @@ func TestACVWithTheSalaryGoesOnlyFromThoseWhoMaySeeIt(t *testing.T) {
 	assert.Contains(t, res.Error().Error.Message, "The CV chosen for Siti Tan includes the salary, which your role may not see")
 }
 
+// Someone whose role may not see documents is offered none, and sends none.
+func TestACVGoesToAClientOnlyFromThoseWhoMayOpenIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	jobID, dana, app := a.danaOnAJob(owner)
+	cv := a.uploadCV(owner, tenant.ID, dana.Id, "original", "dana.pdf", pdfWith("dana"), danaCV)
+	noFiles := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionDocumentsRead)
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": noFiles, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+	require.Equal(t, http.StatusForbidden, a.request(http.MethodGet, "/v1/documents/"+cv, recruiter, nil).Status, "they may not open it")
+	assert.Equal(t, http.StatusForbidden, a.request(http.MethodGet, "/v1/candidates/"+dana.Id+"/client-cvs", recruiter, nil).Status)
+	res := a.request(http.MethodPost, "/v1/jobs/"+jobID+"/client-shortlists", recruiter,
+		map[string]any{"candidates": []any{map[string]any{"applicationId": app.Id, "documentId": cv}}})
+	require.Equal(t, http.StatusForbidden, res.Status, "%s", res.Body)
+	assert.Contains(t, res.Error().Error.Message, "needs permission to see documents")
+}
+
 // Never a referee's file, nor one in the Bin; and only those who may share.
 func TestAClientLinkNeverTakesAReferenceOrABinnedFile(t *testing.T) {
 	t.Parallel()

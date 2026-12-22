@@ -71,8 +71,12 @@ type ClientCVs struct {
 
 // ForClient returns the CVs of a candidate that may go to a client, newest
 // first (with onlyID, only that one, when it is theirs), in the caller's
-// transaction: any of theirs the user may open.
+// transaction: any of theirs the user may open. Someone who may not see
+// documents sends none.
 func (m *Module) ForClient(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID, onlyID string) (ClientCVs, error) {
+	if !p.Can(api.PermissionDocumentsRead) {
+		return ClientCVs{}, apperr.New(api.ErrorCodeFORBIDDEN, "Sending a CV to a client needs permission to see documents.")
+	}
 	cand, err := m.svc.deps.Candidates.ForCV(ctx, tx, p, candidateID) // NOT_FOUND when the user may not see them
 	if err != nil {
 		return ClientCVs{}, err

@@ -115,7 +115,7 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
                       onChoose={(id) => { setCvOf({ ...cvOf, [p.applicationId]: id }); }}
                       onHide={(hide) => { setHideOf({ ...hideOf, [cv.documentId]: hide }); }} />
                   ) : list?.data ? (
-                    <span className="warning small">No CV yet: add one on <a href={`#/candidates/${p.candidateId}`}>their page</a>.</span>
+                    <span className="warning small">No CV to send yet: add one on <a href={`#/candidates/${p.candidateId}`}>their page</a>.</span>
                   ) : list?.error ? <ErrorMessage error={list.error} /> : <span className="muted small">Loading CVs…</span>}
                 </td>
                 <td className="client-link-note">

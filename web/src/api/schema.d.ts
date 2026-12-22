@@ -8455,7 +8455,7 @@ export interface paths {
         };
         /**
          * The candidate's CVs that may go on a client link, with what each one itself shows
-         * @description Every CV of theirs, in the order to offer them: made by HyPlug blind, then with the name, then edited in HyPlug, then uploaded (the main CV first, then the newest). Never a reference file, one in the Bin, or one the user may not open (made with the salary, for those who may not see salaries). Making a link takes exactly these.
+         * @description Every CV of theirs, in the order to offer them: made by HyPlug blind, then with the name, then edited in HyPlug, then uploaded (the main CV first, then the newest). Never a reference file, one in the Bin, or one the user may not open (made with the salary, for those who may not see salaries; any at all without documents:read, FORBIDDEN then). Making a link takes exactly these.
          */
         get: operations["listClientCvs"];
         put?: never;

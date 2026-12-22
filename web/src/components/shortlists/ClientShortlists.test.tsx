@@ -116,7 +116,7 @@ describe("client links", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(cvList([])));
     renderWithClient(<ClientLinkForm jobId={JOB} canEmail={false} onClose={() => undefined}
       people={[{ applicationId: "appl_1", candidateId: "cand_1", name: "Siti Tan", stage: "submitted" }]} />);
-    expect(await screen.findByText(/No CV yet: add one on/)).toBeTruthy();
+    expect(await screen.findByText(/No CV to send yet: add one on/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make the link" })).toHaveProperty("disabled", true);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
