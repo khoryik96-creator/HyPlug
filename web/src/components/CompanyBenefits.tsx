@@ -95,7 +95,7 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
       ) : (
         <BenefitsView grades={data.grades} benefits={benefits} steps={steps} empty={data.version === 0} />
       )}
-      <CompanyDocuments companyId={companyId} section="benefits" permissions={permissions} />
+      <CompanyDocuments companyId={companyId} companyName={companyName} section="benefits" permissions={permissions} />
     </section>
   );
 }

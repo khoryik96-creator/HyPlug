@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, throwFor, unwrap } from "../api/client";
-import { downloadFrom } from "../api/files";
+import { downloadFrom, readCompanyBenefits } from "../api/files";
 import { getToken } from "../auth";
 import { formatWhen } from "../labels";
 import { DownloadIcon, IconButton, TrashIcon, ViewIcon } from "./ActionIcons";
+import { BenefitsDropReading } from "./BenefitsDropReading";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
@@ -22,7 +23,9 @@ export const companyDocumentsKey = (id: string) => ["company", id, "documents"] 
 
 const kindOf = (d: Doc) => fileKind(d.contentType);
 
-export function CompanyDocuments({ companyId, section, permissions }: { companyId: string; section: Section; permissions: Permission[] }) {
+export function CompanyDocuments({ companyId, companyName = "", section, permissions }: {
+  companyId: string; companyName?: string; section: Section; permissions: Permission[];
+}) {
   const queryClient = useQueryClient();
   const key = companyDocumentsKey(companyId);
   const docs = useQuery({
@@ -42,7 +45,17 @@ export function CompanyDocuments({ companyId, section, permissions }: { companyI
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    // A benefits document is also read into the Benefits form for review (1.252.3): the first one dropped.
+    onSuccess: (_, files) => {
+      const file = files[0];
+      if (section !== "benefits" || !file) return;
+      setReading({ fileName: file.name });
+      readCompanyBenefits(companyId, { file })
+        .then((r) => { setReading({ fileName: file.name, id: r.id }); })
+        .catch((e: unknown) => { setReading({ fileName: file.name, error: e instanceof Error ? e.message : "Bola could not read this file." }); });
+    },
   });
+  const [reading, setReading] = useState<{ fileName: string; id?: string; error?: string } | null>(null);
   const remove = useMutation({
     mutationFn: async (d: Doc) => {
       unwrap(await api.DELETE("/v1/companies/{companyId}/documents/{documentId}", { params: { path: { companyId, documentId: d.id } } }));
@@ -99,6 +112,9 @@ export function CompanyDocuments({ companyId, section, permissions }: { companyI
           label={upload.isPending ? "Uploading…" : section === "terms" ? "Drop the signed terms here" : "Drop a benefits document here"}
           hint="PDF, Word, text or a picture" onFiles={(files) => { upload.mutate(files); }} />
       )}
+      {reading?.id && <BenefitsDropReading key={reading.id} companyId={companyId} companyName={companyName} readingId={reading.id} fileName={reading.fileName} />}
+      {reading && !reading.id && !reading.error && <p className="small muted" role="status">Bola is reading the benefits in {reading.fileName}…</p>}
+      {reading?.error && <p className="warning">Bola could not read the benefits in {reading.fileName}: {reading.error} The file is kept.</p>}
     </div>
   );
 }

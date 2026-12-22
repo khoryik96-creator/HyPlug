@@ -24,6 +24,11 @@ number is not the top one here.
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.
 - Contacts can be listed by bucket (Keep, Check, Moved on, Dead, Not sorted yet), each with why it landed there, so you can decide which buckets to tick before Make live.
 
+## 1.252.3
+
+- Bola reads a client's benefits better: each amount in full (single or married, a year, reimbursed), tiers in the remarks, an item with its own row filled only there (dental and optical), and covers such as hospitalisation and life cover kept under medical and insurance.
+- A benefits document dropped under the company's Documents is now read too: the Benefits form opens filled in for you to check, and nothing is saved until you press Save.
+
 ## 1.252.2
 
 - Adding or updating a company from LinkedIn works again on LinkedIn's newer About page: HyPlug reads the company's name, industry, size, website, headquarters and overview from it, instead of saying the page could not be read.
