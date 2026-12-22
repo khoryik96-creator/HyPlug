@@ -213,7 +213,7 @@
     }
     if (nodes && sample.kind) keepSample(read, worked && !how.doubted ? sample : {...sample, kind: 'failed'});
     const result = how.result || (worked ? 'worked' : 'failed');
-    const {tell: trialTell} = how.took ? await globalThis.hyplugHeal.outcome(healed.fixes, how.took, read, result, saved) : {tell: false};
+    const {tell: trialTell} = how.took ? await globalThis.hyplugHeal.outcome(healed, how.took, read, result, saved) : {tell: false};
     await chrome.storage.local.set({[COUNTS]: counts, [HEAL_COUNTS]: healed}).catch(() => undefined);
     if ((!worked || trialTell) && Date.now() - told >= TELL_MS) {
       told = Date.now();

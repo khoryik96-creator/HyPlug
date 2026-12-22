@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {test} from 'node:test';
 
 import {browser, op, plain} from './browser.mjs';
+import {page as bundlePage} from './bundle.mjs';
 
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
 // LinkedIn's words are in linkedinwords.js (1.26.0), put into the tab before pagesample.js.
@@ -220,4 +221,115 @@ test("a LinkedIn member's id is never in a sample: an id holding one is left out
   assert.deepEqual(holder.attrs, {componentkey: 'SearchResults~'}, 'no id, and the key masked');
   const S = load('<main></main>').HyplugSample;
   assert.equal(S.scrubKey('ConnectButtonstate:invitation:urn:li:member:123456789_connect'), 'ConnectButtonstate:invitation:urn:li:member:000000000_connect');
+});
+
+// ---- 1.26.0: LinkedIn's words in linkedinwords.js, companies as "/company/*", what is not drawn marked hidden, the
+// About page's labels and what the read's places found only for a HyPlug that heals.
+// What the page's scripts give is made in the page's realm: compared as plain data.
+const same = (actual, expected, message) => assert.deepEqual(plain(actual), plain(expected), message);
+const healPage = (html, shown) => bundlePage(html, {url: 'https://www.linkedin.com/company/bluewater-logistics/about/', files: ['pagesample.js'], shown});
+const hrefOK = href => /^(?:(?:https:\/\/www\.linkedin\.com)?(?:\/in\/\*|\/company\/(?:\*|[a-z0-9-]{1,100}\/)|\/search\/results\/[a-z-]{1,30}\/|\/dms\/\*|\/[a-z-]{1,30}\/\*|\/\*|\/)|external|#)$/.test(href);
+const takes = words2 => token => serverTakes(token) || (words2 && serverWords.words2.includes(token.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '').toLowerCase()));
+const ABOUT = `<main><section><div componentkey="pages.topCard.1"><h2>Bluewater Logistics</h2>
+  <a href="/company/bluewater-logistics/">Bluewater Logistics</a><a href="https://www.linkedin.com/company/northwind-trading/">Northwind Trading</a></div></section>
+  <section><div><h2>Overview</h2></div><div><p>Bluewater Logistics moves cold freight.</p>
+    <div><div><p>Headquarters</p></div><div><p>Port Klang, Selangor</p></div></div>
+    <div><div><p>Industry</p></div><div><p>Freight</p></div></div>
+    <div><div><p>Website</p></div><div><p>bluewater.example</p></div></div></div></section>
+  <section><h3>Contact</h3><p>Dana Lim</p><a href="https://www.linkedin.com/in/dana-lim-a1b2c3/">Dana Lim</a><p>+60 12-345 6789</p><p>RM 8,000 a month</p></section></main>`;
+
+test("LinkedIn's words are one list, the same as the server's (samplewords.json): words, About's labels, months, name-like words", () => {
+  const w = healPage('<main></main>');
+  const {WORDS, WORDS2, MONTHS, NAMELIKE} = w.HyplugWords;
+  same([...WORDS].sort(), [...serverWords.words].sort());
+  same([...WORDS2].sort(), [...serverWords.words2].sort());
+  same([...MONTHS].sort(), [...serverWords.months].sort());
+  same([...NAMELIKE].sort(), [...serverWords.nameLike].sort());
+  assert.equal(w.HyplugSample.WORDS, WORDS, 'the sample uses the same list');
+  assert.equal(serverWords.words2.some(x => serverWords.words.includes(x)), false, 'About\'s labels are not in the first list');
+});
+
+test('a company\'s page in a sample is "/company/*": never which company', () => {
+  const got = healPage(ABOUT).HyplugSample.sample({}, []);
+  const links = got.nodes.filter(n => n.tag === 'a').map(n => n.attrs.href);
+  same(links, ['/company/*', 'https://www.linkedin.com/company/*', 'https://www.linkedin.com/in/*']);
+  assert.ok(links.every(hrefOK));
+  const frame = healPage('<main><iframe src="https://www.linkedin.com/company/northwind-trading/"></iframe></main>').HyplugSample.sample({}, []);
+  assert.equal(frame.nodes[1].attrs.src, 'https://www.linkedin.com/company/*');
+});
+
+test("About's labels are kept only for a HyPlug that heals; for any other they are a shape, as before", () => {
+  const w = healPage(ABOUT);
+  const text = got => got.nodes.filter(n => n.tag === 'p').map(n => n.text);
+  const before = text(w.HyplugSample.sample({}, []));
+  assert.ok(before.includes('Aa·12'), 'Headquarters as a shape');
+  assert.ok(!before.includes('Headquarters'));
+  const healed = text(w.HyplugSample.sample({}, [], {words2: true}));
+  assert.ok(healed.includes('Headquarters') && healed.includes('Website') && healed.includes('Industry'));
+  assert.ok(text(w.HyplugSample.sample({}, [])).includes('Aa·12'), 'one sample\'s words are not the next one\'s');
+});
+
+test('what each place the read used found is the node it became (found), only for a HyPlug that heals', () => {
+  const w = healPage(ABOUT);
+  const F = w.HyplugFind;
+  const name = F.first(w.document.querySelector('main'), 'about.name');
+  const facts = F.pairs(w.document.querySelector('main'), 'about.facts');
+  assert.equal(name.textContent, 'Bluewater Logistics');
+  const got = w.HyplugSample.sample({}, F.used(), {found: true, words2: true});
+  same(Object.keys(got.found).sort(), ['about.facts', 'about.name']);
+  same(got.found['about.name'].map(i => [got.nodes[i].tag, got.nodes[i].text]), [['h2', 'Aa·9 Aa·9']]);
+  assert.equal(got.found['about.facts'].length, facts.length * 2, 'each label and its value');
+  same(got.found['about.facts'].map(i => got.nodes[i].text).filter((t, i) => i % 2 === 0), ['Headquarters', 'Industry', 'Website']);
+  assert.equal('found' in w.HyplugSample.sample({}, F.used()), false, 'not asked for: none');
+  // The worker takes how the read went first, then the sample: it still shows that read's finds; the next find starts afresh.
+  F.take();
+  same(Object.keys(w.HyplugSample.sample({}, F.used(), {found: true}).found).sort(), ['about.facts', 'about.name']);
+  F.first(w.document.querySelector('main'), 'about.overview');
+  same(Object.keys(w.HyplugSample.sample({}, F.used(), {found: true}).found), ['about.overview']);
+});
+
+test('an element not drawn whose parent is drawn is marked hidden="": a recipe\'s "visible" means the same in the sample', () => {
+  const w = healPage(`<main><div class="gone"><p class="inside">Aa</p></div><p>Website</p></main>`, el => !el.closest('.gone'));
+  const got = w.HyplugSample.sample({}, []);
+  const node = cls => got.nodes.find(n => n.attrs?.class === cls);
+  assert.equal(node('gone').attrs.hidden, '');
+  assert.equal('hidden' in node('inside').attrs, false, 'its child: hidden around it already');
+  assert.equal(got.nodes.filter(n => n.attrs && 'hidden' in n.attrs).length, 1);
+  // And a recipe run on the sample agrees with the page.
+  const R = {v: 1, from: 'main', steps: [{find: 'p'}, {keep: 'visible'}]};
+  same(w.HyplugRecipe.run(R, null).map(el => el.textContent), ['Website']);
+});
+
+test('of a long list, the child holding what the read found is kept past the 25th', () => {
+  const items = n => Array.from({length: n}, (_, i) => `<li class="i${i}">Aa</li>`).join('');
+  const w = healPage(`<main><ul>${items(27)}<li class="here"><h1>Bluewater Logistics</h1></li>${items(3)}</ul></main>`);
+  w.HyplugFind.one(w.document, 'profile.name');
+  const got = w.HyplugSample.sample({}, w.HyplugFind.used(), {found: true});
+  const kept = got.nodes.filter(n => n.tag === 'li').map(n => n.attrs.class);
+  assert.equal(kept.length, 25);
+  same(kept.slice(0, 20), Array.from({length: 20}, (_, i) => `i${i}`), 'the first 20 first');
+  assert.ok(kept.includes('here'), 'the found one is kept');
+  assert.equal(got.nodes[got.found['profile.name'][0]].tag, 'h1');
+  assert.equal(healPage(`<main><ul>${items(27)}<li class="here"><h1>X</h1></li></ul></main>`).HyplugSample.sample({}, []).nodes
+    .some(n => n.attrs?.class === 'here'), false, 'nothing found there: the first 25 only, as before');
+});
+
+test('privacy: no name, profile address, company page, phone or salary in a sample, healed or not, and the server takes every node', () => {
+  for (const how of [{}, {words2: true, found: true}]) {
+    const w = healPage(ABOUT);
+    w.HyplugFind.first(w.document.querySelector('main'), 'about.name');
+    const got = w.HyplugSample.sample({}, w.HyplugFind.used(), how);
+    const json = JSON.stringify(got);
+    for (const never of ['Dana', 'Lim', 'dana-lim-a1b2c3', '/in/dana', 'bluewater-logistics', 'Bluewater', 'northwind', '12-345', '6789', 'RM 8,000', '8,000']) {
+      assert.equal(json.includes(never), false, `${never} (${JSON.stringify(how)})`);
+    }
+    let prev = -1;
+    for (const n of got.nodes) {
+      assert.match(n.tag, /^[a-z][a-z0-9-]{0,30}$/);
+      assert.ok(n.depth <= prev + 1, 'no depth skipped');
+      prev = n.depth;
+      if (n.attrs?.href) assert.ok(hrefOK(n.attrs.href), n.attrs.href);
+      for (const token of (n.text || '').split(' ').filter(Boolean)) assert.ok(takes(how.words2)(token), `${token} (${JSON.stringify(how)})`);
+    }
+  }
 });

@@ -29,7 +29,7 @@ export const plain = value => (value === undefined ? value : JSON.parse(JSON.str
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
   hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}, session = {},
-  open = [], justLoaded = false, sample = null, home = ''} = {}) {
+  open = [], justLoaded = false, sample = null, home = '', took = undefined} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   // open: other tabs already open when the worker starts (after an install, update or reload).
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}],
@@ -78,8 +78,22 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
         }
         if (world === 'MAIN') return [{result: args === undefined && func.length === 0 && tab.noted ? tab.noted : undefined}]; // the page's own world: what it noted
         // HyPlug's page locations given to a LinkedIn tab, and a failed page's sample (pagelocations.js).
-        if (func?.name === 'useFind') { calls.given.push({tabId: target.tabId, find: plain(args[0])}); return [{result: true}]; }
-        if (func?.name === 'pageSample') { calls.sampled.push({tabId: target.tabId, asked: plain(args[0])}); return [{result: sample}]; }
+        // 1.26.0: HyPlug's fixes given with them (served), a read told to use the companion's own only (builtin), and how
+        // a read found its places (took: a value, or a function of the tab and how many were taken before).
+        if (func?.name === 'useFind') {
+          calls.given.push({tabId: target.tabId, find: plain(args[0])});
+          if (args[1]?.served && Object.keys(args[1].served).length) calls.served.push({tabId: target.tabId, served: plain(args[1].served)});
+          return [{result: true}];
+        }
+        if (func?.name === 'useBuiltin') { calls.builtin.push({tabId: target.tabId}); return [{result: true}]; }
+        if (func?.name === 'takeFind') {
+          calls.taken.push({tabId: target.tabId});
+          return [{result: took === undefined ? !!tab.reader : typeof took === 'function' ? plain(took(tab, calls.taken.length - 1)) : plain(took)}];
+        }
+        if (func?.name === 'pageSample') {
+          calls.sampled.push({tabId: target.tabId, asked: plain(args[0]), ...(args[1]?.words2 || args[1]?.found ? {how: plain(args[1])} : {})});
+          return [{result: typeof sample === 'function' ? plain(sample(tab, args)) : sample}];
+        }
         if (!args) return [{result: !!tab.reader}]; // is the reader there?
         return [{result: page(tab, args, func)}]; // func: the script itself, for a test that runs it against a fake reader
       },
@@ -115,7 +129,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   }
   // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
   // page's answer through bridge.js (undefined: no bridge in that tab).
-  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: [], given: [], sampled: []};
+  const calls = {asked: [], captured: [], chosen: [], focused: [], injected: [], given: [], sampled: [], served: [], builtin: [], taken: []};
   const icon = {text: '', title: '', color: ''};
   chrome.action = {
     setBadgeText: async ({text}) => { icon.text = text; },

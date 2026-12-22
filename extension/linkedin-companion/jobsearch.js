@@ -189,7 +189,7 @@
       }
       // A list still loading is counted once the run ends still so (stillLoading); the jobs read are checked (readtab.js).
       if (bound) bound.loading = method === 'readJobSearch' && out?.loading === true;
-      if (method === 'readJobSearch' && Array.isArray(out?.jobs)) {
+      if (method === 'readJobSearch' && Array.isArray(out?.jobs) && out.loading !== true) {
         const took = await globalThis.hyplugReadTab.takeFind(tabId);
         if (!(await globalThis.hyplugReadTab.checkedRead(null, tabId, 'job_search', out, took))) {
           await pages.note('job_search', false, await pages.sampleOf(tabId), {took});
