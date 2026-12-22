@@ -2685,7 +2685,8 @@ the ad you are viewing, and AI-suggested titles.
   LinkedIn's job feed) and **New ad ▾**. Each ad is a card with its title, its
   status and a line of facts; for editors the status is a menu of its changes
   (a draft: Publish, Close ad; published: Unpublish, Close ad; closed:
-  Publish). It opens on its blind version with **Blind · Original · Both** at
+  Publish), and an ad not on the careers page also has a **Publish on careers
+  page** button at the right of its name (1.253.8). It opens on its blind version with **Blind · Original · Both** at
   the right of the AI's line, which folds the AI's notes on its blind rewrite
   and ends in **Rewrite again**. Status: draft, published or closed. Publishing needs an open job, the ad's text and
   a closing date that has not passed, and says which is missing. A published
