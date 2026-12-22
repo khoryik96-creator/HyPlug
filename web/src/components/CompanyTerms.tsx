@@ -29,10 +29,7 @@ export function CompanyTerms({ companyId, permissions }: { companyId: string; pe
   return (
     <section className="panel" aria-label="Terms of business">
       <div className="row spread">
-        <div>
-          <h3>Terms of business</h3>
-          <p className="muted small">Each new placement for this client starts from the rate for its salary; it can be changed on the placement.</p>
-        </div>
+        <h3>Terms of business</h3>
         {canEdit && t && !editing && <IconButton label={t.version === 0 ? "Add terms" : "Edit"} tip={t.version === 0 ? "Add terms" : "Edit terms"}
           icon={t.version === 0 ? <PlusIcon /> : <EditIcon />} className="icon-outline" onClick={() => { setEditing(true); }} />}
       </div>
@@ -44,7 +41,7 @@ export function CompanyTerms({ companyId, permissions }: { companyId: string; pe
 }
 
 function TermsView({ t }: { t: Terms }) {
-  if (t.version === 0) return <p className="muted">No terms recorded yet: the fee, guarantee and payment terms they signed, one rate or tiers by salary.</p>;
+  if (t.version === 0) return null; // no terms yet: the card shows only Add terms and the documents
   return (
     <>
       {t.tiers.length > 0 && (

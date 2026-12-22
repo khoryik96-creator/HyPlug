@@ -10,7 +10,7 @@
   chat API of DeepSeek, a host running its open model, or your own server.
   On DeepSeek's own API thinking is off, as through its Anthropic endpoint:
   DeepSeek V4 thinks by default, and its thinking counted against the answer's
-  tokens until nothing was left for the answer (1.253.1).
+  tokens until nothing was left for the answer (1.253.2).
 
 A paid request is sent again only when the provider says it did no work
 (429 rate limit, 529 overloaded): anything else might bill twice. Keys are

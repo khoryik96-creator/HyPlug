@@ -1,7 +1,7 @@
 """What the AI answered of a client's benefits, mapped to the contract
 (company.read_benefits; Go cleans it again). Pure: unit tested.
 
-Nothing the AI read is dropped quietly (1.253.1):
+Nothing the AI read is dropped quietly (1.253.2):
 - An item written twice (the AI sometimes splits one item into several
   entries) is joined into one, never cut down to its first entry.
 - A value per grade stands for the value (the form keeps one or the other):

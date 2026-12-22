@@ -104,7 +104,7 @@ func readingToAPI(row store.CompanyBenefitReading) (api.CompanyBenefitsReading, 
 	if read.NotPlaced != nil {
 		out.NotPlaced = read.NotPlaced
 	}
-	if read.CheckThese != nil { // a reading kept before 1.253.1 has none
+	if read.CheckThese != nil { // a reading kept before 1.253.2 has none
 		out.CheckThese = read.CheckThese
 	}
 	for _, b := range read.Benefits {

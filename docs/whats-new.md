@@ -19,10 +19,14 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.1
+## 1.253.2
 
 - Bola's benefits reading now checks itself: an amount, percentage or number of days in the client's text that it did not place, or cut short, is listed under Check these beside Not placed. Compare each with the form before you save.
 - Tables pasted from a spreadsheet, PDF or email keep their columns, so each grade gets its own figures, and long values show in full in the Benefits form. Check a client with grades: each grade's line has the right amounts.
+
+## 1.253.1
+
+- A company's Terms of business card is tidier: the two explanation lines under its title are gone, so it shows just the terms (or the + to add them) and the documents.
 
 ## 1.253.0
 

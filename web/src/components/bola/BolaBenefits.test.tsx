@@ -77,7 +77,7 @@ describe("a client's benefits given to Bola", () => {
     expect(window.location.hash).toBe(`#/companies/${NORTHWIND.id}`);
   });
 
-  it("lists what Bola's own check of its reading found beside Not placed, so nothing is lost quietly (1.253.1)", async () => {
+  it("lists what Bola's own check of its reading found beside Not placed, so nothing is lost quietly (1.253.2)", async () => {
     const check = "RM 2,000 in \u201cMedical: RM 2,000 a year, family included\u201d";
     serve({ read: reading({ checkThese: [check] }) });
     posting();

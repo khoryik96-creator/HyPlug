@@ -39,7 +39,7 @@ MAX_TEXT_CHARS = 20000  # all the API takes pasted (ReadTextMax in Go)
 # What the AI is given of the text: a paste as long as the API takes, with room for a pasted table's
 # cells (a tab becomes " | "); a longer file's end is not read, and the recruiter is told so.
 MAX_GIVEN_CHARS = 24000
-MAX_ANSWER_TOKENS = 8000  # every fact in full: a grade matrix answers 3,000 tokens or more (1.253.1)
+MAX_ANSWER_TOKENS = 8000  # every fact in full: a grade matrix answers 3,000 tokens or more (1.253.2)
 
 NO_TEXT = "There is no text in this file that Bola can read. Try a clearer picture, or paste the text."
 AI_OFF = "The AI is switched off in the AI worker, so Bola cannot read benefits."

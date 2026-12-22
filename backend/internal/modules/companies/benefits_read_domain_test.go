@@ -50,7 +50,7 @@ func TestCleanBenefitsReadOfNothingIsEmptyLists(t *testing.T) {
 }
 
 // A handbook's probation, notice and statutory notes are more than ten:
-// the eleventh and later were dropped without a word (1.253.1).
+// the eleventh and later were dropped without a word (1.253.2).
 func TestCleanBenefitsReadKeepsEveryFactNotPlacedTheWorkerKept(t *testing.T) {
 	var many []string
 	for i := range 25 {

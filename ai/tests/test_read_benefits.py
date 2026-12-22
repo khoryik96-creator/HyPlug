@@ -231,7 +231,7 @@ def test_the_ai_is_told_to_keep_each_fact_whole_in_its_own_item_and_drop_none() 
 
 
 def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
-    # Judged on made-up lists (1.253.1): an item split over several entries, a range across grades,
+    # Judged on made-up lists (1.253.2): an item split over several entries, a range across grades,
     # hospitalisation days read as a cover, ESOS and EPF left unplaced, probation made a step.
     ai = FakeProvider(json.dumps(ANSWER))
     read(ai)
@@ -247,7 +247,7 @@ def test_the_ai_is_told_where_the_facts_it_misplaced_go() -> None:
 
 def test_a_reading_with_every_fact_in_full_has_room_to_answer() -> None:
     # Full tiers and covers make a longer answer: a grade matrix answers 3,000 tokens or more, and at
-    # 4,000 the JSON came back cut off (1.253.1).
+    # 4,000 the JSON came back cut off (1.253.2).
     assert read_benefits.MAX_ANSWER_TOKENS >= 8000
 
 
