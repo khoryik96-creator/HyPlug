@@ -57,6 +57,13 @@ export async function fetchDocumentPdf(id: string): Promise<Blob> {
   return new Blob([await res.arrayBuffer()], { type: "application/pdf" });
 }
 
+/** Where a document is seen in the app as it looks: the PDF or picture itself, or an Office file's PDF copy
+ * once made; null when there is nothing to show (it is downloaded instead). */
+export function previewOf(id: string, contentType: string, pdfStatus: Document["pdfStatus"]): { path: string; type: string } | null {
+  if (contentType === "application/pdf" || contentType.startsWith("image/")) return { path: `/v1/documents/${id}/file`, type: contentType };
+  return pdfStatus === "ready" ? { path: `/v1/documents/${id}/pdf`, type: "application/pdf" } : null;
+}
+
 /** A file the API serves, as a blob of the given type (to show it in the app). */
 export async function fetchFile(path: string, type: string, signal?: AbortSignal): Promise<Blob> {
   const res = await fetch(path, { headers: { Authorization: `Bearer ${getToken() ?? ""}` }, signal });

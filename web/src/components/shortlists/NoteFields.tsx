@@ -1,8 +1,9 @@
 // "Add a detail" beside each note on a client link: the candidate's expected
 // salary, notice period, current title and the like, put in as "Notice
 // period: 1 month", as the client email's fields are. Names are not offered
-// (a blind CV stays blind), nor the current employer with a blind CV (it
-// would tell who they are), nor email or phone (never on a link). A salary is
+// (a hidden name stays hidden), nor the current employer when it is hidden,
+// as with a blind CV (it would tell who they are), nor email or phone (a note
+// never holds them). A salary is
 // asked for only when chosen, so it is counted as shown, as in an email; the
 // note then says it holds one (only those who may see salaries read it).
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -30,7 +31,9 @@ export function withDetail(note: string, label: string, value: string): string {
 
 /** onChange gets the note and whether the detail added was a salary. */
 export function NoteFields({ candidateId, applicationId, name, note, blind = false, onChange }: {
-  candidateId: string; applicationId: string; name: string; note: string; blind?: boolean;
+  candidateId: string; applicationId: string; name: string; note: string;
+  /** The client sees a reference instead of their name. */
+  blind?: boolean;
   onChange: (note: string, salary: boolean) => void;
 }) {
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });

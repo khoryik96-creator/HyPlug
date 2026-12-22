@@ -176,7 +176,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "jobs-pipeline",
     title: "Jobs and the pipeline",
     summary: "Add a job (from the client's JD), move candidates through the stages, and advertise it.",
-    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert",
+    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert client link send share cv blind hide name",
     needs: ["jobs:read"],
     links: [{ label: "Jobs", href: "#/jobs" }, { label: "Pipeline stages", href: "#/settings/stages" }],
     sections: [
@@ -196,6 +196,17 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Steps shows the stages as a funnel with the people waiting longest first, each with a button for the usual next step. Board shows a column per stage: drag a line to move it.",
           "Click several people to email or move them together. Closed ones are listed below and can be reopened.",
           "Add someone to a job from their page (Add to job), from search results (+ Add to job), or under \"Possible candidates\" on the job.",
+        ],
+      },
+      {
+        heading: "Client link: send CVs to the client",
+        needs: ["shortlists:share"],
+        points: [
+          "Tick people on the pipeline and choose Client link: pick each one's CV, add a note if you like, then Make the link and copy it, or have it emailed to the hiring contact.",
+          "Any of their CVs can go: made by HyPlug (blind or with the name), edited in HyPlug, or uploaded, their own included. Look at it opens the one chosen.",
+          "Beside your choice it says at once if that CV shows their email, phone, LinkedIn profile or salary. A CV HyPlug made with the salary goes only from people who may see salaries.",
+          "Tick \"Hide their name\" and the client sees a reference (Candidate C-...) instead; a blind CV made by HyPlug always has it.",
+          "The client needs no account: they approve, reject or ask a question, which shows on the job's Client links. If a CV is deleted or replaced later, the client is told it is no longer available: make a new link.",
         ],
       },
       {

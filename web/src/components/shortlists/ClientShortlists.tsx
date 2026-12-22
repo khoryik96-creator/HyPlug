@@ -103,7 +103,9 @@ function LinkCard({ link: l, jobId }: { link: Link; jobId: string }) {
           <li key={c.id} className={c.decision ?? "waiting"}>
             <span className={`answer ${c.decision ?? "waiting"}`}>{c.decision ? ANSWER[c.decision] : "Waiting"}</span>
             <a href={`#/candidates/${c.candidateId}`}>{c.candidateName}</a>
-            {c.blind && <span className="muted small"> (blind: shown as {c.label})</span>}
+            {c.label !== c.candidateName && <span className="muted small"> ({c.blind ? "blind: " : ""}shown as {c.label})</span>}
+            {c.cvFileName ? <span className="muted small client-link-cv">{c.cvFileName}</span>
+              : <span className="warning small">CV deleted or replaced since{l.status === "open" ? ": the client cannot open it. Make a new link." : "."}</span>}
             {c.note && <span className="client-link-note-text small">Note: {c.note}</span>}
             {c.noteHidden && <span className="client-link-note-text small">Note hidden: it includes the salary.</span>}
             {c.comment && <span className="client-comment">“{c.comment}”</span>}

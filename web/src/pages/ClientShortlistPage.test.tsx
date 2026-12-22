@@ -187,6 +187,38 @@ describe("client shortlist page", () => {
 
 // Last: the tests above played phones and computers; what comes next finds
 // the browser as they found it.
+describe("a CV that is not a PDF, or gone", () => {
+  it("downloads a Word CV under the name the server gives, never in a tab or the page", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true })); // a phone, where a PDF opens a tab
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ ...open, candidates: [item({ label: "Dana Lim", blind: false, cvFileName: "Dana Lim CV.docx" })] }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("PK", { headers: { "Content-Disposition": 'attachment; filename="Dana Lim CV.docx"' } }));
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:cv", revokeObjectURL: () => undefined }));
+    const tab = vi.spyOn(window, "open");
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+    renderWithClient(<ClientShortlistPage token={TOKEN} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Download CV" }));
+    await waitFor(() => { expect(saved).toEqual(["Dana Lim CV.docx"]); });
+    expect(tab).not.toHaveBeenCalled();
+    expect(screen.queryByTitle("CV of Dana Lim")).toBeNull();
+  });
+
+  it("says a CV deleted since is no longer available, for that candidate only", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ ...open, candidates: [item({ label: "Mei Tan", blind: false, cvFileName: null }), open.candidates[1]] }));
+    renderWithClient(<ClientShortlistPage token={TOKEN} />);
+    const gone = await screen.findByRole("listitem", { name: "Mei Tan" });
+    expect(within(gone).getByText("This CV is no longer available. Ask Dewi for it.")).toBeTruthy();
+    expect(within(gone).queryByRole("button", { name: /CV/ })).toBeNull();
+    expect(within(gone).getByRole("button", { name: "Approve for interview" }), "still to answer").toBeTruthy();
+    expect(within(screen.getByRole("listitem", { name: "Wei Tan" })).getByRole("button", { name: "View CV" })).toBeTruthy();
+  });
+
+  it("says so too when it went while the page was open", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 404 }));
+    await expect(fetchCv(TOKEN, item() as never)).rejects.toThrow("This CV is no longer available. Ask the recruiter for it.");
+  });
+});
+
 it("leaves the browser's PDF viewer setting as it found it", () => {
   expect(Object.getOwnPropertyDescriptor(navigator, "pdfViewerEnabled")).toEqual(pdfViewer);
 });

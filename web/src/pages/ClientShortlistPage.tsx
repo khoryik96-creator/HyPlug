@@ -28,7 +28,10 @@ export type CvCopy = { url: string; blob: Blob; fileName: string; pdf: boolean }
 /** Fetches a candidate's CV (named by the label, never the candidate). */
 export async function fetchCv(token: string, item: Item): Promise<CvCopy> {
   const res = await fetch(`/v1/public/client-shortlists/${token}/candidates/${item.id}/cv`);
-  if (!res.ok) throw new Error(res.status === 409 ? "This link no longer works." : "The CV could not be opened. Try again in a moment.");
+  if (!res.ok) {
+    throw new Error(res.status === 409 ? "This link no longer works." : res.status === 404 ? "This CV is no longer available. Ask the recruiter for it."
+      : "The CV could not be opened. Try again in a moment.");
+  }
   const named = /filename\*=utf-8''([^;]+)|filename="?([^";]+)"?/i.exec(res.headers.get("Content-Disposition") ?? "");
   const fileName = named ? decodeURIComponent(named[1] ?? named[2] ?? "") : (item.cvFileName ?? `${item.label} CV.pdf`);
   const pdf = fileName.toLowerCase().endsWith(".pdf");
@@ -146,7 +149,9 @@ function Candidate({ c, n, token, who, ...answering }: { c: Item; n: number; tok
     },
     onError: (_e, tab) => { tab?.close(); },
   });
+  const opens = c.cvFileName?.toLowerCase().endsWith(".pdf") ?? false; // a file of another kind only downloads
   const view = () => {
+    if (!opens) { cv.mutate(null); return; }
     if (showsPdfInPage()) { if (cv.data?.copy.pdf) setShown(true); else cv.mutate(null); return; }
     // Opened now, while it is the click's: a tab opened once the CV has come would be blocked as a pop-up.
     const tab = window.open("", "_blank");
@@ -163,18 +168,19 @@ function Candidate({ c, n, token, who, ...answering }: { c: Item; n: number; tok
         <h2>{c.label}</h2>
         {c.blind && <span className="chip small" title="Names and contact details are left out">Blind CV</span>}
         <span className="shortlist-cv">
-          {copy ? (
+          {!c.cvFileName ? null : copy ? (
             <>
               <button type="button" onClick={() => { save(copy); }}>Download</button>
               <button type="button" onClick={() => { setShown(false); }}>Hide CV</button>
             </>
           ) : (
             <button type="button" disabled={cv.isPending} onClick={view}>
-              {cv.isPending ? "Opening…" : "View CV"}
+              {cv.isPending ? "Opening…" : opens ? "View CV" : "Download CV"}
             </button>
           )}
         </span>
       </div>
+      {!c.cvFileName && <p className="shortlist-gone">This CV is no longer available. Ask {who} for it.</p>}
       {c.note && <p className="shortlist-note"><span className="muted small">{who}: </span>{c.note}</p>}
       <ErrorMessage error={cv.error} />
       {copy && <PdfFrame className="shortlist-frame" title={`CV of ${c.label}`} url={copy.url} file={copy.blob} />}
