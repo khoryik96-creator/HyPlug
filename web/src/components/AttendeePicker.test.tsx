@@ -147,7 +147,7 @@ describe("the saved meeting", () => {
   it("lets its writer change who joined", async () => {
     reads([meeting]);
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...meeting, attendees: [] }));
-    renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read", "notes:create"]} />);
+    renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read", "notes:create", "notes:update"]} />);
     const reader = await screen.findByRole("article", { name: "Note" });
     fireEvent.click(within(reader).getByRole("button", { name: "Change colleagues who joined" }));
     fireEvent.click(within(reader).getByRole("button", { name: "Remove Ben Lee" }));
@@ -160,7 +160,7 @@ describe("the saved meeting", () => {
 
   it("is not changeable by someone else who may only write notes", async () => {
     reads([{ ...meeting, authorId: "usr_01someone000000000000000z" }]);
-    renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read", "notes:create"]} />);
+    renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read", "notes:create", "notes:update"]} />);
     const reader = await screen.findByRole("article", { name: "Note" });
     expect(reader.textContent).toContain("With Ben Lee, Chong Wei Ming");
     expect(within(reader).queryByRole("button", { name: "Change colleagues who joined" })).toBeNull();

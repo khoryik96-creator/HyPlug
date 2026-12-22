@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { api } from "../api/client";
-import { ok, renderWithClient } from "../test-utils";
+import { failure, ok, renderWithClient } from "../test-utils";
 import { IndustryPicker, type IndustryChoices } from "./IndustryPicker";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function Picker({ candidate }: { candidate?: { id: string; version: number; currentCompany: string } }) {
@@ -46,5 +47,12 @@ describe("industry hierarchy", () => {
     renderWithClient(<Picker candidate={{ id: "candidate", version: 3, currentCompany: "Bank" }} />);
     await waitFor(() => { expect(screen.getByText("Verified employer")).toBeTruthy(); });
     expect(screen.queryByRole("button", { name: "Add as current" })).toBeNull();
+  });
+  it("leaves a role that may not read the industries (no settings:read) to fill in the rest, saying which permission it is", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Picker /></QueryClientProvider>);
+    expect(await screen.findByText(/Your role can't see the company's dropdowns\. An admin can allow it in Settings › Roles & access \(See dropdowns and fields\)\./)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry industry catalogue" })).toBeNull();
   });
 });

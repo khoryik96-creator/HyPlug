@@ -10,7 +10,8 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import type { CompanionImportAsk, WhatsAppImportAsk } from "../../companion";
 import { handJd } from "../jdHandover";
 import { type CvImportEntry, emailSource, importCvFile, noteCvImport } from "../outlook/outlookCvImports";
-import { fieldHelpers } from "../useFieldSettings";
+import { notAllowed } from "../refused";
+import { readFieldHelpers } from "../useFieldSettings";
 
 /** What the companion is told: the candidate (or the job form) and the address to open, or why not. */
 export type ImportAnswer =
@@ -81,14 +82,13 @@ export async function answerImport(client: QueryClient, ask: WhatsAppImportAsk, 
   if (!file) return { error: "The file could not be read, or it is over 20 MB." };
   const me = unwrap(await api.GET("/v1/me"));
   if (ask.what === "job") {
-    if (!me.permissions.includes("jobs:create")) return { error: "Your role cannot add jobs in HyPlug." };
+    if (!me.permissions.includes("jobs:create")) return { error: notAllowed("jobs:create") };
     handJd(file);
     window.location.hash = "#/jobs";
     return { opened: true, url: link("#/jobs") };
   }
-  if (!me.permissions.includes("intake:create")) return { error: "Your role cannot import CVs in HyPlug." };
-  const settings = unwrap(await api.GET("/v1/settings/fields"));
-  const source = sourceFrom(ask.from, fieldHelpers(settings).options("candidate_source", null));
+  if (!me.permissions.includes("intake:create")) return { error: notAllowed("intake:create") };
+  const source = sourceFrom(ask.from, (await readFieldHelpers()).options("candidate_source", null));
   const entry = await importCvFile(client, {
     userId: me.user.id, messageId: `${ask.from ?? "whatsapp"}:${ask.chat.number || ask.chat.name}`, attachmentId: ask.key || file.name,
     // Only the file goes: the CV alone says who they are, never the chat it came from (1.220.1).

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { fakeCompanion, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, fakeCompanion, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import type { JobRow } from "./linkedin/linkedinJobSearch";
 import { LeadClients } from "./LeadClients";
 
@@ -137,5 +137,17 @@ describe("Leads › Clients (1.168.0)", () => {
     expect(await screen.findByRole("link", { name: "Maju Foods Bhd" })).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /^Pull / })).toBeNull();
     expect(screen.queryByRole("button", { name: /Pull job ads/ })).toBeNull();
+  });
+  it("lists the clients for a role that may not read the company's dropdowns (no settings:read), in HyPlug's own categories", async () => {
+    const asked = serve([]);
+    const get = vi.mocked(api.GET);
+    const usual = get.getMockImplementation() as unknown as (...a: unknown[]) => Promise<unknown>;
+    get.mockImplementation(((...a: unknown[]) => (a[0] === "/v1/settings/fields"
+      ? Promise.resolve(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)) : usual(...a))) as never);
+    stopCompanion = fakeCompanion(() => null, "1.18.1").stop;
+    renderWithClient(<LeadClients canManage canFolders={false} onOpenLead={vi.fn()} />);
+    expect(await screen.findByRole("link", { name: "Maju Foods Bhd" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sinar Kapital" })).toBeTruthy();
+    expect(asked.filter((a) => a.path === "/v1/companies").map((a) => a.query.category)).toEqual(["signed_client", "vip_client"]);
   });
 });
