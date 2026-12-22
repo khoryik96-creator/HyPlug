@@ -17,7 +17,7 @@ export function BucketCell({ item }: { item: Item }) {
   return (
     <>
       <span className={`badge jobadder-bucket ${item.bucket}`}>{BUCKET[item.bucket].label}</span>
-      {item.keptBack && <span className="muted small"> kept back by the last Make live</span>}
+      {item.keptBack && <span className="muted small"> left in the archive by an earlier Make live</span>}
       {item.reasons.length > 0 && <span className="jobadder-waiting-why small">{item.reasons.join("; ")}</span>}
     </>
   );

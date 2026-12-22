@@ -102,6 +102,18 @@ describe("the JobAdder Waiting list", () => {
     expect(within(waiting).getByText("51–51 of 51")).toBeTruthy();
   });
 
+  it("goes back to the first page when fewer wait than when the page was asked for", async () => {
+    let shrunk = false;
+    const get = serve((q) => (q.after ? (shrunk ? list([]) : list([ARIF], { matched: 51 })) : list([DANA], { matched: 51, next: 50 })));
+    renderWithClient(<WaitingList running={false} />);
+    const waiting = await screen.findByRole("region", { name: "Waiting list" });
+    shrunk = true;
+    fireEvent.click(await within(waiting).findByRole("button", { name: "Next" }));
+    fireEvent.click(await within(waiting).findByRole("button", { name: "Back to the first page" }));
+    expect(await within(waiting).findByRole("button", { name: "Dana Lim" })).toBeTruthy();
+    expect(queries(get).at(-1)).toEqual({ entity: "contacts" });
+  });
+
   it("opens a record's every field on a click", async () => {
     const get = serve();
     renderWithClient(<WaitingList running={false} />);

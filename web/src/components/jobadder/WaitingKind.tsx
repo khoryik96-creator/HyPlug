@@ -92,7 +92,9 @@ export function WaitingKind({ entity }: { entity: Entity }) {
       </form>
       <ErrorMessage error={list.error} />
       {l && (l.items.length === 0 ? (
-        <p className="muted">{q ? `No ${ENTITY_LABEL[entity].toLowerCase()} waiting match “${q}”.` : `No ${ENTITY_LABEL[entity].toLowerCase()} waiting here.`}</p>
+        after > 0 ? ( // fewer wait now than when this page was asked for (a Make live ran)
+          <p className="muted">Nothing more here. <button type="button" className="link" onClick={() => { setAfter(0); }}>Back to the first page</button></p>
+        ) : <p className="muted">{q ? `No ${ENTITY_LABEL[entity].toLowerCase()} waiting match “${q}”.` : `No ${ENTITY_LABEL[entity].toLowerCase()} waiting here.`}</p>
       ) : (
         <>
           <div className="table-scroll">

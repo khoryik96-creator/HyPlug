@@ -466,7 +466,7 @@ time (`409 JOBADDER_TRANSFER_BUSY`). The run reads the parts its manifest
 lists from the folder and imports them as `hp jobadder-import` does, held in
 the archive (archive only) when no import has finished before. **Sort
 contacts** and **Make live** (with the contact buckets ticked) queue the same
-job for `hp jobadder-contacts` and `hp jobadder-release`. Make live with buckets ticked is refused while none of the contacts waiting is sorted (`422 JOBADDER_CONTACTS_NOT_SORTED`): such a release would make every contact live. The run keeps its
+job for `hp jobadder-contacts` and `hp jobadder-release`. Before that, the page's Waiting list (1.253.0, `GET /v1/jobadder/transfer/waiting` and `/waiting/{recordId}`, `jobadder.transfer:manage`) reads what is held (and the contacts a triage kept back) a kind and a page at a time, contacts with their bucket of the record as it is now (else not sorted yet) and its reasons, and a record's fields; never `jobadder_record_pay`. Make live with buckets ticked is refused while none of the contacts waiting is sorted (`422 JOBADDER_CONTACTS_NOT_SORTED`): such a release would make every contact live. The run keeps its
 lease while it works (`jobqueue.KeepLease`), writes its progress at most every
 two seconds, records its counts or its error, and is retried if the server
 stops. After a successful import, the files an older manifest needed and this
