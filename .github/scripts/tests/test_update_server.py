@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -20,18 +22,33 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 
 # docker records how it was called, and fails a step when asked to
 # (DOCKER_FAILS=build fails "docker compose ... build"); curl answers that
-# HyPlug is up.
+# HyPlug is up. An AI worker runs when AI_RUNNING names its image, and the
+# update's build of it is AI_BUILT. DOCKER_SLOW=stop takes a while to stop
+# it (the worker finishing the call it reads).
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
+case " $* " in
+  *" ps -q ai-worker "*) [ -z "${AI_RUNNING:-}" ] || echo c0ffee; exit 0 ;;
+  *" inspect -f {{.Image}} c0ffee "*) echo "$AI_RUNNING"; exit 0 ;;
+  *" inspect -f {{.Config.Image}} c0ffee "*) echo deploy-ai-worker; exit 0 ;;
+  *" image inspect -f {{.Id}} deploy-ai-worker "*) echo "${AI_BUILT:-}"; exit 0 ;;
+esac
+case " $* " in *" ${DOCKER_SLOW:-none} "*) sleep 2 ;; esac
 [ -n "${DOCKER_FAILS:-}" ] || exit 0
 case " $* " in *" $DOCKER_FAILS "*) echo "$DOCKER_FAILS failed" >&2; exit 17 ;; esac
 """
 FAKE_CURL = '#!/bin/sh\nexit 0\n'
 COMPOSE = "docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "
-# Fresh base images and third-party images first, then the restart.
+# Fresh base images and third-party images first, then the restart (the
+# first update, then weekly or when asked).
 UPDATE_STEPS = ["build --pull", "pull --ignore-buildable", "up -d --remove-orphans"]
+# Other updates: built on the images here, so what did not change is not
+# rebuilt or restarted (the AI worker, reading a recorded call).
+ROUTINE_STEPS = ["build", "up -d --remove-orphans"]
 # After a restart, the images it replaced are removed (only those no longer named or used).
 PRUNE = "docker image prune -f"
+# What the update asks Docker without changing anything (is the AI worker's image new?).
+QUERIES = (COMPOSE + "ps -q ai-worker", "docker inspect ", "docker image inspect ")
 
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
@@ -96,7 +113,7 @@ class Server(unittest.TestCase):
     def compose_steps(self) -> list[str]:
         """What each docker call asked Docker Compose to do, in order (the
         clean-up after a restart, checked on its own, left out)."""
-        calls = [call for call in self.docker_calls().splitlines() if call != PRUNE]
+        calls = [call for call in self.docker_calls().splitlines() if call != PRUNE and not call.startswith(QUERIES)]
         for call in calls:
             self.assertTrue(call.startswith(COMPOSE), f"{call}: the server's two compose files, every time")
         return [call[len(COMPOSE):] for call in calls]
@@ -144,6 +161,106 @@ class UpdateToACommit(Server):
         self.assertLess(out.index("Getting the newest database"), out.index("Restarting"))
         # The images it replaced are removed once it restarted, so updates do not fill the disk.
         self.assertEqual(self.docker_calls().splitlines()[-1], PRUNE)
+
+    def update(self, *args: str, **env: str) -> list[str]:
+        """Runs an update by hand; the compose steps it took."""
+        self.calls.unlink(missing_ok=True)
+        done = subprocess.run(["sh", "deploy/update-server.sh", *args], cwd=self.server, env={**self.env, **env},
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.out = done.stdout
+        return self.compose_steps()
+
+    def test_a_changed_ai_worker_is_stopped_on_its_own_before_the_restart(self):
+        # "up" stops every changed container before it starts any: the AI
+        # worker finishing the call it reads there kept the app down for
+        # minutes. Stopped first, on its own, the app goes on serving.
+        self.update()
+        changed = self.update(AI_RUNNING="sha256:old", AI_BUILT="sha256:new")
+        self.assertEqual(changed, ["build", "stop ai-worker", "up -d --remove-orphans"])
+        self.assertLess(self.out.index("HyPlug keeps running"), self.out.index("Restarting what changed"))
+        self.assertEqual(self.update(AI_RUNNING="sha256:same", AI_BUILT="sha256:same"), ROUTINE_STEPS,
+                         "left as it was, it keeps reading the call")
+        self.assertEqual(self.update(AI_RUNNING="sha256:old"), ROUTINE_STEPS, "Docker says nothing: up as before")
+        self.assertEqual(self.update(), ROUTINE_STEPS, "none running: up starts it")
+
+    CHANGED = {"AI_RUNNING": "sha256:old", "AI_BUILT": "sha256:new"}
+
+    def test_a_failed_restart_starts_the_stopped_ai_worker_again(self):
+        # Stopped on purpose, Docker would leave it stopped, even after a reboot.
+        self.update()
+        self.calls.unlink()
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, capture_output=True, text=True,
+                              env={**self.env, **self.CHANGED, "DOCKER_FAILS": "up"})
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.compose_steps(), ["build", "stop ai-worker", "up -d --remove-orphans", "stop ai-worker", "start ai-worker"])
+        self.assertIn("The AI worker was started again", done.stderr)
+        self.calls.unlink()
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, capture_output=True, text=True,
+                              env={**self.env, "AI_RUNNING": "sha256:same", "AI_BUILT": "sha256:same", "DOCKER_FAILS": "up"})
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(self.compose_steps(), ["build", "up -d --remove-orphans"], "one it did not stop is left be")
+
+    def stopping(self) -> subprocess.Popen[str]:
+        """An update under way, the AI worker being stopped (slowly)."""
+        self.update()
+        self.calls.unlink()
+        run = subprocess.Popen(["sh", "deploy/update-server.sh"], cwd=self.server, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True, env={**self.env, **self.CHANGED, "DOCKER_SLOW": "stop"})
+        for _ in range(100):
+            if "stop ai-worker" in self.docker_calls():
+                return run
+            time.sleep(0.05)
+        run.kill()
+        self.fail("the update never stopped the AI worker")
+
+    def test_a_dropped_connection_while_the_ai_worker_stops_does_not_leave_it_stopped(self):
+        # The button's SSH session dropping: SIGHUP to the whole session,
+        # and what the update prints goes nowhere any more.
+        run = self.stopping()
+        os.killpg(run.pid, signal.SIGHUP)
+        run.stdout.close()
+        run.stderr.close()
+        run.wait(30)
+        self.assertEqual(self.compose_steps()[:3], ["build", "stop ai-worker", "up -d --remove-orphans"],
+                         "the update goes on to the restart")
+
+    def test_an_update_stopped_while_the_ai_worker_stops_starts_it_again(self):
+        run = self.stopping()
+        os.kill(run.pid, signal.SIGTERM)
+        _, err = run.communicate(timeout=30)
+        self.assertEqual(run.returncode, 1, err)
+        self.assertEqual(self.compose_steps(), ["build", "stop ai-worker", "stop ai-worker", "start ai-worker"],
+                         "no restart begun, and the AI worker running again")
+
+    def test_base_images_are_fetched_afresh_weekly_or_when_asked_not_at_every_update(self):
+        # Fetching them at every update rebuilt and restarted the AI worker
+        # every time, mid-call; weekly, their security fixes still come in.
+        self.assertEqual(self.update(), UPDATE_STEPS, "the first update fetches them")
+        self.assertEqual(self.update(), ROUTINE_STEPS, "the next, the same week, builds on them")
+        self.assertEqual(self.update("--fresh-images"), UPDATE_STEPS, "unless asked")
+        stamp = self.server / "deploy" / ".images-refreshed"
+        week_ago = time.time() - 8 * 24 * 3600
+        os.utime(stamp, (week_ago, week_ago))
+        self.assertEqual(self.update(), UPDATE_STEPS, "a week on, afresh again")
+        self.assertEqual(self.update(), ROUTINE_STEPS)
+        self.assertIn("\ndeploy/.images-refreshed\n", (ROOT / ".gitignore").read_text(encoding="utf-8"), "the stamp is not git's")
+        git(self.server, "reset", "-q", "--hard", self.commits[1])
+        self.calls.unlink()
+        done = self.button(f"update {self.commits[3]}")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.compose_steps(), ROUTINE_STEPS, "the button too")
+
+    def test_a_failed_routine_build_restarts_nothing_and_fetches_next_time_too(self):
+        self.update()
+        self.calls.unlink()
+        done = self.button(f"update {self.commits[3]}", DOCKER_FAILS="build")
+        self.assertEqual(done.returncode, 17)
+        self.assertEqual(self.compose_steps(), ["build"])
+        stamp = self.server / "deploy" / ".images-refreshed"
+        os.utime(stamp, (time.time() - 8 * 24 * 3600,) * 2)
+        self.assertEqual(self.update("--fresh-images", self.commits[3]), UPDATE_STEPS, "a flag and a commit together")
+        self.assertEqual(self.head(), self.commits[3])
 
     def test_a_failed_build_or_download_says_so_and_restarts_nothing(self):
         # The version running keeps running: nothing is started again.

@@ -53,7 +53,6 @@ export function recorderType(): string | undefined {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Asks for the dictation until it is read; its text, or throws why not. */
 /**
  * A moment's trouble, asked again rather than given up: the network, or the
  * server restarting or overloaded (not a recording it refused).
@@ -63,22 +62,57 @@ export function passing(e: unknown): boolean {
   return !(e instanceof Error && e.message.startsWith("The file is too large"));
 }
 
+/** How long a piece is sent (or asked to be read) again through a moment's trouble: longer than HyPlug takes to restart in an update. */
+export const PASSING_MS = 3 * 60 * 1000;
+/** The longest wait between two tries. */
+const MOST_BETWEEN_MS = 15_000;
+
 /**
- * A piece sent to be read, sent again (up to three times) after a moment's
- * trouble. giveUpMs: how long its words are waited for (the server does not
- * read it after that).
+ * A piece not read for a passing reason (the server restarting or busy, the
+ * network): it can be sent again. id: the server kept its recording and can
+ * read it again (retryPiece); null: send the recording itself.
  */
-export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS): Promise<Schemas["Dictation"]> {
+export class NotReadYet extends Error {
+  constructor(message: string, readonly id: string | null) {
+    super(message);
+    this.name = "NotReadYet";
+  }
+}
+
+/** Asks until it answers, through a moment's trouble (with growing pauses), for passingMs at most. */
+async function throughTrouble<T>(ask: () => Promise<T>, cancelled: () => boolean, passingMs: number, id: string | null): Promise<T> {
+  const until = Date.now() + passingMs;
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await uploadDictation(blob, language, giveUpMs / 1000);
+      return await ask();
     } catch (e) {
-      if (attempt >= 3 || !passing(e) || cancelled()) throw e;
-      await wait(2000 * attempt);
+      if (!passing(e) || cancelled()) throw e;
+      if (Date.now() >= until) throw new NotReadYet(e instanceof Error ? e.message : "The server is not answering.", id);
+      await wait(Math.min(MOST_BETWEEN_MS, 1000 * 2 ** attempt));
     }
   }
 }
 
+/**
+ * A piece sent to be read, sent again after a moment's trouble (for
+ * passingMs: a server restarting in an update answers again within it;
+ * then NotReadYet). giveUpMs: how long its words are waited for (the server
+ * does not read it after that). keep: a part of a recorded call, kept by the
+ * server to read again should it not be read in time (retryPiece).
+ */
+export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS,
+  passingMs = PASSING_MS, keep = false): Promise<Schemas["Dictation"]> {
+  return throughTrouble(() => uploadDictation(blob, language, giveUpMs / 1000, keep), cancelled, passingMs, null);
+}
+
+/** A piece the server kept (not read for a passing reason), asked to be read again. */
+export async function retryPiece(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS, passingMs = PASSING_MS): Promise<Schemas["Dictation"]> {
+  return throughTrouble(async () => unwrap(await api.POST("/v1/dictations/{dictationId}/retry", {
+    params: { path: { dictationId: id } }, body: { waitSeconds: Math.round(giveUpMs / 1000) },
+  })), cancelled, passingMs, id);
+}
+
+/** Asks for the dictation until it is read; its text, or throws why not (NotReadYet: it can be sent again). */
 export async function readText(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS): Promise<string | null> {
   const until = Date.now() + giveUpMs;
   while (Date.now() < until) {
@@ -93,9 +127,30 @@ export async function readText(id: string, cancelled: () => boolean, giveUpMs = 
     }
     if (d.status === "done") return d.text ?? "";
     if (d.status === "failed" && d.silent) return ""; // nothing said in it: a pause, not a loss
+    if (d.status === "failed" && d.retryable) throw new NotReadYet(d.error ?? "Not read in time.", id); // kept: read again when asked
     if (d.status === "failed") throw new Error(d.error ?? "The recording could not be read: try again, or type it.");
   }
-  throw new Error("The speech reader is not answering (is the AI worker running?): type it for now.");
+  throw new NotReadYet("The speech reader is not answering (is the AI worker running?): type it for now.", null);
+}
+
+/**
+ * A piece's words: sent and read (or, kept: the id of one the server kept,
+ * read again; sent afresh when it no longer can be). Throws why not
+ * (NotReadYet: a passing reason, it can be sent again).
+ */
+export async function readPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS,
+  kept: string | null = null): Promise<string | null> {
+  let id: string | null = null;
+  if (kept) {
+    try {
+      id = (await retryPiece(kept, cancelled, giveUpMs)).id;
+    } catch (e) {
+      if (e instanceof NotReadYet || cancelled()) throw e; // still trouble: not sent twice
+      // no longer kept (deleted within the hour, or being read after all): sent afresh
+    }
+  }
+  id ??= (await uploadPiece(blob, language, cancelled, giveUpMs, PASSING_MS, true)).id; // a call's part: kept to read again
+  return readText(id, cancelled, giveUpMs);
 }
 
 /** A sound context to hear the pauses (made within the click: one made later may stay silent); null when there is none. */

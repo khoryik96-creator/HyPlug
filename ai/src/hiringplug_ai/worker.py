@@ -29,6 +29,7 @@ from .contracts import JobKind
 from .dictation import check as dictation_check
 from .dictation import cpp as dictation_cpp
 from .dictation import engine as dictation_engine
+from .dictation import remember as dictation_remember
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
@@ -167,8 +168,7 @@ def main() -> None:
     if speech is not None:
         threading.Thread(target=speech.warm, name="dictation-warm", daemon=True).start()
         threading.Thread(target=speech.watch, args=(stop,), name="dictation-idle", daemon=True).start()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, lambda *_: stop.set())
+    stop_on_signals(stop)
 
     log.info(
         "worker started",
@@ -181,47 +181,135 @@ def main() -> None:
             "concurrency": config.concurrency,
         },
     )
-    queues = [
-        Queue(config.database_url, slot_id(config.worker_id, i, config.concurrency))
-        for i in range(config.concurrency)
-    ]
+    queues, slots = general_slots(config, deps, stop)
+    others = list(zip(slots, queues, strict=True))  # given back if still running at a stop
+    # And some for dictation: someone waits for their words to appear.
+    waited = []
+    for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
+        queues.append(q)
+        waited.append(slot)
+    # Says every half minute that it runs, and which version (Settings > System).
+    beat = Heartbeat(config.database_url, heartbeat_version)  # read at every beat
+    threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
+    for t in slots + waited:
+        t.start()
+    wait_for(waited, others, stop)
+    log.info("worker stopped")
+
+
+def general_slots(
+    config: Config, deps: Deps, stop: threading.Event, queue: Callable[[str, str], Queue] = Queue
+) -> tuple[list[Queue], list[threading.Thread]]:
+    """The slots for everything but dictation (HP_AI_CONCURRENCY of them),
+    and one more for search by meaning, which only it reads: a recruiter's
+    search is read at once, even while the other slots format CVs for
+    minutes, and the background read-through never takes every slot.
+    Daemon threads: a stopping worker waits for them only a little, then
+    gives their jobs back (wait_for)."""
+    n = config.concurrency
+    queues = [queue(config.database_url, slot_id(config.worker_id, i, n)) for i in range(n)]
     slots = [
-        threading.Thread(target=run_slot, args=(q, deps, config, stop), name=f"slot-{i + 1}")
+        threading.Thread(
+            target=run_slot,
+            args=(q, deps, config, stop),
+            kwargs={"nice": NICE_GENERAL},
+            name=f"slot-{i + 1}",
+            daemon=True,
+        )
         for i, q in enumerate(queues)
     ]
-    # One more slot for search by meaning, and only it reads by meaning: a
-    # recruiter's search is read at once, even while the other slots format
-    # CVs for minutes, and the background read-through never takes every slot.
-    meaning_queue = Queue(config.database_url, f"{config.worker_id}/meaning")
+    meaning_queue = queue(config.database_url, f"{config.worker_id}/meaning")
     queues.append(meaning_queue)
     slots.append(
         threading.Thread(
             target=run_slot,
             args=(meaning_queue, deps, config, stop),
-            kwargs={"only": MEANING_KINDS},
+            kwargs={"only": MEANING_KINDS, "nice": NICE_MEANING},
             name="slot-meaning",
+            daemon=True,
         )
     )
-    # And some for dictation: someone waits for their words to appear.
-    for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
-        queues.append(q)
-        slots.append(slot)
-    # Says every half minute that it runs, and which version (Settings > System).
-    beat = Heartbeat(config.database_url, heartbeat_version())
-    threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
-    for t in slots:
-        t.start()
-    while any(t.is_alive() for t in slots):
-        for t in slots:
-            t.join(timeout=0.5)  # wakes for signals
-    log.info("worker stopped")
+    return queues, slots
+
+
+# How long a stopping worker waits for its other work (a CV being formatted,
+# an AI call) once the pieces of calls are read, before giving it back to the
+# queue: well within the stop grace period compose gives (deploy/).
+OTHERS_GRACE_SECONDS = 15.0
+
+
+def wait_for(
+    waited: list[threading.Thread],
+    others: list[tuple[threading.Thread, Queue]],
+    stop: threading.Event,
+    grace_seconds: float = OTHERS_GRACE_SECONDS,
+) -> None:
+    """Runs until stop is set (or every slot has ended), then waits for the
+    slots in waited (each finishes the piece of a call it reads: someone
+    waits for those words), and for the others (their queues beside them) up
+    to grace_seconds from the stop. A job still running then is given back
+    (Queue.give_back: its attempt refunded, taken again at once by the next
+    worker), not left to wait out its lease. So an update that restarts the
+    worker waits seconds for it, not minutes (compose stops every changed
+    container before starting any: the app too)."""
+    everything = waited + [t for t, _ in others]
+    while not stop.is_set() and any(t.is_alive() for t in everything):
+        stop.wait(0.5)  # wakes for signals
+    until = time.monotonic() + grace_seconds
+    for t in waited:
+        while t.is_alive():
+            t.join(timeout=0.5)
+    for t, _ in others:
+        t.join(timeout=max(0.0, until - time.monotonic()))
+    for t, q in others:
+        job = q.running
+        if not t.is_alive() or job is None:
+            continue
+        try:
+            given = q.give_back(job)
+        except psycopg.Error:
+            log.warning("a job could not be given back: it is taken again after its lease", exc_info=True)
+            continue
+        if given:
+            log.info(
+                "job given back to the queue as the worker stops", extra={"job_id": job.id, "kind": job.kind}
+            )
+
+
+def stop_on_signals(stop: threading.Event) -> None:
+    """SIGTERM (docker stop, an update) or SIGINT sets stop: no slot takes a
+    new job, and the worker stops once each dictation slot has finished the
+    piece of a call it reads, and its other work is done or given back
+    (wait_for), within the stop grace period compose gives (deploy/)."""
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+
+
+# How much lower than dictation's (0) each slot's work runs, with what it
+# starts (LibreOffice, CV Studio's renderer): the speech reader, which
+# someone waits for word by word, keeps its CPUs while CVs are formatted.
+# Search by meaning, which a recruiter waits for too, less so.
+NICE_GENERAL = 10
+NICE_MEANING = 5
+
+
+def lower_priority(nice: int) -> None:
+    """Runs this thread (on Linux each thread has its own priority), and the
+    programs it starts, at least `nice` lower (best effort: never raised)."""
+    try:
+        tid = threading.get_native_id()
+        if os.getpriority(os.PRIO_PROCESS, tid) < nice:
+            os.setpriority(os.PRIO_PROCESS, tid, nice)
+    except (OSError, AttributeError):  # not Linux, or not allowed: as it is
+        log.debug("could not lower a slot's priority", exc_info=True)
 
 
 def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Engine | None:
     """Dictation's speech model, None when it is not installed. whisper.cpp,
     when built with the model's files (cpp.py), is given to the check (which
     may choose it) and to the engine (which reads with it then). The check
-    stops when the worker does."""
+    stops when the worker does; its choice is remembered across restarts
+    (HP_AI_STATE_DIR: remember.py), so after an update dictation is ready at once."""
     if not dictation_engine.installed(config.dictation_model_dir):
         return None
     cpp = dictation_cpp.Cpp.found(config.dictation_cpp, config.dictation_model_dir, config.dictation_model)
@@ -229,7 +317,11 @@ def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Eng
         config.dictation_model_dir,
         idle_seconds=config.dictation_idle_minutes * 60,
         readers=config.dictation_readers,
-        prepare=functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
+        prepare=dictation_remember.remembered(
+            functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
+            dictation_remember.Memory(config.state_dir) if config.state_dir is not None else None,
+            cpp,
+        ),
         cpp=cpp,
     )
 
@@ -280,11 +372,14 @@ def run_slot(
     only: tuple[JobKind, ...] = (),
     lease_seconds: int | None = None,
     ready: threading.Event | None = None,
+    nice: int = 0,
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
     others all but the kinds those slots take. lease_seconds: this slot's
-    lease, when not the usual one."""
+    lease, when not the usual one; nice: how much lower its work runs."""
+    if nice:
+        lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
     kinds = [k.value for k in only]
     while (
@@ -298,7 +393,11 @@ def run_slot(
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue
-            process(queue, job, deps, lease)
+            queue.running = job
+            try:
+                process(queue, job, deps, lease)
+            finally:
+                queue.running = None
         except psycopg.OperationalError:
             log.exception("database unavailable; retrying shortly")
             queue.close()

@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.252.5
+## 1.253.1
 
 - Settings › AI provider refuses a key that cannot be the provider's (digits you made up, spaces, too short, another provider's key) as you save it, saying what its keys start with and where to copy one. A provider whose key was refused cannot be chosen until it works.
 - A new key the provider refuses no longer switches the AI on: it goes back to what you had. When the key in use is refused, Bola, benefits reading and the other AI features say so plainly, with a link to Settings › AI provider.
+
+## 1.253.0
+
+- A recorded call no longer loses parts when HyPlug is updated during it: each part is kept and sent again until it is read, and calls are read sooner after an update.
+- If a part still cannot be read, "could not be written" counts it only once it was sent again at End, or the server said it can never be read.
 
 ## 1.252.3
 

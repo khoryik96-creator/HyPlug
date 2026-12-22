@@ -120,7 +120,7 @@ func TestCheckFailedMessage(t *testing.T) {
 		"Copy a working key from platform.deepseek.com > API keys, save it, then choose DeepSeek again." {
 		t.Errorf("refused: %q", got)
 	}
-	old := "the AI provider refused the API key: check it in Settings > AI provider" // checked before 1.252.5
+	old := "the AI provider refused the API key: check it in Settings > AI provider" // checked before 1.253.1
 	if got := CheckFailedMessage("openai", &old); !strings.HasPrefix(got, "ChatGPT refused this key") {
 		t.Errorf("refused before: %q", got)
 	}

@@ -20,6 +20,22 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### LinkedIn companion heals itself smarter (next free minor at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/companion-self-heal
+- Touches: extension/linkedin-companion (linkedinfind.js, pagesample.js, pagelocations.js, readers), companion module (fixes, samples, page locations), ai companion_fix job, Settings › LinkedIn companion
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: fixes that survive layout changes (not only selectors), checked for finding the right thing, suggested and tried automatically with undo. Tests, review, PR, merge when green.
+
+### Recruiters can edit their own call notes again (next free patch at merge)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/recruiter-note-edit
+- Touches: notes / call notes edit screen (web), whatever permission or query keeps it loading for recruiters (backend permissions if needed)
+- Started: 22 Dec 2026    Last update: 22 Dec 2026
+- State: in progress
+- Next: reproduce as a recruiter, fix the endless loading on Edit, tests, review, PR, merge when green, update the server.
+
 ### Benefits reading tried on many lists, and checks its own answer (next free patch at merge)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/benefits-reading-eval
@@ -43,12 +59,4 @@ How to write an entry (newest at the top, one per task):
 - Started: 22 Dec 2026    Last update: 22 Dec 2026
 - State: in progress
 - Next: list held companies, contacts (by bucket, with reasons), jobs and placements on the JobAdder import page, each openable, before Make live. Tests, review, PR, merge when green.
-
-### Recorded calls survive a server update (next free patch at merge)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/calls-survive-updates
-- Touches: web/src/components/dictation (keep and re-send parts), dictations module (keep a recording that failed for a passing reason), ai/ worker (speech check remembered, drain on stop), deploy/ (ai-worker not rebuilt when unchanged, stop grace period)
-- Started: 21 Dec 2026    Last update: 21 Dec 2026
-- State: in progress
-- Next: parts kept in the browser and re-sent; the AI worker restarts only when it changed, finishes the part it is reading, and remembers its speech check. Tests, review, PR, merge when green.
 

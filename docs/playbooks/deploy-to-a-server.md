@@ -315,14 +315,22 @@ instead of signing in to the server (see "The Update button on GitHub" below).
 Updates keep your data; the database is updated by itself. People can keep
 working: the new version is built while the old one runs, then the switch
 takes a few seconds (a save in those seconds fails and is simply tried
-again). Avoid updating during a recorded call. Tabs left open show "HyPlug …
+again). A call being recorded goes on: each part is kept in the browser and
+sent again until it is read, and the AI worker is restarted only when its own
+code changed. Then the update stops it on its own first, while HyPlug goes on
+serving: it finishes the parts of calls it is reading (up to three minutes;
+a CV being formatted is left and taken up again by the new one), and it
+remembers its speech check, so it reads again at once. Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.
 
-Each update is built on the newest base images and fetches the newest
-database and HTTPS front images (the same versions, their latest builds), so
-their security fixes come with it (1.138.0). If a build or download fails,
-the update stops there and the version running keeps running.
+Once a week (the first update after a week) the update is built on the
+newest base images and fetches the newest database and HTTPS front images
+(the same versions, their latest builds), so their security fixes come in;
+other updates build on the images already there, so what did not change is
+not restarted. To fetch them now: `sh deploy/update-server.sh --fresh-images`.
+If a build or download fails, the update stops there and the version running
+keeps running.
 
 **A large install updating past 1.55.0** (stale records, migration 00206):
 that update works out when each contact and company was last touched by
