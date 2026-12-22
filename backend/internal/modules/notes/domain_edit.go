@@ -35,9 +35,9 @@ func Editable(kind string) bool {
 	return kind != KindTranscript && kind != KindWhatsApp
 }
 
-// MayEdit reports whether a user may edit a note: their own, or any with
-// notes.any:update ("Edit notes"). Deleting is its own permission
-// (MayDelete): a role may edit anyone's notes and delete none.
+// MayEdit reports whether a user who may edit notes (notes:update) may edit
+// this one: their own, or any with notes.any:update ("Edit anyone's notes").
+// Deleting is its own permission (MayDelete): a role may edit and delete none.
 func MayEdit(n Note, userID string, canEditAny bool) bool {
 	return canEditAny || n.AuthorID == userID
 }

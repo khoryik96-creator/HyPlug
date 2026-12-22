@@ -36,7 +36,8 @@ export function CvReview({ documentId, candidate, onDone, onReread, canMerge = f
   if (doc.error) return <ErrorMessage error={doc.error} />;
   // The details as read now: a copy cached before "Read again" would offer the old ones (the review keeps what it opened with).
   // The skills offered are the company's (its IT skills list), so its list is loaded first.
-  if (!doc.data || !doc.isFetchedAfterMount || !fs.loaded) return <p className="muted">Loading…</p>;
+  // A role refused the company's lists (no settings:read) reviews with HyPlug's own: never Loading… for ever.
+  if (!doc.data || !doc.isFetchedAfterMount || !(fs.loaded || fs.failed)) return <p className="muted">Loading…</p>;
   if (!profile) return <p className="muted">No details were read from this CV.</p>;
   const skillList = fs.options("it_skill").map((o) => o.label);
   const flag = canFlag ? <ReadWrong documentId={documentId} flagged={doc.data.readWrong === true} /> : null;

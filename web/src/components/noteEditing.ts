@@ -11,49 +11,82 @@ type Note = Schemas["Note"];
 /** A whole call as recorded, and WhatsApp messages brought in, stay as they were kept. */
 export const NOT_EDITABLE = new Set<Schemas["NoteKind"]>(["transcript", "whatsapp"]);
 
-/**
- * Whether this person may edit the note: its writer (Write notes), or anyone whose role may edit
- * anyone's (Edit notes, notes.any:update: owners and admins by default). Deleting is apart (mayDelete).
- */
-export function mayEdit(note: Note, me: string | null, permissions: readonly Permission[]): boolean {
-  if (NOT_EDITABLE.has(note.kind) || !permissions.includes("notes:create")) return false;
-  return permissions.includes("notes.any:update") || (me !== null && note.authorId === me);
-}
+type Doing = "edit" | "delete";
 
-/**
- * Whether this person is offered Delete on a record's notes (1.127.0): a role that may delete anyone's
- * (Delete notes, notes.any:delete: owners and admins by default), which may also write notes (the server
- * asks for both). Apart from editing: an owner may let a role edit notes and delete none.
- */
-export function mayDelete(permissions: readonly Permission[]): boolean {
-  return permissions.includes("notes:create") && permissions.includes("notes.any:delete");
-}
-
-/** The Roles & access permission an edit or delete refused for lack of it needs, as the screen names it. */
+/** The notes permissions an edit or delete needs, as Roles & access names them. */
 const NOTE_PERMISSION: Partial<Record<Permission, string>> = {
-  "notes:create": "Write notes", "notes.any:update": "Edit notes", "notes.any:delete": "Delete notes",
+  "notes:update": "Edit notes", "notes:delete": "Delete notes",
+  "notes.any:update": "Edit anyone's notes", "notes.any:delete": "Delete anyone's notes",
+};
+/** Doing it to your own notes, and beside it to anyone's. */
+const NEEDS: Record<Doing, { own: Permission; any: Permission }> = {
+  edit: { own: "notes:update", any: "notes.any:update" },
+  delete: { own: "notes:delete", any: "notes.any:delete" },
 };
 
+const theirOwn = (note: Pick<Note, "authorId">, me: string | null) => me !== null && note.authorId === me;
+
 /**
- * What to say when the server refused to edit or delete a note for lack of a notes permission (403), naming
- * it as Roles & access does; null for anything else (that error is shown as it is).
+ * The permission this person lacks to edit or delete the note, or null when they may. Editing and deleting
+ * are apart (the owner: "so i can choose to allow them to edit but not delete"), each for your own
+ * notes (Edit notes, Delete notes) and, with it, for anyone's (Edit anyone's notes, Delete anyone's notes).
  */
-export function notAllowedText(error: unknown, doing: "edit" | "delete"): string | null {
-  if (!(error instanceof ApiError) || error.code !== "FORBIDDEN") return null;
-  const asked = error.details.permission;
-  const name = typeof asked === "string" ? NOTE_PERMISSION[asked as Permission] : undefined;
-  return name ? `Your role can't ${doing} this note. An admin can allow it in Settings › Roles & access (${name}).` : null;
+export function lacks(doing: Doing, note: Pick<Note, "authorId">, me: string | null, permissions: readonly Permission[]): Permission | null {
+  const { own, any } = NEEDS[doing];
+  if (!permissions.includes(own)) return own;
+  return theirOwn(note, me) || permissions.includes(any) ? null : any;
+}
+
+/** Whether this person may edit the note: their own with Edit notes, anyone's with Edit anyone's notes too; never a kept call. */
+export function mayEdit(note: Note, me: string | null, permissions: readonly Permission[]): boolean {
+  return !NOT_EDITABLE.has(note.kind) && lacks("edit", note, me, permissions) === null;
+}
+
+/** Whether this person may delete the note (1.127.0): their own with Delete notes, anyone's with Delete anyone's notes too. */
+export function mayDelete(note: Note, me: string | null, permissions: readonly Permission[]): boolean {
+  return lacks("delete", note, me, permissions) === null;
+}
+
+/** "Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes)." */
+export function notAllowedFor(doing: Doing, permission: Permission): string {
+  const whose = permission === NEEDS[doing].any ? "someone else's note" : "notes";
+  return `Your role can't ${doing} ${whose}. An admin can allow it in Settings › Roles & access (${NOTE_PERMISSION[permission] ?? permission}).`;
 }
 
 /**
- * Why a call opens in HyPlug's own sections: the company's (Settings › Dropdowns) were not read, refused
- * for the role (no settings:read) or gone wrong. Nothing in the note is lost: what does not fit a section
- * stays in the one before it, or in the other notes.
+ * Why the note's Edit (or Delete) is shown but cannot be pressed, or null. Shown so for a note that would be
+ * theirs to change but for Edit notes (Delete notes) missing from their role, one that writes notes; one
+ * never theirs (someone else's, a role that may not change anyone's) shows none, as before, and a kept
+ * call never has Edit.
+ */
+export function refusedTip(doing: Doing, note: Note, me: string | null, permissions: readonly Permission[]): string | null {
+  // A role that writes no notes (a viewer) changes none either: nothing to tell it.
+  if ((doing === "edit" && NOT_EDITABLE.has(note.kind)) || !permissions.includes("notes:create")) return null;
+  const missing = lacks(doing, note, me, permissions);
+  const would = theirOwn(note, me) || permissions.includes(NEEDS[doing].any);
+  return missing === NEEDS[doing].own && would ? notAllowedFor(doing, missing) : null;
+}
+
+/**
+ * What to say when the server refused to edit or delete a note for lack of a notes permission (403: the
+ * role changed since the page loaded), naming it as Roles & access does; null for anything else (that
+ * error is shown as it is).
+ */
+export function notAllowedText(error: unknown, doing: Doing): string | null {
+  if (!(error instanceof ApiError) || error.code !== "FORBIDDEN") return null;
+  const asked = error.details.permission;
+  return typeof asked === "string" && asked in NOTE_PERMISSION ? notAllowedFor(doing, asked as Permission) : null;
+}
+
+/**
+ * Why a call shows the sections it was written in, not the company's (Settings › Dropdowns): their read
+ * was refused for the role (no settings:read, which editing your own note does not need) or went wrong.
+ * Nothing in the note is lost: what does not start a section stays with the one before it.
  */
 export function sectionsNotReadText(error: unknown): string {
   return error instanceof ApiError && error.code === "FORBIDDEN"
-    ? "Your role can't see the company's call sections, so this call opens in HyPlug's own. Nothing in it is lost. An admin can allow it in Settings › Roles & access, under “Settings (dropdowns and fields)”."
-    : "The company's call sections did not load, so this call opens in HyPlug's own. Nothing in it is lost.";
+    ? "Shown in the sections it was written in, as your role doesn't see the company's call sections. Nothing in it is lost."
+    : "The company's call sections did not load, so this call shows the sections it was written in. Nothing in it is lost.";
 }
 
 /** The sections a note of this kind was written in (Settings › Dropdowns); null: written as plain text. */
@@ -124,6 +157,23 @@ export function callPartsOf(body: string, items: readonly { key: string; label: 
   }
   if (current === null) return { held, answers: {}, other: rest };
   return { held, answers, other: lines.slice(i).join("\n").replace(/^\n+/, "") };
+}
+
+/** A section's name as a call's note starts a line with it ("RFL: …"): short, starting with a letter. */
+const SECTION_LINE = /^([A-Za-z][^:\n]{0,39}): /;
+
+/**
+ * The sections to edit a call in when the company's are not known (not read): those the note was written
+ * in, read off its first lines ("RFL: …", in their order), then HyPlug's own it has not, to fill in. A
+ * line that starts no section stays with the one before it, so callNote gives the note back as it was.
+ */
+export function sectionsOfNote(body: string, builtIn: readonly { key: string; label: string }[]): { key: string; label: string }[] {
+  const lines = body.slice(HELD.exec(body)?.[0].length ?? 0).split("\n");
+  const end = lines.indexOf("");
+  const labels = [...new Set((end < 0 ? lines : lines.slice(0, end)).flatMap((l) => SECTION_LINE.exec(l)?.[1] ?? []))];
+  const known = (label: string) => builtIn.find((b) => b.label === label);
+  const written = labels.map((label) => known(label) ?? { key: `written:${label}`, label });
+  return [...written, ...builtIn.filter((b) => !labels.includes(b.label))];
 }
 
 /** "Call on 8 Nov 2026 by Hafiz", without the blank line. */

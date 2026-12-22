@@ -115,26 +115,32 @@ describe("owners of candidates and jobs", () => {
     expect(modules.filter((m) => !MODULE[m]), "modules with no heading in labels.ts MODULE").toEqual([]);
   });
 
-  it("lists Edit notes and Delete notes apart, so a role may edit anyone's notes and delete none", async () => {
+  it("lists Edit notes and Delete notes apart, so a role may edit notes and delete none", async () => {
+    const perm = (permission: Schemas["Permission"], description: string, defaultRoles: Schemas["Role"][], module = "notes") =>
+      ({ permission, module, description, sensitive: false, defaultRoles });
     const notes: Schemas["AccessSettings"] = {
-      roles: [role({ role: "owner", editable: false }), role({ permissions: ["notes:read", "notes:create", "settings:read"] })],
+      roles: [role({ role: "owner", editable: false }), role({ permissions: ["notes:read", "notes:create", "notes:update", "notes:delete", "settings:read"] })],
       permissions: [
-        { permission: "notes:create", module: "notes", description: "Write notes, and edit or delete your own.", sensitive: false, defaultRoles: ["owner", "recruiter"] },
-        { permission: "notes.any:update", module: "notes", description: "Edit notes: anyone's, not only your own.", sensitive: false, defaultRoles: ["owner", "admin"] },
-        { permission: "notes.any:delete", module: "notes", description: "Delete notes: anyone's. It cannot be undone.", sensitive: false, defaultRoles: ["owner", "admin"] },
-        { permission: "settings:read", module: "settings", description: "See the company's dropdown options.", sensitive: false, defaultRoles: ["owner", "recruiter"] },
+        perm("notes:create", "Write notes: write notes and log calls on the records you can see.", ["owner", "recruiter"]),
+        perm("notes:update", "Edit notes: change your own notes and calls after saving them.", ["owner", "recruiter"]),
+        perm("notes:delete", "Delete notes: delete your own notes and calls. It cannot be undone.", ["owner", "recruiter"]),
+        perm("notes.any:update", "Edit anyone's notes: with Edit notes, also notes and calls others wrote.", ["owner", "admin"]),
+        perm("notes.any:delete", "Delete anyone's notes: with Delete notes, also notes and calls others wrote.", ["owner", "admin"]),
+        perm("settings:read", "See the company's dropdown options.", ["owner", "recruiter"], "settings"),
       ],
     };
     vi.spyOn(api, "GET").mockResolvedValue(ok(notes));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(role({ version: 1, custom: true })));
     renderWithClient(<Access />);
     const recruiter = await screen.findByRole("region", { name: "Recruiter" });
-    expect(within(recruiter).getByRole("group", { name: "Notes" })).toBeTruthy();
+    const group = within(recruiter).getByRole("group", { name: "Notes" });
     expect(within(recruiter).getByRole("group", { name: "Settings (dropdowns and fields)" }), "a plain heading, not \"settings\"").toBeTruthy();
-    fireEvent.click(within(recruiter).getByLabelText(/Edit notes: anyone's/));
-    expect(within(recruiter).getByLabelText<HTMLInputElement>(/Delete notes: anyone's/).checked).toBe(false);
+    expect(within(group).getByLabelText<HTMLInputElement>(/^Edit notes: /).checked).toBe(true);
+    fireEvent.click(within(group).getByLabelText(/^Delete notes: /)); // edit, but not delete
+    expect(within(group).getByLabelText<HTMLInputElement>(/^Edit notes: /).checked).toBe(true);
+    expect(within(group).getByLabelText<HTMLInputElement>(/^Delete anyone's notes: /).checked).toBe(false);
     fireEvent.click(within(recruiter).getByRole("button", { name: "Save recruiter" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
-    expect(sentBody(put)).toEqual({ version: 0, permissions: ["notes.any:update", "notes:create", "notes:read", "settings:read"], candidateScope: "all", jobCandidates: true });
+    expect(sentBody(put)).toEqual({ version: 0, permissions: ["notes:create", "notes:read", "notes:update", "settings:read"], candidateScope: "all", jobCandidates: true });
   });
 });

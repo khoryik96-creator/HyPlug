@@ -1,10 +1,11 @@
 package notes
 
-// Editing a saved note in place (1.156.0): its writer, or anyone with
-// notes.any:update, changes what was written, who is tagged and who joined. The
-// note keeps its id, kind, created_at, writer and record, so it still counts
-// once, on the day it was logged, for who it counted for; a client meeting's
-// credit moves only with who joined, as before. Its version guards against
+// Editing a saved note in place (1.156.0): its writer (Edit notes,
+// notes:update), or anyone who may also edit anyone's (notes.any:update),
+// changes what was written, who is tagged and who joined. The note keeps
+// its id, kind, created_at, writer and record, so it still counts once, on
+// the day it was logged, for who it counted for; a client meeting's credit
+// moves only with who joined, as before. Its version guards against
 // two people overwriting each other. The record's Activity says it was
 // edited and which parts, never its words.
 
@@ -43,7 +44,8 @@ func (e edited) changed() bool {
 // reminds of more days.
 func (e edited) any() bool { return e.changed() || len(e.reminded) > 0 }
 
-// Update edits a note in place: its writer may, or anyone with notes.any:update.
+// Update edits a note in place: its writer may, or anyone with notes.any:update
+// (the route asks for notes:update first).
 func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Edit) (Note, error) {
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -98,7 +100,7 @@ func (s *Service) changeable(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	}
 	n := fromRow(row)
 	if !MayEdit(n, p.UserID, p.Can(api.PermissionNotesAnyUpdate)) {
-		return Note{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role can't edit someone else's note. An admin can allow it in Settings › Roles & access (Edit notes).").
+		return Note{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role can't edit someone else's note. An admin can allow it in Settings › Roles & access (Edit anyone's notes).").
 			WithDetail("permission", string(api.PermissionNotesAnyUpdate))
 	}
 	return n, nil

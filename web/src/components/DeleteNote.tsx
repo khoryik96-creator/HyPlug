@@ -1,6 +1,6 @@
-// Deleting a note (1.127.0): a role that may delete anyone's notes (Delete notes, notes.any:delete;
-// owners and admins by default) may delete any
-// note on a record, a call's notes too (a call's whole recording is its own,
+// Deleting a note (1.127.0): your own with Delete notes (notes:delete), and
+// anyone's with Delete anyone's notes too (notes.any:delete; owners and admins
+// by default), a call's notes too (a call's whole recording is its own,
 // sensitive note, deleted on its own). Asked first: it cannot be undone. The
 // record's Activity says it was deleted (never what it said). The call no
 // longer counts on the dashboard and in reports (a screening call's own
@@ -43,13 +43,12 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
       ]);
     },
   });
+  const refused = notAllowedText(remove.error, "delete"); // the role changed since the page loaded: which permission to ask for
   return (
     <>
       <IconButton label="Delete note" tip="Delete this note" icon={<TrashIcon />} danger disabled={remove.isPending}
         onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)} It cannot be undone.`)) remove.mutate(); }} />
-      {notAllowedText(remove.error, "delete") === null
-        ? <ErrorMessage error={remove.error} />
-        : <div role="alert" className="error"><p>{notAllowedText(remove.error, "delete")}</p></div>}
+      {refused === null ? <ErrorMessage error={remove.error} /> : <div role="alert" className="error"><p>{refused}</p></div>}
     </>
   );
 }

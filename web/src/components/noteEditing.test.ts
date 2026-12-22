@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type Note } from "../api/client";
 import { describe as sentence } from "./activityText";
 import { callNote } from "./CallItems";
-import { callListOf, callPartsOf, editedLine, mayDelete, mayEdit, notAllowedText, sectionsNotReadText, writtenAsText } from "./noteEditing";
+import {
+  callListOf, callPartsOf, editedLine, lacks, mayDelete, mayEdit, notAllowedText, refusedTip, sectionsNotReadText, sectionsOfNote, writtenAsText,
+} from "./noteEditing";
 
 const items = [{ key: "interest", label: "Interest and motivation" }, { key: "interviews", label: "Interviews and offers elsewhere" },
   { key: "next_steps", label: "Next steps" }];
@@ -38,39 +40,69 @@ const note = (over: Partial<Note>): Note => ({ id: "note_1", subjectType: "candi
   authorId: "usr_me", authorName: "Aina", createdAt: "2026-12-01T00:00:00Z", mentions: [], attendees: [], version: 1, ...over });
 
 describe("who may edit which note", () => {
-  it("is its writer, or a role that edits anyone's (Edit notes); never a kept call or WhatsApp messages", () => {
-    expect(mayEdit(note({}), "usr_me", ["notes:create"])).toBe(true);
-    expect(mayEdit(note({}), "usr_other", ["notes:create"])).toBe(false);
-    expect(mayEdit(note({}), "usr_other", ["notes:create", "notes.any:update"])).toBe(true);
-    expect(mayEdit(note({}), "usr_other", ["notes:create", "notes.any:delete"]), "deleting anyone's is not editing them").toBe(false);
-    expect(mayEdit(note({}), "usr_me", ["notes:read"]), "a role that may not write notes").toBe(false);
-    expect(mayEdit(note({ kind: "transcript" }), "usr_me", ["notes:create", "notes.any:update"])).toBe(false);
-    expect(mayEdit(note({ kind: "whatsapp" }), "usr_me", ["notes:create", "notes.any:update"])).toBe(false);
+  const ROLE = ["notes:read", "notes:create", "notes:update", "notes:delete"] as const; // a recruiter by default
+  it("is its writer with Edit notes, anyone with Edit anyone's notes too; never a kept call or WhatsApp messages", () => {
+    expect(mayEdit(note({}), "usr_me", [...ROLE])).toBe(true);
+    expect(mayEdit(note({}), "usr_other", [...ROLE]), "someone else's").toBe(false);
+    expect(mayEdit(note({}), "usr_other", [...ROLE, "notes.any:update"])).toBe(true);
+    expect(mayEdit(note({}), "usr_other", [...ROLE, "notes.any:delete"]), "deleting anyone's is not editing them").toBe(false);
+    expect(mayEdit(note({}), "usr_me", ["notes:read", "notes:create", "notes:delete"]), "no Edit notes: not even their own").toBe(false);
+    expect(mayEdit(note({}), "usr_other", ["notes:read", "notes.any:update"]), "anyone's goes with Edit notes").toBe(false);
+    expect(mayEdit(note({ kind: "transcript" }), "usr_me", [...ROLE, "notes.any:update"])).toBe(false);
+    expect(mayEdit(note({ kind: "whatsapp" }), "usr_me", [...ROLE, "notes.any:update"])).toBe(false);
   });
 
-  it("offers Delete only to a role that deletes anyone's (Delete notes) and writes notes: editing is apart", () => {
-    expect(mayDelete(["notes:create", "notes.any:delete"])).toBe(true);
-    expect(mayDelete(["notes:create", "notes.any:update"]), "may edit anyone's, delete none").toBe(false);
-    expect(mayDelete(["notes:create"]), "a recruiter by default").toBe(false);
-    expect(mayDelete(["notes:read", "notes.any:delete"]), "the server asks for Write notes too").toBe(false);
+  it("deletes apart from editing: its writer with Delete notes, anyone with Delete anyone's notes too", () => {
+    expect(mayDelete(note({}), "usr_me", [...ROLE])).toBe(true);
+    expect(mayDelete(note({}), "usr_other", [...ROLE]), "someone else's").toBe(false);
+    expect(mayDelete(note({}), "usr_other", [...ROLE, "notes.any:delete"])).toBe(true);
+    expect(mayDelete(note({}), "usr_other", [...ROLE, "notes.any:update"]), "may edit anyone's, delete none").toBe(false);
+    expect(mayDelete(note({}), "usr_me", ["notes:read", "notes:create", "notes:update"]), "edit, but not delete").toBe(false);
+    expect(lacks("delete", note({}), "usr_me", ["notes:update"])).toBe("notes:delete");
+    expect(lacks("edit", note({}), "usr_other", [...ROLE])).toBe("notes.any:update");
+    expect(lacks("edit", note({}), "usr_me", [...ROLE])).toBeNull();
+  });
+
+  it("greys out Edit and Delete on their own note when their role may not, saying which permission to ask for", () => {
+    const noEdit = ["notes:read", "notes:create", "notes:delete"] as const;
+    expect(refusedTip("edit", note({}), "usr_me", [...noEdit])).toBe("Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes).");
+    expect(refusedTip("delete", note({}), "usr_me", ["notes:read", "notes:create", "notes:update"])).toBe("Your role can't delete notes. An admin can allow it in Settings › Roles & access (Delete notes).");
+    expect(refusedTip("edit", note({}), "usr_other", [...noEdit]), "someone else's: no Edit, as before").toBeNull();
+    expect(refusedTip("edit", note({}), "usr_other", [...noEdit, "notes.any:update"]), "anyone's but no Edit notes").toContain("(Edit notes)");
+    expect(refusedTip("edit", note({}), "usr_me", [...ROLE]), "may").toBeNull();
+    expect(refusedTip("edit", note({ kind: "transcript" }), "usr_me", [...noEdit]), "a kept call is never edited").toBeNull();
+    expect(refusedTip("edit", note({}), "usr_me", ["notes:read"]), "a role that writes no notes: nothing to say").toBeNull();
   });
 
   it("names the permission to ask an admin for when the server refused for the role, and nothing else", () => {
     const refused = (permission?: string) => new ApiError({ error: { code: "FORBIDDEN", message: "No", requestId: "req_1", ...(permission ? { details: { permission } } : {}) } });
-    expect(notAllowedText(refused("notes.any:update"), "edit")).toBe("Your role can't edit this note. An admin can allow it in Settings › Roles & access (Edit notes).");
-    expect(notAllowedText(refused("notes.any:delete"), "delete")).toBe("Your role can't delete this note. An admin can allow it in Settings › Roles & access (Delete notes).");
-    expect(notAllowedText(refused("notes:create"), "edit")).toBe("Your role can't edit this note. An admin can allow it in Settings › Roles & access (Write notes).");
+    expect(notAllowedText(refused("notes:update"), "edit")).toBe("Your role can't edit notes. An admin can allow it in Settings › Roles & access (Edit notes).");
+    expect(notAllowedText(refused("notes:delete"), "delete")).toBe("Your role can't delete notes. An admin can allow it in Settings › Roles & access (Delete notes).");
+    expect(notAllowedText(refused("notes.any:update"), "edit")).toBe("Your role can't edit someone else's note. An admin can allow it in Settings › Roles & access (Edit anyone's notes).");
+    expect(notAllowedText(refused("notes.any:delete"), "delete")).toBe("Your role can't delete someone else's note. An admin can allow it in Settings › Roles & access (Delete anyone's notes).");
     expect(notAllowedText(refused(), "delete"), "another refusal: shown as the server says it").toBeNull();
     expect(notAllowedText(refused("documents:delete"), "delete")).toBeNull();
     expect(notAllowedText(new ApiError({ error: { code: "CONFLICT_STALE_VERSION", message: "x", requestId: "r" } }), "edit")).toBeNull();
     expect(notAllowedText(null, "edit")).toBeNull();
   });
 
-  it("says why a call opens in HyPlug's own sections: refused for the role, or not loaded", () => {
+  it("says why a call shows the sections it was written in, never asking for Settings to edit it", () => {
     const refused = new ApiError({ error: { code: "FORBIDDEN", message: "No", requestId: "req_1", details: { permission: "settings:read" } } });
-    expect(sectionsNotReadText(refused)).toContain("Your role can't see the company's call sections");
-    expect(sectionsNotReadText(refused)).toContain("Settings › Roles & access");
-    expect(sectionsNotReadText(new Error("offline"))).toBe("The company's call sections did not load, so this call opens in HyPlug's own. Nothing in it is lost.");
+    expect(sectionsNotReadText(refused)).toBe("Shown in the sections it was written in, as your role doesn't see the company's call sections. Nothing in it is lost.");
+    expect(sectionsNotReadText(new Error("offline"))).toBe("The company's call sections did not load, so this call shows the sections it was written in. Nothing in it is lost.");
+  });
+
+  it("reads the sections a call was written in off its note when the company's are not known, giving it back as it was", () => {
+    const builtIn = [{ key: "rfl", label: "RFL" }, { key: "lf", label: "LF" }];
+    const body = "Call on 8 Dec 2026 by Hafiz\n\nReason for leaving: no growth\nsince the merger\nLooking for: regional role\nRFL: same\n\nOpen to Penang";
+    const sections = sectionsOfNote(body, builtIn);
+    expect(sections.map((s) => s.label), "the company's, as written, then HyPlug's own it has not").toEqual(["Reason for leaving", "Looking for", "RFL", "LF"]);
+    expect(sections.find((s) => s.label === "RFL")?.key, "HyPlug's own keep their key").toBe("rfl");
+    const parts = callPartsOf(body, sections);
+    expect(parts.answers).toEqual({ "written:Reason for leaving": "no growth\nsince the merger", "written:Looking for": "regional role", rfl: "same" });
+    expect(parts.other).toBe("Open to Penang");
+    expect(parts.held + callNote(sections, parts.answers, parts.other), "nothing lost or moved").toBe(body);
+    expect(sectionsOfNote("Wants a team of 4, at 10:30 we spoke", builtIn), "no sections: HyPlug's own").toEqual(builtIn);
   });
 
   it("opens each call in the sections it was written in", () => {

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CvReview } from "./CvReview";
 import { applyBody, noticeFrom, suggestions } from "./cvSuggestions";
 
@@ -184,5 +184,14 @@ describe("reviewing a CV", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use ticked details" }));
     await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
     expect((sentBody(patch) as { skills: string[] }).skills).toEqual(["sap fico"]);
+  });
+
+  it("opens for a role that may not read the company's lists (no settings:read), never Loading… for ever", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+      ? failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403)
+      : ok({ id: "doc_1", parsedProfile: profile }))) as never);
+    renderWithClient(<CvReview documentId="doc_1" candidate={testCandidate({ phone: null })} onDone={vi.fn()} />);
+    expect(await screen.findByLabelText("Use Phone")).toBeTruthy();
+    expect(screen.queryByText("Loading…")).toBeNull();
   });
 });

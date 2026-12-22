@@ -185,7 +185,8 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 	return out, int(hidden), err
 }
 
-// Delete removes a note: the author's own, or any with notes.any:delete.
+// Delete removes a note: the author's own, or any with notes.any:delete (the
+// route asks for notes:delete first).
 // A reference check recorded from a file takes its file with it.
 func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) error {
 	after := func() {}
@@ -200,7 +201,7 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 		}
 		n := fromRow(row)
 		if !MayDelete(n, p.UserID, p.Can(api.PermissionNotesAnyDelete)) {
-			return apperr.New(api.ErrorCodeFORBIDDEN, "Your role can't delete someone else's note. An admin can allow it in Settings › Roles & access (Delete notes).").
+			return apperr.New(api.ErrorCodeFORBIDDEN, "Your role can't delete someone else's note. An admin can allow it in Settings › Roles & access (Delete anyone's notes).").
 				WithDetail("permission", string(api.PermissionNotesAnyDelete))
 		}
 		if after, err = s.removeFileOf(ctx, tx, id); err != nil {

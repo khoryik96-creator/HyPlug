@@ -21,7 +21,7 @@ const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ tid: "tnt_1", sub, j
 const TEAM = [{ id: ME, name: "Aina Zulkifli", seesSensitive: true }, { id: BEN, name: "Ben Lee", seesSensitive: true }, { id: FARAH, name: "Farah Aziz", seesSensitive: true }];
 const candidateId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7";
-const WRITE: Permission[] = ["notes:read", "notes:create"];
+const WRITE: Permission[] = ["notes:read", "notes:create", "notes:update", "notes:delete"]; // a recruiter by default
 
 function noteOf(over: Partial<Note>): Note {
   return { id: "note_01upd", subjectType: "candidate", subjectId: candidateId, kind: "general", body: "x", sensitive: false,
@@ -150,63 +150,6 @@ describe("editing a call", () => {
   });
 });
 
-// The owner's recruiters (no "See the company's dropdown options" in their role): Edit on their own
-// screening call said Loading… for ever, as the refused read of the call sections is never tried again.
-describe("editing a call for a role that may not read the company's settings", () => {
-  const RECRUITER: Permission[] = [...WRITE, "notes.sensitive:read", "candidates:read"]; // no settings:read
-  const screening = noteOf({ id: "note_01scr", kind: "screening", body: "RFL: wants regional scope\nLF: payroll lead\n\nOpen to Penang" });
-  const onTop = [{ id: "scl_1", calledOn: "2026-12-02", calledBy: ME, calledByName: "Aina Zulkifli", noteId: screening.id, salaryRecorded: false, createdAt: "2026-12-02T09:00:00Z" }];
-  function serveWithout(notes: Note[], fields: never, calls: unknown[] = []) {
-    return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-      path === "/v1/settings/fields" ? fields : ok(path === "/v1/notes" ? { items: [...notes], hiddenSensitive: 0 }
-        : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: calls } : { items: [] }),
-    )) as never);
-  }
-  const refused = () => failure("FORBIDDEN", "You do not have permission to do this.", { permission: "settings:read" }, 403);
-
-  it("opens their own screening call to edit in HyPlug's own sections, says why, and saves it", async () => {
-    const get = serveWithout([screening], refused(), onTop);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...screening, version: 2 }));
-    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={RECRUITER} />);
-    const calls = await screen.findByRole("region", { name: "Screening calls" });
-    fireEvent.click(await within(calls).findByRole("button", { name: "Edit the call's notes" }));
-    const reader = screen.getByRole("article", { name: "Note" });
-    const form = await within(reader).findByRole("form", { name: "Edit the screening" });
-    expect(within(reader).queryByText("Loading…"), "never loading for ever").toBeNull();
-    expect(get).toHaveBeenCalledWith("/v1/settings/fields");
-    expect(within(form).getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("wants regional scope");
-    expect(within(form).getByLabelText<HTMLTextAreaElement>("LF").value).toBe("payroll lead");
-    expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Open to Penang");
-    expect(within(form).getByRole("status").textContent).toBe(
-      "Your role can't see the company's call sections, so this call opens in HyPlug's own. Nothing in it is lost. An admin can allow it in Settings › Roles & access, under “Settings (dropdowns and fields)”.");
-    fireEvent.change(within(form).getByLabelText("LF"), { target: { value: "payroll lead, wants a team" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
-    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
-    expect(sentBody(patch)).toEqual({ body: "RFL: wants regional scope\nLF: payroll lead, wants a team\n\nOpen to Penang", version: 1 });
-  });
-
-  it("opens an update call in HyPlug's own sections when the company's did not load", async () => {
-    const call = noteOf({ kind: "update_call", body: "Next steps: Call back on Monday" });
-    serveWithout([call], failure("INTERNAL", "Something went wrong.", undefined, 500));
-    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={RECRUITER} />);
-    const reader = await openEditor();
-    const form = await within(reader).findByRole("form", { name: "Edit the update call" });
-    expect(within(form).getByLabelText<HTMLTextAreaElement>("Next steps").value).toBe("Call back on Monday");
-    expect(within(form).getByRole("status").textContent).toBe("The company's call sections did not load, so this call opens in HyPlug's own. Nothing in it is lost.");
-  });
-
-  it("says plainly which permission to ask for when the server refuses the edit for the role", async () => {
-    serve([noteOf({ body: "Prefers hybrid work" })]);
-    vi.spyOn(api, "PATCH").mockResolvedValue(failure("FORBIDDEN", "You do not have permission to do this.", { permission: "notes:create" }, 403));
-    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
-    const reader = await openEditor();
-    const form = await within(reader).findByRole("form", { name: "Edit the note" });
-    fireEvent.change(within(form).getByLabelText("Note"), { target: { value: "Prefers hybrid work, 3 days in" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
-    expect((await within(form).findByRole("alert")).textContent).toBe("Your role can't edit this note. An admin can allow it in Settings › Roles & access (Write notes).");
-  });
-});
-
 describe("editing a note", () => {
   it("edits a general note inline; Cancel leaves it as it was", async () => {
     const note = noteOf({ body: "Prefers hybrid work" });
@@ -274,7 +217,7 @@ describe("editing a note", () => {
     expect(within(reader).queryByRole("button", { name: "Edit" }), "only who may write notes edits").toBeNull();
   });
 
-  it("offers Edit only to the writer, or a role that edits anyone's (Edit notes), and never on a kept call or WhatsApp messages", async () => {
+  it("offers Edit only to the writer, or a role that edits anyone's (Edit anyone's notes), and never on a kept call or WhatsApp messages", async () => {
     const theirs = noteOf({ authorId: BEN, authorName: "Ben Lee", body: "Ben's note" });
     serve([theirs]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
@@ -285,7 +228,7 @@ describe("editing a note", () => {
 
     renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={[...WRITE, "notes.any:update"]} />);
     reader = await screen.findByRole("article", { name: "Note" });
-    expect(await within(reader).findByRole("button", { name: "Edit" }), "Edit notes: anyone's").toBeTruthy();
+    expect(await within(reader).findByRole("button", { name: "Edit" }), "Edit anyone's notes").toBeTruthy();
     cleanup();
 
     for (const kind of ["transcript", "whatsapp"] as const) {

@@ -13,10 +13,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
-import { api, ApiError, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
-import { AttendeePicker, JOINABLE } from "./AttendeePicker";
+import { AttendeePicker, JOINABLE, myUserId } from "./AttendeePicker";
 import { CallItems, type CallAnswers, type CallList, callNote } from "./CallItems";
 import { useCallOutcome } from "./CallOutcome";
 import { listenBoth, useDateShortcut } from "./DateShortcut";
@@ -27,7 +27,9 @@ import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
 import { MAX_REMINDERS } from "./noteDates";
-import { callListOf, callPartsOf, heldText, notAllowedText, sectionsNotReadText, SOMEONE_ELSE_CHANGED, writtenAsText } from "./noteEditing";
+import {
+  callListOf, callPartsOf, heldText, lacks, notAllowedFor, notAllowedText, sectionsNotReadText, sectionsOfNote, SOMEONE_ELSE_CHANGED, writtenAsText,
+} from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 import { type Option, useFieldSettings } from "./useFieldSettings";
 
@@ -97,9 +99,9 @@ function Buttons({ busy, blocked = false, onCancel }: { busy: boolean; blocked?:
   );
 }
 
-/** Why the note opens as it does (the company's call sections not read), above the form; nothing when they were. */
+/** Why a call shows the sections it was written in (the company's not read), above the form; nothing when they were read. */
 function Notice({ text }: { text?: string | null }) {
-  return text ? <p className="warning small full note-edit-notice" role="status">{text}</p> : null;
+  return text ? <p className="muted small full note-edit-notice" role="status">{text}</p> : null;
 }
 
 /** A call in its sections, pre-filled, with who joined a meeting or interview. */
@@ -201,15 +203,30 @@ function TextEdit({ note, onDone, notice }: { note: Note; onDone: () => void; no
   );
 }
 
+/** Opened although the role may not edit it (the role changed since the page loaded): says so plainly, never Loading…. */
+function NotAllowed({ text, onDone }: { text: string; onDone: () => void }) {
+  return (
+    <div role="alert" className="error note-edit-refused">
+      <p>{text}</p>
+      <button type="button" className="secondary" onClick={onDone}>Close</button>
+    </div>
+  );
+}
+
 /**
  * The editor for a saved note: the form it was written with, pre-filled. It edits the note as it was
  * when Edit was pressed, its version too: the notes refetched meanwhile (back to the tab, another save)
  * do not change what Save is based on, so someone else's change is never overwritten (a 409 instead).
+ * `permissions`: the viewer's; a role that may not edit it is told so, naming the permission, in place of
+ * the form (the server refuses the save anyway).
  */
-export function NoteEdit({ note, onDone }: { note: Note; onDone: () => void }) {
+export function NoteEdit({ note, onDone, permissions }: { note: Note; onDone: () => void; permissions?: readonly Permission[] }) {
   const [opened] = useState(note);
-  const list = callListOf(opened);
-  const sections = useSectionsOnce(list);
+  const [me] = useState(myUserId);
+  const missing = permissions ? lacks("edit", opened, me, permissions) : null;
+  const list = missing ? null : callListOf(opened);
+  const sections = useSectionsOnce(list, opened.body);
+  if (missing) return <NotAllowed text={notAllowedFor("edit", missing)} onDone={onDone} />;
   if (!list) return <TextEdit note={opened} onDone={onDone} />;
   if (!sections) return <p className="muted">Loading…</p>;
   if (writtenAsText(opened, sections.items)) return <TextEdit note={opened} onDone={onDone} notice={sections.notice} />;
@@ -218,17 +235,19 @@ export function NoteEdit({ note, onDone }: { note: Note; onDone: () => void }) {
 
 /**
  * The sections to edit a call in, as first settled: the company's once read (a call's sections are
- * theirs), or HyPlug's own once that read failed, with why. Never waits on a failed read: a role
- * without settings:read is refused it, and Loading… stayed for ever (the call page logs the call in
- * HyPlug's own sections then, so it is read back in them). Kept while the form is open: a read tried
- * again meanwhile (a part mounting, back to the tab) neither takes the form away nor changes its
- * sections under what was typed.
+ * theirs), or, once that read failed, those the note was written in and HyPlug's own, with why. Never
+ * waits on a failed read: a role without settings:read is refused it, and Loading… stayed for ever;
+ * editing your own note does not need it. Kept while the form is open: a read tried again meanwhile (a
+ * part mounting, back to the tab) neither takes the form away nor changes its sections under what was
+ * typed.
  */
-function useSectionsOnce(list: CallList | null): { items: Option[]; notice: string | null } | null {
+function useSectionsOnce(list: CallList | null, body: string): { items: Option[]; notice: string | null } | null {
   const settings = useFieldSettings();
   const [kept, setKept] = useState<{ items: Option[]; notice: string | null } | null>(null);
   if (kept === null && list && (settings.loaded || settings.failed)) {
-    const now = { items: settings.options(list), notice: settings.loaded ? null : sectionsNotReadText(settings.error) };
+    const now = settings.loaded
+      ? { items: settings.options(list), notice: null }
+      : { items: sectionsOfNote(body, settings.options(list)), notice: sectionsNotReadText(settings.error) };
     setKept(now);
     return now;
   }
