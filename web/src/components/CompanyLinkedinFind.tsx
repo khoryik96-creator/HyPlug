@@ -28,7 +28,14 @@ export function CompanyLinkedinFind({ name, value, onPick, disabled = false, fir
   const lacks = companionLacks(companion, SEARCH_NEEDS);
   const canSearch = companion.ready === true && !lacks;
   const { search, found, why, stop, byHand } = useLinkedinCompanySearch(query);
-  const find = () => { if (query.trim() && !search.isPending) search.mutate(); };
+  const [lookedFor, setLookedFor] = useState("");
+  const find = () => {
+    if (!query.trim() || search.isPending) return;
+    setLookedFor(query);
+    search.mutate();
+  };
+  // The form's name typed on while LinkedIn looks for it: the search goes on for the name it was given, in its box.
+  if (typed === null && search.isPending && name !== lookedFor) setTyped(lookedFor);
   const label = first ? "Search LinkedIn for the company" : "Find on LinkedIn";
   // Searched once by itself, as soon as the companion answers.
   const searched = useRef(false);
@@ -41,7 +48,7 @@ export function CompanyLinkedinFind({ name, value, onPick, disabled = false, fir
   const page = companyPage(value);
   useEffect(() => { if (page) stop(); }, [page, stop]);
   // Once its page is there, how the search went no longer matters; a missing companion still does.
-  const say = disabled || (page && !lacks) ? null : why(lacks);
+  const say = page && !lacks ? null : why(lacks);
   return (
     <>
       {(canSearch || companion.ready === null) && (

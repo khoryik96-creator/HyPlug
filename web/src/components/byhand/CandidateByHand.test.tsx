@@ -198,15 +198,21 @@ describe("the form opened by its address", () => {
     }
   });
 
-  it("opens again for another profile while the page is open, and not at all without add=hand", async () => {
+  it("does not open without add=hand; saved, their page opens and going back does not open the form again", async () => {
     serve();
     at("#/candidates?q=dana");
     renderWithClient(<CandidateByHandAddress />);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("form")).toBeNull();
+    cleanup();
+    vi.spyOn(api, "POST").mockResolvedValue(ok(dana));
+    const replaced = vi.spyOn(window.history, "replaceState");
     at(`#/candidates?add=hand&linkedin=${encodeURIComponent(page)}`);
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    renderWithClient(<CandidateByHandAddress />);
     await form();
-    expect(value("First name")).toBe("Dana");
+    add();
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_dana"); });
+    expect(replaced.mock.lastCall?.[2]).toBe("#/candidates");
+    expect(screen.queryByRole("form")).toBeNull();
   });
 
   it("tells a role that may not add candidates who can allow it", async () => {

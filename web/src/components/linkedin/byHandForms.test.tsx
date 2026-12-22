@@ -71,6 +71,21 @@ describe("Add company, when LinkedIn does not help", () => {
     expect(screen.queryByRole("list", { name: "Found on LinkedIn" }), "too late: nothing pops up").toBeNull();
   });
 
+  it("the name typed on while LinkedIn looks for it: the search goes on, and what it finds is shown to pick from", async () => {
+    serve();
+    const fake = silent();
+    renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
+    await screen.findByLabelText("Find on LinkedIn");
+    change("Name", "Contoh");
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    await waitFor(() => { expect(fake.asked).toHaveLength(1); });
+    change("Name", "Contoh Logistik Sdn Bhd");
+    fake.reply(fake.asked[0]?.id ?? "", { result: { companies: [{ url: contoh, name: "Contoh Logistik", subtitle: "" }] } });
+    expect(await screen.findByRole("list", { name: "Found on LinkedIn" })).toBeTruthy();
+    expect(fake.asked.map((a) => a.action), "never stopped").toEqual(["companySearch"]);
+    expect([value("Find on LinkedIn"), value("Name")]).toEqual(["Contoh", "Contoh Logistik Sdn Bhd"]);
+  });
+
   it("a page read in time while they type fills only the boxes still empty", async () => {
     serve();
     const fake = silent();
