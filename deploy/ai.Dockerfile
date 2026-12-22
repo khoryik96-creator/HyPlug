@@ -1,6 +1,6 @@
 # The Python AI worker, with Tesseract for OCR, LibreOffice for old Word files
 # and PDFs (with look-alikes of the fonts CVs are written in), Node for CV
-# Studio's Word renderer, and whisper.cpp for dictation.
+# Studio's Word renderer, and whisper.cpp and Parakeet for dictation.
 
 # whisper.cpp, built on the same base by deploy/whisper-cpp.sh (a pinned
 # release, for any x86-64 processor, with OpenBLAS): only what it built is
@@ -79,6 +79,15 @@ ENV HP_AI_DICTATION_MODEL=${HP_AI_DICTATION_MODEL} HP_AI_DICTATION_MODEL_DIR=/ap
 COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/folder.py /tmp/fetch/hiringplug_ai/dictation/
 RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/dictation/__init__.py \
  && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.dictation.fetch /app/dictation-model \
+ && rm -rf /tmp/fetch
+# The fast English reader (NVIDIA's Parakeet, CC BY 4.0: its licence beside
+# it), pinned and checked the same way. With a lighter model than turbo it is
+# not fetched: that one reads alone.
+ENV HP_AI_DICTATION_PARAKEET_DIR=/app/parakeet-model
+COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/fetch_parakeet.py \
+  ai/src/hiringplug_ai/dictation/folder.py /tmp/fetch/hiringplug_ai/dictation/
+RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/dictation/__init__.py \
+ && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.dictation.fetch_parakeet /app/parakeet-model \
  && rm -rf /tmp/fetch
 COPY ai/src ./src
 RUN uv sync --frozen --no-dev
