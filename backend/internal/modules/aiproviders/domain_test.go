@@ -90,6 +90,8 @@ func TestKeysNoProviderIssuesAreRefusedSayingWhy(t *testing.T) {
 		{"qwen", "sk-0123456789abcdéf0123456789abcdef", "no spaces or other symbols"},
 		{"deepseek", "sk-0123456789abcdef.0123456789abcdef", "A DeepSeek API key has only letters, digits, - and _ in it."},
 		{"deepseek", "sk-12345", "This is too short to be a DeepSeek API key. Copy it again from platform.deepseek.com > API keys."},
+		{"deepseek", "sk-", "This is too short to be a DeepSeek API key."},
+		{"claude", "sk-ant-", "This is too short to be a Claude API key."},
 		{"deepseek", "sk-ant-api03-synthetic-0000aaaa", "This is a Claude API key: save it under Claude, or copy a DeepSeek key from platform.deepseek.com > API keys."},
 		{"openai", "sk-ant-api03-synthetic-0000aaaa", "This is a Claude API key: save it under Claude, or copy an OpenAI key from platform.openai.com > API keys."},
 		{"claude", "sk-proj-made-up-test-key-0000aaaa1111bbbb", "This is an OpenAI API key: save it under ChatGPT, or copy a Claude key from platform.claude.com > API keys."},

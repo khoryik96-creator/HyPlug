@@ -82,7 +82,7 @@ var cannotAsk = []struct{ provider, prefix, what string }{
 // ones (DeepSeek's, Qwen's) have 35.
 const MinKeyLength = 20
 
-var keyBody = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+var keyBody = regexp.MustCompile(`^[A-Za-z0-9_-]*$`) // an empty one is too short, below
 
 // KeyFormatProblem says, in words for the company, why key cannot be one of
 // provider's API keys (digits only, spaces in it, far too short, not
