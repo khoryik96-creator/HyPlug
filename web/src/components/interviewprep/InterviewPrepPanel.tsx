@@ -10,6 +10,7 @@ import { downloadFrom } from "../../api/files";
 import { formatWhen } from "../../labels";
 import { ArchiveIcon, CheckIcon, CopyIcon, IconActions, IconButton, RefreshIcon, WordPdfButtons } from "../ActionIcons";
 import { AiError, fixedInSettings } from "../AiError";
+import { sentence } from "../AiNotice";
 import { copyText } from "../CopyButton";
 import { ErrorMessage } from "../ErrorMessage";
 import "./interviewprep.css";
@@ -158,7 +159,7 @@ function PrepCard({ jobId, jobTitle, prep, canManage, open = false }: { jobId: s
 /** Why the AI could not write it, saying once to try again. */
 function failure(error: string | null): string {
   const why = (error ?? "The AI could not write it").trim().replace(/[.\s]+$/, "");
-  return /try again/i.test(why) || fixedInSettings(why) ? `${why}.` : `${why}. Try again.`;
+  return sentence(/try again/i.test(why) || fixedInSettings(why) ? why : `${why}. Try again`);
 }
 
 function PrepItems({ title, hint, items }: { title: string; hint?: string; items: Item[] }) {
