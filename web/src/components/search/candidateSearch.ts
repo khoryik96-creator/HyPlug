@@ -8,6 +8,7 @@ type Kind = Schemas["WorkAuthorizationKind"];
 
 export type SearchState = {
   boolean: string;
+  role: string; // the role it is for: those found ranked for it, best first (1.254.3)
   availability: Availability[];
   workAuthorization: Kind[];
   nationality: string[];
@@ -26,7 +27,7 @@ export type SearchState = {
 };
 
 export const EMPTY: SearchState = {
-  boolean: "", availability: [], workAuthorization: [], nationality: [], residence: [], source: [], industry: [], skills: [],
+  boolean: "", role: "", availability: [], workAuthorization: [], nationality: [], residence: [], source: [], industry: [], skills: [],
   skillsMatch: "all", specialization: [], certifications: [], tags: [], location: "", noticeMaxDays: null, salaryMax: "", updatedWithinDays: null,
 };
 
@@ -111,6 +112,7 @@ export function toBody(s: SearchState, q: string, owners: string[], page?: PageA
   const list = <T extends string>(v: T[]) => (v.length > 0 ? v : undefined);
   if (q.trim()) body.q = q.trim();
   if (s.boolean.trim()) body.boolean = s.boolean.trim();
+  if (s.role.trim()) body.role = s.role.trim();
   body.availability = list(s.availability);
   body.workAuthorization = list(s.workAuthorization);
   body.nationality = list(s.nationality);
@@ -141,6 +143,7 @@ export function activeChips(s: SearchState, sourceLabel: (key: string) => string
     if (values.length > 0) out.push({ label: `${name}: ${values.map(show).join(", ")}`, clear });
   };
   if (s.boolean.trim()) out.push({ label: `Boolean: ${s.boolean.trim()}`, clear: (x) => ({ ...x, boolean: "" }) });
+  if (s.role.trim()) out.push({ label: `Best for: ${s.role.trim()}`, clear: (x) => ({ ...x, role: "" }) });
   many("Status", s.availability, (v) => AVAILABILITY[v as Availability].label, (x) => ({ ...x, availability: [] }));
   many("Work authorization", s.workAuthorization, (v) => WORK_KINDS.find((k) => k.value === v)?.label ?? v, (x) => ({ ...x, workAuthorization: [] }));
   many("Nationality", s.nationality, countryName, (x) => ({ ...x, nationality: [] }));

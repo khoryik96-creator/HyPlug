@@ -605,7 +605,9 @@ which take the offer's terms or the placement report first). A question beside
 a page (the companion's Read page) gets the chat prompt without offers.
 Nothing is done by the worker or Go. Since 1.250.0 (`jobs/bola_search.py`) it
 may also write `DO search | <boolean> | <place> | <new folder's name> | <folder
-named>` for "find data engineers with Snowflake" (`jobs/bola_boolean.py`
+named> | <role>` for "find data engineers with Snowflake" (the role, since
+1.254.3, is the job title asked for, "" for a skill alone: those found are ranked
+for it, and left out, the search reads it from the boolean; `jobs/bola_boolean.py`
 mends the boolean into one the advanced search reads: curly quotes, lone
 operators, empty or unpaired brackets, at most 50 words and 1,000 characters
 cut between words; `platform/boolsearch/testdata/bola_cleaned.json` holds

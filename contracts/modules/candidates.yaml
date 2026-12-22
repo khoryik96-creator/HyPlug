@@ -222,7 +222,9 @@ paths:
         candidate's CVs (each one read, not formatted ones) and in their
         profile (title, company, skills, tags, industry, specialization,
         location); a candidate is found when either matches. Each hit says
-        where, with a snippet of the CV and the words to highlight.
+        where, with a snippet of the CV and the words to highlight. With a
+        role, everyone found is ranked for it instead of newest first
+        (1.254.3).
       x-permission: candidates:read
       requestBody:
         required: true
@@ -1206,6 +1208,20 @@ components:
             Search by meaning: a role or what the person did ("talent acquisition", "headhunter for finance
             roles", "someone who hired engineers"). Those found are the best matches by meaning that pass the
             other filters, best first (at most 100; sort and paging do not apply), each with why.
+        role:
+          type: string
+          maxLength: 100
+          description: >-
+            The role they are wanted for ("business analyst", "Head of Finance"; 1.254.3): everyone the search
+            finds is ranked for it as a job's possible candidates are, best first: those whose title now is the
+            role, then those who held it before, then those whose CV only says the words, each by meaning,
+            level and job function against their title now. Those three or more levels away, or in another job function, come last
+            (fit.apart). No sort applies; page with offset. Ignored with meaning.
+        findRole:
+          type: boolean
+          description: >-
+            With no role given, work it out from the boolean's own job title where it plainly has one
+            ("business analyst*" AND sql); none: newest first, as without it (Bola's search, 1.254.3).
         folderId: { type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$', description: "Only the candidates in this folder (yours, or shared with you)." }
         boolean: { type: string, maxLength: 1000, description: "AND, OR, NOT (or -word), ( ), \"phrases\", word*; words side by side must all appear." }
         availability: { type: array, maxItems: 4, items: { $ref: '#/components/schemas/CandidateAvailability' } }
@@ -1238,7 +1254,7 @@ components:
         limit: { type: integer, minimum: 1, maximum: 100, default: 25 }
         cursor: { $ref: '#/components/schemas/CandidateId' }
         sort: { $ref: '#/components/schemas/CandidateSort' }
-        offset: { type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, the nextOffset of the previous page." }
+        offset: { type: integer, minimum: 0, maximum: 1000000, description: "With a sort other than newest, or a role, the nextOffset of the previous page." }
         includeSalary:
           type: boolean
           description: >
@@ -1277,6 +1293,30 @@ components:
           description: With a search by meaning, why they were found.
           allOf: [{ $ref: '#/components/schemas/MeaningWhy' }]
           nullable: true
+        fit:
+          description: With a role, how they stand to it; with a search by meaning for a role with a level, only when their level or job function put them lower.
+          allOf: [{ $ref: '#/components/schemas/CandidateRoleFit' }]
+          nullable: true
+    CandidateRoleFit:
+      type: object
+      description: How a candidate stands to the role a search is for (1.254.3), by the rule a job's possible candidates use.
+      required: [apart]
+      properties:
+        held: { type: string, enum: [now, similar, past, mentioned], description: "Whether their title now is the role (similar: the same work under another name, found by meaning), one they held before was, or only their CV or profile says the words." }
+        title: { type: string, maxLength: 200, description: "The title that is the role (not when only mentioned)." }
+        when: { type: string, maxLength: 40, description: "When it was theirs: now, until 2019, or earlier (no dates)." }
+        apart: { type: boolean, description: "Three or more levels away, or in another job function: listed after everyone else, never among the best." }
+        mismatch: { type: string, maxLength: 100, description: "How their title now differs from the role, when it does: \"Far more senior and another job function\"." }
+    CandidateRanking:
+      type: object
+      description: How a search with a role was ranked (1.254.3).
+      required: [role, fits, apart, more, meaning]
+      properties:
+        role: { type: string, maxLength: 100, description: "The role given, or worked out from the boolean." }
+        fits: { type: integer, minimum: 0, description: "How many of those found are for the role: listed first, best first." }
+        apart: { type: integer, minimum: 0, description: "How many were put apart for their level or job function: listed after them." }
+        more: { type: boolean, description: "More matched than are ranked at once: these are the newest of them." }
+        meaning: { type: string, enum: [ready, reading, unavailable], description: "Whether meaning helped order them: reading, ask again in a moment for a closer order; unavailable, no meaning model on this server." }
     CandidateSort:
       type: string
       enum: [newest, name, name_desc, notice, notice_desc, current_salary_asc, current_salary_desc, expected_salary_asc, expected_salary_desc, updated_desc, updated_asc]
@@ -1290,7 +1330,7 @@ components:
       type: object
       required: [items, nextCursor, terms]
       properties:
-        nextOffset: { type: integer, nullable: true, description: "With a sort other than newest, pass as offset for the next page." }
+        nextOffset: { type: integer, nullable: true, description: "With a sort other than newest, or a role, pass as offset for the next page." }
         items:
           type: array
           items: { $ref: '#/components/schemas/CandidateSearchHit' }
@@ -1304,6 +1344,10 @@ components:
         meaning:
           description: With a search by meaning, how it went and how it was read.
           allOf: [{ $ref: '#/components/schemas/MeaningOutcome' }]
+          nullable: true
+        ranking:
+          description: With a role (given, or worked out), how those found were ranked for it; null otherwise.
+          allOf: [{ $ref: '#/components/schemas/CandidateRanking' }]
           nullable: true
     CandidatePage:
       type: object

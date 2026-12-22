@@ -224,10 +224,11 @@ func NewModules(d Deps) *Modules {
 		Jobs: matchingJobs{m.Jobs}, Consent: m.Privacy, AI: m.AIProviders, Meaning: matchingMeaning{m.Meaning},
 		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity,
 	})
-	m.Matching.UseWatch(matchWatch{m})             // Bola's alerts: new possible candidates (1.218.0)
-	m.Leads.FindPeopleWith(leadPeople{m.Matching}) // a lead's candidates (1.171.0)
-	m.Leads.UseJobs(leadJobs{m.Jobs})              // the morning search (1.179.0); the job a lead became (1.188.0)
-	m.Jobs.LinkLeadsWith(m.Leads)                  // a job made from a lead links it (1.188.0)
+	m.Candidates.RankRolesWith(candidatesRoles{m.Matching}) // a search for a role ranks as possible candidates do (1.254.3)
+	m.Matching.UseWatch(matchWatch{m})                      // Bola's alerts: new possible candidates (1.218.0)
+	m.Leads.FindPeopleWith(leadPeople{m.Matching})          // a lead's candidates (1.171.0)
+	m.Leads.UseJobs(leadJobs{m.Jobs})                       // the morning search (1.179.0); the job a lead became (1.188.0)
+	m.Jobs.LinkLeadsWith(m.Leads)                           // a job made from a lead links it (1.188.0)
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,
 	}, d.Config.MaxUploadBytes)

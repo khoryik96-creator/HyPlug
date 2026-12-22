@@ -521,6 +521,12 @@ SELECT id, current_title FROM candidate WHERE id = ANY(@ids::text[]);
 SELECT candidate_id, position, title, company, start_date, end_date, is_current, description
 FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) ORDER BY candidate_id, position;
 
+-- The titles candidates hold and held, newest first, to rank a search for
+-- the role it is for (1.254.3): titles only, many candidates at once.
+-- name: TitlesHeld :many
+SELECT candidate_id, position, title::text AS title, company, end_date, is_current
+FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) AND title <> '' ORDER BY candidate_id, position;
+
 -- A placement was recorded (placements module): the candidate's status
 -- becomes Placed. No row: already placed (or not found). Returns what it was.
 -- name: MarkCandidatePlaced :one

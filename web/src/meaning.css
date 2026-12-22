@@ -32,6 +32,8 @@
 .why-passage::after { content: "”"; }
 /* "CV says: w1, w2, …" breaks after a comma (a phone's card is narrow), never inside a word. */
 .why-word { white-space: nowrap; }
+/* Why someone is lower for a role: far more senior or junior, or another job function (1.254.3). */
+.why-lower { color: #7a4b00; font-size: 0.8rem; }
 /* Over a resume in the reader (components/search/ResumeReader.tsx). */
 .pane-why { padding: 0.55rem 1.1rem; border-bottom: 1px solid var(--line); }
 

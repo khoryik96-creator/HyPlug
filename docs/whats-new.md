@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.3
+
+- Ask Bola for business analysts and it lists those whose job it is now first, then who did it before, then who only mentions it. Heads, directors and C-level are kept out of the top 10 and Save to folder: one line below opens them, with why. Ask for a Head of Finance and heads come first instead.
+- Open in search shows the same people in the same order. A search by meaning for a role such as "business analyst" also lists anyone far more senior or junior lower, and the Match column says so.
+
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.

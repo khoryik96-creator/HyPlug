@@ -34,6 +34,9 @@ func TestTitleLevelReadsEnglishAndMalayTitles(t *testing.T) {
 		"Personal Assistant to the CEO":      LevelExecutive,
 		"Executive Assistant to the MD":      LevelExecutive,
 		"Executive Director, Group Strategy": LevelTop,
+		"Data Scientist":                     LevelExecutive,
+		"Legal Counsel":                      LevelSenior,
+		"General Counsel":                    LevelDirector,
 	} {
 		got, ok := TitleLevel(title)
 		assert.True(t, ok, title)
@@ -51,6 +54,9 @@ func TestTitleFamilies(t *testing.T) {
 	assert.Equal(t, map[string]bool{famSales: true}, TitleFamilies("Account Executive"), "selling, not the books")
 	assert.Equal(t, map[string]bool{famFinance: true}, TitleFamilies("Pengurus Kewangan"))
 	assert.Empty(t, TitleFamilies("Project Manager"))
+	assert.Equal(t, map[string]bool{famGeneral: true}, TitleFamilies("Group President"))
+	assert.Equal(t, map[string]bool{famIT: true}, TitleFamilies("Vice President, Business Analysis"), "a vice president is no president")
+	assert.Empty(t, TitleFamilies("Vice President"), "nor says of what")
 	assert.Empty(t, TitleFamilies("Engineering Manager"), "engineering alone names no function")
 	assert.Equal(t, map[string]bool{famEngineer: true}, TitleFamilies("Jurutera Awam"))
 }
@@ -136,4 +142,19 @@ func indexOf(ids []string, id string) int {
 		}
 	}
 	return -1
+}
+
+// Where someone sits says nothing of their level: "Business Analyst, CEO's
+// Office" is an analyst (1.254.3).
+func TestWhoseOfficeSaysNoLevel(t *testing.T) {
+	for title, want := range map[string]int{
+		"Business Analyst, CEO's Office":              LevelExecutive,
+		"Business Analyst, Office of the CEO":         LevelExecutive,
+		"Executive Assistant to the Group CEO":        LevelExecutive,
+		"Assistant to the Regional Managing Director": LevelExecutive,
+		"Chief Executive Officer":                     LevelTop,
+	} {
+		got, _ := TitleLevel(title)
+		assert.Equal(t, want, got, title)
+	}
 }

@@ -1862,6 +1862,49 @@ func (q *Queries) SimilarCandidates(ctx context.Context, arg SimilarCandidatesPa
 	return items, nil
 }
 
+const titlesHeld = `-- name: TitlesHeld :many
+SELECT candidate_id, position, title::text AS title, company, end_date, is_current
+FROM candidate_work WHERE candidate_id = ANY($1::text[]) AND title <> '' ORDER BY candidate_id, position
+`
+
+type TitlesHeldRow struct {
+	CandidateID string
+	Position    int32
+	Title       string
+	Company     *string
+	EndDate     *string
+	IsCurrent   bool
+}
+
+// The titles candidates hold and held, newest first, to rank a search for
+// the role it is for (1.254.3): titles only, many candidates at once.
+func (q *Queries) TitlesHeld(ctx context.Context, ids []string) ([]TitlesHeldRow, error) {
+	rows, err := q.db.Query(ctx, titlesHeld, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TitlesHeldRow
+	for rows.Next() {
+		var i TitlesHeldRow
+		if err := rows.Scan(
+			&i.CandidateID,
+			&i.Position,
+			&i.Title,
+			&i.Company,
+			&i.EndDate,
+			&i.IsCurrent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateCandidate = `-- name: UpdateCandidate :one
 UPDATE candidate SET
   first_name = $1,

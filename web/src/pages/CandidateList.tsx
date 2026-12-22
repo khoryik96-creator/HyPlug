@@ -16,7 +16,9 @@ import { categoryLabel, useIndustries } from "../components/IndustryPicker";
 import { AdvancedSearch } from "../components/search/AdvancedSearch";
 import { OpenAsSwitch, useOpenAs } from "../components/search/OpenAs";
 import { ResumeReader } from "../components/search/ResumeReader";
-import { MeaningBanner, MeaningRulesHint, MeaningSwitch, readingInterval, useMeaningMode, useMeaningOffer, useReadingTooLong, WhyLine } from "../components/search/MeaningSearch";
+import { MatchLine } from "../components/search/MatchLine";
+import { runSearch } from "../components/search/roleFit";
+import { MeaningBanner, MeaningRulesHint, MeaningSwitch, readingInterval, useMeaningMode, useMeaningOffer, useReadingTooLong } from "../components/search/MeaningSearch";
 import { activeChips, type CandidateSort, countsSalary, EMPTY, isEmpty, loadSearch, nextPage, type PageAt, saveSearch, type SearchState, snippetParts, SORTABLE, toBody, wantsSalary } from "../components/search/candidateSearch";
 import { COLUMNS, ColumnPicker, useCandidateColumns, WaName } from "../components/candidateColumns";
 import { useRowPicking } from "../components/useRowPicking";
@@ -93,9 +95,12 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     const kept = readSort();
     return Object.values(SORTABLE).some((s) => (s.asc === kept || s.desc === kept) && (!s.salary || canSeeSalary)) ? kept : "newest";
   });
-  const sortList = (v: CandidateSort) => { setSortBy(v); keepSort(v); };
+  // A search for a role (Bola's Open in search, 1.254.3) lists the best for it first; choosing an order puts the role aside.
+  const role = meaningText ? "" : effective.role.trim();
+  const sortList = (v: CandidateSort) => { setSortBy(v); keepSort(v); if (role) apply({ ...adv, role: "" }); };
   // A search by meaning is best match first: no order applies (the kept one is back with the words).
-  const order = meaningText ? null : sortBy;
+  const order = meaningText || role ? null : sortBy;
+  const headed = role ? "newest" : order; // no column shows as sorted, each still sorts
   // Salaries only when shown: a salary column, or the resume reader. A page with them, or sorted or
   // found by salary, is logged, so it is not fetched again just because the window got focus.
   const includeSalary = wantsSalary(canSeeSalary, cols.columns, openAs === "resume");
@@ -120,15 +125,15 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const searchBody = (page?: PageAt) => ({
     ...(meaningText
       ? { ...toBody(effective, "", owners, undefined, "newest", folder), meaning: meaningText, limit: 100 }
-      : toBody(effective, plainQ, owners, page, sortBy, folder)),
+      : toBody(effective, plainQ, owners, page, order ?? "newest", folder)),
     ...(includeSalary ? { includeSalary: true } : {}),
   });
   const found = useInfiniteQuery({
     queryKey: [...candidatesKey, "search", plainQ, owners, effective, order, folder, meaningText, includeSalary],
     enabled: advanced && folders.ready && cols.ready,
-    refetchOnWindowFocus: !countsSalary(includeSalary, order, effective.salaryMax),
+    refetchOnWindowFocus: !role && !countsSalary(includeSalary, order, effective.salaryMax), // one ranked for a role stays in the order it was shown
     initialPageParam: undefined as PageAt | undefined,
-    queryFn: async ({ pageParam }) => unwrap(await api.POST("/v1/candidates/search", { body: searchBody(pageParam) })),
+    queryFn: ({ pageParam }) => runSearch(searchBody(pageParam)),
     getNextPageParam: nextPage,
     // While the meaning words are being read (a moment), ask again.
     refetchInterval: (query) => readingInterval(query.state.data?.pages[0]?.meaning?.status === "reading", query.state.dataUpdateCount),
@@ -147,7 +152,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const hl = advanced && effective.boolean.trim() ? `?hl=${encodeURIComponent(effective.boolean.trim())}` : "";
   const industries = useIndustries();
   const ownerChip = useOwnersChip(owners, meId);
-  const searchChips = activeChips(adv, (k) => cols.look.label("candidate_source", k), (k) => { const item = industries.data?.items.find((i) => i.id === k); return item && industries.data ? categoryLabel(item, industries.data.items) : k.startsWith("industry_") ? "Unavailable category" : k; });
+  const searchChips = activeChips(meaningText ? { ...adv, role: "" } : adv, (k) => cols.look.label("candidate_source", k), (k) => { const item = industries.data?.items.find((i) => i.id === k); return item && industries.data ? categoryLabel(item, industries.data.items) : k.startsWith("industry_") ? "Unavailable category" : k; });
   // The owner is chosen in the Filters panel too (1.198.0), and shows as a chip with the others.
   const chips: FilterChip[] = [
     ...(ownerChip ? [{ label: ownerChip, clear: () => { setOwners([]); } }] : []),
@@ -155,8 +160,8 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   ];
   const clearAll = () => { apply(EMPTY); setOwners([]); };
   const filtersOn = chips.length; // on the Filters button
-  // Searching by meaning: why each candidate was found, in a column of its own beside the name.
-  const matchCol = meaningText !== "";
+  // Searching by meaning or for a role: why each candidate is where they are, in a column of its own beside the name.
+  const matchCol = meaningText !== "" || role !== "";
   const width = cols.columns.length + (folders.hasFolders ? 2 : 1) + (matchCol ? 1 : 0);
   const tableRef = useRef<HTMLTableElement>(null);
   const widths = useColumnWidths("candidates", ["name", ...(matchCol ? ["match"] : []), ...cols.columns, ...(folders.hasFolders ? ["folders"] : [])], tableRef);
@@ -175,8 +180,10 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
     return { ...row, className: `${row.className ?? ""}${snippet ? " has-snippet" : ""}` };
   };
 
+  // Pages of a search for a role are of one order: those shown before meaning had read it are read again first.
+  const nextOf = () => { void (role && found.data?.pages[0]?.ranking?.meaning === "reading" ? found.refetch().then(() => found.fetchNextPage()) : shownList.fetchNextPage()); };
   const more = shownList.hasNextPage && (
-    <button type="button" className="doc-btn" disabled={shownList.isFetchingNextPage} onClick={() => { void shownList.fetchNextPage(); }}>Show more</button>
+    <button type="button" className="doc-btn" disabled={shownList.isFetchingNextPage} onClick={nextOf}>Show more</button>
   );
 
   return (
@@ -214,7 +221,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       <div className="list-meta">
         <span role="status">
           {shownList.data && meaning?.status !== "reading" && (hits.length === 0 ? (folder && !q.trim() && !advanced && owners.length === 0 ? "Nothing in this folder yet: choose candidates under All candidates, then Add to folder (or drag them onto it)." : meaningText ? "No one matches by meaning." : "No candidates match.")
-            : `${String(hits.length)}${shownList.hasNextPage ? "+" : ""} candidate${hits.length === 1 ? "" : "s"}${meaningText ? ", best match first" : ""}`)}
+            : `${String(hits.length)}${shownList.hasNextPage ? "+" : ""} candidate${hits.length === 1 ? "" : "s"}${meaningText ? ", best match first" : role ? `, best for ${role} first` : ""}`)}
           {offerMeaning && (
             <> · <button type="button" className="link small" onClick={() => { setByMeaning(true); }}>Search “{plainQ.trim()}” by meaning</button>: titles that differ, CVs without the words</>
           )}
@@ -243,7 +250,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         <ResumeReader key={JSON.stringify([q, owners, adv, sortBy, folder, byMeaning])} hits={hits} highlight={advanced ? effective.boolean.trim() : ""}
           showLevel={Boolean(meaning?.understood?.levelName)} seen={seen} onSeen={markSeen}
           chosen={canPick ? pick.ids : undefined} onChoose={canPick ? (c, on) => { pick.pick([personOf(c)], on); } : undefined} chooseToEmail={canEmail}
-          canAddToJob={canAddToJob} more={more} onMore={shownList.hasNextPage ? () => { void shownList.fetchNextPage(); } : undefined} />
+          canAddToJob={canAddToJob} more={more} onMore={shownList.hasNextPage ? nextOf : undefined} />
       )}
       {openAs === "profile" && widths.set && (
         <div className="widths-reset"><button type="button" className="link small" onClick={widths.reset}>Reset column widths</button></div>
@@ -252,14 +259,14 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         <table ref={tableRef} {...picking.tableProps} className={`candidates-table${canPick ? " pick-table" : ""}${widths.set ? " sized" : ""}`} style={widths.tableStyle}>
           <thead>
             <tr>
-              <SortHeader column="name" label="Name" sort={order} onSort={sortList} canSeeSalary={canSeeSalary} widths={widths} />
+              <SortHeader column="name" label="Name" sort={headed} onSort={sortList} canSeeSalary={canSeeSalary} widths={widths} />
               {matchCol && <th {...widths.head("match", "Match")}>Match{widths.handle("match", "Match")}</th>}
-              {cols.columns.map((col) => <SortHeader key={col} column={col} label={COLUMNS[col].header} sort={order} onSort={sortList} canSeeSalary={canSeeSalary} widths={widths} move={moveColumn} />)}
+              {cols.columns.map((col) => <SortHeader key={col} column={col} label={COLUMNS[col].header} sort={headed} onSort={sortList} canSeeSalary={canSeeSalary} widths={widths} move={moveColumn} />)}
               {folders.hasFolders && <th {...widths.head("folders", "In folders")}>In folders{widths.handle("folders", "In folders")}</th>}
             </tr>
           </thead>
           <tbody>
-            {hits.map(({ candidate: c, matchedIn, cvSnippet, why }) => (
+            {hits.map((hit) => { const { candidate: c, matchedIn, cvSnippet } = hit; return (
               <Fragment key={c.id}>
                 <tr {...rowProps(c, cvSnippet)}>
                   <td className="name-cell" {...folders.drag(c.id, pick.ids)}>
@@ -270,7 +277,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
                       {canPick && pick.ids.has(c.id) && <span className="visually-hidden"> (chosen)</span>}
                     </WaName>
                   </td>
-                  {matchCol && <td className="col-match">{why && <WhyLine why={why} showLevel={Boolean(meaning?.understood?.levelName)} inCell />}</td>}
+                  {matchCol && <td className="col-match"><MatchLine hit={hit} showLevel={Boolean(meaning?.understood?.levelName)} inCell /></td>}
                   {cols.columns.map((col) => <td key={col} className={`col-${col}`}>{COLUMNS[col].cell(c, cols.look)}</td>)}
                   {folders.hasFolders && <td className="col-folders"><InFolders names={inFolders(c.id)} /></td>}
                 </tr>
@@ -283,7 +290,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
                   </tr>
                 )}
               </Fragment>
-            ))}
+            ); })}
           </tbody>
         </table>
       </PinnedScroll>}
