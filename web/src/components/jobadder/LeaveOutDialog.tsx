@@ -47,7 +47,7 @@ export function LeaveOutDialog({ entity, chosen, count, name, running, onClose, 
   const leave = useLeaveOut();
   const error = leave.error ?? check.error;
   const refused = error instanceof ApiError && (error.code === "JOBADDER_NOT_WAITING" || error.code === "JOBADDER_WAITING_CHANGED");
-  const close = () => { onClose(refused); };
+  const close = () => { if (!leave.isPending) onClose(refused); }; // once asked for, it is done: stays to say so
   const it = count === 1 && entity !== "contacts";
   return (
     <QuickAddDialog title={`Leave out ${name ?? countOf(count, entity)}?`} onClose={close}>
@@ -60,7 +60,7 @@ export function LeaveOutDialog({ entity, chosen, count, name, running, onClose, 
         <div className="row">
           <button type="button" className="primary" disabled={!check.data || leave.isPending || refused || running}
             onClick={() => { leave.mutate(body, { onSuccess: onDone }); }}>{leave.isPending ? "Leaving out…" : "Leave out"}</button>
-          <button type="button" onClick={close}>{refused ? "Close" : "Cancel"}</button>
+          <button type="button" disabled={leave.isPending} onClick={close}>{refused ? "Close" : "Cancel"}</button>
         </div>
       </div>
     </QuickAddDialog>

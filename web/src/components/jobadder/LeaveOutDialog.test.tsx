@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { failure, renderWithClient } from "../../test-utils";
+import { failure, ok, renderWithClient } from "../../test-utils";
 import { goesWith } from "./LeaveOutDialog";
 import { ARIF, bar, box, change, confirm, DANA, dialogsWork, DRIVER, id, item, list, MEI, NORTHWIND, press, queries, sent, serve } from "./waitingFixtures";
 import { WaitingList } from "./WaitingList";
@@ -40,6 +40,24 @@ describe("leaving records out of Make live", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(sent(post, "leave-out")).toEqual([]);
+  });
+
+  it("stays open once it is being done, so that it is said, with its Undo", async () => {
+    serve();
+    let answer: (done: unknown) => void = () => undefined;
+    change({ leave: () => new Promise((resolve) => { answer = resolve; }) });
+    show();
+    await press("Leave out Dana Lim");
+    const { dialog, yes } = await confirm("Leave out Dana Lim?");
+    fireEvent.click(yes);
+    await waitFor(() => { expect(yes.textContent).toBe("Leaving out…"); });
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
+    fireEvent(dialog, new Event("cancel", { cancelable: true })); // Escape
+    expect(screen.queryByRole("dialog")).toBe(dialog);
+    answer(ok({ count: 1, change: "jlo_01macb0000000000000000000z" }));
+    expect(await screen.findByText("1 contact left out.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says what stays in the archive with each kind, and nothing about what does not", () => {

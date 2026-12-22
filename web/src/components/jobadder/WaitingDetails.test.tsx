@@ -45,6 +45,11 @@ describe("the opened record", () => {
     expect(within(dialog).queryByText(/Already in HyPlug/)).toBeNull();
   });
 
+  it("opens on Close, so that a second Enter leaves nothing out", async () => {
+    const dialog = await open(CONTACT);
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Close" }));
+  });
+
   it("cannot be edited while a run is going, and says why", async () => {
     const dialog = await open(CONTACT, true);
     expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Edit" }).disabled).toBe(true);

@@ -34,6 +34,8 @@ export function WaitingDetails({ item, running, busy, error, onClose, onLeaveOut
   const [saved, setSaved] = useState(false);
   const dirty = useRef(false);
   const onDirty = useCallback((d: boolean) => { dirty.current = d; }, []);
+  const shut = useRef<HTMLButtonElement>(null);
+  useEffect(() => { shut.current?.focus(); }, []); // not Leave out, the first button while the record is read
   const edit = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   useEffect(() => { // back from the form: focus goes back to Edit
@@ -79,7 +81,7 @@ export function WaitingDetails({ item, running, busy, error, onClose, onLeaveOut
                     <button type="button" disabled={running} onClick={() => { onLeaveOut(it); }}>Leave out</button>
                   </>
                 )}
-                <button type="button" onClick={close}>Close</button>
+                <button type="button" ref={shut} onClick={close}>Close</button>
               </div>
             </div>
           </>
