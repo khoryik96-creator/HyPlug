@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.254.1
+
+- When LinkedIn is slow or does not answer while you add a company or contact, HyPlug says so within about 10 seconds and offers Fill it in by hand, which takes you to the first empty box. You can type while it looks: nothing you typed is lost or replaced.
+- When Get PDF cannot save a LinkedIn profile, Add them by hand opens a short form with their link in it (and their name, when the link shows it). Someone already in HyPlug is named, with a link to open them. Drop their CV on their page later.
+
 ## 1.254.0
 
 - Settings › JobAdder import has a Waiting list: look through the companies, contacts, jobs and placements waiting to be made live, a tab each, with a search and 50 a page. Click a row to see everything JobAdder sent for it, never pay or fees.

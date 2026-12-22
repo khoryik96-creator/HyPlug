@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type InputHTMLAttributes, useState } from "react";
+import { useState } from "react";
 
 import { api, ApiError, type Candidate, unwrap } from "../api/client";
 import { candidateKey, candidatesKey } from "../api/keys";
+import { useCandidateFields } from "./candidateFields";
 import {
   type CandidateFormState,
   candidateProblems,
@@ -15,20 +16,12 @@ import { Field } from "./Field";
 import { LabelInput } from "./LabelInput";
 import { ListPicker } from "./ListPicker";
 import { FavDropdown } from "./FavDropdown";
-import { CountryList, CountryOptions, useFavourites } from "./favourites";
-import { labelFor, useFieldSettings } from "./useFieldSettings";
-import { NoticeField, WorkAuthFields } from "./ProfileFields";
 import { useUsedValues } from "./useUsedValues";
-import { fieldErrors, FormInvalid, sameBody } from "./forms";
+import { FormInvalid, sameBody } from "./forms";
 import { DuplicateEmail } from "./DuplicateEmail";
 import { SaveError } from "./SaveError";
-import { IndustryPicker } from "./IndustryPicker";
-import { SourcePicker } from "./SourcePicker";
 import { keepSaved } from "../api/keepSaved";
 import { phoneBox } from "../phonePlus";
-
-type TextKey = "firstName" | "lastName" | "email" | "phone" | "altEmail" | "altPhone" | "linkedinUrl" | "nationality" | "waNote" | "industry"
-  | "specialization" | "currentTitle" | "currentCompany" | "location";
 
 /** Edit a candidate's profile. Salary is edited separately (its own permission). */
 /** canMerge: an email another candidate has offers to merge this one into them. */
@@ -70,20 +63,10 @@ export function CandidateForm({ candidate, onDone, canMerge = false, filling = f
     },
   });
   const used = useUsedValues();
-  const fs = useFieldSettings();
-  const favs = useFavourites();
-  const req = (label: string, field: string) => labelFor(label, fs.mandatory("candidate", field));
-  const errors = fieldErrors(save.error);
-  const errorFor = (key: keyof CandidateFormState) => errors[FIELD_PATHS[key]];
-  const set = <K extends keyof CandidateFormState>(key: K, value: CandidateFormState[K]) => {
-    setForm((f) => ({ ...f, [key]: value }));
-  };
   const change = (patch: Partial<CandidateFormState>) => { setForm((f) => ({ ...f, ...patch })); };
-  const text = (key: TextKey, label: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <Field label={label} error={errorFor(key)}>
-      <input value={form[key]} onChange={(e) => { set(key, e.target.value); }} {...extra} />
-    </Field>
-  );
+  const set = <K extends keyof CandidateFormState>(key: K, value: CandidateFormState[K]) => { change({ [key]: value }); };
+  const boxes = useCandidateFields(form, change, save.error);
+  const { fs, favs, errorFor, text } = boxes;
 
   return (
     <form
@@ -94,44 +77,29 @@ export function CandidateForm({ candidate, onDone, canMerge = false, filling = f
         save.mutate();
       }}
     >
-      {text("firstName", req("First name", "firstName"))}
-      {text("lastName", "Last name")}
-      {/* Not type="email": the browser's rule refuses addresses the API accepts (e.g. josé@…). */}
-      {text("email", req("Email", "email"), { inputMode: "email", autoComplete: "off", spellCheck: false })}
+      {boxes.firstName()}
+      {boxes.lastName()}
+      {boxes.email()}
       {text("altEmail", "Alternate email", { inputMode: "email", autoComplete: "off", spellCheck: false })}
-      {text("phone", req("Phone", "phone"), { placeholder: "+60 12 345 6789", ...phoneBox((v) => { set("phone", v); }) })}
+      {boxes.phone()}
       {text("altPhone", "Alternate phone", { placeholder: "A second number", ...phoneBox((v) => { set("altPhone", v); }) })}
-      {text("linkedinUrl", req("LinkedIn profile", "linkedinUrl"), { placeholder: "linkedin.com/in/…", inputMode: "url", spellCheck: false })}
-      {text("nationality", req("Nationality (2-letter code)", "nationality"), { list: "countries", placeholder: "e.g. MY", className: "code" })}
-      <CountryList id="countries" fav={favs.of("country")} />
+      {boxes.linkedin()}
+      {boxes.nationality()}
 
-      <Field label={req("Country of residence", "residenceCountry")} error={errorFor("residenceCountry")}>
-        <select value={form.residenceCountry} onChange={(e) => { set("residenceCountry", e.target.value); }}>
-          <option value="">NA (not known)</option>
-          <CountryOptions fav={favs.of("country")} keep={form.residenceCountry} />
-        </select>
-      </Field>
-      <WorkAuthFields form={form} onChange={change} label={req("Work authorization", "workAuthorization")}
-        errors={{ status: errorFor("waStatus"), basis: errorFor("waBasis") }} />
-      {form.waStatus !== "" && text("waNote", "Work authorization note")}
+      {boxes.residence()}
+      {boxes.workAuthorization()}
 
-      <NoticeField form={form} onChange={change} label={req("Notice period", "noticePeriod")} error={errorFor("noticeValue") ?? errorFor("noticeUnit")} />
-      <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry} candidate={candidate}
-        sourceChanged={form.currentCompany !== opened.form.currentCompany || form.currentTitle !== opened.form.currentTitle}
-        onChange={(industrySelections, industry) => { change({ industrySelections, industry }); }} />
+      {boxes.notice()}
+      {boxes.industry(candidate, form.currentCompany !== opened.form.currentCompany || form.currentTitle !== opened.form.currentTitle)}
       <Field label="Specialization" error={errorFor("specialization")}>
         <FavDropdown text={form.specialization || "—"} clear="—" noun="specializations" fav={favs.of("specialization")}
           choices={fs.options("specialization", form.specialization || null).map((o) => ({ value: o.key, label: o.label }))}
           onPick={(v) => { set("specialization", v); }} />
       </Field>
-      {text("currentTitle", req("Current title", "currentTitle"))}
-      {text("currentCompany", req("Current company", "currentCompany"))}
-      {text("location", req("Location", "location"))}
-      <div className="full field">
-        <span>{req("Source", "source")}</span>
-        <SourcePicker value={form.source} onChange={(v) => { set("source", v); }} label={req("Source", "source")} />
-        {errorFor("source") && <small className="error">{errorFor("source")}</small>}
-      </div>
+      {boxes.currentTitle()}
+      {boxes.currentCompany()}
+      {boxes.location()}
+      {boxes.source()}
 
       <div className="full">
         <Field label="IT skills" error={errorFor("skills")}>

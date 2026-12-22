@@ -13,6 +13,7 @@ export const NAMED: Partial<Record<Permission, { name: string; cannot: string }>
   "notes.any:update": { name: "Edit anyone's notes", cannot: "edit someone else's note" },
   "notes.any:delete": { name: "Delete anyone's notes", cannot: "delete someone else's note" },
   "intake:create": { name: "Import CVs", cannot: "import CVs" },
+  "candidates:create": { name: "Add candidates", cannot: "add candidates" },
   "jobs:create": { name: "Add jobs", cannot: "add jobs" },
   "settings:read": { name: "See dropdowns and fields", cannot: "see the company's dropdowns" },
 };

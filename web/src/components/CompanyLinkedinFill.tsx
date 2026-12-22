@@ -1,13 +1,15 @@
 // Add company: its LinkedIn page read by the LinkedIn companion (CompanyForm)
 // by itself as soon as the page is in the form (1.212.1: no Fill in from
-// LinkedIn button), with what it filled in, or what the companion needs first.
+// LinkedIn button), with what it filled in, or the way on by hand.
 import type { CompanionState } from "../companion";
+import type { LinkedinAsk } from "./linkedin/linkedinAsk";
+import { LinkedinByHand } from "./linkedin/LinkedinByHand";
 import { companionCan } from "./linkedinCompany";
 
-export function CompanyLinkedinFill({ companion, reading, busy, error, filled, industryChosen, update = false, onRead, onStop }: {
+export function CompanyLinkedinFill({ companion, asked, busy, error, filled, industryChosen, update = false, onRead }: {
   companion: CompanionState;
-  /** The read running, which Stop cancels. */
-  reading: string | null;
+  /** The read running (Stop, slow, gone on by hand). */
+  asked: LinkedinAsk;
   busy: boolean;
   error: Error | null;
   /** What the last read filled in, and LinkedIn's industry. */
@@ -17,22 +19,27 @@ export function CompanyLinkedinFill({ companion, reading, busy, error, filled, i
   update?: boolean;
   /** Try again, after a read that failed. */
   onRead: () => void;
-  onStop: () => void;
 }) {
+  const able = companion.ready === true && companionCan(companion.version);
+  const why = asked.hand ? null : asked.slow ? "slow" : error ? "failed" : null;
   return (
     <div className="full row company-linkedin-fill">
-      {companion.ready && !companionCan(companion.version) ? (
-        <span className="muted small">Update the HyPlug LinkedIn companion (version 1.1 or later) to fill this in from LinkedIn: <a href="#/companion">download it again</a>.</span>
-      ) : companion.ready ? (
+      {able && update && <button type="button" className="pill-btn" disabled={busy} onClick={onRead}>{busy ? "Reading LinkedIn…" : "Update from LinkedIn"}</button>}
+      {able && busy && !why && (
         <>
-          {update && <button type="button" className="pill-btn" disabled={busy} onClick={onRead}>{busy ? "Reading LinkedIn…" : "Update from LinkedIn"}</button>}
-          {busy && !update && <span className="muted small" aria-live="polite">Reading LinkedIn…</span>}
-          {reading && <button type="button" className="link small" onClick={onStop}>Stop</button>}
+          {!update && <span className="muted small" aria-live="polite">Reading LinkedIn…</span>}
+          <button type="button" className="link small" onClick={asked.stop}>Stop</button>
         </>
-      ) : companion.ready === false && (
-        <span className="muted small">With the HyPlug LinkedIn companion in this browser, the {update ? "size, website and about update" : "name, size and industry fill in"} from LinkedIn. <a href="#/companion">Set it up</a></span>
       )}
-      {error && <span className="warning small" role="alert">{error.message} <button type="button" className="link small" disabled={busy} onClick={onRead}>Try again</button></span>}
+      {/* What a new company lacks the companion for is said once, above (CompanyLinkedinFind). */}
+      {update && companion.ready === true && !able && (
+        <span className="muted small">Update the HyPlug LinkedIn companion (version 1.1 or later) to fill this in from LinkedIn: <a href="#/companion">download it again</a>.</span>
+      )}
+      {update && companion.ready === false && (
+        <span className="muted small">With the HyPlug LinkedIn companion in this browser, the size, website and about update from LinkedIn. <a href="#/companion">Set it up</a></span>
+      )}
+      <LinkedinByHand what="company" why={why} error={error} onHand={asked.byHand} onStop={asked.stop} onRetry={onRead} />
+      {able && !busy && asked.hand && !update && <button type="button" className="link small" onClick={onRead}>Fill it in from LinkedIn after all</button>}
       {filled && (
         <span className="muted small" role="status">
           {filled.filled.length ? `${update ? "Updated from LinkedIn" : "From LinkedIn"}: ${filled.filled.join(", ")}.${update ? " Save to keep it." : ""}`

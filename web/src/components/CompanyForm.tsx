@@ -6,8 +6,9 @@ import { companiesKey, companyKey } from "../api/keys";
 import { COMPANY_SIZE, COMPANY_TYPE, keysOf } from "../labels";
 import { COMPANY_PATHS, companyFields, type CompanyFormState, companyProblems, formFromCompany } from "./companyFormState";
 import { saveCompanyEdit } from "./companySave";
-import { companionCall, operationId, useCompanion } from "../companion";
+import { useCompanion } from "../companion";
 import { guessCompanyName } from "./companyNameGuess";
+import { GIVE_UP_MS, useLinkedinAsk } from "./linkedin/linkedinAsk";
 import { companionCan, companyPage, companyWithPage, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
 import { CompanyLinkedinFind } from "./CompanyLinkedinFind";
 import { CompanyLinkedinFill } from "./CompanyLinkedinFill";
@@ -63,25 +64,14 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   const linkedinPage = companyPage(form.linkedinUrl);
   const [fromLinkedin, setFromLinkedin] = useState<{ filled: string[]; industry: string } | null>(null);
   const [industryHint, setIndustryHint] = useState("");
-  // Its own read only: Stop cancels this operation in the companion (a page
-  // timeout alone does not stop it), and a late answer is then ignored.
-  const [reading, setReading] = useState<string | null>(null);
-  const current = useRef<string | null>(null);
+  // Its own read only: Stop, another page or closing the form ends it in the companion, and a late answer is left unused.
+  const asked = useLinkedinAsk(GIVE_UP_MS.company);
   // What LinkedIn filled in, so another company picked replaces it.
   const fromPage = useRef<Partial<Record<keyof CompanyFormState, string>>>(typedName ? { name: typedName } : {});
   const readLinkedin = useMutation({
-    mutationFn: async (page: string) => {
-      const op = operationId();
-      current.current = op;
-      setReading(op);
-      try {
-        return { op, about: await companionCall<LinkedinAbout>("companyAbout", { company_url: page, operation_id: op }) };
-      } finally {
-        setReading((r) => (r === op ? null : r));
-      }
-    },
-    onSuccess: ({ op, about: a }) => {
-      if (current.current !== op) return; // stopped: a late answer is ignored
+    mutationFn: (page: string) => asked.ask<LinkedinAbout>("companyAbout", { company_url: page }),
+    onSuccess: (a) => {
+      if (!a) return; // stopped
       // Each is filled when empty, or replaced when an earlier page filled it (another company picked): what was typed stays.
       const before = fromPage.current;
       // "Shah Alam, Selangor": its city and its country, as one place (companyPlace.ts, 1.240.0).
@@ -123,9 +113,14 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
   const readPage = (page: string) => {
     readFor.current = page;
     if (!companionCan(companion.version)) return;
-    if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined);
     readLinkedin.mutate(page);
   };
+  // The page taken out or changed while it is read: that read stops, so it never fills in a page no longer there.
+  const { stop } = asked;
+  const { reset: resetRead } = readLinkedin;
+  useEffect(() => {
+    if (readFor.current && readFor.current !== linkedinPage) { stop(); resetRead(); readFor.current = ""; }
+  }, [linkedinPage, stop, resetRead]);
   // A page pasted or typed in is read by itself, once, a moment after the last key (no button to click).
   useEffect(() => {
     if (!isNew || !linkedinPage || companion.ready !== true || readFor.current === linkedinPage) return;
@@ -255,15 +250,9 @@ export function CompanyForm({ company, name = "", quick = false, onDone, onSaved
         </div>
       )}
       {linkedinPage && (
-        <CompanyLinkedinFill companion={companion} reading={reading} busy={readLinkedin.isPending} error={readLinkedin.error} filled={fromLinkedin}
+        <CompanyLinkedinFill companion={companion} asked={asked} busy={readLinkedin.isPending} error={readLinkedin.error} filled={fromLinkedin}
           update={!isNew} industryChosen={!isNew || !!form.industrySelections?.ids.length}
-          onRead={() => { setFromLinkedin(null); readPage(linkedinPage); }}
-          onStop={() => {
-            if (reading) void companionCall("cancel", { operation_id: reading }, 10_000).catch(() => undefined);
-            current.current = null;
-            setReading(null);
-            readLinkedin.reset();
-          }} />
+          onRead={() => { setFromLinkedin(null); readPage(linkedinPage); }} />
       )}
       {isNew && form.website.trim() && (
         <p className="muted small full company-fill-hint">

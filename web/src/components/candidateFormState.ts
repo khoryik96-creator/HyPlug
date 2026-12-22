@@ -133,6 +133,21 @@ export function toUpdateBody(f: CandidateFormState, version: number): Schemas["C
   };
 }
 
+/** Someone not in HyPlug yet, added by hand: nothing known but what is given. */
+export function emptyCandidateForm(known: Partial<CandidateFormState> = {}): CandidateFormState {
+  return {
+    firstName: "", lastName: "", email: "", phone: "", altEmail: "", altPhone: "", linkedinUrl: "", nationality: "", residenceCountry: "",
+    waStatus: "", waBasis: "", waNote: "", noticeValue: "", noticeUnit: "month", industry: "", specialization: "",
+    currentTitle: "", currentCompany: "", location: "", source: "", tags: [], skills: [], certifications: [], ...known,
+  };
+}
+
+/** The POST body of a new candidate: only what was filled in, so the API names a mandatory one left out. */
+export function toCreateBody(f: CandidateFormState): Schemas["CandidateCreate"] {
+  const said = Object.entries(toUpdateBody(f, 0)).filter(([key, value]) => key !== "version" && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0));
+  return { ...Object.fromEntries(said), firstName: f.firstName.trim(), joinExisting: false };
+}
+
 /**
  * A save refused as changed meanwhile (the AI read a CV into the profile, or
  * someone else saved), made again on the newest version (1.176.4): the

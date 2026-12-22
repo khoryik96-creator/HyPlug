@@ -2,10 +2,12 @@
 // companion (its companySearch reads LinkedIn's company search in the
 // recruiter's own browser). Picking one of the companies found fills the box.
 import { useMutation } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
-import { companionAtLeast, companionCall, operationId, useCompanion } from "../companion";
-import { ErrorMessage } from "./ErrorMessage";
+import { useCompanion } from "../companion";
+import { companionLacks, type LinkedinWhy } from "./linkedin/byHandWords";
+import { GIVE_UP_MS, useLinkedinAsk } from "./linkedin/linkedinAsk";
+import { LinkedinByHand } from "./linkedin/LinkedinByHand";
 import { companyPage } from "./linkedinCompany";
 
 /** The companion version that finds a company's page from its name. */
@@ -19,26 +21,10 @@ export const plainName = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/
 
 /** The companion's search for companies by a name: up to five, each with its page (Leads › Find HR, Add company). */
 export function useLinkedinCompanySearch(name: string) {
-  // The search running in the companion: stopped when the box goes away or
-  // another starts, or the companion stays busy until it ends on its own.
-  const running = useRef<string | null>(null);
-  const stop = useCallback(() => {
-    const op = running.current;
-    running.current = null;
-    if (op) void companionCall("cancel", { operation_id: op }, 5_000).catch(() => undefined);
-  }, []);
-  useEffect(() => stop, [stop]);
+  // The search running in the companion stops when the box goes away or another starts (linkedinAsk.ts).
+  const { ask, stop, slow, hand, byHand } = useLinkedinAsk(GIVE_UP_MS.search);
   const search = useMutation({
-    mutationFn: async () => {
-      stop();
-      const op = operationId();
-      running.current = op;
-      try {
-        return (await companionCall<{ companies: LinkedinCompanyFound[] }>("companySearch", { operation_id: op, name: name.trim().slice(0, 200) })).companies;
-      } finally {
-        if (running.current === op) running.current = null;
-      }
-    },
+    mutationFn: async () => (await ask<{ companies: LinkedinCompanyFound[] }>("companySearch", { name: name.trim().slice(0, 200) }))?.companies ?? null,
   });
   // Another name: what was found for the last one goes (and a search for it still running stops).
   const { reset } = search;
@@ -50,7 +36,11 @@ export function useLinkedinCompanySearch(name: string) {
     stop();
     reset();
   }, [searchedName, stop, reset]);
-  return { search, found: search.data };
+  const found = search.data ?? undefined; // null: stopped
+  /** Why the by-hand message shows (lacks: the companion is missing or too old); null when it has nothing to say. */
+  const why = (lacks: LinkedinWhy | null): LinkedinWhy | null =>
+    hand ? null : lacks ?? (slow ? "slow" : search.error ? "failed" : found?.length === 0 ? "none" : null);
+  return { search, found, why, stop, byHand };
 }
 
 /** The companies found, to pick one of; the one chosen (value) is pressed. */
@@ -75,41 +65,47 @@ export function LinkedinFoundList({ found, value, disabled = false, onPick }: {
   );
 }
 
-/** auto (1.169.0): with no page yet, it is looked for at once, and the one company of the same name is chosen. */
-export function LinkedinPageFinder({ name, value, onChange, disabled = false, auto = false }: {
-  name: string; value: string; onChange: (url: string) => void; disabled?: boolean; auto?: boolean;
+/**
+ * auto (1.169.0): with no page yet, it is looked for at once, and the one company of the same name is chosen.
+ * pageOnly: a form that asks for the page alone, so the way on by hand is pasting it.
+ */
+export function LinkedinPageFinder({ name, value, onChange, disabled = false, auto = false, pageOnly = false }: {
+  name: string; value: string; onChange: (url: string) => void; disabled?: boolean; auto?: boolean; pageOnly?: boolean;
 }) {
   const companion = useCompanion();
   const id = useId();
-  const canSearch = companion.ready === true && companionAtLeast(companion.version, SEARCH_NEEDS);
-  const { search, found } = useLinkedinCompanySearch(name);
+  const lacks = companionLacks(companion, SEARCH_NEEDS);
+  const canSearch = companion.ready === true && !lacks;
+  const { search, found, why, stop, byHand } = useLinkedinCompanySearch(name);
   const tried = useRef(false);
   useEffect(() => {
     if (!auto || tried.current || !canSearch || disabled || value.trim() || !name.trim()) return;
     tried.current = true;
     search.mutate(undefined, {
       onSuccess: (companies) => {
-        const same = companies.filter((c) => plainName(c.name) === plainName(name));
+        const same = (companies ?? []).filter((c) => plainName(c.name) === plainName(name));
         const only = same.length === 1 ? same[0] : undefined;
         if (only) onChange(only.url);
       },
     });
   }, [auto, canSearch, disabled, value, name]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when it can
   const wrong = value.trim() !== "" && companyPage(value) === "";
+  // A page there already: nothing more to look for, so nothing to say.
+  const say = disabled || companyPage(value) ? null : why(lacks);
   return (
     <div className="linkedin-finder">
       <label className="finder-label" htmlFor={id}>LinkedIn page</label>
       <div className="row tight">
         <input id={id} className="grow" placeholder="linkedin.com/company/…" value={value} disabled={disabled} maxLength={300}
-          aria-invalid={wrong || undefined} onChange={(e) => { onChange(e.target.value); }} />
+          aria-invalid={wrong || undefined}
+          // Typed by hand: a search still running stops, so what it finds never replaces it.
+          onChange={(e) => { stop(); onChange(e.target.value); }} />
         {canSearch && <button type="button" className="doc-btn" disabled={disabled || search.isPending || !name.trim()}
           onClick={() => { search.mutate(); }}>{search.isPending ? "Finding…" : "Find on LinkedIn"}</button>}
       </div>
       {wrong && <p className="warning small">That is not a LinkedIn company page (linkedin.com/company/…).</p>}
-      {companion.ready === false && <p className="muted small">Paste its LinkedIn page. With the LinkedIn companion installed, HyPlug finds it from the name.</p>}
-      {companion.ready === true && !canSearch && <p className="muted small">Paste its LinkedIn page, or update the LinkedIn companion to {SEARCH_NEEDS} to find it from the name.</p>}
-      <ErrorMessage error={search.error} />
-      {found?.length === 0 && <p className="muted small">LinkedIn found no company by this name. Paste its page instead.</p>}
+      <LinkedinByHand what="find" why={say} error={search.error} onHand={byHand} onStop={stop} onRetry={() => { search.mutate(); }}
+        {...(pageOnly ? { button: "Paste its page", way: "You can paste its LinkedIn page instead." } : {})} />
       {found && found.length > 0 && (
         <LinkedinFoundList found={found} value={value} disabled={disabled} onPick={(c) => { onChange(c.url); }} />
       )}

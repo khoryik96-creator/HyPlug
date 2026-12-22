@@ -1,17 +1,23 @@
 // On a new contact's form: their LinkedIn profile fills in their name and job
 // title, and offers the companies in HyPlug that may be where they work. It is
 // read by itself as soon as a profile's link is in the box (1.212.1: no Fill
-// in from LinkedIn button to click), once per link.
+// in from LinkedIn button to click), once per link. When LinkedIn cannot show
+// it, the form is filled in by hand (LinkedinByHand).
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, unwrap } from "../api/client";
-import { companionAtLeast, useCompanion } from "../companion";
+import { useCompanion } from "../companion";
 import { linkedinDates } from "../labels";
-import { type CompanyMatch, companiesFor, nameParts, profilePage, type ProfileRead, readProfile, roleAt } from "./contactLinkedin";
+import { type CompanyMatch, companiesFor, nameParts, profilePage, type ProfileRead, roleAt } from "./contactLinkedin";
+import { companionLacks } from "./linkedin/byHandWords";
+import { GIVE_UP_MS, useLinkedinAsk } from "./linkedin/linkedinAsk";
+import { LinkedinByHand } from "./linkedin/LinkedinByHand";
 import { companyPage } from "./linkedinCompany";
 import type { PickedCompany } from "./CompanyPicker";
 
-const recent = (v: string | null) => companionAtLeast(v, "1.3.0");
+/** The companion that reads a contact's name and roles. */
+const PROFILE_NEEDS = "1.3.0";
 
 export function ContactFromLinkedin({ url, company, onRead, onCompany, update = false }: {
   url: string;
@@ -23,52 +29,69 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
   onCompany: (c: PickedCompany) => void;
 }) {
   const companion = useCompanion();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const lacks = companionLacks(companion, PROFILE_NEEDS);
+  const able = companion.ready === true && !lacks;
+  const page = profilePage(url);
+  const asked = useLinkedinAsk(GIVE_UP_MS.contact);
   const [read, setRead] = useState<ProfileRead | null>(null);
   const [matches, setMatches] = useState<CompanyMatch[] | null>(null);
   const [at, setAt] = useState<string | null>(null); // the chosen company's LinkedIn page
-  const page = profilePage(url);
-  const able = companion.ready === true && recent(companion.version);
 
-  const fill = async () => {
-    setBusy(true); setError(""); setMatches(null);
-    try {
-      const r = await readProfile(page);
+  const reading = useMutation({
+    mutationFn: async (link: string) => {
+      const profile = await asked.ask<ProfileRead>("profile", { url: link });
+      if (!profile) return null; // stopped
       // Opened at a company: their role there (they may hold several).
       const linkedin = company
         ? unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: company.id } } })).linkedinUrl
         : null;
-      setRead(r); setAt(linkedin ?? null);
-      const role = roleAt(r.roles, linkedin);
-      onRead({ ...nameParts(r.name), title: role?.title ?? "", linkedinUrl: page });
-      if (role) setMatches(await companiesFor(role));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+      return { profile, linkedin: linkedin ?? null };
+    },
+    onSuccess: (done, link) => {
+      if (!done || link !== page) return; // stopped, or another link is there now
+      setRead(done.profile); setAt(done.linkedin);
+      const role = roleAt(done.profile.roles, done.linkedin);
+      onRead({ ...nameParts(done.profile.name), title: role?.title ?? "", linkedinUrl: link });
+      // Their company in HyPlug, offered beside what was read: not found, the form goes on without it.
+      if (role) void companiesFor(role).then(setMatches, () => undefined);
+    },
+  });
+  const busy = reading.isPending;
+  const fill = () => { setMatches(null); reading.mutate(page); };
 
   // Read once per link, a moment after the last key, so a link being typed is not read half-way.
   const readFor = useRef("");
   useEffect(() => {
     if (update || !page || !able || readFor.current === page) return;
-    const t = setTimeout(() => { readFor.current = page; void fill(); }, 500);
+    const t = setTimeout(() => { readFor.current = page; fill(); }, 500);
     return () => { clearTimeout(t); };
   }, [page, able, update]); // eslint-disable-line react-hooks/exhaustive-deps -- fill reads the form as it is then
+  // The link taken out or changed while it is read: that read stops, so it never fills in someone no longer there.
+  const { stop } = asked;
+  const { reset } = reading;
+  useEffect(() => {
+    if (!reading.isPending || reading.variables === page) return;
+    stop();
+    reset();
+    readFor.current = "";
+  }, [page, reading.isPending, reading.variables, stop, reset]);
 
+  const say = !page || asked.hand ? null : update && lacks ? null : lacks ?? (asked.slow ? "slow" : reading.isError ? "failed" : null);
   const role = read ? roleAt(read.roles, at) : undefined;
   const elsewhere = !!company && !!at && !!role && companyPage(at) !== role.company_url;
   return (
     <div className="full from-linkedin">
       {update && page && able && (
-        <button type="button" className="pill-btn" disabled={busy} onClick={() => { void fill(); }}>{busy ? "Reading LinkedIn…" : "Update from LinkedIn"}</button>
+        <button type="button" className="pill-btn" disabled={busy} onClick={fill}>{busy ? "Reading LinkedIn…" : "Update from LinkedIn"}</button>
       )}
-      {busy && !update && <span className="muted small" aria-live="polite">Reading their LinkedIn profile…</span>}
-      {companion.ready === false && page && <span className="muted small">Install the HyPlug LinkedIn companion to fill this in from their profile: <a href="#/companion">set it up</a>.</span>}
-      {companion.ready === true && !recent(companion.version) && <span className="muted small"> Update the LinkedIn companion to 1.3 to fill in from LinkedIn.</span>}
-      {error && <p className="warning small" role="alert">{error} <button type="button" className="link small" onClick={() => { void fill(); }}>Try again</button></p>}
+      {busy && !update && !asked.slow && <span className="muted small" aria-live="polite">Reading their LinkedIn profile…</span>}
+      {update && page && lacks && (
+        <span className="muted small">{lacks === "missing"
+          ? <>Install the HyPlug LinkedIn companion to fill this in from their profile: <a href="#/companion">set it up</a>.</>
+          : <>Update the LinkedIn companion to 1.3 to fill in from LinkedIn: <a href="#/companion">download it again</a>.</>}</span>
+      )}
+      <LinkedinByHand what="contact" why={say} error={reading.error} onHand={asked.byHand} onStop={asked.stop} onRetry={fill} />
+      {able && page && !busy && asked.hand && !update && <button type="button" className="link small" onClick={fill}>Fill it in from LinkedIn after all</button>}
       {read && (
         <div className="linkedin-read" role="status">
           {role
