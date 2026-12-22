@@ -140,6 +140,15 @@ describe("interview prep written by the AI", () => {
     expect((await screen.findByText(/the AI provider is busy/)).textContent).toContain("Try again");
   });
 
+  it("says a refused AI key is fixed in Settings, not by trying again", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [prep({ status: "failed", content: null,
+      error: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)" })] }));
+    renderWithClient(<InterviewPrepPanel jobId="jo_1" jobTitle="Data Engineer" canManage />);
+    const link = await screen.findByRole("link", { name: "Settings > AI provider" });
+    expect(link.getAttribute("href")).toBe("#/ai-provider");
+    expect(link.closest("p")?.textContent).toBe("your company's AI key was refused (an owner or admin can fix it in Settings > AI provider).");
+  });
+
   it("keeps the last good prep open when a newer one failed", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [
       prep({ id: "ivp_2", status: "failed", content: null, error: "the AI provider is busy", createdAt: "2026-11-20T02:00:00Z" }),

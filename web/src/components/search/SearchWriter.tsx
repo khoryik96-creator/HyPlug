@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
+import { AiError } from "../AiError";
+import { sentence } from "../AiNotice";
 import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
 import { DictationTextarea } from "../dictation/Dictate";
 import { ErrorMessage } from "../ErrorMessage";
@@ -97,7 +99,7 @@ export function SearchWriter({ draft, onWritten }: { draft: SearchState; onWritt
           </span>
         )}
       </div>
-      {step?.kind === "failed" && <p className="warning small" role="alert">{step.why}</p>}
+      {step?.kind === "failed" && <p className="warning small" role="alert"><AiError text={sentence(step.why)} /></p>}
       <ErrorMessage error={error} />
     </div>
   );

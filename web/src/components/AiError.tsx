@@ -1,6 +1,7 @@
 // Why the AI could not do something, as the AI worker said it, shown where
 // the AI was used (Bola, the assistant, benefits reading, CV formatting, fit
-// scores, AI emails, call summaries, the notice). A key the provider refused
+// scores, AI search, lead titles, interview prep, AI emails, call summaries,
+// the notice). A key the provider refused
 // or a model it does not offer is fixed in Settings > AI provider, not by
 // waiting: the words become a link there (the page tells people who cannot
 // change it who can).

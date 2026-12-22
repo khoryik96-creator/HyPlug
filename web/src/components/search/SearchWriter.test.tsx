@@ -19,9 +19,10 @@ const WRITTEN = {
 
 const LONG = "A specialization named at such length that it is longer than the hundred characters a choice may be, so left out";
 
+const NOTHING_FOUND = "The AI found nothing to search by: say a job title, skills, an industry or where they are.";
 /** The server: the lists, and the AI writing WRITTEN (or failing; or still writing while `writing()` says so). */
-type Server = { may?: Permission[]; failed?: boolean; writing?: () => boolean; usedPending?: boolean; search?: Schemas["CandidateSearch"] };
-function server({ may = ["matching:create", "dictations:create"], failed = false, writing = () => false, usedPending = false, search = WRITTEN }: Server = {}) {
+type Server = { may?: Permission[]; failed?: boolean; why?: string; writing?: () => boolean; usedPending?: boolean; search?: Schemas["CandidateSearch"] };
+function server({ may = ["matching:create", "dictations:create"], failed = false, why = NOTHING_FOUND, writing = () => false, usedPending = false, search = WRITTEN }: Server = {}) {
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/candidates/used-values" && usedPending
     ? new Promise(() => {}) // the lists never come
     : Promise.resolve(ok(
@@ -29,7 +30,7 @@ function server({ may = ["matching:create", "dictations:create"], failed = false
         : path === "/v1/settings/fields" ? { lists: [{ name: "certification", options: [{ key: "acca", label: "ACCA" }, { key: "cpa", label: "CPA" }] }], mandatory: [] }
           : path === "/v1/candidates/used-values" ? { tags: [], skills: ["SAP FICO"], industries: [], specializations: ["Finance & Accounting", LONG], certifications: ["acca"] }
             : writing() ? { id: "tsw_1", status: "writing", search: null, error: null }
-              : failed ? { id: "tsw_1", status: "failed", search: null, error: "The AI found nothing to search by: say a job title, skills, an industry or where they are." }
+              : failed ? { id: "tsw_1", status: "failed", search: null, error: why }
                 : { id: "tsw_1", status: "done", search, error: null },
     )))) as never);
   const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "tsw_1", status: "writing", search: null, error: null }));
@@ -104,6 +105,17 @@ describe("say who you want", () => {
     fireEvent.click(screen.getByRole("button", { name: /Make the search/ }));
     expect((await screen.findByRole("alert", {}, { timeout: 5000 })).textContent).toContain("nothing to search by");
     expect(draft().boolean).toBe("kept");
+  });
+
+  it("links Settings > AI provider when the company's AI key was refused", async () => {
+    server({ failed: true, why: "your company's AI key was refused (an owner or admin can fix it in Settings > AI provider)" });
+    renderWithClient(<Page />);
+    fireEvent.change(await screen.findByLabelText("Who are you looking for?"), { target: { value: "someone good" } });
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: /Make the search/ }).disabled).toBe(false); });
+    fireEvent.click(screen.getByRole("button", { name: /Make the search/ }));
+    const link = await screen.findByRole("link", { name: "Settings > AI provider" }, { timeout: 5000 });
+    expect(link.getAttribute("href")).toBe("#/ai-provider");
+    expect(link.closest("p")?.textContent).toBe("Your company's AI key was refused (an owner or admin can fix it in Settings > AI provider).");
   });
 
   it("is not offered to those who may not use the AI search, and has no mic for those who may not dictate", async () => {
