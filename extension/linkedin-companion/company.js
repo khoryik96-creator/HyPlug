@@ -73,7 +73,34 @@
         else if (el.tagName === 'DD' && label && !(label in out) && visible(el)) out[label] = text(el);
       }
     }
+    // LinkedIn's newer About page (companion 1.25.2) has no list: each fact is a label paragraph ("Industry") with its
+    // value in the first paragraph of the part right after the label's own ("Truck Transportation"; under "Company
+    // size", "51-200 employees", never the members link after it). Only in the page's own column, never the side one.
+    for (const label of root.querySelectorAll('p')) {
+      const key = text(label).toLowerCase();
+      if (!aboutLabels.has(key) || key in out || !visible(label) || label.closest(aside)) continue;
+      let part = label;
+      for (let up = 0; up < 3 && part.parentElement && part.parentElement !== root && !part.nextElementSibling; up++) part = part.parentElement;
+      const value = [...(part.nextElementSibling?.querySelectorAll('p') || [])].find(visible);
+      if (value && text(value)) out[key] = text(value);
+    }
     return out;
+  }
+  const aboutLabels = new Set(['industry', 'industries', 'company size', 'website', 'headquarters']);
+  const aside = 'aside, nav, header, [role="complementary"], [role="navigation"]';
+  // The company's name: the page's heading, or (newer layout, 1.25.2) the heading of the page's top card.
+  function nameHeading(main) {
+    return [...main.querySelectorAll('h1')].find(visible) ||
+      [...main.querySelectorAll('[componentkey^="pages.topCard"] h2')].find(node => visible(node) && !node.closest(aside));
+  }
+  // The overview: a section headed "Overview", or (newer layout) the first paragraph of the part after that heading.
+  function overviewText(main) {
+    const section = [...main.querySelectorAll('section')].find(s => /^overview$/i.test(text(s.querySelector('h2'))));
+    if (section) return text(section.querySelector('p'));
+    const heading = [...main.querySelectorAll('h2')].find(node => /^overview$/i.test(text(node)) && visible(node) && !node.closest(aside));
+    let part = heading;
+    for (let up = 0; up < 3 && part?.parentElement && !part.nextElementSibling; up++) part = part.parentElement;
+    return text([...(part?.nextElementSibling?.querySelectorAll('p') || [])].find(visible));
   }
 
   function readAbout(expectedURL) {
@@ -85,10 +112,9 @@
     // addresses ignore case, so neither does the comparison.
     if (companyURL(location.href).toLowerCase() !== expectedURL.toLowerCase() || !/^\/company\/[^/]+\/about\/?$/.test(location.pathname) ||
         !sameCompany(expectedURL)) return {failed: true};
-    const heading = [...main.querySelectorAll('h1')].find(visible);
+    const heading = nameHeading(main);
     if (!heading || !Object.keys(known).length) return {loading: true};
-    const overview = [...main.querySelectorAll('section')].find(s => /^overview$/i.test(text(s.querySelector('h2'))));
-    const about = text(overview?.querySelector('p'));
+    const about = overviewText(main);
     const clip = (v, n) => compact(v).slice(0, n);
     return {
       name: clip(text(heading), 200),
