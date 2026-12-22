@@ -34,7 +34,7 @@ func TestOwnersAndAdminsDeleteAnyonesCallNotes(t *testing.T) {
 	}
 
 	n, all := call()
-	assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/notes/"+n.Id, manager, nil).Status, "not theirs, and no notes:manage")
+	assert.Equal(t, http.StatusForbidden, a.request(http.MethodDelete, "/v1/notes/"+n.Id, manager, nil).Status, "not theirs, and no notes.any:delete")
 	assert.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+n.Id, owner, nil).Status, "an owner: anyone's")
 	recorded := 0
 	for _, kept := range all {

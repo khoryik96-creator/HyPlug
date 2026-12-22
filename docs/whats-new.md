@@ -19,10 +19,15 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.253.9
+## 1.253.15
 
 - A client link can carry any of a candidate's CVs: made or edited in HyPlug, or uploaded, their own included. If the one you choose shows their email, phone or salary, it says so beside it before you send, and Look at it opens it.
 - Hide their name shows the client a reference in place of the name with any CV, ticked for you when the CV does not show the name. If a CV is deleted or replaced later, only that candidate says it is no longer available; the rest of the link works.
+
+## 1.253.12
+
+- Recruiters can edit their own call notes again, with no endless loading, and Import CV from WhatsApp, LinkedIn, Outlook or Bola works for a role that can't see the company's dropdowns. If your role isn't allowed something, HyPlug now says which permission to ask an admin for.
+- In Settings › Roles & access, Edit notes and Delete notes are now separate ticks, for your own notes and for anyone's. Roles keep what they could do; Delete now shows on your own notes too, so untick Delete notes for a role that shouldn't. Every group has a plain heading (Import CVs: CV imports).
 
 ## 1.253.8
 

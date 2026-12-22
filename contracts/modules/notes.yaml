@@ -5,21 +5,33 @@ x-module:
   name: notes
   description: Notes on records, and what changed on them (activity).
   permissions:
+    # Each description starts with the permission's plain name, as Roles &
+    # access shows it ("Edit notes: ..."). Editing and deleting are apart,
+    # each for your own notes and, beside it, for anyone's.
     notes:read:
-      description: Read notes (sensitive ones need notes.sensitive:read).
+      description: "Read notes: the notes and calls on the records you can see (sensitive ones need Read sensitive notes)."
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
     notes:create:
-      description: Write notes, and edit or delete your own.
+      description: "Write notes: write notes and log calls on the records you can see."
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
-    notes:manage:
-      description: Edit or delete anyone's notes.
+    notes:update:
+      description: "Edit notes: change your own notes and calls after saving them (who joined a meeting or interview too)."
+      roles: [owner, admin, recruiter, sourcer, hiring_manager]
+    notes:delete:
+      description: "Delete notes: delete your own notes and calls. It cannot be undone."
+      roles: [owner, admin, recruiter, sourcer, hiring_manager]
+    notes.any:update:
+      description: "Edit anyone's notes: with Edit notes, also notes and calls others wrote."
+      roles: [owner, admin]
+    notes.any:delete:
+      description: "Delete anyone's notes: with Delete notes, also notes and calls others wrote. It cannot be undone."
       roles: [owner, admin]
     notes.sensitive:read:
-      description: Read notes marked sensitive (e.g. salary talks), and mark notes sensitive.
+      description: "Read sensitive notes: read notes marked sensitive (e.g. salary talks), and mark notes sensitive."
       sensitive: true
       roles: [owner, admin, recruiter]
     notes.activity:read:
-      description: See the history of changes on a record.
+      description: "See activity: the history of changes on a record."
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   errorCodes:
     NOTE_NOT_EDITABLE:
@@ -276,7 +288,7 @@ paths:
     patch:
       operationId: updateNote
       tags: [notes]
-      summary: Edit a saved note in place (your own, or any with notes:manage)
+      summary: Edit a saved note in place (your own with notes:update; anyone's with notes.any:update too)
       description: >
         Changes what was written (the body: a call's sections and other
         notes), who is tagged with @, who joined a client meeting or
@@ -293,7 +305,7 @@ paths:
         except days the note already reminds of; a day taken out of its words
         leaves its reminder as it is. The record's Activity says the note was
         edited and which parts (never its words; reminders by day).
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:
@@ -313,12 +325,12 @@ paths:
     delete:
       operationId: deleteNote
       tags: [notes]
-      summary: Delete a note (your own, or any with notes:manage)
+      summary: Delete a note (your own with notes:delete; anyone's with notes.any:delete too)
       description: >
         A reference check recorded from a file takes its file with it, off the
         candidate's CV and files, or out of the Bin if it was moved there (it
         cannot be restored).
-      x-permission: notes:create
+      x-permission: notes:delete
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -384,7 +396,7 @@ paths:
     put:
       operationId: setNoteAttendees
       tags: [notes]
-      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+      summary: Change who joined a client meeting or internal interview (its writer with notes:update; anyone with notes.any:update too)
       description: >
         Each person listed is credited with it on their dashboard and in
         reports, as its writer is; the list replaces the one before (empty:
@@ -393,7 +405,7 @@ paths:
         note: its version goes up, and when someone else saves the note at
         the same moment it is refused with 409 CONFLICT_STALE_VERSION (read
         the note again and retry).
-      x-permission: notes:create
+      x-permission: notes:update
       requestBody:
         required: true
         content:

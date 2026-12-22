@@ -62,7 +62,7 @@ func TestEditingANoteWithDateRemindsWhoeverEditsIt(t *testing.T) {
 	n = a.mustEdit(recruiter, n, map[string]any{"body": "Ask Farid about his notice period (one month) " + mark(3), "reminders": []string{day(3)}})
 	assert.Len(t, a.remindersOf(recruiter, n.Id), 1, "nor when it is done")
 
-	// An owner editing it (notes:manage) is reminded of the day they add; the writer's day stays the writer's.
+	// An owner editing it (notes.any:update) is reminded of the day they add; the writer's day stays the writer's.
 	n = a.mustEdit(owner, n, map[string]any{"body": "Ask Farid about his notice period " + mark(3) + " " + mark(5), "reminders": []string{day(3), day(5)}})
 	assert.Equal(t, []string{day(5)}, daysOf(a.remindersOf(owner, n.Id)), "only the day it did not remind of, for whoever edits it")
 	assert.Equal(t, []string{day(3)}, daysOf(a.remindersOf(recruiter, n.Id)))

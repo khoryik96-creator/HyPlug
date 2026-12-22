@@ -54,10 +54,12 @@ func (e *Error) WithCause(err error) *Error {
 	return e
 }
 
-// FieldError describes one invalid input field.
+// FieldError describes one invalid input field. Values, when given, are the
+// ones of the field's words that were refused.
 type FieldError struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
+	Field   string   `json:"field"`
+	Message string   `json:"message"`
+	Values  []string `json:"values,omitempty"`
 }
 
 // FieldErrors collects validation problems so all of them are reported at once.

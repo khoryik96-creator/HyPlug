@@ -683,7 +683,10 @@ only if the profile has none; existing history is replaced only when asked).
 Each detail is a card (1.104.0): a click anywhere on it ticks or unticks it,
 **Select all** and **Unselect all** tick everything or nothing, the count of
 ticked details shows at the top, skills not in the company's IT skills list
-fold away, and the buttons sit at the bottom.
+fold away, and the buttons sit at the bottom. For a role that can't see that
+list (no `settings:read`) every skill the CV says is offered; saving takes out
+those not in the list, says which, and saves the rest on the next press (a
+refused save names all of them at once, in `details.fields[].values`).
 **Read two ways: check** ✅ (1.183.0): when the AI reads a CV it is asked for
 the name, email and phone too, in the same question as the work history (no
 extra AI call), and its reading is compared with the rules'. The same reading
@@ -887,7 +890,7 @@ once there is). The main CV stays the main CV. Changes of someone who joined an 
 that arrive after it was saved are saved over the CV as it is now; when
 another edit has replaced it since, they are kept and told as not saved.
 An upload named *(Blinded)* is checked as a blind CV. The edited
-one can go to clients on a shortlist link, like any CV (1.253.9). A formatted CV
+one can go to clients on a shortlist link, like any CV (1.253.15). A formatted CV
 that is not a .docx does not open, and says what it is and what to do: a PDF
 or an old Word .doc (save it as a .docx in Word and upload that), a text,
 RTF or OpenDocument file, or a picture.
@@ -3132,7 +3135,7 @@ answers on a page of their own (module `shortlists`, permission
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
   from your connected mailbox (else the server's) through the emails module.
-- **Any of their CVs ✅ (1.253.9; before, only one HyPlug made, with no
+- **Any of their CVs ✅ (1.253.15; before, only one HyPlug made, with no
   contact details in it)**: blind ones made by HyPlug first, then those with
   the name, those edited in HyPlug, and the uploaded ones (the main CV first,
   then the newest), each with its file name, kind and date. The best formatted
@@ -3161,7 +3164,7 @@ answers on a page of their own (module `shortlists`, permission
   one, else the Word file to download (named after the label, never the stored
   file name). The page itself never holds their email or phone; the CV shows
   what it shows.
-- **A CV deleted or replaced later** (1.253.9) does not break the link: for
+- **A CV deleted or replaced later** (1.253.15) does not break the link: for
   that candidate the client reads that the CV is no longer available and whom
   to ask, and can still answer; the others work. The job's links say it too,
   so you can make a new one.
@@ -3407,7 +3410,7 @@ application.
 activities, update calls, normal calls, etc allow me to edit the activities
 too", "but after editing it shouldn't increase the kpi count"): the reader of
 *Notes and activity* has **Edit** (the pencil) on every note its writer may
-change; owners and admins (`notes:manage`) on anyone's, as for deleting. A
+change (Edit notes); owners and admins (Edit anyone's notes) on anyone's. A
 call opens in place in the form it was written with, pre-filled: a screening
 call, reference check, update call (a candidate's or a contact's), business
 development call, internal interview or client meeting in its sections from
@@ -3443,6 +3446,39 @@ tagged. The record's Activity says "edited an update call (what was written,
 who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
 words. Editing never reads or writes a call page's draft of a new call.
+**Edit notes and Delete notes are apart** (the owner: "segregate to edit and
+delete separately, so i can choose to allow them to edit but not delete"),
+each its own tick in *Settings › Roles & access*, for your own notes and for
+anyone's: *Write notes* (`notes:create`) no longer edits or deletes; **Edit
+notes** (`notes:update`: your own, and who joined your meeting or interview)
+and **Delete notes** (`notes:delete`: your own) do, and with them **Edit
+anyone's notes** (`notes.any:update`) and **Delete anyone's notes**
+(`notes.any:delete`), which *Edit or delete anyone's notes* (`notes:manage`)
+became. Every role and named role kept what it could do: one that wrote notes
+got the first two, one with the old permission all four. The note's writer is
+offered both Edit and Delete (the reader offered Delete only to those who may
+delete anyone's); a role without Edit notes (or Delete notes) sees them
+greyed on its own notes, saying which permission to ask an admin for, and so
+does the editor were it opened anyway; if the role changes while it is open,
+the form says so and keeps what was typed.
+A call opens to edit even for a role without **See dropdowns and fields**
+(`settings:read`): in the sections it was written in, read off the note
+(HyPlug's own by name, a company's up to the 100 characters Settings takes),
+with HyPlug's own it has not in their usual places, saying so (it said
+*Loading…* for ever before); it keeps the sections it opened with while the
+form is open. Every section's answer opens in its own box wherever its line
+stands in the note, so a note written before the company moved its sections,
+or by someone who does not see its order, reads right; saved again, it is in
+the company's order. Nothing else a role may do
+waits on that read either: importing a CV from WhatsApp, a LinkedIn message
+or profile, Outlook or a file dropped on Bola takes HyPlug's own source
+(*Direct*, or *LinkedIn*), and reviewing a CV, a client's benefits, Leads ›
+Clients and *Who are you looking for?* go on with HyPlug's own lists
+(`useFieldSettings`: `failed`, `readFieldHelpers`).
+A refusal names its permission as Roles & access does ("Your role can't
+import CVs. An admin can allow it in Settings › Roles & access (Import
+CVs)."; `web/src/components/refused.ts`), and every group of permissions
+there has a plain heading (`MODULE` in `labels.ts`).
 **/date** works in the editor as when writing a note (1.184.1; see *Remind
 yourself with /date*): a day picked reminds whoever edits it, and the days set
 before stay as set; the note's reminders not done yet take its first line as
