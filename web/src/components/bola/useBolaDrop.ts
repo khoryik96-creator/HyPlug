@@ -2,20 +2,19 @@ import { type DragEvent as ReactDragEvent, useEffect, useRef, useState } from "r
 
 import type { Schemas } from "../../api/client";
 import { type About, AI_OFF_NOTE, askFor, type DropAsk, type Dropped, droppedRecord, KIND_WORD, MANY_NOTE, mayDrop, NOT_RECORD_NOTE } from "./bolaDrop";
-import { onScreenPage } from "./bolaScreen";
 
 /**
  * What a drop target takes: a record to ask about, or a note on why it was
- * refused; onFile (1.249.0): a file dropped on a company's page, read as its
- * benefits (anywhere else a file is left alone, as before).
+ * refused; onFile (1.249.0): a file, a client's benefits to read (1.256.0:
+ * from any page; Bola asks first, and for which company).
  */
 export type DropTake = { onRecord: (rec: Dropped) => void; onRefused: (note: string) => void; onFile?: (file: File) => void };
 
 export const ONE_FILE_NOTE = "Drop one file at a time.";
 
-/** Whether a drag carrying these types is a file Bola takes: on a company's page only. */
+/** Whether a drag carrying these types is a file, and Bola takes files. */
 const takesFile = (types: readonly string[] | DOMStringList, onFile: unknown) =>
-  !!onFile && Array.from(types as ArrayLike<string>).includes("Files") && onScreenPage()?.type === "company";
+  !!onFile && Array.from(types as ArrayLike<string>).includes("Files");
 export type DropProps = {
   onDragEnter: (e: ReactDragEvent) => void; onDragOver: (e: ReactDragEvent) => void;
   onDragLeave: (e: ReactDragEvent) => void; onDrop: (e: ReactDragEvent) => void;
@@ -26,8 +25,8 @@ export type DropProps = {
  * chat. `over` is true while a drag that may be a record is above it (steady
  * across its child elements). A drop that may be a record is always taken, so
  * a link dropped on the chat's box is never typed in as an address; plain
- * text (or a file) is left alone, so text dragged into the box still lands there.
- * A file is taken on a company's page only (1.249.0), as its benefits to read.
+ * text is left alone, so text dragged into the box still lands there. A file
+ * is taken from any page (1.256.0) as a client's benefits: Bola asks first.
  */
 export function useBolaDrop({ onRecord, onRefused, onFile }: DropTake): { over: boolean; props: DropProps } {
   const [over, setOver] = useState(false);
@@ -62,7 +61,7 @@ export function useBolaDrop({ onRecord, onRefused, onFile }: DropTake): { over: 
       e.preventDefault();
       depth.current = 0;
       setOver(false);
-      if (!mayDrop(e.dataTransfer.types)) { // a file, on a company's page
+      if (!mayDrop(e.dataTransfer.types)) { // a file
         const files = Array.from(e.dataTransfer.files);
         if (files.length === 1 && files[0]) onFile?.(files[0]);
         else onRefused(ONE_FILE_NOTE);

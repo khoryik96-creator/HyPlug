@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill client file screenshot search shortlist folder save",
+  words: "bola owl assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -70,7 +70,9 @@ const BOLA: HelpTopic = {
       heading: "Fill a client's benefits from their own text",
       needs: ["companies:read"],
       points: [
-        "Paste the client's benefits into Bola's chat (it shows as Pasted: and the number of characters) and say \"fill these benefits\" on the company's page, or name the client: \"fill Northwind's benefits with this\". On a company's page you can also drop the benefits file on Bola, or under Documents in its Benefits: a PDF, a Word file, a picture or a screenshot. One dropped under Documents is kept there and its Benefits form opens filled in for review.",
+        "Give Bola the client's benefits any way you like, from any page: paste them into its chat (they show as Pasted: and the number of characters), type them in one line (\"Northwind: AL 14, MC 14, GHS, dental\"), or drop a PDF, a Word file, a text file, a picture or a screenshot on it. Say the company's name with them, say \"put into ATS\", or say nothing.",
+        "Bola asks once: \"These look like a client's benefits. Put them into HyPlug?\" The company is already chosen when it can tell: the one you named, else the one the text or the file's name names, else the page you are on. If two match, choose one; Another company searches for any other. Press Read into and the company's name (or type yes, or the company's name). No, just chat sends your message to Bola as a usual question. Nothing is read before you say yes, and your role must be able to change companies.",
+        "A CV, a job description, a payslip or a question is not taken for benefits. If Bola does not ask when it should, say \"fill these benefits\" with the paste. A file can also be dropped under Documents in the company's Benefits: it is kept there and the Benefits form opens filled in for review.",
         "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are.",
         "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
       ],

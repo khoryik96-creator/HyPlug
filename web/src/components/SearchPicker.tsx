@@ -11,8 +11,9 @@ export interface Picked {
  * buttons, then the choice with a "Change" button. `id` labels the search
  * input (for Field). `queryKey` identifies the search in the cache. With
  * `add`, the last choice adds a record by what is typed (`add.label(text)`).
+ * `start` is what the search begins with, as if it had been typed.
  */
-export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, ...aria }: {
+export function SearchPicker({ id, value, onChange, search, queryKey, placeholder, noMatch, add, start = "", ...aria }: {
   id?: string;
   value: Picked | null;
   onChange: (picked: Picked | null) => void;
@@ -21,10 +22,11 @@ export function SearchPicker({ id, value, onChange, search, queryKey, placeholde
   placeholder: string;
   noMatch: string;
   add?: { label: (text: string) => string; onAdd: (text: string) => void } | undefined;
+  start?: string | undefined;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(start);
   const text = q.trim();
   const results = useQuery({
     queryKey: [...queryKey, "picker", text],
