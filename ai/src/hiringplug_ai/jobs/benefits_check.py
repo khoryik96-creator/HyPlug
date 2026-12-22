@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .benefits_facts import MONEY, Fact, Figures, facts_in, figures, given, in_digits, number, numbers_in
-from .benefits_names import names_missing
+from .benefits_names import Missing, names_missing
 
 MAX_CHECKS = 20
 SNIPPET = 160
@@ -235,6 +235,15 @@ def missing(text: str, reading: dict[str, Any]) -> list[str]:
     lines = [(groups[0], len(groups)) for groups in again.values()]
     lines.sort(key=lambda one: -min(sum(len(x.said) for x in one[0]), SHOWN))  # the most lost first
     return [_line(group, places) for group, places in lines] + apart
+
+
+def passed_over(
+    text: str, reading: dict[str, Any], labels: list[str], seen: dict[str, Any], keys: set[str]
+) -> list[tuple[str, Missing]]:
+    """The benefits the AI said it saw in the text and where each goes, but then did not fill in, with
+    the item each goes to: "Paid time off" in a list of twenty was left out so."""
+    lost = names_missing(_NOISE.sub(" ", text), texts(reading) + labels)
+    return [(seen[m.name], m) for m in lost if isinstance(seen.get(m.name), str) and seen[m.name] in keys]
 
 
 def checks(

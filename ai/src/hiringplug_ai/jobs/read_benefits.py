@@ -10,7 +10,8 @@ does not mention is left out (never guessed), and what fits no item is a "not
 placed" list. A long text is read in parts, a call each, and joined. The
 answer is mapped to the contract without dropping anything quietly
 (benefits_answer.py) and checked against the text in code
-(benefits_check.py): a fact it left out or cut short is listed for the
+(benefits_check.py): a benefit the AI saw and then left out is filled in as
+the text names it, and a fact left out or cut short is listed for the
 recruiter as "Check these". The text, and any amount in it, is never logged.
 """
 
@@ -26,7 +27,7 @@ from ..download import DownloadError, FileTooLargeError, GiveUpError
 from ..providers import Provider, ProviderError
 from ..queue import FollowUp
 from .benefits_answer import mapped
-from .benefits_check import checks
+from .benefits_check import checks, passed_over
 from .benefits_prompt import SYSTEM, prompt
 from .benefits_text import in_parts, source_of
 
@@ -46,6 +47,7 @@ COULD_NOT = "Bola could not read these benefits. Try again, or paste the text."
 PART_UNREAD = (
     "Part {n} of {of} of the text was not read ({why}), from “{start}”. Paste it to Bola on its own."
 )
+NAME_ONLY = "{name} was missed at first, so only its name was filled in ({words}): compare it with “{where}”"
 
 
 @dataclass
@@ -55,6 +57,7 @@ class _Answers:
     answer: dict[str, Any] = field(
         default_factory=lambda: {"grades": [], "benefits": [], "preOffer": [], "notPlaced": []}
     )
+    seen: dict[str, Any] = field(default_factory=dict)  # the item each benefit the text names goes to
     read: list[str] = field(default_factory=list)  # the parts it answered
     notes: list[str] = field(default_factory=list)
     error: str | None = None  # why the first part that failed did
@@ -67,9 +70,28 @@ class _Answers:
         for name, had in self.answer.items():
             more = answer.get(name)
             had.extend(more if isinstance(more, list) else [])
+        seen = answer.get("seen")
+        for name, key in seen.items() if isinstance(seen, dict) else ():
+            self.seen[name] = self.seen.get(name) or key
 
     def grades(self) -> list[str]:
         return [g for g in self.answer["grades"] if isinstance(g, str)]
+
+
+def _answered(ai: Provider, user: str, out: _Answers, deps: Deps) -> dict[str, Any] | None:
+    """The answer to one part, asked for once more when it is no JSON: an answer spoilt by one stray
+    quote would lose the whole part, a page or more of the client's benefits."""
+    for again in (False, True):
+        if again:
+            deps.keep_alive()
+        done = ai.complete(SYSTEM, user, max_tokens=MAX_ANSWER_TOKENS)
+        out.model = done.model
+        out.input_tokens += done.input_tokens
+        out.output_tokens += done.output_tokens
+        answer = answer_json(done.text)
+        if answer is not None:
+            return answer
+    return None
 
 
 def _ask(ai: Provider, payload: CompanyReadBenefitsJob, parts: list[str], deps: Deps) -> _Answers:
@@ -81,15 +103,7 @@ def _ask(ai: Provider, payload: CompanyReadBenefitsJob, parts: list[str], deps: 
         try:
             if n > 1:
                 deps.keep_alive()  # each call may take its whole time: the job is still this worker's
-            done = ai.complete(
-                SYSTEM,
-                prompt(payload, part, n=n, of=len(parts), grades=out.grades()),
-                max_tokens=MAX_ANSWER_TOKENS,
-            )
-            out.model = done.model
-            out.input_tokens += done.input_tokens
-            out.output_tokens += done.output_tokens
-            answer = answer_json(done.text)
+            answer = _answered(ai, prompt(payload, part, n=n, of=len(parts), grades=out.grades()), out, deps)
             if answer is None:
                 why = NOT_JSON
             else:
@@ -110,10 +124,21 @@ def reading(
     what the reader's own check of it against the text it was given found for the recruiter to look
     at, after what they should know of how it was read (notes)."""
     found, cut = mapped(answer, payload, text)
-    filled = {b["key"] for b in found["benefits"]} | {s["key"] for s in found["preOffer"]}
-    labels = [it.label for it in [*payload.benefits, *payload.preOffer] if it.key in filled]
-    found["checkThese"] = checks(text, found, [*(notes or []), *cut], labels)
+    keys = {it.key for it in payload.benefits}
+    seen = answer.get("seen")
+    lost = passed_over(text, found, _labels(found, payload), seen if isinstance(seen, dict) else {}, keys)
+    if lost:  # what the AI saw and did not fill in goes to the item it said, as the text names it
+        named = [{"key": key, "value": m.words} for key, m in lost]
+        found, cut = mapped({**answer, "benefits": [*(answer.get("benefits") or []), *named]}, payload, text)
+        cut += [NAME_ONLY.format(name=m.name, words=m.words, where=m.where) for _, m in lost]
+    found["checkThese"] = checks(text, found, [*(notes or []), *cut], _labels(found, payload))
     return found
+
+
+def _labels(found: dict[str, Any], payload: CompanyReadBenefitsJob) -> list[str]:
+    """The names of the items filled in: each says what its value is of."""
+    filled = {b["key"] for b in found["benefits"]} | {s["key"] for s in found["preOffer"]}
+    return [it.label for it in [*payload.benefits, *payload.preOffer] if it.key in filled]
 
 
 def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
@@ -133,7 +158,9 @@ def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
                 asked = _ask(ai, payload, parts, deps)
                 if asked.read:
                     notes = [*source.notes, *notes, *asked.notes]
-                    found = reading(asked.answer, payload, "\n\n".join(asked.read), notes)
+                    found = reading(
+                        {**asked.answer, "seen": asked.seen}, payload, "\n\n".join(asked.read), notes
+                    )
                 else:
                     error = asked.error
     except ProviderError as exc:  # its text is safe to show (never the provider's own words)

@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from .benefits_facts import numbers_in
 from .benefits_grades import by_grade_of
+from .benefits_names import only_named
 from .benefits_parts import cut_at, joined, label, parts, unlabelled, within, without_placeholders, words
 from .benefits_rows import denied, in_their_rows
 
@@ -198,9 +199,12 @@ def _read_entries(
     return values, remarks, per_grade, loose
 
 
-def _benefit(key: str, entries: list[dict[str, Any]], grades: list[str]) -> dict[str, Any] | None:
+def _benefit(key: str, name: str, entries: list[dict[str, Any]], grades: list[str]) -> dict[str, Any] | None:
     values, remarks, per_grade, loose = _read_entries(entries, grades)
     value, remark = joined(values), joined(remarks)
+    more = [p for p in parts(value or "") if not only_named(name, p)]
+    if more and len(more) < len(parts(value or "")):  # "Annual holidays", from the next part of the text
+        value = joined(more)
     apart = by_grade_of(value, grades) if value is not None and not per_grade else None
     if apart is not None:  # one grade after another in the value
         per_grade, value = {g: [v] for g, v in apart[0].items()}, apart[1]
@@ -306,7 +310,7 @@ def mapped(
     benefits = [
         b
         for key, entries in _gathered(answer.get("benefits") or [], benefit_keys).items()
-        if (b := _benefit(key, entries, grades)) is not None
+        if (b := _benefit(key, labels[key], entries, grades)) is not None
     ]
     benefits = in_their_rows(benefits, payload.benefits)
     for b in benefits:

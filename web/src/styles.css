@@ -682,7 +682,7 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 .applies.no { background: var(--soft); color: var(--muted); }
 .benefit-grid { display: grid; grid-template-columns: minmax(11rem, 1.1fr) minmax(9rem, 1fr) minmax(12rem, 1.4fr); gap: 0.45rem 0.75rem; align-items: start; }
 .benefit-grid input, .benefit-grid textarea { width: 100%; }
-.benefit-grid textarea { resize: vertical; min-height: 2.35rem; max-height: 32rem; field-sizing: content; }
+.benefit-grid textarea { resize: vertical; min-height: 2.35rem; field-sizing: content; }
 .benefit-value-edit > textarea { flex: 1 1 100%; } /* a long value (1.254.1) wraps onto as many lines as it needs, as the remarks do */
 /* 1.249.0: a field Bola filled in from the client's own benefits, with what it said before */
 .bola-filled { display: flex; flex-direction: column; gap: 3px; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; background: color-mix(in srgb, var(--accent-soft) 70%, transparent); box-shadow: inset 3px 0 0 var(--accent); }

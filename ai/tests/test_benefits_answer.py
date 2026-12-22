@@ -41,6 +41,13 @@ def test_an_item_written_twice_is_joined_not_cut_to_its_first_entry() -> None:
     assert len(got["benefits"]) == 1
 
 
+def test_the_items_own_name_is_not_said_beside_its_value() -> None:
+    # A union agreement read in parts: the next part only named the leave again.
+    entries = [{"key": "annual_leave", "value": v} for v in ("19 days a year", "Annual holidays")]
+    assert item(read({"benefits": entries})[0], "annual_leave")["value"] == "19 days a year"
+    assert item(read({"benefits": entries[1:]})[0], "annual_leave")["value"] == "Annual holidays"
+
+
 def test_a_value_beside_values_per_grade_moves_to_the_remarks() -> None:
     answer = {
         "grades": ["Executive", "Manager"],

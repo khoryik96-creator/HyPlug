@@ -53,11 +53,11 @@ Value and remarks:
 - Remarks: only the conditions, clauses, exclusions and tiers the value does not already say, each in full,
   separated by "; ". Never repeat the value in the remarks: null when there is nothing more. No headings,
   slogans or advertising ("great work-life balance").
-- Write as the agency's form does, in English: digits ("16 days", not "sixteen (16) days"), "the employee"
-  for "you", amounts in the currency written (none is added to a figure without one), and what a symbol the
-  text defines means ("not eligible" for "-"). A table's cell with a tick, "v" or [mark] means yes. Keep
-  names of grades, schemes and posts as written, and keep a doubtful phrase as the text has it ("max 3
-  dependants").
+- Write as the agency's form does, in English, every clause of a Malay or other text translated: digits
+  ("16 days", not "sixteen (16) days"), "the employee" for "you", amounts in the currency written (none is
+  added to a figure without one), and what a symbol the text defines means ("not eligible" for "-"). A
+  table's cell with a tick, "v" or [mark] means yes. Keep names of grades, schemes and posts as written,
+  and keep a doubtful phrase as the text has it ("max 3 dependants").
 - When an item covers two things (dental & optical) and the text gives one, name it ("Dental: S$250 a year").
 
 Grades:

@@ -349,6 +349,47 @@ def test_the_ai_is_given_the_benefits_the_text_names_to_look_for() -> None:
     assert 'Begin the JSON with "seen"' in line
 
 
+def test_an_answer_that_is_no_json_is_asked_for_once_more() -> None:
+    # One stray quote in one answer lost a quarter of a union agreement.
+    good = json.dumps({"benefits": [{"key": "annual_leave", "value": "19 days"}]})
+    ai = FakeProvider("", replies=['{"benefits": [{"key": "annual_leave", "value": "19 "days""}]}', good])
+    got = read(ai, data=b"Annual leave: 19 days")
+    assert [b.value for b in got.benefits or []] == ["19 days"]
+    assert len(ai.calls) == 2
+    assert not got.checkThese
+    ai = FakeProvider("", replies=["no", "still no", good])
+    assert read(ai, data=b"Annual leave: 19 days").error == read_benefits.NOT_JSON
+    assert len(ai.calls) == 2, "never more than once more"
+
+
+def test_a_line_break_inside_a_value_is_read() -> None:
+    got = read(
+        FakeProvider('{"benefits": [{"key": "annual_leave", "value": "19 days;\ncarry forward 4 days"}]}'),
+        data=b"Annual leave: 19 days, carry forward 4 days",
+    )
+    assert (got.benefits or [])[0].value == "19 days;\ncarry forward 4 days"
+
+
+def test_a_benefit_the_ai_saw_and_left_out_is_filled_in_as_the_text_names_it() -> None:
+    # One of twenty perks in a list ("Paid Time Off") was seen, given its item, and then left out.
+    answer = {
+        "seen": {"Annual leave": "annual_leave", "Bonus": "fixed_bonus", "Parking": None, "Meals": 7},
+        "benefits": [{"key": "medical", "value": "Medical insurance"}],
+    }
+    text = "Perks\n- Paid Time Off\n- Medical insurance\nWe pay yearly bonuses. No parking, no free meals."
+    got = read(FakeProvider(json.dumps(answer)), data=text.encode())
+    assert {b.key: b.value for b in got.benefits or []} == {
+        "medical": "Medical insurance",
+        "annual_leave": "Paid Time Off",
+        "fixed_bonus": "Bonuses",
+    }
+    checked = got.checkThese or []
+    assert "Annual leave was missed at first, so only its name was filled in (Paid Time Off)" in checked[0]
+    assert "Bonus was missed at first" in checked[1]
+    assert "yearly bonuses" in checked[1]
+    assert not any("Annual leave is in the text" in line for line in checked)
+
+
 def test_a_very_long_file_is_read_where_it_speaks_of_benefits_and_that_is_said() -> None:
     history = "Our founders met at the harbour and opened a small shop, which their children run now.\n"
     text = history * 900 + "Annual leave: 17 days a year.\nDental claims: RM 240 a year.\n" + history * 100

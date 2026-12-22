@@ -17,7 +17,7 @@ SNIPPET = 120
 _NAMES = [
     (
         "Annual leave",
-        r"annual leave|paid time off|\bPTO\b|vacation (?:days|leave|time)|paid vacation|"
+        r"annual (?:leave|holidays?)|paid time off|\bPTO\b|vacation (?:days|leave|time)|paid vacation|"
         r"cuti (?:tahunan|rehat)",
     ),
     ("Sick leave", r"(?:paid )?sick (?:leave|days|time)|medical leave|(?-i:\bMC\b)|cuti sakit"),
@@ -156,10 +156,17 @@ _ALSO = {  # how a reading may say one in other words ("12 weeks, 4 of them unpa
 }
 
 
+_BULLET = re.compile(r"^[^\w(]+\s*|^\(?\d{1,2}[.)]\s+")
+_SENTENCE = re.compile(r"[.!?] |^(?:we|our|you|your|the|this|all|if|in|for|as)\b", re.IGNORECASE)
+OWN_LINE = 60  # characters: a benefit on a line of its own ("Paid time off"), as in a list
+
+
 @dataclass(frozen=True)
 class Missing:
     line: str  # as the recruiter reads it
     where: str  # what of the text it shows
+    name: str
+    words: str  # what the text calls it
 
 
 def _shown(line: str, at: int) -> str:
@@ -170,25 +177,42 @@ def _shown(line: str, at: int) -> str:
     return ("\u2026" if start else "") + piece + ("\u2026" if start + SNIPPET < len(line) else "")
 
 
+def only_named(label: str, part: str) -> bool:
+    """Whether a part of an item's value is only the item's own name ("Annual holidays" under Annual
+    leave), which says nothing beside its days."""
+    return any(name == label and words.fullmatch(part.strip()) for name, words in _COMPILED)
+
+
 def names_in(text: str) -> list[str]:
     """The benefits the text names, for the AI to look for: it passes over one named in the middle of a
     paragraph ("bonuses, medical coverage and the provident fund") otherwise."""
     return [name for name, words in _COMPILED if words.search(text)]
 
 
+def _called(words: re.Pattern[str], lines: list[str]) -> str:
+    """What the text calls a benefit: the line of a list that names it, or the words alone."""
+    for line in lines:
+        item = _BULLET.sub("", line).rstrip(" .;,")
+        alone = len(item) <= OWN_LINE and "|" not in item and not item.endswith((":", "-", "\u2013"))
+        if alone and not item.isupper() and not _SENTENCE.search(item) and words.search(item):
+            return item
+    first = next(m.group(0) for line in lines if (m := words.search(line)) is not None)
+    return first[:1].upper() + first[1:]
+
+
 def names_missing(text: str, read: list[str]) -> list[Missing]:
     """The benefits the text names that nothing read does, each once, with where the text names it."""
     said = " ; ".join(read)
+    lines = [" ".join(raw.split()) for raw in text.splitlines()]
     out: list[Missing] = []
     for name, words in _COMPILED:
         if words.search(said) or (name in _ALSO and _ALSO[name].search(said)):
             continue
-        for line in (" ".join(raw.split()) for raw in text.splitlines()):
-            m = words.search(line)
+        for said_in in lines:
+            m = words.search(said_in)
             if m is not None:
-                where = _shown(line, m.start())
-                out.append(
-                    Missing(f"{name} is in the text but not in what was read: \u201c{where}\u201d", where)
-                )
+                where = _shown(said_in, m.start())
+                line = f"{name} is in the text but not in what was read: \u201c{where}\u201d"
+                out.append(Missing(line, where, name, _called(words, lines)))
                 break
     return out
