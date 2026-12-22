@@ -176,8 +176,8 @@ const (
 )
 
 // ProblemOf tells what a failed check's message says is wrong. The words are
-// the AI worker's (ai/src/hiringplug_ai: providers, keys.py), whose tests
-// hold them to these.
+// the AI worker's (ai/src/hiringplug_ai: providers, keys.py), which a test
+// here reads, so neither can drift.
 func ProblemOf(message string) Problem {
 	has := func(words string) bool { return strings.Contains(message, words) }
 	switch {
@@ -211,8 +211,10 @@ func CheckFailedMessage(provider string, checkMessage *string) string {
 		return fmt.Sprintf("%s refused this key when it was checked, so it cannot be used. Copy a working key from %s, save it, then choose %s again.",
 			name, at, name)
 	}
-	todo := "Press Check again in a minute"
+	var todo string
 	switch problem {
+	case ProblemPassing, ProblemKey: // the key's is said above
+		todo = "Press Check again in a minute"
 	case ProblemModel:
 		todo = "Change the model and press Save"
 	case ProblemSealed:
