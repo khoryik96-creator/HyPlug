@@ -381,7 +381,7 @@ func TestTheCompaniesAndContactsToPutAJobAdderRecordOn(t *testing.T) {
 	choices := func(query string) []string {
 		res := a.request(http.MethodGet, waitingPath+"/choices?"+query, admin, nil)
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-		var l api.JobadderWaitingChoices
+		var l struct{ Items []api.JobadderWaitingChoice }
 		res.JSON(&l)
 		out := []string{}
 		for _, c := range l.Items {
