@@ -8,22 +8,22 @@ import (
 
 func TestASalaryIsReadInAnyCurrencyByCodeSignOrName(t *testing.T) {
 	for raw, want := range map[string]struct{ currency, month, shown string }{
-		"15,000 swiss franc":        {"CHF", "15000", "CHF 15,000 per month"},
-		"swiss francs 15,000":       {"CHF", "15000", "CHF 15,000 per month"},
-		"CHF 15,000":                {"CHF", "15000", "CHF 15,000 per month"},
-		"15k swiss francs":          {"CHF", "15000", "CHF 15,000 per month"},
-		"JPY 500000":                {"JPY", "500000", "JPY 500,000 per month"},
-		"500,000 yen":               {"JPY", "500000", "JPY 500,000 per month"},
-		"5000 canadian dollars":     {"CAD", "5000", "CAD 5,000 per month"},
-		"20,000 dirhams":            {"AED", "20000", "AED 20,000 per month"},
-		"3,000,000 won":             {"KRW", "3000000", "KRW 3,000,000 per month"},
-		"NT$ 80,000":                {"TWD", "80000", "TWD 80,000 per month"},
-		"4000 us dollars":           {"USD", "4000", "USD 4,000 per month"},
-		"4000 singapore dollars":    {"SGD", "4000", "SGD 4,000 per month"},
-		"TRY 90,000":                {"TRY", "90000", "TRY 90,000 per month"},
-		"8000 ringgit":              {"MYR", "8000", "RM 8,000 per month"},
-		"12 LPA":                    {"INR", "100000", "INR 12 LPA"},
-		"200,000 pakistani rupees":  {"PKR", "200000", "PKR 200,000 per month"},
+		"15,000 swiss franc":       {"CHF", "15000", "CHF 15,000 per month"},
+		"swiss francs 15,000":      {"CHF", "15000", "CHF 15,000 per month"},
+		"CHF 15,000":               {"CHF", "15000", "CHF 15,000 per month"},
+		"15k swiss francs":         {"CHF", "15000", "CHF 15,000 per month"},
+		"JPY 500000":               {"JPY", "500000", "JPY 500,000 per month"},
+		"500,000 yen":              {"JPY", "500000", "JPY 500,000 per month"},
+		"5000 canadian dollars":    {"CAD", "5000", "CAD 5,000 per month"},
+		"20,000 dirhams":           {"AED", "20000", "AED 20,000 per month"},
+		"3,000,000 won":            {"KRW", "3000000", "KRW 3,000,000 per month"},
+		"NT$ 80,000":               {"TWD", "80000", "TWD 80,000 per month"},
+		"4000 us dollars":          {"USD", "4000", "USD 4,000 per month"},
+		"4000 singapore dollars":   {"SGD", "4000", "SGD 4,000 per month"},
+		"TRY 90,000":               {"TRY", "90000", "TRY 90,000 per month"},
+		"8000 ringgit":             {"MYR", "8000", "RM 8,000 per month"},
+		"12 LPA":                   {"INR", "100000", "INR 12 LPA"},
+		"200,000 pakistani rupees": {"PKR", "200000", "PKR 200,000 per month"},
 	} {
 		r := Calculate(raw, raw, DefaultRules(), "MYR")
 		assert.Equal(t, want.currency, r.CurrentCurrency, raw)
