@@ -59,7 +59,10 @@ func setTo(pairs ...any) []map[string]any {
 // tryEdit edits a record as it is now.
 func (a *testApp) tryEdit(token, id string, set []map[string]any, reset ...string) *response {
 	a.t.Helper()
-	body := map[string]any{"version": a.opened(token, id).Version, "set": set}
+	body := map[string]any{"version": a.opened(token, id).Version}
+	if len(set) > 0 {
+		body["set"] = set
+	}
 	if len(reset) > 0 {
 		body["reset"] = reset
 	}
